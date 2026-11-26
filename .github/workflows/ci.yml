@@ -1,23 +1,71 @@
+# CI for the plumb repository: the test gate on every push and pull request, and the
+# instruction-count benchmark gate (Linux, Valgrind) on pull requests (T116, research R10).
+# Actions are pinned to release versions; the Rust toolchain to the version the project is
+# developed with.
 name: ci
+
 on:
   push:
     branches: [main]
   pull_request:
+
+env:
+  RUST_VERSION: "1.100.0"
+  CARGO_TERM_COLOR: never
 
 jobs:
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-24.04, macos-14, windows-2022]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - uses: actions/checkout@v4.2.2
+      - name: Toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
+          rustup default "$RUST_VERSION"
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
-      # Output types must all derive JsonSchema (T021).
+      # The committed JSON Schemas must match the output types (schemas/, T113).
       - run: cargo test -p plumb-core --features json-schema
+      - run: cargo bench --workspace --no-run
+
+  # Instruction counts (gungraun): the merge base and the pull request are benchmarked in the
+  # same job on the same machine; a regression above the threshold in docs/benchmarks.md
+  # (3% of total instructions, `ir`, per benchmark) fails the job.
+  bench-gate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    env:
+      GUNGRAUN_RUNNER_VERSION: "0.20.0"
+      THRESHOLD: "ir=3%"
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Toolchain, Valgrind and gungraun-runner
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          sudo apt-get update
+          sudo apt-get install -y valgrind
+          cargo install gungraun-runner --version "$GUNGRAUN_RUNNER_VERSION" --locked
+      - name: Benchmark the merge base
+        run: |
+          base="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
+          echo "merge base: $base"
+          git worktree add "$RUNNER_TEMP/base" "$base"
+          if [ -f "$RUNNER_TEMP/base/crates/plumb-core/benches/instructions.rs" ]; then
+            (cd "$RUNNER_TEMP/base" && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" \
+              cargo bench -p plumb-core --bench instructions -- --save-baseline=base)
+          else
+            echo "::notice::the merge base has no instruction benchmarks; this run records the first baseline"
+          fi
+      - name: Benchmark the pull request against the merge base
+        run: |
+          cargo bench -p plumb-core --bench instructions -- \
+            --baseline=base --callgrind-limits="$THRESHOLD"

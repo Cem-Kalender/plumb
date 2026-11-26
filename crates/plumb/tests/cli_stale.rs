@@ -182,3 +182,21 @@ fn lock_check_without_lock_is_a_mismatch() {
     assert_eq!(out.code, 1, "{}", out.stdout);
     assert!(!dir.path().join("plumb.lock").exists());
 }
+
+/// Review follow-up (e): `impact --changed` on an unchanged file says so in text mode.
+#[test]
+fn impact_changed_on_an_unchanged_file() {
+    let dir = base();
+    assert_eq!(plumb(&["lock"], dir.path()).code, 0);
+    let out = plumb(
+        &["impact", "--changed", "rules/payment-terms.md"],
+        dir.path(),
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(
+        out.stdout
+            .contains("has no content change since the baseline (committed lock)"),
+        "{}",
+        out.stdout
+    );
+}

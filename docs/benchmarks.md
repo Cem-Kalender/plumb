@@ -147,3 +147,54 @@ appending a paragraph to the end of that file:
 Result: **pass** — the single-file budget holds on the real path without a cache, so the R10
 decision (no `.plumb/` cache) stands. Fingerprinting every file during the parse (rather than
 only the edited one) is included in these numbers.
+
+## T115–T117 — instruction-count gate and current wall-clock results (2026-11-26)
+
+### The merge gate
+
+`crates/plumb-core/benches/instructions.rs` (gungraun 0.20, Valgrind/Callgrind) counts
+instructions for: full `validate` and parse + graph of the generated 2,000-file corpus, a
+single-file `impact --changed`, `stale`, and cycle detection on the cycle-heavy generated corpus
+(`plumb_fixtures::cycle_heavy`, every rule in a ring of 10) at 1,000 and 2,000 files; the
+2,000-file count should be about twice the 1,000-file count (SC-015).
+
+- **Threshold: 3% of total instructions (`ir`) per benchmark.** The CI job `bench-gate` in
+  `.github/workflows/ci.yml` benchmarks the merge base (`--save-baseline=base`) and the pull
+  request (`--baseline=base --callgrind-limits='ir=3%'`) in the same job on the same runner;
+  gungraun exits non-zero on a regression above the limit. Changing the threshold is a change
+  to this file and to `THRESHOLD` in the workflow, reviewed like any other.
+- **Not executed locally.** The reference machine (Apple M5 Pro, macOS arm64) has no Valgrind,
+  so the instruction counts have not been measured yet, and it has not been checked that the
+  threshold is met on the main branch. `cargo bench --no-run` confirms the benchmarks build.
+  The first run of the CI job on Linux records the first numbers; the task's "threshold met on
+  main" check (T117) is open until then.
+
+### Current wall-clock results
+
+Reference machine: Apple M5 Pro, 18 cores, 48 GiB RAM, macOS 26.7.3, rustc 1.100.0, release
+profile (thin LTO, `codegen-units = 1`). Generated corpus, seed 1, 2,000 files → 7,872 nodes,
+15,175 edges. `cargo bench -p plumb-core --bench wallclock` (criterion, 20 samples, median):
+
+| Benchmark | Median | Budget |
+|-----------|--------|--------|
+| (a) parse + graph build | 13.26 ms | — |
+| (b) `plumb.lock` read | 8.87 ms | — |
+| (c) reverse lookup (81 dependents) | 0.004 ms | — |
+| (d) `impact` on one target (incl. validation) | 21.53 ms | < 200 ms |
+| (e) full `validate` | 21.61 ms | < 2 s |
+| (f) `impact --changed` on one edited file | 32.72 ms | < 200 ms |
+
+All budgets hold with a wide margin. End-to-end numbers of the release binary are in the T121
+section below.
+
+### End to end (T121 quickstart run)
+
+Release binary on the generated 2,000-file corpus (seed 1) on disk, warm page cache, median of
+21 runs:
+
+| Command | Median | Min | Max |
+|---------|--------|-----|-----|
+| `plumb validate` | 78.6 ms | 75.1 ms | 208.1 ms |
+| `plumb impact reg-vendor-vendor-0021#article-2` | 78.4 ms | 75.9 ms | 84.1 ms |
+| `plumb stale` | 74.9 ms | 69.1 ms | 82.3 ms |
+| `plumb lock --check` | 78.2 ms | 74.8 ms | 82.8 ms |

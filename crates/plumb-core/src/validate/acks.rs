@@ -25,7 +25,7 @@ pub fn check(text: Option<&str>, out: &mut Vec<Pending>) {
                 n,
                 line_text(n),
                 "plumb.acks is not in canonical form (header first and once, entries sorted by dependent, dependency and fp, no duplicate lines), e.g. after a union merge",
-                "run `plumb ack --normalize`",
+                "rewrite plumb.acks in canonical form (sorted, deduplicated, header first)",
             )
             .at(&path),
             Hint::Exact("plumb ack --normalize".into()),

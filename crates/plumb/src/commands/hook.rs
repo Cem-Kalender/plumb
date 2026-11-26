@@ -3,19 +3,11 @@
 
 use std::io::Write;
 
-use plumb_core::output::Envelope;
-use serde::Serialize;
+use plumb_core::output::{Envelope, HookResult};
 
 use crate::Env;
 use crate::cli::{ClaudeEvent, Cli, Format};
 use crate::hook::{Reply, post_edit, stop};
-
-#[derive(Serialize)]
-struct HookResult<'a> {
-    claude: &'a Option<serde_json::Value>,
-    truncated: bool,
-    omitted: usize,
-}
 
 pub fn run(
     cli: &Cli,
@@ -31,7 +23,7 @@ pub fn run(
     match cli.format {
         Format::Json => {
             let result = HookResult {
-                claude: &reply.claude,
+                claude: reply.claude.clone(),
                 truncated: reply.truncated,
                 omitted: reply.omitted,
             };

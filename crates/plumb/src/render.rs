@@ -157,6 +157,18 @@ pub fn impact_summary(i: &Impact) -> String {
     let r = &i.result;
     let mut s = if r.refused.is_some() {
         format!("plumb impact: target `{}` refused", esc(&r.target))
+    } else if let Some(against) = r.changed_against
+        && r.changed.is_empty()
+    {
+        // `--changed` on a file whose fingerprints match the baseline.
+        let baseline = match against {
+            "none" => "no lock: nothing to compare with".to_string(),
+            b => format!("{b} lock"),
+        };
+        format!(
+            "plumb impact: `{}` has no content change since the baseline ({baseline}); no dependents are affected",
+            esc(&r.target)
+        )
     } else {
         format!(
             "plumb impact: {} direct, {} transitive dependents of `{}`",

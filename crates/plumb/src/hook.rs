@@ -209,7 +209,11 @@ fn error_text(
     {
         return (format!("{prefix}{one}{suffix}"), 0);
     }
-    let head = vec![format!("{prefix}{} errors{many_suffix}", lines.len())];
+    let count = match lines.len() {
+        1 => "1 error".to_string(),
+        n => format!("{n} errors"),
+    };
+    let head = vec![format!("{prefix}{count}{many_suffix}")];
     cap(
         &head,
         &[Block {
@@ -462,5 +466,21 @@ pub fn stop(
         omitted,
         complete: run.complete,
         errors: vec![],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One error that is too long for the one-line form: "1 error", not "1 errors".
+    #[test]
+    fn one_long_error_is_singular() {
+        let long = "x".repeat(MAX_LINE + 10);
+        let (text, omitted) = error_text("P: ", ".", ":", vec![long]);
+        assert_eq!(omitted, 0);
+        assert!(text.starts_with("P: 1 error:\n"), "{text}");
+        let (text, _) = error_text("P: ", ".", ":", vec!["a".into(), "b".into()]);
+        assert!(text.starts_with("P: 2 errors:\n"), "{text}");
     }
 }
