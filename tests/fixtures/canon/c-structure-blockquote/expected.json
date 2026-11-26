@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020c remaining structural difference",
+  "note": "",
+  "file": "different",
+  "sections": [
+    [
+      "s",
+      "s",
+      "different"
+    ]
+  ]
+}

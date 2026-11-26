@@ -1,0 +1,66 @@
+# Example CI workflow for a repository that holds a plumb corpus (T118, research R9).
+# Copy to .github/workflows/plumb.yml. Set PLUMB_ROOT if the corpus is not the repository root,
+# and install plumb from a release (adjust the version and target).
+name: plumb
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  PLUMB_VERSION: "v0.1.0"
+  PLUMB_ROOT: "."
+
+jobs:
+  plumb:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # only used by the prune step on main
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Install plumb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$PLUMB_VERSION" --repo OWNER/plumb \
+            --pattern "plumb-$PLUMB_VERSION-x86_64-unknown-linux-musl.tar.gz" --output plumb.tar.gz
+          tar xzf plumb.tar.gz --strip-components=1 -C /usr/local/bin \
+            "plumb-$PLUMB_VERSION-x86_64-unknown-linux-musl/plumb"
+          plumb --version
+
+      # Every finding in the corpus fails the build (untouched files included).
+      - name: Validate
+        run: plumb --root "$PLUMB_ROOT" validate
+
+      # Staleness against the target branch's lock, so a pull request cannot hide unresolved
+      # dependents by committing its own lock (FR-025b).
+      - name: Stale against the target branch
+        if: github.event_name == 'pull_request'
+        run: |
+          lock_path="$PLUMB_ROOT/plumb.lock"
+          lock_path="${lock_path#./}"
+          if git show "origin/${{ github.base_ref }}:$lock_path" > "$RUNNER_TEMP/base.lock" 2>/dev/null; then
+            plumb --root "$PLUMB_ROOT" stale --baseline "$RUNNER_TEMP/base.lock"
+          else
+            echo "::notice::the target branch has no plumb.lock yet; skipping the stale check"
+          fi
+
+      # The committed lock is exactly what plumb lock writes for this corpus.
+      - name: Lock check
+        run: plumb --root "$PLUMB_ROOT" lock --check
+
+      # Main only: drop acknowledgements of dependency versions older than the lock. Pull
+      # requests keep theirs for the comparison against the target branch's lock (FR-030).
+      - name: Prune acknowledgements
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          plumb --root "$PLUMB_ROOT" ack --prune
+          if ! git diff --quiet; then
+            git config user.name "plumb"
+            git config user.email "plumb@users.noreply.github.com"
+            git commit -am "plumb ack --prune"
+            git push
+          fi

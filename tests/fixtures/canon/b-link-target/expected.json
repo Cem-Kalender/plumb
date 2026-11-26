@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020b link target",
+  "note": "",
+  "file": "different",
+  "sections": [
+    [
+      "s",
+      "s",
+      "different"
+    ]
+  ]
+}

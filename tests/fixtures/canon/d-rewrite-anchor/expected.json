@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020d rewriting an anchor marker",
+  "note": "",
+  "file": "same",
+  "sections": [
+    [
+      "s",
+      "limits",
+      "same"
+    ]
+  ]
+}

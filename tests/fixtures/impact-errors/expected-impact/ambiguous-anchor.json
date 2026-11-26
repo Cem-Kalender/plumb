@@ -1,0 +1,1 @@
+{"target": "rule-dup#twice", "soft": false, "refused": {"rule": "ref.ambiguous-target", "value": "rule-dup#twice", "suggestion": null}}

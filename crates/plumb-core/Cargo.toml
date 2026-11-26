@@ -1,0 +1,42 @@
+[package]
+name = "plumb-core"
+description = "IO-free core of plumb: parsing, validation, graph, impact and staleness"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[features]
+json-schema = ["dep:schemars"]
+
+[dependencies]
+blake3.workspace = true
+pulldown-cmark.workspace = true
+saphyr-parser.workspace = true
+petgraph.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+rayon.workspace = true
+strsim.workspace = true
+schemars = { workspace = true, optional = true }
+
+[dev-dependencies]
+# `html` renders fixtures in the FR-007d test (markers invisible when rendered).
+pulldown-cmark = { workspace = true, features = ["html"] }
+serde_json.workspace = true
+insta.workspace = true
+criterion.workspace = true
+# Instruction-count benchmarks (the merge gate; Linux with Valgrind only).
+gungraun.workspace = true
+plumb-fixtures.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "wallclock"
+harness = false
+
+[[bench]]
+name = "instructions"
+harness = false

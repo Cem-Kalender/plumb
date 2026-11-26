@@ -1,0 +1,21 @@
+{
+  "scenario": "Story 3 scenario 9 (FR-025c): both branches' locks conflict; taking either side and re-running lock gives identical bytes and the lock check passes",
+  "written": true,
+  "nodes": [
+    ["proc-approval", "procedures/approval.md"],
+    ["proc-approval#step-1", "procedures/approval.md"],
+    ["proc-approval#step-2", "procedures/approval.md"],
+    ["proc-approval#step-3", "procedures/approval.md"],
+    ["rule-discounts", "rules/discounts.md"],
+    ["rule-discounts#early-payment", "rules/discounts.md"],
+    ["rule-payment-terms", "rules/payment-terms.md"],
+    ["rule-payment-terms#limits", "rules/payment-terms.md"],
+    ["rule-payment-terms#scope", "rules/payment-terms.md"]
+  ],
+  "edges": [
+    ["proc-approval#step-1", "requires", "rule-payment-terms#limits"],
+    ["proc-approval#step-2", "requires", "rule-payment-terms#scope"],
+    ["proc-approval#step-3", "see-also", "rule-payment-terms"],
+    ["rule-discounts", "requires", "rule-payment-terms#scope"]
+  ]
+}

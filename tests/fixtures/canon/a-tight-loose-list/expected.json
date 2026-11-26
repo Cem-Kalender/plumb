@@ -1,0 +1,12 @@
+{
+  "rule": "R3 rule 3 tight vs loose list",
+  "note": "",
+  "file": "same",
+  "sections": [
+    [
+      "s",
+      "s",
+      "same"
+    ]
+  ]
+}

@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    },
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "result": {
+      "$ref": "#/$defs/EditOutput"
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "EditEntry": {
+      "description": "One written path in the output (contracts/output-json.md).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`create` or `modify`.",
+          "type": "string"
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        }
+      },
+      "required": [
+        "path",
+        "kind"
+      ]
+    },
+    "EditOutput": {
+      "description": "The JSON `result` of `new`, `link` and `rename-id`: `edits` and `refused`, plus, for `new`\nonly, `id`, `fill_in` and `constraints` (additive).",
+      "type": "object",
+      "properties": {
+        "constraints": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EditEntry"
+          }
+        },
+        "fill_in": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Refusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "edits"
+      ]
+    },
+    "Location": {
+      "description": "A position in the corpus: corpus-relative path and 1-based line.",
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        }
+      },
+      "required": [
+        "path",
+        "line"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    },
+    "Refusal": {
+      "description": "Why a command was refused: a finding's fields. `path` and `line` are `null` when the problem\nis in a command argument rather than at a place in a file.",
+      "type": "object",
+      "properties": {
+        "fix": {
+          "type": "string"
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "related": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Location"
+          }
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleCode"
+        },
+        "suggestion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "value",
+        "message",
+        "fix",
+        "related"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "RuleCode": {
+      "type": "string",
+      "enum": [
+        "file.encoding",
+        "frontmatter.missing",
+        "frontmatter.malformed",
+        "frontmatter.unsupported",
+        "frontmatter.duplicate-key",
+        "field.missing",
+        "field.invalid",
+        "field.unknown",
+        "id.missing",
+        "id.format",
+        "id.duplicate",
+        "type.missing",
+        "type.unknown",
+        "ref.unknown-target",
+        "ref.ambiguous-target",
+        "ref.deleted-target",
+        "ref.unknown-anchor",
+        "ref.unknown-type",
+        "ref.malformed",
+        "ref.self",
+        "marker.malformed",
+        "marker.misplaced",
+        "marker.level1",
+        "anchor.format",
+        "anchor.multiple",
+        "anchor.required",
+        "anchor.duplicate",
+        "constraint.min",
+        "constraint.max",
+        "constraint.forbid",
+        "cycle",
+        "term.duplicate",
+        "acks.not-canonical",
+        "acks.conflict",
+        "acks.malformed"
+      ]
+    }
+  }
+}

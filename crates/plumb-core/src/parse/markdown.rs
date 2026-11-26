@@ -1,0 +1,463 @@
+//! The pulldown-cmark pass (research R1): frontmatter block, headings, and marker blocks
+//! directly under headings (FR-007c). Markers are recognized only in HTML blocks; anything in
+//! code is content (FR-007e).
+
+use std::ops::Range;
+
+use pulldown_cmark::{Event, MetadataBlockKind, Options, Parser, Tag, TagEnd};
+
+use super::lines::LineIndex;
+use super::markers::{LineClass, MarkerKind, plumb_comments};
+use crate::validate::finding::{Issue, RuleCode};
+
+/// The frontmatter block as found by pulldown-cmark.
+#[derive(Clone, Debug)]
+pub struct FrontmatterBlock {
+    pub text: String,
+    /// File line of the first YAML line (the line after the opening `---`).
+    pub first_line: u32,
+}
+
+/// A heading with the markers of its marker block.
+#[derive(Clone, Debug)]
+pub struct Heading {
+    pub level: u8,
+    pub line: u32,
+    pub start: usize,
+    pub text: String,
+    pub markers: Vec<(MarkerKind, u32)>,
+}
+
+/// Result of the markdown pass over one file.
+#[derive(Clone, Debug)]
+pub struct ParsedMarkdown {
+    pub frontmatter: Option<FrontmatterBlock>,
+    pub headings: Vec<Heading>,
+    pub issues: Vec<Issue>,
+    pub len: usize,
+}
+
+/// pulldown-cmark options used everywhere plumb parses markdown.
+pub fn options() -> Options {
+    Options::ENABLE_TABLES | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
+}
+
+fn misplaced(line: u32, text: &str) -> Issue {
+    Issue::new(
+        RuleCode::MarkerMisplaced,
+        line,
+        text.trim(),
+        "marker is not in a heading's marker block, so it is ignored",
+        "move the marker directly under the heading of the section it belongs to",
+    )
+}
+
+fn malformed(line: u32, text: &str, reason: &str) -> Issue {
+    Issue::new(
+        RuleCode::MarkerMalformed,
+        line,
+        text.trim(),
+        format!("malformed plumb marker: {reason}"),
+        "write the marker as `<!-- plumb:<keyword> <argument> -->` on its own line",
+    )
+}
+
+fn level1(line: u32, text: &str) -> Issue {
+    Issue::new(
+        RuleCode::MarkerLevel1,
+        line,
+        text.trim(),
+        "markers are not allowed under a level-1 (`#`) heading",
+        "declare file-level references in the frontmatter `refs` map instead",
+    )
+}
+
+/// One `Html` event of an HTML block: its source offset and its text (container prefixes
+/// already stripped by the parser).
+type HtmlPiece = (usize, String);
+
+pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
+    let mut out = ParsedMarkdown {
+        frontmatter: None,
+        headings: Vec::new(),
+        issues: Vec::new(),
+        len: src.len(),
+    };
+    // Index of the heading whose marker block is still open, and the source offset where the
+    // zone's last element (the heading or a marker block) ended. Any non-blank source text
+    // between that offset and the next HTML block closes the zone, even if it produced no
+    // event (e.g. a link reference definition).
+    let mut zone: Option<usize> = None;
+    let mut zone_end: usize = 0;
+    let mut in_metadata = false;
+    // The heading being read, and whether it is nested in a container.
+    let mut in_heading: Option<(Heading, bool)> = None;
+    // The HTML block being read: its source range and its `Html` pieces (container prefixes
+    // such as `> ` are already stripped by the parser) with their source offsets.
+    let mut html_block: Option<(Range<usize>, Vec<HtmlPiece>)> = None;
+    // Nesting depth of containers (blockquotes, lists, items, footnotes, definition lists).
+    // Headings inside containers are not sections (contracts/markers.md, FR-007c).
+    let mut containers: usize = 0;
+    let mut first = true;
+
+    for (event, range) in Parser::new_ext(src, options()).into_offset_iter() {
+        let is_first = std::mem::replace(&mut first, false);
+        if in_metadata {
+            match event {
+                Event::Text(text) => {
+                    out.frontmatter = Some(FrontmatterBlock {
+                        text: text.into_string(),
+                        first_line: lines.line(range.start),
+                    });
+                }
+                Event::End(TagEnd::MetadataBlock(_)) => in_metadata = false,
+                _ => {}
+            }
+            continue;
+        }
+        if let Some((_, pieces)) = html_block.as_mut() {
+            match event {
+                Event::Html(text) => pieces.push((range.start, text.into_string())),
+                Event::End(TagEnd::HtmlBlock) => {
+                    let (block, pieces) = html_block.take().unwrap_or_default();
+                    if src
+                        .get(zone_end..block.start)
+                        .is_none_or(|gap| !gap.trim().is_empty())
+                    {
+                        zone = None;
+                    }
+                    zone_end = block.end;
+                    zone = html_block_markers(&pieces, lines, zone, &mut out);
+                }
+                _ => {}
+            }
+            continue;
+        }
+        if let Some((h, _)) = in_heading.as_mut() {
+            match event {
+                Event::End(TagEnd::Heading(_)) => {
+                    let (h, nested) = in_heading.take().expect("in heading");
+                    if !nested {
+                        out.headings.push(h);
+                        zone = Some(out.headings.len() - 1);
+                        zone_end = range.end;
+                    }
+                }
+                Event::Text(t) | Event::Code(t) => h.text.push_str(&t),
+                Event::SoftBreak | Event::HardBreak => h.text.push(' '),
+                Event::InlineHtml(html) => inline_html(&html, range.start, lines, &mut out),
+                _ => {}
+            }
+            continue;
+        }
+        match event {
+            Event::Start(Tag::MetadataBlock(MetadataBlockKind::YamlStyle)) if is_first => {
+                in_metadata = true;
+            }
+            Event::Start(Tag::Heading { level, .. }) => {
+                zone = None;
+                let heading = Heading {
+                    level: level as u8,
+                    line: lines.line(range.start),
+                    start: range.start,
+                    text: String::new(),
+                    markers: Vec::new(),
+                };
+                in_heading = Some((heading, containers > 0));
+            }
+            Event::Start(Tag::HtmlBlock) => html_block = Some((range, Vec::new())),
+            Event::InlineHtml(html) => {
+                zone = None;
+                inline_html(&html, range.start, lines, &mut out);
+            }
+            Event::Start(
+                Tag::BlockQuote(_)
+                | Tag::List(_)
+                | Tag::Item
+                | Tag::FootnoteDefinition(_)
+                | Tag::DefinitionList
+                | Tag::DefinitionListTitle
+                | Tag::DefinitionListDefinition,
+            ) => {
+                containers += 1;
+                zone = None;
+            }
+            Event::End(
+                TagEnd::BlockQuote(_)
+                | TagEnd::List(_)
+                | TagEnd::Item
+                | TagEnd::FootnoteDefinition
+                | TagEnd::DefinitionList
+                | TagEnd::DefinitionListTitle
+                | TagEnd::DefinitionListDefinition,
+            ) => containers = containers.saturating_sub(1),
+            Event::Start(_) | Event::Rule | Event::DisplayMath(_) => zone = None,
+            _ => {}
+        }
+    }
+    for h in &mut out.headings {
+        h.text = h.text.trim().to_string();
+    }
+    out
+}
+
+/// Plumb comments inside a paragraph or heading text (inline HTML): never markers. `start` is
+/// the source offset of the inline HTML event.
+fn inline_html(html: &str, start: usize, lines: &LineIndex, out: &mut ParsedMarkdown) {
+    for c in plumb_comments(html) {
+        let line = lines.line(start + c.range.start);
+        let raw = &html[c.range.clone()];
+        match c.class {
+            LineClass::Marker(_) => out.issues.push(misplaced(line, raw)),
+            LineClass::Malformed(reason) => out.issues.push(malformed(line, raw, &reason)),
+            LineClass::NotPlumb => {}
+        }
+    }
+}
+
+/// Process one HTML block: every plumb comment in its text (single- or multi-line). The block
+/// belongs to the open marker zone only if it consists of plumb comments and whitespace.
+/// Returns the marker-zone state after the block.
+fn html_block_markers(
+    pieces: &[HtmlPiece],
+    lines: &LineIndex,
+    zone: Option<usize>,
+    out: &mut ParsedMarkdown,
+) -> Option<usize> {
+    // The block's text without container prefixes, and where each piece starts in it and in
+    // the source, to map a position in the text back to a source line.
+    let mut text = String::new();
+    let mut map: Vec<(usize, usize)> = Vec::new();
+    for (src_start, piece) in pieces {
+        map.push((text.len(), *src_start));
+        text.push_str(piece);
+    }
+    let line_of = |pos: usize| {
+        let (text_start, src_start) = map
+            .iter()
+            .rev()
+            .find(|(t, _)| *t <= pos)
+            .copied()
+            .unwrap_or((0, 0));
+        lines.line(src_start + (pos - text_start))
+    };
+    let text = text.as_str();
+    let found = plumb_comments(text);
+    let mut rest = String::with_capacity(text.len());
+    let mut pos = 0;
+    for c in &found {
+        rest.push_str(&text[pos..c.range.start]);
+        pos = c.range.end;
+    }
+    rest.push_str(&text[pos..]);
+    let zone = if rest.trim().is_empty() { zone } else { None };
+    for c in found {
+        let line = line_of(c.range.start);
+        let raw = &text[c.range.clone()];
+        match c.class {
+            LineClass::NotPlumb => {}
+            LineClass::Malformed(reason) => out.issues.push(malformed(line, raw, &reason)),
+            LineClass::Marker(kind) => match zone {
+                Some(h) if out.headings[h].level == 1 => out.issues.push(level1(line, raw)),
+                Some(h) => out.headings[h].markers.push((kind, line)),
+                None => out.issues.push(misplaced(line, raw)),
+            },
+        }
+    }
+    zone
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(src: &str) -> ParsedMarkdown {
+        parse_markdown(src, &LineIndex::new(src))
+    }
+
+    fn issues(p: &ParsedMarkdown) -> Vec<(&'static str, u32)> {
+        p.issues.iter().map(|i| (i.rule.as_str(), i.line)).collect()
+    }
+
+    #[test]
+    fn frontmatter_and_marker_block() {
+        let src = "---\nid: a\ntype: rule\n---\n# Title\n\n## Grace\n<!-- plumb:anchor grace -->\n\n<!-- plumb:requires reg-x#a -->\n\nText.\n<!-- plumb:anchor late -->\n";
+        let p = parse(src);
+        let fm = p.frontmatter.as_ref().unwrap();
+        assert_eq!(fm.first_line, 2);
+        assert!(fm.text.contains("id: a"));
+        assert_eq!(p.headings.len(), 2);
+        let h = &p.headings[1];
+        assert_eq!((h.level, h.line, h.text.as_str()), (2, 7, "Grace"));
+        assert_eq!(h.markers.len(), 2);
+        assert_eq!(h.markers[1].1, 10);
+        // The marker after the paragraph is misplaced (an HTML block can interrupt a paragraph).
+        assert_eq!(issues(&p), [("marker.misplaced", 13)]);
+    }
+
+    #[test]
+    fn markers_in_code_are_content() {
+        let src = "## A\n<!-- plumb:anchor a -->\n\n```\n<!-- plumb:anchor x -->\n```\n\n    <!-- plumb:anchor y -->\n\nUse `<!-- plumb:anchor z -->` like this.\n";
+        let p = parse(src);
+        assert!(p.issues.is_empty(), "{:?}", p.issues);
+        assert_eq!(p.headings[0].markers.len(), 1);
+    }
+
+    #[test]
+    fn level1_inline_malformed_and_before_heading() {
+        let src = "<!-- plumb:anchor top -->\n\n# T\n<!-- plumb:anchor t -->\n\n## B\n<!-- plumb:requires -->\n<!-- plumb:anchor b -->\n\nSee <!-- plumb:anchor c --> inline.\n";
+        let p = parse(src);
+        assert_eq!(
+            issues(&p),
+            [
+                ("marker.misplaced", 1),
+                ("marker.level1", 4),
+                ("marker.malformed", 7),
+                ("marker.misplaced", 10)
+            ]
+        );
+        // The malformed marker does not close the zone: the anchor after it still attaches.
+        assert_eq!(p.headings[1].markers.len(), 1);
+    }
+
+    #[test]
+    fn eventless_content_closes_zone() {
+        // A link reference definition produces no event but is content between the heading
+        // and the marker, so the marker is misplaced.
+        let src = "## A\n[x]: https://example.com\n<!-- plumb:anchor a -->\n\n## B\n<!-- plumb:anchor b -->\n\n[y]: https://example.com\n\n<!-- plumb:requires rule-x -->\n";
+        let p = parse(src);
+        assert_eq!(
+            issues(&p),
+            [("marker.misplaced", 3), ("marker.misplaced", 10)]
+        );
+        assert!(p.headings[0].markers.is_empty());
+        assert_eq!(p.headings[1].markers.len(), 1);
+    }
+
+    #[test]
+    fn multi_line_plumb_comments_are_reported() {
+        let cases = [
+            (
+                "## A\n<!--\nplumb:requires rule-b\n-->\n",
+                vec![("marker.malformed", 2)],
+            ),
+            (
+                "## A\n<div>\n<!--\n  plumb:anchor c -->\n</div>\n",
+                vec![("marker.malformed", 3)],
+            ),
+            (
+                "Text <!--\nplumb:anchor x\n--> more\n",
+                vec![("marker.malformed", 1)],
+            ),
+            (
+                "Text <!-- plumb:anchor x --> and <!-- plumb:x -->\n",
+                vec![("marker.misplaced", 1), ("marker.malformed", 1)],
+            ),
+            (
+                "## A\n<!-- plumb:anchor a --><!-- plumb:anchor b -->\n",
+                vec![("marker.malformed", 2), ("marker.malformed", 2)],
+            ),
+            // An ordinary comment is content: before the marker it closes the zone.
+            (
+                "## A\n<!-- a note -->\n<!-- plumb:anchor a -->\n",
+                vec![("marker.misplaced", 3)],
+            ),
+        ];
+        for (src, want) in cases {
+            assert_eq!(issues(&parse(src)), want, "{src:?}");
+        }
+        // Escaped comments are text, not HTML: nothing to report.
+        assert!(parse("\\<!-- plumb:anchor x -->\n").issues.is_empty());
+    }
+
+    #[test]
+    fn plumb_comments_inside_containers() {
+        let cases: [(&str, Vec<(&str, u32)>); 9] = [
+            (
+                "> <!--\n> plumb:anchor x2\n> -->\n",
+                vec![("marker.malformed", 1)],
+            ),
+            (
+                "> a <!--\n> plumb:anchor x1 -->\n",
+                vec![("marker.malformed", 1)],
+            ),
+            (
+                "- item\n\n  <!--\n  plumb:anchor x3\n  -->\n",
+                vec![("marker.malformed", 3)],
+            ),
+            (
+                "> - q <!--\n>   plumb:anchor x4 -->\n",
+                vec![("marker.malformed", 1)],
+            ),
+            (
+                "> > <!--\n> > plumb:anchor x5\n> > -->\n",
+                vec![("marker.malformed", 1)],
+            ),
+            (
+                "- > <!--\n  > plumb:anchor x6 -->\n",
+                vec![("marker.malformed", 1)],
+            ),
+            // Valid single-line markers inside containers are never in a marker zone.
+            (
+                "## A\n> <!-- plumb:anchor q -->\n",
+                vec![("marker.misplaced", 2)],
+            ),
+            (
+                "## A\n- <!-- plumb:requires rule-x -->\n",
+                vec![("marker.misplaced", 2)],
+            ),
+            (
+                "## A\n<!-- plumb:anchor a -->\n\n> <!-- n -->\n> <!--\n> plumb:x y\n> -->\n",
+                vec![("marker.malformed", 5)],
+            ),
+        ];
+        for (src, want) in cases {
+            assert_eq!(issues(&parse(src)), want, "{src:?}");
+        }
+    }
+
+    #[test]
+    fn nested_headings_are_not_sections() {
+        // A heading in a list item or blockquote is content: not a heading for sections, and
+        // markers under it are misplaced.
+        for (src, line) in [
+            ("- ## L\n  <!-- plumb:anchor l -->\n", 2),
+            ("> ## Q\n> <!-- plumb:anchor q -->\n", 2),
+            ("- ## L\n\n<!-- plumb:anchor z -->\n", 3),
+            ("1. ### N\n   <!-- plumb:requires rule-x -->\n", 2),
+        ] {
+            let p = parse(src);
+            assert!(p.headings.is_empty(), "{src:?}");
+            assert_eq!(issues(&p), [("marker.misplaced", line)], "{src:?}");
+        }
+        // A nested heading neither opens nor closes a section: A runs until B.
+        let src = "## A\n<!-- plumb:anchor a -->\n\n> # Quoted\n\n- ## Listed\n\ntext\n## B\n<!-- plumb:anchor b -->\n";
+        let p = parse(src);
+        assert!(p.issues.is_empty(), "{:?}", p.issues);
+        let texts: Vec<&str> = p.headings.iter().map(|h| h.text.as_str()).collect();
+        assert_eq!(texts, ["A", "B"]);
+        let mut issues = Vec::new();
+        let sections = super::super::sections::build_sections(
+            &p.headings,
+            src.len(),
+            &mut issues,
+            &mut Vec::new(),
+        );
+        assert!(src[sections[0].range.clone()].contains("text"));
+        assert!(src[sections[0].range.clone()].contains("> # Quoted"));
+    }
+
+    #[test]
+    fn mixed_html_block_closes_zone() {
+        let src = "## A\n<div>\n<!-- plumb:anchor a -->\n</div>\n";
+        let p = parse(src);
+        assert_eq!(issues(&p), [("marker.misplaced", 3)]);
+        assert!(p.headings[0].markers.is_empty());
+    }
+
+    #[test]
+    fn no_frontmatter_when_not_first() {
+        let p = parse("# T\n\n---\nid: a\n---\n");
+        assert!(p.frontmatter.is_none());
+    }
+}

@@ -1,0 +1,34 @@
+---
+source: crates/plumb-core/tests/golden_acks.rs
+assertion_line: 149
+expression: "Envelope::new(\"validate\", v.complete, &v.result, vec![]).to_json()"
+---
+{
+  "plumb_format": 1,
+  "command": "validate",
+  "complete": true,
+  "result": {
+    "findings": [
+      {
+        "rule": "acks.conflict",
+        "path": "plumb.acks",
+        "line": 2,
+        "value": "{\"dependent\":\"proc-a#s1\",\"dependency\":\"rule-a#s\",\"fp\":\"0123456789abcdef0123456789abcdef\",\"reason\":\"Checked: no change.\"}",
+        "message": "2 entries acknowledge the same dependent, dependency and fingerprint with different reasons; they still count as an acknowledgement",
+        "fix": "delete all but one of these lines by hand, then run `plumb ack --normalize`",
+        "related": [
+          {
+            "path": "plumb.acks",
+            "line": 3
+          }
+        ]
+      }
+    ],
+    "cycles": [],
+    "counts": {
+      "acks.conflict": 1
+    },
+    "files": 1
+  },
+  "errors": []
+}

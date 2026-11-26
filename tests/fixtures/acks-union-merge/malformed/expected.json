@@ -1,0 +1,5 @@
+{"findings": [
+  {"rule": "acks.malformed", "path": "plumb.acks", "line": 3, "suggestion": null},
+  {"rule": "acks.malformed", "path": "plumb.acks", "line": 4, "suggestion": null},
+  {"rule": "acks.malformed", "path": "plumb.acks", "line": 5, "suggestion": null}
+], "normalize": "refused-malformed"}

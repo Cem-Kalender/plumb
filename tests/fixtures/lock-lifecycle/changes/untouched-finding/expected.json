@@ -1,0 +1,60 @@
+{
+  "scenario": "Story 3 scenario 10 (FR-024): a finding in an untouched file is listed but does not block",
+  "exit": 0,
+  "written": true,
+  "untouched_findings": [
+    [
+      "field.unknown",
+      "rules/legacy.md",
+      5
+    ]
+  ],
+  "refused_findings": [],
+  "unresolved": [],
+  "nodes": [
+    [
+      "proc-approval",
+      "procedures/approval.md"
+    ],
+    [
+      "proc-approval#step-1",
+      "procedures/approval.md"
+    ],
+    [
+      "proc-approval#step-2",
+      "procedures/approval.md"
+    ],
+    [
+      "reg-old",
+      "regulations/old.md"
+    ],
+    [
+      "reg-old#article-1",
+      "regulations/old.md"
+    ],
+    [
+      "rule-audit",
+      "rules/audit.md"
+    ],
+    [
+      "rule-legacy",
+      "rules/legacy.md"
+    ],
+    [
+      "rule-payment-terms",
+      "rules/payment-terms.md"
+    ],
+    [
+      "rule-payment-terms#limits",
+      "rules/payment-terms.md"
+    ],
+    [
+      "rule-payment-terms#notes",
+      "rules/payment-terms.md"
+    ],
+    [
+      "rule-payment-terms#scope",
+      "rules/payment-terms.md"
+    ]
+  ]
+}

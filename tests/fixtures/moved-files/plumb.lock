@@ -1,0 +1,8 @@
+{"plumb_lock":1}
+{"node":"proc-uses-moved","path":"procedures/uses-moved.md","fp":"00000000000000000000000000000000","src":"00000000000000000000000000000000"}
+{"node":"reg-act","path":"regulations/act.md","fp":"00000000000000000000000000000000","src":"00000000000000000000000000000000"}
+{"node":"reg-act#art-1","path":"regulations/act.md","fp":"00000000000000000000000000000000"}
+{"node":"rule-moved","path":"rules/moved.md","fp":"00000000000000000000000000000000","src":"00000000000000000000000000000000"}
+{"node":"rule-moved#s","path":"rules/moved.md","fp":"00000000000000000000000000000000"}
+{"edge":"proc-uses-moved","type":"requires","to":"rule-moved#s"}
+{"edge":"rule-moved#s","type":"requires","to":"reg-act#art-1"}

@@ -1,0 +1,474 @@
+//! Determinism gate (Principle I): every command, run through the CLI layer with shuffled
+//! directory listings and 1/8 rayon threads, produces byte-identical output. Phase 2 covers
+//! discovery + parsing (`debug-parse`); each story adds its commands here, sorted by fixture.
+
+mod common;
+
+use common::{assert_deterministic, fixture_dir, generated_corpus};
+
+#[test]
+fn debug_parse_generated_1000() {
+    let dir = generated_corpus(3, 1000);
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "debug-parse"], dir.path());
+        assert_eq!(out.code, 0, "{}", out.stderr);
+    }
+}
+
+#[test]
+fn debug_parse_harness_smoke() {
+    let out = assert_deterministic(
+        &["--format", "json", "debug-parse"],
+        &fixture_dir("harness-smoke"),
+    );
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(out.stdout.contains("\"documents\""));
+}
+
+/// Input errors and several files whose discovery order would reach the text output if any
+/// sort in discovery were missing: the shuffled listings must not change a byte.
+#[test]
+fn debug_parse_with_input_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = |rel: &str, bytes: &[u8]| {
+        let p = dir.path().join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, bytes).unwrap();
+    };
+    w("plumb.toml", plumb_fixtures::EXAMPLE_SCHEMA.as_bytes());
+    for (i, name) in [
+        "e/zeta.md",
+        "a/alpha.md",
+        "m/mid.md",
+        "b/beta.md",
+        "q/quux.md",
+    ]
+    .iter()
+    .enumerate()
+    {
+        w(
+            name,
+            format!("---\nid: def-d{i}\ntype: definition\ntitle: D\n---\n").as_bytes(),
+        );
+    }
+    for name in ["z/bad1.md", "c/bad2.md", "k/bad3.md", "a/bad4.md"] {
+        w(name, b"---\nid: x\xff\n---\n");
+    }
+    // Unlistable directories produce listing errors in listing order: only the final sort of
+    // input errors makes them deterministic.
+    #[cfg(unix)]
+    let locked: Vec<std::path::PathBuf> = ["n/locked-one", "d/locked-two", "y/locked-three"]
+        .iter()
+        .map(|rel| {
+            use std::os::unix::fs::PermissionsExt;
+            let p = dir.path().join(rel);
+            std::fs::create_dir_all(&p).unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o000)).unwrap();
+            p
+        })
+        .collect();
+    let outputs: Vec<_> = ["text", "json"]
+        .iter()
+        .map(|fmt| assert_deterministic(&["--format", fmt, "debug-parse"], dir.path()))
+        .collect();
+    #[cfg(unix)]
+    for p in &locked {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    for out in outputs {
+        assert_eq!(out.code, 5);
+    }
+}
+
+/// US1 (T036): `validate` on every US1 fixture, in both formats.
+#[test]
+fn validate_us1_fixtures() {
+    // Every directory (at any depth) with an `expected-errors.json`, derived from disk so none
+    // is forgotten;
+    // the exit code follows from whether findings are expected.
+    fn walk(dir: &std::path::Path, rel: &str, out: &mut Vec<(String, i32)>) {
+        if let Ok(text) = std::fs::read_to_string(dir.join("expected-errors.json")) {
+            let expected: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+            out.push((rel.to_string(), if expected.is_empty() { 0 } else { 1 }));
+        }
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                let name = p.file_name().unwrap().to_str().unwrap();
+                let rel = if rel.is_empty() {
+                    name.to_string()
+                } else {
+                    format!("{rel}/{name}")
+                };
+                walk(&p, &rel, out);
+            }
+        }
+    }
+    let mut fixtures = Vec::new();
+    walk(&fixture_dir(""), "", &mut fixtures);
+    fixtures.sort();
+    assert!(
+        fixtures.iter().any(|(n, _)| n == "orphan-refs")
+            && fixtures.iter().any(|(n, _)| n == "terms/broken"),
+        "{fixtures:?}"
+    );
+    for (name, code) in fixtures {
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(&["--format", fmt, "validate"], &fixture_dir(&name));
+            assert_eq!(out.code, code, "{name} {fmt}: {}{}", out.stdout, out.stderr);
+        }
+    }
+}
+
+/// US1 (T036): `validate` on a generated broken corpus of 1,000 files.
+#[test]
+fn validate_generated_broken_1000() {
+    let dir = common::generated_broken_corpus(2, 1000);
+    let out = assert_deterministic(&["--format", "json", "validate"], dir.path());
+    assert_eq!(out.code, 1, "{}", out.stderr);
+}
+
+/// US2 (T052): `impact` on every case of every fixture with an `expected-impact/` directory, in
+/// both formats; the case list is derived from disk. A refused target exits 1, otherwise 0.
+#[test]
+fn impact_fixture_cases() {
+    let mut cases: Vec<(String, String, bool, bool)> = Vec::new();
+    for e in std::fs::read_dir(fixture_dir("")).unwrap() {
+        let dir = e.unwrap().path();
+        let Ok(list) = std::fs::read_dir(dir.join("expected-impact")) else {
+            continue;
+        };
+        let fixture = dir.file_name().unwrap().to_str().unwrap().to_string();
+        for c in list {
+            let text = std::fs::read_to_string(c.unwrap().path()).unwrap();
+            let exp: serde_json::Value = serde_json::from_str(&text).unwrap();
+            cases.push((
+                fixture.clone(),
+                exp["target"].as_str().unwrap().to_string(),
+                exp["soft"].as_bool().unwrap(),
+                exp.get("refused").is_some(),
+            ));
+        }
+    }
+    cases.sort();
+    assert!(cases.len() >= 20, "{cases:?}");
+    for (fixture, target, soft, refused) in cases {
+        for fmt in ["json", "text"] {
+            let mut args = vec!["--format", fmt, "impact", target.as_str()];
+            if soft {
+                args.push("--soft");
+            }
+            let out = assert_deterministic(&args, &fixture_dir(&fixture));
+            let want = if refused { 1 } else { 0 };
+            assert_eq!(
+                out.code, want,
+                "{fixture} {target} {fmt}: {}{}",
+                out.stdout, out.stderr
+            );
+        }
+    }
+}
+
+/// US2 (T052): `impact` on a generated corpus of 1,000 files, on a heavily referenced address.
+#[test]
+fn impact_generated_1000() {
+    let dir = generated_corpus(3, 1000);
+    let out = assert_deterministic(&["--format", "json", "debug-parse"], dir.path());
+    let dump: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    // The target of the first edge in sorted order: deterministic and always an address.
+    let edge = dump["result"]["edges"][0].as_str().unwrap();
+    let target = edge.rsplit("-> ").next().unwrap().to_string();
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "impact", &target, "--soft"], dir.path());
+        assert_eq!(out.code, 0, "{target}: {}", out.stderr);
+    }
+}
+
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+    for entry in std::fs::read_dir(from).unwrap() {
+        let p = entry.unwrap().path();
+        let target = to.join(p.file_name().unwrap());
+        if p.is_dir() {
+            std::fs::create_dir_all(&target).unwrap();
+            copy_dir(&p, &target);
+        } else {
+            std::fs::copy(&p, &target).unwrap();
+        }
+    }
+}
+
+/// US3 (T065): `stale` and `lock --check` on every stale-basic overlay against the base lock,
+/// in both formats. `lock` itself writes the file, so it runs once per variant on a fresh copy
+/// and the written bytes are compared.
+#[test]
+fn stale_and_lock_fixture_overlays() {
+    let root = fixture_dir("stale-basic");
+    let mut overlays: Vec<String> = std::fs::read_dir(root.join("changes"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    overlays.sort();
+    assert!(overlays.len() >= 6, "{overlays:?}");
+    for name in overlays {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&root.join("base"), dir.path());
+        let first = common::run_cli(&["lock"], dir.path(), &plumb::fs::WalkdirLister, None);
+        assert_eq!(first.code, 0, "{}", first.stdout);
+        let change = root.join("changes").join(&name);
+        if change.join("files").is_dir() {
+            copy_dir(&change.join("files"), dir.path());
+        }
+        if let Ok(list) = std::fs::read_to_string(change.join("delete")) {
+            for p in list.lines().filter(|l| !l.is_empty()) {
+                std::fs::remove_file(dir.path().join(p)).unwrap();
+            }
+        }
+        for fmt in ["json", "text"] {
+            assert_deterministic(&["--format", fmt, "stale"], dir.path());
+            assert_deterministic(&["--format", fmt, "lock", "--check"], dir.path());
+        }
+        // `lock` writes: run it on identical copies under every lister/thread variant.
+        let mut written: Vec<(i32, String, Option<String>)> = Vec::new();
+        for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
+            let copy = tempfile::tempdir().unwrap();
+            copy_dir(dir.path(), copy.path());
+            let out = if seed == 0 {
+                common::run_cli(
+                    &["--format", "json", "lock"],
+                    copy.path(),
+                    &plumb::fs::WalkdirLister,
+                    Some(threads),
+                )
+            } else {
+                common::run_cli(
+                    &["--format", "json", "lock"],
+                    copy.path(),
+                    &common::ShuffledLister { seed },
+                    Some(threads),
+                )
+            };
+            written.push((
+                out.code,
+                out.stdout,
+                std::fs::read_to_string(copy.path().join("plumb.lock")).ok(),
+            ));
+        }
+        assert!(
+            written.windows(2).all(|w| w[0] == w[1]),
+            "{name}: lock differs"
+        );
+    }
+}
+
+/// US3 (T065): `stale` and `lock --check` on generated corpora with their generated locks.
+#[test]
+fn stale_and_lock_check_generated() {
+    let dir = generated_corpus(3, 1000);
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "stale"], dir.path());
+        assert_eq!(out.code, 0, "{}", out.stdout);
+        let out = assert_deterministic(&["--format", fmt, "lock", "--check"], dir.path());
+        assert_eq!(
+            out.code, 0,
+            "the generated lock is what plumb lock writes: {}",
+            out.stdout
+        );
+    }
+    let broken = common::generated_broken_corpus(2, 1000);
+    for fmt in ["json", "text"] {
+        assert_deterministic(&["--format", fmt, "stale"], broken.path());
+        assert_deterministic(&["--format", fmt, "lock", "--check"], broken.path());
+    }
+}
+
+/// US4 (T077): `ack`, `ack --prune` and `ack --normalize` write files; each runs on identical
+/// copies under every lister/thread variant and the output and written bytes must match.
+#[test]
+fn ack_operations() {
+    let base = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("ack-expiry/base"), base.path());
+    let lock = common::run_cli(&["lock"], base.path(), &plumb::fs::WalkdirLister, None);
+    assert_eq!(lock.code, 0, "{}", lock.stdout);
+    copy_dir(&fixture_dir("ack-expiry/v2"), base.path());
+    let union = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("acks-union-merge/duplicate"), union.path());
+    let cases: [(&std::path::Path, Vec<&str>); 4] = [
+        (
+            base.path(),
+            vec![
+                "ack",
+                "proc-approval#step-1",
+                "--on",
+                "rule-payment-terms#limits",
+                "--reason",
+                "No number in step 1.",
+            ],
+        ),
+        (base.path(), vec!["ack", "--prune"]),
+        (union.path(), vec!["ack", "--normalize"]),
+        (base.path(), vec!["stale"]),
+    ];
+    for (dir, args) in cases {
+        for fmt in ["json", "text"] {
+            let mut full = vec!["--format", fmt];
+            full.extend(args.iter().copied());
+            let mut seen: Vec<(i32, String, Option<String>)> = Vec::new();
+            for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
+                let copy = tempfile::tempdir().unwrap();
+                copy_dir(dir, copy.path());
+                let out = if seed == 0 {
+                    common::run_cli(&full, copy.path(), &plumb::fs::WalkdirLister, Some(threads))
+                } else {
+                    common::run_cli(
+                        &full,
+                        copy.path(),
+                        &common::ShuffledLister { seed },
+                        Some(threads),
+                    )
+                };
+                seen.push((
+                    out.code,
+                    out.stdout,
+                    std::fs::read_to_string(copy.path().join("plumb.acks")).ok(),
+                ));
+            }
+            assert!(seen.windows(2).all(|w| w[0] == w[1]), "{args:?} {fmt}");
+        }
+    }
+}
+
+/// US5 (T087): `impact --changed` on every stale-basic overlay against the base lock, and on a
+/// generated corpus with its lock (unchanged: no changed items), in both formats.
+#[test]
+fn impact_changed_overlays() {
+    let root = fixture_dir("stale-basic");
+    let mut overlays: Vec<String> = std::fs::read_dir(root.join("changes"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    overlays.sort();
+    for name in overlays {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&root.join("base"), dir.path());
+        let first = common::run_cli(&["lock"], dir.path(), &plumb::fs::WalkdirLister, None);
+        assert_eq!(first.code, 0, "{}", first.stdout);
+        let change = root.join("changes").join(&name);
+        if change.join("files").is_dir() {
+            copy_dir(&change.join("files"), dir.path());
+        }
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(
+                &[
+                    "--format",
+                    fmt,
+                    "impact",
+                    "--changed",
+                    "rules/payment-terms.md",
+                ],
+                dir.path(),
+            );
+            assert_eq!(out.code, 0, "{name}: {}", out.stdout);
+        }
+    }
+    let g = generated_corpus(3, 1000);
+    let target = plumb_fixtures::generate(3, 1000)
+        .files
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    for fmt in ["json", "text"] {
+        let out =
+            assert_deterministic(&["--format", fmt, "impact", "--changed", &target], g.path());
+        assert_eq!(out.code, 0, "{}", out.stdout);
+    }
+}
+
+/// Every file under `dir`, relative path → content (sorted).
+fn tree(dir: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    fn walk(
+        base: &std::path::Path,
+        d: &std::path::Path,
+        out: &mut std::collections::BTreeMap<String, String>,
+    ) {
+        for e in std::fs::read_dir(d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(base, &p, out);
+            } else {
+                let rel = p
+                    .strip_prefix(base)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.insert(rel, std::fs::read_to_string(&p).unwrap_or_default());
+            }
+        }
+    }
+    let mut out = std::collections::BTreeMap::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+/// US6 (T096): `new`, `link` and `rename-id` edit plans. Each variant (shuffled listings, 1 or
+/// 8 threads, both formats) runs on a fresh copy of the fixture; the exit code, the output and
+/// every written byte must be identical.
+#[test]
+fn edit_commands() {
+    use common::{ShuffledLister, run_cli};
+    use plumb::fs::{Lister, WalkdirLister};
+    let cases: [(&str, &[&str]); 6] = [
+        ("scaffold", &["new", "rule", "--title", "Late fees"]),
+        ("scaffold", &["new", "rule", "--title", "Payment terms"]),
+        (
+            "scaffold",
+            &["link", "rule-discounts", "requires", "reg-act#a1"],
+        ),
+        (
+            "scaffold",
+            &["link", "def-invoice", "see-also", "rule-payment-term"],
+        ),
+        (
+            "renames",
+            &["rename-id", "rule-payment-terms", "rule-payment-conditions"],
+        ),
+        (
+            "renames",
+            &[
+                "rename-id",
+                "rule-payment-terms#grace-period",
+                "rule-payment-terms#grace",
+            ],
+        ),
+    ];
+    for (fixture, args) in cases {
+        for fmt in ["json", "text"] {
+            let mut all = vec!["--format", fmt];
+            all.extend_from_slice(args);
+            let run = |lister: &dyn Lister, threads: usize| {
+                let dir = tempfile::tempdir().unwrap();
+                copy_dir(&fixture_dir(fixture), dir.path());
+                // A lock with real fingerprints, written by the CLI itself.
+                assert_eq!(
+                    run_cli(&["lock"], dir.path(), &WalkdirLister, Some(1)).code,
+                    0
+                );
+                let out = run_cli(&all, dir.path(), lister, Some(threads));
+                (out.code, out.stdout, out.stderr, tree(dir.path()))
+            };
+            let base = run(&WalkdirLister, 1);
+            for (lister, threads) in [
+                (&ShuffledLister { seed: 0x9e37_79b9 } as &dyn Lister, 8),
+                (&ShuffledLister { seed: 42 }, 1),
+                (&WalkdirLister, 8),
+            ] {
+                assert_eq!(
+                    run(lister, threads),
+                    base,
+                    "{fixture} {all:?} ({threads} threads)"
+                );
+            }
+        }
+    }
+}

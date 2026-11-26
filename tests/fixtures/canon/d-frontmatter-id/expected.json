@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020d the id field is excluded",
+  "note": "",
+  "file": "same",
+  "sections": [
+    [
+      "s",
+      "s",
+      "same"
+    ]
+  ]
+}

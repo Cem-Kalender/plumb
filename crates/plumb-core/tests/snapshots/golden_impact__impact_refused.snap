@@ -1,0 +1,27 @@
+---
+source: crates/plumb-core/tests/golden_impact.rs
+expression: "golden(\"impact-errors\", \"rule-payment-terms#limitz\", false)"
+---
+{
+  "plumb_format": 1,
+  "command": "impact",
+  "complete": true,
+  "result": {
+    "changed": [],
+    "direct": [],
+    "transitive": [],
+    "soft": [],
+    "cycles": [],
+    "target": "rule-payment-terms#limitz",
+    "soft_requested": false,
+    "validation_findings": 5,
+    "refused": {
+      "rule": "ref.unknown-anchor",
+      "value": "rule-payment-terms#limitz",
+      "message": "`rule-payment-terms` has no section with anchor `limitz`",
+      "fix": "pass a document ID, `<id>#<anchor>`, or the corpus-relative path of a knowledge file",
+      "suggestion": "rule-payment-terms#limits"
+    }
+  },
+  "errors": []
+}

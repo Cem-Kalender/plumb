@@ -1,0 +1,21 @@
+---
+source: crates/plumb-core/tests/golden_stale.rs
+assertion_line: 76
+expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
+---
+{
+  "plumb_format": 1,
+  "command": "lock",
+  "complete": true,
+  "result": {
+    "written": true,
+    "check": null,
+    "refused_by": {
+      "findings": [],
+      "unresolved": []
+    },
+    "untouched_findings": 0,
+    "untouched": []
+  },
+  "errors": []
+}

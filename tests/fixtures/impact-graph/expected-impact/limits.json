@@ -1,0 +1,15 @@
+{
+  "target": "rule-payment-terms#limits",
+  "soft": false,
+  "changed": ["rule-payment-terms", "rule-payment-terms#limits"],
+  "direct": [
+    {"address": "proc-invoice-approval#step-1", "distance": 1, "class": "hard", "via": ["procedures/invoice-approval.md:10"]},
+    {"address": "rule-discounts", "distance": 1, "class": "hard", "via": ["rules/discounts.md:7"]}
+  ],
+  "transitive": [
+    {"address": "proc-collections", "distance": 2, "class": "hard", "via": ["procedures/collections.md:7"]},
+    {"address": "proc-refunds#step-1", "distance": 2, "class": "hard", "via": ["procedures/refunds.md:13"]}
+  ],
+  "soft_entries": [],
+  "cycles": []
+}

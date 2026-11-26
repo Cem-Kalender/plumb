@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020a blank lines",
+  "note": "",
+  "file": "same",
+  "sections": [
+    [
+      "s",
+      "s",
+      "same"
+    ]
+  ]
+}

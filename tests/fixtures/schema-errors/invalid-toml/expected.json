@@ -1,0 +1,7 @@
+[
+  {
+    "key": "",
+    "code": "invalid-toml",
+    "message": "plumb.toml is not valid TOML: extra `=`, expected nothing"
+  }
+]

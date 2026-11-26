@@ -1,0 +1,12 @@
+{
+  "target": "rule-payment-terms#limits",
+  "soft": false,
+  "changed": ["rule-payment-terms", "rule-payment-terms#limits"],
+  "direct": [
+    {"address": "proc-p#step-1", "distance": 1, "class": "hard", "via": ["procedures/p.md:10"]}
+  ],
+  "transitive": [],
+  "soft_entries": [],
+  "cycles": [],
+  "validation_findings": 5
+}

@@ -1,0 +1,31 @@
+[package]
+name = "plumb"
+description = "Deterministic consistency checks for markdown knowledge bases"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "plumb"
+path = "src/main.rs"
+
+[dependencies]
+plumb-core.workspace = true
+clap.workspace = true
+walkdir.workspace = true
+globset.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+# Golden outputs of the hook adapters (T085).
+insta.workspace = true
+plumb-fixtures.workspace = true
+
+[lints]
+workspace = true

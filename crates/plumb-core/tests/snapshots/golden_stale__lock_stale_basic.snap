@@ -1,0 +1,21 @@
+---
+source: crates/plumb-core/tests/golden_stale.rs
+assertion_line: 52
+expression: "lockfile::render(&corpus(None))"
+---
+{"plumb_lock":1}
+{"node":"proc-approval","path":"procedures/approval.md","fp":"7eaf21a753da8c506689976919aee8c4","src":"2d168383ce4fbb52e27f0d49a132d4d0"}
+{"node":"proc-approval#step-1","path":"procedures/approval.md","fp":"932f9a9cf31202b93fd2634a1b50bc05"}
+{"node":"proc-approval#step-2","path":"procedures/approval.md","fp":"4a93b08d1d28f22e5fdff5bb41b56393"}
+{"node":"proc-archive","path":"procedures/archive.md","fp":"f59b5051f026f550a097c4f8e66659aa","src":"b67b3eba357e29220e1b93a958b24388"}
+{"node":"reg-late-payment","path":"regulations/late-payment.md","fp":"275d8d8d9a30d70f3e437c84cddd7a67","src":"3200b2d73c97fea99fd1bc238581d960"}
+{"node":"reg-late-payment#article-4","path":"regulations/late-payment.md","fp":"9be3adb7769f6821ecc1630113341d3a"}
+{"node":"rule-audit","path":"rules/audit.md","fp":"97dd77f474528195576b38aec9596b4c","src":"641f6396f7f49d4eceafd64aa23daa23"}
+{"node":"rule-payment-terms","path":"rules/payment-terms.md","fp":"bbffd0a6d676dd64a230a88b992f165f","src":"c4aaa097b09e33b146606d0396750551"}
+{"node":"rule-payment-terms#limits","path":"rules/payment-terms.md","fp":"efb5c270a12d222375f1f303edab113f"}
+{"node":"rule-payment-terms#scope","path":"rules/payment-terms.md","fp":"def909b21ad87ea39c4a7cf1698d9114"}
+{"edge":"proc-approval#step-1","type":"requires","to":"rule-payment-terms#limits"}
+{"edge":"proc-approval#step-2","type":"requires","to":"rule-payment-terms#scope"}
+{"edge":"proc-archive","type":"requires","to":"rule-payment-terms"}
+{"edge":"rule-audit","type":"requires","to":"proc-approval#step-2"}
+{"edge":"rule-payment-terms","type":"requires","to":"reg-late-payment#article-4"}

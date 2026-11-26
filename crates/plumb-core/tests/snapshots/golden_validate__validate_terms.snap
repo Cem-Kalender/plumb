@@ -1,0 +1,69 @@
+---
+source: crates/plumb-core/tests/golden_validate.rs
+expression: env.to_json()
+---
+{
+  "plumb_format": 1,
+  "command": "validate",
+  "complete": true,
+  "result": {
+    "findings": [
+      {
+        "rule": "term.duplicate",
+        "path": "definitions/due-a.md",
+        "line": 6,
+        "value": "Due Date",
+        "message": "term `due date` is declared 3 times in 2 files; each term must be defined in one file",
+        "fix": "keep the declaration in the one file that defines the term, remove it from the others, and reference that definition (for example with `uses-term`) where the term is used",
+        "related": [
+          {
+            "path": "definitions/due-a.md",
+            "line": 7
+          },
+          {
+            "path": "definitions/due-b.md",
+            "line": 6
+          }
+        ]
+      },
+      {
+        "rule": "term.duplicate",
+        "path": "definitions/echeance-1.md",
+        "line": 6,
+        "value": "ÉCHÉANCE",
+        "message": "term `échéance` is declared 2 times in 2 files; each term must be defined in one file",
+        "fix": "keep the declaration in the one file that defines the term, remove it from the others, and reference that definition (for example with `uses-term`) where the term is used",
+        "related": [
+          {
+            "path": "definitions/echeance-2.md",
+            "line": 6
+          }
+        ]
+      },
+      {
+        "rule": "term.duplicate",
+        "path": "definitions/payment-tab.md",
+        "line": 6,
+        "value": "payment\tterm",
+        "message": "term `payment term` is declared 3 times in 3 files; each term must be defined in one file",
+        "fix": "keep the declaration in the one file that defines the term, remove it from the others, and reference that definition (for example with `uses-term`) where the term is used",
+        "related": [
+          {
+            "path": "definitions/payment-term-copy.md",
+            "line": 6
+          },
+          {
+            "path": "definitions/payment-term.md",
+            "line": 6
+          }
+        ]
+      }
+    ],
+    "cycles": [],
+    "counts": {
+      "term.duplicate": 3
+    },
+    "files": 10
+  },
+  "errors": []
+}

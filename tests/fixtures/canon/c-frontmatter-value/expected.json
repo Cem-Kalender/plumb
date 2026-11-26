@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020c frontmatter value change",
+  "note": "",
+  "file": "different",
+  "sections": [
+    [
+      "s",
+      "s",
+      "same"
+    ]
+  ]
+}

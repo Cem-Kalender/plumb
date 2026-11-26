@@ -1,0 +1,33 @@
+# plumb in CI
+
+`examples/github-actions/plumb.yml` is a complete GitHub Actions workflow for a repository that
+holds a plumb corpus. Copy it to `.github/workflows/plumb.yml`, set `PLUMB_ROOT` if the corpus
+is not the repository root, and point the install step at a plumb release.
+
+It runs, in order:
+
+1. **`plumb validate`** — every finding in the corpus fails the build, including findings in
+   files nobody touched (the agent hooks only block on touched files; CI catches the rest).
+2. **`plumb stale --baseline <the target branch's lock>`** on pull requests — the target
+   branch's `plumb.lock` is read with `git show origin/<base>:plumb.lock` into
+   `$RUNNER_TEMP/base.lock`. Comparing against the target branch, not the pull request's own
+   lock, means a pull request cannot hide unresolved dependents by committing an updated lock
+   (FR-025b). When the target branch has no lock yet, the step is skipped with a notice.
+3. **`plumb lock --check`** — the committed `plumb.lock` must be exactly what `plumb lock` writes
+   for the corpus (after line-ending normalization). This also guards lock merge conflicts:
+   take either side and run `plumb lock` (FR-025c).
+4. **`plumb ack --prune`** on pushes to `main` only — removes acknowledgements whose dependency
+   fingerprint differs from the lock, and commits the result. Pull requests keep their
+   acknowledgements, because CI compares them against the target branch's lock (FR-030).
+   Pruning never changes a staleness result; it refuses if the lock is out of date.
+
+Exit codes are listed in [exit-codes.md](exit-codes.md); exit 4 from `stale` means no baseline.
+
+## plumb's own CI
+
+The plumb repository's `.github/workflows/ci.yml` runs formatting, clippy and the tests on
+Linux, macOS and Windows, the JSON Schema drift check (`--features json-schema`), and, on pull
+requests, the instruction-count benchmark gate: gungraun benchmarks of the merge base and of
+the pull request in one Linux job, failing on a regression above 3% of instructions per
+benchmark ([benchmarks.md](benchmarks.md)). `.github/workflows/release.yml` builds the release
+binaries.

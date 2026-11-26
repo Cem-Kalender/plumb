@@ -1,0 +1,7 @@
+[
+  {
+    "key": "doc_types.rule.id_prefix",
+    "code": "invalid-name",
+    "message": "id_prefix `Rule` must match [a-z0-9]+(-[a-z0-9]+)*"
+  }
+]

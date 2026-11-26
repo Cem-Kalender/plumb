@@ -1,0 +1,61 @@
+---
+source: crates/plumb-core/tests/impact_changed.rs
+assertion_line: 261
+expression: "Envelope::new(\"impact\", r.complete, &r.result, vec![]).to_json()"
+---
+{
+  "plumb_format": 1,
+  "command": "impact",
+  "complete": true,
+  "result": {
+    "changed": [
+      "rule-payment-terms",
+      "rule-payment-terms#scope"
+    ],
+    "direct": [
+      {
+        "address": "proc-approval#step-2",
+        "distance": 1,
+        "class": "hard",
+        "via": [
+          {
+            "path": "procedures/approval.md",
+            "line": 16
+          }
+        ]
+      },
+      {
+        "address": "proc-archive",
+        "distance": 1,
+        "class": "hard",
+        "via": [
+          {
+            "path": "procedures/archive.md",
+            "line": 7
+          }
+        ]
+      }
+    ],
+    "transitive": [
+      {
+        "address": "rule-audit",
+        "distance": 2,
+        "class": "hard",
+        "via": [
+          {
+            "path": "rules/audit.md",
+            "line": 7
+          }
+        ]
+      }
+    ],
+    "soft": [],
+    "cycles": [],
+    "target": "rules/payment-terms.md",
+    "soft_requested": false,
+    "validation_findings": 0,
+    "refused": null,
+    "changed_against": "committed"
+  },
+  "errors": []
+}

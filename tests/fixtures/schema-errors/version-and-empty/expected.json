@@ -1,0 +1,17 @@
+[
+  {
+    "key": "doc_types",
+    "code": "missing-key",
+    "message": "at least one doc type is required"
+  },
+  {
+    "key": "ref_types",
+    "code": "missing-key",
+    "message": "at least one reference type is required"
+  },
+  {
+    "key": "schema_version",
+    "code": "invalid-value",
+    "message": "unsupported schema_version; expected 1"
+  }
+]

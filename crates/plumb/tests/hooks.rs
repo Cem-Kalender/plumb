@@ -1,0 +1,684 @@
+//! Claude Code hook adapters (T085, T087): golden outputs for post-edit and stop, the error
+//! paths (always exit 0, never fail open), truncation, the no-lock fallback, `--format json`,
+//! and determinism. Inputs are the recorded hook JSON in `tests/fixtures/hooks/stdin/`; stdin is
+//! an in-memory buffer, so no test can block on it.
+
+mod common;
+
+use std::path::Path;
+
+use common::{ShuffledLister, fixture_dir};
+use plumb::Env;
+use plumb::fs::{Lister, WalkdirLister};
+
+const CAP: usize = 9_000;
+
+struct Out {
+    code: i32,
+    stdout: String,
+    stderr: String,
+}
+
+fn run(args: &[&str], cwd: &Path, stdin: &str, lister: &dyn Lister, threads: Option<usize>) -> Out {
+    let env = Env {
+        cwd: cwd.to_path_buf(),
+        lister,
+        threads,
+    };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut full = vec!["plumb"];
+    full.extend_from_slice(args);
+    let code = plumb::run_io(full, &env, &mut stdin.as_bytes(), &mut out, &mut err);
+    Out {
+        code,
+        stdout: String::from_utf8(out).unwrap(),
+        stderr: String::from_utf8(err).unwrap(),
+    }
+}
+
+fn hook(event: &str, cwd: &Path, stdin: &str) -> Out {
+    let out = run(&["hook", "claude", event], cwd, stdin, &WalkdirLister, None);
+    assert_eq!(
+        out.code, 0,
+        "hooks always exit 0: {}{}",
+        out.stdout, out.stderr
+    );
+    out
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    for entry in std::fs::read_dir(from).unwrap() {
+        let p = entry.unwrap().path();
+        let target = to.join(p.file_name().unwrap());
+        if p.is_dir() {
+            std::fs::create_dir_all(&target).unwrap();
+            copy_dir(&p, &target);
+        } else {
+            std::fs::copy(&p, &target).unwrap();
+        }
+    }
+}
+
+/// A temporary copy of `<fixture>/base` with `changes/<overlay>/files` laid over it.
+fn corpus(fixture: &str, overlay: Option<&str>) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir(fixture).join("base"), dir.path());
+    if let Some(o) = overlay {
+        copy_dir(
+            &fixture_dir(fixture).join("changes").join(o).join("files"),
+            dir.path(),
+        );
+    }
+    dir
+}
+
+/// A recorded hook input with its placeholders filled in.
+fn stdin(name: &str, cwd: &Path, file: &str) -> String {
+    let text = std::fs::read_to_string(fixture_dir("hooks/stdin").join(name)).unwrap();
+    let js = |s: &str| serde_json::to_string(s).unwrap();
+    let strip = |s: String| s[1..s.len() - 1].to_string();
+    text.replace("{FILE_PATH}", &strip(js(file)))
+        .replace("{CWD}", &strip(js(&cwd.to_string_lossy())))
+        .replace("{TRANSCRIPT}", "transcript.jsonl")
+        .trim_end()
+        .to_string()
+}
+
+fn abs(dir: &Path, rel: &str) -> String {
+    dir.join(rel).to_string_lossy().into_owned()
+}
+
+fn context(out: &Out) -> String {
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["hookSpecificOutput"]["hookEventName"], "PostToolUse");
+    v["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+fn reason(out: &Out) -> String {
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["decision"], "block", "{}", out.stdout);
+    v["reason"].as_str().unwrap().to_string()
+}
+
+/// The committed fixture locks are exactly what plumb writes for `base/`; set
+/// `PLUMB_REGENERATE_FIXTURE_LOCKS=1` to rewrite them after a deliberate change.
+#[test]
+fn fixture_locks_are_current() {
+    for fixture in ["hooks", "hooks-broken"] {
+        let base = fixture_dir(fixture).join("base");
+        let corpus = plumb::fs::load_corpus(&base, &WalkdirLister).unwrap();
+        let want = plumb_core::lockfile::render(&corpus);
+        if std::env::var_os("PLUMB_REGENERATE_FIXTURE_LOCKS").is_some() {
+            std::fs::write(base.join("plumb.lock"), &want).unwrap();
+        }
+        let have = std::fs::read_to_string(base.join("plumb.lock")).unwrap();
+        assert_eq!(have, want, "{fixture}/base/plumb.lock is out of date");
+    }
+}
+
+// ---- post-edit ----
+
+#[test]
+fn post_edit_small_impact() {
+    let dir = corpus("hooks", Some("small-impact"));
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    insta::assert_snapshot!("post_edit_small", ctx);
+    assert!(ctx.contains("proc-approval#step-1") && ctx.contains("proc-archive"));
+    assert!(
+        !ctx.contains("rules/legacy.md"),
+        "untouched findings are not shown"
+    );
+}
+
+#[test]
+fn post_edit_backslash_path_is_the_same() {
+    let dir = corpus("hooks", Some("small-impact"));
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let normal = hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    );
+    let back = hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file.replace('/', "\\")),
+    );
+    assert_eq!(normal.stdout, back.stdout);
+    // A relative path with backslashes, from the working directory.
+    let rel = hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), "rules\\payment-terms.md"),
+    );
+    assert_eq!(normal.stdout, rel.stdout);
+}
+
+#[test]
+fn post_edit_truncated() {
+    let dir = corpus("hooks", Some("large-impact"));
+    let file = abs(dir.path(), "rules/fees.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(ctx.chars().count() <= CAP, "{}", ctx.chars().count());
+    let last = ctx.lines().last().unwrap();
+    let shown = ctx.lines().filter(|l| l.starts_with("direct ")).count();
+    assert!(shown > 0 && shown < 150, "{shown}");
+    assert_eq!(
+        last,
+        format!(
+            "plumb: list truncated, {} more entries omitted. Full list: plumb impact --changed rules/fees.md",
+            150 - shown
+        )
+    );
+    insta::assert_snapshot!(
+        "post_edit_truncated_tail",
+        ctx.lines().rev().take(3).collect::<Vec<_>>().join("\n")
+    );
+}
+
+#[test]
+fn post_edit_outside_corpus_prints_nothing() {
+    let dir = corpus("hooks", Some("small-impact"));
+    std::fs::create_dir_all(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/main.rs"), "fn main() {}\n").unwrap();
+    std::fs::create_dir_all(dir.path().join("drafts")).unwrap();
+    std::fs::write(dir.path().join("drafts/idea.md"), "# Idea\n").unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    std::fs::write(elsewhere.path().join("notes.md"), "# Notes\n").unwrap();
+    for file in [
+        abs(dir.path(), "src/main.rs"),
+        abs(dir.path(), "drafts/idea.md"),
+        abs(elsewhere.path(), "notes.md"),
+        "../outside.md".to_string(),
+    ] {
+        let out = hook(
+            "post-edit",
+            dir.path(),
+            &stdin("post-edit.json", dir.path(), &file),
+        );
+        assert_eq!(out.stdout, "", "{file}");
+    }
+}
+
+#[test]
+fn post_edit_without_lock_shows_all_dependents() {
+    let dir = corpus("hooks", Some("small-impact"));
+    std::fs::remove_file(dir.path().join("plumb.lock")).unwrap();
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(
+        ctx.starts_with("plumb: no lock yet — showing all dependents of this file.\n"),
+        "{ctx}"
+    );
+    insta::assert_snapshot!("post_edit_no_lock", ctx);
+}
+
+#[test]
+fn post_edit_error_paths_report_in_the_context() {
+    const ERR: &str = "plumb: ERROR — impact could not be computed: ";
+    // Invalid plumb.toml.
+    let dir = corpus("hooks", Some("invalid-schema"));
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(ctx.starts_with(ERR), "{ctx}");
+    // An unreadable corpus file (not UTF-8).
+    let dir = corpus("hooks", Some("small-impact"));
+    std::fs::write(
+        dir.path().join("rules/audit.md"),
+        b"---\nid: rule-audit\xff\n---\n",
+    )
+    .unwrap();
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(
+        ctx.starts_with(ERR) && ctx.contains("rules/audit.md"),
+        "{ctx}"
+    );
+    // No plumb.toml found.
+    let empty = tempfile::tempdir().unwrap();
+    let file = abs(empty.path(), "a.md");
+    let ctx = context(&hook(
+        "post-edit",
+        empty.path(),
+        &stdin("post-edit.json", empty.path(), &file),
+    ));
+    assert!(ctx.starts_with(ERR) && ctx.contains("plumb.toml"), "{ctx}");
+    // Hook input that is not JSON.
+    let ctx = context(&hook("post-edit", dir.path(), "not json"));
+    assert!(ctx.starts_with(ERR), "{ctx}");
+}
+
+#[test]
+fn post_edit_findings_come_first() {
+    let dir = corpus("hooks-broken", Some("edit-with-findings"));
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    let finding = ctx.find("ref.unknown-target").expect("finding shown");
+    let entry = ctx.find("\ndirect ").expect("impact shown");
+    assert!(finding < entry, "{ctx}");
+    insta::assert_snapshot!("post_edit_findings", ctx);
+}
+
+// ---- stop ----
+
+const OPTIONS: [&str; 3] = [
+    "(1) update the dependent",
+    "(2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason \"…\"",
+    "(3) report the unresolved dependents to the user",
+];
+
+#[test]
+fn stop_blocks_with_three_options() {
+    let dir = corpus("hooks", Some("small-impact"));
+    let lock_before = std::fs::read_to_string(dir.path().join("plumb.lock")).unwrap();
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    for o in OPTIONS {
+        assert!(r.contains(o), "missing option {o:?}: {r}");
+    }
+    assert!(r.contains("proc-approval#step-1") && r.contains("proc-archive"));
+    assert!(
+        !r.contains("rules/legacy.md"),
+        "untouched findings never block"
+    );
+    insta::assert_snapshot!("stop_block", r);
+    // stop_hook_active: still blocks, with the same reason.
+    let active = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop-active.json", dir.path(), ""),
+    ));
+    assert_eq!(active, r);
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("plumb.lock")).unwrap(),
+        lock_before,
+        "a blocked stop never writes the lock"
+    );
+}
+
+#[test]
+fn stop_truncated_block() {
+    let dir = corpus("hooks", Some("large-impact"));
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    assert!(r.chars().count() <= CAP);
+    for o in OPTIONS {
+        assert!(r.contains(o), "options survive truncation: {o:?}");
+    }
+    let shown = r
+        .lines()
+        .filter(|l| l.starts_with("- proc-fee-check-"))
+        .count();
+    let last = r.lines().last().unwrap();
+    assert_eq!(
+        last,
+        format!(
+            "plumb: list truncated, {} more entries omitted. Full list: plumb stale",
+            150 - shown
+        )
+    );
+}
+
+#[test]
+fn stop_passes_and_writes_the_lock() {
+    let dir = corpus("hooks", Some("small-impact"));
+    for dependent in ["proc-approval#step-1", "proc-archive"] {
+        let dependency = if dependent == "proc-archive" {
+            "rule-payment-terms"
+        } else {
+            "rule-payment-terms#limits"
+        };
+        let out = run(
+            &[
+                "ack",
+                dependent,
+                "--on",
+                dependency,
+                "--reason",
+                "Reviewed.",
+            ],
+            dir.path(),
+            "",
+            &WalkdirLister,
+            None,
+        );
+        assert_eq!(out.code, 0, "{}", out.stdout);
+    }
+    let before = std::fs::read_to_string(dir.path().join("plumb.lock")).unwrap();
+    let out = hook("stop", dir.path(), &stdin("stop.json", dir.path(), ""));
+    assert_eq!(out.stdout, "", "a passing stop prints nothing");
+    let after = std::fs::read_to_string(dir.path().join("plumb.lock")).unwrap();
+    assert_ne!(before, after, "the lock was updated");
+    let check = run(&["lock", "--check"], dir.path(), "", &WalkdirLister, None);
+    assert_eq!(check.code, 0);
+    // The pre-existing finding in an untouched file did not block, and validate still fails.
+    let v = run(&["validate"], dir.path(), "", &WalkdirLister, None);
+    assert_eq!(v.code, 1);
+    assert!(v.stdout.contains("rules/legacy.md"));
+}
+
+#[test]
+fn stop_blocks_on_findings_in_touched_files() {
+    let dir = corpus("hooks-broken", Some("edit-with-findings"));
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    for o in OPTIONS {
+        assert!(r.contains(o));
+    }
+    assert!(r.contains("ref.unknown-target") && r.contains("proc-approval#step-1"));
+    insta::assert_snapshot!("stop_block_findings", r);
+}
+
+#[test]
+fn stop_error_paths_block() {
+    let prefix = "plumb could not check completion: ";
+    let suffix = ". Fix the error or report it to the user.";
+    let check = |dir: &Path, stdin_text: &str, needle: &str| {
+        let r = reason(&hook("stop", dir, stdin_text));
+        assert!(r.starts_with(prefix) && r.ends_with(suffix), "{r}");
+        assert!(r.contains(needle), "{needle}: {r}");
+    };
+    let dir = corpus("hooks", Some("invalid-schema"));
+    check(
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+        "plumb.toml",
+    );
+    let dir = corpus("hooks", None);
+    std::fs::write(dir.path().join("rules/audit.md"), b"---\nid: x\xff\n---\n").unwrap();
+    check(
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+        "rules/audit.md",
+    );
+    let empty = tempfile::tempdir().unwrap();
+    check(
+        empty.path(),
+        &stdin("stop.json", empty.path(), ""),
+        "plumb.toml",
+    );
+    let dir = corpus("hooks", None);
+    check(dir.path(), "{", "hook input");
+}
+
+#[test]
+fn stop_without_lock_uses_the_lock_rule() {
+    // No committed lock: nothing is stale, every file is touched, so the pre-existing finding
+    // blocks (the same rule as `plumb lock`).
+    let dir = corpus("hooks", None);
+    std::fs::remove_file(dir.path().join("plumb.lock")).unwrap();
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    assert!(r.contains("rules/legacy.md"), "{r}");
+    assert!(!dir.path().join("plumb.lock").exists());
+}
+
+#[test]
+fn root_flag_from_the_project_directory() {
+    let project = tempfile::tempdir().unwrap();
+    let kb = project.path().join("kb");
+    std::fs::create_dir_all(&kb).unwrap();
+    copy_dir(&fixture_dir("hooks/base"), &kb);
+    copy_dir(&fixture_dir("hooks/changes/small-impact/files"), &kb);
+    let file = abs(&kb, "rules/payment-terms.md");
+    let out = run(
+        &["--root", "kb", "hook", "claude", "post-edit"],
+        project.path(),
+        &stdin("post-edit.json", project.path(), &file),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 0);
+    assert!(context(&out).contains("proc-approval#step-1"));
+}
+
+// ---- --format json ----
+
+#[test]
+fn json_envelopes() {
+    let dir = corpus("hooks", Some("large-impact"));
+    let file = abs(dir.path(), "rules/fees.md");
+    let out = run(
+        &["--format", "json", "hook", "claude", "post-edit"],
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 0);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["command"], "hook claude post-edit");
+    assert_eq!(v["result"]["truncated"], true);
+    let omitted = v["result"]["omitted"].as_u64().unwrap();
+    assert!(omitted > 0);
+    let ctx = v["result"]["claude"]["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap();
+    assert!(ctx.ends_with(&format!(
+        "{omitted} more entries omitted. Full list: plumb impact --changed rules/fees.md"
+    )));
+
+    let small = corpus("hooks", Some("small-impact"));
+    let out = run(
+        &["--format", "json", "hook", "claude", "stop"],
+        small.path(),
+        &stdin("stop.json", small.path(), ""),
+        &WalkdirLister,
+        None,
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["command"], "hook claude stop");
+    assert_eq!(v["result"]["truncated"], false);
+    assert_eq!(v["result"]["omitted"], 0);
+    assert_eq!(v["result"]["claude"]["decision"], "block");
+    insta::assert_snapshot!("stop_json", out.stdout);
+
+    // Nothing to say (outside the corpus): `claude` is null.
+    let out = run(
+        &["--format", "json", "hook", "claude", "post-edit"],
+        small.path(),
+        &stdin("post-edit.json", small.path(), "src/main.rs"),
+        &WalkdirLister,
+        None,
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["result"]["claude"], serde_json::Value::Null);
+}
+
+// ---- determinism (T087) ----
+
+/// Each adapter, on identical copies, under shuffled listings and 1/8 threads: byte-identical
+/// output and (for a passing stop) byte-identical written locks.
+#[test]
+fn adapters_are_deterministic() {
+    let cases: [(&str, Option<&str>, &str, &str, &str); 4] = [
+        (
+            "hooks",
+            Some("small-impact"),
+            "post-edit",
+            "post-edit.json",
+            "rules/payment-terms.md",
+        ),
+        (
+            "hooks",
+            Some("large-impact"),
+            "post-edit",
+            "post-edit.json",
+            "rules/fees.md",
+        ),
+        ("hooks", Some("large-impact"), "stop", "stop.json", ""),
+        ("hooks", None, "stop", "stop.json", ""),
+    ];
+    for (fixture, overlay, event, input, file) in cases {
+        for fmt in ["text", "json"] {
+            let mut seen: Vec<(i32, String, String)> = Vec::new();
+            for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
+                let dir = corpus(fixture, overlay);
+                let file = if file.is_empty() {
+                    String::new()
+                } else {
+                    abs(dir.path(), file)
+                };
+                let text = stdin(input, dir.path(), &file);
+                let args = ["--format", fmt, "hook", "claude", event];
+                let out = if seed == 0 {
+                    run(&args, dir.path(), &text, &WalkdirLister, Some(threads))
+                } else {
+                    run(
+                        &args,
+                        dir.path(),
+                        &text,
+                        &ShuffledLister { seed },
+                        Some(threads),
+                    )
+                };
+                let lock = std::fs::read_to_string(dir.path().join("plumb.lock")).unwrap();
+                seen.push((
+                    out.code,
+                    out.stdout.replace(&*dir.path().to_string_lossy(), "<dir>"),
+                    lock,
+                ));
+            }
+            assert!(
+                seen.windows(2).all(|w| w[0] == w[1]),
+                "{event} {overlay:?} {fmt}"
+            );
+        }
+    }
+}
+
+// ---- the cap holds for every output (review round 1, F1/F1b) ----
+
+/// The notice at the end of a truncated text, parsed: (omitted, full-list command).
+fn notice(text: &str) -> Option<(usize, String)> {
+    let last = text.lines().last()?;
+    let rest = last.strip_prefix("plumb: list truncated, ")?;
+    let (n, rest) = rest
+        .split_once(" more entries omitted. Full list: ")
+        .or_else(|| rest.split_once(" more entry omitted. Full list: "))?;
+    Some((n.parse().ok()?, rest.to_string()))
+}
+
+/// F1: 200 malformed-target markers in the edited file. Findings are entries, so the context
+/// stays under the cap and the notice counts exactly the findings not shown.
+#[test]
+fn post_edit_many_findings_in_the_edited_file() {
+    let dir = corpus("hooks", None);
+    let p = dir.path().join("rules/payment-terms.md");
+    let mut text = std::fs::read_to_string(&p).unwrap();
+    for n in 0..200 {
+        text.push_str(&format!("\n<!-- plumb:requires rule-nope-{n} -->\n"));
+    }
+    std::fs::write(&p, text).unwrap();
+    let v = run(
+        &["--format", "json", "validate"],
+        dir.path(),
+        "",
+        &WalkdirLister,
+        None,
+    );
+    let v: serde_json::Value = serde_json::from_str(&v.stdout).unwrap();
+    let total = v["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["path"] == "rules/payment-terms.md")
+        .count();
+    assert!(total >= 200, "{total}");
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(ctx.chars().count() <= CAP, "{} chars", ctx.chars().count());
+    let shown = ctx
+        .lines()
+        .filter(|l| l.starts_with("rules/payment-terms.md:"))
+        .count();
+    let (omitted, command) = notice(&ctx).expect("truncation notice");
+    assert_eq!(omitted, total - shown, "{ctx}");
+    assert!(command.contains("plumb validate"), "{command}");
+}
+
+/// F1b: 150 unreadable files. Each input error is an entry, in post-edit and in stop.
+#[test]
+fn error_paths_with_many_input_errors_stay_under_the_cap() {
+    let dir = corpus("hooks", Some("small-impact"));
+    for e in std::fs::read_dir(dir.path().join("procedures/bulk")).unwrap() {
+        let p = e.unwrap().path();
+        let mut bytes = std::fs::read(&p).unwrap();
+        bytes.push(0xff);
+        std::fs::write(&p, bytes).unwrap();
+    }
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(
+        ctx.starts_with("plumb: ERROR — impact could not be computed:"),
+        "{ctx}"
+    );
+    assert!(ctx.chars().count() <= CAP, "{} chars", ctx.chars().count());
+    let shown = ctx
+        .lines()
+        .filter(|l| l.contains("procedures/bulk/"))
+        .count();
+    let (omitted, command) = notice(&ctx).expect("truncation notice");
+    assert_eq!(omitted, 150 - shown);
+    assert_eq!(command, "plumb validate");
+
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    assert!(r.starts_with("plumb could not check completion: "), "{r}");
+    assert!(r.contains("Fix the error"), "{r}");
+    assert!(r.chars().count() <= CAP, "{} chars", r.chars().count());
+    let shown = r.lines().filter(|l| l.contains("procedures/bulk/")).count();
+    let (omitted, _) = notice(&r).expect("truncation notice");
+    assert_eq!(omitted, 150 - shown);
+}

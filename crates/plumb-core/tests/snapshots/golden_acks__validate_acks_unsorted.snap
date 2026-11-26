@@ -1,0 +1,30 @@
+---
+source: crates/plumb-core/tests/golden_acks.rs
+assertion_line: 149
+expression: "Envelope::new(\"validate\", v.complete, &v.result, vec![]).to_json()"
+---
+{
+  "plumb_format": 1,
+  "command": "validate",
+  "complete": true,
+  "result": {
+    "findings": [
+      {
+        "rule": "acks.not-canonical",
+        "path": "plumb.acks",
+        "line": 2,
+        "value": "{\"dependent\":\"proc-c\",\"dependency\":\"rule-a#s\",\"fp\":\"0123456789abcdef0123456789abcdef\",\"reason\":\"Not affected.\"}",
+        "message": "plumb.acks is not in canonical form (header first and once, entries sorted by dependent, dependency and fp, no duplicate lines), e.g. after a union merge",
+        "fix": "rewrite plumb.acks in canonical form (sorted, deduplicated, header first)",
+        "suggestion": "plumb ack --normalize",
+        "related": []
+      }
+    ],
+    "cycles": [],
+    "counts": {
+      "acks.not-canonical": 1
+    },
+    "files": 1
+  },
+  "errors": []
+}

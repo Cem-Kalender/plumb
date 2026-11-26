@@ -1,0 +1,17 @@
+[
+  {
+    "key": "constraints[0]",
+    "code": "constraint-shape",
+    "message": "a constraint needs exactly one of `min`, `max` or `forbid = true`"
+  },
+  {
+    "key": "constraints[1].selector",
+    "code": "unknown-reference",
+    "message": "unknown selector `class:medium`; expected a reference type, class:hard or class:soft"
+  },
+  {
+    "key": "constraints[1].to",
+    "code": "unknown-reference",
+    "message": "unknown doc type `memo`"
+  }
+]

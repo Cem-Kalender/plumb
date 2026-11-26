@@ -1,0 +1,19 @@
+---
+source: crates/plumb/tests/hooks.rs
+assertion_line: 514
+expression: out.stdout
+---
+{
+  "plumb_format": 1,
+  "command": "hook claude stop",
+  "complete": true,
+  "result": {
+    "claude": {
+      "decision": "block",
+      "reason": "plumb: you cannot finish yet.\nFor each unresolved stale dependent below, either (1) update the dependent, (2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason \"…\", or (3) report the unresolved dependents to the user.\n2 unresolved stale dependents: their hard dependency changed since the last lock.\n- proc-approval#step-1 depends on rule-payment-terms#limits (changed): plumb ack proc-approval#step-1 --on rule-payment-terms#limits --reason \"…\"\n- proc-archive depends on rule-payment-terms (changed): plumb ack proc-archive --on rule-payment-terms --reason \"…\""
+    },
+    "truncated": false,
+    "omitted": 0
+  },
+  "errors": []
+}

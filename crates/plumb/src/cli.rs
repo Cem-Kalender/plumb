@@ -1,0 +1,145 @@
+//! Command-line definitions (contracts/cli.md).
+
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand, ValueEnum};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum Format {
+    Text,
+    Json,
+}
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "plumb",
+    version,
+    about = "Deterministic consistency checks for markdown knowledge bases"
+)]
+pub struct Cli {
+    /// Corpus root (default: nearest ancestor of the working directory containing plumb.toml).
+    #[arg(long, global = true)]
+    pub root: Option<PathBuf>,
+    /// Output format.
+    #[arg(long, global = true, value_enum, default_value = "text")]
+    pub format: Format,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Report every finding.
+    Validate,
+    /// Dependents of a file ID, file path or section address.
+    Impact {
+        target: String,
+        #[arg(long)]
+        soft: bool,
+        #[arg(long)]
+        changed: bool,
+        #[arg(long)]
+        baseline: Option<PathBuf>,
+    },
+    /// Stale dependents and their status.
+    Stale {
+        #[arg(long)]
+        baseline: Option<PathBuf>,
+    },
+    /// Write plumb.lock (or compare with --check).
+    Lock {
+        #[arg(long)]
+        check: bool,
+    },
+    /// Acknowledge a stale edge, prune or normalize plumb.acks.
+    Ack {
+        dependent: Option<String>,
+        #[arg(long)]
+        on: Option<String>,
+        #[arg(long)]
+        reason: Option<String>,
+        #[arg(long)]
+        prune: bool,
+        #[arg(long)]
+        normalize: bool,
+    },
+    /// Create a file of a document type.
+    New {
+        doc_type: String,
+        #[arg(long)]
+        title: String,
+        #[arg(long)]
+        id: Option<String>,
+    },
+    /// Insert a typed reference.
+    Link {
+        source: String,
+        ref_type: String,
+        target: String,
+    },
+    /// Rename an ID or section address everywhere.
+    RenameId { old: String, new: String },
+    /// Generate agent guidance from the schema.
+    Guide {
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        check: bool,
+    },
+    /// Export the full graph.
+    Graph,
+    /// Agent hook adapters.
+    Hook {
+        #[command(subcommand)]
+        agent: HookAgent,
+    },
+    /// Internal: dump the parsed corpus (testing aid, not part of the output contract).
+    #[command(name = "debug-parse", hide = true)]
+    DebugParse,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum HookAgent {
+    /// Claude Code adapters.
+    Claude {
+        #[command(subcommand)]
+        event: ClaudeEvent,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ClaudeEvent {
+    PostEdit,
+    Stop,
+}
+
+impl Command {
+    /// The command name as written in output envelopes.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Command::Validate => "validate",
+            Command::Impact { .. } => "impact",
+            Command::Stale { .. } => "stale",
+            Command::Lock { .. } => "lock",
+            Command::Ack { .. } => "ack",
+            Command::New { .. } => "new",
+            Command::Link { .. } => "link",
+            Command::RenameId { .. } => "rename-id",
+            Command::Guide { .. } => "guide",
+            Command::Graph => "graph",
+            Command::Hook {
+                agent:
+                    HookAgent::Claude {
+                        event: ClaudeEvent::PostEdit,
+                    },
+            } => "hook claude post-edit",
+            Command::Hook {
+                agent:
+                    HookAgent::Claude {
+                        event: ClaudeEvent::Stop,
+                    },
+            } => "hook claude stop",
+            Command::DebugParse => "debug-parse",
+        }
+    }
+}

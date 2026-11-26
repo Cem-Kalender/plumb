@@ -1,0 +1,1 @@
+{"session_id":"00000000-0000-0000-0000-000000000000","transcript_path":"{TRANSCRIPT}","cwd":"{CWD}","permission_mode":"default","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"{FILE_PATH}","old_string":"30 days","new_string":"45 days","replace_all":false},"tool_response":{"filePath":"{FILE_PATH}","success":true}}

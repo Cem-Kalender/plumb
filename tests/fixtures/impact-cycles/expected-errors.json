@@ -1,0 +1,4 @@
+[
+  {"rule": "cycle", "path": "rules/a.md", "line": 1, "value": "rule-a -> rule-b -> rule-c -> rule-a", "suggestion": null},
+  {"rule": "cycle", "path": "rules/x.md", "line": 1, "value": "rule-x =contains=> rule-x#s -> rule-y -> rule-x", "suggestion": null}
+]

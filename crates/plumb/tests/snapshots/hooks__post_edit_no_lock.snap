@@ -1,0 +1,11 @@
+---
+source: crates/plumb/tests/hooks.rs
+assertion_line: 229
+expression: ctx
+---
+plumb: no lock yet — showing all dependents of this file.
+plumb: the edit to rules/payment-terms.md changed rule-payment-terms, rule-payment-terms#limits, rule-payment-terms#scope. 3 direct dependents and 1 transitive dependent to review; update each one that depends on what changed:
+direct 1 proc-approval#step-1 (hard) via procedures/approval.md:10
+direct 1 proc-approval#step-2 (hard) via procedures/approval.md:16
+direct 1 proc-archive (hard) via procedures/archive.md:7
+transitive 2 rule-audit (hard) via rules/audit.md:7

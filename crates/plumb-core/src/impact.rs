@@ -1,0 +1,675 @@
+//! Impact (US2): the dependents to review after a change (FR-014–FR-018b, research R7).
+//!
+//! - **Target** (FR-014): a corpus path, a document ID or `<id>#<anchor>`. A file target (ID or
+//!   path) means the whole file changed: the file and all its sections. A section target means
+//!   that section changed.
+//! - **Changed items** (FR-015): the target, plus everything that contains it — its enclosing
+//!   sections and its file. They are listed in `changed` and never as dependents.
+//! - **Distances** (FR-017): a 0-1 BFS over the reversed propagation graph. A hard reference
+//!   costs 1 and containment costs 0, since a change to a section is a change to its containers.
+//!   Neighbours are visited in address order (the sorted graph helpers).
+//! - **Entries** (FR-017): every affected address, other than a changed item, that is the source
+//!   of a hard reference to an affected address. Its distance is the number of hard references on
+//!   the shortest path from the changed items. `via` lists every reference on a shortest path to
+//!   it: its own references to an address one closer, and, through containment, those of its
+//!   sections at the same distance.
+//! - **Soft** (FR-016): with `--soft`, the direct soft referrers of the changed items, not
+//!   followed onward. An address that is already a hard dependent is listed once, as hard.
+//! - **Cycles** (FR-018): every cycle component that contains an affected address, in the
+//!   FR-018b form.
+//!
+//! Every step is linear in the size of the graph (up to the logarithmic factor of sorted
+//! neighbour lists).
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use petgraph::graph::NodeIndex;
+use serde::Serialize;
+
+use crate::graph::{CycleComponent, EdgeKind, Graph};
+use crate::hints::NearIndex;
+use crate::model::{Address, Location};
+use crate::parse::{Document, RawScalar};
+use crate::schema::RefClass;
+use crate::validate::finding::RuleCode;
+use crate::{Corpus, InputError, Parsed};
+
+/// What to compute impact for.
+pub struct ImpactRequest<'a> {
+    /// A corpus-relative path, a document ID or `<id>#<anchor>`.
+    pub target: &'a str,
+    /// Include the direct soft referrers of the changed items (FR-016).
+    pub soft: bool,
+}
+
+/// One dependent (data-model.md `ImpactEntry`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct ImpactEntry {
+    pub address: Address,
+    /// Number of hard references on the shortest path from the changed items (≥ 1).
+    pub distance: u32,
+    /// `hard` or `soft`.
+    pub class: &'static str,
+    /// The references through which the entry was reached, sorted by (path, line).
+    pub via: Vec<Location>,
+}
+
+/// Why a target was refused: unknown, ambiguous, deleted, malformed, or a file without a usable
+/// ID. Shaped like a finding without a location (the target is not in a file).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct TargetError {
+    pub rule: RuleCode,
+    /// The target as given.
+    pub value: String,
+    pub message: String,
+    pub fix: String,
+    /// A target that would be accepted (R14, local rule): omitted when there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<String>,
+}
+
+/// The `result` object of `impact` (contracts/output-json.md). The first five fields are the
+/// format-1 contract; the rest are additive.
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct ImpactResult {
+    /// The changed items: the target, its enclosing sections and its file (and, for a file
+    /// target, all its sections), in byte order.
+    pub changed: Vec<Address>,
+    /// Dependents at distance 1, sorted by address.
+    pub direct: Vec<ImpactEntry>,
+    /// Dependents at distance ≥ 2, sorted by (distance, address).
+    pub transitive: Vec<ImpactEntry>,
+    /// Direct soft referrers of the changed items (only with `--soft`), sorted by address.
+    pub soft: Vec<ImpactEntry>,
+    /// Cycle components containing an affected address, sorted by smallest member.
+    pub cycles: Vec<CycleComponent>,
+    /// The target as given.
+    pub target: String,
+    /// Whether soft referrers were requested (an empty `soft` list is then meaningful).
+    pub soft_requested: bool,
+    /// Validation findings in the corpus. References with findings are not in the graph, so a
+    /// non-zero count means dependents may be missing: run `plumb validate`.
+    pub validation_findings: usize,
+    /// Set when the target was refused; the lists are then empty.
+    pub refused: Option<TargetError>,
+    /// `impact --changed` only (additive): what the changed items were compared with —
+    /// `committed` or `explicit` lock, or `none` for the post-edit adapter's no-lock fallback
+    /// (every section of the file counts as changed). Absent for a plain `impact`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed_against: Option<&'static str>,
+}
+
+/// An impact run: the result, whether all input was processed, and the input errors.
+#[derive(Clone, Debug)]
+pub struct Impact {
+    pub result: ImpactResult,
+    pub complete: bool,
+    pub errors: Vec<InputError>,
+}
+
+/// Compute the impact of a change to `req.target`.
+pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
+    let parsed = corpus.parse();
+    let validation = crate::validate::validate_parsed(corpus, &parsed);
+    let mut result = ImpactResult {
+        changed: Vec::new(),
+        direct: Vec::new(),
+        transitive: Vec::new(),
+        soft: Vec::new(),
+        cycles: Vec::new(),
+        target: req.target.to_string(),
+        soft_requested: req.soft,
+        validation_findings: validation.result.findings.len(),
+        refused: None,
+        changed_against: None,
+    };
+    match resolve(corpus, &parsed, req.target) {
+        Err(e) => result.refused = Some(e),
+        Ok(seeds) => compute(
+            &parsed.graph,
+            &validation.result.cycles,
+            &seeds,
+            req.soft,
+            &mut result,
+        ),
+    }
+    let mut errors = corpus.input_errors.clone();
+    errors.sort();
+    Impact {
+        result,
+        complete: validation.complete,
+        errors,
+    }
+}
+
+/// What `impact --changed` computes impact for.
+pub struct ChangedRequest<'a> {
+    /// A corpus-relative path or a document ID (a whole file).
+    pub target: &'a str,
+    pub soft: bool,
+    /// Without a baseline, count every section of the file as changed (the post-edit adapter's
+    /// no-lock fallback) instead of reporting "no baseline".
+    pub fallback: bool,
+}
+
+/// An `impact --changed` run.
+#[derive(Clone, Debug)]
+pub struct ImpactChanged {
+    pub result: ImpactResult,
+    /// No explicit baseline and no committed lock, and no fallback requested (CLI exit 4).
+    pub no_baseline: bool,
+    /// The validation findings in the target file (the post-edit adapter shows them first).
+    pub file_findings: Vec<crate::validate::finding::Finding>,
+    pub complete: bool,
+    pub errors: Vec<InputError>,
+}
+
+/// `impact --changed <file>` (T088): the changed items are the file and those of its sections
+/// whose fingerprint differs from the baseline (the explicit baseline, else the committed lock),
+/// or that the baseline does not have (a new file or anchor counts entirely). A section change
+/// always changes its file's fingerprint, and its enclosing sections', so the set is closed under
+/// FR-015. Nothing changed (formatting or markers only) → no changed items and no dependents.
+pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChanged {
+    let parsed = corpus.parse();
+    let validation = crate::validate::validate_parsed(corpus, &parsed);
+    let (baseline, against) = match (&corpus.baseline, &corpus.lock) {
+        (Some(b), _) => (Some(b), "explicit"),
+        (None, Some(l)) => (Some(l), "committed"),
+        (None, None) => (None, "none"),
+    };
+    let no_baseline = baseline.is_none() && !req.fallback;
+    let mut result = ImpactResult {
+        changed: Vec::new(),
+        direct: Vec::new(),
+        transitive: Vec::new(),
+        soft: Vec::new(),
+        cycles: Vec::new(),
+        target: req.target.to_string(),
+        soft_requested: req.soft,
+        validation_findings: validation.result.findings.len(),
+        refused: None,
+        changed_against: (!no_baseline).then_some(against),
+    };
+    let mut file_findings = Vec::new();
+    let section = Address::parse(req.target).is_some_and(|a| !a.is_file());
+    let resolved = if section {
+        Err(refuse(
+            RuleCode::RefMalformed,
+            req.target,
+            format!(
+                "`--changed` takes a whole file, but `{}` is a section",
+                req.target
+            ),
+            "pass the file's corpus-relative path or its ID",
+        ))
+    } else {
+        resolve(corpus, &parsed, req.target)
+    };
+    match resolved {
+        Err(e) => result.refused = Some(e),
+        Ok(seeds) => {
+            if let Some(file) = seeds.first().map(|n| parsed.graph.address(*n))
+                && let Some(doc) = parsed
+                    .documents
+                    .iter()
+                    .find(|d| d.id.as_ref().map(|i| i.as_str()) == Some(file.doc_id()))
+            {
+                file_findings = validation
+                    .result
+                    .findings
+                    .iter()
+                    .filter(|f| f.path == doc.path)
+                    .cloned()
+                    .collect();
+            }
+            if !no_baseline {
+                let current = crate::stale::current_fingerprints(&parsed);
+                let changed: Vec<NodeIndex> = seeds
+                    .into_iter()
+                    .filter(|n| {
+                        crate::work::step(1);
+                        let a = parsed.graph.address(*n);
+                        match baseline.and_then(|b| b.nodes.get(a)) {
+                            None => true,
+                            Some(node) => current.get(a).copied() != Some(node.fp.as_str()),
+                        }
+                    })
+                    .collect();
+                compute(
+                    &parsed.graph,
+                    &validation.result.cycles,
+                    &changed,
+                    req.soft,
+                    &mut result,
+                );
+            }
+        }
+    }
+    let mut errors = corpus.input_errors.clone();
+    errors.sort();
+    ImpactChanged {
+        result,
+        no_baseline,
+        file_findings,
+        complete: validation.complete,
+        errors,
+    }
+}
+
+fn refuse(rule: RuleCode, target: &str, message: String, fix: &str) -> TargetError {
+    TargetError {
+        rule,
+        value: target.to_string(),
+        message,
+        fix: fix.to_string(),
+        suggestion: None,
+    }
+}
+
+const FIX_TARGET: &str =
+    "pass a document ID, `<id>#<anchor>`, or the corpus-relative path of a knowledge file";
+
+/// The file node and all section nodes of `doc` (a file target: the whole file changed).
+fn file_seeds(g: &Graph, doc: &Document, file: &Address) -> Vec<NodeIndex> {
+    let mut seeds: Vec<NodeIndex> = g.node(file).into_iter().collect();
+    if let Some(id) = &doc.id {
+        for s in &doc.sections {
+            crate::work::step(1);
+            if let Some(n) = g.node(&Address::section(id, &s.anchor)) {
+                seeds.push(n);
+            }
+        }
+    }
+    seeds
+}
+
+/// Resolve the target to its seed nodes, or refuse it with a reason and, where possible, an
+/// acceptable suggestion (an existing, unambiguous address).
+fn resolve(corpus: &Corpus, parsed: &Parsed, target: &str) -> Result<Vec<NodeIndex>, TargetError> {
+    let g = &parsed.graph;
+    let docs = &parsed.documents;
+    // 1. A corpus path.
+    if let Some(doc) = docs.iter().find(|d| d.path.as_str() == target) {
+        return match &doc.id {
+            None => {
+                let (rule, what) = match &doc.raw_id {
+                    RawScalar::Absent | RawScalar::Null => (RuleCode::IdMissing, "has no `id`"),
+                    _ => (RuleCode::IdFormat, "has an `id` that is not a valid ID"),
+                };
+                Err(refuse(
+                    rule,
+                    target,
+                    format!("`{target}` {what}, so it has no address in the graph"),
+                    "fix the file's `id` (see `plumb validate`), then run impact again",
+                ))
+            }
+            Some(id) => {
+                let file = Address::file(id);
+                if g.is_ambiguous(&file) {
+                    Err(ambiguous(target, &file))
+                } else {
+                    Ok(file_seeds(g, doc, &file))
+                }
+            }
+        };
+    }
+    // 2. An address.
+    let Some(addr) = Address::parse(target) else {
+        let (rule, message) = if target.contains('/') || target.ends_with(".md") {
+            (
+                RuleCode::RefUnknownTarget,
+                format!("no knowledge file at `{target}` in the corpus"),
+            )
+        } else {
+            (
+                RuleCode::RefMalformed,
+                format!("`{target}` is neither a corpus path nor an address `<id>[#<anchor>]`"),
+            )
+        };
+        let mut e = refuse(rule, target, message, FIX_TARGET);
+        if rule == RuleCode::RefUnknownTarget {
+            // The closest knowledge file that resolves.
+            let paths = docs
+                .iter()
+                .filter(|d| {
+                    d.id.as_ref()
+                        .is_some_and(|id| !g.is_ambiguous(&Address::file(id)))
+                })
+                .map(|d| d.path.as_str().to_string());
+            e.suggestion = NearIndex::new(paths)
+                .near(target)
+                .first()
+                .map(|s| s.to_string());
+        }
+        return Err(e);
+    };
+    if let Some(n) = g.node(&addr) {
+        if addr.is_file() {
+            let doc = docs
+                .iter()
+                .find(|d| d.id.as_ref().map(|i| i.as_str()) == Some(addr.doc_id()))
+                .expect("a file node comes from a document");
+            return Ok(file_seeds(g, doc, &addr));
+        }
+        return Ok(vec![n]);
+    }
+    if g.is_ambiguous(&addr) {
+        return Err(ambiguous(target, &addr));
+    }
+    if let Some(node) = corpus.lock.as_ref().and_then(|l| l.nodes.get(&addr)) {
+        return Err(refuse(
+            RuleCode::RefDeletedTarget,
+            target,
+            format!(
+                "`{target}` no longer exists; it was at `{}` at the last lock",
+                node.path
+            ),
+            "pass the address it was moved or renamed to",
+        ));
+    }
+    let file = Address::parse(addr.doc_id()).expect("the ID part of an address is an address");
+    if let (Some(anchor), Some(_)) = (addr.anchor(), g.node(&file)) {
+        // The file exists; the anchor does not. Suggest the closest anchor of that file.
+        let prefix = format!("{}#", addr.doc_id());
+        let anchors = g
+            .addresses()
+            .filter_map(|a| a.as_str().strip_prefix(&prefix).map(str::to_string));
+        let mut e = refuse(
+            RuleCode::RefUnknownAnchor,
+            target,
+            format!("`{}` has no section with anchor `{anchor}`", addr.doc_id()),
+            FIX_TARGET,
+        );
+        e.suggestion = NearIndex::new(anchors)
+            .near(anchor)
+            .first()
+            .map(|a| format!("{prefix}{a}"));
+        return Err(e);
+    }
+    // Unknown document: suggest the closest ID that resolves, keeping the anchor if it exists.
+    let ids = g
+        .addresses()
+        .filter(|a| a.is_file())
+        .map(|a| a.as_str().to_string());
+    let mut e = refuse(
+        RuleCode::RefUnknownTarget,
+        target,
+        format!("no document has the ID `{}`", addr.doc_id()),
+        FIX_TARGET,
+    );
+    e.suggestion = NearIndex::new(ids)
+        .near(addr.doc_id())
+        .first()
+        .map(|id| match addr.anchor() {
+            Some(a)
+                if g.node(&Address::parse(&format!("{id}#{a}")).expect("slug parts"))
+                    .is_some() =>
+            {
+                format!("{id}#{a}")
+            }
+            _ => id.to_string(),
+        });
+    Err(e)
+}
+
+fn ambiguous(target: &str, addr: &Address) -> TargetError {
+    let message = if addr.is_file() {
+        format!("the ID `{addr}` is declared by more than one file")
+    } else {
+        format!("the anchor of `{addr}` is declared more than once in its file")
+    };
+    refuse(
+        RuleCode::RefAmbiguousTarget,
+        target,
+        message,
+        "make the ID or anchor unique (see `plumb validate`), then run impact again",
+    )
+}
+
+/// The 0-1 BFS and the entry, soft and cycle lists (FR-015–FR-018).
+fn compute(
+    g: &Graph,
+    all_cycles: &[CycleComponent],
+    seeds: &[NodeIndex],
+    soft: bool,
+    out: &mut ImpactResult,
+) {
+    // dist: shortest number of hard references from the seeds; containment costs 0.
+    let mut dist: BTreeMap<NodeIndex, u32> = BTreeMap::new();
+    let mut queue: VecDeque<(NodeIndex, u32)> = VecDeque::new();
+    for &s in seeds {
+        crate::work::lookup(dist.len());
+        if dist.insert(s, 0).is_none() {
+            queue.push_back((s, 0));
+        }
+    }
+    while let Some((n, d)) = queue.pop_front() {
+        crate::work::lookup(dist.len());
+        if dist.get(&n) != Some(&d) {
+            continue; // settled earlier with a smaller distance
+        }
+        for (source, kind) in g.incoming(n) {
+            crate::work::step(1);
+            if !kind.propagates() {
+                continue;
+            }
+            let (nd, front) = match kind {
+                EdgeKind::Contains => (d, true),
+                _ => (d + 1, false),
+            };
+            crate::work::lookup(dist.len());
+            if dist.get(&source).is_none_or(|&old| nd < old) {
+                dist.insert(source, nd);
+                if front {
+                    queue.push_front((source, nd));
+                } else {
+                    queue.push_back((source, nd));
+                }
+            }
+        }
+    }
+    let changed: BTreeSet<NodeIndex> = dist
+        .iter()
+        .filter(|(_, d)| **d == 0)
+        .map(|(n, _)| *n)
+        .collect();
+    out.changed = changed.iter().map(|n| g.address(*n).clone()).collect();
+    out.changed.sort();
+
+    // Entries: affected, not changed, and the source of a hard reference to an affected node.
+    // `via` is every reference on a shortest path to the entry (FR-017), including references
+    // of its sections that reach it through containment.
+    let mut vias: BTreeMap<NodeIndex, Vec<Location>> = BTreeMap::new();
+    let mut hard: Vec<ImpactEntry> = Vec::new();
+    for (&n, &d) in &dist {
+        if changed.contains(&n) {
+            continue;
+        }
+        let is_source = g.outgoing(n).into_iter().any(|(to, kind)| {
+            crate::work::step(1);
+            crate::work::lookup(dist.len());
+            matches!(
+                kind,
+                EdgeKind::Ref {
+                    class: RefClass::Hard,
+                    ..
+                }
+            ) && dist.contains_key(&to)
+        });
+        if is_source {
+            hard.push(ImpactEntry {
+                address: g.address(n).clone(),
+                distance: d,
+                class: "hard",
+                via: shortest_via(g, &dist, n, &mut vias).to_vec(),
+            });
+        }
+    }
+    hard.sort_by(|a, b| (a.distance, &a.address).cmp(&(b.distance, &b.address)));
+    let hard_set: BTreeSet<&Address> = hard.iter().map(|e| &e.address).collect();
+
+    if soft {
+        let mut referrers: BTreeMap<Address, Vec<Location>> = BTreeMap::new();
+        for c in &changed {
+            for (source, kind) in g.incoming(*c) {
+                crate::work::step(1);
+                let EdgeKind::Ref {
+                    class: RefClass::Soft,
+                    loc,
+                    ..
+                } = kind
+                else {
+                    continue;
+                };
+                let addr = g.address(source);
+                if changed.contains(&source) || hard_set.contains(addr) {
+                    continue;
+                }
+                referrers.entry(addr.clone()).or_default().push(loc.clone());
+            }
+        }
+        out.soft = referrers
+            .into_iter()
+            .map(|(address, mut via)| {
+                via.sort();
+                via.dedup();
+                ImpactEntry {
+                    address,
+                    distance: 1,
+                    class: "soft",
+                    via,
+                }
+            })
+            .collect();
+    }
+
+    let (direct, transitive): (Vec<ImpactEntry>, Vec<ImpactEntry>) =
+        hard.into_iter().partition(|e| e.distance == 1);
+    out.direct = direct;
+    out.transitive = transitive;
+
+    let affected: BTreeSet<&Address> = dist.keys().map(|n| g.address(*n)).collect();
+    out.cycles = all_cycles
+        .iter()
+        .filter(|c| {
+            c.members.iter().any(|m| {
+                crate::work::lookup(affected.len());
+                affected.contains(m)
+            })
+        })
+        .cloned()
+        .collect();
+}
+
+/// The references on the shortest paths to the affected node `n` (distance ≥ 1): its own hard
+/// references to a node one closer, plus those of its sections at the same distance (a change to
+/// a section is a change to its containers, at cost 0). Memoized in `vias`; the recursion follows
+/// containment only, so its depth is the heading depth. Sorted by (path, line), no duplicates.
+fn shortest_via<'v>(
+    g: &Graph,
+    dist: &BTreeMap<NodeIndex, u32>,
+    n: NodeIndex,
+    vias: &'v mut BTreeMap<NodeIndex, Vec<Location>>,
+) -> &'v [Location] {
+    crate::work::lookup(vias.len());
+    if !vias.contains_key(&n) {
+        let d = dist[&n];
+        let mut via: Vec<Location> = Vec::new();
+        for (to, kind) in g.outgoing(n) {
+            crate::work::step(1);
+            crate::work::lookup(dist.len());
+            let Some(&td) = dist.get(&to) else { continue };
+            match kind {
+                EdgeKind::Ref {
+                    class: RefClass::Hard,
+                    loc,
+                    ..
+                } if td + 1 == d => via.push(loc.clone()),
+                EdgeKind::Contains if td == d => {
+                    let child = shortest_via(g, dist, to, vias);
+                    crate::work::step(child.len());
+                    via.extend_from_slice(child);
+                }
+                _ => {}
+            }
+        }
+        via.sort();
+        via.dedup();
+        vias.insert(n, via);
+    }
+    &vias[&n]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::RelPath;
+    use crate::schema::parse_schema;
+
+    const SCHEMA: &str = include_str!("../../../examples/schema/plumb.toml");
+
+    /// `n` rules in a chain: rule i requires rule i-1 (file level); rule 0 has a section.
+    fn chain(n: usize) -> Corpus {
+        let mut c = Corpus::new(parse_schema(SCHEMA).unwrap());
+        for i in 0..n {
+            let refs = if i == 0 {
+                String::new()
+            } else {
+                format!("refs:\n  requires:\n    - rule-c{:06}\n", i - 1)
+            };
+            c.insert_file(
+                RelPath::new(&format!("rules/c{i:06}.md")).unwrap(),
+                &format!(
+                    "---\nid: rule-c{i:06}\ntype: rule\ntitle: C\n{refs}---\n# C\n\n## S\n<!-- plumb:anchor s -->\n\nText.\n"
+                ),
+            );
+        }
+        c
+    }
+
+    /// Impact work (items touched by the BFS, the entry pass and the soft pass) is linear in
+    /// the graph: 4× the input costs at most 6× the counted work (quadratic would be 16×).
+    #[test]
+    fn impact_work_is_linear() {
+        let measure = |n: usize| {
+            let c = chain(n);
+            let parsed = c.parse();
+            let seeds = vec![
+                parsed
+                    .graph
+                    .node(&Address::parse("rule-c000000#s").unwrap())
+                    .unwrap(),
+            ];
+            let mut out = ImpactResult {
+                changed: vec![],
+                direct: vec![],
+                transitive: vec![],
+                soft: vec![],
+                cycles: vec![],
+                target: String::new(),
+                soft_requested: true,
+                validation_findings: 0,
+                refused: None,
+                changed_against: None,
+            };
+            crate::work::take();
+            compute(&parsed.graph, &[], &seeds, true, &mut out);
+            let w = crate::work::take();
+            assert_eq!(out.direct.len() + out.transitive.len(), n - 1);
+            w
+        };
+        let (small, large) = (measure(500), measure(2000));
+        eprintln!(
+            "impact: work {small} → {large} ({:.2}×)",
+            large as f64 / small as f64
+        );
+        assert!(small > 0);
+        assert!(
+            large <= small * 6,
+            "impact work {small} → {large} for 4× the input"
+        );
+    }
+}
