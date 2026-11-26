@@ -93,6 +93,17 @@ fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) 
         Command::Stale { baseline } => commands::stale::run(cli, env, baseline.as_deref(), out),
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
         Command::Graph => commands::graph::run(cli, env, out),
+        Command::New {
+            doc_type,
+            title,
+            id,
+        } => commands::edit::run_new(cli, env, doc_type, title, id.as_deref(), out),
+        Command::Link {
+            source,
+            ref_type,
+            target,
+        } => commands::edit::run_link(cli, env, source, ref_type, target, out),
+        Command::RenameId { old, new } => commands::edit::run_rename(cli, env, old, new, out),
         Command::Guide {
             out: out_arg,
             check,

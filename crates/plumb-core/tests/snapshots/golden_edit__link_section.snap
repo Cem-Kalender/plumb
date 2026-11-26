@@ -1,0 +1,34 @@
+---
+source: crates/plumb-core/tests/golden_edit.rs
+expression: "golden(\"link\", &c,\n&link(&c, \"rule-payment-terms#limits\", \"requires\", \"reg-act#a1\"))"
+---
+{
+  "plumb_format": 1,
+  "command": "link",
+  "complete": true,
+  "result": {
+    "edits": [
+      {
+        "path": "rules/payment-terms.md",
+        "kind": "modify"
+      }
+    ],
+    "refused": null
+  },
+  "errors": []
+}
+
+=== rules/payment-terms.md (modify)
+---
+id: rule-payment-terms
+type: rule
+title: Payment terms
+owner: Finance
+---
+# Payment terms
+
+## Limits
+<!-- plumb:anchor limits -->
+<!-- plumb:requires reg-act#a1 -->
+
+Invoices are paid within 30 days.

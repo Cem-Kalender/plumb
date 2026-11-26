@@ -1,0 +1,33 @@
+---
+source: crates/plumb-core/tests/golden_edit.rs
+expression: "golden(\"new\", &c, &new_doc(&c, \"rule\", \"Late fees\", None))"
+---
+{
+  "plumb_format": 1,
+  "command": "new",
+  "complete": true,
+  "result": {
+    "edits": [
+      {
+        "path": "rules/late-fees.md",
+        "kind": "create"
+      }
+    ],
+    "refused": null,
+    "id": "rule-late-fees",
+    "fill_in": [
+      "owner"
+    ],
+    "constraints": []
+  },
+  "errors": []
+}
+
+=== rules/late-fees.md (create)
+---
+id: rule-late-fees
+type: rule
+title: Late fees
+owner:
+---
+# Late fees

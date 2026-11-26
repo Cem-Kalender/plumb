@@ -230,6 +230,33 @@ pub(crate) fn render_parsed(parsed: &Parsed) -> String {
     out
 }
 
+/// `lock` in the canonical format (contracts/lock-format.md): the header, nodes by address,
+/// then edges by (source, type, target). Used by `rename-id`, which rewrites an existing lock.
+pub fn render_lock(lock: &Lock) -> String {
+    let mut out = String::from("{\"plumb_lock\":1}\n");
+    for (addr, n) in &lock.nodes {
+        out.push_str(&format!(
+            "{{\"node\":{},\"path\":{},\"fp\":\"{}\"",
+            js(addr.as_str()),
+            js(n.path.as_str()),
+            n.fp
+        ));
+        if let Some(src) = &n.src {
+            out.push_str(&format!(",\"src\":\"{src}\""));
+        }
+        out.push_str("}\n");
+    }
+    for e in &lock.edges {
+        out.push_str(&format!(
+            "{{\"edge\":{},\"type\":{},\"to\":{}}}\n",
+            js(e.from.as_str()),
+            js(&e.ref_type),
+            js(e.to.as_str())
+        ));
+    }
+    out
+}
+
 /// What blocks `lock` and the stop hook (FR-024, FR-032), against the committed lock.
 #[derive(Clone, Debug, Default)]
 pub struct Completion {
@@ -396,6 +423,27 @@ pub fn check(corpus: &Corpus) -> LockRun {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `render_lock` writes exactly what `render` writes for the same corpus.
+    #[test]
+    fn render_lock_round_trips() {
+        let schema =
+            crate::schema::parse_schema(include_str!("../../../examples/schema/plumb.toml"))
+                .unwrap();
+        let mut c = Corpus::new(schema);
+        c.insert_file(
+            RelPath::new("rules/a.md").unwrap(),
+            "---\nid: rule-a\ntype: rule\ntitle: A\nrefs:\n  requires:\n    - rule-b#x\n---\n# A\n",
+        );
+        c.insert_file(
+            RelPath::new("rules/b.md").unwrap(),
+            "---\nid: rule-b\ntype: rule\ntitle: B\n---\n# B\n\n## X\n<!-- plumb:anchor x -->\n",
+        );
+        let text = render(&c);
+        let (lock, errors) = read_lock(&text);
+        assert!(errors.is_empty());
+        assert_eq!(render_lock(&lock), text);
+    }
 
     const H: &str = "0123456789abcdef0123456789abcdef";
 

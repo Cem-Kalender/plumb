@@ -1,0 +1,23 @@
+---
+source: crates/plumb-core/tests/golden_edit.rs
+expression: "golden(\"link\", &c, &link(&c, \"def-invoice\", \"see-also\", \"rule-payment-term\"))"
+---
+{
+  "plumb_format": 1,
+  "command": "link",
+  "complete": true,
+  "result": {
+    "edits": [],
+    "refused": {
+      "rule": "ref.unknown-target",
+      "path": "definitions/invoice.md",
+      "line": 7,
+      "value": "rule-payment-term",
+      "message": "no document has the ID `rule-payment-term`",
+      "fix": "fix the ID, or create the target document (plumb new)",
+      "suggestion": "rule-payment-terms",
+      "related": []
+    }
+  },
+  "errors": []
+}

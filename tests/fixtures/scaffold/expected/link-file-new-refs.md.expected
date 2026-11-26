@@ -1,0 +1,15 @@
+---
+id: rule-payment-terms
+type: rule
+title: Payment terms
+owner: Finance
+refs:
+  uses-term:
+    - def-invoice
+---
+# Payment terms
+
+## Limits
+<!-- plumb:anchor limits -->
+
+Invoices are paid within 30 days.

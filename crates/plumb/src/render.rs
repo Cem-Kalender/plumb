@@ -1,6 +1,7 @@
 //! Text output: a rendering of the same result as JSON, one line per item. Never a source of
 //! information the JSON lacks (Principle IV).
 
+use plumb_core::edit::Refusal;
 use plumb_core::impact::{Impact, ImpactEntry, ImpactResult};
 use plumb_core::lockfile::LockResult;
 use plumb_core::output::OutputError;
@@ -243,6 +244,24 @@ pub fn lock_summary(r: &LockResult, errors: bool) -> String {
             r.refused_by.findings.len()
         ),
     }
+}
+
+/// A refusal of `new`, `link` or `rename-id`, like a finding line; without a location when the
+/// problem is in an argument.
+pub fn refusal_line(r: &Refusal) -> String {
+    let mut s = match (&r.path, r.line) {
+        (Some(p), Some(l)) => format!("{}:{l}: ", esc(p.as_str())),
+        _ => String::new(),
+    };
+    s.push_str(&format!("{}: {}", r.rule.as_str(), esc(&r.message)));
+    if !r.value.is_empty() {
+        s.push_str(&format!(" [{}]", esc(&r.value)));
+    }
+    s.push_str(&format!(" — fix: {}", esc(&r.fix)));
+    if let Some(sug) = &r.suggestion {
+        s.push_str(&format!(" (did you mean `{}`?)", esc(sug)));
+    }
+    s
 }
 
 #[cfg(test)]

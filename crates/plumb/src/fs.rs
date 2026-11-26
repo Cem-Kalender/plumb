@@ -13,8 +13,7 @@ use plumb_core::{Corpus, InputError, InputErrorKind};
 use rayon::prelude::*;
 
 pub const SCHEMA_FILE: &str = "plumb.toml";
-pub const LOCK_FILE: &str = "plumb.lock";
-pub const ACKS_FILE: &str = "plumb.acks";
+pub use plumb_core::{ACKS_FILE, LOCK_FILE};
 
 /// One entry of a directory listing, relative to the corpus root.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -194,7 +193,6 @@ fn lossy(rel: &Path) -> String {
         .join("/")
 }
 
-/// Load the corpus under `root`: schema, matching files (sorted by `RelPath`), lock, acks.
 /// Read and check `plumb.toml` under `root`, including its glob patterns (exit 3 on any error),
 /// without reading the corpus. Used by commands that need the schema only (`guide`).
 pub fn load_schema(root: &Path) -> Result<Schema, LoadError> {
@@ -224,6 +222,7 @@ pub fn load_schema(root: &Path) -> Result<Schema, LoadError> {
     Ok(schema)
 }
 
+/// Load the corpus under `root`: schema, matching files (sorted by `RelPath`), lock, acks.
 pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError> {
     let schema = load_schema(root)?;
     let mut glob_errors = Vec::new();
@@ -408,6 +407,146 @@ pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
         let _ = std::fs::remove_file(&tmp);
         format!("cannot write {name}: {}", e.kind())
     })
+}
+
+/// Refuse a corpus-relative write target if any existing part of it below `root` is a symbolic
+/// link: plumb never writes through a link it was not given (an in-root link could redirect a
+/// write onto `plumb.toml` or out of the corpus). Missing parts are fine (they are created).
+pub fn check_no_symlinks(root: &Path, rel: &str) -> Result<(), String> {
+    let mut path = root.to_path_buf();
+    let mut shown = String::new();
+    for part in rel.split('/') {
+        path.push(part);
+        if !shown.is_empty() {
+            shown.push('/');
+        }
+        shown.push_str(part);
+        match std::fs::symlink_metadata(&path) {
+            Ok(m) if m.file_type().is_symlink() => {
+                return Err(format!(
+                    "`{shown}` is a symbolic link; plumb does not write through links"
+                ));
+            }
+            Ok(_) => {}
+            Err(_) => return Ok(()),
+        }
+    }
+    Ok(())
+}
+
+/// Why an edit plan was not (fully) applied: one message per affected path, and whether some
+/// files were already replaced (a partial write).
+#[derive(Debug)]
+pub struct ApplyError {
+    pub errors: Vec<(String, String)>,
+}
+
+/// The bytes to write for one file of the plan: the planned content, with the original file's
+/// byte-order mark and CRLF line endings restored (the plan works on normalized content).
+fn planned_bytes(root: &Path, f: &plumb_core::edit::FileEdit) -> Result<String, String> {
+    let path = root.join(f.path.as_str());
+    if f.kind == "create" {
+        return match std::fs::symlink_metadata(&path) {
+            Ok(_) => Err("already exists; nothing was written".to_string()),
+            Err(_) => Ok(f.after()),
+        };
+    }
+    let raw = match read_optional(&path)? {
+        Some(raw) => raw,
+        None => return Err("no longer exists; nothing was written".to_string()),
+    };
+    if plumb_core::normalize(&raw) != f.before {
+        return Err("changed since it was read; nothing was written".to_string());
+    }
+    let mut out = f.after();
+    if raw.contains("\r\n") {
+        out = out.replace('\n', "\r\n");
+    }
+    if raw.starts_with('\u{feff}') {
+        out.insert(0, '\u{feff}');
+    }
+    Ok(out)
+}
+
+/// Apply an edit plan under `root` (research R15): every target is checked first (no symbolic
+/// links, files unchanged since they were read, new files absent); every new content is written
+/// to a temporary file next to its target; only when all are written are they renamed into
+/// place. Nothing is written if a check or a temporary write fails. A rename failing partway
+/// (rare) is reported loudly: which paths were replaced and which were not.
+pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), ApplyError> {
+    use std::io::Write as _;
+    let fail = |errors: Vec<(String, String)>| Err(ApplyError { errors });
+    let mut targets: Vec<(String, String)> = Vec::new();
+    let mut errors = Vec::new();
+    for f in &plan.files {
+        let rel = f.path.to_string();
+        match check_no_symlinks(root, &rel).and_then(|()| planned_bytes(root, f)) {
+            Ok(bytes) => targets.push((rel, bytes)),
+            Err(m) => errors.push((rel, m)),
+        }
+    }
+    for (name, text) in [(LOCK_FILE, &plan.lock), (ACKS_FILE, &plan.acks)] {
+        if let Some(t) = text {
+            match check_no_symlinks(root, name) {
+                Ok(()) => targets.push((name.to_string(), t.clone())),
+                Err(m) => errors.push((name.to_string(), m)),
+            }
+        }
+    }
+    if !errors.is_empty() {
+        return fail(errors);
+    }
+    targets.sort();
+    let mut temps: Vec<(PathBuf, PathBuf, String)> = Vec::new();
+    let cleanup = |temps: &[(PathBuf, PathBuf, String)]| {
+        for (tmp, _, _) in temps {
+            let _ = std::fs::remove_file(tmp);
+        }
+    };
+    for (i, (rel, bytes)) in targets.iter().enumerate() {
+        let target = root.join(rel);
+        let dir = target.parent().unwrap_or(root).to_path_buf();
+        let name = target
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let tmp = dir.join(format!(".{name}.plumb-{}-{i}.tmp", std::process::id()));
+        let written = (|| {
+            std::fs::create_dir_all(&dir)?;
+            let mut f = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp)?;
+            f.write_all(bytes.as_bytes())?;
+            f.sync_all()
+        })();
+        if let Err(e) = written {
+            let _ = std::fs::remove_file(&tmp);
+            cleanup(&temps);
+            return fail(vec![(
+                rel.clone(),
+                format!("cannot write: {}; nothing was written", e.kind()),
+            )]);
+        }
+        temps.push((tmp, target, rel.clone()));
+    }
+    for (k, (tmp, target, rel)) in temps.iter().enumerate() {
+        if let Err(e) = std::fs::rename(tmp, target) {
+            cleanup(&temps[k..]);
+            let done: Vec<&str> = temps[..k].iter().map(|t| t.2.as_str()).collect();
+            let not_done: Vec<&str> = temps[k..].iter().map(|t| t.2.as_str()).collect();
+            return fail(vec![(
+                rel.clone(),
+                format!(
+                    "cannot replace: {}; partial write: replaced [{}], not replaced [{}]",
+                    e.kind(),
+                    done.join(", "),
+                    not_done.join(", ")
+                ),
+            )]);
+        }
+    }
+    Ok(())
 }
 
 /// Read an optional root file (`plumb.lock`, `plumb.acks`). Absent is `None`; anything that is
