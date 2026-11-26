@@ -9,6 +9,20 @@ expression: env.to_json()
   "result": {
     "findings": [
       {
+        "rule": "term.duplicate",
+        "path": "definitions/grace-a.md",
+        "line": 6,
+        "value": "Grace Period",
+        "message": "term `grace period` is declared 2 times in 2 files; each term must be defined in one file",
+        "fix": "keep the declaration in the one file that defines the term, remove it from the others, and reference that definition (for example with `uses-term`) where the term is used",
+        "related": [
+          {
+            "path": "definitions/grace-b.md",
+            "line": 6
+          }
+        ]
+      },
+      {
         "rule": "type.unknown",
         "path": "misc/bad-type.md",
         "line": 3,
@@ -443,10 +457,11 @@ expression: env.to_json()
       "ref.unknown-anchor": 1,
       "ref.unknown-target": 1,
       "ref.unknown-type": 1,
+      "term.duplicate": 1,
       "type.missing": 1,
       "type.unknown": 1
     },
-    "files": 23
+    "files": 25
   },
   "errors": []
 }

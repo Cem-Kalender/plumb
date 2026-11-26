@@ -35,7 +35,7 @@ present when a deterministic hint exists (research R14). All findings are errors
 | `constraint.min` / `constraint.max` | Cardinality constraint violated (FR-013a). `value` is the actual count. | — |
 | `constraint.forbid` | Direction constraint violated. Reported at the reference. | — |
 | `cycle` | Disallowed cycle component (FR-018a). One finding per component at its smallest member; `related` holds the example cycle. | — |
-| `term.duplicate` | Same normalized term declared in more than one file. | — |
+| `term.duplicate` | Same normalized term (see data-model.md `TermsDef`) declared in more than one file. One finding per term, at its first declaration in (`path`, `line`) order, `value` as written there; `related` lists every other declaration (including a second one in the same file). A term declared more than once in a single file only is not a finding (FR-036: "in different files"). | — |
 | `acks.not-canonical` | `plumb.acks` unsorted, with duplicate lines, or with a misplaced header (for example after a union merge). | `plumb ack --normalize` |
 | `acks.conflict` | Two `plumb.acks` entries with the same (dependent, dependency, fp) but different content. | — |
 | `acks.malformed` | A `plumb.acks` line that is not a valid entry. | — |

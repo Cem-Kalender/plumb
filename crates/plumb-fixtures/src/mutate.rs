@@ -601,6 +601,28 @@ pub fn mutate(generated: Generated, seed: u64) -> Broken {
         ctx.expect("frontmatter.missing", &path, 1, "", None);
     }
 
+    // --- term.duplicate (US7, FR-036): definition B also declares A's term, upper-cased with
+    // doubled spaces (the same term after case-fold + whitespace collapse). One finding at the
+    // first declaration in (path, line) order, value as written there; no hint. Last in the
+    // catalog, so the earlier mutations' choices do not change.
+    {
+        let defs: Vec<&GenDoc> = of_kind(Kind::Definition)
+            .into_iter()
+            .filter(|d| !ctx.removed.contains(&d.path) && !d.terms.is_empty())
+            .collect();
+        let a = ctx.take(&defs);
+        let b = ctx.take(&defs);
+        let term = a.terms[0].clone();
+        let variant = term.to_uppercase().replace(' ', "  ");
+        let a_line = ctx.find(&a.path, 1, "defines:") + 1;
+        let b_line = ctx.find(&b.path, 1, "defines:") + 2; // after B's own term
+        ctx.insert(&b.path, b_line, &format!("  - {variant}"));
+        if (a.path.as_str(), a_line) < (b.path.as_str(), b_line) {
+            ctx.expect("term.duplicate", &a.path, a_line, &term, None);
+        } else {
+            ctx.expect("term.duplicate", &b.path, b_line, &variant, None);
+        }
+    }
     let mut generated = generated;
     generated.files = ctx
         .files
@@ -697,6 +719,7 @@ mod tests {
             "ref.unknown-anchor",
             "ref.unknown-target",
             "ref.unknown-type",
+            "term.duplicate",
             "type.missing",
             "type.unknown",
         ];

@@ -107,7 +107,7 @@ manifest's findings on broken (SC-001, SC-014).
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
 - [X] T028 [P] [US1] Create the clean fixture corpus in `tests/fixtures/validate-clean/` (all four doc types, frontmatter refs, section markers, constraints satisfied)
-- [X] T029 [P] [US1] Create the deliberately broken corpus in `tests/fixtures/validate-broken/` with one occurrence of every US1 rule code from contracts/findings.md (all except `term.duplicate`, `acks.*` and `file.encoding`) and the exact expected findings in `tests/fixtures/validate-broken/expected-errors.json`. `file.encoding` is asserted just as exactly in `crates/plumb/tests/cli_validate.rs`, which adds a non-UTF-8 file to a copy of this corpus at test time: a non-UTF-8 file is awkward to keep in git (editors and tooling re-encode it), and only discovery in the CLI layer can produce the finding
+- [X] T029 [P] [US1] Create the deliberately broken corpus in `tests/fixtures/validate-broken/` with one occurrence of every US1 rule code from contracts/findings.md (all except `acks.*` and `file.encoding`; `term.duplicate` was added with US7, T103) and the exact expected findings in `tests/fixtures/validate-broken/expected-errors.json`. `file.encoding` is asserted just as exactly in `crates/plumb/tests/cli_validate.rs`, which adds a non-UTF-8 file to a copy of this corpus at test time: a non-UTF-8 file is awkward to keep in git (editors and tooling re-encode it), and only discovery in the CLI layer can produce the finding
 - [X] T030 [P] [US1] Create the marker edge-case fixtures `tests/fixtures/markers-in-code/` (markers in fenced, indented and inline code are content), `tests/fixtures/heading-levels/` (markers under `#` through `######`, two anchors under one heading, references without an anchor) `tests/fixtures/ordinary-links/` (markdown links create no references) and `tests/fixtures/moved-files/` (files moved and renamed after a lock, headings retitled: zero findings, SC-002), each with `expected-errors.json`
 - [X] T031 [P] [US1] Create `tests/fixtures/constraints/` (cardinality min/max and `forbid` violations, frontmatter and marker references counted together) and `tests/fixtures/cycles/` (disallowed component, `allow_cycles = true` type, overlapping cycles, containment-step cycle) with `expected-errors.json`
 - [X] T032 [P] [US1] Create `tests/fixtures/deleted-target/` with a `plumb.lock` listing an ID and an anchor that are now gone, expecting `ref.deleted-target` with the last path, and the moved-section case expecting the `plumb rename-id` suggestion (FR-009a, FR-005b)
@@ -289,12 +289,12 @@ scripted session, finishing is blocked until dependents are resolved (SC-009).
 
 ### Tests for User Story 7 (MANDATORY) ⚠️
 
-- [ ] T102 [P] [US7] Create `tests/fixtures/terms/clean/` and `tests/fixtures/terms/broken/` (case and whitespace variants, prose mentions without declaration) with `expected-errors.json`
-- [ ] T103 [P] [US7] Add `term.duplicate` to the mutation catalog in `crates/plumb-fixtures/src/mutate.rs`, extend `crates/plumb-core/tests/validate.rs` and the validate golden snapshot, and add the terms fixtures to the determinism test
+- [X] T102 [P] [US7] Create `tests/fixtures/terms/clean/` and `tests/fixtures/terms/broken/` (case and whitespace variants, prose mentions without declaration) with `expected-errors.json`
+- [X] T103 [P] [US7] Add `term.duplicate` to the mutation catalog in `crates/plumb-fixtures/src/mutate.rs`, extend `crates/plumb-core/tests/validate.rs` and the validate golden snapshot, and add the terms fixtures to the determinism test
 
 ### Implementation for User Story 7
 
-- [ ] T104 [US7] Implement duplicate-term detection in `crates/plumb-core/src/validate/terms.rs` per data-model.md `TermsDef` (case-fold plus whitespace collapse, nothing else) and register it in the validate pipeline
+- [X] T104 [US7] Implement duplicate-term detection in `crates/plumb-core/src/validate/terms.rs` per data-model.md `TermsDef` (case-fold plus whitespace collapse, nothing else) and register it in the validate pipeline
 
 **Checkpoint**: each defined term lives in one file.
 
