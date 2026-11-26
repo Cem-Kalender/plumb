@@ -69,17 +69,33 @@ fn check_fixture(name: &str) {
     assert_same(name, want, got(&corpus));
 }
 
-/// Every US1 fixture: each directory under `tests/fixtures` with an `expected-errors.json`,
-/// sorted. Derived from disk so a new fixture cannot be left out of a test.
+/// Every validate fixture: each directory under `tests/fixtures` (at any depth, e.g.
+/// `terms/broken`) with an `expected-errors.json`, sorted. Derived from disk so a new fixture cannot be left out of a test.
 fn us1_fixtures() -> Vec<String> {
-    let mut v: Vec<String> = std::fs::read_dir(fixture_dir(""))
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .filter(|p| p.join("expected-errors.json").is_file())
-        .map(|p| p.file_name().unwrap().to_str().unwrap().to_string())
-        .collect();
+    fn walk(dir: &std::path::Path, rel: &str, out: &mut Vec<String>) {
+        if dir.join("expected-errors.json").is_file() {
+            out.push(rel.to_string());
+        }
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                let name = p.file_name().unwrap().to_str().unwrap();
+                let rel = if rel.is_empty() {
+                    name.to_string()
+                } else {
+                    format!("{rel}/{name}")
+                };
+                walk(&p, &rel, out);
+            }
+        }
+    }
+    let mut v = Vec::new();
+    walk(&fixture_dir(""), "", &mut v);
     v.sort();
-    assert!(v.len() >= 10, "{v:?}");
+    assert!(
+        v.len() >= 12 && v.contains(&"terms/broken".to_string()),
+        "{v:?}"
+    );
     v
 }
 
@@ -985,4 +1001,73 @@ fn probes_p2_p5_documented_cascades() {
             .collect();
         assert_eq!(new, [(cascade, 1)], "{path}");
     }
+}
+
+/// US7 (FR-036, Story 7 scenarios 1–3): one `term.duplicate` per term declared in more than one
+/// file, at its first declaration in (path, line) order; `related` lists every other
+/// declaration (also a second one in the same file). Case and whitespace variants are the same
+/// term; hyphens, plurals and `ß`/`SS` are not; prose mentions are never declarations; no hint.
+#[test]
+fn term_duplicates_list_all_locations() {
+    check_fixture("terms/broken");
+    let v = validate(&load_fixture("terms/broken"));
+    type Located<'a> = (&'a str, u32, Vec<(&'a str, u32)>);
+    let got: Vec<Located> = v
+        .result
+        .findings
+        .iter()
+        .map(|f| {
+            assert_eq!(f.rule.as_str(), "term.duplicate");
+            assert_eq!(f.suggestion, None);
+            (
+                f.path.as_str(),
+                f.line,
+                f.related
+                    .iter()
+                    .map(|l| (l.path.as_str(), l.line))
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (
+                "definitions/due-a.md",
+                6,
+                vec![("definitions/due-a.md", 7), ("definitions/due-b.md", 6)]
+            ),
+            (
+                "definitions/echeance-1.md",
+                6,
+                vec![("definitions/echeance-2.md", 6)]
+            ),
+            (
+                "definitions/payment-tab.md",
+                6,
+                vec![
+                    ("definitions/payment-term-copy.md", 6),
+                    ("definitions/payment-term.md", 6)
+                ]
+            ),
+        ]
+    );
+    let messages: Vec<&str> = v
+        .result
+        .findings
+        .iter()
+        .map(|f| f.message.as_str())
+        .collect();
+    assert!(
+        messages[0].contains("`due date`") && messages[0].contains("3 times in 2 files"),
+        "{}",
+        messages[0]
+    );
+    assert!(messages[2].contains("`payment term`"), "{}", messages[2]);
+}
+
+/// FR-036: the same term twice in one file is not a duplicate across files.
+#[test]
+fn term_declared_twice_in_one_file_is_not_a_finding() {
+    check_fixture("terms/clean");
 }
