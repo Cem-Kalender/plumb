@@ -102,10 +102,14 @@ fn schema_error_exits_3() {
     assert!(!v["errors"].as_array().unwrap().is_empty());
 }
 
+/// T029: `file.encoding` asserted exactly, like every other code. A non-UTF-8 file cannot sit
+/// in a git-committed fixture comfortably, so the test builds it: the validate-broken corpus
+/// plus one Latin-1 file. The full finding list must be the fixture's hand-written
+/// expectations plus exactly one hand-written `file.encoding` finding.
 #[test]
 fn non_utf8_content_is_file_encoding_and_exit_5() {
     let dir = tempfile::tempdir().unwrap();
-    copy_dir(&fixture_dir("validate-clean"), dir.path());
+    copy_dir(&fixture_dir("validate-broken"), dir.path());
     std::fs::write(
         dir.path().join("rules/latin1.md"),
         b"---\nid: rule-x\n\xe9t\xe9\n---\n",
@@ -117,17 +121,51 @@ fn non_utf8_content_is_file_encoding_and_exit_5() {
         &WalkdirLister,
         None,
     );
+    // Input errors (5) take precedence over findings (1).
     assert_eq!(out.code, 5, "{}{}", out.stdout, out.stderr);
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     assert_eq!(v["complete"], false);
-    let findings = v["result"]["findings"].as_array().unwrap();
-    assert!(
-        findings
-            .iter()
-            .any(|f| f["rule"] == "file.encoding" && f["path"] == "rules/latin1.md"),
-        "{}",
-        out.stdout
-    );
+    let key = |f: &serde_json::Value| {
+        (
+            f["path"].as_str().unwrap().to_string(),
+            f["line"].as_u64().unwrap(),
+            f["rule"].as_str().unwrap().to_string(),
+            f["value"].as_str().unwrap().to_string(),
+            f.get("suggestion")
+                .and_then(|s| s.as_str())
+                .map(str::to_string),
+        )
+    };
+    let expected_text =
+        std::fs::read_to_string(fixture_dir("validate-broken").join("expected-errors.json"))
+            .unwrap();
+    let expected: Vec<serde_json::Value> = serde_json::from_str(&expected_text).unwrap();
+    let mut want: Vec<_> = expected.iter().map(key).collect();
+    // Hand-written: no position inside unreadable content, so line 1 and an empty value.
+    want.push((
+        "rules/latin1.md".into(),
+        1,
+        "file.encoding".into(),
+        String::new(),
+        None,
+    ));
+    want.sort();
+    let mut have: Vec<_> = v["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(key)
+        .collect();
+    have.sort();
+    assert_eq!(have, want);
+    let enc = v["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["rule"] == "file.encoding")
+        .unwrap();
+    assert_eq!(enc["message"], "file content is not valid UTF-8");
+    assert_eq!(enc["related"], serde_json::json!([]));
 }
 
 /// SC-001 end to end: the CLI on a generated broken corpus reports exactly the manifest.

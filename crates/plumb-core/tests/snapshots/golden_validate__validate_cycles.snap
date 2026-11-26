@@ -12,8 +12,8 @@ expression: env.to_json()
         "rule": "cycle",
         "path": "rules/a.md",
         "line": 1,
-        "value": "rule-a -> rule-a#x -> rule-b -> rule-a",
-        "message": "cycle of hard dependencies through 3 addresses (rule-a, rule-a#x, rule-b); reference types that do not allow cycles: `requires`",
+        "value": "rule-a =contains=> rule-a#x -> rule-b -> rule-a",
+        "message": "cycle of hard dependencies through 3 addresses (rule-a, rule-a#x, rule-b); reference types that do not allow cycles: `requires`; related: the 2 reference(s) of this example cycle first, then 0 other reference(s) of these types inside the component",
         "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
         "related": [
           {
@@ -31,7 +31,7 @@ expression: env.to_json()
         "path": "rules/m1.md",
         "line": 1,
         "value": "rule-m1 -> rule-m2 -> rule-m1",
-        "message": "cycle of hard dependencies through 3 addresses (rule-m1, rule-m2, rule-m3); reference types that do not allow cycles: `requires`",
+        "message": "cycle of hard dependencies through 3 addresses (rule-m1, rule-m2, rule-m3); reference types that do not allow cycles: `requires`; related: the 2 reference(s) of this example cycle first, then 1 other reference(s) of these types inside the component",
         "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
         "related": [
           {
@@ -53,7 +53,7 @@ expression: env.to_json()
         "path": "rules/p.md",
         "line": 1,
         "value": "rule-p -> rule-q -> rule-p",
-        "message": "cycle of hard dependencies through 3 addresses (rule-p, rule-q, rule-r); reference types that do not allow cycles: `requires`",
+        "message": "cycle of hard dependencies through 3 addresses (rule-p, rule-q, rule-r); reference types that do not allow cycles: `requires`; related: the 2 reference(s) of this example cycle first, then 2 other reference(s) of these types inside the component",
         "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
         "related": [
           {
@@ -79,7 +79,7 @@ expression: env.to_json()
         "path": "rules/u.md",
         "line": 1,
         "value": "rule-u -> rule-v -> rule-u",
-        "message": "cycle of hard dependencies through 2 addresses (rule-u, rule-v); reference types that do not allow cycles: `requires`",
+        "message": "cycle of hard dependencies through 2 addresses (rule-u, rule-v); reference types that do not allow cycles: `requires`; related: the 2 reference(s) of this example cycle first, then 0 other reference(s) of these types inside the component",
         "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
         "related": [
           {

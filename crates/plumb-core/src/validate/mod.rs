@@ -73,7 +73,7 @@ impl Pending {
 pub struct ValidateResult {
     pub findings: Vec<Finding>,
     pub cycles: Vec<CycleComponent>,
-    /// Findings per rule code, in code order.
+    /// Findings per rule code, keyed by code string in byte (alphabetical) order.
     pub counts: BTreeMap<String, usize>,
     /// Number of corpus files that were validated.
     pub files: usize,

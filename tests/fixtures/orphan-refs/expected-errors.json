@@ -1,5 +1,5 @@
 [
-  {"rule": "id.format", "path": "rules/bad-id.md", "line": 2, "value": "rule_b", "suggestion": "rule-b"},
+  {"rule": "id.format", "path": "rules/bad-id.md", "line": 2, "value": "rule_b", "suggestion": null},
   {"rule": "ref.unknown-anchor", "path": "rules/bad-id.md", "line": 13, "value": "reg-x#zz", "suggestion": null},
   {"rule": "id.missing", "path": "rules/no-id.md", "line": 1, "value": "", "suggestion": null},
   {"rule": "ref.unknown-target", "path": "rules/no-id.md", "line": 6, "value": "nope-x", "suggestion": null},

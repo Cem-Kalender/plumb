@@ -84,19 +84,26 @@ fn debug_parse_with_input_errors() {
 /// US1 (T036): `validate` on every US1 fixture, in both formats.
 #[test]
 fn validate_us1_fixtures() {
-    for (name, code) in [
-        ("constraints", 1),
-        ("cycles", 1),
-        ("deleted-target", 1),
-        ("heading-levels", 1),
-        ("markers-in-code", 0),
-        ("moved-files", 0),
-        ("ordinary-links", 1),
-        ("validate-broken", 1),
-        ("validate-clean", 0),
-    ] {
+    // Every directory with an `expected-errors.json`, derived from disk so none is forgotten;
+    // the exit code follows from whether findings are expected.
+    let mut fixtures: Vec<(String, i32)> = std::fs::read_dir(fixture_dir(""))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter_map(|p| {
+            let text = std::fs::read_to_string(p.join("expected-errors.json")).ok()?;
+            let expected: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+            let name = p.file_name()?.to_str()?.to_string();
+            Some((name, if expected.is_empty() { 0 } else { 1 }))
+        })
+        .collect();
+    fixtures.sort();
+    assert!(
+        fixtures.iter().any(|(n, _)| n == "orphan-refs"),
+        "{fixtures:?}"
+    );
+    for (name, code) in fixtures {
         for fmt in ["json", "text"] {
-            let out = assert_deterministic(&["--format", fmt, "validate"], &fixture_dir(name));
+            let out = assert_deterministic(&["--format", fmt, "validate"], &fixture_dir(&name));
             assert_eq!(out.code, code, "{name} {fmt}: {}{}", out.stdout, out.stderr);
         }
     }

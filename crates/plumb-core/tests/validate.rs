@@ -69,6 +69,27 @@ fn check_fixture(name: &str) {
     assert_same(name, want, got(&corpus));
 }
 
+/// Every US1 fixture: each directory under `tests/fixtures` with an `expected-errors.json`,
+/// sorted. Derived from disk so a new fixture cannot be left out of a test.
+fn us1_fixtures() -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(fixture_dir(""))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.join("expected-errors.json").is_file())
+        .map(|p| p.file_name().unwrap().to_str().unwrap().to_string())
+        .collect();
+    v.sort();
+    assert!(v.len() >= 10, "{v:?}");
+    v
+}
+
+#[test]
+fn every_us1_fixture_matches_its_expectations() {
+    for name in us1_fixtures() {
+        check_fixture(&name);
+    }
+}
+
 #[test]
 fn validate_clean() {
     check_fixture("validate-clean");
@@ -202,14 +223,8 @@ fn deleted_target() {
 
 #[test]
 fn every_finding_has_a_fix() {
-    for name in [
-        "validate-broken",
-        "heading-levels",
-        "constraints",
-        "cycles",
-        "deleted-target",
-    ] {
-        for f in validate(&load_fixture(name)).result.findings {
+    for name in us1_fixtures() {
+        for f in validate(&load_fixture(&name)).result.findings {
             assert!(!f.fix.is_empty(), "{name}: {f:?}");
             assert!(!f.message.is_empty(), "{name}: {f:?}");
         }
@@ -299,5 +314,166 @@ fn file_reference_to_own_section_is_accepted() {
             ("rule-own#s".to_string(), "contains"),
             ("rule-own#s".to_string(), "ref")
         ]
+    );
+}
+
+/// One cyclic component: `n` rules in a ring, each `requires` the next five.
+fn ring_corpus(n: usize) -> Corpus {
+    let schema = std::fs::read_to_string(fixture_dir("cycles").join("plumb.toml")).unwrap();
+    let mut c = Corpus::new(parse_schema(&schema).unwrap());
+    for i in 0..n {
+        let mut s = format!("---\nid: rule-r{i:06}\ntype: rule\ntitle: R\nrefs:\n  requires:\n");
+        for k in 1..=5 {
+            s.push_str(&format!("    - rule-r{:06}\n", (i + k) % n));
+        }
+        s.push_str("---\n# R\n");
+        c.insert_file(RelPath::new(&format!("rules/r{i:06}.md")).unwrap(), &s);
+    }
+    c
+}
+
+fn best_of_3(n: usize) -> std::time::Duration {
+    let corpus = ring_corpus(n);
+    (0..3)
+        .map(|_| {
+            let t = std::time::Instant::now();
+            let v = validate(&corpus);
+            let d = t.elapsed();
+            assert_eq!(v.result.findings.len(), 1, "one cycle finding");
+            assert_eq!(v.result.findings[0].related.len(), 5 * n);
+            d
+        })
+        .min()
+        .unwrap()
+}
+
+/// FR-018b (review round 2, fix 1): the cycle path is near-linear. Four times the corpus may
+/// cost at most ~8× (linear is 4×, quadratic 16×); a ring of 5 `requires` per file puts every
+/// reference in one component, which made the old `related` dedup quadratic.
+#[test]
+fn cycle_reporting_scales_linearly() {
+    let small = best_of_3(1500);
+    let large = best_of_3(6000);
+    let ratio = large.as_secs_f64() / small.as_secs_f64();
+    eprintln!("1500: {small:?}, 6000: {large:?}, ratio {ratio:.1}");
+    assert!(
+        ratio < 8.0,
+        "1500: {small:?}, 6000: {large:?}, ratio {ratio:.1}"
+    );
+}
+
+fn example_corpus(files: &[(&str, &str)]) -> Corpus {
+    let mut c = Corpus::new(parse_schema(plumb_fixtures::EXAMPLE_SCHEMA).unwrap());
+    for (p, s) in files {
+        c.insert_file(RelPath::new(p).unwrap(), s);
+    }
+    c
+}
+
+fn rule(id: &str, body: &str) -> String {
+    format!("---\nid: {id}\ntype: rule\ntitle: T\n---\n# T\n{body}")
+}
+
+/// Review round 2: a hint never suggests a value that is itself an error.
+#[test]
+fn hints_never_suggest_an_error() {
+    let c = example_corpus(&[
+        // Unknown target closest only to the source's own ID (would be ref.self).
+        (
+            "rules/abcd.md",
+            &rule(
+                "rule-abcd",
+                "\n## S\n<!-- plumb:anchor s -->\n<!-- plumb:requires rule-abce -->\n",
+            ),
+        ),
+        // Unknown target closest only to an ID declared twice (would be ambiguous).
+        ("rules/dup1.md", &rule("rule-dup", "")),
+        ("rules/dup2.md", &rule("rule-dup", "")),
+        (
+            "rules/user.md",
+            &rule(
+                "rule-user",
+                "\n## A\n<!-- plumb:anchor step-1 -->\n<!-- plumb:requires rule-dupp -->\n\n## B\n<!-- plumb:anchor zz -->\n<!-- plumb:requires rule-user#step-2 -->\n",
+            ),
+        ),
+        // id.format whose slug form is already declared by another file.
+        ("rules/base.md", &rule("rule-base", "")),
+        (
+            "rules/base2.md",
+            "---\nid: rule_base\ntype: rule\ntitle: T\n---\n# T\n",
+        ),
+    ]);
+    let v = validate(&c);
+    let find = |rule: &str, value: &str| {
+        v.result
+            .findings
+            .iter()
+            .find(|f| f.rule.as_str() == rule && f.value == value)
+            .unwrap_or_else(|| panic!("{rule} {value}: {:#?}", v.result.findings))
+    };
+    assert_eq!(find("ref.unknown-target", "rule-abce").suggestion, None);
+    assert_eq!(find("ref.unknown-target", "rule-dupp").suggestion, None);
+    // Section `rule-user#zz` → `rule-user#step-2`: `step-1` is fine (another section)...
+    assert_eq!(
+        find("ref.unknown-anchor", "rule-user#step-2")
+            .suggestion
+            .as_deref(),
+        Some("rule-user#step-1")
+    );
+    assert_eq!(find("id.format", "rule_base").suggestion, None);
+}
+
+/// ...but a section is never pointed at itself.
+#[test]
+fn unknown_anchor_hint_skips_the_source_section() {
+    let c = example_corpus(&[(
+        "rules/own.md",
+        &rule(
+            "rule-own",
+            "\n## A\n<!-- plumb:anchor step-1 -->\n<!-- plumb:requires rule-own#step-2 -->\n",
+        ),
+    )]);
+    let v = validate(&c);
+    let f = &v.result.findings[0];
+    assert_eq!(
+        (f.rule.as_str(), f.suggestion.as_deref()),
+        ("ref.unknown-anchor", None)
+    );
+}
+
+/// Review round 2 nits: message grammar, rename-id only for addressable anchors, cycle
+/// containment marking and an explained `related` list.
+#[test]
+fn finding_texts_are_accurate() {
+    let v = validate(&load_fixture("validate-broken"));
+    let by = |rule: &str| {
+        v.result
+            .findings
+            .iter()
+            .find(|f| f.rule.as_str() == rule)
+            .unwrap()
+    };
+    let min = by("constraint.min");
+    assert!(
+        min.message
+            .contains("needs at least 1 `requires` reference to a rule"),
+        "{}",
+        min.message
+    );
+    let rejected = by("anchor.format");
+    assert_eq!(rejected.value, "Bad_Anchor");
+    assert!(!rejected.fix.contains("rename-id"), "{}", rejected.fix);
+    let cycle = by("cycle");
+    assert!(
+        cycle.value.contains("rule-cyc =contains=> rule-cyc#r1"),
+        "{}",
+        cycle.value
+    );
+    assert!(
+        cycle
+            .message
+            .contains("related: the 2 reference(s) of this example cycle first, then 0 other"),
+        "{}",
+        cycle.message
     );
 }

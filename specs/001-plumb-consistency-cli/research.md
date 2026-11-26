@@ -95,15 +95,16 @@ Each entry: Decision, Rationale, Alternatives considered. Crate versions checked
     (section → enclosing section → file) costs 0. Seeds are the changed items. Neighbors are
     visited in address order, and every reference that reaches a node at its shortest distance is
     recorded in `via` (FR-017).
-  - **Cycles**: `petgraph::algo::tarjan_scc` on the propagation graph. A component is reported if it
+  - **Cycles**: `petgraph::algo::kosaraju_scc` on the propagation graph (not `tarjan_scc`, which
+    recurses once per node on a path and overflows the stack on a long cyclic chain). A component is reported if it
     has more than one member and contains a hard reference whose type has `allow_cycles = false`.
     Members are sorted. The example cycle comes from a BFS inside the component from the smallest
     member back to itself, visiting neighbors in address order, so it is the shortest cycle and the
     smallest such sequence. Linear in graph size (FR-018b).
   - **Constraints**: evaluated after the graph is complete, per document, counting both frontmatter
     and marker references (FR-013a).
-- **Rationale**: as specified by the user; petgraph's Tarjan is linear and its output order depends
-  only on insertion order, which is sorted.
+- **Rationale**: as specified by the user; petgraph's Kosaraju is linear and iterative, and the
+  components are sorted by smallest member afterwards, so their order never matters.
 - **Alternatives**: a hand-written graph (fewer dependencies, but more code to get right).
 
 ## R8. Determinism enforcement
@@ -245,7 +246,7 @@ Each entry: Decision, Rationale, Alternatives considered. Crate versions checked
 | pulldown-cmark | core | CommonMark parsing with offsets (R1). |
 | saphyr-parser | core | YAML events with positions for the restricted frontmatter subset (R2). |
 | blake3 | core | Fast, stable content hash (R3). |
-| petgraph | core | Graph and Tarjan SCC (R7). |
+| petgraph | core | Graph and SCC (Kosaraju, R7). |
 | serde, serde_json | core | Output, lock and acks (R4, R12). |
 | toml | core | `plumb.toml` (schema). |
 | strsim | core | Edit distance for hints (R14). |

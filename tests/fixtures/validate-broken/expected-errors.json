@@ -19,7 +19,7 @@
   {"rule": "ref.ambiguous-target", "path": "procedures/refs.md", "line": 38, "value": "proc-dup", "suggestion": null},
   {"rule": "ref.ambiguous-target", "path": "procedures/refs.md", "line": 42, "value": "rule-markers#dup", "suggestion": null},
   {"rule": "field.invalid", "path": "procedures/status.md", "line": 5, "value": "aproved", "suggestion": "approved"},
-  {"rule": "cycle", "path": "regulations/cyc.md", "line": 8, "value": "reg-cyc#c1 -> rule-cyc -> rule-cyc#r1 -> reg-cyc#c1", "suggestion": null},
+  {"rule": "cycle", "path": "regulations/cyc.md", "line": 8, "value": "reg-cyc#c1 -> rule-cyc =contains=> rule-cyc#r1 -> reg-cyc#c1", "suggestion": null},
   {"rule": "constraint.forbid", "path": "regulations/forbid.md", "line": 10, "value": "proc-status", "suggestion": null},
   {"rule": "field.invalid", "path": "rules/bad-fields.md", "line": 5, "value": "2024-13-01", "suggestion": null},
   {"rule": "field.unknown", "path": "rules/bad-fields.md", "line": 6, "value": "tittle", "suggestion": "title"},

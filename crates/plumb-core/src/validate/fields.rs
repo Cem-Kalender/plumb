@@ -4,7 +4,7 @@
 //! Document-level findings without a natural line (a missing key, a missing required field)
 //! are reported at line 1, the opening `---` of the frontmatter.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::finding::{Issue, RuleCode};
 use super::{Hint, Pending};
@@ -14,6 +14,12 @@ use crate::parse::{Document, RawScalar};
 use crate::schema::{DocType, FieldKind, Schema};
 
 pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
+    // IDs already declared: a suggested ID must not collide with one (id.duplicate).
+    let declared: BTreeSet<&str> = docs
+        .iter()
+        .filter_map(|d| d.id.as_ref())
+        .map(|i| i.as_str())
+        .collect();
     for d in docs {
         let Some(root) = &d.frontmatter else { continue };
         let at = |issue: Issue| issue.at(&d.path);
@@ -116,7 +122,7 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
         if let Some(id) = d.raw_id.as_str()
             && let Some(problem) = id_problem(id, dt, schema)
         {
-            let fixed = suggested_id(id, dt, schema);
+            let fixed = suggested_id(id, dt, schema).filter(|c| !declared.contains(c.as_str()));
             out.push(Pending::new(
                 at(Issue::new(
                     RuleCode::IdFormat,

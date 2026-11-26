@@ -184,14 +184,33 @@ fn check_one(
             ),
             Hint::ClosestTarget {
                 doc_id: doc_id.to_string(),
-                candidates: ix.ids.clone(),
+                // Never suggest a target that is itself an error: the source's own document
+                // (a self reference) or an ID declared by several files (ambiguous).
+                candidates: ix
+                    .ids
+                    .iter()
+                    .filter(|c| Some(c.as_str()) != source.map(|(_, a)| a.doc_id()))
+                    .filter(|c| {
+                        DocId::new(c).is_none_or(|id| !ix.graph.ambiguous_ids().contains(&id))
+                    })
+                    .cloned()
+                    .collect(),
                 anchor,
                 with_anchor,
             },
         ));
     } else {
         let anchor = target.anchor().unwrap_or_default();
-        let mut hint = Pending::closest(anchor, ix.anchors[doc_id].iter().map(|s| s.to_string()));
+        // Not the source's own section (self reference) nor an anchor declared twice (ambiguous).
+        let candidates = ix.anchors[doc_id]
+            .iter()
+            .filter_map(|a| Address::parse(&format!("{doc_id}#{a}")))
+            .filter(|addr| {
+                source.is_none_or(|(_, src)| src != addr) && !ix.graph.is_ambiguous(addr)
+            })
+            .filter_map(|addr| addr.anchor().map(str::to_string))
+            .collect::<Vec<_>>();
+        let mut hint = Pending::closest(anchor, candidates);
         if let Hint::Closest { prefix, .. } = &mut hint {
             *prefix = format!("{doc_id}#");
         }

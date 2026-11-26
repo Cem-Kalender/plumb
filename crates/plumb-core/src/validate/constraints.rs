@@ -60,10 +60,12 @@ pub fn check(docs: &[Document], schema: &Schema, graph: &Graph, out: &mut Vec<Pe
                 })
                 .map(|(r, _)| *r)
                 .collect();
-            let what = match &c.selector {
-                Selector::RefType(name) => format!("`{name}` references"),
-                Selector::Class(class) => format!("{} references", class.as_str()),
+            let kind = match &c.selector {
+                Selector::RefType(name) => format!("`{name}`"),
+                Selector::Class(class) => class.as_str().to_string(),
             };
+            let what = format!("{kind} references");
+            let counted = |k: u32| format!("{k} {kind} reference{}", if k == 1 { "" } else { "s" });
             let n = matching.len();
             match c.kind {
                 ConstraintKind::Min(min) if (n as u32) < min => out.push(Pending::plain(
@@ -72,8 +74,11 @@ pub fn check(docs: &[Document], schema: &Schema, graph: &Graph, out: &mut Vec<Pe
                         1,
                         n.to_string(),
                         format!(
-                            "constraint \"{}\": a {} needs at least {min} {what} to a {}, found {n}",
-                            c.description, c.from, c.to
+                            "constraint \"{}\": a {} needs at least {} to a {}, found {n}",
+                            c.description,
+                            c.from,
+                            counted(min),
+                            c.to
                         ),
                         format!("add {what} to a {} (plumb link)", c.to),
                     )
@@ -85,8 +90,11 @@ pub fn check(docs: &[Document], schema: &Schema, graph: &Graph, out: &mut Vec<Pe
                         1,
                         n.to_string(),
                         format!(
-                            "constraint \"{}\": a {} may have at most {max} {what} to a {}, found {n}",
-                            c.description, c.from, c.to
+                            "constraint \"{}\": a {} may have at most {} to a {}, found {n}",
+                            c.description,
+                            c.from,
+                            counted(max),
+                            c.to
                         ),
                         format!("remove {what} to a {} until at most {max} remain", c.to),
                     )

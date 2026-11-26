@@ -275,7 +275,6 @@ impl Graph {
     }
 }
 
-/// Total order on edge kinds for tie-breaking: containment first, then by type, then location.
 /// One step of an example cycle (data-model.md `CycleComponent`): a reference with its source
 /// location, or a containment step (a file or section containing a section).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -330,7 +329,7 @@ impl Graph {
     }
 
     /// Every cyclic component of the propagation graph (hard references + containment), sorted
-    /// by smallest member. Linear in the size of the graph: one Tarjan pass plus one BFS per
+    /// by smallest member. Linear in the size of the graph: one Kosaraju pass plus one BFS per
     /// component; individual cycles are never enumerated (FR-018b).
     pub fn cycle_components(&self, schema: &Schema) -> Vec<CycleComponent> {
         // The propagation subgraph with identical node indices.
@@ -344,7 +343,10 @@ impl Graph {
             }
         }
         let mut out = Vec::new();
-        for scc in petgraph::algo::tarjan_scc(&prop) {
+        // Kosaraju, not Tarjan: petgraph's Tarjan recurses once per node on a path and overflows
+        // the stack on a long cyclic chain; Kosaraju's DFS is iterative. Both are linear, and
+        // component order does not matter (sorted below).
+        for scc in petgraph::algo::kosaraju_scc(&prop) {
             if scc.len() < 2 {
                 continue;
             }
@@ -427,6 +429,7 @@ impl Graph {
     }
 }
 
+/// Total order on edge kinds for tie-breaking: containment first, then by type, then location.
 fn edge_key(k: &EdgeKind) -> (u8, &str, Option<&Location>) {
     match k {
         EdgeKind::Contains => (0, "", None),

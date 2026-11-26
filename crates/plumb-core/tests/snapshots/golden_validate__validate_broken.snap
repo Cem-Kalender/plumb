@@ -115,7 +115,7 @@ expression: env.to_json()
         "path": "procedures/no-rule.md",
         "line": 1,
         "value": "0",
-        "message": "constraint \"Every procedure carries out at least one rule.\": a procedure needs at least 1 `requires` references to a rule, found 0",
+        "message": "constraint \"Every procedure carries out at least one rule.\": a procedure needs at least 1 `requires` reference to a rule, found 0",
         "fix": "add `requires` references to a rule (plumb link)",
         "related": []
       },
@@ -207,8 +207,8 @@ expression: env.to_json()
         "rule": "cycle",
         "path": "regulations/cyc.md",
         "line": 8,
-        "value": "reg-cyc#c1 -> rule-cyc -> rule-cyc#r1 -> reg-cyc#c1",
-        "message": "cycle of hard dependencies through 3 addresses (reg-cyc#c1, rule-cyc, rule-cyc#r1); reference types that do not allow cycles: `requires`",
+        "value": "reg-cyc#c1 -> rule-cyc =contains=> rule-cyc#r1 -> reg-cyc#c1",
+        "message": "cycle of hard dependencies through 3 addresses (reg-cyc#c1, rule-cyc, rule-cyc#r1); reference types that do not allow cycles: `requires`; related: the 2 reference(s) of this example cycle first, then 0 other reference(s) of these types inside the component",
         "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
         "related": [
           {
@@ -309,7 +309,7 @@ expression: env.to_json()
         "line": 25,
         "value": "Bad_Anchor",
         "message": "anchor `Bad_Anchor` must be lowercase letters, digits and single hyphens, at most 40 characters; it cannot be referenced",
-        "fix": "rename the anchor to the slug form (plumb rename-id renames it everywhere)",
+        "fix": "edit the anchor marker to the slug form; until then nothing can reference this section",
         "suggestion": "bad-anchor",
         "related": []
       },

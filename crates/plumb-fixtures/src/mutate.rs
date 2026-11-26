@@ -221,7 +221,10 @@ pub fn mutate(generated: Generated, seed: u64) -> Broken {
             anchor_line + 1,
             &format!("<!-- plumb:requires {} -->", x.id),
         );
-        let example = format!("{target} -> {} -> {}#{} -> {target}", x.id, x.id, back[0]);
+        let example = format!(
+            "{target} -> {} =contains=> {}#{} -> {target}",
+            x.id, x.id, back[0]
+        );
         ctx.expect("cycle", &path, anchor_line - 1, &example, None);
         edges
             .entry(target.clone())
