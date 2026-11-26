@@ -61,8 +61,21 @@ fn fixture_schemas_extend_the_example_schema() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let example = fs::read_to_string(root.join("examples/schema/plumb.toml")).unwrap();
     let mut checked = 0;
-    for entry in fs::read_dir(root.join("tests/fixtures")).unwrap() {
-        let path = entry.unwrap().path().join("plumb.toml");
+    // Every fixture schema at any depth (e.g. terms/broken), except the deliberately invalid
+    // ones under schema-errors.
+    let mut dirs = vec![root.join("tests/fixtures")];
+    let mut schemas = Vec::new();
+    while let Some(dir) = dirs.pop() {
+        for e in fs::read_dir(&dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() && !p.ends_with("schema-errors") {
+                schemas.push(p.join("plumb.toml"));
+                dirs.push(p);
+            }
+        }
+    }
+    schemas.sort();
+    for path in schemas {
         let Ok(text) = fs::read_to_string(&path) else {
             continue;
         };
@@ -76,5 +89,5 @@ fn fixture_schemas_extend_the_example_schema() {
         }
         checked += 1;
     }
-    assert!(checked >= 10, "{checked}");
+    assert!(checked >= 12, "{checked}");
 }

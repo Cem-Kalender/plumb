@@ -20,6 +20,14 @@ fn golden_validate_cycles() {
     insta::assert_snapshot!("validate_cycles", env.to_json());
 }
 
+/// US7 (T103): duplicate term declarations, with every location in `related`.
+#[test]
+fn golden_validate_terms() {
+    let v = validate(&load_fixture("terms/broken"));
+    let env = Envelope::new("validate", v.complete, &v.result, vec![]);
+    insta::assert_snapshot!("validate_terms", env.to_json());
+}
+
 /// FR-007d: markers are invisible when rendered. Rendered HTML keeps them only as HTML
 /// comments; outside comments and code, no `plumb:` text appears.
 #[test]

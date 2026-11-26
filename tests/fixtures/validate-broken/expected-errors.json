@@ -1,4 +1,5 @@
 [
+  {"rule": "term.duplicate", "path": "definitions/grace-a.md", "line": 6, "value": "Grace Period", "suggestion": null},
   {"rule": "type.unknown", "path": "misc/bad-type.md", "line": 3, "value": "definiton", "suggestion": "definition"},
   {"rule": "frontmatter.duplicate-key", "path": "misc/dupkey.md", "line": 5, "value": "title", "suggestion": null},
   {"rule": "frontmatter.malformed", "path": "misc/malformed.md", "line": 3, "value": "title: a: b", "suggestion": null},
