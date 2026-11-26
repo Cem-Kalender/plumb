@@ -1,0 +1,432 @@
+//! Filesystem side of the CLI: root discovery, corpus discovery and loading. The core never
+//! touches disk; this module builds its in-memory [`Corpus`].
+
+use std::io;
+use std::path::{Path, PathBuf};
+
+use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
+use plumb_core::lockfile::read_lock;
+use plumb_core::model::RelPath;
+use plumb_core::output::OutputError;
+use plumb_core::schema::parse_schema;
+use plumb_core::{Corpus, InputError, InputErrorKind};
+use rayon::prelude::*;
+
+pub const SCHEMA_FILE: &str = "plumb.toml";
+pub const LOCK_FILE: &str = "plumb.lock";
+pub const ACKS_FILE: &str = "plumb.acks";
+
+/// One entry of a directory listing, relative to the corpus root.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Listed {
+    File(PathBuf),
+    /// A path that could not be listed or read whose type is unknown or a directory (permission
+    /// denied, a link that cannot be stat-ed, a link loop): files may lie below it.
+    Error(PathBuf, String),
+    /// A path positively known not to be a directory that cannot be a corpus file as found: a
+    /// FIFO, socket or device ("not a regular file"), or a dangling link. Nothing lies below it,
+    /// so it matters only if the path itself is included and not excluded.
+    NotDirError(PathBuf, String),
+}
+
+/// Lists candidate files under a root. Injectable so tests can shuffle the listing
+/// (determinism gate); discovery sorts the result itself. `prune(dir)` is true for a
+/// corpus-relative directory whose every descendant is excluded: the lister must not descend
+/// into it (and reports no errors from inside it).
+pub trait Lister: Sync {
+    fn list(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<Listed>;
+}
+
+/// The real lister: walkdir following symbolic links to files and directories (contracts/cli.md
+/// "Discovery"). Dangling links, loops and unreadable directories are listed as errors.
+pub struct WalkdirLister;
+
+impl Lister for WalkdirLister {
+    fn list(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<Listed> {
+        let mut out = Vec::new();
+        let walker = walkdir::WalkDir::new(root)
+            .follow_links(true)
+            .into_iter()
+            .filter_entry(|e| {
+                e.depth() == 0
+                    || !e.file_type().is_dir()
+                    || !e.path().strip_prefix(root).is_ok_and(prune)
+            });
+        for entry in walker {
+            match entry {
+                Ok(e) => {
+                    let Ok(rel) = e.path().strip_prefix(root) else {
+                        continue;
+                    };
+                    let ft = e.file_type();
+                    if ft.is_file() {
+                        out.push(Listed::File(rel.to_path_buf()));
+                    } else if !ft.is_dir() {
+                        // A FIFO, socket or device (directly or through a link): never opened
+                        // (reading a FIFO would block); reported if it could be a corpus file.
+                        out.push(Listed::NotDirError(
+                            rel.to_path_buf(),
+                            "not a regular file".to_string(),
+                        ));
+                    }
+                }
+                Err(err) => {
+                    let path = err
+                        .path()
+                        .and_then(|p| p.strip_prefix(root).ok())
+                        .map(Path::to_path_buf)
+                        .unwrap_or_default();
+                    // Deterministic text from the error kind only: walkdir's own message embeds
+                    // the absolute path, and output must contain corpus-relative paths only.
+                    let is_link = err.path().is_some_and(|p| p.is_symlink());
+                    let message = match (err.loop_ancestor(), err.io_error()) {
+                        (Some(_), _) => "symbolic link loop".to_string(),
+                        (None, Some(io)) if is_link => {
+                            format!("cannot follow symbolic link: {}", io.kind())
+                        }
+                        (None, Some(io)) => format!("cannot list: {}", io.kind()),
+                        (None, None) => "cannot list".to_string(),
+                    };
+                    // Dangling (target not found): positively not a directory. Anything else
+                    // (stat failure, loop) may be a directory with corpus files below it.
+                    let dangling = err.loop_ancestor().is_none()
+                        && err
+                            .io_error()
+                            .is_some_and(|io| io.kind() == std::io::ErrorKind::NotFound);
+                    if dangling && !path.as_os_str().is_empty() {
+                        out.push(Listed::NotDirError(path, message));
+                    } else {
+                        out.push(Listed::Error(path, message));
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Directory pruning derived from the exclude patterns. A directory `d` is pruned only when
+/// some exclude pattern has the form `P/**` and `P` matches `d`: then every descendant `d/x`
+/// matches `P/**` (globset's trailing `/**` matches everything below a matching prefix), so
+/// nothing inside `d` can be a corpus file. Any other pattern (e.g. `drafts/*.md`,
+/// `drafts/*`) never prunes — this is a proof, not a heuristic.
+pub struct Pruner {
+    prefixes: GlobSet,
+}
+
+impl Pruner {
+    pub fn new(exclude: &[String]) -> Pruner {
+        let mut b = GlobSetBuilder::new();
+        for p in exclude {
+            if let Some(prefix) = p.strip_suffix("/**")
+                && !prefix.is_empty()
+                && let Ok(g) = GlobBuilder::new(prefix).literal_separator(true).build()
+            {
+                b.add(g);
+            }
+        }
+        Pruner {
+            prefixes: b.build().unwrap_or_else(|_| GlobSet::empty()),
+        }
+    }
+
+    /// True if every path below the corpus-relative directory `dir` is excluded: `dir` or one of
+    /// its ancestors matches a prefix `P` of an exclude pattern `P/**`.
+    pub fn prunes(&self, dir: &Path) -> bool {
+        dir.ancestors()
+            .filter(|a| !a.as_os_str().is_empty())
+            .any(|a| slash_path(a).is_some_and(|d| self.prefixes.is_match(&d)))
+    }
+}
+
+/// The nearest ancestor of `cwd` (including itself) that contains `plumb.toml`.
+pub fn find_root(cwd: &Path) -> Option<PathBuf> {
+    cwd.ancestors()
+        .find(|d| d.join(SCHEMA_FILE).is_file())
+        .map(Path::to_path_buf)
+}
+
+/// Why a corpus could not be loaded at all.
+#[derive(Debug)]
+pub enum LoadError {
+    /// No or invalid `plumb.toml` (exit 3).
+    Schema(Vec<OutputError>),
+}
+
+fn schema_error(key: Option<String>, code: &str, message: String) -> OutputError {
+    OutputError {
+        kind: "schema".into(),
+        path: Some(SCHEMA_FILE.into()),
+        line: None,
+        key,
+        code: Some(code.to_string()),
+        message,
+    }
+}
+
+fn globset(patterns: &[String], key: &str, errors: &mut Vec<OutputError>) -> GlobSet {
+    let mut b = GlobSetBuilder::new();
+    for p in patterns {
+        match GlobBuilder::new(p).literal_separator(true).build() {
+            Ok(g) => {
+                b.add(g);
+            }
+            Err(e) => errors.push(schema_error(
+                Some(key.to_string()),
+                "invalid-glob",
+                format!("invalid glob `{p}`: {e}"),
+            )),
+        }
+    }
+    b.build().unwrap_or_else(|_| GlobSet::empty())
+}
+
+/// `/`-joined path string; `None` if any component is not UTF-8.
+fn slash_path(rel: &Path) -> Option<String> {
+    let parts: Option<Vec<&str>> = rel.components().map(|c| c.as_os_str().to_str()).collect();
+    parts.map(|p| p.join("/"))
+}
+
+fn lossy(rel: &Path) -> String {
+    rel.components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// Load the corpus under `root`: schema, matching files (sorted by `RelPath`), lock, acks.
+pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError> {
+    let schema_text = match std::fs::read_to_string(root.join(SCHEMA_FILE)) {
+        Ok(t) => t,
+        Err(e) => {
+            return Err(LoadError::Schema(vec![schema_error(
+                None,
+                "unreadable",
+                format!("cannot read plumb.toml: {}", e.kind()),
+            )]));
+        }
+    };
+    let schema = parse_schema(&schema_text).map_err(|errs| {
+        LoadError::Schema(
+            errs.into_iter()
+                .map(|e| schema_error(Some(e.key), e.code, e.message))
+                .collect(),
+        )
+    })?;
+    let mut glob_errors = Vec::new();
+    let include = globset(&schema.corpus.include, "corpus.include", &mut glob_errors);
+    let exclude = globset(&schema.corpus.exclude, "corpus.exclude", &mut glob_errors);
+    if !glob_errors.is_empty() {
+        return Err(LoadError::Schema(glob_errors));
+    }
+
+    let pruner = Pruner::new(&schema.corpus.exclude);
+    let mut corpus = Corpus::new(schema);
+    let mut matched: Vec<(String, PathBuf)> = Vec::new();
+    for entry in lister.list(root, &|dir| pruner.prunes(dir)) {
+        match entry {
+            // An error matters only if something at or below the path could be a corpus file.
+            // Possible directory (type unknown or a directory): reported unless the pruner
+            // proves the whole subtree excluded. Known non-directory: reported only if the path
+            // itself is included and not excluded.
+            Listed::Error(path, _) if !path.as_os_str().is_empty() && pruner.prunes(&path) => {}
+            Listed::NotDirError(path, _)
+                if pruner.prunes(&path)
+                    || !include.is_match(lossy(&path))
+                    || exclude.is_match(lossy(&path)) => {}
+            Listed::Error(path, message) | Listed::NotDirError(path, message) => {
+                corpus.input_errors.push(InputError {
+                    path: if path.as_os_str().is_empty() {
+                        ".".into()
+                    } else {
+                        lossy(&path)
+                    },
+                    kind: InputErrorKind::Unreadable,
+                    line: None,
+                    message,
+                })
+            }
+            Listed::File(rel) => {
+                let name = lossy(&rel);
+                if !include.is_match(&name) || exclude.is_match(&name) {
+                    continue;
+                }
+                match slash_path(&rel) {
+                    Some(s) => matched.push((s, rel)),
+                    None => corpus.input_errors.push(InputError {
+                        path: name,
+                        kind: InputErrorKind::Encoding,
+                        line: None,
+                        message: "path is not valid UTF-8".into(),
+                    }),
+                }
+            }
+        }
+    }
+    // Byte-order sort: the listing order never matters (research R8).
+    matched.sort();
+    matched.dedup();
+    // Read in parallel (file opens dominate the run time); rayon's indexed collect keeps the
+    // sorted order, so the result never depends on scheduling.
+    let contents: Vec<std::io::Result<Vec<u8>>> = matched
+        .par_iter()
+        .map(|(_, rel)| std::fs::read(root.join(rel)))
+        .collect();
+    for ((name, _), read) in matched.into_iter().zip(contents) {
+        let path = match RelPath::new(&name) {
+            Ok(p) => p,
+            Err(reason) => {
+                // Never drop a corpus file silently (Principle III).
+                corpus.input_errors.push(InputError {
+                    path: name,
+                    kind: InputErrorKind::InvalidPath,
+                    line: None,
+                    message: format!("not a valid corpus path: {reason}"),
+                });
+                continue;
+            }
+        };
+        match read {
+            Err(e) => corpus.input_errors.push(InputError {
+                path: name,
+                kind: InputErrorKind::Unreadable,
+                line: None,
+                message: format!("cannot read file: {}", e.kind()),
+            }),
+            Ok(bytes) => match String::from_utf8(bytes) {
+                Ok(text) => corpus.insert_file(path, &text),
+                Err(_) => corpus.input_errors.push(InputError {
+                    path: name,
+                    kind: InputErrorKind::Encoding,
+                    line: None,
+                    message: "file content is not valid UTF-8".into(),
+                }),
+            },
+        }
+    }
+
+    match read_optional(&root.join(LOCK_FILE)) {
+        Ok(None) => {}
+        Ok(Some(text)) => {
+            let (lock, errors) = read_lock(&plumb_core::normalize(&text));
+            for e in errors {
+                corpus.input_errors.push(InputError {
+                    path: LOCK_FILE.into(),
+                    kind: InputErrorKind::Lock,
+                    line: Some(e.line),
+                    message: e.message,
+                });
+            }
+            corpus.lock = Some(lock);
+        }
+        Err(message) => corpus.input_errors.push(InputError {
+            path: LOCK_FILE.into(),
+            kind: InputErrorKind::Lock,
+            line: None,
+            message,
+        }),
+    }
+    match read_optional(&root.join(ACKS_FILE)) {
+        Ok(text) => corpus.acks = text.map(|t| plumb_core::normalize(&t)),
+        Err(message) => corpus.input_errors.push(InputError {
+            path: ACKS_FILE.into(),
+            kind: InputErrorKind::Unreadable,
+            line: None,
+            message,
+        }),
+    }
+    corpus.input_errors.sort();
+    Ok(corpus)
+}
+
+/// Read an optional root file (`plumb.lock`, `plumb.acks`). Absent is `None`; anything that is
+/// not a regular file (a FIFO would block forever, a dangling link is not "absent") is an error
+/// and is never opened.
+fn read_optional(path: &Path) -> Result<Option<String>, String> {
+    match std::fs::metadata(path) {
+        Ok(m) if !m.is_file() => return Err("not a regular file".to_string()),
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return if path.is_symlink() {
+                Err("dangling symbolic link".to_string())
+            } else {
+                Ok(None)
+            };
+        }
+        Err(e) => return Err(format!("cannot read: {}", e.kind())),
+    }
+    match std::fs::read(path) {
+        Ok(bytes) => String::from_utf8(bytes)
+            .map(Some)
+            .map_err(|_| "not valid UTF-8".to_string()),
+        Err(e) => Err(format!("cannot read: {}", e.kind())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn exclude_set(patterns: &[&str]) -> GlobSet {
+        let pats: Vec<String> = patterns.iter().map(|s| s.to_string()).collect();
+        globset(&pats, "corpus.exclude", &mut Vec::new())
+    }
+
+    const DESCENDANTS: [&str; 7] = [
+        "x",
+        "x.md",
+        ".hidden",
+        "a/b.md",
+        "a/b/c/d.txt",
+        "\u{0}",
+        "[!x]",
+    ];
+
+    #[test]
+    fn prunes_only_provably_excluded_directories() {
+        let cases: [(&[&str], &[&str], &[&str]); 6] = [
+            (
+                &["drafts/**"],
+                &["drafts", "drafts/sub"],
+                &["drafts2", "a/drafts", "draft"],
+            ),
+            (&["drafts/*.md"], &[], &["drafts", "drafts/sub"]),
+            (&["drafts/*"], &[], &["drafts", "drafts/sub"]),
+            (
+                &["**/.*/**"],
+                &[".git", "a/.claude", ".git/objects"],
+                &["a.b", "src", "a/b"],
+            ),
+            (
+                &["**/node_modules/**", "README.md"],
+                &["node_modules", "x/node_modules"],
+                &["README.md", "x"],
+            ),
+            (&["drafts/**/[!x]"], &[], &["drafts", "drafts/a"]),
+        ];
+        for (patterns, pruned, kept) in cases {
+            let pruner = Pruner::new(&patterns.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+            let exclude = exclude_set(patterns);
+            for dir in pruned {
+                assert!(
+                    pruner.prunes(Path::new(dir)),
+                    "{patterns:?} should prune {dir}"
+                );
+                // Soundness: every descendant of a pruned directory is excluded.
+                for d in DESCENDANTS {
+                    let p = format!("{dir}/{d}");
+                    assert!(
+                        exclude.is_match(&p),
+                        "{patterns:?}: pruned {dir} but {p:?} is not excluded"
+                    );
+                }
+            }
+            for dir in kept {
+                assert!(
+                    !pruner.prunes(Path::new(dir)),
+                    "{patterns:?} must not prune {dir}"
+                );
+            }
+        }
+    }
+}

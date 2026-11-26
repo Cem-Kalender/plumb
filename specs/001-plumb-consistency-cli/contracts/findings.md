@@ -19,6 +19,7 @@ present when a deterministic hint exists (research R14). All findings are errors
 | `id.duplicate` | Same ID in more than one file (one finding per file; `related` lists the others). | — |
 | `type.missing` / `type.unknown` | No `type` / unknown doc type. | closest type |
 | `ref.unknown-target` | Target ID never in the lock and not in the corpus. | closest ID |
+| `ref.ambiguous-target` | Target is an ID declared by more than one file, or an anchor declared more than once in its file; the reference is not used. | — |
 | `ref.deleted-target` | Target absent now but present in the committed lock (FR-009a). Message includes the last path. | `plumb rename-id …` when the anchor exists in exactly one other file |
 | `ref.unknown-anchor` | Target file exists, anchor does not (and not in lock). | closest anchor in that file |
 | `ref.unknown-type` | Reference type not in schema. | closest type |

@@ -5,5 +5,28 @@ edition.workspace = true
 license.workspace = true
 version.workspace = true
 
+[features]
+json-schema = ["dep:schemars"]
+
+[dependencies]
+pulldown-cmark.workspace = true
+saphyr-parser.workspace = true
+petgraph.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+rayon.workspace = true
+schemars = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+insta.workspace = true
+criterion.workspace = true
+plumb-fixtures.workspace = true
+
 [lints]
 workspace = true
+
+[[bench]]
+name = "wallclock"
+harness = false

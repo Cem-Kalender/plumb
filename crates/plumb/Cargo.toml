@@ -12,5 +12,18 @@ path = "src/lib.rs"
 name = "plumb"
 path = "src/main.rs"
 
+[dependencies]
+plumb-core.workspace = true
+clap.workspace = true
+walkdir.workspace = true
+globset.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+plumb-fixtures.workspace = true
+
 [lints]
 workspace = true

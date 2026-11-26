@@ -38,6 +38,36 @@ edits count as touches, while line-ending and byte-order-mark differences do not
 scopes which findings block `lock` and the stop hook (FR-024, FR-032). `plumb validate` always
 reports and fails on every finding in the corpus.
 
+## Discovery
+
+How the CLI finds corpus files under the corpus root (the directory holding `plumb.toml`):
+
+- Every file below the root is a candidate; it belongs to the corpus if its corpus-relative
+  path (with `/` separators) matches `corpus.include` and not `corpus.exclude`
+  (contracts/schema-toml.md). There are no built-in exclusions.
+- Symbolic links are followed, to files and to directories; a corpus file reached through a
+  link keeps the link's path. Following has no boundary: a link to `/` or to a large tree
+  outside the corpus walks all of it (and matching files join the corpus). Do not point links
+  outside intentionally included trees, or exclude them.
+- A directory is not read at all when an exclude pattern `P/**` covers it; errors inside such a
+  directory are not reported.
+- Everything else that cannot be discovered or read is an input error with its corpus-relative
+  path (exit 5, `complete: false`): a dangling link, a link loop, an unreadable directory or
+  file, an entry that is not a regular file (a FIFO, socket or device, directly or through a
+  link — never opened), a path that is not valid UTF-8 or not a valid corpus path, content
+  that is not UTF-8.
+- An error is reported only if something at or below its path could be a corpus file:
+  - A path positively known not to be a directory (a FIFO, socket or device; a dangling link)
+    is reported only if it matches `include` and not `exclude`.
+  - Any other path (a directory, or one whose type cannot be determined: a permission error,
+    a link whose target cannot be stat-ed, a link loop) is reported unless an exclude pattern
+    `P/**` covers it. An excluded directory that is not covered this way (e.g.
+    `exclude = ["secret"]`) may still hold corpus files (`secret/s.md`), so its error is
+    reported.
+- Error messages contain no absolute paths.
+- Files are processed in byte order of their corpus-relative paths, whatever order the
+  filesystem lists them in.
+
 ## Exit codes (shared by all commands)
 
 | Code | Meaning | Examples |

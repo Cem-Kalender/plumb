@@ -78,6 +78,10 @@ references.
   not content, so adding, removing or rewriting a marker never causes staleness by itself.
 - Addition: `plumb rename-id` also renames or moves section anchors, rewriting every reference,
   acknowledgement and lock entry in one step; a section moved by hand is reported under FR-009a.
+- Q: Are headings nested in containers (blockquotes, list items, footnotes) sections? → A: No
+  (user decision during implementation). Only top-level headings form sections and marker
+  blocks; a nested heading is content of the enclosing section, and markers under it are
+  misplaced (FR-007c).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -477,7 +481,10 @@ edge set.
   section that declares references MUST also declare an anchor.
 - **FR-007c**: "Directly under a heading" means the markers form a block that starts on the first
   non-blank line after the heading, contains only markers and blank lines, and ends at the first
-  other content. The heading MUST be level 2 to 6 (`##` to `######`). A marker anywhere else,
+  other content. The heading MUST be level 2 to 6 (`##` to `######`) and MUST be a top-level
+  heading: a heading nested in a container (blockquote, list item, footnote, definition list)
+  is content of the enclosing section — it neither starts nor ends a section — and any marker
+  under or after it is a validation error (`marker.misplaced`). A marker anywhere else,
   including under a level-1 (`#`) heading, is a validation error; for a level-1 heading the fix
   points to frontmatter for file-level references.
 - **FR-007d**: Markers MUST be invisible when the markdown is rendered and MUST each occupy their

@@ -1,0 +1,17 @@
+[
+  {
+    "key": "doc_types.rule.fields.defines",
+    "code": "reserved-name",
+    "message": "`defines` is a reserved frontmatter key"
+  },
+  {
+    "key": "doc_types.rule.fields.refs",
+    "code": "reserved-name",
+    "message": "`refs` is a reserved frontmatter key"
+  },
+  {
+    "key": "ref_types.anchor",
+    "code": "reserved-name",
+    "message": "`anchor` is reserved for anchor markers"
+  }
+]

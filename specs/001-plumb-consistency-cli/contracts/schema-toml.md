@@ -11,7 +11,7 @@ schema_version = 1
 
 [corpus]
 include = ["**/*.md"]
-exclude = ["README.md", "drafts/**"]
+exclude = ["README.md", "drafts/**", "**/.*/**"]
 
 [id]
 slug_max_len = 60
@@ -91,13 +91,13 @@ forbid = true
 | Key | Required | Meaning |
 |-----|----------|---------|
 | `schema_version` | yes | Format version of this file. Currently `1`. |
-| `corpus.include` / `corpus.exclude` | no | Glob patterns relative to the corpus root. Default include: `**/*.md`. |
+| `corpus.include` / `corpus.exclude` | no | Glob patterns relative to the corpus root (`*` does not cross `/`; `**` does). Default include: `**/*.md`, default exclude: none. Discovery has **no built-in exclusions**: hidden directories such as `.git` and `.claude`, build output and vendored files are part of the corpus unless the schema excludes them (the example excludes hidden directories with `**/.*/**`). A directory is skipped without being read only when an exclude pattern `P/**` covers it. |
 | `id.slug_max_len` | no | Default 60. |
 | `anchor.max_len` | no | Default 40. |
 | `terms.field`, `terms.description` | no | Enables duplicate-definition checks (FR-036). |
-| `doc_types.<name>` | ≥1 | `description`, `id_prefix` (unique), `dir` (where `plumb new` puts files), `fields`. |
-| `doc_types.<name>.fields.<field>` | no | `description`, `required` (default false), `kind`: `string`, `string-list`, `date` (`YYYY-MM-DD`), `enum` with `values`. |
-| `ref_types.<name>` | ≥1 | `description`, `class` (`hard`/`soft`), `allow_cycles` (default `false`). `anchor` is reserved. |
+| `doc_types.<name>` | ≥1 | `description`, `id_prefix` (unique; must match `[a-z0-9]+(-[a-z0-9]+)*`, because IDs are `<id_prefix>-<slug>` and must be valid addresses), `dir` (where `plumb new` puts files; a relative path with `/` separators that stays inside the corpus: not empty, no leading `/`, no drive letter or `\`, no `..` segment), `fields`. Doc-type names have no grammar rule. |
+| `doc_types.<name>.fields.<field>` | no | `description`, `required` (default false), `kind` (required): `string`, `string-list`, `date` (`YYYY-MM-DD`), `enum` with `values`. Field names have no grammar rule beyond the reserved keys. |
+| `ref_types.<name>` | ≥1 | `description`, `class` (`hard`/`soft`), `allow_cycles` (default `false`). Names must match the marker keyword grammar `[a-z0-9]+(-[a-z0-9]+)*`; `anchor` is reserved. |
 | `[[constraints]]` | no | `description`, `from`, `to`, `selector` (`<ref-type>` or `class:hard`/`class:soft`), and exactly one of `min`, `max` or `forbid = true`. |
 
 Reserved frontmatter keys: `id`, `type`, `refs`, and the terms field.

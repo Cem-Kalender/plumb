@@ -1,0 +1,12 @@
+[
+  {
+    "key": "doc_types.definition.id_prefix",
+    "code": "duplicate-prefix",
+    "message": "id_prefix `rule` is used by more than one doc type: definition, rule"
+  },
+  {
+    "key": "doc_types.rule.id_prefix",
+    "code": "duplicate-prefix",
+    "message": "id_prefix `rule` is used by more than one doc type: definition, rule"
+  }
+]

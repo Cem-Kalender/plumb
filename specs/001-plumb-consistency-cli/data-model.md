@@ -42,13 +42,17 @@ See [contracts/schema-toml.md](contracts/schema-toml.md) for the file format.
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `id` | `DocId` | From frontmatter `id`. |
+| `id` | `Option<DocId>` | From frontmatter `id`, only if it matches the slug grammar (address-safe). `DocId` and `AnchorId` are validated newtypes, byte-ordered. |
+| `raw_id` | `RawScalar` | The `id` value as written: `Absent`, `Null`, `NotScalar(kind)` or `Scalar(text)` — distinguishes `id.missing` from an invalid value (`id.format`). |
+| `raw_type` | `RawScalar` | The `type` value as written, same cases. |
 | `doc_type` | `String` | From frontmatter `type`. |
 | `path` | `RelPath` | Location only; never identity. |
 | `frontmatter` | `Frontmatter` | Ordered key/value tree with line numbers (research R2). |
 | `file_refs` | `Vec<Reference>` | From frontmatter `refs` (FR-007a). |
 | `terms` | `Vec<TermDecl>` | From the schema's terms field. |
+| `invalid_terms` | `Vec<InvalidTerms>` | Terms-field values that are not terms (the field is not a list, or an item is not a scalar), with line and what was found; reported as `field.invalid`. |
 | `sections` | `Vec<Section>` | In document order. |
+| `rejected_anchors` | `Vec<RejectedAnchor>` | Anchor markers whose argument breaks the anchor grammar: never sections, graph nodes or lock entries; reported as `anchor.format`. |
 | `fingerprint` | `Fingerprint` | File fingerprint (FR-019, FR-020d). |
 
 ### Section
@@ -60,11 +64,13 @@ See [contracts/schema-toml.md](contracts/schema-toml.md) for the file format.
 | `heading_line` | `u32` | 1-based. |
 | `range` | byte range | Heading start → next heading of same or higher level (or EOF). |
 | `parent` | `Option<AnchorId>` | Nearest enclosing *anchored* section. |
+| `ancestors` | `Vec<AnchorId>` | All enclosing anchored sections, nearest first. Containment skips ancestors whose anchor is ambiguous. |
 | `refs` | `Vec<Reference>` | From reference markers under the heading (FR-007b). |
 | `fingerprint` | `Fingerprint` | Over the canonical rendering of `range`, markers removed. Includes subsections. |
 
 Unanchored headings are not sections; their content belongs to the enclosing anchored section or
-the file.
+the file. Headings nested in containers (blockquotes, list items, footnotes, definition lists)
+are never sections and do not end a section's range; they are content (FR-007c).
 
 ### Address
 
@@ -96,10 +102,23 @@ petgraph indices — and therefore SCC discovery order — are deterministic.
 |-----------|-----------|---------|
 | `Ref { hard }` | source → target | impact, stale, cycles, constraints, graph export |
 | `Ref { soft }` | source → target | impact (`--soft`), constraints, graph export |
-| `Contains` | section → parent section or file | impact propagation and cycle detection (FR-015, FR-018a) |
+| `Contains` | parent (enclosing anchored section, or the file) → section | impact propagation and cycle detection (FR-015, FR-018a) |
+
+All edges point in dependency direction ("A → B" means A depends on B). A `Ref` edge goes from
+the declaring source to the target. A `Contains` edge goes from the parent to the section,
+because the parent's content includes the section: a change to the section is a change to the
+parent (FR-015).
+
+**Ambiguous identities** never become nodes or edges: an ID declared by more than one document
+(those documents, their sections and their references are left out), and an anchor declared
+more than once in its file (those sections and their references are left out; their
+subsections are contained by the nearest unambiguous ancestor or the file). References to an
+ambiguous address are not edges; validation reports them as `ref.ambiguous-target`. The graph
+exposes the ambiguous IDs and section addresses, and keeps its petgraph internals private
+behind sorted accessors.
 
 **Propagation graph** = hard `Ref` edges + `Contains` edges. A change to node *n* affects every
-node that can reach *n* in this graph.
+node that can reach *n* in this graph (following edges backwards from *n*).
 
 ## Results
 
@@ -128,6 +147,22 @@ lexicographic order of the address sequence (FR-018b).
 `address`, `distance: u32` (≥ 1), `class` (`hard` / `soft`), `via: Vec<Location>` (every reference
 that reaches this entry at its shortest distance). Sorted by (`distance`, `address`). Direct
 (distance 1) and transitive entries are in separate lists.
+
+### OutputError
+
+An entry of the envelope's `errors` list: an input or schema error that is not a finding
+(exit codes 3–5). All fields are always present; optional ones are `null` when not applicable.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `kind` | `String` | `schema`, `no-corpus` (exit 3: no `plumb.toml` found); `input`, `lock` (exit 5). `usage` is reserved (exit 2). |
+| `path` | `Option<RelPath>` | Corpus-relative path (`plumb.toml` for schema errors, `.` for the root); `null` for `no-corpus` and `usage`. Never absolute. |
+| `line` | `Option<u32>` | 1-based line, when the error has one (lock entries). |
+| `key` | `Option<String>` | Dotted `plumb.toml` key, for schema errors. |
+| `code` | `Option<String>` | Stable machine-readable category, for schema errors (e.g. `missing-key`, `invalid-glob`, `unreadable`). Additive in format 1. |
+| `message` | `String` | Human-readable text; deterministic, no absolute paths. |
+
+Errors are sorted by (`kind`, `path`, `line`, `key`, `code`, `message`).
 
 ### StaleEntry
 
