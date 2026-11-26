@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use super::Pending;
 use super::finding::{Issue, RuleCode};
 use crate::graph::{Graph, is_self_reference};
+use crate::model::DocId;
 use crate::parse::{Document, Reference};
 use crate::schema::{ConstraintKind, Schema, Selector};
 
@@ -15,14 +16,14 @@ pub fn check(docs: &[Document], schema: &Schema, graph: &Graph, out: &mut Vec<Pe
     // reported by id.duplicate).
     let mut types: BTreeMap<&str, &str> = BTreeMap::new();
     for d in docs {
-        if let (Some(id), Some(t)) = (d.id.as_deref(), d.doc_type.as_deref())
+        if let (Some(id), Some(t)) = (d.id.as_ref().map(DocId::as_str), d.doc_type.as_deref())
             && schema.doc_types.contains_key(t)
         {
             types.entry(id).or_insert(t);
         }
     }
     for d in docs {
-        let (Some(_), Some(t)) = (d.id.as_deref(), d.doc_type.as_deref()) else {
+        let (Some(_), Some(t)) = (d.id.as_ref(), d.doc_type.as_deref()) else {
             continue;
         };
         if !schema.doc_types.contains_key(t) {

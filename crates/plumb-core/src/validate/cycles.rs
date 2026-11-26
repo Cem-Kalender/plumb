@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use super::Pending;
 use super::finding::{Issue, RuleCode};
 use crate::graph::CycleComponent;
-use crate::model::Location;
+use crate::model::{DocId, Location};
 use crate::parse::Document;
 use crate::schema::Schema;
 
@@ -21,7 +21,7 @@ pub fn check(
         let first = &c.members[0];
         let Some(doc) = docs
             .iter()
-            .find(|d| d.id.as_deref() == Some(first.doc_id()))
+            .find(|d| d.id.as_ref().map(DocId::as_str) == Some(first.doc_id()))
         else {
             continue;
         };
@@ -30,7 +30,7 @@ pub fn check(
             Some(a) => doc
                 .sections
                 .iter()
-                .find(|s| s.anchor == a)
+                .find(|s| s.anchor.as_str() == a)
                 .map_or(1, |s| s.heading_line),
         };
         let mut chain: Vec<String> = c.example.iter().map(|s| s.from.to_string()).collect();

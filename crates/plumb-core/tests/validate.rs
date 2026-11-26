@@ -214,3 +214,47 @@ fn generated_corpora_match_manifests() {
         }
     }
 }
+
+/// A file-level reference to the file's own section is accepted: contracts/findings.md defines
+/// `ref.self` only for a section targeting itself, its file or an enclosing section, and the
+/// edge cannot form a cycle (both the reference and the containment run file → section). This
+/// test documents the current behavior; the spec does not yet say whether it should be a
+/// finding.
+#[test]
+fn file_reference_to_own_section_is_accepted() {
+    let schema = parse_schema(plumb_fixtures::EXAMPLE_SCHEMA).unwrap();
+    let mut c = Corpus::new(schema);
+    c.insert_file(
+        RelPath::new("rules/own.md").unwrap(),
+        "---\nid: rule-own\ntype: rule\ntitle: Own\nrefs:\n  requires:\n    - rule-own#s\n---\n# Own\n\n## S\n<!-- plumb:anchor s -->\n",
+    );
+    let v = validate(&c);
+    assert!(v.result.findings.is_empty(), "{:#?}", v.result.findings);
+    assert!(v.result.cycles.is_empty());
+    let parsed = c.parse();
+    let own = parsed
+        .graph
+        .node(&plumb_core::model::Address::parse("rule-own").unwrap())
+        .unwrap();
+    // Both edges run file → section: the reference and the containment.
+    let mut edges: Vec<(String, &str)> = parsed
+        .graph
+        .outgoing(own)
+        .iter()
+        .map(|(t, k)| {
+            let kind = match k {
+                plumb_core::graph::EdgeKind::Contains => "contains",
+                plumb_core::graph::EdgeKind::Ref { .. } => "ref",
+            };
+            (parsed.graph.graph[*t].to_string(), kind)
+        })
+        .collect();
+    edges.sort();
+    assert_eq!(
+        edges,
+        [
+            ("rule-own#s".to_string(), "contains"),
+            ("rule-own#s".to_string(), "ref")
+        ]
+    );
+}

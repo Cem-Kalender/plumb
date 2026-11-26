@@ -6,6 +6,7 @@ use std::ops::Range;
 
 use super::markdown::Heading;
 use super::markers::MarkerKind;
+use crate::model::AnchorId;
 use crate::validate::finding::{Issue, RuleCode};
 
 /// A section reference marker before the source address is known.
@@ -16,10 +17,22 @@ pub struct RawRef {
     pub line: u32,
 }
 
+/// An anchor marker whose argument does not match the anchor grammar, so it cannot be part of
+/// an address. The heading is treated as unanchored (it never becomes a graph node or lock
+/// entry); validation reports `anchor.format` for it (US1). Its references are not processed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RejectedAnchor {
+    pub value: String,
+    pub line: u32,
+    pub heading_line: u32,
+    /// Number of reference markers under the heading that are ignored because of it.
+    pub ignored_refs: usize,
+}
+
 /// data-model.md `Section` (fingerprints come in US3).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Section {
-    pub anchor: String,
+    pub anchor: AnchorId,
     pub anchor_line: u32,
     /// data-model.md `Section.level`: 2–6.
     pub level: u8,
@@ -28,32 +41,40 @@ pub struct Section {
     /// data-model.md `Section.range`: heading start → next heading of same or higher level.
     pub range: Range<usize>,
     /// data-model.md `Section.parent`: nearest enclosing anchored section.
-    pub parent: Option<String>,
+    pub parent: Option<AnchorId>,
     /// data-model.md `Section.refs` (raw, resolved in document assembly).
     pub refs: Vec<RawRef>,
 }
 
-pub fn build_sections(headings: &[Heading], len: usize, issues: &mut Vec<Issue>) -> Vec<Section> {
+pub fn build_sections(
+    headings: &[Heading],
+    len: usize,
+    issues: &mut Vec<Issue>,
+    rejected: &mut Vec<RejectedAnchor>,
+) -> Vec<Section> {
     let mut sections = Vec::new();
     // (level, anchor) of the open headings.
-    let mut stack: Vec<(u8, Option<String>)> = Vec::new();
+    let mut stack: Vec<(u8, Option<AnchorId>)> = Vec::new();
     for (i, h) in headings.iter().enumerate() {
         while stack.last().is_some_and(|(lvl, _)| *lvl >= h.level) {
             stack.pop();
         }
         let parent = stack.iter().rev().find_map(|(_, a)| a.clone());
-        let mut anchor: Option<(String, u32)> = None;
+        // The first anchor marker is the heading's anchor, valid or not.
+        let mut anchor_marker: Option<(String, u32)> = None;
         let mut refs = Vec::new();
         for (marker, line) in &h.markers {
             match marker {
-                MarkerKind::Anchor(a) if anchor.is_none() => anchor = Some((a.clone(), *line)),
+                MarkerKind::Anchor(a) if anchor_marker.is_none() => {
+                    anchor_marker = Some((a.clone(), *line))
+                }
                 MarkerKind::Anchor(a) => issues.push(Issue::new(
                     RuleCode::AnchorMultiple,
                     *line,
                     a.clone(),
                     format!(
                         "heading already has the anchor `{}`",
-                        anchor.as_ref().map(|x| x.0.as_str()).unwrap_or("")
+                        anchor_marker.as_ref().map(|x| x.0.as_str()).unwrap_or("")
                     ),
                     "remove the extra anchor marker; a heading has exactly one anchor",
                 )),
@@ -66,15 +87,32 @@ pub fn build_sections(headings: &[Heading], len: usize, issues: &mut Vec<Issue>)
                 }
             }
         }
-        if anchor.is_none() && !refs.is_empty() {
-            issues.push(Issue::new(
-                RuleCode::AnchorRequired,
-                h.line,
-                h.text.clone(),
-                "this heading declares references but has no anchor, so they are ignored",
-                "add `<!-- plumb:anchor <anchor-id> -->` as the first line under the heading",
-            ));
-        }
+        let anchor = match &anchor_marker {
+            None => {
+                if !refs.is_empty() {
+                    issues.push(Issue::new(
+                        RuleCode::AnchorRequired,
+                        h.line,
+                        h.text.clone(),
+                        "this heading declares references but has no anchor, so they are ignored",
+                        "add `<!-- plumb:anchor <anchor-id> -->` as the first line under the heading",
+                    ));
+                }
+                None
+            }
+            Some((raw, line)) => match AnchorId::new(raw) {
+                Some(id) => Some((id, *line)),
+                None => {
+                    rejected.push(RejectedAnchor {
+                        value: raw.clone(),
+                        line: *line,
+                        heading_line: h.line,
+                        ignored_refs: refs.len(),
+                    });
+                    None
+                }
+            },
+        };
         stack.push((h.level, anchor.as_ref().map(|(a, _)| a.clone())));
         if let Some((anchor, anchor_line)) = anchor {
             let end = headings[i + 1..]
@@ -107,14 +145,14 @@ mod tests {
         let src = "# T\n## A\n<!-- plumb:anchor a -->\n### Plain\ntext\n#### Deep\n<!-- plumb:anchor deep -->\n## B\n<!-- plumb:anchor b -->\n### C\n<!-- plumb:anchor c -->\n";
         let p = parse_markdown(src, &LineIndex::new(src));
         let mut issues = Vec::new();
-        let s = build_sections(&p.headings, src.len(), &mut issues);
+        let s = build_sections(&p.headings, src.len(), &mut issues, &mut Vec::new());
         assert!(issues.is_empty());
         let got: Vec<(&str, Option<&str>, &str)> = s
             .iter()
             .map(|x| {
                 (
                     x.anchor.as_str(),
-                    x.parent.as_deref(),
+                    x.parent.as_ref().map(AnchorId::as_str),
                     &src[x.range.clone()],
                 )
             })
@@ -133,7 +171,7 @@ mod tests {
         let src = "## A\n<!-- plumb:anchor a -->\n<!-- plumb:anchor b -->\n## B\n<!-- plumb:requires x -->\n";
         let p = parse_markdown(src, &LineIndex::new(src));
         let mut issues = Vec::new();
-        let s = build_sections(&p.headings, src.len(), &mut issues);
+        let s = build_sections(&p.headings, src.len(), &mut issues, &mut Vec::new());
         assert_eq!(s.len(), 1);
         let got: Vec<(&str, u32, &str)> = issues
             .iter()
@@ -142,6 +180,31 @@ mod tests {
         assert_eq!(
             got,
             [("anchor.multiple", 3, "b"), ("anchor.required", 4, "B")]
+        );
+    }
+
+    #[test]
+    fn address_breaking_anchor_is_rejected_not_a_section() {
+        let src = "## A\n<!-- plumb:anchor a#b -->\n<!-- plumb:requires x -->\n### Sub\n<!-- plumb:anchor sub -->\n";
+        let p = parse_markdown(src, &LineIndex::new(src));
+        let (mut issues, mut rejected) = (Vec::new(), Vec::new());
+        let s = build_sections(&p.headings, src.len(), &mut issues, &mut rejected);
+        // No anchor.required cascade: the heading has an anchor marker, just an invalid one.
+        assert!(issues.is_empty(), "{issues:?}");
+        assert_eq!(
+            rejected,
+            [RejectedAnchor {
+                value: "a#b".into(),
+                line: 2,
+                heading_line: 1,
+                ignored_refs: 1
+            }]
+        );
+        assert_eq!(s.len(), 1);
+        assert_eq!(s[0].anchor.as_str(), "sub");
+        assert_eq!(
+            s[0].parent, None,
+            "the rejected heading is not an anchored parent"
         );
     }
 }

@@ -145,7 +145,9 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
         .iter()
         .map(|e| OutputError {
             kind: match e.kind {
-                InputErrorKind::Encoding | InputErrorKind::Unreadable => "input".into(),
+                InputErrorKind::Encoding
+                | InputErrorKind::Unreadable
+                | InputErrorKind::InvalidPath => "input".into(),
                 InputErrorKind::Lock => "lock".into(),
             },
             path: Some(e.path.clone()),
@@ -227,7 +229,7 @@ fn debug_parse(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
             findings.extend(d.findings.iter().cloned());
             DumpDoc {
                 path: d.path.to_string(),
-                id: d.id.clone(),
+                id: d.id.as_ref().map(ToString::to_string),
                 doc_type: d.doc_type.clone(),
                 sections: d
                     .sections

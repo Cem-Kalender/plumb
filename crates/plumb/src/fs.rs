@@ -51,7 +51,13 @@ impl Lister for WalkdirLister {
                         .and_then(|p| p.strip_prefix(root).ok())
                         .map(Path::to_path_buf)
                         .unwrap_or_default();
-                    out.push(Listed::Error(path, err.to_string()));
+                    // Deterministic text from the error kind only: walkdir's own message embeds
+                    // the absolute path, and output must contain corpus-relative paths only.
+                    let message = match err.io_error() {
+                        Some(io) => format!("cannot list: {}", io.kind()),
+                        None => "cannot list: filesystem loop".to_string(),
+                    };
+                    out.push(Listed::Error(path, message));
                 }
             }
         }
@@ -119,7 +125,7 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
         Err(e) => {
             return Err(LoadError::Schema(vec![schema_error(
                 None,
-                format!("cannot read plumb.toml: {e}"),
+                format!("cannot read plumb.toml: {}", e.kind()),
             )]));
         }
     };
@@ -142,7 +148,11 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
     for entry in lister.list(root) {
         match entry {
             Listed::Error(path, message) => corpus.input_errors.push(InputError {
-                path: lossy(&path),
+                path: if path.as_os_str().is_empty() {
+                    ".".into()
+                } else {
+                    lossy(&path)
+                },
                 kind: InputErrorKind::Unreadable,
                 line: None,
                 message,
@@ -174,15 +184,25 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
         .map(|(_, rel)| std::fs::read(root.join(rel)))
         .collect();
     for ((name, _), read) in matched.into_iter().zip(contents) {
-        let Ok(path) = RelPath::new(&name) else {
-            continue;
+        let path = match RelPath::new(&name) {
+            Ok(p) => p,
+            Err(reason) => {
+                // Never drop a corpus file silently (Principle III).
+                corpus.input_errors.push(InputError {
+                    path: name,
+                    kind: InputErrorKind::InvalidPath,
+                    line: None,
+                    message: format!("not a valid corpus path: {reason}"),
+                });
+                continue;
+            }
         };
         match read {
             Err(e) => corpus.input_errors.push(InputError {
                 path: name,
                 kind: InputErrorKind::Unreadable,
                 line: None,
-                message: format!("cannot read file: {e}"),
+                message: format!("cannot read file: {}", e.kind()),
             }),
             Ok(bytes) => match String::from_utf8(bytes) {
                 Ok(text) => corpus.insert_file(path, &text),
@@ -236,6 +256,6 @@ fn read_optional(path: &Path) -> Result<Option<String>, String> {
             .map(Some)
             .map_err(|_| "not valid UTF-8".to_string()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("cannot read: {e}")),
+        Err(e) => Err(format!("cannot read: {}", e.kind())),
     }
 }

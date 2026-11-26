@@ -12,8 +12,8 @@ use rayon::prelude::*;
 use self::frontmatter::{YamlNode, parse_frontmatter};
 use self::lines::LineIndex;
 use self::markdown::parse_markdown;
-use self::sections::{Section, build_sections};
-use crate::model::{Address, Location, RelPath};
+use self::sections::{RejectedAnchor, Section, build_sections};
+use crate::model::{Address, DocId, Location, RelPath};
 use crate::schema::{RefClass, Schema};
 use crate::validate::finding::{Finding, Issue, RuleCode};
 
@@ -54,12 +54,16 @@ pub struct TermDecl {
     pub line: u32,
 }
 
-/// data-model.md `Document`. `id` and `doc_type` are `None` when missing or not a scalar.
-/// References exist only when the document has an ID (they need a source address).
+/// data-model.md `Document`. `id` is the validated, address-safe ID (`None` when the `id` key
+/// is missing, not a scalar, or not in the slug grammar — `raw_id` keeps what was written, for
+/// `id.missing`/`id.format`). References exist only when `id` is set (they need a source
+/// address).
 #[derive(Clone, Debug)]
 pub struct Document {
     pub path: RelPath,
-    pub id: Option<String>,
+    pub id: Option<DocId>,
+    /// The `id` value as written, if it is a scalar.
+    pub raw_id: Option<String>,
     pub id_line: u32,
     pub doc_type: Option<String>,
     pub type_line: u32,
@@ -71,6 +75,8 @@ pub struct Document {
     pub section_refs: Vec<Reference>,
     pub terms: Vec<TermDecl>,
     pub sections: Vec<Section>,
+    /// Anchor markers that cannot form an address; reported as `anchor.format` (US1).
+    pub rejected_anchors: Vec<RejectedAnchor>,
     /// Syntax-level findings from parsing; semantic rules come from validation.
     pub findings: Vec<Finding>,
     /// False when part of the file could not be processed (malformed or unsupported frontmatter).
@@ -79,7 +85,7 @@ pub struct Document {
 
 impl Document {
     pub fn file_address(&self) -> Option<Address> {
-        self.id.as_deref().map(Address::file)
+        self.id.as_ref().map(Address::file)
     }
 
     /// All references: frontmatter first, then section markers in document order.
@@ -93,10 +99,12 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     let lines = LineIndex::new(content);
     let md = parse_markdown(content, &lines);
     let mut issues = md.issues;
-    let sections = build_sections(&md.headings, md.len, &mut issues);
+    let mut rejected_anchors = Vec::new();
+    let sections = build_sections(&md.headings, md.len, &mut issues, &mut rejected_anchors);
     let mut doc = Document {
         path: path.clone(),
         id: None,
+        raw_id: None,
         id_line: 1,
         doc_type: None,
         type_line: 1,
@@ -105,18 +113,25 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         section_refs: Vec::new(),
         terms: Vec::new(),
         sections,
+        rejected_anchors,
         findings: Vec::new(),
         complete: true,
     };
 
     match &md.frontmatter {
-        None => issues.push(Issue::new(
-            RuleCode::FrontmatterMissing,
-            1,
-            "",
-            "file has no frontmatter block",
-            "start the file with a `---` block containing at least `id` and `type`, or exclude it from the corpus in plumb.toml",
-        )),
+        None => match unrecognized_frontmatter(content) {
+            Some(issue) => {
+                doc.complete = false;
+                issues.push(issue);
+            }
+            None => issues.push(Issue::new(
+                RuleCode::FrontmatterMissing,
+                1,
+                "",
+                "file has no frontmatter block",
+                "start the file with a `---` block containing at least `id` and `type`, or exclude it from the corpus in plumb.toml",
+            )),
+        },
         Some(block) => {
             let (root, fm_issues) = parse_frontmatter(&block.text, block.first_line);
             if fm_issues.iter().any(|i| {
@@ -132,7 +147,8 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     if let Some(root) = &doc.frontmatter {
         if let Some(entry) = root.get("id") {
             doc.id_line = entry.key_line;
-            doc.id = entry.value.as_str().map(str::to_string);
+            doc.raw_id = entry.value.as_str().map(str::to_string);
+            doc.id = doc.raw_id.as_deref().and_then(DocId::new);
         }
         if let Some(entry) = root.get("type") {
             doc.type_line = entry.key_line;
@@ -180,9 +196,58 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
 }
 
 /// `refs`: a map from reference type to a list of targets (contracts/markers.md, research R5).
+/// A file whose first line is `---` attempted frontmatter even if pulldown-cmark did not
+/// recognize a metadata block. Explain why it failed instead of reporting it as missing.
+fn unrecognized_frontmatter(content: &str) -> Option<Issue> {
+    let lines: Vec<&str> = content.lines().collect();
+    if lines.first().map(|l| l.trim_end()) != Some("---") {
+        return None;
+    }
+    let malformed = |line: u32, value: &str, message: &str, fix: &str| {
+        Some(Issue::new(
+            RuleCode::FrontmatterMalformed,
+            line,
+            value,
+            message,
+            fix,
+        ))
+    };
+    let closing = lines
+        .iter()
+        .skip(1)
+        .position(|l| matches!(l.trim_end(), "---" | "..."))
+        .map(|i| i + 1);
+    match closing {
+        None => malformed(
+            1,
+            "---",
+            "the frontmatter opened on this line is never closed",
+            "add a closing `---` line after the frontmatter keys",
+        ),
+        Some(1) => malformed(
+            1,
+            "---",
+            "frontmatter is empty",
+            "add at least the `id` and `type` keys",
+        ),
+        Some(_) if lines[1].trim().is_empty() => malformed(
+            2,
+            "",
+            "frontmatter must not start with a blank line",
+            "remove the blank line after the opening `---`",
+        ),
+        Some(_) => malformed(
+            1,
+            "---",
+            "the block starting on this line is not recognized as YAML frontmatter",
+            "write the frontmatter as `---`, `key: value` lines, then `---`, with no blank first line",
+        ),
+    }
+}
+
 fn frontmatter_refs(
     path: &RelPath,
-    id: &str,
+    id: &DocId,
     node: &YamlNode,
     issues: &mut Vec<Issue>,
 ) -> Vec<Reference> {
@@ -274,7 +339,7 @@ mod tests {
         let p = RelPath::new("procedures/a.md").unwrap();
         let d = parse_document(&p, src, &schema());
         assert!(d.findings.is_empty(), "{:?}", d.findings);
-        assert_eq!(d.id.as_deref(), Some("proc-a"));
+        assert_eq!(d.id.as_ref().map(DocId::as_str), Some("proc-a"));
         assert_eq!((d.id_line, d.type_line), (2, 3));
         let refs: Vec<(String, &str, &str, u32)> = d
             .references()
@@ -306,6 +371,50 @@ mod tests {
         assert_eq!(d.findings[0].rule, RuleCode::FrontmatterMalformed);
         assert!(!d.complete);
         assert!(d.id.is_none());
+    }
+
+    #[test]
+    fn invalid_id_is_kept_raw_but_not_addressable() {
+        let p = RelPath::new("a.md").unwrap();
+        let d = parse_document(
+            &p,
+            "---\nid: Proc_A\ntype: procedure\n---\n## S\n<!-- plumb:anchor s -->\n<!-- plumb:requires x -->\n",
+            &schema(),
+        );
+        assert_eq!(d.raw_id.as_deref(), Some("Proc_A"));
+        assert!(d.id.is_none());
+        assert_eq!(d.references().count(), 0);
+    }
+
+    #[test]
+    fn frontmatter_attempts_are_malformed_not_missing() {
+        let p = RelPath::new("a.md").unwrap();
+        let cases = [
+            (
+                "---\n\nid: x\ntype: rule\n---\n# T\n",
+                2,
+                "frontmatter must not start with a blank line",
+            ),
+            ("---\n---\n# T\n", 1, "frontmatter is empty"),
+            (
+                "---\nid: x\ntype: rule\n",
+                1,
+                "the frontmatter opened on this line is never closed",
+            ),
+        ];
+        for (src, line, message) in cases {
+            let d = parse_document(&p, src, &schema());
+            let f = &d.findings[0];
+            assert_eq!(
+                (f.rule, f.line, f.message.as_str()),
+                (RuleCode::FrontmatterMalformed, line, message),
+                "{src:?}"
+            );
+            assert!(!d.complete);
+        }
+        // A thematic break that is not on line 1 is still "missing".
+        let d = parse_document(&p, "# T\n---\n", &schema());
+        assert_eq!(d.findings[0].rule, RuleCode::FrontmatterMissing);
     }
 
     #[test]

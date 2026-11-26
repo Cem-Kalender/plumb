@@ -79,8 +79,12 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         issues: Vec::new(),
         len: src.len(),
     };
-    // Index of the heading whose marker block is still open.
+    // Index of the heading whose marker block is still open, and the source offset where the
+    // zone's last element (the heading or a marker block) ended. Any non-blank source text
+    // between that offset and the next HTML block closes the zone, even if it produced no
+    // event (e.g. a link reference definition).
     let mut zone: Option<usize> = None;
+    let mut zone_end: usize = 0;
     let mut in_metadata = false;
     let mut in_heading: Option<Heading> = None;
     let mut html_block: Option<Range<usize>> = None;
@@ -104,6 +108,13 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         if html_block.is_some() {
             if let Event::End(TagEnd::HtmlBlock) = event {
                 let block = html_block.take().unwrap_or_default();
+                if src
+                    .get(zone_end..block.start)
+                    .is_none_or(|gap| !gap.trim().is_empty())
+                {
+                    zone = None;
+                }
+                zone_end = block.end;
                 zone = html_block_markers(src, block, lines, zone, &mut out);
             }
             continue;
@@ -114,6 +125,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
                     let h = in_heading.take().expect("in heading");
                     out.headings.push(h);
                     zone = Some(out.headings.len() - 1);
+                    zone_end = range.end;
                 }
                 Event::Text(t) | Event::Code(t) => h.text.push_str(&t),
                 Event::SoftBreak | Event::HardBreak => h.text.push(' '),
@@ -247,6 +259,20 @@ mod tests {
             ]
         );
         // The malformed marker does not close the zone: the anchor after it still attaches.
+        assert_eq!(p.headings[1].markers.len(), 1);
+    }
+
+    #[test]
+    fn eventless_content_closes_zone() {
+        // A link reference definition produces no event but is content between the heading
+        // and the marker, so the marker is misplaced.
+        let src = "## A\n[x]: https://example.com\n<!-- plumb:anchor a -->\n\n## B\n<!-- plumb:anchor b -->\n\n[y]: https://example.com\n\n<!-- plumb:requires rule-x -->\n";
+        let p = parse(src);
+        assert_eq!(
+            issues(&p),
+            [("marker.misplaced", 3), ("marker.misplaced", 10)]
+        );
+        assert!(p.headings[0].markers.is_empty());
         assert_eq!(p.headings[1].markers.len(), 1);
     }
 

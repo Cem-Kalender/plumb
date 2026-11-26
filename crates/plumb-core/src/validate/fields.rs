@@ -112,7 +112,7 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
 
         let Some(dt) = doc_type else { continue };
 
-        if let Some(id) = &d.id
+        if let Some(id) = d.raw_id.as_deref()
             && let Some(problem) = id_problem(id, dt, schema)
         {
             let fixed = suggested_id(id, dt, schema);
@@ -120,7 +120,7 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
                 at(Issue::new(
                     RuleCode::IdFormat,
                     d.id_line,
-                    id.as_str(),
+                    id,
                     problem,
                     format!(
                         "use `{}-<slug>` with a slug of lowercase letters, digits and single hyphens, at most {} characters",
@@ -201,8 +201,8 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
     // id.duplicate: one finding per file, each listing the others.
     let mut by_id: BTreeMap<&str, Vec<&Document>> = BTreeMap::new();
     for d in docs {
-        if let Some(id) = d.id.as_deref() {
-            by_id.entry(id).or_default().push(d);
+        if let Some(id) = &d.id {
+            by_id.entry(id.as_str()).or_default().push(d);
         }
     }
     for (id, group) in by_id {

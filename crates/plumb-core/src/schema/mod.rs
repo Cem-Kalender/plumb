@@ -91,6 +91,7 @@ pub struct RefType {
 
 /// data-model.md `RefType.class`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum RefClass {
     Hard,

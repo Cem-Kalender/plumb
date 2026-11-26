@@ -313,7 +313,7 @@ expression: env.to_json()
         "line": 25,
         "value": "Bad_Anchor",
         "message": "anchor `Bad_Anchor` must be lowercase letters, digits and single hyphens, at most 40 characters; it cannot be referenced",
-        "fix": "rename the anchor (plumb rename-id renames it everywhere)",
+        "fix": "rename the anchor to the slug form (plumb rename-id renames it everywhere)",
         "suggestion": "bad-anchor",
         "related": []
       },

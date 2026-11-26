@@ -21,6 +21,7 @@ pub struct OutputError {
 
 /// The envelope shared by all commands.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct Envelope<T: Serialize> {
     pub plumb_format: u32,
     pub command: String,
@@ -62,5 +63,25 @@ mod tests {
             .map(|k| json.find(&format!("\"{k}\"")).unwrap())
             .collect();
         assert!(keys.windows(2).all(|w| w[0] < w[1]), "{json}");
+    }
+
+    /// Generating the schemas fails to compile if any output type lacks `JsonSchema`
+    /// (run with `--features json-schema`; part of the gate and CI).
+    #[cfg(feature = "json-schema")]
+    #[test]
+    fn output_types_have_json_schemas() {
+        use crate::validate::finding::Finding;
+        let schema = schemars::schema_for!(Envelope<Vec<Finding>>);
+        let json = serde_json::to_string(&schema).unwrap();
+        for needle in [
+            "plumb_format",
+            "Finding",
+            "RuleCode",
+            "ref.unknown-target",
+            "OutputError",
+            "Location",
+        ] {
+            assert!(json.contains(needle), "schema lacks {needle}");
+        }
     }
 }

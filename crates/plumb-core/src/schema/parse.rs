@@ -15,6 +15,7 @@ use crate::model::is_slug;
 /// One problem in `plumb.toml`. `key` is the dotted path of the offending key; `code` is a
 /// stable machine-readable category.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct SchemaError {
     pub key: String,
     pub code: &'static str,
@@ -47,6 +48,22 @@ pub fn parse_schema(text: &str) -> Result<Schema, Vec<SchemaError>> {
 #[derive(Default)]
 struct Cx {
     errors: Vec<SchemaError>,
+}
+
+/// `doc_types.*.dir` must be a relative path that stays inside the corpus: not empty, not
+/// absolute (no leading `/`, no drive letter or `\`), and no `..` segment
+/// (contracts/schema-toml.md).
+fn check_dir(dir: &str) -> Result<(), &'static str> {
+    if dir.is_empty() {
+        return Err("must not be empty");
+    }
+    if dir.starts_with('/') || dir.contains('\\') || dir.contains(':') {
+        return Err("must be a relative path with `/` separators");
+    }
+    if dir.split('/').any(|seg| seg == "..") {
+        return Err("must stay inside the corpus (no `..` segment)");
+    }
+    Ok(())
 }
 
 fn join(prefix: &str, key: &str) -> String {
@@ -264,15 +281,14 @@ impl Cx {
             self.unknown_keys("terms", t, &["field", "description"]);
             let field = self.string("terms", t, "field", true);
             let description = self.string("terms", t, "description", true);
-            if let Some(f) = &field {
-                self.name("terms.field", f, "terms field");
-                if super::RESERVED_FIELDS.contains(&f.as_str()) {
-                    self.err(
-                        "terms.field",
-                        "reserved-name",
-                        format!("`{f}` is a reserved frontmatter key"),
-                    );
-                }
+            if let Some(f) = &field
+                && super::RESERVED_FIELDS.contains(&f.as_str())
+            {
+                self.err(
+                    "terms.field",
+                    "reserved-name",
+                    format!("`{f}` is a reserved frontmatter key"),
+                );
             }
             Some(TermsDef {
                 field: field?,
@@ -326,7 +342,6 @@ impl Cx {
         let mut prefixes: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (name, value) in types {
             let key = format!("doc_types.{name}");
-            self.name(&key, name, "doc type");
             let Value::Table(t) = value else {
                 self.err(key, "invalid-value", "must be a table");
                 continue;
@@ -345,6 +360,15 @@ impl Cx {
                 prefixes.entry(p.clone()).or_default().push(name.clone());
             }
             let dir = self.string(&key, t, "dir", true);
+            if let Some(d) = &dir
+                && let Err(reason) = check_dir(d)
+            {
+                self.err(
+                    join(&key, "dir"),
+                    "invalid-path",
+                    format!("dir `{d}` {reason}"),
+                );
+            }
             let fields = self.fields(&key, t, terms);
             if let (Some(description), Some(id_prefix), Some(dir)) = (description, id_prefix, dir) {
                 out.insert(
@@ -388,7 +412,6 @@ impl Cx {
         };
         for (fname, value) in fields {
             let fkey = format!("{key}.fields.{fname}");
-            self.name(&fkey, fname, "field");
             if super::RESERVED_FIELDS.contains(&fname.as_str())
                 || terms.is_some_and(|tt| tt.field == *fname)
             {
@@ -649,6 +672,37 @@ mod tests {
         assert_eq!(s.constraints[1].selector, Selector::Class(RefClass::Hard));
         assert_eq!(s.terms.as_ref().unwrap().field, "defines");
         assert!(s.is_reserved_field("defines"));
+    }
+
+    #[test]
+    fn field_names_have_no_grammar_rule() {
+        let text = EXAMPLE.replace(
+            "[doc_types.rule.fields.title]",
+            "[doc_types.rule.fields.effective_date]\ndescription = \"d\"\nkind = \"date\"\n[doc_types.rule.fields.title]",
+        );
+        let s = parse_schema(&text).expect("effective_date is a valid field name");
+        assert!(s.doc_types["rule"].fields.contains_key("effective_date"));
+    }
+
+    #[test]
+    fn dir_must_stay_inside_the_corpus() {
+        for (dir, ok) in [
+            ("rules", true),
+            ("a/b", true),
+            ("./rules", true),
+            ("../rules", false),
+            ("/abs", false),
+            ("a/../../b", false),
+            ("", false),
+            ("C:\\x", false),
+        ] {
+            let text = EXAMPLE.replace("dir = \"rules\"", &format!("dir = {dir:?}"));
+            let r = parse_schema(&text);
+            assert_eq!(r.is_ok(), ok, "dir {dir:?}: {r:?}");
+            if !ok {
+                assert_eq!(r.unwrap_err()[0].code, "invalid-path");
+            }
+        }
     }
 
     #[test]

@@ -33,6 +33,8 @@ pub enum InputErrorKind {
     Encoding,
     /// The file could not be read.
     Unreadable,
+    /// The path cannot be a corpus path (e.g. it contains a backslash).
+    InvalidPath,
     /// `plumb.lock` is malformed.
     Lock,
 }
@@ -40,8 +42,9 @@ pub enum InputErrorKind {
 /// The in-memory input to every core operation (data-model.md `Corpus`).
 #[derive(Clone, Debug)]
 pub struct Corpus {
-    /// Corpus-relative path → normalized UTF-8 content, in `RelPath` byte order.
-    pub files: BTreeMap<RelPath, String>,
+    /// Corpus-relative path → normalized UTF-8 content, in `RelPath` byte order. Private so
+    /// normalization (T010) cannot be bypassed: add files with [`Corpus::insert_file`].
+    files: BTreeMap<RelPath, String>,
     pub schema: Schema,
     /// The committed `plumb.lock`, if any.
     pub lock: Option<Lock>,
@@ -69,6 +72,11 @@ impl Corpus {
         self.files.insert(path, normalize(content));
     }
 
+    /// The normalized files, in `RelPath` byte order.
+    pub fn files(&self) -> &BTreeMap<RelPath, String> {
+        &self.files
+    }
+
     /// Parse every file and build the graph.
     pub fn parse(&self) -> Parsed {
         let files: Vec<(&RelPath, &str)> =
@@ -76,11 +84,7 @@ impl Corpus {
         let mut documents = parse::parse_all(&files, &self.schema);
         // Sorted by document ID (documents without an ID last), then path (T017, R8).
         documents.sort_by(|a, b| {
-            (a.id.is_none(), a.id.as_deref(), &a.path).cmp(&(
-                b.id.is_none(),
-                b.id.as_deref(),
-                &b.path,
-            ))
+            (a.id.is_none(), a.id.as_ref(), &a.path).cmp(&(b.id.is_none(), b.id.as_ref(), &b.path))
         });
         let graph = graph::Graph::build(&documents, &self.schema);
         Parsed { documents, graph }
@@ -111,5 +115,14 @@ mod tests {
     fn normalize_crlf_and_bom() {
         assert_eq!(normalize("\u{feff}a\r\nb\r\n"), "a\nb\n");
         assert_eq!(normalize("a\rb"), "a\rb");
+    }
+
+    #[test]
+    fn files_are_always_normalized() {
+        let schema =
+            schema::parse_schema(include_str!("../../../examples/schema/plumb.toml")).unwrap();
+        let mut c = Corpus::new(schema);
+        c.insert_file(RelPath::new("a.md").unwrap(), "\u{feff}x\r\n");
+        assert_eq!(c.files()[&RelPath::new("a.md").unwrap()], "x\n");
     }
 }

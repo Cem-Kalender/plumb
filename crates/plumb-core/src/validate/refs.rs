@@ -8,7 +8,7 @@ use super::finding::{Issue, RuleCode};
 use super::{Hint, Pending};
 use crate::graph::is_self_reference;
 use crate::lockfile::Lock;
-use crate::model::Address;
+use crate::model::{Address, DocId};
 use crate::parse::Document;
 use crate::schema::Schema;
 
@@ -16,8 +16,8 @@ pub fn check(docs: &[Document], schema: &Schema, lock: Option<&Lock>, out: &mut 
     // Every ID and the anchors declared under it (across files that share an ID).
     let mut anchors: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for d in docs {
-        if let Some(id) = d.id.as_deref() {
-            let set = anchors.entry(id).or_default();
+        if let Some(id) = &d.id {
+            let set = anchors.entry(id.as_str()).or_default();
             for s in &d.sections {
                 set.insert(s.anchor.as_str());
             }
@@ -76,7 +76,7 @@ pub fn check(docs: &[Document], schema: &Schema, lock: Option<&Lock>, out: &mut 
             // Gone now; was it there at the last lock (FR-009a)?
             let lock_node = in_lock(&target).or_else(|| {
                 (!doc_known)
-                    .then(|| in_lock(&Address::file(doc_id)))
+                    .then(|| DocId::new(doc_id).and_then(|i| in_lock(&Address::file(&i))))
                     .flatten()
             });
             if let Some(node) = lock_node {
