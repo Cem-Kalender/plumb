@@ -13,8 +13,8 @@ expression: env.to_json()
         "path": "rules/a.md",
         "line": 1,
         "value": "rule-a -> rule-a#x -> rule-b -> rule-a",
-        "message": "cycle of hard dependencies through 3 addresses: rule-a, rule-a#x, rule-b",
-        "fix": "remove one of the references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
+        "message": "cycle of hard dependencies through 3 addresses (rule-a, rule-a#x, rule-b); reference types that do not allow cycles: `requires`",
+        "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
         "suggestion": null,
         "related": [
           {
@@ -29,11 +29,34 @@ expression: env.to_json()
       },
       {
         "rule": "cycle",
+        "path": "rules/m1.md",
+        "line": 1,
+        "value": "rule-m1 -> rule-m2 -> rule-m1",
+        "message": "cycle of hard dependencies through 3 addresses (rule-m1, rule-m2, rule-m3); reference types that do not allow cycles: `requires`",
+        "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
+        "suggestion": null,
+        "related": [
+          {
+            "path": "rules/m1.md",
+            "line": 7
+          },
+          {
+            "path": "rules/m2.md",
+            "line": 7
+          },
+          {
+            "path": "rules/m2.md",
+            "line": 9
+          }
+        ]
+      },
+      {
+        "rule": "cycle",
         "path": "rules/p.md",
         "line": 1,
         "value": "rule-p -> rule-q -> rule-p",
-        "message": "cycle of hard dependencies through 3 addresses: rule-p, rule-q, rule-r",
-        "fix": "remove one of the references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
+        "message": "cycle of hard dependencies through 3 addresses (rule-p, rule-q, rule-r); reference types that do not allow cycles: `requires`",
+        "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
         "suggestion": null,
         "related": [
           {
@@ -43,6 +66,14 @@ expression: env.to_json()
           {
             "path": "rules/q.md",
             "line": 8
+          },
+          {
+            "path": "rules/q.md",
+            "line": 7
+          },
+          {
+            "path": "rules/r.md",
+            "line": 7
           }
         ]
       },
@@ -51,8 +82,8 @@ expression: env.to_json()
         "path": "rules/u.md",
         "line": 1,
         "value": "rule-u -> rule-v -> rule-u",
-        "message": "cycle of hard dependencies through 2 addresses: rule-u, rule-v",
-        "fix": "remove one of the references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
+        "message": "cycle of hard dependencies through 2 addresses (rule-u, rule-v); reference types that do not allow cycles: `requires`",
+        "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
         "suggestion": null,
         "related": [
           {
@@ -99,7 +130,61 @@ expression: env.to_json()
             "line": 7
           }
         ],
-        "allowed": false
+        "allowed": false,
+        "disallowed": [
+          {
+            "from": "rule-a#x",
+            "to": "rule-b",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/a.md",
+            "line": 10
+          },
+          {
+            "from": "rule-b",
+            "to": "rule-a",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/b.md",
+            "line": 7
+          }
+        ]
+      },
+      {
+        "members": [
+          "rule-m1",
+          "rule-m2",
+          "rule-m3"
+        ],
+        "example": [
+          {
+            "from": "rule-m1",
+            "to": "rule-m2",
+            "kind": "ref",
+            "type": "relates",
+            "path": "rules/m1.md",
+            "line": 7
+          },
+          {
+            "from": "rule-m2",
+            "to": "rule-m1",
+            "kind": "ref",
+            "type": "relates",
+            "path": "rules/m2.md",
+            "line": 7
+          }
+        ],
+        "allowed": false,
+        "disallowed": [
+          {
+            "from": "rule-m2",
+            "to": "rule-m3",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/m2.md",
+            "line": 9
+          }
+        ]
       },
       {
         "members": [
@@ -125,7 +210,41 @@ expression: env.to_json()
             "line": 8
           }
         ],
-        "allowed": false
+        "allowed": false,
+        "disallowed": [
+          {
+            "from": "rule-p",
+            "to": "rule-q",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/p.md",
+            "line": 7
+          },
+          {
+            "from": "rule-q",
+            "to": "rule-p",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/q.md",
+            "line": 8
+          },
+          {
+            "from": "rule-q",
+            "to": "rule-r",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/q.md",
+            "line": 7
+          },
+          {
+            "from": "rule-r",
+            "to": "rule-q",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/r.md",
+            "line": 7
+          }
+        ]
       },
       {
         "members": [
@@ -150,7 +269,8 @@ expression: env.to_json()
             "line": 7
           }
         ],
-        "allowed": true
+        "allowed": true,
+        "disallowed": []
       },
       {
         "members": [
@@ -175,13 +295,23 @@ expression: env.to_json()
             "line": 7
           }
         ],
-        "allowed": false
+        "allowed": false,
+        "disallowed": [
+          {
+            "from": "rule-u",
+            "to": "rule-v",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/u.md",
+            "line": 7
+          }
+        ]
       }
     ],
     "counts": {
-      "cycle": 3
+      "cycle": 4
     },
-    "files": 11
+    "files": 14
   },
   "errors": []
 }

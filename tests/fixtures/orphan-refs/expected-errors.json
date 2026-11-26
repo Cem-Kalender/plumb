@@ -1,0 +1,14 @@
+[
+  {"rule": "id.format", "path": "rules/bad-id.md", "line": 2, "value": "rule_b", "suggestion": "rule-b"},
+  {"rule": "ref.unknown-anchor", "path": "rules/bad-id.md", "line": 13, "value": "reg-x#zz", "suggestion": null},
+  {"rule": "id.missing", "path": "rules/no-id.md", "line": 1, "value": "", "suggestion": null},
+  {"rule": "ref.unknown-target", "path": "rules/no-id.md", "line": 6, "value": "nope-x", "suggestion": null},
+  {"rule": "ref.unknown-type", "path": "rules/no-id.md", "line": 12, "value": "requries", "suggestion": "requires"},
+  {"rule": "ref.malformed", "path": "rules/no-id.md", "line": 13, "value": "Bad", "suggestion": null},
+  {"rule": "ref.unknown-target", "path": "rules/suggest.md", "line": 13, "value": "rule-bb#zzz", "suggestion": "rule-b"},
+  {"rule": "ref.unknown-target", "path": "rules/suggest.md", "line": 14, "value": "rule-bb#keep", "suggestion": "rule-b#keep"},
+  {"rule": "anchor.required", "path": "rules/unanchored.md", "line": 11, "value": "Plain", "suggestion": null},
+  {"rule": "ref.unknown-type", "path": "rules/unanchored.md", "line": 12, "value": "requries", "suggestion": "requires"},
+  {"rule": "anchor.format", "path": "rules/unanchored.md", "line": 15, "value": "Bad_A", "suggestion": "bad-a"},
+  {"rule": "ref.unknown-target", "path": "rules/unanchored.md", "line": 16, "value": "nope-y", "suggestion": null}
+]

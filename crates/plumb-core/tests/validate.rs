@@ -3,8 +3,6 @@
 
 mod common;
 
-use std::collections::BTreeSet;
-
 use common::{fixture_dir, load_fixture};
 use plumb_core::Corpus;
 use plumb_core::lockfile::read_lock;
@@ -37,19 +35,38 @@ fn got(corpus: &Corpus) -> Vec<Exp> {
         .collect()
 }
 
+/// Multiset difference: what `a` has more often than `b` (duplicates count).
+fn excess(a: &[Exp], b: &[Exp]) -> Vec<Exp> {
+    let mut rest: Vec<Exp> = b.to_vec();
+    let mut out = Vec::new();
+    for x in a {
+        match rest.iter().position(|y| y == x) {
+            Some(i) => {
+                rest.remove(i);
+            }
+            None => out.push(x.clone()),
+        }
+    }
+    out
+}
+
+/// Exact comparison as multisets: same findings, same number of times.
+fn assert_same(name: &str, mut want: Vec<Exp>, mut have: Vec<Exp>) {
+    want.sort();
+    have.sort();
+    assert!(
+        want == have,
+        "{name}:\nmissing: {:#?}\nunexpected: {:#?}",
+        excess(&want, &have),
+        excess(&have, &want)
+    );
+}
+
 fn check_fixture(name: &str) {
     let corpus = load_fixture(name);
     let text = std::fs::read_to_string(fixture_dir(name).join("expected-errors.json")).unwrap();
-    let mut want: Vec<Exp> = serde_json::from_str(&text).unwrap();
-    want.sort();
-    let mut have = got(&corpus);
-    have.sort();
-    let missing: Vec<&Exp> = want.iter().filter(|e| !have.contains(e)).collect();
-    let unexpected: Vec<&Exp> = have.iter().filter(|e| !want.contains(e)).collect();
-    assert!(
-        missing.is_empty() && unexpected.is_empty(),
-        "{name}:\nmissing: {missing:#?}\nunexpected: {unexpected:#?}"
-    );
+    let want: Vec<Exp> = serde_json::from_str(&text).unwrap();
+    assert_same(name, want, got(&corpus));
 }
 
 #[test]
@@ -116,6 +133,10 @@ fn cycles() {
                 false
             ),
             (
+                vec!["rule-m1".into(), "rule-m2".into(), "rule-m3".into()],
+                false
+            ),
+            (
                 vec!["rule-p".into(), "rule-q".into(), "rule-r".into()],
                 false
             ),
@@ -137,6 +158,33 @@ fn cycles() {
             ("rule-b".into(), "rule-a".into(), "ref"),
         ]
     );
+}
+
+/// The fix names the disallowed types of the whole component, even when the example cycle only
+/// uses an allow_cycles type (review round 1, fix 2).
+#[test]
+fn cycle_fix_names_disallowed_types_of_the_component() {
+    let v = validate(&load_fixture("cycles"));
+    let f = v
+        .result
+        .findings
+        .iter()
+        .find(|f| f.path.as_str() == "rules/m1.md")
+        .unwrap();
+    assert_eq!(f.value, "rule-m1 -> rule-m2 -> rule-m1");
+    assert!(f.fix.contains("`requires`"), "{}", f.fix);
+    assert!(f.message.contains("`requires`"), "{}", f.message);
+    assert!(!f.fix.contains("for  in"), "{}", f.fix);
+    for f in &v.result.findings {
+        assert!(!f.fix.contains("for  in"), "{}", f.fix);
+    }
+}
+
+/// References of documents without a valid ID, and of headings without a valid anchor, are
+/// still checked for type, syntax and resolution (review round 1, fix 1 and the gap).
+#[test]
+fn orphan_refs() {
+    check_fixture("orphan-refs");
 }
 
 #[test]
@@ -193,8 +241,8 @@ fn generated_corpora_match_manifests() {
                 &findings[..findings.len().min(10)]
             );
             let b = plumb_fixtures::broken(seed, n);
-            let have: BTreeSet<Exp> = got(&corpus_from(&b.generated)).into_iter().collect();
-            let want: BTreeSet<Exp> = b
+            let have = got(&corpus_from(&b.generated));
+            let want: Vec<Exp> = b
                 .manifest
                 .iter()
                 .map(|e| Exp {
@@ -205,12 +253,7 @@ fn generated_corpora_match_manifests() {
                     suggestion: e.suggestion.clone(),
                 })
                 .collect();
-            let missing: Vec<&Exp> = want.difference(&have).collect();
-            let unexpected: Vec<&Exp> = have.difference(&want).collect();
-            assert!(
-                missing.is_empty() && unexpected.is_empty(),
-                "seed {seed} n {n}:\nmissing: {missing:#?}\nunexpected: {unexpected:#?}"
-            );
+            assert_same(&format!("seed {seed} n {n}"), want, have);
         }
     }
 }

@@ -31,7 +31,7 @@ environment data.
 
 | Command | `result` |
 |---------|----------|
-| `validate` | `{ "findings": [Finding], "cycles": [CycleComponent], "counts": { "<rule>": n } }` |
+| `validate` | `{ "findings": [Finding], "cycles": [CycleComponent], "counts": { "<rule>": n }, "files": n }` — `files` is the number of corpus files validated; `cycles` lists every cyclic component, allowed ones included (`allowed: true`, no finding) |
 | `impact` | `{ "changed": [Address], "direct": [ImpactEntry], "transitive": [ImpactEntry], "soft": [ImpactEntry], "cycles": [CycleComponent] }` |
 | `stale` | `{ "baseline": "committed" \| "explicit", "entries": [StaleEntry], "counts": { "unresolved": n, "updated": n, "acknowledged": n } }` |
 | `lock` | `{ "written": bool, "check": "match" \| "mismatch" \| null, "refused_by": { "findings": [...], "unresolved": [StaleEntry] }, "untouched_findings": n }` |
@@ -40,6 +40,12 @@ environment data.
 | `new` / `link` / `rename-id` | `{ "edits": [{ "path": RelPath, "kind": "create" \| "modify" }], "refused": Finding \| null }` |
 | `guide` | `{ "path": RelPath, "check": "match" \| "mismatch" \| null }` |
 | `graph` | `{ "nodes": [{ "address", "kind": "file" \| "section", "doc_type", "path", "line" }], "edges": [{ "from", "to", "type", "class", "path", "line" }], "cycles": [CycleComponent] }` |
+
+`CycleComponent` is `{ "members": [Address], "example": [CycleStep], "allowed": bool,
+"disallowed": [CycleStep] }` and `CycleStep` is `{ "from": Address, "to": Address, "kind":
+"ref" | "contains", "type": string | null, "path": RelPath | null, "line": n | null }` (`type`,
+`path` and `line` are null for containment steps). `disallowed` lists the component's internal
+hard references whose type does not allow cycles; it is empty exactly when `allowed` is true.
 
 Type definitions (Finding, ImpactEntry, StaleEntry, CycleComponent) are in
 [data-model.md](../data-model.md). Sort orders:

@@ -12,6 +12,7 @@ use rayon::prelude::*;
 use self::frontmatter::{YamlNode, parse_frontmatter};
 use self::lines::LineIndex;
 use self::markdown::parse_markdown;
+use self::markers::MarkerKind;
 use self::sections::{RejectedAnchor, Section, build_sections};
 use crate::model::{Address, DocId, Location, RelPath};
 use crate::schema::{RefClass, Schema};
@@ -47,6 +48,17 @@ impl Reference {
     }
 }
 
+/// A declared reference that has no source address: its document has no valid ID, or its
+/// heading has no valid anchor. It never becomes a graph edge, but validation still checks its
+/// type, target syntax and resolution (FR-009, FR-012: nothing is silently skipped).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnsourcedRef {
+    pub target: String,
+    pub ref_type: String,
+    pub origin: Origin,
+    pub loc: Location,
+}
+
 /// A term declared by a document (FR-036).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TermDecl {
@@ -75,6 +87,9 @@ pub struct Document {
     pub section_refs: Vec<Reference>,
     pub terms: Vec<TermDecl>,
     pub sections: Vec<Section>,
+    /// References without a source address (no valid ID, or a heading without a valid
+    /// anchor), in document order.
+    pub unsourced_refs: Vec<UnsourcedRef>,
     /// Anchor markers that cannot form an address; reported as `anchor.format` (US1).
     pub rejected_anchors: Vec<RejectedAnchor>,
     /// Syntax-level findings from parsing; semantic rules come from validation.
@@ -101,6 +116,7 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     let mut issues = md.issues;
     let mut rejected_anchors = Vec::new();
     let sections = build_sections(&md.headings, md.len, &mut issues, &mut rejected_anchors);
+    let md_headings = md.headings;
     let mut doc = Document {
         path: path.clone(),
         id: None,
@@ -111,6 +127,7 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         frontmatter: None,
         file_refs: Vec::new(),
         section_refs: Vec::new(),
+        unsourced_refs: Vec::new(),
         terms: Vec::new(),
         sections,
         rejected_anchors,
@@ -170,26 +187,80 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         }
     }
 
-    if let Some(id) = doc.id.clone() {
-        if let Some(entry) = doc.frontmatter.as_ref().and_then(|r| r.get("refs")) {
-            doc.file_refs = frontmatter_refs(path, &id, &entry.value, &mut issues);
+    let fm_refs = match doc.frontmatter.as_ref().and_then(|r| r.get("refs")) {
+        Some(entry) => frontmatter_refs(&entry.value, &mut issues),
+        None => Vec::new(),
+    };
+    let loc = |line: u32| Location {
+        path: path.clone(),
+        line,
+    };
+    match doc.id.clone() {
+        Some(id) => {
+            for (ref_type, target, line) in fm_refs {
+                doc.file_refs.push(Reference {
+                    source: Address::file(&id),
+                    target,
+                    ref_type,
+                    origin: Origin::Frontmatter,
+                    loc: loc(line),
+                });
+            }
+            for section in &doc.sections {
+                let source = Address::section(&id, &section.anchor);
+                for r in &section.refs {
+                    doc.section_refs.push(Reference {
+                        source: source.clone(),
+                        target: r.target.clone(),
+                        ref_type: r.ref_type.clone(),
+                        origin: Origin::Marker,
+                        loc: loc(r.line),
+                    });
+                }
+            }
         }
-        for section in &doc.sections {
-            let source = Address::section(&id, &section.anchor);
-            for r in &section.refs {
-                doc.section_refs.push(Reference {
-                    source: source.clone(),
-                    target: r.target.clone(),
-                    ref_type: r.ref_type.clone(),
+        None => {
+            for (ref_type, target, line) in fm_refs {
+                doc.unsourced_refs.push(UnsourcedRef {
+                    target,
+                    ref_type,
+                    origin: Origin::Frontmatter,
+                    loc: loc(line),
+                });
+            }
+            for section in &doc.sections {
+                for r in &section.refs {
+                    doc.unsourced_refs.push(UnsourcedRef {
+                        target: r.target.clone(),
+                        ref_type: r.ref_type.clone(),
+                        origin: Origin::Marker,
+                        loc: loc(r.line),
+                    });
+                }
+            }
+        }
+    }
+    // Reference markers under headings that did not become sections (no anchor, or an anchor
+    // that cannot form an address): reported by anchor.required / anchor.format, and their
+    // own problems are reported independently.
+    let section_headings: std::collections::BTreeSet<u32> =
+        doc.sections.iter().map(|s| s.heading_line).collect();
+    for h in md_headings
+        .iter()
+        .filter(|h| !section_headings.contains(&h.line))
+    {
+        for (marker, line) in &h.markers {
+            if let MarkerKind::Ref { ref_type, target } = marker {
+                doc.unsourced_refs.push(UnsourcedRef {
+                    target: target.clone(),
+                    ref_type: ref_type.clone(),
                     origin: Origin::Marker,
-                    loc: Location {
-                        path: path.clone(),
-                        line: r.line,
-                    },
+                    loc: loc(*line),
                 });
             }
         }
     }
+    doc.unsourced_refs.sort_by_key(|r| r.loc.line);
 
     doc.findings = issues.into_iter().map(|i| i.at(path)).collect();
     doc
@@ -245,12 +316,9 @@ fn unrecognized_frontmatter(content: &str) -> Option<Issue> {
     }
 }
 
-fn frontmatter_refs(
-    path: &RelPath,
-    id: &DocId,
-    node: &YamlNode,
-    issues: &mut Vec<Issue>,
-) -> Vec<Reference> {
+/// The `(ref_type, target, line)` items of `refs`, reporting shape problems. Independent of the
+/// document's ID, so references of documents without a valid ID are checked too.
+fn frontmatter_refs(node: &YamlNode, issues: &mut Vec<Issue>) -> Vec<(String, String, u32)> {
     let mut out = Vec::new();
     let shape = |line: u32, value: &str, what: &str| {
         Issue::new(
@@ -294,16 +362,9 @@ fn frontmatter_refs(
         };
         for item in items {
             match item {
-                YamlNode::Scalar { value, line, .. } => out.push(Reference {
-                    source: Address::file(id),
-                    target: value.clone(),
-                    ref_type: entry.key.clone(),
-                    origin: Origin::Frontmatter,
-                    loc: Location {
-                        path: path.clone(),
-                        line: *line,
-                    },
-                }),
+                YamlNode::Scalar { value, line, .. } => {
+                    out.push((entry.key.clone(), value.clone(), *line))
+                }
                 other => issues.push(shape(
                     other.line(),
                     &entry.key,

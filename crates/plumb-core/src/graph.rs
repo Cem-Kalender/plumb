@@ -198,6 +198,7 @@ impl Graph {
 /// One step of an example cycle (data-model.md `CycleComponent`): a reference with its source
 /// location, or a containment step (a file or section containing a section).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct CycleStep {
     pub from: Address,
     pub to: Address,
@@ -213,6 +214,7 @@ pub struct CycleStep {
 /// (FR-018a/b). `allowed` is true when every hard reference inside it has a reference type with
 /// `allow_cycles = true`; such components are reported in results but are not findings.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct CycleComponent {
     /// Member addresses in byte order.
     pub members: Vec<Address>,
@@ -220,6 +222,9 @@ pub struct CycleComponent {
     /// of the address sequence.
     pub example: Vec<CycleStep>,
     pub allowed: bool,
+    /// The hard references inside the component whose type does not allow cycles (empty when
+    /// `allowed`), sorted by (from, to, type, location). These are what make it an error.
+    pub disallowed: Vec<CycleStep>,
 }
 
 impl Graph {
@@ -265,28 +270,43 @@ impl Graph {
             let within: BTreeSet<NodeIndex> = scc.iter().copied().collect();
             let mut members: Vec<Address> = scc.iter().map(|n| self.graph[*n].clone()).collect();
             members.sort();
-            let allowed = within.iter().all(|n| {
-                self.outgoing(*n)
-                    .into_iter()
-                    .filter(|(t, _)| within.contains(t))
-                    .all(|(_, k)| match k {
-                        EdgeKind::Ref {
-                            class: RefClass::Hard,
-                            ref_type,
-                            ..
-                        } => schema
+            let mut disallowed: Vec<CycleStep> = Vec::new();
+            for n in &within {
+                for (t, k) in self.outgoing(*n) {
+                    if !within.contains(&t) {
+                        continue;
+                    }
+                    if let EdgeKind::Ref {
+                        class: RefClass::Hard,
+                        ref_type,
+                        ..
+                    } = k
+                        && !schema
                             .ref_types
                             .get(ref_type)
-                            .is_some_and(|t| t.allow_cycles),
-                        _ => true,
-                    })
+                            .is_some_and(|rt| rt.allow_cycles)
+                    {
+                        disallowed.push(self.step(*n, t, k));
+                    }
+                }
+            }
+            disallowed.sort_by(|a, b| {
+                (&a.from, &a.to, &a.ref_type, &a.path, a.line).cmp(&(
+                    &b.from,
+                    &b.to,
+                    &b.ref_type,
+                    &b.path,
+                    b.line,
+                ))
             });
+            let allowed = disallowed.is_empty();
             let start = self.index[&members[0]];
             let example = self.shortest_cycle(start, &within);
             out.push(CycleComponent {
                 members,
                 example,
                 allowed,
+                disallowed,
             });
         }
         out.sort_by(|a, b| a.members[0].cmp(&b.members[0]));

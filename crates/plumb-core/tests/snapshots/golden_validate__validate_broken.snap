@@ -203,8 +203,8 @@ expression: env.to_json()
         "path": "regulations/cyc.md",
         "line": 8,
         "value": "reg-cyc#c1 -> rule-cyc -> rule-cyc#r1 -> reg-cyc#c1",
-        "message": "cycle of hard dependencies through 3 addresses: reg-cyc#c1, rule-cyc, rule-cyc#r1",
-        "fix": "remove one of the references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
+        "message": "cycle of hard dependencies through 3 addresses (reg-cyc#c1, rule-cyc, rule-cyc#r1); reference types that do not allow cycles: `requires`",
+        "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
         "suggestion": null,
         "related": [
           {
@@ -391,7 +391,25 @@ expression: env.to_json()
             "line": 10
           }
         ],
-        "allowed": false
+        "allowed": false,
+        "disallowed": [
+          {
+            "from": "reg-cyc#c1",
+            "to": "rule-cyc",
+            "kind": "ref",
+            "type": "requires",
+            "path": "regulations/cyc.md",
+            "line": 10
+          },
+          {
+            "from": "rule-cyc#r1",
+            "to": "reg-cyc#c1",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/cyc.md",
+            "line": 10
+          }
+        ]
       }
     ],
     "counts": {

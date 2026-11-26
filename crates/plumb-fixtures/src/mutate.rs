@@ -480,10 +480,18 @@ pub fn mutate(generated: Generated, seed: u64) -> Broken {
     }
     {
         let d = ctx.take(&procs);
+        // The ignored reference targets an existing definition: references under a heading
+        // without an anchor are still checked, and this one must not add a finding.
+        let def = docs
+            .iter()
+            .find(|x| x.kind == Kind::Definition && !ctx.removed.contains(&x.path))
+            .expect("a definition remains")
+            .id
+            .clone();
         let lines = ctx.lines(&d.path);
         lines.push(String::new());
         lines.push("## Note".to_string());
-        lines.push("<!-- plumb:see-also def-unused -->".to_string());
+        lines.push(format!("<!-- plumb:see-also {def} -->"));
         let heading = lines.len() - 1;
         ctx.expect("anchor.required", &d.path, heading, "Note", None);
     }
@@ -555,11 +563,11 @@ pub fn mutate(generated: Generated, seed: u64) -> Broken {
     }
 }
 
-/// Compare a manifest with the findings of `plumb validate --format json` output.
-/// Returns (missing, unexpected).
+/// Compare a manifest with the findings of `plumb validate --format json` output, as multisets
+/// (a finding reported twice, or expected twice, counts twice). Returns (missing, unexpected).
 pub fn compare(manifest: &[Expected], validate_json: &str) -> (Vec<Expected>, Vec<Expected>) {
     let v: serde_json::Value = serde_json::from_str(validate_json).expect("validate JSON");
-    let got: BTreeSet<Expected> = v["result"]["findings"]
+    let got: Vec<Expected> = v["result"]["findings"]
         .as_array()
         .expect("findings array")
         .iter()
@@ -571,11 +579,24 @@ pub fn compare(manifest: &[Expected], validate_json: &str) -> (Vec<Expected>, Ve
             suggestion: f["suggestion"].as_str().map(str::to_string),
         })
         .collect();
-    let want: BTreeSet<Expected> = manifest.iter().cloned().collect();
-    (
-        want.difference(&got).cloned().collect(),
-        got.difference(&want).cloned().collect(),
-    )
+    let count = |v: &[Expected]| {
+        let mut m: BTreeMap<Expected, usize> = BTreeMap::new();
+        for e in v {
+            *m.entry(e.clone()).or_default() += 1;
+        }
+        m
+    };
+    let (want, have) = (count(manifest), count(&got));
+    let excess = |a: &BTreeMap<Expected, usize>, b: &BTreeMap<Expected, usize>| {
+        let mut out = Vec::new();
+        for (e, n) in a {
+            for _ in *b.get(e).unwrap_or(&0)..*n {
+                out.push(e.clone());
+            }
+        }
+        out
+    };
+    (excess(&want, &have), excess(&have, &want))
 }
 
 #[cfg(test)]
@@ -620,6 +641,36 @@ mod tests {
             "type.unknown",
         ];
         assert_eq!(codes.into_iter().collect::<Vec<_>>(), want);
+    }
+
+    #[test]
+    fn compare_counts_duplicates() {
+        let e = Expected {
+            rule: "ref.self".into(),
+            path: "a.md".into(),
+            line: 3,
+            value: "x".into(),
+            suggestion: None,
+        };
+        let json = |n: usize| {
+            let one = r#"{"rule":"ref.self","path":"a.md","line":3,"value":"x","suggestion":null}"#;
+            format!(
+                r#"{{"result":{{"findings":[{}]}}}}"#,
+                vec![one; n].join(",")
+            )
+        };
+        assert_eq!(
+            compare(std::slice::from_ref(&e), &json(1)),
+            (vec![], vec![])
+        );
+        assert_eq!(
+            compare(std::slice::from_ref(&e), &json(2)),
+            (vec![], vec![e.clone()])
+        );
+        assert_eq!(
+            compare(&[e.clone(), e.clone()], &json(1)),
+            (vec![e], vec![])
+        );
     }
 
     #[test]

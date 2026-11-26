@@ -31,6 +31,14 @@ pub enum Hint {
     },
     /// A suggestion that is computed exactly (corrected format, rename command).
     Exact(String),
+    /// The closest document ID for an unknown target; the target's anchor is kept only if the
+    /// suggested document declares it (`with_anchor`), otherwise only the ID is suggested.
+    ClosestTarget {
+        doc_id: String,
+        candidates: Vec<String>,
+        anchor: Option<String>,
+        with_anchor: std::collections::BTreeSet<String>,
+    },
 }
 
 /// A finding plus its pending hint.
@@ -61,6 +69,7 @@ impl Pending {
 
 /// The `result` object of `validate` (contracts/output-json.md).
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct ValidateResult {
     pub findings: Vec<Finding>,
     pub cycles: Vec<CycleComponent>,
@@ -110,7 +119,7 @@ pub fn validate(corpus: &Corpus) -> Validation {
     refs::check(docs, schema, corpus.lock.as_ref(), &mut pending);
     constraints::check(docs, schema, &parsed.graph, &mut pending);
     let cycles = parsed.graph.cycle_components(schema);
-    cycles::check(docs, &cycles, schema, &mut pending);
+    cycles::check(docs, &cycles, &mut pending);
 
     // Findings are final here; only now are hints computed and attached.
     let mut findings: Vec<Finding> = pending
@@ -127,6 +136,17 @@ pub fn validate(corpus: &Corpus) -> Validation {
                     suffix,
                 } => hints::closest(&value, candidates.iter().map(String::as_str))
                     .map(|c| format!("{prefix}{c}{suffix}")),
+                Hint::ClosestTarget {
+                    doc_id,
+                    candidates,
+                    anchor,
+                    with_anchor,
+                } => hints::closest(&doc_id, candidates.iter().map(String::as_str)).map(|c| {
+                    match &anchor {
+                        Some(a) if with_anchor.contains(&c) => format!("{c}#{a}"),
+                        _ => c,
+                    }
+                }),
             };
             f
         })
@@ -146,5 +166,32 @@ pub fn validate(corpus: &Corpus) -> Validation {
         },
         complete,
         errors,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The validate result type (findings, cycle components with example and disallowed
+    /// steps, counts, files) has a JSON Schema; run with `--features json-schema`.
+    #[cfg(feature = "json-schema")]
+    #[test]
+    fn validate_result_has_a_json_schema() {
+        use crate::output::Envelope;
+        let schema = schemars::schema_for!(Envelope<super::ValidateResult>);
+        let json = serde_json::to_string(&schema).unwrap();
+        for needle in [
+            "\"findings\"",
+            "\"cycles\"",
+            "\"counts\"",
+            "\"files\"",
+            "CycleComponent",
+            "CycleStep",
+            "\"allowed\"",
+            "\"disallowed\"",
+            "\"example\"",
+            "\"type\"",
+        ] {
+            assert!(json.contains(needle), "{needle} missing in {json}");
+        }
     }
 }

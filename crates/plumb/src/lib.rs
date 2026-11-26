@@ -3,6 +3,7 @@
 //! thread count (determinism gate).
 
 pub mod cli;
+pub mod commands;
 pub mod exit;
 pub mod fs;
 pub mod render;
@@ -75,7 +76,7 @@ where
 
 fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     match &cli.command {
-        Command::Validate => validate(cli, env, out),
+        Command::Validate => commands::validate::run(cli, env, out),
         Command::DebugParse => debug_parse(cli, env, out),
         other => {
             let _ = writeln!(err, "plumb {}: not implemented yet", other.name());
@@ -133,7 +134,7 @@ fn emit_errors(cli: &Cli, out: &mut dyn Write, errors: Vec<OutputError>) -> i32 
 }
 
 /// Load the corpus or produce the exit-3 output.
-fn load(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> Result<Corpus, i32> {
+pub(crate) fn load(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> Result<Corpus, i32> {
     let root = resolve_root(cli, &env.cwd).map_err(|e| emit_errors(cli, out, vec![e]))?;
     load_corpus(&root, env.lister)
         .map_err(|LoadError::Schema(errors)| emit_errors(cli, out, errors))
@@ -156,45 +157,6 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
             message: e.message.clone(),
         })
         .collect()
-}
-
-/// `plumb validate` (US1): every finding. Exit 0 without findings, 1 with findings, 5 when
-/// any input could not be read (contracts/cli.md).
-fn validate(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
-    let corpus = match load(cli, env, out) {
-        Ok(c) => c,
-        Err(code) => return code,
-    };
-    let v = plumb_core::validate::validate(&corpus);
-    let errors = input_output_errors(&v.errors);
-    let code = if !corpus.input_errors.is_empty() {
-        Exit::Input
-    } else if v.result.findings.is_empty() {
-        Exit::Ok
-    } else {
-        Exit::Negative
-    };
-    match cli.format {
-        Format::Json => {
-            let _ = write!(
-                out,
-                "{}",
-                Envelope::new("validate", v.complete, &v.result, errors).to_json()
-            );
-        }
-        Format::Text => {
-            for f in &v.result.findings {
-                let _ = writeln!(out, "{}", render::finding_line(f));
-            }
-            let mut errors = errors;
-            errors.sort();
-            for e in &errors {
-                let _ = writeln!(out, "{}", render::error_line(e));
-            }
-            let _ = writeln!(out, "{}", render::validate_summary(&v));
-        }
-    }
-    code.code()
 }
 
 #[derive(Serialize)]
