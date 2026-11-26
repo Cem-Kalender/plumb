@@ -156,6 +156,22 @@ included), `counts: BTreeMap<rule, n>`, `files: n` (corpus files validated).
 that reaches this entry at its shortest distance). Sorted by (`distance`, `address`). Direct
 (distance 1) and transitive entries are in separate lists.
 
+### OutputError
+
+An entry of the envelope's `errors` list: an input or schema error that is not a finding
+(exit codes 3–5). All fields are always present; optional ones are `null` when not applicable.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `kind` | `String` | `schema`, `no-corpus` (exit 3: no `plumb.toml` found); `input`, `lock` (exit 5). `usage` is reserved (exit 2). |
+| `path` | `Option<RelPath>` | Corpus-relative path (`plumb.toml` for schema errors, `.` for the root); `null` for `no-corpus` and `usage`. Never absolute. |
+| `line` | `Option<u32>` | 1-based line, when the error has one (lock entries). |
+| `key` | `Option<String>` | Dotted `plumb.toml` key, for schema errors. |
+| `code` | `Option<String>` | Stable machine-readable category, for schema errors (e.g. `missing-key`, `invalid-glob`, `unreadable`). Additive in format 1. |
+| `message` | `String` | Human-readable text; deterministic, no absolute paths. |
+
+Errors are sorted by (`kind`, `path`, `line`, `key`, `code`, `message`).
+
 ### StaleEntry
 
 `dependent: Address`, `dependency: Address`, `baseline_fp`, `current_fp` (or `deleted`),

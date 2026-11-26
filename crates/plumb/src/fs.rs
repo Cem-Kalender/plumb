@@ -20,8 +20,13 @@ pub const ACKS_FILE: &str = "plumb.acks";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Listed {
     File(PathBuf),
-    /// A path that could not be listed (e.g. permission denied).
+    /// A path that could not be listed or read whose type is unknown or a directory (permission
+    /// denied, a link that cannot be stat-ed, a link loop): files may lie below it.
     Error(PathBuf, String),
+    /// A path positively known not to be a directory that cannot be a corpus file as found: a
+    /// FIFO, socket or device ("not a regular file"), or a dangling link. Nothing lies below it,
+    /// so it matters only if the path itself is included and not excluded.
+    NotDirError(PathBuf, String),
 }
 
 /// Lists candidate files under a root. Injectable so tests can shuffle the listing
@@ -59,7 +64,7 @@ impl Lister for WalkdirLister {
                     } else if !ft.is_dir() {
                         // A FIFO, socket or device (directly or through a link): never opened
                         // (reading a FIFO would block); reported if it could be a corpus file.
-                        out.push(Listed::Error(
+                        out.push(Listed::NotDirError(
                             rel.to_path_buf(),
                             "not a regular file".to_string(),
                         ));
@@ -82,7 +87,17 @@ impl Lister for WalkdirLister {
                         (None, Some(io)) => format!("cannot list: {}", io.kind()),
                         (None, None) => "cannot list".to_string(),
                     };
-                    out.push(Listed::Error(path, message));
+                    // Dangling (target not found): positively not a directory. Anything else
+                    // (stat failure, loop) may be a directory with corpus files below it.
+                    let dangling = err.loop_ancestor().is_none()
+                        && err
+                            .io_error()
+                            .is_some_and(|io| io.kind() == std::io::ErrorKind::NotFound);
+                    if dangling && !path.as_os_str().is_empty() {
+                        out.push(Listed::NotDirError(path, message));
+                    } else {
+                        out.push(Listed::Error(path, message));
+                    }
                 }
             }
         }
@@ -210,28 +225,27 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
     let mut matched: Vec<(String, PathBuf)> = Vec::new();
     for entry in lister.list(root, &|dir| pruner.prunes(dir)) {
         match entry {
-            // An error is not about the corpus only if nothing below the path can be a corpus
-            // file: the pruner proves the whole subtree excluded, or the path is excluded and
-            // cannot hold files (not a directory, e.g. a dangling link).
-            // An error matters only if something at or below the path could be a corpus file:
-            // a directory that the pruner cannot prove excluded, or a non-directory (file,
-            // FIFO, dangling link, ...) whose path is included and not excluded.
-            Listed::Error(path, _)
-                if !path.as_os_str().is_empty()
-                    && (pruner.prunes(&path)
-                        || (!root.join(&path).is_dir()
-                            && !(include.is_match(lossy(&path))
-                                && !exclude.is_match(lossy(&path))))) => {}
-            Listed::Error(path, message) => corpus.input_errors.push(InputError {
-                path: if path.as_os_str().is_empty() {
-                    ".".into()
-                } else {
-                    lossy(&path)
-                },
-                kind: InputErrorKind::Unreadable,
-                line: None,
-                message,
-            }),
+            // An error matters only if something at or below the path could be a corpus file.
+            // Possible directory (type unknown or a directory): reported unless the pruner
+            // proves the whole subtree excluded. Known non-directory: reported only if the path
+            // itself is included and not excluded.
+            Listed::Error(path, _) if !path.as_os_str().is_empty() && pruner.prunes(&path) => {}
+            Listed::NotDirError(path, _)
+                if pruner.prunes(&path)
+                    || !include.is_match(lossy(&path))
+                    || exclude.is_match(lossy(&path)) => {}
+            Listed::Error(path, message) | Listed::NotDirError(path, message) => {
+                corpus.input_errors.push(InputError {
+                    path: if path.as_os_str().is_empty() {
+                        ".".into()
+                    } else {
+                        lossy(&path)
+                    },
+                    kind: InputErrorKind::Unreadable,
+                    line: None,
+                    message,
+                })
+            }
             Listed::File(rel) => {
                 let name = lossy(&rel);
                 if !include.is_match(&name) || exclude.is_match(&name) {
@@ -325,12 +339,26 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
     Ok(corpus)
 }
 
+/// Read an optional root file (`plumb.lock`, `plumb.acks`). Absent is `None`; anything that is
+/// not a regular file (a FIFO would block forever, a dangling link is not "absent") is an error
+/// and is never opened.
 fn read_optional(path: &Path) -> Result<Option<String>, String> {
+    match std::fs::metadata(path) {
+        Ok(m) if !m.is_file() => return Err("not a regular file".to_string()),
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return if path.is_symlink() {
+                Err("dangling symbolic link".to_string())
+            } else {
+                Ok(None)
+            };
+        }
+        Err(e) => return Err(format!("cannot read: {}", e.kind())),
+    }
     match std::fs::read(path) {
         Ok(bytes) => String::from_utf8(bytes)
             .map(Some)
             .map_err(|_| "not valid UTF-8".to_string()),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("cannot read: {}", e.kind())),
     }
 }

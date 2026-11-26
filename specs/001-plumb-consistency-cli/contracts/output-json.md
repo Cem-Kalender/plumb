@@ -24,6 +24,19 @@ files differ from the generated ones (research R12).
 | `result` | Command-specific object (below). |
 | `errors` | Input and schema errors that are not findings (exit codes 3–5). |
 
+Each `errors` entry is an object with these fields, in this order. All are always present;
+optional ones are `null` when not applicable (full definition: OutputError in
+[data-model.md](../data-model.md)):
+
+| Field | Required | Meaning |
+|-------|----------|---------|
+| `kind` | yes | `schema`, `no-corpus` (exit 3: no `plumb.toml` found); `input`, `lock` (exit 5). `usage` is reserved (exit 2). |
+| `path` | no | Corpus-relative path; `null` for `no-corpus` and `usage`. |
+| `line` | no | 1-based line, when known. |
+| `key` | no | Dotted `plumb.toml` key (schema errors). |
+| `code` | no | Stable machine-readable category (schema errors), e.g. `missing-key`. |
+| `message` | yes | Human-readable, deterministic text without absolute paths. |
+
 Object keys appear in a fixed order. Arrays are sorted as stated. No timestamps, absolute paths or
 environment data.
 
