@@ -51,7 +51,7 @@ environment data.
 | `ack` | `{ "added": [Ack], "pruned": [Ack], "normalized": bool }` |
 | `hook claude post-edit` / `hook claude stop` (`--format json`) | `{ "claude": object, "truncated": bool, "omitted": n }` |
 | `new` / `link` / `rename-id` | `{ "edits": [{ "path": RelPath, "kind": "create" \| "modify" }], "refused": Finding \| null }` |
-| `guide` | `{ "path": RelPath, "check": "match" \| "mismatch" \| null }` |
+| `guide` | `{ "path": RelPath, "check": "match" \| "mismatch" \| null }`; `check` is `null` when the guide was written. `path` is relative to the corpus root, with leading `..` segments when an explicit `--out` lies outside it. |
 | `graph` | `{ "nodes": [{ "address", "kind": "file" \| "section", "doc_type", "path", "line" }], "edges": [{ "from", "to", "type", "class", "path", "line" }], "cycles": [CycleComponent] }` |
 
 `CycleComponent` is `{ "members": [Address], "example": [CycleStep], "allowed": bool,

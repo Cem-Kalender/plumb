@@ -239,3 +239,52 @@ fn corpus_content_is_not_read() {
         expected("example")
     );
 }
+
+/// A FIFO at the guide path is never opened, for writing or for `--check` (it would block).
+#[cfg(unix)]
+#[test]
+fn fifo_at_the_guide_path_is_an_input_error() {
+    for check in [false, true] {
+        let (_top, root) = corpus("example");
+        fs::create_dir_all(root.join(".claude/skills/plumb")).unwrap();
+        let fifo = root.join(DEFAULT);
+        let ok = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok, "mkfifo");
+        let (tx, rx) = std::sync::mpsc::channel();
+        let cwd = root.clone();
+        std::thread::spawn(move || {
+            let args: &[&str] = if check {
+                &["--format", "json", "guide", "--check"]
+            } else {
+                &["--format", "json", "guide"]
+            };
+            let _ = tx.send(run_cli(args, &cwd, &WalkdirLister, None));
+        });
+        let Ok(out) = rx.recv_timeout(std::time::Duration::from_secs(10)) else {
+            // Release the blocked run (open the other end), then fail.
+            let _ = fs::OpenOptions::new().read(true).write(true).open(&fifo);
+            panic!("guide (check {check}) blocked on a FIFO");
+        };
+        assert_eq!(out.code, 5, "{}", out.stdout);
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v["errors"][0]["path"], DEFAULT);
+        assert_eq!(v["errors"][0]["message"], "not a regular file");
+    }
+}
+
+/// A dangling link at the default path could point anywhere: refused like a link out.
+#[cfg(unix)]
+#[test]
+fn dangling_link_at_the_default_path_is_refused() {
+    let (top, root) = corpus("example");
+    fs::create_dir_all(root.join(".claude/skills/plumb")).unwrap();
+    let target = top.path().join("outside.md");
+    std::os::unix::fs::symlink(&target, root.join(DEFAULT)).unwrap();
+    let (code, v) = json(&[], &root);
+    assert_eq!(code, 5, "{v}");
+    assert!(!target.exists());
+}
