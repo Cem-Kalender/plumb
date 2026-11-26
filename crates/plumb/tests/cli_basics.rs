@@ -355,3 +355,112 @@ fn error_on_excluded_dir_with_includable_descendants_is_reported() {
     assert_eq!(v["errors"][0]["path"], "secret");
     assert_eq!(v["errors"][0]["message"], "cannot list: permission denied");
 }
+
+/// FIFOs, sockets and devices are never opened; an included one is an input error.
+#[cfg(unix)]
+#[test]
+fn non_regular_files_are_reported_not_read() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("plumb.toml"),
+        plumb_fixtures::EXAMPLE_SCHEMA,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("a.md"),
+        "---\nid: def-a\ntype: definition\ntitle: A\n---\n",
+    )
+    .unwrap();
+    let mkfifo = |name: &str| {
+        let ok = std::process::Command::new("mkfifo")
+            .arg(dir.path().join(name))
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok, "mkfifo {name}");
+    };
+    mkfifo("pipe.md");
+    mkfifo("pipe.txt"); // not included: not about the corpus
+    std::os::unix::fs::symlink("/dev/null", dir.path().join("null.md")).unwrap();
+    // If a FIFO were opened, this would block forever; the test finishing proves it is not.
+    let out = run_cli(
+        &["--format", "json", "debug-parse"],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["complete"], false);
+    let errors: Vec<(String, String)> = v["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                e["path"].as_str().unwrap().to_string(),
+                e["message"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        errors,
+        [
+            ("null.md".to_string(), "not a regular file".to_string()),
+            ("pipe.md".to_string(), "not a regular file".to_string()),
+        ]
+    );
+    let docs = v["result"]["documents"].as_array().unwrap();
+    assert_eq!(docs.len(), 1);
+}
+
+#[test]
+fn empty_or_blank_lock_is_an_input_error() {
+    for text in ["", " \n\n"] {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("plumb.toml"),
+            plumb_fixtures::EXAMPLE_SCHEMA,
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("plumb.lock"), text).unwrap();
+        let out = run_cli(
+            &["--format", "json", "debug-parse"],
+            dir.path(),
+            &WalkdirLister,
+            None,
+        );
+        assert_eq!(out.code, 5, "{text:?}: {}", out.stdout);
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v["complete"], false);
+        assert_eq!(v["errors"][0]["kind"], "lock");
+        assert_eq!(v["errors"][0]["path"], "plumb.lock");
+        assert!(
+            v["errors"][0]["message"]
+                .as_str()
+                .unwrap()
+                .starts_with("missing header")
+        );
+    }
+}
+
+#[test]
+fn schema_errors_keep_their_code() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("plumb.toml"), "schema_version = 1\n").unwrap();
+    let out = run_cli(
+        &["--format", "json", "debug-parse"],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 3);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let codes: Vec<&str> = v["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["code"].as_str().unwrap())
+        .collect();
+    assert_eq!(codes, ["missing-key", "missing-key"]);
+}

@@ -145,7 +145,9 @@ pub fn read_lock(text: &str) -> (Lock, Vec<LockError>) {
             err("unknown entry kind".to_string());
         }
     }
-    if !header_seen && !text.trim().is_empty() {
+    // An empty or whitespace-only lock is malformed, not an empty lock: accepting it would let
+    // staleness checks fail open.
+    if !header_seen {
         errors.push(LockError {
             line: 1,
             message: "missing header {\"plumb_lock\":1}".to_string(),
@@ -195,5 +197,15 @@ mod tests {
         let msgs: Vec<&str> = errors.iter().map(|e| e.message.as_str()).collect();
         assert!(msgs.iter().any(|m| m.starts_with("missing header")));
         assert!(msgs.iter().any(|m| m.starts_with("conflicting entries")));
+    }
+
+    #[test]
+    fn empty_or_blank_lock_is_missing_its_header() {
+        for text in ["", "   \n\n\t\n"] {
+            let (_, errors) = read_lock(text);
+            assert_eq!(errors.len(), 1, "{text:?}");
+            assert_eq!(errors[0].line, 1);
+            assert!(errors[0].message.starts_with("missing header"), "{text:?}");
+        }
     }
 }

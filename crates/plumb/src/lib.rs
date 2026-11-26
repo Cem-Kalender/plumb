@@ -85,13 +85,16 @@ fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) 
 
 /// Resolve the corpus root: `--root` (relative to the working directory) or the nearest
 /// ancestor containing `plumb.toml`.
-fn resolve_root(cli: &Cli, cwd: &Path) -> Result<PathBuf, OutputError> {
-    let no_corpus = |message: String| OutputError {
-        kind: "no-corpus".into(),
-        path: None,
-        line: None,
-        key: None,
-        message,
+fn resolve_root(cli: &Cli, cwd: &Path) -> Result<PathBuf, Box<OutputError>> {
+    let no_corpus = |message: String| {
+        Box::new(OutputError {
+            code: None,
+            kind: "no-corpus".into(),
+            path: None,
+            line: None,
+            key: None,
+            message,
+        })
     };
     match &cli.root {
         Some(r) => {
@@ -133,7 +136,7 @@ fn emit_errors(cli: &Cli, out: &mut dyn Write, errors: Vec<OutputError>) -> i32 
 
 /// Load the corpus or produce the exit-3 output.
 fn load(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> Result<Corpus, i32> {
-    let root = resolve_root(cli, &env.cwd).map_err(|e| emit_errors(cli, out, vec![e]))?;
+    let root = resolve_root(cli, &env.cwd).map_err(|e| emit_errors(cli, out, vec![*e]))?;
     load_corpus(&root, env.lister)
         .map_err(|LoadError::Schema(errors)| emit_errors(cli, out, errors))
 }
@@ -152,6 +155,7 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
             path: Some(e.path.clone()),
             line: e.line,
             key: None,
+            code: None,
             message: e.message.clone(),
         })
         .collect()

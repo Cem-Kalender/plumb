@@ -16,6 +16,8 @@ pub struct OutputError {
     pub line: Option<u32>,
     /// Dotted key in `plumb.toml`, for schema errors.
     pub key: Option<String>,
+    /// Stable machine-readable category, for schema errors (e.g. `missing-description`).
+    pub code: Option<String>,
     pub message: String,
 }
 
