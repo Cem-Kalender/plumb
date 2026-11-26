@@ -245,6 +245,48 @@ pub fn lock_summary(r: &LockResult, errors: bool) -> String {
     }
 }
 
+/// `ack` text output: one line per added or pruned entry, the refusal, and a summary line.
+pub fn ack_lines(r: &plumb_core::acks::AckResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(x) = &r.refused {
+        lines.push(format!(
+            "plumb ack: refused ({}): {}",
+            x.code,
+            esc(&x.message)
+        ));
+        return lines;
+    }
+    for a in &r.added {
+        lines.push(format!(
+            "acknowledged: {} on {} at {} — {}",
+            a.dependent,
+            a.dependency,
+            a.fp,
+            esc(&a.reason)
+        ));
+    }
+    for a in &r.pruned {
+        lines.push(format!(
+            "pruned: {} on {} at {} — {}",
+            a.dependent,
+            a.dependency,
+            a.fp,
+            esc(&a.reason)
+        ));
+    }
+    lines.push(format!(
+        "plumb ack: {} added, {} pruned{}",
+        r.added.len(),
+        r.pruned.len(),
+        if r.normalized {
+            ", plumb.acks normalized"
+        } else {
+            ""
+        }
+    ));
+    lines
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

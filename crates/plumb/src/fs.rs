@@ -341,7 +341,8 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
         }),
     }
     match read_optional(&root.join(ACKS_FILE)) {
-        Ok(text) => corpus.acks = text.map(|t| plumb_core::normalize(&t)),
+        Ok(Some(text)) => corpus.set_acks(&text),
+        Ok(None) => {}
         Err(message) => corpus.input_errors.push(InputError {
             path: ACKS_FILE.into(),
             kind: InputErrorKind::Unreadable,
@@ -387,9 +388,11 @@ pub fn read_baseline(
     }
 }
 
-/// Write `content` to `path` atomically (R15): a temporary file in the same directory, synced,
-/// then renamed over the target. On any failure the target is untouched and the temporary file
-/// is removed.
+/// Write `content` to `path` atomically (R15): a new temporary file in the same directory
+/// (created exclusively, so an existing file or link of that name is never followed), synced,
+/// then renamed over the target. A target that is a symbolic link is refused, never written
+/// through or replaced. On any failure the target is untouched and the temporary file is
+/// removed.
 pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
     use std::io::Write as _;
     let dir = path.parent().unwrap_or(Path::new("."));
@@ -397,9 +400,21 @@ pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_symlink() => {
+            return Err(format!(
+                "{name} is a symbolic link; refusing to write through it (replace it with a regular file)"
+            ));
+        }
+        Ok(m) if !m.is_file() => return Err(format!("{name} is not a regular file")),
+        _ => {}
+    }
     let tmp = dir.join(format!(".{name}.tmp-{}", std::process::id()));
     let result = (|| {
-        let mut f = std::fs::File::create(&tmp)?;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
         f.write_all(content.as_bytes())?;
         f.sync_all()?;
         std::fs::rename(&tmp, path)

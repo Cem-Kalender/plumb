@@ -21,6 +21,19 @@ Binary: `plumb`. Every command accepts the global options below. Requirement IDs
 | `ack <dependent> --on <dependency> --reason <text>` | Acknowledge one stale edge. | `plumb.acks` | FR-026–FR-029 |
 | `ack --prune` | Remove acknowledgements whose fp differs from the current lock. | `plumb.acks` | FR-030 |
 | `ack --normalize` | Rewrite `plumb.acks` in canonical form (after a union merge). Refuses on conflicting entries. | `plumb.acks` | FR-029 |
+
+**`ack`**: exactly one form per call — `<dependent> --on <dependency> --reason <text>`, `--prune`
+or `--normalize`; any other combination (a missing `--on` or `--reason` included) is a usage
+error (exit 2). A refusal exits 1 with `result.refused` (`code`, `message`): an empty or
+whitespace reason (`reason`), a pair that is not currently unresolved-stale against the committed
+lock (`not-stale`, also without a lock), a deleted dependency (`deleted-dependency`), an existing
+acknowledgement for that version (`already-acknowledged`), `--prune` without a lock (`no-lock`) or
+while an entry it would remove still applies, i.e. the lock is out of date (`active-entry`), and
+any write while `plumb.acks` has conflicting (`conflict`) or malformed (`malformed`) lines. A
+malformed `plumb.acks` line is an input error for every command (exit 5, error kind `acks`) and
+is reported by `validate` as `acks.malformed`. `plumb.acks` and `plumb.lock` are written
+atomically (a new temporary file, then a rename) and never through a symbolic link: if either is
+a link, the write is refused (exit 5).
 | `new <type> --title <text> [--id <id>]` | Create a file in the type's `dir` with an ID generated from the title. If that ID already exists, refuse and require `--id`; no automatic suffixes. | new `.md` | FR-034 |
 | `link <source> <ref-type> <target>` | Insert a reference (frontmatter if source is a file, marker if a section). Idempotent. | one `.md` | FR-035 |
 | `rename-id <old> <new>` | Rename an ID or section address everywhere, in one step. | `.md` files, lock, acks | FR-005a, FR-005b |
@@ -50,8 +63,10 @@ mismatch.
 section, or the file for a frontmatter reference) has a different fingerprint than in the
 baseline or is not in the baseline; otherwise `unresolved`.
 
-**Touched file**: a corpus file that is absent from the committed lock (no file node with its
-path), or whose source hash differs from the `src` recorded for it there (contracts/lock-format.md). The source hash covers the
+**Touched file**: a corpus file that is absent from the committed lock, or whose source hash
+differs from the `src` recorded for it there. A file with a usable ID (valid and unambiguous) is
+looked up by its ID's file node, so moving a file without changing it does not touch it
+(FR-025d); a file without a usable ID is looked up by the file node with its path (contracts/lock-format.md). The source hash covers the
 normalized content including markers and frontmatter, so marker-only and frontmatter-`refs`-only
 edits count as touches, while line-ending and byte-order-mark differences do not. It
 scopes which findings block `lock` and the stop hook (FR-024, FR-032). `plumb validate` always

@@ -299,7 +299,7 @@ fn lock_lifecycle() {
         .map(|e| e.unwrap().file_name().into_string().unwrap())
         .collect();
     names.sort();
-    assert_eq!(names.len(), 8, "{names:?}");
+    assert_eq!(names.len(), 9, "{names:?}");
     for name in names {
         let change = root.join("changes").join(&name);
         let exp: LockExp =

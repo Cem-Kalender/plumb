@@ -51,6 +51,9 @@ pub fn load_fixture(name: &str) -> Corpus {
         let text = fs::read_to_string(root.join(&rel)).unwrap();
         corpus.insert_file(RelPath::new(&rel).unwrap(), &text);
     }
+    if let Ok(text) = fs::read_to_string(root.join("plumb.acks")) {
+        corpus.set_acks(&text);
+    }
     if let Ok(text) = fs::read_to_string(root.join("plumb.lock")) {
         let (lock, errors) = read_lock(&text);
         assert!(

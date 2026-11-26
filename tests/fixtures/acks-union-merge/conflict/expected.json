@@ -1,0 +1,1 @@
+{"findings": [{"rule": "acks.conflict", "path": "plumb.acks", "line": 2, "suggestion": null, "related": [3]}], "normalize": "refused-conflict"}

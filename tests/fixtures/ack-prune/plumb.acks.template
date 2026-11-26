@@ -1,0 +1,5 @@
+{"plumb_acks":1}
+{"dependent":"proc-approval#step-1","dependency":"rule-payment-terms#limits","fp":"{fp:base:rule-payment-terms#limits}","reason":"Old: acknowledged against the base version."}
+{"dependent":"proc-approval#step-1","dependency":"rule-payment-terms#limits","fp":"{fp:v2:rule-payment-terms#limits}","reason":"Current: acknowledged against v2."}
+{"dependent":"proc-approval#step-2","dependency":"rule-gone#x","fp":"0123456789abcdef0123456789abcdef","reason":"The dependency is no longer in the lock."}
+{"dependent":"proc-approval#step-2","dependency":"rule-payment-terms#scope","fp":"{fp:base:rule-payment-terms#scope}","reason":"Current: scope never changed."}

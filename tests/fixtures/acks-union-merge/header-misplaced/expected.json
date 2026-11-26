@@ -1,0 +1,1 @@
+{"findings": [{"rule": "acks.not-canonical", "path": "plumb.acks", "line": 1, "suggestion": "plumb ack --normalize"}], "normalize": "rewritten"}
