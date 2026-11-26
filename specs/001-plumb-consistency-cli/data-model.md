@@ -42,13 +42,15 @@ See [contracts/schema-toml.md](contracts/schema-toml.md) for the file format.
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `id` | `DocId` | From frontmatter `id`. |
+| `id` | `Option<DocId>` | From frontmatter `id`, only if it matches the slug grammar (address-safe). `DocId` and `AnchorId` are validated newtypes, byte-ordered. |
+| `raw_id` | `Option<String>` | The `id` value as written (for `id.missing` / `id.format`). |
 | `doc_type` | `String` | From frontmatter `type`. |
 | `path` | `RelPath` | Location only; never identity. |
 | `frontmatter` | `Frontmatter` | Ordered key/value tree with line numbers (research R2). |
 | `file_refs` | `Vec<Reference>` | From frontmatter `refs` (FR-007a). |
 | `terms` | `Vec<TermDecl>` | From the schema's terms field. |
 | `sections` | `Vec<Section>` | In document order. |
+| `rejected_anchors` | `Vec<RejectedAnchor>` | Anchor markers whose argument breaks the anchor grammar: never sections, graph nodes or lock entries; reported as `anchor.format`. |
 | `fingerprint` | `Fingerprint` | File fingerprint (FR-019, FR-020d). |
 
 ### Section
@@ -96,10 +98,15 @@ petgraph indices — and therefore SCC discovery order — are deterministic.
 |-----------|-----------|---------|
 | `Ref { hard }` | source → target | impact, stale, cycles, constraints, graph export |
 | `Ref { soft }` | source → target | impact (`--soft`), constraints, graph export |
-| `Contains` | section → parent section or file | impact propagation and cycle detection (FR-015, FR-018a) |
+| `Contains` | parent (enclosing anchored section, or the file) → section | impact propagation and cycle detection (FR-015, FR-018a) |
+
+All edges point in dependency direction ("A → B" means A depends on B). A `Ref` edge goes from
+the declaring source to the target. A `Contains` edge goes from the parent to the section,
+because the parent's content includes the section: a change to the section is a change to the
+parent (FR-015).
 
 **Propagation graph** = hard `Ref` edges + `Contains` edges. A change to node *n* affects every
-node that can reach *n* in this graph.
+node that can reach *n* in this graph (following edges backwards from *n*).
 
 ## Results
 

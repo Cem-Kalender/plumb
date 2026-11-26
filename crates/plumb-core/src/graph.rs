@@ -69,7 +69,7 @@ pub fn is_self_reference(doc: &Document, source: &Address, target: &Address) -> 
     let mut current = doc
         .sections
         .iter()
-        .find(|s| s.anchor == anchor)
+        .find(|s| s.anchor.as_str() == anchor)
         .and_then(|s| s.parent.clone());
     while let Some(parent) = current {
         if target.anchor() == Some(parent.as_str()) {
@@ -89,7 +89,7 @@ impl Graph {
     pub fn build(docs: &[Document], schema: &Schema) -> Graph {
         let mut addresses = BTreeSet::new();
         for doc in docs {
-            let Some(id) = doc.id.as_deref() else {
+            let Some(id) = &doc.id else {
                 continue;
             };
             addresses.insert(Address::file(id));
@@ -105,10 +105,10 @@ impl Graph {
         }
         // Edges in a deterministic order: documents by (id, path), then declaration order.
         let mut ordered: Vec<&Document> = docs.iter().filter(|d| d.id.is_some()).collect();
-        ordered.sort_by(|a, b| (a.id.as_deref(), &a.path).cmp(&(b.id.as_deref(), &b.path)));
+        ordered.sort_by(|a, b| (a.id.as_ref(), &a.path).cmp(&(b.id.as_ref(), &b.path)));
         let mut contains = BTreeSet::new();
         for doc in &ordered {
-            let id = doc.id.as_deref().unwrap_or_default();
+            let Some(id) = &doc.id else { continue };
             for s in &doc.sections {
                 let child = Address::section(id, &s.anchor);
                 let parent = match &s.parent {
@@ -134,6 +134,37 @@ impl Graph {
         self.index.get(addr).copied()
     }
 
+    /// Incoming edges of `n` (nodes that depend on `n`), sorted by source address and then by
+    /// edge kind. petgraph returns edges in reverse insertion order; never rely on that (R7).
+    pub fn incoming(&self, n: NodeIndex) -> Vec<(NodeIndex, &EdgeKind)> {
+        let mut v: Vec<(NodeIndex, &EdgeKind)> = self
+            .graph
+            .edges_directed(n, Direction::Incoming)
+            .map(|e| (e.source(), e.weight()))
+            .collect();
+        v.sort_by(|a, b| {
+            self.graph[a.0]
+                .cmp(&self.graph[b.0])
+                .then_with(|| edge_key(a.1).cmp(&edge_key(b.1)))
+        });
+        v
+    }
+
+    /// Outgoing edges of `n` (nodes `n` depends on), sorted like [`Graph::incoming`].
+    pub fn outgoing(&self, n: NodeIndex) -> Vec<(NodeIndex, &EdgeKind)> {
+        let mut v: Vec<(NodeIndex, &EdgeKind)> = self
+            .graph
+            .edges_directed(n, Direction::Outgoing)
+            .map(|e| (e.target(), e.weight()))
+            .collect();
+        v.sort_by(|a, b| {
+            self.graph[a.0]
+                .cmp(&self.graph[b.0])
+                .then_with(|| edge_key(a.1).cmp(&edge_key(b.1)))
+        });
+        v
+    }
+
     /// Every node that depends on `start` through the propagation graph (hard references and
     /// containment), excluding `start`, in address order. Used by impact.
     pub fn propagation_dependents(&self, start: &Address) -> Vec<Address> {
@@ -145,9 +176,9 @@ impl Graph {
         while let Some(n) = queue.pop_front() {
             // Incoming propagating edges: hard references to `n`, and `Contains` edges from
             // `n`'s containers, so a change to a section reaches its file (FR-015).
-            for e in self.graph.edges_directed(n, Direction::Incoming) {
-                if e.weight().propagates() && seen.insert(e.source()) {
-                    queue.push_back(e.source());
+            for (source, kind) in self.incoming(n) {
+                if kind.propagates() && seen.insert(source) {
+                    queue.push_back(source);
                 }
             }
         }
@@ -158,6 +189,14 @@ impl Graph {
             .collect();
         out.sort();
         out
+    }
+}
+
+/// Total order on edge kinds for tie-breaking: containment first, then by type, then location.
+fn edge_key(k: &EdgeKind) -> (u8, &str, Option<&Location>) {
+    match k {
+        EdgeKind::Contains => (0, "", None),
+        EdgeKind::Ref { ref_type, loc, .. } => (1, ref_type, Some(loc)),
     }
 }
 
@@ -191,7 +230,16 @@ fn resolve(
 mod tests {
     use super::*;
     use crate::Corpus;
+    use crate::model::{AnchorId, DocId};
     use crate::schema::parse_schema;
+
+    fn file(id: &str) -> Address {
+        Address::file(&DocId::new(id).unwrap())
+    }
+
+    fn sec(id: &str, a: &str) -> Address {
+        Address::section(&DocId::new(id).unwrap(), &AnchorId::new(a).unwrap())
+    }
 
     fn corpus(files: &[(&str, &str)]) -> Corpus {
         let schema = parse_schema(include_str!("../../../examples/schema/plumb.toml")).unwrap();
@@ -272,9 +320,7 @@ mod tests {
             ("d/t.md", DEF),
         ]);
         let parsed = c.parse();
-        let deps = parsed
-            .graph
-            .propagation_dependents(&Address::section("reg-x", "art-1"));
+        let deps = parsed.graph.propagation_dependents(&sec("reg-x", "art-1"));
         let got: Vec<&str> = deps.iter().map(Address::as_str).collect();
         // reg-x (contains), rule-a#s (requires), rule-a (contains rule-a#s). proc-p depends on
         // rule-a#sub, which does not contain rule-a#s, so it is not affected.
@@ -282,12 +328,10 @@ mod tests {
         assert!(
             parsed
                 .graph
-                .propagation_dependents(&Address::file("def-t"))
+                .propagation_dependents(&file("def-t"))
                 .is_empty()
         );
-        let via_sub = parsed
-            .graph
-            .propagation_dependents(&Address::section("rule-a", "sub"));
+        let via_sub = parsed.graph.propagation_dependents(&sec("rule-a", "sub"));
         let got: Vec<&str> = via_sub.iter().map(Address::as_str).collect();
         assert_eq!(got, ["proc-p", "proc-p#step", "rule-a", "rule-a#s"]);
     }
@@ -297,19 +341,61 @@ mod tests {
         let c = corpus(&[("r/a.md", RULE)]);
         let parsed = c.parse();
         let doc = &parsed.documents[0];
-        let sub = Address::section("rule-a", "sub");
+        let sub = sec("rule-a", "sub");
         assert!(is_self_reference(doc, &sub, &sub));
-        assert!(is_self_reference(doc, &sub, &Address::file("rule-a")));
-        assert!(is_self_reference(
-            doc,
-            &sub,
-            &Address::section("rule-a", "s")
-        ));
-        assert!(!is_self_reference(
-            doc,
-            &Address::section("rule-a", "s"),
-            &sub
-        ));
-        assert!(!is_self_reference(doc, &Address::file("rule-a"), &sub));
+        assert!(is_self_reference(doc, &sub, &file("rule-a")));
+        assert!(is_self_reference(doc, &sub, &sec("rule-a", "s")));
+        assert!(!is_self_reference(doc, &sec("rule-a", "s"), &sub));
+        assert!(!is_self_reference(doc, &file("rule-a"), &sub));
+    }
+
+    #[test]
+    fn incoming_is_sorted_by_address_not_insertion_order() {
+        // Sources declared in the reverse of address order; petgraph yields incoming edges in
+        // reverse insertion order, which here would coincide with address order for only one
+        // of the two layouts. Both layouts must give the same, sorted result.
+        let target =
+            "---\nid: reg-t\ntype: regulation\ntitle: T\n---\n## A\n<!-- plumb:anchor a -->\n";
+        let mk = |id: &str| {
+            format!(
+                "---\nid: {id}\ntype: rule\ntitle: R\n---\n## S\n<!-- plumb:anchor s -->\n<!-- plumb:requires reg-t#a -->\n"
+            )
+        };
+        for ids in [
+            ["rule-a", "rule-b", "rule-c"],
+            ["rule-c", "rule-b", "rule-a"],
+        ] {
+            let files: Vec<(String, String)> = ids
+                .iter()
+                .enumerate()
+                .map(|(i, id)| (format!("r/{i}.md"), mk(id)))
+                .collect();
+            let mut all: Vec<(&str, &str)> = files
+                .iter()
+                .map(|(p, c)| (p.as_str(), c.as_str()))
+                .collect();
+            all.push(("t.md", target));
+            let parsed = corpus(&all).parse();
+            let g = &parsed.graph;
+            let n = g.node(&sec("reg-t", "a")).unwrap();
+            let got: Vec<&str> = g
+                .incoming(n)
+                .iter()
+                .map(|(s, _)| g.graph[*s].as_str())
+                .collect();
+            assert_eq!(got, ["reg-t", "rule-a#s", "rule-b#s", "rule-c#s"]);
+        }
+    }
+
+    #[test]
+    fn rejected_anchor_never_becomes_a_node() {
+        let src = "---\nid: rule-a\ntype: rule\ntitle: A\n---\n## X\n<!-- plumb:anchor a#b -->\n## Y\n<!-- plumb:anchor y -->\n";
+        let parsed = corpus(&[("a.md", src)]).parse();
+        let nodes: Vec<&str> = parsed.graph.index.keys().map(Address::as_str).collect();
+        assert_eq!(nodes, ["rule-a", "rule-a#y"]);
+        for a in parsed.graph.index.keys() {
+            assert_eq!(Address::parse(a.as_str()).as_ref(), Some(a));
+        }
+        assert_eq!(parsed.documents[0].rejected_anchors[0].value, "a#b");
     }
 }

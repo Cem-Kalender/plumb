@@ -124,3 +124,82 @@ fn invalid_utf8_content_and_path_are_input_errors() {
         );
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn invalid_corpus_path_is_reported_not_dropped() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("plumb.toml"),
+        plumb_fixtures::EXAMPLE_SCHEMA,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("ok.md"),
+        "---\nid: def-a\ntype: definition\ntitle: A\n---\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("back\\slash.md"),
+        "---\nid: def-b\ntype: definition\ntitle: B\n---\n",
+    )
+    .unwrap();
+    let out = run_cli(
+        &["--format", "json", "debug-parse"],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["complete"], false);
+    let e = &v["errors"][0];
+    assert_eq!(e["path"], "back\\slash.md");
+    assert_eq!(e["kind"], "input");
+    assert!(
+        e["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("not a valid corpus path")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn unlistable_directory_error_has_relative_deterministic_text() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("plumb.toml"),
+        plumb_fixtures::EXAMPLE_SCHEMA,
+    )
+    .unwrap();
+    let locked = dir.path().join("locked");
+    std::fs::create_dir(&locked).unwrap();
+    std::fs::write(locked.join("x.md"), "x").unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let out = run_cli(
+        &["--format", "json", "debug-parse"],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if out.code == 0 {
+        return; // privileges that ignore permissions (e.g. root): nothing to test here
+    }
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let e = &v["errors"][0];
+    assert_eq!(e["path"], "locked");
+    assert_eq!(e["message"], "cannot list: permission denied");
+    let tmp = dir.path().to_str().unwrap();
+    let canonical = dir.path().canonicalize().unwrap();
+    for abs in [tmp, canonical.to_str().unwrap()] {
+        assert!(
+            !out.stdout.contains(abs),
+            "absolute path leaked: {}",
+            out.stdout
+        );
+    }
+}

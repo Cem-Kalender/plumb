@@ -169,7 +169,10 @@ mod tests {
         let (lock, errors) = read_lock(&text);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(lock.nodes.len(), 2);
-        assert_eq!(lock.nodes[&Address::file("b")].src.as_deref(), Some(H));
+        assert_eq!(
+            lock.nodes[&Address::parse("b").unwrap()].src.as_deref(),
+            Some(H)
+        );
         assert_eq!(lock.edges.len(), 1);
     }
 

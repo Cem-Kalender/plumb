@@ -5,7 +5,10 @@ use plumb::fs::WalkdirLister;
 
 fn main() {
     let cwd = std::env::current_dir().unwrap_or_else(|e| {
-        eprintln!("plumb: cannot determine the working directory: {e}");
+        eprintln!(
+            "plumb: cannot determine the working directory: {}",
+            e.kind()
+        );
         std::process::exit(plumb::exit::Exit::Input.code());
     });
     let env = Env {

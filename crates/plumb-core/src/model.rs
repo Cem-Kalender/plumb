@@ -10,6 +10,7 @@ use serde::Serialize;
 /// A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never
 /// absolute (data-model.md `Corpus.files`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(transparent)]
 pub struct RelPath(String);
 
@@ -46,21 +47,72 @@ impl fmt::Display for RelPath {
     }
 }
 
+/// A document ID that is safe to use in addresses: it matches the slug grammar
+/// `[a-z0-9]+(-[a-z0-9]+)*` (research R6). Whether it also has the right `<id_prefix>-` for its
+/// doc type is a validation question (`id.format`). Byte-ordered.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(transparent)]
+pub struct DocId(String);
+
+impl DocId {
+    /// `None` unless `text` matches the slug grammar.
+    pub fn new(text: &str) -> Option<DocId> {
+        is_slug(text).then(|| DocId(text.to_string()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for DocId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// A section anchor that is safe to use in addresses: it matches the slug grammar. The length
+/// limit (`AnchorFormat.max_len`) is a validation question (`anchor.format`). Byte-ordered.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(transparent)]
+pub struct AnchorId(String);
+
+impl AnchorId {
+    /// `None` unless `text` matches the slug grammar.
+    pub fn new(text: &str) -> Option<AnchorId> {
+        is_slug(text).then(|| AnchorId(text.to_string()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for AnchorId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
 /// `<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts
 /// directly before its own sections (data-model.md `Address`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(transparent)]
 pub struct Address(String);
 
 impl Address {
-    /// The address of a whole file.
-    pub fn file(doc_id: &str) -> Address {
-        Address(doc_id.to_string())
+    /// The address of a whole file. Built only from validated parts, so every address
+    /// round-trips through [`Address::parse`].
+    pub fn file(doc_id: &DocId) -> Address {
+        Address(doc_id.0.clone())
     }
 
     /// The address of an anchored section.
-    pub fn section(doc_id: &str, anchor: &str) -> Address {
-        Address(format!("{doc_id}#{anchor}"))
+    pub fn section(doc_id: &DocId, anchor: &AnchorId) -> Address {
+        Address(format!("{}#{}", doc_id.0, anchor.0))
     }
 
     /// Parse `<id>[#<anchor>]` where both parts follow the slug grammar
@@ -73,8 +125,8 @@ impl Address {
             return None;
         }
         match anchor {
-            None => Some(Address::file(id)),
-            Some(a) if is_slug(a) => Some(Address::section(id, a)),
+            None => Some(Address(id.to_string())),
+            Some(a) if is_slug(a) => Some(Address(format!("{id}#{a}"))),
             Some(_) => None,
         }
     }
@@ -106,6 +158,7 @@ impl fmt::Display for Address {
 
 /// A position in the corpus: corpus-relative path and 1-based line.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct Location {
     pub path: RelPath,
     pub line: u32,
@@ -129,12 +182,14 @@ mod tests {
 
     #[test]
     fn address_orders_file_before_its_sections_and_by_bytes() {
+        let id = |s: &str| DocId::new(s).unwrap();
+        let an = |s: &str| AnchorId::new(s).unwrap();
         let mut v = [
-            Address::section("rule-a", "z"),
-            Address::file("rule-b"),
-            Address::file("rule-a"),
-            Address::section("rule-a", "b"),
-            Address::file("rule-a-x"),
+            Address::section(&id("rule-a"), &an("z")),
+            Address::file(&id("rule-b")),
+            Address::file(&id("rule-a")),
+            Address::section(&id("rule-a"), &an("b")),
+            Address::file(&id("rule-a-x")),
         ];
         v.sort();
         let got: Vec<&str> = v.iter().map(Address::as_str).collect();
@@ -156,6 +211,24 @@ mod tests {
         ] {
             assert!(Address::parse(bad).is_none(), "{bad} should be malformed");
         }
+    }
+
+    #[test]
+    fn ids_and_anchors_are_validated_and_byte_ordered() {
+        for bad in ["", "a#b", "a b", "A", "a_b", "a--b"] {
+            assert!(DocId::new(bad).is_none(), "{bad}");
+            assert!(AnchorId::new(bad).is_none(), "{bad}");
+        }
+        let mut v = [
+            DocId::new("rule-b").unwrap(),
+            DocId::new("rule-a-x").unwrap(),
+            DocId::new("rule-a").unwrap(),
+        ];
+        v.sort();
+        assert_eq!(v.map(|d| d.to_string()), ["rule-a", "rule-a-x", "rule-b"]);
+        // Every address built from validated parts parses back to itself.
+        let a = Address::section(&DocId::new("x-1").unwrap(), &AnchorId::new("y-2").unwrap());
+        assert_eq!(Address::parse(a.as_str()), Some(a));
     }
 
     #[test]

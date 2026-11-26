@@ -40,7 +40,7 @@ fn t027(c: &mut Criterion) {
         .unwrap();
     eprintln!(
         "T027 corpus: {} files, {} nodes, {} edges; lookup target {target} ({} dependents)",
-        corpus.files.len(),
+        corpus.files().len(),
         parsed.graph.graph.node_count(),
         parsed.graph.graph.edge_count(),
         parsed.graph.propagation_dependents(&target).len()

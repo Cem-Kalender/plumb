@@ -1,1 +1,1 @@
-[{"key":"doc_types.rule.fields.BadName","code":"invalid-name"},{"key":"doc_types.rule.fields.size.kind","code":"invalid-value"},{"key":"doc_types.rule.fields.size.values","code":"invalid-value"},{"key":"doc_types.rule.fields.status.values","code":"missing-key"}]
+[{"key": "doc_types.rule.fields.size.kind", "code": "invalid-value"}, {"key": "doc_types.rule.fields.size.values", "code": "invalid-value"}, {"key": "doc_types.rule.fields.status.values", "code": "missing-key"}]

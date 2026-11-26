@@ -7,7 +7,7 @@ use plumb_core::model::Address;
 #[test]
 fn loads_and_parses_smoke_fixture() {
     let corpus = common::load_fixture("harness-smoke");
-    let paths: Vec<&str> = corpus.files.keys().map(|p| p.as_str()).collect();
+    let paths: Vec<&str> = corpus.files().keys().map(|p| p.as_str()).collect();
     assert_eq!(
         paths,
         [
@@ -26,7 +26,7 @@ fn loads_and_parses_smoke_fixture() {
     assert!(findings.is_empty(), "{findings:?}");
     let deps = parsed
         .graph
-        .propagation_dependents(&Address::section("reg-late-payment", "article-4"));
+        .propagation_dependents(&Address::parse("reg-late-payment#article-4").unwrap());
     let deps: Vec<&str> = deps.iter().map(Address::as_str).collect();
     // A change to article 4 reaches the rule section, the rule file (containment), and both
     // procedure steps: step-2 requires the rule file, step-1 its grace-period section.
@@ -48,7 +48,7 @@ fn loads_and_parses_smoke_fixture() {
             format!(
                 "{} {} sections={}",
                 d.path,
-                d.id.as_deref().unwrap_or("-"),
+                d.id.as_ref().map_or("-", |i| i.as_str()),
                 d.sections.len()
             )
         })
