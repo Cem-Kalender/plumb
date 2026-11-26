@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020d removing an anchor marker",
+  "note": "",
+  "file": "same",
+  "sections": [
+    [
+      "o",
+      "o",
+      "same"
+    ]
+  ]
+}

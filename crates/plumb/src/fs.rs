@@ -331,6 +331,7 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
                 });
             }
             corpus.lock = Some(lock);
+            corpus.lock_text = Some(plumb_core::normalize(&text));
         }
         Err(message) => corpus.input_errors.push(InputError {
             path: LOCK_FILE.into(),
@@ -350,6 +351,63 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
     }
     corpus.input_errors.sort();
     Ok(corpus)
+}
+
+/// Read an explicit baseline lock (`--baseline`, relative to the working directory). Errors
+/// name the path as given when it is relative, never an absolute path (contracts/cli.md).
+pub fn read_baseline(
+    cwd: &Path,
+    given: &Path,
+) -> Result<plumb_core::lockfile::Lock, Vec<InputError>> {
+    let shown = if given.is_absolute() {
+        "--baseline".to_string()
+    } else {
+        given.to_string_lossy().replace('\\', "/")
+    };
+    let err = |line: Option<u32>, message: String| InputError {
+        path: shown.clone(),
+        kind: InputErrorKind::Lock,
+        line,
+        message,
+    };
+    match read_optional(&cwd.join(given)) {
+        Ok(None) => Err(vec![err(None, "baseline lock not found".into())]),
+        Err(message) => Err(vec![err(None, message)]),
+        Ok(Some(text)) => {
+            let (lock, errors) = read_lock(&plumb_core::normalize(&text));
+            if errors.is_empty() {
+                Ok(lock)
+            } else {
+                Err(errors
+                    .into_iter()
+                    .map(|e| err(Some(e.line), e.message))
+                    .collect())
+            }
+        }
+    }
+}
+
+/// Write `content` to `path` atomically (R15): a temporary file in the same directory, synced,
+/// then renamed over the target. On any failure the target is untouched and the temporary file
+/// is removed.
+pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+    use std::io::Write as _;
+    let dir = path.parent().unwrap_or(Path::new("."));
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let tmp = dir.join(format!(".{name}.tmp-{}", std::process::id()));
+    let result = (|| {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(content.as_bytes())?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, path)
+    })();
+    result.map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("cannot write {name}: {}", e.kind())
+    })
 }
 
 /// Read an optional root file (`plumb.lock`, `plumb.acks`). Absent is `None`; anything that is

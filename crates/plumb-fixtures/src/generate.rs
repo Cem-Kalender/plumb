@@ -73,8 +73,8 @@ pub struct Generated {
     pub files: BTreeMap<String, String>,
     /// `plumb.toml` text.
     pub schema: String,
-    /// `plumb.lock` text. Fingerprints (`fp`) and source hashes (`src`) are placeholders
-    /// (`0` × 32) until real fingerprints exist (US3); nodes, paths and edges are real.
+    /// `plumb.lock` text, exactly as `plumb lock` writes it for these files (real
+    /// fingerprints and source hashes, from `plumb_core::lockfile::render`).
     pub lock: String,
     pub docs: Vec<GenDoc>,
 }
@@ -294,7 +294,7 @@ pub fn generate(seed: u64, n_files: usize) -> Generated {
     for d in &docs {
         files.insert(d.path.clone(), render(&mut r, d));
     }
-    let lock = render_lock(&docs);
+    let lock = render_lock(&files);
     Generated {
         files,
         schema: crate::EXAMPLE_SCHEMA.to_string(),
@@ -370,66 +370,27 @@ fn render(r: &mut Rand, d: &GenDoc) -> String {
     s
 }
 
-fn js(s: &str) -> String {
-    serde_json::to_string(s).expect("string serializes")
-}
-
-fn render_lock(docs: &[GenDoc]) -> String {
-    const ZERO: &str = "00000000000000000000000000000000";
-    let mut nodes = Vec::new();
-    let mut edges = Vec::new();
-    for d in docs {
-        nodes.push((
-            d.id.clone(),
-            format!(
-                "{{\"node\":{},\"path\":{},\"fp\":\"{ZERO}\",\"src\":\"{ZERO}\"}}",
-                js(&d.id),
-                js(&d.path)
-            ),
-        ));
-        for s in &d.sections {
-            let a = format!("{}#{s}", d.id);
-            nodes.push((
-                a.clone(),
-                format!(
-                    "{{\"node\":{},\"path\":{},\"fp\":\"{ZERO}\"}}",
-                    js(&a),
-                    js(&d.path)
-                ),
-            ));
-        }
-        for x in &d.refs {
-            let from = match &x.source_anchor {
-                Some(a) => format!("{}#{a}", d.id),
-                None => d.id.clone(),
-            };
-            edges.push((from.clone(), x.ref_type.clone(), x.target.clone()));
-        }
+/// The lock `plumb lock` would write for `files` under the example schema. The generator
+/// stays deterministic: the lock is a pure function of the generated files.
+fn render_lock(files: &BTreeMap<String, String>) -> String {
+    let schema = plumb_core::schema::parse_schema(crate::EXAMPLE_SCHEMA)
+        .expect("the example schema is valid");
+    let mut corpus = plumb_core::Corpus::new(schema);
+    for (p, c) in files {
+        corpus.insert_file(
+            plumb_core::model::RelPath::new(p).expect("generated paths are valid"),
+            c,
+        );
     }
-    nodes.sort();
-    edges.sort();
-    edges.dedup();
-    let mut out = String::from("{\"plumb_lock\":1}\n");
-    for (_, line) in nodes {
-        out.push_str(&line);
-        out.push('\n');
-    }
-    for (from, t, to) in edges {
-        out.push_str(&format!(
-            "{{\"edge\":{},\"type\":{},\"to\":{}}}\n",
-            js(&from),
-            js(&t),
-            js(&to)
-        ));
-    }
-    out
+    plumb_core::lockfile::render(&corpus)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const GOLDEN: u64 = 13_858_019_087_113_268_675;
+    /// Seed 1, 100 files, real lock hashes (US3).
+    const GOLDEN: u64 = 11_678_075_283_400_926_441;
 
     #[test]
     fn deterministic_and_sized() {
@@ -480,5 +441,31 @@ mod tests {
         // Guards the pinning promise (docs/benchmarks.md): if this value changes, the generator
         // or the RNG stream changed and benchmark baselines are no longer comparable.
         assert_eq!(fingerprint(&generate(1, 100)), GOLDEN);
+    }
+
+    /// The value before US3, when `fp` and `src` were placeholder zeros.
+    const GOLDEN_ZERO_HASHES: u64 = 13_858_019_087_113_268_675;
+
+    /// Justifies the US3 change of [`GOLDEN`]: with every `fp`/`src` value replaced by zeros
+    /// the seed-1 output is byte-identical to the pre-US3 generator, so files, nodes, paths and
+    /// edges did not change; only the real hashes are new.
+    #[test]
+    fn only_the_lock_hashes_changed_in_us3() {
+        let mut g = generate(1, 100);
+        let mut zeroed = String::new();
+        for line in g.lock.lines() {
+            let mut l = line.to_string();
+            for key in ["\"fp\":\"", "\"src\":\""] {
+                if let Some(i) = l.find(key) {
+                    let start = i + key.len();
+                    l.replace_range(start..start + 32, &"0".repeat(32));
+                }
+            }
+            zeroed.push_str(&l);
+            zeroed.push('\n');
+        }
+        assert_ne!(zeroed, g.lock);
+        g.lock = zeroed;
+        assert_eq!(fingerprint(&g), GOLDEN_ZERO_HASHES);
     }
 }

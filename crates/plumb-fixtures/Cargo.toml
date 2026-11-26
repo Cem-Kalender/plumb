@@ -7,6 +7,8 @@ license.workspace = true
 version.workspace = true
 
 [dependencies]
+# The generated plumb.lock is rendered by the real lock writer (US3).
+plumb-core.workspace = true
 # Pinned exactly in the workspace (=0.10.4 / =0.10.0): generated corpora must not change on
 # dependency updates (docs/benchmarks.md). Only the raw ChaCha8 output stream is used.
 rand.workspace = true

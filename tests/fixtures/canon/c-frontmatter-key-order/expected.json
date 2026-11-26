@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020c frontmatter key order",
+  "note": "",
+  "file": "same",
+  "sections": [
+    [
+      "s",
+      "s",
+      "same"
+    ]
+  ]
+}

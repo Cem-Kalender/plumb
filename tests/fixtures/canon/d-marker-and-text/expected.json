@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020d marker change together with a text change",
+  "note": "",
+  "file": "different",
+  "sections": [
+    [
+      "s",
+      "s",
+      "different"
+    ]
+  ]
+}

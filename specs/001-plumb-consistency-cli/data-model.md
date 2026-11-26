@@ -54,6 +54,7 @@ See [contracts/schema-toml.md](contracts/schema-toml.md) for the file format.
 | `sections` | `Vec<Section>` | In document order. |
 | `rejected_anchors` | `Vec<RejectedAnchor>` | Anchor markers whose argument breaks the anchor grammar: never sections, graph nodes or lock entries; reported as `anchor.format`. |
 | `fingerprint` | `Fingerprint` | File fingerprint (FR-019, FR-020d). |
+| `src` | `Fingerprint` | Source hash of the normalized content (FR-024), as recorded in the lock's file node. |
 
 ### Section
 
@@ -189,7 +190,7 @@ An entry of the envelope's `errors` list: an input or schema error that is not a
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `kind` | `String` | `schema`, `no-corpus` (exit 3: no `plumb.toml` found); `input`, `lock` (exit 5). `usage` is reserved (exit 2). |
+| `kind` | `String` | `schema`, `no-corpus` (exit 3: no `plumb.toml` found); `no-baseline` (exit 4: `stale` without a lock or `--baseline`); `input`, `lock` (exit 5). `usage` is reserved (exit 2). |
 | `path` | `Option<RelPath>` | Corpus-relative path (`plumb.toml` for schema errors, `.` for the root); `null` for `no-corpus` and `usage`. Never absolute. |
 | `line` | `Option<u32>` | 1-based line, when the error has one (lock entries). |
 | `key` | `Option<String>` | Dotted `plumb.toml` key, for schema errors. |
@@ -202,6 +203,13 @@ Errors are sorted by (`kind`, `path`, `line`, `key`, `code`, `message`).
 
 `dependent: Address`, `dependency: Address`, `baseline_fp`, `current_fp` (or `deleted`),
 `status`: `unresolved` / `updated` / `acknowledged`. Sorted by (`dependent`, `dependency`).
+
+An entry exists for each current hard reference (`dependent` = its source) whose target is in
+the baseline with a different fingerprint, or is in the baseline and no longer in the corpus
+(`deleted`). A target that is not in the baseline is new and never stale (FR-025d). `updated`:
+the dependent's fingerprint differs from its baseline entry, or it has none; otherwise
+`unresolved` (`acknowledged` with US4). Ambiguous addresses are not compared (validation reports
+them).
 
 ## Files on disk
 

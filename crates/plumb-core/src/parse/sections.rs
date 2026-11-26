@@ -29,7 +29,7 @@ pub struct RejectedAnchor {
     pub ignored_refs: usize,
 }
 
-/// data-model.md `Section` (fingerprints come in US3).
+/// data-model.md `Section`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Section {
     pub anchor: AnchorId,
@@ -47,6 +47,9 @@ pub struct Section {
     pub ancestors: Vec<AnchorId>,
     /// data-model.md `Section.refs` (raw, resolved in document assembly).
     pub refs: Vec<RawRef>,
+    /// data-model.md `Section.fingerprint`: over the canonical rendering of `range`, markers
+    /// removed, subsections included (crate::canon). Set in document assembly.
+    pub fingerprint: String,
 }
 
 pub fn build_sections(
@@ -130,6 +133,7 @@ pub fn build_sections(
                 heading_line: h.line,
                 heading_text: h.text.clone(),
                 range: h.start..end,
+                fingerprint: String::new(),
                 parent,
                 ancestors,
                 refs,

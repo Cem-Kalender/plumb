@@ -1,0 +1,13 @@
+{
+  "rule": "FR-020a line endings",
+  "note": "after.md is derived in the test: CRLF line endings and a UTF-8 BOM",
+  "derive": "crlf-bom",
+  "file": "same",
+  "sections": [
+    [
+      "s",
+      "s",
+      "same"
+    ]
+  ]
+}

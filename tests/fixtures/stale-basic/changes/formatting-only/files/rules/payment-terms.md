@@ -1,0 +1,29 @@
+---
+title: Payment terms
+type: rule
+id: rule-payment-terms
+refs:
+  requires:
+    - reg-late-payment#article-4
+---
+# Payment terms
+
+## Limits
+<!--plumb:anchor limits-->
+
+Invoices are paid within
+30 days of receipt.
+
+| Supplier class | Days |
+|---|---|
+| Standard | 30 |
+| Small business | 14 |
+
+## Scope
+<!-- plumb:anchor scope -->
+
+These terms apply to _all_ suppliers:
+
+* domestic suppliers
+
+* foreign suppliers

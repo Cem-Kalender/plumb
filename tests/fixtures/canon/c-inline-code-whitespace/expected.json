@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020c whitespace in inline code is content",
+  "note": "",
+  "file": "different",
+  "sections": [
+    [
+      "s",
+      "s",
+      "different"
+    ]
+  ]
+}

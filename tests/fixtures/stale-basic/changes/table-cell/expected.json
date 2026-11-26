@@ -1,0 +1,4 @@
+{"scenario": "Story 3 scenario 3: one number in a table cell of #limits", "exit": 1, "entries": [
+  {"dependent": "proc-approval#step-1", "dependency": "rule-payment-terms#limits", "status": "unresolved", "deleted": false},
+  {"dependent": "proc-archive", "dependency": "rule-payment-terms", "status": "unresolved", "deleted": false}
+]}

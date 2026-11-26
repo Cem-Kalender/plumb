@@ -1,0 +1,3 @@
+{"scenario": "Deleted dependency (FR-021, data-model StaleEntry current_fp = deleted)", "exit": 1, "entries": [
+  {"dependent": "rule-payment-terms", "dependency": "reg-late-payment#article-4", "status": "unresolved", "deleted": true}
+]}

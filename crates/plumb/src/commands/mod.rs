@@ -3,4 +3,6 @@
 pub mod graph;
 pub mod guide;
 pub mod impact;
+pub mod lock;
+pub mod stale;
 pub mod validate;

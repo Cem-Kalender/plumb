@@ -147,6 +147,10 @@ pub struct Document {
     pub findings: Vec<Finding>,
     /// False when part of the file could not be processed (malformed or unsupported frontmatter).
     pub complete: bool,
+    /// data-model.md `Document.fingerprint` (FR-019, FR-020d; crate::canon).
+    pub fingerprint: String,
+    /// Source hash of the normalized content (FR-024; crate::canon::source_hash).
+    pub src: String,
 }
 
 impl Document {
@@ -195,6 +199,8 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         rejected_anchors,
         findings: Vec::new(),
         complete: true,
+        fingerprint: String::new(),
+        src: crate::canon::source_hash(content),
     };
 
     match &md.frontmatter {
@@ -335,6 +341,18 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     }
     doc.unsourced_refs.sort_by_key(|r| r.loc.line);
 
+    let fm = match (&doc.frontmatter, &md.frontmatter) {
+        (Some(root), _) => crate::canon::FrontmatterInput::Parsed(root),
+        (None, Some(block)) => crate::canon::FrontmatterInput::Raw(&block.text),
+        (None, None) => crate::canon::FrontmatterInput::None,
+    };
+    let ranges: Vec<std::ops::Range<usize>> =
+        doc.sections.iter().map(|s| s.range.clone()).collect();
+    let (file_fp, section_fps) = crate::canon::fingerprints(content, fm, &ranges);
+    doc.fingerprint = file_fp;
+    for (s, fp) in doc.sections.iter_mut().zip(section_fps) {
+        s.fingerprint = fp;
+    }
     doc.findings = issues.into_iter().map(|i| i.at(path)).collect();
     doc
 }

@@ -184,3 +184,100 @@ fn impact_generated_1000() {
         assert_eq!(out.code, 0, "{target}: {}", out.stderr);
     }
 }
+
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+    for entry in std::fs::read_dir(from).unwrap() {
+        let p = entry.unwrap().path();
+        let target = to.join(p.file_name().unwrap());
+        if p.is_dir() {
+            std::fs::create_dir_all(&target).unwrap();
+            copy_dir(&p, &target);
+        } else {
+            std::fs::copy(&p, &target).unwrap();
+        }
+    }
+}
+
+/// US3 (T065): `stale` and `lock --check` on every stale-basic overlay against the base lock,
+/// in both formats. `lock` itself writes the file, so it runs once per variant on a fresh copy
+/// and the written bytes are compared.
+#[test]
+fn stale_and_lock_fixture_overlays() {
+    let root = fixture_dir("stale-basic");
+    let mut overlays: Vec<String> = std::fs::read_dir(root.join("changes"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    overlays.sort();
+    assert!(overlays.len() >= 6, "{overlays:?}");
+    for name in overlays {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&root.join("base"), dir.path());
+        let first = common::run_cli(&["lock"], dir.path(), &plumb::fs::WalkdirLister, None);
+        assert_eq!(first.code, 0, "{}", first.stdout);
+        let change = root.join("changes").join(&name);
+        if change.join("files").is_dir() {
+            copy_dir(&change.join("files"), dir.path());
+        }
+        if let Ok(list) = std::fs::read_to_string(change.join("delete")) {
+            for p in list.lines().filter(|l| !l.is_empty()) {
+                std::fs::remove_file(dir.path().join(p)).unwrap();
+            }
+        }
+        for fmt in ["json", "text"] {
+            assert_deterministic(&["--format", fmt, "stale"], dir.path());
+            assert_deterministic(&["--format", fmt, "lock", "--check"], dir.path());
+        }
+        // `lock` writes: run it on identical copies under every lister/thread variant.
+        let mut written: Vec<(i32, String, Option<String>)> = Vec::new();
+        for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
+            let copy = tempfile::tempdir().unwrap();
+            copy_dir(dir.path(), copy.path());
+            let out = if seed == 0 {
+                common::run_cli(
+                    &["--format", "json", "lock"],
+                    copy.path(),
+                    &plumb::fs::WalkdirLister,
+                    Some(threads),
+                )
+            } else {
+                common::run_cli(
+                    &["--format", "json", "lock"],
+                    copy.path(),
+                    &common::ShuffledLister { seed },
+                    Some(threads),
+                )
+            };
+            written.push((
+                out.code,
+                out.stdout,
+                std::fs::read_to_string(copy.path().join("plumb.lock")).ok(),
+            ));
+        }
+        assert!(
+            written.windows(2).all(|w| w[0] == w[1]),
+            "{name}: lock differs"
+        );
+    }
+}
+
+/// US3 (T065): `stale` and `lock --check` on generated corpora with their generated locks.
+#[test]
+fn stale_and_lock_check_generated() {
+    let dir = generated_corpus(3, 1000);
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "stale"], dir.path());
+        assert_eq!(out.code, 0, "{}", out.stdout);
+        let out = assert_deterministic(&["--format", fmt, "lock", "--check"], dir.path());
+        assert_eq!(
+            out.code, 0,
+            "the generated lock is what plumb lock writes: {}",
+            out.stdout
+        );
+    }
+    let broken = common::generated_broken_corpus(2, 1000);
+    for fmt in ["json", "text"] {
+        assert_deterministic(&["--format", fmt, "stale"], broken.path());
+        assert_deterministic(&["--format", fmt, "lock", "--check"], broken.path());
+    }
+}

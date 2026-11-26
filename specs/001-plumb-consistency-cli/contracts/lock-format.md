@@ -30,6 +30,12 @@ Covers FR-019, FR-025–FR-030. Both files live at the corpus root and are commi
 | node | `node` (address), `path`, `fp`, and for file nodes only `src` (source hash) | by address, byte order |
 | edge | `edge` (source address), `type`, `to` | after all nodes; by (source, type, target) |
 
+Nodes are written for every file and anchored section that is a graph node: addresses that are
+ambiguous (an ID declared by two files, an anchor declared twice in its file) and files without
+a valid ID have no node. Edges are the graph's reference edges, hard and soft: references whose
+target resolves to a node (references with findings such as an unknown target are not written).
+Strings are JSON-escaped; nothing else varies, so the same corpus always gives the same bytes.
+
 - `src` is the 128-bit BLAKE3 hash (32 hex chars) of the file's normalized content: `\r\n`
   replaced by `\n` and a leading UTF-8 byte order mark removed, exactly the content the parser sees.
   It is never computed over raw disk bytes, so a CRLF checkout of an LF corpus is untouched. Unlike
