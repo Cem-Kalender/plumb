@@ -464,3 +464,98 @@ fn schema_errors_keep_their_code() {
         .collect();
     assert_eq!(codes, ["missing-key", "missing-key"]);
 }
+
+/// Errors of `debug-parse --format json` as (path, message), after restoring permissions.
+#[cfg(unix)]
+fn errors_with_locked(
+    dir: &std::path::Path,
+    locked: &std::path::Path,
+    mode: u32,
+) -> Option<(i32, Vec<(String, String)>)> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(locked, std::fs::Permissions::from_mode(mode)).unwrap();
+    // Privileges that ignore permissions (e.g. root): nothing to test.
+    let bypassed = std::fs::read_dir(locked)
+        .and_then(|mut d| d.try_for_each(|e| e.and_then(|e| e.metadata()).map(drop)))
+        .is_ok();
+    let out = run_cli(
+        &["--format", "json", "debug-parse"],
+        dir,
+        &WalkdirLister,
+        None,
+    );
+    std::fs::set_permissions(locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if bypassed {
+        return None;
+    }
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["complete"], out.code == 0);
+    let errors = v["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            let s = |k: &str| e[k].as_str().unwrap().to_string();
+            (s("path"), s("message"))
+        })
+        .collect();
+    Some((out.code, errors))
+}
+
+/// A directory whose entries cannot be stat-ed (mode 444: readable, not searchable) hides
+/// a subdirectory whose type is unknown; it is reported, not dropped as a non-`.md` path.
+#[cfg(unix)]
+#[test]
+fn unstatable_subdirectory_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("plumb.toml"),
+        plumb_fixtures::EXAMPLE_SCHEMA,
+    )
+    .unwrap();
+    std::fs::create_dir_all(dir.path().join("a/b")).unwrap();
+    std::fs::write(
+        dir.path().join("a/b/b.md"),
+        "---\nid: def-b\ntype: definition\ntitle: B\n---\n",
+    )
+    .unwrap();
+    let Some((code, errors)) = errors_with_locked(dir.path(), &dir.path().join("a"), 0o444) else {
+        return;
+    };
+    assert_eq!(code, 5);
+    assert_eq!(
+        errors,
+        [(
+            "a/b".to_string(),
+            "cannot list: permission denied".to_string()
+        )]
+    );
+}
+
+/// A link whose target cannot be stat-ed may lead to a directory; it is reported.
+#[cfg(unix)]
+#[test]
+fn unstatable_link_target_is_reported() {
+    let top = tempfile::tempdir().unwrap();
+    let root = top.path().join("corpus");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("plumb.toml"), plumb_fixtures::EXAMPLE_SCHEMA).unwrap();
+    std::fs::create_dir_all(top.path().join("ext/X/y")).unwrap();
+    std::fs::write(
+        top.path().join("ext/X/y/y.md"),
+        "---\nid: def-y\ntype: definition\ntitle: Y\n---\n",
+    )
+    .unwrap();
+    std::os::unix::fs::symlink("../ext/X/y", root.join("docs")).unwrap();
+    let Some((code, errors)) = errors_with_locked(&root, &top.path().join("ext/X"), 0o644) else {
+        return;
+    };
+    assert_eq!(code, 5);
+    assert_eq!(
+        errors,
+        [(
+            "docs".to_string(),
+            "cannot follow symbolic link: permission denied".to_string()
+        )]
+    );
+}
