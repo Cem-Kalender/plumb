@@ -1,0 +1,93 @@
+---
+source: crates/plumb-core/tests/golden_impact.rs
+expression: "golden(\"impact-graph\", \"rule-payment-terms#grace-period\", false)"
+---
+{
+  "plumb_format": 1,
+  "command": "impact",
+  "complete": true,
+  "result": {
+    "changed": [
+      "rule-payment-terms",
+      "rule-payment-terms#grace-period",
+      "rule-payment-terms#limits"
+    ],
+    "direct": [
+      {
+        "address": "proc-invoice-approval#step-1",
+        "distance": 1,
+        "class": "hard",
+        "via": [
+          {
+            "path": "procedures/invoice-approval.md",
+            "line": 10
+          }
+        ]
+      },
+      {
+        "address": "rule-discounts",
+        "distance": 1,
+        "class": "hard",
+        "via": [
+          {
+            "path": "rules/discounts.md",
+            "line": 7
+          }
+        ]
+      },
+      {
+        "address": "rule-late-fees#fees",
+        "distance": 1,
+        "class": "hard",
+        "via": [
+          {
+            "path": "rules/late-fees.md",
+            "line": 10
+          }
+        ]
+      }
+    ],
+    "transitive": [
+      {
+        "address": "proc-collections",
+        "distance": 2,
+        "class": "hard",
+        "via": [
+          {
+            "path": "procedures/collections.md",
+            "line": 7
+          }
+        ]
+      },
+      {
+        "address": "proc-invoice-approval#step-2",
+        "distance": 2,
+        "class": "hard",
+        "via": [
+          {
+            "path": "procedures/invoice-approval.md",
+            "line": 16
+          }
+        ]
+      },
+      {
+        "address": "proc-refunds#step-1",
+        "distance": 2,
+        "class": "hard",
+        "via": [
+          {
+            "path": "procedures/refunds.md",
+            "line": 13
+          }
+        ]
+      }
+    ],
+    "soft": [],
+    "cycles": [],
+    "target": "rule-payment-terms#grace-period",
+    "soft_requested": false,
+    "validation_findings": 0,
+    "refused": null
+  },
+  "errors": []
+}

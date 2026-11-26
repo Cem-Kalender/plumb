@@ -3,6 +3,7 @@
 
 pub mod graph;
 pub mod hints;
+pub mod impact;
 pub mod lockfile;
 pub mod model;
 pub mod output;

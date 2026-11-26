@@ -15,7 +15,7 @@ Binary: `plumb`. Every command accepts the global options below. Requirement IDs
 | Command | Purpose | Writes | Spec |
 |---------|---------|--------|------|
 | `validate` | Report every finding. | — | FR-009–FR-013b, FR-018a, FR-036 |
-| `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file ID, file path or section address. `--changed` (path or ID only) restricts the changed items to the file's sections whose fingerprint differs from the baseline lock. | — | FR-014–FR-018b |
+| `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file ID, file path or section address. `--changed` (path or ID only) restricts the changed items to the file's sections whose fingerprint differs from the baseline lock. A target that names an existing file relative to the working directory is taken as that file's corpus path. | — | FR-014–FR-018b |
 | `stale [--baseline <lock>]` | Stale dependents and their status. | — | FR-021–FR-023 |
 | `lock [--check]` | Refuse while unresolved stale dependents exist or while validation findings exist in touched files (below); otherwise write `plumb.lock`. Findings in untouched files are listed but do not prevent locking. `--check` only compares. | `plumb.lock` | FR-024–FR-025d |
 | `ack <dependent> --on <dependency> --reason <text>` | Acknowledge one stale edge. | `plumb.acks` | FR-026–FR-029 |
@@ -73,7 +73,7 @@ How the CLI finds corpus files under the corpus root (the directory holding `plu
 | Code | Meaning | Examples |
 |------|---------|----------|
 | 0 | Success; nothing to report. | Valid corpus; no unresolved stale dependents; lock written; check matches. |
-| 1 | Negative result. Output lists why. | Findings; unresolved stale dependents; lock or guide check mismatch; `ack`/`link`/`new`/`rename-id` refused. |
+| 1 | Negative result. Output lists why. | Findings; unresolved stale dependents; lock or guide check mismatch; `ack`/`link`/`new`/`rename-id` refused; `impact` target refused (unknown, ambiguous, deleted, malformed). `impact` on a valid target exits 0 even when the corpus has findings; it reports their number (`validation_findings`). |
 | 2 | Usage error. | Unknown flag, missing argument (clap). |
 | 3 | Schema error. | `plumb.toml` missing, unparsable, inconsistent, or missing a description. |
 | 4 | No baseline. | `stale` or `impact --changed` with no lock and no `--baseline` (FR-023). |

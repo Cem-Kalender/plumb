@@ -116,3 +116,59 @@ fn validate_generated_broken_1000() {
     let out = assert_deterministic(&["--format", "json", "validate"], dir.path());
     assert_eq!(out.code, 1, "{}", out.stderr);
 }
+
+/// US2 (T052): `impact` on every case of every fixture with an `expected-impact/` directory, in
+/// both formats; the case list is derived from disk. A refused target exits 1, otherwise 0.
+#[test]
+fn impact_fixture_cases() {
+    let mut cases: Vec<(String, String, bool, bool)> = Vec::new();
+    for e in std::fs::read_dir(fixture_dir("")).unwrap() {
+        let dir = e.unwrap().path();
+        let Ok(list) = std::fs::read_dir(dir.join("expected-impact")) else {
+            continue;
+        };
+        let fixture = dir.file_name().unwrap().to_str().unwrap().to_string();
+        for c in list {
+            let text = std::fs::read_to_string(c.unwrap().path()).unwrap();
+            let exp: serde_json::Value = serde_json::from_str(&text).unwrap();
+            cases.push((
+                fixture.clone(),
+                exp["target"].as_str().unwrap().to_string(),
+                exp["soft"].as_bool().unwrap(),
+                exp.get("refused").is_some(),
+            ));
+        }
+    }
+    cases.sort();
+    assert!(cases.len() >= 20, "{cases:?}");
+    for (fixture, target, soft, refused) in cases {
+        for fmt in ["json", "text"] {
+            let mut args = vec!["--format", fmt, "impact", target.as_str()];
+            if soft {
+                args.push("--soft");
+            }
+            let out = assert_deterministic(&args, &fixture_dir(&fixture));
+            let want = if refused { 1 } else { 0 };
+            assert_eq!(
+                out.code, want,
+                "{fixture} {target} {fmt}: {}{}",
+                out.stdout, out.stderr
+            );
+        }
+    }
+}
+
+/// US2 (T052): `impact` on a generated corpus of 1,000 files, on a heavily referenced address.
+#[test]
+fn impact_generated_1000() {
+    let dir = generated_corpus(3, 1000);
+    let out = assert_deterministic(&["--format", "json", "debug-parse"], dir.path());
+    let dump: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    // The target of the first edge in sorted order: deterministic and always an address.
+    let edge = dump["result"]["edges"][0].as_str().unwrap();
+    let target = edge.rsplit("-> ").next().unwrap().to_string();
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "impact", &target, "--soft"], dir.path());
+        assert_eq!(out.code, 0, "{target}: {}", out.stderr);
+    }
+}

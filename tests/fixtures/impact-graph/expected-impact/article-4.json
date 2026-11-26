@@ -1,0 +1,16 @@
+{
+  "target": "reg-late-payment#article-4",
+  "soft": false,
+  "changed": ["reg-late-payment", "reg-late-payment#article-4"],
+  "direct": [
+    {"address": "rule-payment-terms#limits", "distance": 1, "class": "hard", "via": ["rules/payment-terms.md:10"]}
+  ],
+  "transitive": [
+    {"address": "proc-invoice-approval#step-1", "distance": 2, "class": "hard", "via": ["procedures/invoice-approval.md:10"]},
+    {"address": "rule-discounts", "distance": 2, "class": "hard", "via": ["rules/discounts.md:7"]},
+    {"address": "proc-collections", "distance": 3, "class": "hard", "via": ["procedures/collections.md:7"]},
+    {"address": "proc-refunds#step-1", "distance": 3, "class": "hard", "via": ["procedures/refunds.md:13"]}
+  ],
+  "soft_entries": [],
+  "cycles": []
+}

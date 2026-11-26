@@ -6,6 +6,10 @@
 //! (b) reading a `plumb.lock` for that corpus,
 //! (c) a single-target reverse lookup over hard edges + containment (stand-in for impact),
 //!     on the regulation article with the most dependents.
+//!
+//! T057, same corpus: (d) the real single-target `impact` (parse, graph, validation for the
+//! findings count, target resolution, 0-1 BFS, soft referrers, cycles) on that article, with
+//! `--soft`; (e) a full `validate`.
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use plumb_core::Corpus;
@@ -55,6 +59,44 @@ fn t027(c: &mut Criterion) {
     });
     group.bench_function("c_reverse_lookup", |b| {
         b.iter(|| std::hint::black_box(parsed.graph.propagation_dependents(&target)))
+    });
+    group.finish();
+
+    let target = target.to_string();
+    let r = plumb_core::impact::impact(
+        &corpus,
+        &plumb_core::impact::ImpactRequest {
+            target: &target,
+            soft: true,
+        },
+    );
+    eprintln!(
+        "T057 impact {target}: {} changed, {} direct, {} transitive, {} soft, {} cycles; validate: {} findings",
+        r.result.changed.len(),
+        r.result.direct.len(),
+        r.result.transitive.len(),
+        r.result.soft.len(),
+        r.result.cycles.len(),
+        plumb_core::validate::validate(&corpus)
+            .result
+            .findings
+            .len()
+    );
+    let mut group = c.benchmark_group("t057");
+    group.sample_size(20);
+    group.bench_function("d_impact_single_target_2000", |b| {
+        b.iter(|| {
+            std::hint::black_box(plumb_core::impact::impact(
+                &corpus,
+                &plumb_core::impact::ImpactRequest {
+                    target: &target,
+                    soft: true,
+                },
+            ))
+        })
+    });
+    group.bench_function("e_validate_2000", |b| {
+        b.iter(|| std::hint::black_box(plumb_core::validate::validate(&corpus)))
     });
     group.finish();
 }

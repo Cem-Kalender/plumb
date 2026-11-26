@@ -1,0 +1,1 @@
+{"target": "rule-payment-terms#limitz", "soft": false, "refused": {"rule": "ref.unknown-anchor", "value": "rule-payment-terms#limitz", "suggestion": "rule-payment-terms#limits"}}

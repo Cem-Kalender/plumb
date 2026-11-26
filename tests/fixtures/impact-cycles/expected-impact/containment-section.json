@@ -1,0 +1,13 @@
+{
+  "target": "rule-x#s",
+  "soft": false,
+  "changed": ["rule-x", "rule-x#s"],
+  "direct": [
+    {"address": "rule-y", "distance": 1, "class": "hard", "via": ["rules/y.md:7"]}
+  ],
+  "transitive": [],
+  "soft_entries": [],
+  "cycles": [
+    {"members": ["rule-x", "rule-x#s", "rule-y"], "example": "rule-x =contains=> rule-x#s -> rule-y -> rule-x"}
+  ]
+}

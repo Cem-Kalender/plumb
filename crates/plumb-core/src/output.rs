@@ -73,6 +73,18 @@ mod tests {
     #[test]
     fn output_types_have_json_schemas() {
         use crate::validate::finding::Finding;
+        let impact = serde_json::to_string(&schemars::schema_for!(
+            Envelope<crate::impact::ImpactResult>
+        ))
+        .unwrap();
+        for needle in [
+            "ImpactEntry",
+            "TargetError",
+            "CycleComponent",
+            "soft_requested",
+        ] {
+            assert!(impact.contains(needle), "impact schema lacks {needle}");
+        }
         let schema = schemars::schema_for!(Envelope<Vec<Finding>>);
         let json = serde_json::to_string(&schema).unwrap();
         for needle in [

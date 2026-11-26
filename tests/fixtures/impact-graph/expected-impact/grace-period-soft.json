@@ -1,0 +1,19 @@
+{
+  "target": "rule-payment-terms#grace-period",
+  "soft": true,
+  "changed": ["rule-payment-terms", "rule-payment-terms#grace-period", "rule-payment-terms#limits"],
+  "direct": [
+    {"address": "proc-invoice-approval#step-1", "distance": 1, "class": "hard", "via": ["procedures/invoice-approval.md:10"]},
+    {"address": "rule-discounts", "distance": 1, "class": "hard", "via": ["rules/discounts.md:7"]},
+    {"address": "rule-late-fees#fees", "distance": 1, "class": "hard", "via": ["rules/late-fees.md:10"]}
+  ],
+  "transitive": [
+    {"address": "proc-collections", "distance": 2, "class": "hard", "via": ["procedures/collections.md:7"]},
+    {"address": "proc-invoice-approval#step-2", "distance": 2, "class": "hard", "via": ["procedures/invoice-approval.md:16"]},
+    {"address": "proc-refunds#step-1", "distance": 2, "class": "hard", "via": ["procedures/refunds.md:13"]}
+  ],
+  "soft_entries": [
+    {"address": "def-invoice#meaning", "distance": 1, "class": "soft", "via": ["definitions/invoice.md:12"]}
+  ],
+  "cycles": []
+}
