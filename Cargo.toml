@@ -29,7 +29,7 @@ tempfile = "3"
 
 # Pinned exactly: generated corpora and benchmark comparisons must not change on
 # dependency updates (docs/benchmarks.md).
-rand = { version = "=0.10.4", default-features = false }
+rand = { version = "=0.10.4", default-features = false, features = ["alloc"] }
 rand_chacha = "=0.10.0"
 
 plumb-core = { path = "crates/plumb-core" }

@@ -243,6 +243,8 @@ Each entry: Decision, Rationale, Alternatives considered. Crate versions checked
 | clap | cli | Argument parsing. |
 | walkdir, globset | cli | File discovery and include/exclude patterns. |
 | rand_chacha | fixtures (dev) | Seeded, portable generator (R13). |
+| rand | fixtures (dev) | Sampling helpers (ranges, weighted choice, shuffle) on top of the ChaCha generator; pinned exactly with rand_chacha (R13). |
+| tempfile | dev | Temporary corpus directories for CLI tests and generated corpora on disk. |
 | insta | dev | Golden tests. |
 | gungraun, criterion | dev (benches) | Instruction-count gate and wall-clock checks (R10). |
 
