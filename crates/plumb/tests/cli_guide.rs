@@ -191,7 +191,7 @@ fn default_path_through_a_link_out_of_the_corpus_is_refused() {
     assert_eq!(v["errors"][0]["path"], DEFAULT);
     assert_eq!(
         v["errors"][0]["message"],
-        "the default guide path leads outside the corpus root through a symbolic link; pass --out to choose the file"
+        "the default guide path is not written: `.claude` is a symbolic link; plumb does not write through links; pass --out to choose the file"
     );
     assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
     let text = v.to_string();
@@ -274,6 +274,23 @@ fn fifo_at_the_guide_path_is_an_input_error() {
         assert_eq!(v["errors"][0]["path"], DEFAULT);
         assert_eq!(v["errors"][0]["message"], "not a regular file");
     }
+}
+
+/// An in-root link at the default path must not redirect the write (here onto plumb.toml).
+#[cfg(unix)]
+#[test]
+fn link_at_the_default_path_inside_the_root_is_refused() {
+    let (_top, root) = corpus("example");
+    fs::create_dir_all(root.join(".claude/skills/plumb")).unwrap();
+    let schema = fs::read_to_string(root.join("plumb.toml")).unwrap();
+    std::os::unix::fs::symlink(root.join("plumb.toml"), root.join(DEFAULT)).unwrap();
+    let (code, v) = json(&[], &root);
+    assert_eq!(code, 5, "{v}");
+    assert_eq!(
+        v["errors"][0]["message"],
+        "the default guide path is not written: `.claude/skills/plumb/SKILL.md` is a symbolic link; plumb does not write through links; pass --out to choose the file"
+    );
+    assert_eq!(fs::read_to_string(root.join("plumb.toml")).unwrap(), schema);
 }
 
 /// A dangling link at the default path could point anywhere: refused like a link out.

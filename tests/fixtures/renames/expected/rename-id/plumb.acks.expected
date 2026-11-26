@@ -1,0 +1,5 @@
+{"plumb_acks":1}
+{"dependent":"proc-collect","dependency":"rule-payment-conditions#grace-period","fp":"00000000000000000000000000000000","reason":"Reviewed."}
+{"dependent":"rule-late-fees#fees","dependency":"reg-act#a1","fp":"22222222222222222222222222222222","reason":"Unrelated."}
+{"dependent":"rule-late-fees#fees","dependency":"rule-payment-conditions#grace-period","fp":"11111111111111111111111111111111","reason":"Still correct."}
+{"dependent":"rule-payment-conditions","dependency":"reg-act#a1","fp":"33333333333333333333333333333333","reason":"Checked."}

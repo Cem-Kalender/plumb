@@ -1,6 +1,7 @@
 //! One module per subcommand; `lib.rs` only parses arguments and dispatches.
 
 pub mod ack;
+pub mod edit;
 pub mod graph;
 pub mod guide;
 pub mod hook;

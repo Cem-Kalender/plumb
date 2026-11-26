@@ -1,0 +1,317 @@
+//! `plumb rename-id <old> <new>` (FR-005a, FR-005b): one plan that rewrites the declaration,
+//! every reference (frontmatter `refs` and markers, of every document), the acknowledgements
+//! and the lock — or nothing.
+//!
+//! Accepted forms (also the ones validation suggests):
+//! - an ID to an ID (`id.format` hints): the `id` line is rewritten; the new ID must be valid
+//!   for the document's type and not exist;
+//! - a section address to one in the same file (`anchor.format` hints): the anchor marker is
+//!   rewritten; the new anchor must be valid and not exist in the file;
+//! - an address that no longer exists but is in the lock, to one that exists (a section moved
+//!   or an ID changed by hand; `ref.deleted-target` hints): only references, acknowledgements
+//!   and the lock are rewritten. A section that still exists is never moved to another file.
+//!
+//! The lock keeps each fingerprint under the new address (a moved section's node takes the path
+//! of its new file). A rewritten file's `src` is updated to its new content only if it matched
+//! the lock before (the file was untouched), so a rename alone touches nothing (FR-024).
+
+use std::collections::BTreeMap;
+
+use super::acks::rename_in_acks;
+use super::{
+    Edit, EditPlan, LineEdits, Refusal, line_starts, line_text, refs_lists, replace_id_value,
+    replace_marker_arg, set_line, unknown_address, write_refs_list,
+};
+use crate::canon::source_hash;
+use crate::lockfile::{Lock, LockEdge, render_lock};
+use crate::model::{Address, DocId};
+use crate::parse::{Origin, RawScalar};
+use crate::validate::fields::id_problem;
+use crate::validate::finding::RuleCode;
+use crate::{Corpus, InputError, InputErrorKind};
+
+const FIX_FORMS: &str = "rename an ID to an ID, or a section address to a section address";
+
+pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
+    if let Some(e) = Edit::input_errors(corpus) {
+        return e;
+    }
+    let schema = &corpus.schema;
+    let parsed = corpus.parse();
+    let (g, docs) = (&parsed.graph, &parsed.documents);
+    let malformed = |v: &str, why: String| {
+        Edit::refused(Refusal::arg(RuleCode::RefMalformed, v, why, FIX_FORMS))
+    };
+    let Some(old_a) = Address::parse(old) else {
+        return malformed(old, format!("`{old}` is not an address `<id>[#<anchor>]`"));
+    };
+    let Some(new_a) = Address::parse(new) else {
+        return malformed(new, format!("`{new}` is not an address `<id>[#<anchor>]`"));
+    };
+    if old_a.is_file() != new_a.is_file() {
+        return malformed(
+            new,
+            format!("`{old}` and `{new}` are not the same kind of address (ID or section)"),
+        );
+    }
+    if old_a == new_a {
+        return Edit::planned(EditPlan::default());
+    }
+    let decl = |id: &str| {
+        docs.iter()
+            .find(|d| d.id.as_ref().map(DocId::as_str) == Some(id))
+    };
+    for a in [&old_a, &new_a] {
+        if g.is_ambiguous(a) {
+            return Edit::refused(Refusal::arg(
+                RuleCode::RefAmbiguousTarget,
+                a.as_str(),
+                format!("`{a}` is declared more than once, so it cannot be renamed"),
+                "make it unique first (see `plumb validate`)",
+            ));
+        }
+    }
+    let in_lock = |a: &Address| {
+        corpus
+            .lock
+            .as_ref()
+            .is_some_and(|l| l.nodes.contains_key(a))
+    };
+    let moved = g.node(&old_a).is_none();
+    if moved {
+        // The old address is gone: only a rename after a hand edit, to an existing address.
+        if !in_lock(&old_a) {
+            return Edit::refused(unknown_address(g, &old_a, old));
+        }
+        if g.node(&new_a).is_none() {
+            let mut r = unknown_address(g, &new_a, new);
+            r.message = format!(
+                "`{old}` no longer exists and {}; rename-id only rewrites references to an existing address",
+                r.message
+            );
+            return Edit::refused(r);
+        }
+    } else if old_a.is_file() {
+        if let Some(d) = docs
+            .iter()
+            .find(|d| d.raw_id == RawScalar::Scalar(new.to_string()))
+        {
+            return Edit::refused(Refusal::at(
+                RuleCode::IdDuplicate,
+                &d.path,
+                d.id_line,
+                new,
+                format!(
+                    "the ID `{new}` already exists in `{}`; nothing was changed",
+                    d.path
+                ),
+                "choose another ID",
+            ));
+        }
+        let d = decl(old_a.doc_id()).expect("a file node has a document");
+        if let Some(dt) = d.doc_type.as_deref().and_then(|t| schema.doc_types.get(t))
+            && let Some(problem) = id_problem(new, dt, schema)
+        {
+            return Edit::refused(Refusal::arg(
+                RuleCode::IdFormat,
+                new,
+                problem,
+                "use an ID in the schema's format for the document's type",
+            ));
+        }
+    } else {
+        let anchor = new_a.anchor().expect("section");
+        if new_a.doc_id() != old_a.doc_id() {
+            if let Some(d) = decl(new_a.doc_id())
+                && let Some(s) = d.sections.iter().find(|s| s.anchor.as_str() == anchor)
+            {
+                return Edit::refused(Refusal::at(
+                    RuleCode::AnchorDuplicate,
+                    &d.path,
+                    s.anchor_line,
+                    anchor,
+                    format!("`{new}` already exists; nothing was changed"),
+                    "choose another address",
+                ));
+            }
+            let mut r = unknown_address(g, &new_a, new);
+            r.message = format!(
+                "{}; rename-id does not move section text: move the section `{old}` into `{}` by hand first",
+                r.message,
+                new_a.doc_id()
+            );
+            return Edit::refused(r);
+        }
+        if anchor.len() > schema.anchor.max_len {
+            return Edit::refused(Refusal::arg(
+                RuleCode::AnchorFormat,
+                anchor,
+                format!(
+                    "anchor `{anchor}` is longer than {} characters",
+                    schema.anchor.max_len
+                ),
+                "choose a shorter anchor",
+            ));
+        }
+        let d = decl(old_a.doc_id()).expect("a section node has a document");
+        if let Some(s) = d.sections.iter().find(|s| s.anchor.as_str() == anchor) {
+            return Edit::refused(Refusal::at(
+                RuleCode::AnchorDuplicate,
+                &d.path,
+                s.anchor_line,
+                anchor,
+                format!("`{new}` already exists; nothing was changed"),
+                "choose another anchor",
+            ));
+        }
+    }
+
+    let map_addr = |a: &Address| -> Option<Address> {
+        if old_a.is_file() {
+            (a.doc_id() == old_a.doc_id()).then(|| match a.anchor() {
+                None => new_a.clone(),
+                Some(x) => Address::parse(&format!("{new}#{x}")).expect("valid"),
+            })
+        } else {
+            (*a == old_a).then(|| new_a.clone())
+        }
+    };
+    let map_str = |s: &str| {
+        Address::parse(s)
+            .and_then(|a| map_addr(&a))
+            .map(|a| a.to_string())
+    };
+
+    let mut files = Vec::new();
+    for d in docs {
+        let text = &corpus.files()[&d.path];
+        let starts = line_starts(text);
+        let mut le = LineEdits::default();
+        let declares_old = d.id.as_ref().map(DocId::as_str) == Some(old_a.doc_id());
+        if !moved && declares_old {
+            match old_a.anchor() {
+                None => {
+                    let l = line_text(text, &starts, d.id_line);
+                    set_line(
+                        &mut le,
+                        text,
+                        &starts,
+                        d.id_line,
+                        &replace_id_value(&l, old, new),
+                    );
+                }
+                Some(a) => {
+                    let s = d
+                        .sections
+                        .iter()
+                        .find(|s| s.anchor.as_str() == a)
+                        .expect("the old section exists");
+                    let l = line_text(text, &starts, s.anchor_line);
+                    let b = new_a.anchor().expect("section");
+                    set_line(
+                        &mut le,
+                        text,
+                        &starts,
+                        s.anchor_line,
+                        &replace_marker_arg(&l, a, b),
+                    );
+                }
+            }
+        }
+        for (t, items) in refs_lists(d) {
+            if items.iter().any(|i| map_str(i).is_some()) {
+                let renamed = items
+                    .iter()
+                    .map(|i| map_str(i).unwrap_or_else(|| i.clone()))
+                    .collect();
+                if let Err(r) = write_refs_list(d, text, &t, renamed, &mut le) {
+                    return Edit::refused(*r);
+                }
+            }
+        }
+        let markers = d
+            .references()
+            .filter(|r| r.origin == Origin::Marker)
+            .map(|r| (&r.target, r.loc.line))
+            .chain(
+                d.unsourced_refs
+                    .iter()
+                    .filter(|r| r.origin == Origin::Marker)
+                    .map(|r| (&r.target, r.loc.line)),
+            );
+        for (target, line) in markers {
+            if let Some(n) = map_str(target) {
+                let l = line_text(text, &starts, line);
+                set_line(
+                    &mut le,
+                    text,
+                    &starts,
+                    line,
+                    &replace_marker_arg(&l, target, &n),
+                );
+            }
+        }
+        if let Some(fe) = le.into_file_edit(&d.path, text) {
+            files.push(fe);
+        }
+    }
+
+    let lock = corpus.lock.as_ref().and_then(|l| {
+        let new_path = decl(new_a.doc_id()).map(|d| d.path.clone());
+        let mut out = Lock::default();
+        let mut mapped = BTreeMap::new();
+        for (a, n) in &l.nodes {
+            match map_addr(a) {
+                None => {
+                    out.nodes.insert(a.clone(), n.clone());
+                }
+                Some(b) => {
+                    let mut n = n.clone();
+                    if moved && let Some(p) = &new_path {
+                        n.path = p.clone();
+                    }
+                    mapped.insert(b, n);
+                }
+            }
+        }
+        out.nodes.extend(mapped); // a renamed entry replaces one already at the new address
+        out.edges = l
+            .edges
+            .iter()
+            .map(|e| LockEdge {
+                from: map_addr(&e.from).unwrap_or_else(|| e.from.clone()),
+                ref_type: e.ref_type.clone(),
+                to: map_addr(&e.to).unwrap_or_else(|| e.to.clone()),
+            })
+            .collect();
+        for fe in &files {
+            let (before, after) = (source_hash(&fe.before), source_hash(&fe.after()));
+            for (a, n) in out.nodes.iter_mut() {
+                if a.is_file() && n.path == fe.path && n.src.as_deref() == Some(before.as_str()) {
+                    n.src = Some(after.clone());
+                }
+            }
+        }
+        (out != *l).then(|| render_lock(&out))
+    });
+
+    let acks = match corpus.acks.as_deref().map(|t| rename_in_acks(t, &map_addr)) {
+        None => None,
+        Some(Ok(text)) => text,
+        Some(Err(message)) => {
+            return Edit {
+                complete: false,
+                errors: vec![InputError {
+                    path: crate::ACKS_FILE.to_string(),
+                    kind: InputErrorKind::Unreadable,
+                    line: None,
+                    message: format!("{message}; rename-id changed nothing"),
+                }],
+                ..Edit::default()
+            };
+        }
+    };
+
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Edit::planned(EditPlan { files, lock, acks })
+}
