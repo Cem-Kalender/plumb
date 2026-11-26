@@ -4,9 +4,10 @@
 //! Document-level findings without a natural line (a missing key, a missing required field)
 //! are reported at line 1, the opening `---` of the frontmatter.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use super::finding::{Issue, RuleCode};
+use super::suggest::Slot;
 use super::{Hint, Pending};
 use crate::model::{Location, is_slug};
 use crate::parse::frontmatter::YamlNode;
@@ -14,13 +15,7 @@ use crate::parse::{Document, RawScalar};
 use crate::schema::{DocType, FieldKind, Schema};
 
 pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
-    // IDs already declared: a suggested ID must not collide with one (id.duplicate).
-    let declared: BTreeSet<&str> = docs
-        .iter()
-        .filter_map(|d| d.id.as_ref())
-        .map(|i| i.as_str())
-        .collect();
-    for d in docs {
+    for (i, d) in docs.iter().enumerate() {
         let Some(root) = &d.frontmatter else { continue };
         let at = |issue: Issue| issue.at(&d.path);
 
@@ -86,16 +81,19 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
             RawScalar::Scalar(t) => match schema.doc_types.get(t) {
                 Some(dt) => Some(dt),
                 None => {
-                    out.push(Pending::new(
-                        at(Issue::new(
-                            RuleCode::TypeUnknown,
-                            d.type_line,
-                            t.as_str(),
-                            format!("unknown document type `{t}`"),
-                            format!("use one of the types in plumb.toml: {}", known()),
-                        )),
-                        Pending::closest(t, schema.doc_types.keys().cloned()),
-                    ));
+                    out.push(
+                        Pending::new(
+                            at(Issue::new(
+                                RuleCode::TypeUnknown,
+                                d.type_line,
+                                t.as_str(),
+                                format!("unknown document type `{t}`"),
+                                format!("use one of the types in plumb.toml: {}", known()),
+                            )),
+                            Pending::closest(t, schema.doc_types.keys().cloned()),
+                        )
+                        .in_slot(Slot::DocType { doc: i }),
+                    );
                     None
                 }
             },
@@ -122,7 +120,7 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
         if let Some(id) = d.raw_id.as_str()
             && let Some(problem) = id_problem(id, dt, schema)
         {
-            let fixed = suggested_id(id, dt, schema).filter(|c| !declared.contains(c.as_str()));
+            let fixed = suggested_id(id, dt);
             out.push(Pending::new(
                 at(Issue::new(
                     RuleCode::IdFormat,
@@ -135,7 +133,8 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
                     ),
                 )),
                 fixed.map_or(Hint::None, Hint::Exact),
-            ));
+            )
+            .in_slot(Slot::Id { doc: i }));
         }
 
         let YamlNode::Map { entries, .. } = root else {
@@ -160,7 +159,8 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
                         ),
                     )),
                     Pending::closest(&e.key, dt.fields.keys().cloned()),
-                )),
+                )
+                .in_slot(Slot::Field { doc: i })),
                 Some(fd) => {
                     if matches!(e.value, YamlNode::Null { .. }) {
                         continue; // reported as missing below when required
@@ -238,7 +238,7 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
     }
 }
 
-fn id_problem(id: &str, dt: &DocType, schema: &Schema) -> Option<String> {
+pub(crate) fn id_problem(id: &str, dt: &DocType, schema: &Schema) -> Option<String> {
     let Some(slug) = id.strip_prefix(&format!("{}-", dt.id_prefix)) else {
         return Some(format!(
             "ID `{id}` must start with `{}-` (the prefix of type `{}`)",
@@ -259,15 +259,17 @@ fn id_problem(id: &str, dt: &DocType, schema: &Schema) -> Option<String> {
     None
 }
 
-fn suggested_id(id: &str, dt: &DocType, schema: &Schema) -> Option<String> {
+/// The slug form of `id` under the type's prefix, or `None` when nothing but the prefix
+/// survives slugging (`rule-é` must not become `rule-rule`). Whether it is acceptable (format,
+/// not yet declared) is checked with every other suggestion ([`Slot::Id`]).
+fn suggested_id(id: &str, dt: &DocType) -> Option<String> {
     let slug = crate::hints::slugify(id);
-    let prefix = format!("{}-", dt.id_prefix);
-    let candidate = if slug.starts_with(&prefix) {
-        slug
-    } else {
-        format!("{prefix}{slug}")
-    };
-    (candidate != id && id_problem(&candidate, dt, schema).is_none()).then_some(candidate)
+    let rest = slug
+        .strip_prefix(&format!("{}-", dt.id_prefix))
+        .unwrap_or(if slug == dt.id_prefix { "" } else { &slug });
+    (!rest.is_empty())
+        .then(|| format!("{}-{rest}", dt.id_prefix))
+        .filter(|c| c != id)
 }
 
 fn is_string_list(v: &YamlNode) -> bool {

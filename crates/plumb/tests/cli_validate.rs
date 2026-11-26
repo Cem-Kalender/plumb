@@ -43,7 +43,7 @@ fn findings_exit_1_with_json_envelope() {
     assert_eq!(v["plumb_format"], 1);
     assert_eq!(v["command"], "validate");
     assert_eq!(v["complete"], false);
-    assert_eq!(v["result"]["findings"].as_array().unwrap().len(), 34);
+    assert_eq!(v["result"]["findings"].as_array().unwrap().len(), 35);
     assert_eq!(v["result"]["counts"]["anchor.duplicate"], 2);
     let findings = v["result"]["findings"].as_array().unwrap();
     for f in findings {

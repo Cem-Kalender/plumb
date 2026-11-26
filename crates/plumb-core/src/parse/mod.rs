@@ -7,6 +7,8 @@ pub mod markdown;
 pub mod markers;
 pub mod sections;
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use rayon::prelude::*;
 
 use self::frontmatter::{YamlNode, parse_frontmatter};
@@ -132,6 +134,10 @@ pub struct Document {
     /// Terms-field values that are not terms (reported as `field.invalid`).
     pub invalid_terms: Vec<InvalidTerms>,
     pub sections: Vec<Section>,
+    /// Anchor → the anchors of every section enclosing a section with that anchor (union when
+    /// an anchor is declared twice). Built once with `sections`, so a self-reference check is a
+    /// lookup, not a scan of the file's sections.
+    pub ancestors: BTreeMap<String, BTreeSet<String>>,
     /// References without a source address (no valid ID, or a heading without a valid
     /// anchor), in document order.
     pub unsourced_refs: Vec<UnsourcedRef>,
@@ -176,6 +182,15 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         unsourced_refs: Vec::new(),
         terms: Vec::new(),
         invalid_terms: Vec::new(),
+        ancestors: sections.iter().fold(
+            BTreeMap::new(),
+            |mut m: BTreeMap<String, BTreeSet<String>>, s| {
+                m.entry(s.anchor.as_str().to_string())
+                    .or_default()
+                    .extend(s.ancestors.iter().map(|a| a.as_str().to_string()));
+                m
+            },
+        ),
         sections,
         rejected_anchors,
         findings: Vec::new(),

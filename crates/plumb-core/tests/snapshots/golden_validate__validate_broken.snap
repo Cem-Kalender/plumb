@@ -246,7 +246,6 @@ expression: env.to_json()
         "value": "tittle",
         "message": "field `tittle` is not declared for type `rule`",
         "fix": "remove it, or declare it under [doc_types.rule.fields] in plumb.toml",
-        "suggestion": "title",
         "related": []
       },
       {
@@ -349,6 +348,16 @@ expression: env.to_json()
         "message": "required field `title` of type `rule` is missing",
         "fix": "add `title: …` (a single value)",
         "related": []
+      },
+      {
+        "rule": "field.unknown",
+        "path": "rules/no-title.md",
+        "line": 4,
+        "value": "tittle",
+        "message": "field `tittle` is not declared for type `rule`",
+        "fix": "remove it, or declare it under [doc_types.rule.fields] in plumb.toml",
+        "suggestion": "title",
+        "related": []
       }
     ],
     "cycles": [
@@ -416,7 +425,7 @@ expression: env.to_json()
       "cycle": 1,
       "field.invalid": 2,
       "field.missing": 1,
-      "field.unknown": 1,
+      "field.unknown": 2,
       "frontmatter.duplicate-key": 1,
       "frontmatter.malformed": 1,
       "frontmatter.missing": 1,

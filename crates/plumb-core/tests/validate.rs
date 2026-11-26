@@ -317,51 +317,6 @@ fn file_reference_to_own_section_is_accepted() {
     );
 }
 
-/// One cyclic component: `n` rules in a ring, each `requires` the next five.
-fn ring_corpus(n: usize) -> Corpus {
-    let schema = std::fs::read_to_string(fixture_dir("cycles").join("plumb.toml")).unwrap();
-    let mut c = Corpus::new(parse_schema(&schema).unwrap());
-    for i in 0..n {
-        let mut s = format!("---\nid: rule-r{i:06}\ntype: rule\ntitle: R\nrefs:\n  requires:\n");
-        for k in 1..=5 {
-            s.push_str(&format!("    - rule-r{:06}\n", (i + k) % n));
-        }
-        s.push_str("---\n# R\n");
-        c.insert_file(RelPath::new(&format!("rules/r{i:06}.md")).unwrap(), &s);
-    }
-    c
-}
-
-fn best_of_3(n: usize) -> std::time::Duration {
-    let corpus = ring_corpus(n);
-    (0..3)
-        .map(|_| {
-            let t = std::time::Instant::now();
-            let v = validate(&corpus);
-            let d = t.elapsed();
-            assert_eq!(v.result.findings.len(), 1, "one cycle finding");
-            assert_eq!(v.result.findings[0].related.len(), 5 * n);
-            d
-        })
-        .min()
-        .unwrap()
-}
-
-/// FR-018b (review round 2, fix 1): the cycle path is near-linear. Four times the corpus may
-/// cost at most ~8× (linear is 4×, quadratic 16×); a ring of 5 `requires` per file puts every
-/// reference in one component, which made the old `related` dedup quadratic.
-#[test]
-fn cycle_reporting_scales_linearly() {
-    let small = best_of_3(1500);
-    let large = best_of_3(6000);
-    let ratio = large.as_secs_f64() / small.as_secs_f64();
-    eprintln!("1500: {small:?}, 6000: {large:?}, ratio {ratio:.1}");
-    assert!(
-        ratio < 8.0,
-        "1500: {small:?}, 6000: {large:?}, ratio {ratio:.1}"
-    );
-}
-
 fn example_corpus(files: &[(&str, &str)]) -> Corpus {
     let mut c = Corpus::new(parse_schema(plumb_fixtures::EXAMPLE_SCHEMA).unwrap());
     for (p, s) in files {
@@ -476,4 +431,243 @@ fn finding_texts_are_accurate() {
         "{}",
         cycle.message
     );
+}
+
+fn suggestion_of(c: &Corpus, rule: &str, value: &str) -> Option<String> {
+    let v = validate(c);
+    v.result
+        .findings
+        .iter()
+        .find(|f| f.rule.as_str() == rule && f.value == value)
+        .unwrap_or_else(|| panic!("{rule} {value}: {:#?}", v.result.findings))
+        .suggestion
+        .clone()
+}
+
+/// Review round 3, item A: the five repros of suggestions that were themselves errors.
+#[test]
+fn suggestion_repro_1_enclosing_section_is_self() {
+    let c = example_corpus(&[(
+        "rules/aaa.md",
+        &rule(
+            "rule-aaa",
+            "\n## Parent\n<!-- plumb:anchor parent -->\n\n### Child\n<!-- plumb:anchor child -->\n<!-- plumb:requires rule-aaa#parnet -->\n",
+        ),
+    )]);
+    // `rule-aaa#parent` encloses the source: ref.self.
+    assert_eq!(
+        suggestion_of(&c, "ref.unknown-anchor", "rule-aaa#parnet"),
+        None
+    );
+}
+
+#[test]
+fn suggestion_repro_2_unknown_target_keeps_no_ambiguous_anchor() {
+    let c = example_corpus(&[
+        (
+            "rules/bbb.md",
+            &rule(
+                "rule-bbb",
+                "\n## X\n<!-- plumb:anchor x -->\n\n## X again\n<!-- plumb:anchor x -->\n",
+            ),
+        ),
+        (
+            "rules/user.md",
+            &rule(
+                "rule-user",
+                "\n## U\n<!-- plumb:anchor u -->\n<!-- plumb:requires rule-bbx#x -->\n",
+            ),
+        ),
+    ]);
+    // `rule-bbb#x` is declared twice (ambiguous); the file itself is a valid target.
+    assert_eq!(
+        suggestion_of(&c, "ref.unknown-target", "rule-bbx#x").as_deref(),
+        Some("rule-bbb")
+    );
+}
+
+#[test]
+fn suggestion_repro_3_rename_to_ambiguous_anchor() {
+    let mut c = example_corpus(&[
+        (
+            "rules/new.md",
+            &rule(
+                "rule-new",
+                "\n## M\n<!-- plumb:anchor moved -->\n\n## M2\n<!-- plumb:anchor moved -->\n",
+            ),
+        ),
+        (
+            "rules/user.md",
+            &rule(
+                "rule-user",
+                "\n## U\n<!-- plumb:anchor u -->\n<!-- plumb:requires rule-old#moved -->\n",
+            ),
+        ),
+    ]);
+    let (lock, errors) = read_lock(
+        "{\"plumb_lock\":1}\n{\"node\":\"rule-old\",\"path\":\"rules/old.md\",\"fp\":\"00000000000000000000000000000000\",\"src\":\"00000000000000000000000000000000\"}\n{\"node\":\"rule-old#moved\",\"path\":\"rules/old.md\",\"fp\":\"00000000000000000000000000000000\"}\n",
+    );
+    assert!(errors.is_empty(), "{errors:?}");
+    c.lock = Some(lock);
+    // The only holder of `moved` declares it twice: renaming to it would be ambiguous.
+    assert_eq!(
+        suggestion_of(&c, "ref.deleted-target", "rule-old#moved"),
+        None
+    );
+}
+
+#[test]
+fn suggestion_repro_4_anchor_slug_collides() {
+    let c = example_corpus(&[(
+        "rules/ccc.md",
+        &rule(
+            "rule-ccc",
+            "\n## A\n<!-- plumb:anchor bad-anchor -->\n\n## B\n<!-- plumb:anchor Bad_Anchor -->\n",
+        ),
+    )]);
+    assert_eq!(suggestion_of(&c, "anchor.format", "Bad_Anchor"), None);
+}
+
+#[test]
+fn suggestion_repro_5_field_already_present() {
+    let c = example_corpus(&[(
+        "rules/ddd.md",
+        "---\nid: rule-ddd\ntype: rule\ntitle: T\ntittle: typo\n---\n# T\n",
+    )]);
+    assert_eq!(suggestion_of(&c, "field.unknown", "tittle"), None);
+    // Without `title`, the same typo gets the hint.
+    let c = example_corpus(&[(
+        "rules/ddd.md",
+        "---\nid: rule-ddd\ntype: rule\ntittle: typo\n---\n# T\n",
+    )]);
+    assert_eq!(
+        suggestion_of(&c, "field.unknown", "tittle").as_deref(),
+        Some("title")
+    );
+}
+
+/// Review round 3 nits: no `rule-rule` from `rule-é`; the type hint must fit the ID prefix;
+/// anchor.format says the markers' targets are still checked.
+#[test]
+fn suggestion_nits() {
+    let c = example_corpus(&[
+        (
+            "rules/e.md",
+            "---\nid: rule-é\ntype: rule\ntitle: T\n---\n# T\n",
+        ),
+        (
+            "procedures/p.md",
+            "---\nid: proc-x\ntype: rulle\ntitle: T\n---\n# T\n",
+        ),
+        (
+            "rules/r.md",
+            "---\nid: rule-x\ntype: rulle\ntitle: T\n---\n# T\n",
+        ),
+        (
+            "rules/f.md",
+            &rule(
+                "rule-f",
+                "\n## F\n<!-- plumb:anchor F_f -->\n<!-- plumb:requires rule-x -->\n",
+            ),
+        ),
+    ]);
+    assert_eq!(suggestion_of(&c, "id.format", "rule-é"), None);
+    let v = validate(&c);
+    let types: Vec<(&str, Option<&str>)> = v
+        .result
+        .findings
+        .iter()
+        .filter(|f| f.rule.as_str() == "type.unknown")
+        .map(|f| (f.path.as_str(), f.suggestion.as_deref()))
+        .collect();
+    assert_eq!(
+        types,
+        [("procedures/p.md", None), ("rules/r.md", Some("rule"))]
+    );
+    let af = v
+        .result
+        .findings
+        .iter()
+        .find(|f| f.rule.as_str() == "anchor.format")
+        .unwrap();
+    assert!(!af.message.contains("are ignored"), "{}", af.message);
+    assert!(af.message.contains("still checked"), "{}", af.message);
+}
+
+/// Write `f`'s suggestion in place of its value: on the finding's line, or the nearest line
+/// above that holds the value (a frontmatter reference type sits above its targets).
+fn apply(c: &Corpus, f: &plumb_core::validate::finding::Finding) -> Corpus {
+    let s = f.suggestion.as_deref().unwrap();
+    let new = s.strip_prefix("plumb rename-id ").map_or(s, |args| {
+        args.split(' ').nth(1).expect("rename-id <old> <new>")
+    });
+    let text = &c.files()[&f.path];
+    let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
+    let at = (0..f.line as usize)
+        .rev()
+        .find(|i| lines[*i].contains(f.value.as_str()))
+        .unwrap_or_else(|| panic!("value of {f:?} not found"));
+    lines[at] = lines[at].replacen(f.value.as_str(), new, 1);
+    let mut out = c.clone();
+    out.insert_file(f.path.clone(), &lines.join("\n"));
+    out
+}
+
+/// Property (review round 3, item A): applying any suggestion never yields a finding of the
+/// same rule at that spot, and never a finding that did not exist before. Exempt are findings
+/// that only appear because the document or reference now takes part in checks it was excluded
+/// from (constraint.* and cycle): those are consequences of the repair, not errors of the hint.
+fn assert_suggestions_are_not_errors(name: &str, c: &Corpus) -> usize {
+    let key = |f: &plumb_core::validate::finding::Finding| {
+        (f.rule.as_str().to_string(), f.path.to_string(), f.line)
+    };
+    let before = validate(c).result.findings;
+    let mut applied = 0;
+    for f in before.iter().filter(|f| f.suggestion.is_some()) {
+        let after = validate(&apply(c, f)).result.findings;
+        assert!(
+            !after.iter().any(|g| key(g) == key(f)),
+            "{name}: applying {:?} for {f:?} leaves the same finding: {:#?}",
+            f.suggestion,
+            after
+                .iter()
+                .filter(|g| key(g) == key(f))
+                .collect::<Vec<_>>()
+        );
+        let mut old: Vec<_> = before.iter().map(key).collect();
+        let mut new_findings = Vec::new();
+        for g in &after {
+            match old.iter().position(|k| *k == key(g)) {
+                Some(i) => {
+                    old.remove(i);
+                }
+                None if g.rule.as_str().starts_with("constraint.")
+                    || g.rule.as_str() == "cycle" => {}
+                None => new_findings.push(g.clone()),
+            }
+        }
+        assert!(
+            new_findings.is_empty(),
+            "{name}: applying {:?} for {f:?} causes {new_findings:#?}",
+            f.suggestion
+        );
+        applied += 1;
+    }
+    applied
+}
+
+#[test]
+fn applied_suggestions_are_not_errors() {
+    let mut applied = 0;
+    for name in us1_fixtures() {
+        applied += assert_suggestions_are_not_errors(&name, &load_fixture(&name));
+    }
+    for seed in 1..=3 {
+        let b = plumb_fixtures::broken(seed, 1000);
+        applied += assert_suggestions_are_not_errors(
+            &format!("broken seed {seed}"),
+            &corpus_from(&b.generated),
+        );
+    }
+    assert!(applied >= 20, "only {applied} suggestions applied");
 }

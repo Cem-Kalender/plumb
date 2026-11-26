@@ -5,14 +5,16 @@
 use std::collections::BTreeMap;
 
 use super::finding::{Issue, RuleCode};
+use super::suggest::Slot;
 use super::{Hint, Pending};
-use crate::model::{Location, is_slug};
+use crate::model::Location;
 use crate::parse::Document;
 use crate::schema::Schema;
 
 /// `addressable`: the anchor is a section (too long but a valid address), so `plumb rename-id`
 /// can rename it; a rejected anchor never became an address and must be edited by hand.
 fn format_finding(
+    doc: usize,
     d: &Document,
     anchor: &str,
     line: u32,
@@ -21,7 +23,9 @@ fn format_finding(
     addressable: bool,
 ) -> Pending {
     let fixed = crate::hints::slugify(anchor);
-    let hint = if is_slug(&fixed) && fixed.len() <= max && fixed != anchor {
+    // Format, length and collisions with the file's other anchors are checked with every
+    // other suggestion (Slot::Anchor).
+    let hint = if fixed != anchor {
         Hint::Exact(fixed)
     } else {
         Hint::None
@@ -31,7 +35,7 @@ fn format_finding(
     );
     if ignored > 0 {
         message.push_str(&format!(
-            ", and the {ignored} reference marker(s) under its heading are ignored"
+            "; the {ignored} reference marker(s) under its heading have no source address, so they are not dependencies until the anchor is fixed (their types and targets are still checked)"
         ));
     }
     Pending::new(
@@ -49,11 +53,12 @@ fn format_finding(
         .at(&d.path),
         hint,
     )
+    .in_slot(Slot::Anchor { doc })
 }
 
 pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
     let max = schema.anchor.max_len;
-    for d in docs {
+    for (i, d) in docs.iter().enumerate() {
         let mut by_anchor: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
         for s in &d.sections {
             by_anchor
@@ -62,6 +67,7 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
                 .push(s.anchor_line);
             if s.anchor.as_str().len() > max {
                 out.push(format_finding(
+                    i,
                     d,
                     s.anchor.as_str(),
                     s.anchor_line,
@@ -75,6 +81,7 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
         // markers are ignored, and only this finding reports it (no anchor.required cascade).
         for r in &d.rejected_anchors {
             out.push(format_finding(
+                i,
                 d,
                 &r.value,
                 r.line,

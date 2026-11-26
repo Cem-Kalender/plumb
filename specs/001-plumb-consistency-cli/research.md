@@ -218,6 +218,12 @@ Each entry: Decision, Rationale, Alternatives considered. Crate versions checked
   its distance is ≤ 2 and ≤ a third of the value's length. The best is the smallest distance, then
   byte order; one suggestion per finding. Hints are computed after the finding list is final and
   never change it.
+  A suggestion is never itself an error: every candidate (closest match or exact fix such as a
+  slug form or a `plumb rename-id` command) is first checked against the rules it would face where
+  it is written (`validate/suggest.rs`, one `Slot` per kind: a target must resolve, be unambiguous
+  and not be the source or a container of it; a new anchor or ID must be valid and not yet
+  declared; a frontmatter key must not be present yet; a document type must match the ID prefix),
+  and dropped if it fails.
 - **Alternatives**: hand-written Levenshtein (about 30 lines, saves one tiny dependency; acceptable
   either way); Jaro-Winkler (worse on hyphenated IDs).
 

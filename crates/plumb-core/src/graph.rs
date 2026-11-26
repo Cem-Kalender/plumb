@@ -73,10 +73,11 @@ pub fn is_self_reference(doc: &Document, source: &Address, target: &Address) -> 
     let Some(target_anchor) = target.anchor() else {
         return true; // a section referencing its own file
     };
-    doc.sections
-        .iter()
-        .filter(|s| s.anchor.as_str() == anchor)
-        .any(|s| s.ancestors.iter().any(|a| a.as_str() == target_anchor))
+    // A lookup in the per-file ancestor index (O(log n)), not a scan of the sections.
+    crate::work::step(1);
+    doc.ancestors
+        .get(anchor)
+        .is_some_and(|set| set.contains(target_anchor))
 }
 
 impl Graph {
@@ -356,6 +357,7 @@ impl Graph {
             let mut disallowed: Vec<CycleStep> = Vec::new();
             for n in &within {
                 for (t, k) in self.outgoing(*n) {
+                    crate::work::step(1);
                     if !within.contains(&t) {
                         continue;
                     }
@@ -405,6 +407,7 @@ impl Graph {
         let mut queue = VecDeque::from([start]);
         while let Some(u) = queue.pop_front() {
             for (v, kind) in self.outgoing(u) {
+                crate::work::step(1);
                 if !kind.propagates() || !within.contains(&v) {
                     continue;
                 }

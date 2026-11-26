@@ -364,7 +364,8 @@ pub fn mutate(generated: Generated, seed: u64) -> Broken {
     {
         let d = ctx.take(&procs);
         ctx.insert(&d.path, 5, "tittle: typo");
-        ctx.expect("field.unknown", &d.path, 5, "tittle", Some("title"));
+        // The document already has `title`, so suggesting it would be a duplicate key: no hint.
+        ctx.expect("field.unknown", &d.path, 5, "tittle", None);
     }
     {
         let d = ctx.take(&procs);

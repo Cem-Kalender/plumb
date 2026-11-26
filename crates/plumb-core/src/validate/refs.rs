@@ -9,6 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::finding::{Issue, RuleCode};
+use super::suggest::Slot;
 use super::{Hint, Pending};
 use crate::graph::{Graph, is_self_reference};
 use crate::lockfile::Lock;
@@ -49,14 +50,14 @@ pub fn check(
         schema,
         graph,
     };
-    for d in docs {
+    for (i, d) in docs.iter().enumerate() {
         for r in d.references() {
             check_one(
                 &ix,
                 &r.ref_type,
                 &r.target,
                 &r.loc,
-                Some((d, &r.source)),
+                Some((i, d, &r.source)),
                 out,
             );
         }
@@ -71,9 +72,14 @@ fn check_one(
     ref_type: &str,
     raw_target: &str,
     loc: &Location,
-    source: Option<(&Document, &Address)>,
+    source: Option<(usize, &Document, &Address)>,
     out: &mut Vec<Pending>,
 ) {
+    // Where a suggested target would be written: checked like any target of this reference.
+    let target_slot = || Slot::Target {
+        doc: source.map(|(i, _, _)| i),
+        source: source.map(|(_, _, a)| a.clone()),
+    };
     let at = |rule, value: &str, message: String, fix: &str| {
         Issue::new(rule, loc.line, value, message, fix).at(&loc.path)
     };
@@ -98,7 +104,7 @@ fn check_one(
         )));
         return;
     };
-    if let Some((doc, src)) = source
+    if let Some((_, doc, src)) = source
         && is_self_reference(doc, src, &target)
     {
         out.push(Pending::plain(at(
@@ -163,53 +169,31 @@ fn check_one(
                 "point the reference at the target's new ID or anchor, or remove it; for a moved section use plumb rename-id",
             ),
             hint,
-        ));
+        )
+        .in_slot(Slot::Rename {
+            doc: source.map(|(i, _, _)| i),
+            source: source.map(|(_, _, a)| a.clone()),
+        }));
     } else if !doc_known {
-        let anchor = target.anchor().map(str::to_string);
-        let with_anchor = match &anchor {
-            Some(a) => ix
-                .anchors
-                .iter()
-                .filter(|(_, set)| set.contains(a.as_str()))
-                .map(|(id, _)| id.to_string())
-                .collect(),
-            None => BTreeSet::new(),
-        };
-        out.push(Pending::new(
-            at(
-                RuleCode::RefUnknownTarget,
-                raw_target,
-                format!("no document has the ID `{doc_id}`"),
-                "fix the ID, or create the target document (plumb new)",
-            ),
-            Hint::ClosestTarget {
-                doc_id: doc_id.to_string(),
-                // Never suggest a target that is itself an error: the source's own document
-                // (a self reference) or an ID declared by several files (ambiguous).
-                candidates: ix
-                    .ids
-                    .iter()
-                    .filter(|c| Some(c.as_str()) != source.map(|(_, a)| a.doc_id()))
-                    .filter(|c| {
-                        DocId::new(c).is_none_or(|id| !ix.graph.ambiguous_ids().contains(&id))
-                    })
-                    .cloned()
-                    .collect(),
-                anchor,
-                with_anchor,
-            },
-        ));
+        out.push(
+            Pending::new(
+                at(
+                    RuleCode::RefUnknownTarget,
+                    raw_target,
+                    format!("no document has the ID `{doc_id}`"),
+                    "fix the ID, or create the target document (plumb new)",
+                ),
+                Hint::ClosestTarget {
+                    doc_id: doc_id.to_string(),
+                    candidates: ix.ids.clone(),
+                    anchor: target.anchor().map(str::to_string),
+                },
+            )
+            .in_slot(target_slot()),
+        );
     } else {
         let anchor = target.anchor().unwrap_or_default();
-        // Not the source's own section (self reference) nor an anchor declared twice (ambiguous).
-        let candidates = ix.anchors[doc_id]
-            .iter()
-            .filter_map(|a| Address::parse(&format!("{doc_id}#{a}")))
-            .filter(|addr| {
-                source.is_none_or(|(_, src)| src != addr) && !ix.graph.is_ambiguous(addr)
-            })
-            .filter_map(|addr| addr.anchor().map(str::to_string))
-            .collect::<Vec<_>>();
+        let candidates = ix.anchors[doc_id].iter().map(|a| a.to_string());
         let mut hint = Pending::closest(anchor, candidates);
         if let Hint::Closest { prefix, .. } = &mut hint {
             *prefix = format!("{doc_id}#");
@@ -222,6 +206,7 @@ fn check_one(
                 "fix the anchor, or add `<!-- plumb:anchor <anchor> -->` under the target heading",
             ),
             hint,
-        ));
+        )
+        .in_slot(target_slot()));
     }
 }

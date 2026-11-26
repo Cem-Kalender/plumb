@@ -9,6 +9,7 @@ pub mod output;
 pub mod parse;
 pub mod schema;
 pub mod validate;
+mod work;
 
 use std::collections::BTreeMap;
 

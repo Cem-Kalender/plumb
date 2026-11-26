@@ -1,6 +1,7 @@
 ---
 id: rule-no-title
 type: rule
+tittle: No title
 ---
 # No title
 

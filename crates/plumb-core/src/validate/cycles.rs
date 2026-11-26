@@ -89,6 +89,7 @@ pub fn check(docs: &[Document], cycles: &[CycleComponent], out: &mut Vec<Pending
         let mut seen: BTreeSet<Location> = BTreeSet::new();
         let mut related: Vec<Location> = Vec::new();
         for l in c.example.iter().chain(&c.disallowed).filter_map(loc) {
+            crate::work::step(1);
             if seen.insert(l.clone()) {
                 related.push(l);
             }
