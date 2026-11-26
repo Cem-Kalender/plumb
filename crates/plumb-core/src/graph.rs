@@ -16,7 +16,9 @@ use petgraph::Direction;
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::visit::EdgeRef;
 
-use crate::model::{Address, Location};
+use serde::Serialize;
+
+use crate::model::{Address, Location, RelPath};
 use crate::parse::{Document, Reference};
 use crate::schema::{RefClass, Schema};
 
@@ -158,6 +160,162 @@ impl Graph {
             .collect();
         out.sort();
         out
+    }
+}
+
+/// One step of an example cycle (data-model.md `CycleComponent`): a reference with its source
+/// location, or a containment step (a file or section containing a section).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct CycleStep {
+    pub from: Address,
+    pub to: Address,
+    /// `ref` or `contains`.
+    pub kind: &'static str,
+    #[serde(rename = "type")]
+    pub ref_type: Option<String>,
+    pub path: Option<RelPath>,
+    pub line: Option<u32>,
+}
+
+/// A strongly connected component of the propagation graph with more than one member
+/// (FR-018a/b). `allowed` is true when every hard reference inside it has a reference type with
+/// `allow_cycles = true`; such components are reported in results but are not findings.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct CycleComponent {
+    /// Member addresses in byte order.
+    pub members: Vec<Address>,
+    /// The shortest cycle through `members[0]`, starting there; ties broken by the byte order
+    /// of the address sequence.
+    pub example: Vec<CycleStep>,
+    pub allowed: bool,
+}
+
+impl Graph {
+    /// Outgoing propagation edges of `n` restricted to `within`, sorted explicitly by (target
+    /// address, kind, type, location) — never in petgraph's storage order.
+    fn sorted_out(
+        &self,
+        n: NodeIndex,
+        within: &BTreeSet<NodeIndex>,
+    ) -> Vec<(NodeIndex, petgraph::graph::EdgeIndex)> {
+        let mut out: Vec<(NodeIndex, petgraph::graph::EdgeIndex)> = self
+            .graph
+            .edges_directed(n, Direction::Outgoing)
+            .filter(|e| e.weight().propagates() && within.contains(&e.target()))
+            .map(|e| (e.target(), e.id()))
+            .collect();
+        out.sort_by(|a, b| {
+            let key = |(t, e): &(NodeIndex, petgraph::graph::EdgeIndex)| {
+                let (kind, ty, loc) = match &self.graph[*e] {
+                    EdgeKind::Ref { ref_type, loc, .. } => {
+                        ("ref", ref_type.clone(), Some(loc.clone()))
+                    }
+                    EdgeKind::Contains => ("contains", String::new(), None),
+                };
+                (self.graph[*t].clone(), kind, ty, loc)
+            };
+            key(a).cmp(&key(b))
+        });
+        out
+    }
+
+    fn step(&self, from: NodeIndex, to: NodeIndex, e: petgraph::graph::EdgeIndex) -> CycleStep {
+        let (kind, ref_type, path, line) = match &self.graph[e] {
+            EdgeKind::Ref { ref_type, loc, .. } => (
+                "ref",
+                Some(ref_type.clone()),
+                Some(loc.path.clone()),
+                Some(loc.line),
+            ),
+            EdgeKind::Contains => ("contains", None, None, None),
+        };
+        CycleStep {
+            from: self.graph[from].clone(),
+            to: self.graph[to].clone(),
+            kind,
+            ref_type,
+            path,
+            line,
+        }
+    }
+
+    /// Every cyclic component of the propagation graph (hard references + containment), sorted
+    /// by smallest member. Linear in the size of the graph: one Tarjan pass plus one BFS per
+    /// component; individual cycles are never enumerated (FR-018b).
+    pub fn cycle_components(&self, schema: &Schema) -> Vec<CycleComponent> {
+        // The propagation subgraph with identical node indices.
+        let mut prop: DiGraph<(), ()> = DiGraph::with_capacity(self.graph.node_count(), 0);
+        for _ in self.graph.node_indices() {
+            prop.add_node(());
+        }
+        for e in self.graph.edge_references() {
+            if e.weight().propagates() {
+                prop.add_edge(e.source(), e.target(), ());
+            }
+        }
+        let mut out = Vec::new();
+        for scc in petgraph::algo::tarjan_scc(&prop) {
+            if scc.len() < 2 {
+                continue;
+            }
+            let within: BTreeSet<NodeIndex> = scc.iter().copied().collect();
+            let mut members: Vec<Address> = scc.iter().map(|n| self.graph[*n].clone()).collect();
+            members.sort();
+            let allowed = within.iter().all(|n| {
+                self.graph
+                    .edges_directed(*n, Direction::Outgoing)
+                    .filter(|e| within.contains(&e.target()))
+                    .all(|e| match e.weight() {
+                        EdgeKind::Ref {
+                            class: RefClass::Hard,
+                            ref_type,
+                            ..
+                        } => schema
+                            .ref_types
+                            .get(ref_type)
+                            .is_some_and(|t| t.allow_cycles),
+                        _ => true,
+                    })
+            });
+            let start = self.index[&members[0]];
+            let example = self.shortest_cycle(start, &within);
+            out.push(CycleComponent {
+                members,
+                example,
+                allowed,
+            });
+        }
+        out.sort_by(|a, b| a.members[0].cmp(&b.members[0]));
+        out
+    }
+
+    /// BFS from `start` inside `within`, neighbors in sorted order; the first node found with an
+    /// edge back to `start` closes the shortest, lexicographically smallest cycle.
+    fn shortest_cycle(&self, start: NodeIndex, within: &BTreeSet<NodeIndex>) -> Vec<CycleStep> {
+        let mut parent: BTreeMap<NodeIndex, (NodeIndex, petgraph::graph::EdgeIndex)> =
+            BTreeMap::new();
+        let mut seen = BTreeSet::from([start]);
+        let mut queue = VecDeque::from([start]);
+        while let Some(u) = queue.pop_front() {
+            for (v, e) in self.sorted_out(u, within) {
+                if v == start {
+                    let mut steps = vec![self.step(u, v, e)];
+                    let mut cur = u;
+                    while cur != start {
+                        let (p, pe) = parent[&cur];
+                        steps.push(self.step(p, cur, pe));
+                        cur = p;
+                    }
+                    steps.reverse();
+                    return steps;
+                }
+                if seen.insert(v) {
+                    parent.insert(v, (u, e));
+                    queue.push_back(v);
+                }
+            }
+        }
+        Vec::new()
     }
 }
 

@@ -1,37 +1,50 @@
-//! `plumb-fixtures generate --seed <n> --files <n> --out <dir>`: write a generated corpus
-//! (markdown files, plumb.toml, plumb.lock) to a directory.
+//! `plumb-fixtures generate --seed <n> --files <n> [--broken] --out <dir>`: write a generated
+//! corpus (markdown files, plumb.toml, plumb.lock; with `--broken` also `manifest.json`).
+//! `plumb-fixtures compare <manifest.json> <validate.json>`: check that `plumb validate
+//! --format json` reported exactly the manifest's findings (SC-001).
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+const USAGE: &str = "usage: plumb-fixtures generate --seed <u64> --files <n> [--broken] --out <dir>\n       plumb-fixtures compare <manifest.json> <validate.json>";
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let usage = "usage: plumb-fixtures generate --seed <u64> --files <n> --out <dir>";
-    if args.first().map(String::as_str) != Some("generate") {
-        eprintln!("{usage}");
-        return ExitCode::from(2);
+    match args.first().map(String::as_str) {
+        Some("generate") => generate(&args[1..]),
+        Some("compare") => compare(&args[1..]),
+        _ => {
+            eprintln!("{USAGE}");
+            ExitCode::from(2)
+        }
     }
-    let mut seed = None;
-    let mut files = None;
-    let mut out = None;
-    let mut it = args[1..].iter();
+}
+
+fn generate(args: &[String]) -> ExitCode {
+    let (mut seed, mut files, mut out, mut broken) = (None, None, None, false);
+    let mut it = args.iter();
     while let Some(flag) = it.next() {
-        let value = it.next();
-        match (flag.as_str(), value) {
-            ("--seed", Some(v)) => seed = v.parse::<u64>().ok(),
-            ("--files", Some(v)) => files = v.parse::<usize>().ok(),
-            ("--out", Some(v)) => out = Some(PathBuf::from(v)),
+        match flag.as_str() {
+            "--broken" => broken = true,
+            "--seed" => seed = it.next().and_then(|v| v.parse::<u64>().ok()),
+            "--files" => files = it.next().and_then(|v| v.parse::<usize>().ok()),
+            "--out" => out = it.next().map(PathBuf::from),
             _ => {
-                eprintln!("{usage}");
+                eprintln!("{USAGE}");
                 return ExitCode::from(2);
             }
         }
     }
     let (Some(seed), Some(files), Some(out)) = (seed, files, out) else {
-        eprintln!("{usage}");
+        eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
-    let g = plumb_fixtures::generate(seed, files);
+    let (g, manifest) = if broken {
+        let b = plumb_fixtures::broken(seed, files);
+        (b.generated, Some(b.manifest))
+    } else {
+        (plumb_fixtures::generate(seed, files), None)
+    };
     let write = |rel: &str, content: &str| -> std::io::Result<()> {
         let p = out.join(rel);
         if let Some(parent) = p.parent() {
@@ -44,7 +57,13 @@ fn main() -> ExitCode {
             write(path, content)?;
         }
         write("plumb.toml", &g.schema)?;
-        write("plumb.lock", &g.lock)
+        write("plumb.lock", &g.lock)?;
+        if let Some(m) = &manifest {
+            let mut json = serde_json::to_string_pretty(m).expect("manifest serializes");
+            json.push('\n');
+            write("manifest.json", &json)?;
+        }
+        Ok::<(), std::io::Error>(())
     })();
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -52,5 +71,45 @@ fn main() -> ExitCode {
             eprintln!("plumb-fixtures: {e}");
             ExitCode::from(5)
         }
+    }
+}
+
+fn compare(args: &[String]) -> ExitCode {
+    let [manifest, validate] = args else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    };
+    let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
+    let (m, v) = match (read(manifest), read(validate)) {
+        (Ok(m), Ok(v)) => (m, v),
+        (Err(e), _) | (_, Err(e)) => {
+            eprintln!("plumb-fixtures: {e}");
+            return ExitCode::from(5);
+        }
+    };
+    let manifest: Vec<plumb_fixtures::Expected> = match serde_json::from_str(&m) {
+        Ok(x) => x,
+        Err(e) => {
+            eprintln!("plumb-fixtures: {manifest}: {e}");
+            return ExitCode::from(5);
+        }
+    };
+    let (missing, unexpected) = plumb_fixtures::compare(&manifest, &v);
+    for e in &missing {
+        println!("missing:    {} {}:{} [{}]", e.rule, e.path, e.line, e.value);
+    }
+    for e in &unexpected {
+        println!("unexpected: {} {}:{} [{}]", e.rule, e.path, e.line, e.value);
+    }
+    println!(
+        "{} expected, {} missing, {} unexpected",
+        manifest.len(),
+        missing.len(),
+        unexpected.len()
+    );
+    if missing.is_empty() && unexpected.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
     }
 }

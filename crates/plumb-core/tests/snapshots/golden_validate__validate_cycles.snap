@@ -1,0 +1,187 @@
+---
+source: crates/plumb-core/tests/golden_validate.rs
+expression: env.to_json()
+---
+{
+  "plumb_format": 1,
+  "command": "validate",
+  "complete": true,
+  "result": {
+    "findings": [
+      {
+        "rule": "cycle",
+        "path": "rules/a.md",
+        "line": 1,
+        "value": "rule-a -> rule-a#x -> rule-b -> rule-a",
+        "message": "cycle of hard dependencies through 3 addresses: rule-a, rule-a#x, rule-b",
+        "fix": "remove one of the references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
+        "suggestion": null,
+        "related": [
+          {
+            "path": "rules/a.md",
+            "line": 10
+          },
+          {
+            "path": "rules/b.md",
+            "line": 7
+          }
+        ]
+      },
+      {
+        "rule": "cycle",
+        "path": "rules/p.md",
+        "line": 1,
+        "value": "rule-p -> rule-q -> rule-p",
+        "message": "cycle of hard dependencies through 3 addresses: rule-p, rule-q, rule-r",
+        "fix": "remove one of the references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
+        "suggestion": null,
+        "related": [
+          {
+            "path": "rules/p.md",
+            "line": 7
+          },
+          {
+            "path": "rules/q.md",
+            "line": 8
+          }
+        ]
+      },
+      {
+        "rule": "cycle",
+        "path": "rules/u.md",
+        "line": 1,
+        "value": "rule-u -> rule-v -> rule-u",
+        "message": "cycle of hard dependencies through 2 addresses: rule-u, rule-v",
+        "fix": "remove one of the references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
+        "suggestion": null,
+        "related": [
+          {
+            "path": "rules/u.md",
+            "line": 7
+          },
+          {
+            "path": "rules/v.md",
+            "line": 7
+          }
+        ]
+      }
+    ],
+    "cycles": [
+      {
+        "members": [
+          "rule-a",
+          "rule-a#x",
+          "rule-b"
+        ],
+        "example": [
+          {
+            "from": "rule-a",
+            "to": "rule-a#x",
+            "kind": "contains",
+            "type": null,
+            "path": null,
+            "line": null
+          },
+          {
+            "from": "rule-a#x",
+            "to": "rule-b",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/a.md",
+            "line": 10
+          },
+          {
+            "from": "rule-b",
+            "to": "rule-a",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/b.md",
+            "line": 7
+          }
+        ],
+        "allowed": false
+      },
+      {
+        "members": [
+          "rule-p",
+          "rule-q",
+          "rule-r"
+        ],
+        "example": [
+          {
+            "from": "rule-p",
+            "to": "rule-q",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/p.md",
+            "line": 7
+          },
+          {
+            "from": "rule-q",
+            "to": "rule-p",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/q.md",
+            "line": 8
+          }
+        ],
+        "allowed": false
+      },
+      {
+        "members": [
+          "rule-s",
+          "rule-t"
+        ],
+        "example": [
+          {
+            "from": "rule-s",
+            "to": "rule-t",
+            "kind": "ref",
+            "type": "relates",
+            "path": "rules/s.md",
+            "line": 7
+          },
+          {
+            "from": "rule-t",
+            "to": "rule-s",
+            "kind": "ref",
+            "type": "relates",
+            "path": "rules/t.md",
+            "line": 7
+          }
+        ],
+        "allowed": true
+      },
+      {
+        "members": [
+          "rule-u",
+          "rule-v"
+        ],
+        "example": [
+          {
+            "from": "rule-u",
+            "to": "rule-v",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/u.md",
+            "line": 7
+          },
+          {
+            "from": "rule-v",
+            "to": "rule-u",
+            "kind": "ref",
+            "type": "relates",
+            "path": "rules/v.md",
+            "line": 7
+          }
+        ],
+        "allowed": false
+      }
+    ],
+    "counts": {
+      "cycle": 3
+    },
+    "files": 11
+  },
+  "errors": []
+}

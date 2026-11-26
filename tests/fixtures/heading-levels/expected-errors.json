@@ -1,0 +1,5 @@
+[
+  {"rule": "marker.level1", "path": "rules/levels.md", "line": 7, "value": "<!-- plumb:anchor one -->", "suggestion": null},
+  {"rule": "anchor.multiple", "path": "rules/levels.md", "line": 23, "value": "six-again", "suggestion": null},
+  {"rule": "anchor.required", "path": "rules/levels.md", "line": 25, "value": "Without anchor", "suggestion": null}
+]

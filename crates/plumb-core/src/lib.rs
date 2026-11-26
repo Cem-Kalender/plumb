@@ -2,6 +2,7 @@
 //! returns results; it never touches the filesystem, git or a terminal.
 
 pub mod graph;
+pub mod hints;
 pub mod lockfile;
 pub mod model;
 pub mod output;
