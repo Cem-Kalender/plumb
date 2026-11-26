@@ -25,6 +25,22 @@ expression: env.to_json()
         "parent": null
       },
       {
+        "address": "def-grace-a",
+        "kind": "file",
+        "doc_type": "definition",
+        "path": "definitions/grace-a.md",
+        "line": 1,
+        "parent": null
+      },
+      {
+        "address": "def-grace-b",
+        "kind": "file",
+        "doc_type": "definition",
+        "path": "definitions/grace-b.md",
+        "line": 1,
+        "parent": null
+      },
+      {
         "address": "def-invoice",
         "kind": "file",
         "doc_type": "definition",
@@ -450,6 +466,20 @@ expression: env.to_json()
       }
     ],
     "findings": [
+      {
+        "rule": "term.duplicate",
+        "path": "definitions/grace-a.md",
+        "line": 6,
+        "value": "Grace Period",
+        "message": "term `grace period` is declared 2 times in 2 files; each term must be defined in one file",
+        "fix": "keep the declaration in the one file that defines the term, remove it from the others, and reference that definition (for example with `uses-term`) where the term is used",
+        "related": [
+          {
+            "path": "definitions/grace-b.md",
+            "line": 6
+          }
+        ]
+      },
       {
         "rule": "type.unknown",
         "path": "misc/bad-type.md",

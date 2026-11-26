@@ -8,6 +8,7 @@ pub mod finding;
 pub mod markers;
 pub mod refs;
 pub mod suggest;
+pub mod terms;
 
 use std::collections::BTreeMap;
 
@@ -144,6 +145,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     constraints::check(docs, schema, &parsed.graph, &mut pending);
     let cycles = parsed.graph.cycle_components(schema);
     cycles::check(docs, &cycles, &mut pending);
+    terms::check(docs, &mut pending);
 
     // Findings are final here; only now are hints computed and attached. Candidates come from
     // an index that yields only those within the hint distance, best first; each is checked

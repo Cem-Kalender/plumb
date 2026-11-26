@@ -35,9 +35,9 @@ fn findings_make_the_export_incomplete_and_exit_1() {
     assert_eq!(out.code, 1, "{}", out.stderr);
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     assert_eq!(v["complete"], false);
-    assert_eq!(v["result"]["nodes"].as_array().unwrap().len(), 36);
+    assert_eq!(v["result"]["nodes"].as_array().unwrap().len(), 38);
     assert_eq!(v["result"]["edges"].as_array().unwrap().len(), 12);
-    assert_eq!(v["result"]["findings"].as_array().unwrap().len(), 35);
+    assert_eq!(v["result"]["findings"].as_array().unwrap().len(), 36);
 }
 
 #[test]
@@ -63,14 +63,14 @@ fn text_prints_a_summary() {
     let lines: Vec<&str> = out.stdout.lines().collect();
     assert_eq!(
         lines[0],
-        "plumb graph: 36 nodes (16 files, 20 sections), 12 edges (11 hard, 1 soft), 1 cycle component"
+        "plumb graph: 38 nodes (18 files, 20 sections), 12 edges (11 hard, 1 soft), 1 cycle component"
     );
     assert_eq!(
         *lines.last().unwrap(),
-        "plumb graph: incomplete: 35 findings; references and documents with findings are missing from the graph"
+        "plumb graph: incomplete: 36 findings; references and documents with findings are missing from the graph"
     );
     // Every finding is reported, one line each, between the two summary lines.
-    assert_eq!(lines.len(), 37);
+    assert_eq!(lines.len(), 38);
     assert!(
         lines.iter().any(
             |l| l.starts_with("procedures/refs.md:14: ref.unknown-target: ")

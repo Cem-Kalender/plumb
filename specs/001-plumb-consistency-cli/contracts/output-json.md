@@ -51,7 +51,7 @@ environment data.
 | `ack` | `{ "added": [Ack], "pruned": [Ack], "normalized": bool }` |
 | `hook claude post-edit` / `hook claude stop` (`--format json`) | `{ "claude": object, "truncated": bool, "omitted": n }` |
 | `new` / `link` / `rename-id` | `{ "edits": [{ "path": RelPath, "kind": "create" \| "modify" }], "refused": Finding \| null }` |
-| `guide` | `{ "path": RelPath, "check": "match" \| "mismatch" \| null }` |
+| `guide` | `{ "path": RelPath, "check": "match" \| "mismatch" \| null }`; `check` is `null` when the guide was written. `path` is relative to the corpus root, with leading `..` segments when an explicit `--out` lies outside it. |
 | `graph` | `{ "nodes": [{ "address", "kind": "file" \| "section", "doc_type", "path", "line", "parent" }], "edges": [{ "from", "to", "type", "class", "path", "line" }], "cycles": [CycleComponent], "findings": [Finding] }` — exactly the graph's nodes and edges (GraphExport in data-model.md): files with a usable, unambiguous ID and sections with an unambiguous anchor; declared references with a known type and a resolvable, unambiguous, non-self target. References and documents with findings are not included, so whenever validation reports findings `complete` is `false` (FR-039) and they are listed in `findings`. `doc_type` is `null` when the type is missing or not declared; `line` is 1 for a file and the heading line for a section. Containment is not a declared reference and not an edge: `parent` names the containing node (enclosing section or file; `null` for a file). Additive (format 1): `parent`, `findings`. |
 
 `CycleComponent` is `{ "members": [Address], "example": [CycleStep], "allowed": bool,

@@ -84,21 +84,33 @@ fn debug_parse_with_input_errors() {
 /// US1 (T036): `validate` on every US1 fixture, in both formats.
 #[test]
 fn validate_us1_fixtures() {
-    // Every directory with an `expected-errors.json`, derived from disk so none is forgotten;
+    // Every directory (at any depth) with an `expected-errors.json`, derived from disk so none
+    // is forgotten;
     // the exit code follows from whether findings are expected.
-    let mut fixtures: Vec<(String, i32)> = std::fs::read_dir(fixture_dir(""))
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .filter_map(|p| {
-            let text = std::fs::read_to_string(p.join("expected-errors.json")).ok()?;
+    fn walk(dir: &std::path::Path, rel: &str, out: &mut Vec<(String, i32)>) {
+        if let Ok(text) = std::fs::read_to_string(dir.join("expected-errors.json")) {
             let expected: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
-            let name = p.file_name()?.to_str()?.to_string();
-            Some((name, if expected.is_empty() { 0 } else { 1 }))
-        })
-        .collect();
+            out.push((rel.to_string(), if expected.is_empty() { 0 } else { 1 }));
+        }
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                let name = p.file_name().unwrap().to_str().unwrap();
+                let rel = if rel.is_empty() {
+                    name.to_string()
+                } else {
+                    format!("{rel}/{name}")
+                };
+                walk(&p, &rel, out);
+            }
+        }
+    }
+    let mut fixtures = Vec::new();
+    walk(&fixture_dir(""), "", &mut fixtures);
     fixtures.sort();
     assert!(
-        fixtures.iter().any(|(n, _)| n == "orphan-refs"),
+        fixtures.iter().any(|(n, _)| n == "orphan-refs")
+            && fixtures.iter().any(|(n, _)| n == "terms/broken"),
         "{fixtures:?}"
     );
     for (name, code) in fixtures {

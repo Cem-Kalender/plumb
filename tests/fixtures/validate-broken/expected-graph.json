@@ -18,6 +18,22 @@
       "parent": null
     },
     {
+      "address": "def-grace-a",
+      "kind": "file",
+      "doc_type": "definition",
+      "path": "definitions/grace-a.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "def-grace-b",
+      "kind": "file",
+      "doc_type": "definition",
+      "path": "definitions/grace-b.md",
+      "line": 1,
+      "parent": null
+    },
+    {
       "address": "def-invoice",
       "kind": "file",
       "doc_type": "definition",

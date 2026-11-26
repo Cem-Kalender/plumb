@@ -34,7 +34,7 @@ See [contracts/schema-toml.md](contracts/schema-toml.md) for the file format.
 | `Constraint` | `description`, `from` (doc type), `to` (doc type), `selector` (ref type name or class), `kind`: `min(n)` / `max(n)` / `forbid` | Evaluated on the finished graph (FR-013a). |
 | `IdFormat` | `slug_max_len` | ID = `<id_prefix>-<slug>`, slug `[a-z0-9]+(-[a-z0-9]+)*`. |
 | `AnchorFormat` | `max_len` | Anchor = `[a-z0-9]+(-[a-z0-9]+)*`. |
-| `TermsDef` | `field` (frontmatter field that declares terms), `description` | Normalization: case-fold + whitespace collapse (FR-036). |
+| `TermsDef` | `field` (frontmatter field that declares terms), `description` | Normalization: case-fold + whitespace collapse (FR-036), nothing else. Case: Rust `str::to_lowercase`, the Unicode default lowercase mapping (deterministic, locale-independent; not full case folding, so `ß` ≠ `ss`). Whitespace: trimmed, every inner run of Unicode whitespace replaced by one space. |
 
 ## Parsed model
 

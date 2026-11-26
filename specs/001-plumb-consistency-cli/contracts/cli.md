@@ -24,7 +24,7 @@ Binary: `plumb`. Every command accepts the global options below. Requirement IDs
 | `new <type> --title <text> [--id <id>]` | Create a file in the type's `dir` with an ID generated from the title. If that ID already exists, refuse and require `--id`; no automatic suffixes. | new `.md` | FR-034 |
 | `link <source> <ref-type> <target>` | Insert a reference (frontmatter if source is a file, marker if a section). Idempotent. | one `.md` | FR-035 |
 | `rename-id <old> <new>` | Rename an ID or section address everywhere, in one step. | `.md` files, lock, acks | FR-005a, FR-005b |
-| `guide [--out <path>] [--check]` | Generate agent guidance (a Claude Code skill) from the schema. | guide file | FR-037, FR-038 |
+| `guide [--out <path>] [--check]` | Generate agent guidance (a Claude Code skill) from the schema only; the corpus is not read. Default file: `.claude/skills/plumb/SKILL.md` below the corpus root, refused (exit 5) if a symbolic link leads it outside the root. `--out` is relative to the working directory and may lie outside the root. `--check` writes nothing and exits 1 when the file is missing or differs (ignoring line endings and a byte-order mark). | guide file and its missing parent directories | FR-037, FR-038 |
 | `graph` | Export the full graph. JSON only (text prints a summary: node, edge and cycle counts, then every finding that makes the export incomplete). | — | FR-039 |
 | `hook claude post-edit` | Claude Code PostToolUse adapter (below). | — | FR-031 |
 | `hook claude stop` | Claude Code Stop adapter (below). | `plumb.lock` when passing | FR-032 |
