@@ -83,3 +83,95 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
     }
     code.code()
 }
+
+/// `plumb impact --changed <file> [--baseline <lock>]` (T088): exit 4 without a baseline (no
+/// lock and no `--baseline`), 5 on any input error (including an unreadable baseline), 1 when the
+/// target is refused, otherwise 0.
+pub fn run_changed(
+    cli: &Cli,
+    env: &Env<'_>,
+    target: &str,
+    soft: bool,
+    baseline: Option<&Path>,
+    out: &mut dyn Write,
+) -> i32 {
+    let mut corpus = match load(cli, env, out) {
+        Ok(c) => c,
+        Err(code) => return code,
+    };
+    if let Some(given) = baseline {
+        match crate::fs::read_baseline(&env.cwd, given) {
+            Ok(lock) => corpus.baseline = Some(lock),
+            Err(errors) => corpus.input_errors.extend(errors),
+        }
+    }
+    let target = match resolve_root(cli, &env.cwd) {
+        Ok(root) => corpus_relative(target, &env.cwd, &root),
+        Err(_) => target.to_string(),
+    };
+    let explicit_failed = baseline.is_some() && corpus.baseline.is_none();
+    let mut i = plumb_core::impact::impact_changed(
+        &corpus,
+        &plumb_core::impact::ChangedRequest {
+            target: &target,
+            soft,
+            fallback: false,
+        },
+    );
+    if explicit_failed {
+        // An unreadable explicit baseline is never replaced by the committed lock.
+        i.result.changed.clear();
+        i.result.direct.clear();
+        i.result.transitive.clear();
+        i.result.soft.clear();
+        i.result.cycles.clear();
+        i.result.changed_against = Some("explicit");
+        i.no_baseline = false;
+        i.complete = false;
+    }
+    let mut errors = input_output_errors(&i.errors);
+    if i.no_baseline {
+        errors.push(plumb_core::output::OutputError {
+            kind: "no-baseline".into(),
+            path: None,
+            line: None,
+            key: None,
+            code: None,
+            message: "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one".into(),
+        });
+    }
+    let code = if !corpus.input_errors.is_empty() {
+        Exit::Input
+    } else if i.no_baseline {
+        Exit::NoBaseline
+    } else if i.result.refused.is_some() {
+        Exit::Negative
+    } else {
+        Exit::Ok
+    };
+    match cli.format {
+        Format::Json => {
+            let _ = write!(
+                out,
+                "{}",
+                Envelope::new("impact", i.complete, &i.result, errors).to_json()
+            );
+        }
+        Format::Text => {
+            for line in render::impact_lines(&i.result) {
+                let _ = writeln!(out, "{line}");
+            }
+            errors.sort();
+            for e in &errors {
+                let _ = writeln!(out, "{}", render::error_line(e));
+            }
+            let full = plumb_core::impact::Impact {
+                result: i.result.clone(),
+                complete: i.complete,
+                errors: i.errors.clone(),
+            };
+            let _ = writeln!(out, "{}", render::impact_summary(&full));
+        }
+    }
+    code.code()
+}

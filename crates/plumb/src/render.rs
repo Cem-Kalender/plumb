@@ -82,7 +82,7 @@ pub fn validate_summary(v: &Validation) -> String {
     s
 }
 
-fn entry_line(list: &str, e: &ImpactEntry) -> String {
+pub fn entry_line(list: &str, e: &ImpactEntry) -> String {
     let via: Vec<String> = e
         .via
         .iter()

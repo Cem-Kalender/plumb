@@ -15,7 +15,7 @@ Binary: `plumb`. Every command accepts the global options below. Requirement IDs
 | Command | Purpose | Writes | Spec |
 |---------|---------|--------|------|
 | `validate` | Report every finding. | — | FR-009–FR-013b, FR-018a, FR-036 |
-| `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file ID, file path or section address. `--changed` (path or ID only) restricts the changed items to the file's sections whose fingerprint differs from the baseline lock. A target that names an existing file relative to the working directory is taken as that file's corpus path. | — | FR-014–FR-018b |
+| `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file ID, file path or section address. `--changed` (path or ID only) restricts the changed items to the file and those of its sections whose fingerprint differs from the baseline lock (`--baseline`, else the committed lock), or that the baseline lacks (a new file counts entirely); a section address is refused (`ref.malformed`). `--baseline` without `--changed` is a usage error (exit 2). A target that names an existing file relative to the working directory is taken as that file's corpus path. | — | FR-014–FR-018b |
 | `stale [--baseline <lock>]` | Stale dependents and their status. | — | FR-021–FR-023 |
 | `lock [--check]` | Refuse while unresolved stale dependents exist or while validation findings exist in touched files (below); otherwise write `plumb.lock`. Findings in untouched files are listed but do not prevent locking. `--check` only compares. | `plumb.lock` | FR-024–FR-025d |
 | `ack <dependent> --on <dependency> --reason <text>` | Acknowledge one stale edge. | `plumb.acks` | FR-026–FR-029 |
@@ -148,11 +148,20 @@ reference (`code.claude.com/docs/en/hooks`), checked 2026-11-26; see research R1
   cuts at a whole entry and MUST end with a line stating that the list is truncated, how many
   entries were omitted, and the exact command that shows the full list. Golden tests cover both the
   untruncated and the truncated output.
+- **What is capped**: every variable-length list — the edited file's findings, the dependents,
+  the unresolved dependents, the findings in touched files, and input errors — is a list of
+  entries cut at a whole entry; only fixed short lines (the three options, the no-lock line, the
+  error prefix, list headings) are always kept, and every line is clipped to 500 characters
+  (ending in `…`). The truncation line names the command that lists each cut list in full
+  (`plumb validate`, `plumb impact --changed <file>`, `plumb stale`), joined with `; `. One short
+  error is reported in the single-line form below; several errors as a count line followed by
+  the list.
 - **Output formats** (Principle IV): by default the adapters print Claude Code's hook JSON. With
   `--format json` they print the plumb envelope (`plumb_format`, `command: "hook claude post-edit"`
   or `"hook claude stop"`, `complete`, `errors`), with `result` =
-  `{ "claude": <the Claude payload>, "truncated": bool, "omitted": n }`. Both outputs are part of
-  the contract and golden-tested.
+  `{ "claude": <the Claude payload>, "truncated": bool, "omitted": n }`; `claude` is `null` when
+  the adapter prints nothing in Claude mode (a file outside the corpus, a passing stop). Both
+  outputs are part of the contract and golden-tested.
 - **Never fail open** (Principle III): the adapters always exit 0, because Claude Code treats any
   exit code other than 0 or 2 as a non-blocking error and would let the agent finish. Errors are
   reported inside the payload instead (below).
@@ -179,6 +188,12 @@ reference (`code.claude.com/docs/en/hooks`), checked 2026-11-26; see research R1
   leaving room for the truncation notice, for example:
   `plumb: list truncated, 37 more entries omitted. Full list: plumb impact --changed rules/payment-terms.md`
 - Validation findings in the edited file are included before the impact list.
+- Any input error (an unreadable or non-UTF-8 corpus file, a malformed lock or acks file) and
+  hook input that is not JSON or has no `tool_input.file_path` are reported like a missing
+  `plumb.toml`: `plumb: ERROR — impact could not be computed: …`.
+- A file whose content did not change since the lock (formatting, markers or frontmatter
+  references only) reports that no dependents are affected. A corpus file that cannot be
+  resolved (no or duplicate ID) reports why instead of an impact list.
 - Always exit 0; the hook never blocks an edit.
 
 ### `plumb hook claude stop`
@@ -192,9 +207,13 @@ reference (`code.claude.com/docs/en/hooks`), checked 2026-11-26; see research R1
   2. acknowledge it with a reason (`plumb ack <dependent> --on <dependency> --reason "…"`);
   3. report the unresolved dependents to the user.
   Findings in touched files are listed with the instruction to fix them.
-- No `plumb.toml` found, schema error or unreadable input →
+- No `plumb.toml` found, schema error or unreadable input (also hook input that is not a JSON
+  object, and a failed lock write) →
   `{"decision":"block","reason":"plumb could not check completion: <error>. Fix the error or report it to the user."}`,
   exit 0.
+- The three options come first in the reason, so truncation never cuts them; the entries are
+  the unresolved dependents, then the findings. The truncation line's command is `plumb stale`,
+  `plumb validate`, or `plumb stale; plumb validate`, depending on what was cut.
 - Passing → runs `lock` (which succeeds under the same rule), prints nothing, exits 0. Findings in
   untouched files never block the agent or the lock; `plumb validate` in CI reports them.
 - It blocks even when `stop_hook_active` is true: the spec requires that the agent cannot finish

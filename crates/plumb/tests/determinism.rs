@@ -338,6 +338,53 @@ fn ack_operations() {
     }
 }
 
+/// US5 (T087): `impact --changed` on every stale-basic overlay against the base lock, and on a
+/// generated corpus with its lock (unchanged: no changed items), in both formats.
+#[test]
+fn impact_changed_overlays() {
+    let root = fixture_dir("stale-basic");
+    let mut overlays: Vec<String> = std::fs::read_dir(root.join("changes"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    overlays.sort();
+    for name in overlays {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&root.join("base"), dir.path());
+        let first = common::run_cli(&["lock"], dir.path(), &plumb::fs::WalkdirLister, None);
+        assert_eq!(first.code, 0, "{}", first.stdout);
+        let change = root.join("changes").join(&name);
+        if change.join("files").is_dir() {
+            copy_dir(&change.join("files"), dir.path());
+        }
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(
+                &[
+                    "--format",
+                    fmt,
+                    "impact",
+                    "--changed",
+                    "rules/payment-terms.md",
+                ],
+                dir.path(),
+            );
+            assert_eq!(out.code, 0, "{name}: {}", out.stdout);
+        }
+    }
+    let g = generated_corpus(3, 1000);
+    let target = plumb_fixtures::generate(3, 1000)
+        .files
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    for fmt in ["json", "text"] {
+        let out =
+            assert_deterministic(&["--format", fmt, "impact", "--changed", &target], g.path());
+        assert_eq!(out.code, 0, "{}", out.stdout);
+    }
+}
+
 /// Every file under `dir`, relative path → content (sorted).
 fn tree(dir: &std::path::Path) -> std::collections::BTreeMap<String, String> {
     fn walk(

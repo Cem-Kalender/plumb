@@ -119,3 +119,31 @@ Release binary end to end (discovery, reads, output; warm page cache; median of 
 Result: **pass** for both budgets. Impact runs the full validation to count findings, which is
 why (d) ≈ (e); the BFS itself is the 0.004 ms of T027 (c) order. The single-file budget is
 re-checked on `impact --changed` (lock read and fingerprinting) in T088.
+
+## T088 — the real `impact --changed` path (2026-11-26)
+
+Same machine and corpus (generated, seed 1, 2,000 files). The edit appends a paragraph to the
+section of `regulations/incident-supplier-0027.md` with the most dependents (the regulation file
+whose sections have the most propagation dependents); the committed lock is the generated one.
+
+`cargo bench -p plumb-core --bench wallclock -- t088` (criterion, 20 samples): reading the lock,
+parsing the whole corpus (every file is fingerprinted while parsing; no cache), comparing the
+edited file's fingerprints with the lock, and computing impact (2 changed items, 8 direct, 31
+transitive dependents):
+
+| Step | Median | Budget |
+|------|--------|--------|
+| (f) `impact --changed`, in-memory corpus | 40.5 ms | < 200 ms |
+
+Release binary end to end (discovery, reads, output; warm page cache; median of 21 runs), after
+appending a paragraph to the end of that file:
+
+| Command | Median | Min | Max |
+|---------|--------|-----|-----|
+| `plumb impact --changed regulations/incident-supplier-0027.md` | 82.3 ms | 76.8 ms | 100.3 ms |
+| `plumb hook claude post-edit` (stdin: the Edit's hook JSON) | 80.9 ms | 77.3 ms | 103.6 ms |
+| `plumb hook claude stop` (blocks: unresolved dependents) | 82.8 ms | 79.6 ms | 86.6 ms |
+
+Result: **pass** — the single-file budget holds on the real path without a cache, so the R10
+decision (no `.plumb/` cache) stands. Fingerprinting every file during the parse (rather than
+only the edited one) is included in these numbers.

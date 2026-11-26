@@ -18,7 +18,13 @@ fn main() {
     };
     let mut out = io::stdout().lock();
     let mut err = io::stderr().lock();
-    let code = plumb::run(std::env::args_os(), &env, &mut out, &mut err);
+    let code = plumb::run_io(
+        std::env::args_os(),
+        &env,
+        &mut io::stdin().lock(),
+        &mut out,
+        &mut err,
+    );
     let _ = out.flush();
     std::process::exit(code);
 }
