@@ -1,0 +1,241 @@
+//! `plumb guide [--out <path>] [--check]` through the CLI layer (T108, US8): the default and
+//! explicit output paths, `--check` (exit 0 match, 1 mismatch, nothing written), schema errors
+//! (exit 3), write failures (exit 5), and writes that never leave what the user named.
+
+mod common;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use common::{fixture_dir, run_cli};
+use plumb::fs::WalkdirLister;
+
+const DEFAULT: &str = ".claude/skills/plumb/SKILL.md";
+
+/// A temporary corpus root holding the `guide/<fixture>` schema (and nothing else).
+fn corpus(fixture: &str) -> (tempfile::TempDir, PathBuf) {
+    let top = tempfile::tempdir().unwrap();
+    let root = top.path().join("kb");
+    fs::create_dir_all(&root).unwrap();
+    fs::copy(
+        fixture_dir(&format!("guide/{fixture}")).join("plumb.toml"),
+        root.join("plumb.toml"),
+    )
+    .unwrap();
+    (top, root)
+}
+
+fn expected(fixture: &str) -> String {
+    fs::read_to_string(fixture_dir(&format!("guide/{fixture}")).join("expected-SKILL.md")).unwrap()
+}
+
+fn json(args: &[&str], cwd: &Path) -> (i32, serde_json::Value) {
+    let mut full = vec!["--format", "json", "guide"];
+    full.extend_from_slice(args);
+    let out = run_cli(&full, cwd, &WalkdirLister, None);
+    let v = serde_json::from_str(&out.stdout)
+        .unwrap_or_else(|e| panic!("{e}: {}{}", out.stdout, out.stderr));
+    (out.code, v)
+}
+
+#[test]
+fn writes_default_skill_at_corpus_root() {
+    let (_top, root) = corpus("example");
+    fs::create_dir_all(root.join("rules")).unwrap();
+    // From a subdirectory: the default path is relative to the corpus root.
+    let (code, v) = json(&[], &root.join("rules"));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["complete"], true);
+    assert_eq!(v["result"]["path"], DEFAULT);
+    assert_eq!(v["result"]["check"], serde_json::Value::Null);
+    assert_eq!(v["errors"], serde_json::json!([]));
+    assert_eq!(
+        fs::read_to_string(root.join(DEFAULT)).unwrap(),
+        expected("example")
+    );
+    // Running again rewrites the same bytes (scenario 2).
+    let (code, _) = json(&[], &root);
+    assert_eq!(code, 0);
+    assert_eq!(
+        fs::read_to_string(root.join(DEFAULT)).unwrap(),
+        expected("example")
+    );
+}
+
+#[test]
+fn text_output_names_the_written_file() {
+    let (_top, root) = corpus("example");
+    let out = run_cli(&["guide"], &root, &WalkdirLister, None);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert_eq!(out.stdout, format!("wrote {DEFAULT}\n"));
+}
+
+#[test]
+fn check_matches_up_to_date_guidance_without_writing() {
+    let (_top, root) = corpus("example");
+    fs::create_dir_all(root.join(".claude/skills/plumb")).unwrap();
+    fs::write(root.join(DEFAULT), expected("example")).unwrap();
+    let before = fs::metadata(root.join(DEFAULT))
+        .unwrap()
+        .modified()
+        .unwrap();
+    let (code, v) = json(&["--check"], &root);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["result"]["check"], "match");
+    assert_eq!(v["result"]["path"], DEFAULT);
+    let after = fs::metadata(root.join(DEFAULT))
+        .unwrap()
+        .modified()
+        .unwrap();
+    assert_eq!(before, after);
+    let out = run_cli(&["guide", "--check"], &root, &WalkdirLister, None);
+    assert_eq!(out.code, 0);
+    assert_eq!(out.stdout, format!("{DEFAULT} is up to date\n"));
+}
+
+/// Scenario 3: committed guidance generated from an older schema fails the check (exit 1) and
+/// is left as it is.
+#[test]
+fn check_reports_outdated_guidance() {
+    let (_top, root) = corpus("changed");
+    let committed = fixture_dir("guide/changed").join(DEFAULT);
+    fs::create_dir_all(root.join(".claude/skills/plumb")).unwrap();
+    fs::copy(&committed, root.join(DEFAULT)).unwrap();
+    let (code, v) = json(&["--check"], &root);
+    assert_eq!(code, 1, "{v}");
+    assert_eq!(v["complete"], true);
+    assert_eq!(v["result"]["check"], "mismatch");
+    assert_eq!(
+        fs::read(root.join(DEFAULT)).unwrap(),
+        fs::read(&committed).unwrap()
+    );
+    let out = run_cli(&["guide", "--check"], &root, &WalkdirLister, None);
+    assert_eq!(out.code, 1);
+    assert_eq!(
+        out.stdout,
+        format!("{DEFAULT} is out of date: run `plumb guide` to regenerate it\n")
+    );
+}
+
+#[test]
+fn check_of_missing_guidance_is_a_mismatch_and_creates_nothing() {
+    let (_top, root) = corpus("example");
+    let (code, v) = json(&["--check"], &root);
+    assert_eq!(code, 1, "{v}");
+    assert_eq!(v["result"]["check"], "mismatch");
+    assert!(!root.join(".claude").exists());
+}
+
+/// `--out` is relative to the working directory; the result path is corpus-relative.
+#[test]
+fn explicit_out_inside_the_corpus() {
+    let (_top, root) = corpus("example");
+    fs::create_dir_all(root.join("rules")).unwrap();
+    let (code, v) = json(&["--out", "agents/plumb.md"], &root.join("rules"));
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["result"]["path"], "rules/agents/plumb.md");
+    assert_eq!(
+        fs::read_to_string(root.join("rules/agents/plumb.md")).unwrap(),
+        expected("example")
+    );
+    assert!(!root.join(".claude").exists());
+    let out = run_cli(
+        &["guide", "--check", "--out", "agents/plumb.md"],
+        &root.join("rules"),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    fs::write(root.join("rules/agents/plumb.md"), "old\n").unwrap();
+    let out = run_cli(
+        &["guide", "--check", "--out", "agents/plumb.md"],
+        &root.join("rules"),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 1);
+    assert_eq!(
+        out.stdout,
+        "rules/agents/plumb.md is out of date: run `plumb guide --out agents/plumb.md` to regenerate it\n"
+    );
+}
+
+/// An explicit `--out` may leave the corpus root (e.g. the repository's `.claude/` when the
+/// corpus is a subdirectory); the result path is then relative to the root, with `..`.
+#[test]
+fn explicit_out_outside_the_corpus() {
+    let (top, root) = corpus("example");
+    let (code, v) = json(&["--out", "../.claude/skills/plumb/SKILL.md"], &root);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["result"]["path"], "../.claude/skills/plumb/SKILL.md");
+    assert_eq!(
+        fs::read_to_string(top.path().join(DEFAULT)).unwrap(),
+        expected("example")
+    );
+    assert!(!root.join(".claude").exists());
+}
+
+/// The default path is not named by the user: if it leads out of the corpus root through a
+/// symbolic link, nothing is written (exit 5).
+#[cfg(unix)]
+#[test]
+fn default_path_through_a_link_out_of_the_corpus_is_refused() {
+    let (top, root) = corpus("example");
+    let outside = top.path().join("elsewhere");
+    fs::create_dir_all(&outside).unwrap();
+    std::os::unix::fs::symlink(&outside, root.join(".claude")).unwrap();
+    let (code, v) = json(&[], &root);
+    assert_eq!(code, 5, "{v}");
+    assert_eq!(v["complete"], false);
+    assert_eq!(v["errors"][0]["kind"], "input");
+    assert_eq!(v["errors"][0]["path"], DEFAULT);
+    assert_eq!(
+        v["errors"][0]["message"],
+        "the default guide path leads outside the corpus root through a symbolic link; pass --out to choose the file"
+    );
+    assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
+    let text = v.to_string();
+    assert!(!text.contains(top.path().to_str().unwrap()), "{text}");
+}
+
+#[test]
+fn write_failure_is_an_input_error() {
+    let (_top, root) = corpus("example");
+    fs::write(root.join(".claude"), "a file, not a directory").unwrap();
+    let (code, v) = json(&[], &root);
+    assert_eq!(code, 5, "{v}");
+    assert_eq!(v["complete"], false);
+    assert_eq!(v["result"]["path"], DEFAULT);
+    assert_eq!(v["errors"][0]["kind"], "input");
+    assert_eq!(v["errors"][0]["path"], DEFAULT);
+    assert!(
+        v["errors"][0]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("cannot write: "),
+        "{v}"
+    );
+}
+
+#[test]
+fn schema_error_exits_3_and_writes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("plumb.toml"), "schema_version = 1\n").unwrap();
+    let (code, v) = json(&[], dir.path());
+    assert_eq!(code, 3, "{v}");
+    assert!(!dir.path().join(".claude").exists());
+}
+
+/// Guidance comes from the schema only: unreadable corpus content does not affect it.
+#[test]
+fn corpus_content_is_not_read() {
+    let (_top, root) = corpus("example");
+    fs::create_dir_all(root.join("rules")).unwrap();
+    fs::write(root.join("rules/bad.md"), b"\xff\xfe not utf-8").unwrap();
+    let (code, v) = json(&[], &root);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        fs::read_to_string(root.join(DEFAULT)).unwrap(),
+        expected("example")
+    );
+}
