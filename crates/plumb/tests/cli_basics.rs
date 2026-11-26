@@ -559,3 +559,62 @@ fn unstatable_link_target_is_reported() {
         )]
     );
 }
+
+/// Run `debug-parse --format json` in `dir` on a thread; `None` if it does not finish in 10 s
+/// (a regression that opens a FIFO blocks forever: the test fails instead of hanging).
+#[cfg(unix)]
+fn run_with_timeout(dir: std::path::PathBuf) -> Option<common::Output> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(run_cli(
+            &["--format", "json", "debug-parse"],
+            &dir,
+            &WalkdirLister,
+            None,
+        ));
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(10)).ok()
+}
+
+/// A FIFO or dangling link at `plumb.lock` / `plumb.acks` is an input error, never opened.
+#[cfg(unix)]
+#[test]
+fn non_regular_lock_or_acks_is_an_input_error() {
+    for (file, kind) in [("plumb.lock", "lock"), ("plumb.acks", "input")] {
+        for fifo in [true, false] {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::write(
+                dir.path().join("plumb.toml"),
+                plumb_fixtures::EXAMPLE_SCHEMA,
+            )
+            .unwrap();
+            let target = dir.path().join(file);
+            let expected = if fifo {
+                let ok = std::process::Command::new("mkfifo")
+                    .arg(&target)
+                    .status()
+                    .unwrap()
+                    .success();
+                assert!(ok, "mkfifo");
+                "not a regular file"
+            } else {
+                std::os::unix::fs::symlink("missing", &target).unwrap();
+                "dangling symbolic link"
+            };
+            // Keep the reader end openable so a hung run can be released after the timeout.
+            let out = run_with_timeout(dir.path().to_path_buf());
+            if out.is_none() && fifo {
+                let _ = std::fs::OpenOptions::new().write(true).open(&target);
+            }
+            let out = out.unwrap_or_else(|| panic!("{file} (fifo {fifo}): run blocked"));
+            assert_eq!(out.code, 5, "{file}: {}", out.stdout);
+            let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+            assert_eq!(v["complete"], false);
+            let errors = v["errors"].as_array().unwrap();
+            assert_eq!(errors.len(), 1, "{file}: {errors:?}");
+            assert_eq!(errors[0]["kind"], kind);
+            assert_eq!(errors[0]["path"], file);
+            assert_eq!(errors[0]["message"], expected);
+        }
+    }
+}

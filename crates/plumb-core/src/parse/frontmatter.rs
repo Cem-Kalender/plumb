@@ -266,7 +266,8 @@ where
                         break;
                     }
                     // Keys keep their literal text: a plain `null` or `~` key is the key
-                    // "null" / "~", not an empty key.
+                    // "null" / "~", not an empty key. Every scalar key (including an empty one)
+                    // is a `Scalar` here, so a key is never `YamlNode::Null`.
                     let key_node = match ev {
                         Event::Scalar(value, _, anchor, tag) => {
                             if anchor != 0 {
@@ -287,7 +288,6 @@ where
                     let value = self.node(value_event, value_line);
                     let key = match key_node {
                         Some(YamlNode::Scalar { value, .. }) => value,
-                        Some(YamlNode::Null { .. }) => String::new(),
                         Some(_) => {
                             self.unsupported(key_line, "complex key");
                             continue;

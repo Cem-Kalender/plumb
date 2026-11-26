@@ -339,12 +339,26 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
     Ok(corpus)
 }
 
+/// Read an optional root file (`plumb.lock`, `plumb.acks`). Absent is `None`; anything that is
+/// not a regular file (a FIFO would block forever, a dangling link is not "absent") is an error
+/// and is never opened.
 fn read_optional(path: &Path) -> Result<Option<String>, String> {
+    match std::fs::metadata(path) {
+        Ok(m) if !m.is_file() => return Err("not a regular file".to_string()),
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return if path.is_symlink() {
+                Err("dangling symbolic link".to_string())
+            } else {
+                Ok(None)
+            };
+        }
+        Err(e) => return Err(format!("cannot read: {}", e.kind())),
+    }
     match std::fs::read(path) {
         Ok(bytes) => String::from_utf8(bytes)
             .map(Some)
             .map_err(|_| "not valid UTF-8".to_string()),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("cannot read: {}", e.kind())),
     }
 }
