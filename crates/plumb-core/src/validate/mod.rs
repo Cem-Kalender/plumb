@@ -116,7 +116,13 @@ pub fn validate(corpus: &Corpus) -> Validation {
     }
     fields::check(docs, schema, &mut pending);
     markers::check(docs, schema, &mut pending);
-    refs::check(docs, schema, corpus.lock.as_ref(), &mut pending);
+    refs::check(
+        docs,
+        schema,
+        corpus.lock.as_ref(),
+        &parsed.graph,
+        &mut pending,
+    );
     constraints::check(docs, schema, &parsed.graph, &mut pending);
     let cycles = parsed.graph.cycle_components(schema);
     cycles::check(docs, &cycles, &mut pending);

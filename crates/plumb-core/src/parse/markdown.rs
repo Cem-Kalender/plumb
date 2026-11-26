@@ -7,7 +7,7 @@ use std::ops::Range;
 use pulldown_cmark::{Event, MetadataBlockKind, Options, Parser, Tag, TagEnd};
 
 use super::lines::LineIndex;
-use super::markers::{LineClass, MarkerKind, classify_line, contains_plumb_comment};
+use super::markers::{LineClass, MarkerKind, plumb_comments};
 use crate::validate::finding::{Issue, RuleCode};
 
 /// The frontmatter block as found by pulldown-cmark.
@@ -129,7 +129,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
                 }
                 Event::Text(t) | Event::Code(t) => h.text.push_str(&t),
                 Event::SoftBreak | Event::HardBreak => h.text.push(' '),
-                Event::InlineHtml(html) => inline_html(&html, lines.line(range.start), &mut out),
+                Event::InlineHtml(html) => inline_html(&html, range.start, lines, &mut out),
                 _ => {}
             }
             continue;
@@ -151,7 +151,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
             Event::Start(Tag::HtmlBlock) => html_block = Some(range),
             Event::InlineHtml(html) => {
                 zone = None;
-                inline_html(&html, lines.line(range.start), &mut out);
+                inline_html(&html, range.start, lines, &mut out);
             }
             Event::Start(_) | Event::Rule | Event::DisplayMath(_) => zone = None,
             _ => {}
@@ -163,19 +163,23 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     out
 }
 
-/// A `plumb:` comment inside a paragraph or heading text: never a marker.
-fn inline_html(html: &str, line: u32, out: &mut ParsedMarkdown) {
-    if !contains_plumb_comment(html) {
-        return;
-    }
-    match classify_line(html) {
-        LineClass::Marker(_) => out.issues.push(misplaced(line, html)),
-        LineClass::Malformed(reason) => out.issues.push(malformed(line, html, &reason)),
-        LineClass::NotPlumb => {}
+/// Plumb comments inside a paragraph or heading text (inline HTML): never markers. `start` is
+/// the source offset of the inline HTML event.
+fn inline_html(html: &str, start: usize, lines: &LineIndex, out: &mut ParsedMarkdown) {
+    for c in plumb_comments(html) {
+        let line = lines.line(start + c.range.start);
+        let raw = &html[c.range.clone()];
+        match c.class {
+            LineClass::Marker(_) => out.issues.push(misplaced(line, raw)),
+            LineClass::Malformed(reason) => out.issues.push(malformed(line, raw, &reason)),
+            LineClass::NotPlumb => {}
+        }
     }
 }
 
-/// Process one HTML block. Returns the marker-zone state after the block.
+/// Process one HTML block: every plumb comment in its text (single- or multi-line). The block
+/// belongs to the open marker zone only if it consists of plumb comments and whitespace.
+/// Returns the marker-zone state after the block.
 fn html_block_markers(
     src: &str,
     block: Range<usize>,
@@ -184,19 +188,19 @@ fn html_block_markers(
     out: &mut ParsedMarkdown,
 ) -> Option<usize> {
     let text = &src[block.clone()];
-    let first_line = lines.line(block.start);
-    let classified: Vec<(u32, &str, LineClass)> = text
-        .lines()
-        .enumerate()
-        .filter(|(_, l)| !l.trim().is_empty())
-        .map(|(i, l)| (first_line + i as u32, l, classify_line(l)))
-        .collect();
-    let all_markerish = classified
-        .iter()
-        .all(|(_, _, c)| !matches!(c, LineClass::NotPlumb));
-    let zone = if all_markerish { zone } else { None };
-    for (line, raw, class) in classified {
-        match class {
+    let found = plumb_comments(text);
+    let mut rest = String::with_capacity(text.len());
+    let mut pos = 0;
+    for c in &found {
+        rest.push_str(&text[pos..c.range.start]);
+        pos = c.range.end;
+    }
+    rest.push_str(&text[pos..]);
+    let zone = if rest.trim().is_empty() { zone } else { None };
+    for c in found {
+        let line = lines.line(block.start + c.range.start);
+        let raw = &text[c.range.clone()];
+        match c.class {
             LineClass::NotPlumb => {}
             LineClass::Malformed(reason) => out.issues.push(malformed(line, raw, &reason)),
             LineClass::Marker(kind) => match zone {
@@ -274,6 +278,42 @@ mod tests {
         );
         assert!(p.headings[0].markers.is_empty());
         assert_eq!(p.headings[1].markers.len(), 1);
+    }
+
+    #[test]
+    fn multi_line_plumb_comments_are_reported() {
+        let cases = [
+            (
+                "## A\n<!--\nplumb:requires rule-b\n-->\n",
+                vec![("marker.malformed", 2)],
+            ),
+            (
+                "## A\n<div>\n<!--\n  plumb:anchor c -->\n</div>\n",
+                vec![("marker.malformed", 3)],
+            ),
+            (
+                "Text <!--\nplumb:anchor x\n--> more\n",
+                vec![("marker.malformed", 1)],
+            ),
+            (
+                "Text <!-- plumb:anchor x --> and <!-- plumb:x -->\n",
+                vec![("marker.misplaced", 1), ("marker.malformed", 1)],
+            ),
+            (
+                "## A\n<!-- plumb:anchor a --><!-- plumb:anchor b -->\n",
+                vec![("marker.malformed", 2), ("marker.malformed", 2)],
+            ),
+            // An ordinary comment is content: before the marker it closes the zone.
+            (
+                "## A\n<!-- a note -->\n<!-- plumb:anchor a -->\n",
+                vec![("marker.misplaced", 3)],
+            ),
+        ];
+        for (src, want) in cases {
+            assert_eq!(issues(&parse(src)), want, "{src:?}");
+        }
+        // Escaped comments are text, not HTML: nothing to report.
+        assert!(parse("\\<!-- plumb:anchor x -->\n").issues.is_empty());
     }
 
     #[test]

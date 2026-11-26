@@ -43,21 +43,21 @@ fn findings_exit_1_with_json_envelope() {
     assert_eq!(v["plumb_format"], 1);
     assert_eq!(v["command"], "validate");
     assert_eq!(v["complete"], false);
-    assert_eq!(v["result"]["findings"].as_array().unwrap().len(), 32);
+    assert_eq!(v["result"]["findings"].as_array().unwrap().len(), 34);
     assert_eq!(v["result"]["counts"]["anchor.duplicate"], 2);
-    let f = &v["result"]["findings"][0];
-    for key in [
-        "rule",
-        "path",
-        "line",
-        "value",
-        "message",
-        "fix",
-        "suggestion",
-        "related",
-    ] {
-        assert!(f.get(key).is_some(), "finding lacks `{key}`: {f}");
+    let findings = v["result"]["findings"].as_array().unwrap();
+    for f in findings {
+        for key in ["rule", "path", "line", "value", "message", "fix", "related"] {
+            assert!(f.get(key).is_some(), "finding lacks `{key}`: {f}");
+        }
     }
+    // `suggestion` is present only when there is one (contracts/output-json.md).
+    assert!(findings.iter().any(|f| f["suggestion"] == "rule-base"));
+    assert!(
+        findings
+            .iter()
+            .any(|f| f["rule"] == "ref.self" && f.get("suggestion").is_none())
+    );
 }
 
 #[test]

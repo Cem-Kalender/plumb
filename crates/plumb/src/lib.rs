@@ -211,19 +211,18 @@ fn debug_parse(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
         })
         .collect();
     plumb_core::validate::finding::sort_findings(&mut findings);
-    let g = &parsed.graph.graph;
-    let mut edges: Vec<String> = g
-        .edge_indices()
-        .filter_map(|e| g.edge_endpoints(e).map(|(a, b)| (e, a, b)))
-        .map(|(e, a, b)| {
-            let kind = match &g[e] {
-                plumb_core::graph::EdgeKind::Contains => "contains".to_string(),
-                plumb_core::graph::EdgeKind::Ref { ref_type, .. } => ref_type.clone(),
+    let edges: Vec<String> = parsed
+        .graph
+        .edges()
+        .into_iter()
+        .map(|(a, b, kind)| {
+            let kind = match kind {
+                plumb_core::graph::EdgeKind::Contains => "contains",
+                plumb_core::graph::EdgeKind::Ref { ref_type, .. } => ref_type.as_str(),
             };
-            format!("{} -{kind}-> {}", g[a], g[b])
+            format!("{a} -{kind}-> {b}")
         })
         .collect();
-    edges.sort();
     let complete = corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete);
     let errors = input_output_errors(&corpus.input_errors);
     let code = if errors.is_empty() {

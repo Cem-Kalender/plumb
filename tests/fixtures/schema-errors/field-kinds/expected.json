@@ -1,1 +1,17 @@
-[{"key": "doc_types.rule.fields.size.kind", "code": "invalid-value"}, {"key": "doc_types.rule.fields.size.values", "code": "invalid-value"}, {"key": "doc_types.rule.fields.status.values", "code": "missing-key"}]
+[
+  {
+    "key": "doc_types.rule.fields.size.kind",
+    "code": "invalid-value",
+    "message": "unknown kind `number`; expected string, string-list, date or enum"
+  },
+  {
+    "key": "doc_types.rule.fields.size.values",
+    "code": "invalid-value",
+    "message": "`values` is only allowed for kind = \"enum\""
+  },
+  {
+    "key": "doc_types.rule.fields.status.values",
+    "code": "missing-key",
+    "message": "an enum field needs a non-empty `values` list"
+  }
+]

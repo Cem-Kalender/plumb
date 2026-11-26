@@ -289,7 +289,7 @@ fn file_reference_to_own_section_is_accepted() {
                 plumb_core::graph::EdgeKind::Contains => "contains",
                 plumb_core::graph::EdgeKind::Ref { .. } => "ref",
             };
-            (parsed.graph.graph[*t].to_string(), kind)
+            (parsed.graph.address(*t).to_string(), kind)
         })
         .collect();
     edges.sort();

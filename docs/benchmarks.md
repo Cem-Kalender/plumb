@@ -49,3 +49,29 @@ parse, graph, text output), median of 21 runs:
 Process start-up alone is 2.4 ms (`plumb --version`). The single-file budget must be re-checked
 on the real `impact --changed` path (T088), which adds lock reading and fingerprinting of the
 edited file to the same discovery and read cost.
+
+## T027 re-run after the round-2 review rework (2026-11-26)
+
+Same machine and corpus. Changes since the first run: sorted neighbor iteration, ambiguity
+detection in the graph build, comment-based marker detection, symlink following and
+exclude-based directory pruning in discovery.
+
+| Step | Median |
+|------|--------|
+| (a) parse + graph build | 12.33 ms |
+| (b) `plumb.lock` read | 10.59 ms |
+| (c) single-target reverse lookup (81 dependents) | 0.005 ms |
+| **(a) + (b) + (c)** | **22.9 ms** — pass |
+
+Release binary end to end (`debug-parse`, warm cache, median of 21 runs):
+
+| Corpus | Median | Min | Max |
+|--------|--------|-----|-----|
+| 2,000 generated files | 74.6 ms | 66.6 ms | 451.8 ms |
+| same + a `.git` directory with 51,000 files, excluded by `**/.*/**` (pruned, never read) | 68.4 ms | 65.0 ms | 156.7 ms |
+| same + `.git`, not excluded (walked; no file matches `**/*.md`) | 109.2 ms | 106.0 ms | 113.0 ms |
+
+Following symbolic links costs one `stat` per entry; the corpus-only median moved from 64.7 ms
+to 74.6 ms (within run-to-run noise of a few ms plus that cost). Pruning makes an excluded
+`.git` free; without the exclusion, walking it adds ~35–40 ms. Occasional single runs above
+400 ms are system noise (first run after a build, other load) and do not affect the medians.

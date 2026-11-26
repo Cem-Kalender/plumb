@@ -32,3 +32,11 @@ title: References
 ## Step 7
 <!-- plumb:anchor step-7 -->
 <!-- plumb:see-also reg-gone -->
+
+## Step 8
+<!-- plumb:anchor step-8 -->
+<!-- plumb:see-also proc-dup -->
+
+## Step 9
+<!-- plumb:anchor step-9 -->
+<!-- plumb:see-also rule-markers#dup -->

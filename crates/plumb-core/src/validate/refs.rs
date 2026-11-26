@@ -1,5 +1,5 @@
 //! Reference rules (FR-009, FR-009a, FR-012): unknown type, malformed target, self reference,
-//! unknown or deleted target, unknown anchor.
+//! ambiguous, unknown or deleted target, unknown anchor.
 //!
 //! Every declared reference is checked — also references without a source address (documents
 //! without a valid ID, headings without a valid anchor): their type, target syntax and
@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::finding::{Issue, RuleCode};
 use super::{Hint, Pending};
-use crate::graph::is_self_reference;
+use crate::graph::{Graph, is_self_reference};
 use crate::lockfile::Lock;
 use crate::model::{Address, DocId, Location};
 use crate::parse::Document;
@@ -22,9 +22,16 @@ struct Index<'a> {
     ids: Vec<String>,
     lock: Option<&'a Lock>,
     schema: &'a Schema,
+    graph: &'a Graph,
 }
 
-pub fn check(docs: &[Document], schema: &Schema, lock: Option<&Lock>, out: &mut Vec<Pending>) {
+pub fn check(
+    docs: &[Document],
+    schema: &Schema,
+    lock: Option<&Lock>,
+    graph: &Graph,
+    out: &mut Vec<Pending>,
+) {
     let mut anchors: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for d in docs {
         if let Some(id) = &d.id {
@@ -40,6 +47,7 @@ pub fn check(docs: &[Document], schema: &Schema, lock: Option<&Lock>, out: &mut 
         ids,
         lock,
         schema,
+        graph,
     };
     for d in docs {
         for r in d.references() {
@@ -98,6 +106,17 @@ fn check_one(
             raw_target,
             format!("`{src}` refers to itself or to a section or file that contains it"),
             "remove the reference; a section already depends on its own content",
+        )));
+        return;
+    }
+    // A target declared more than once (an ID used by several files, or an anchor declared
+    // twice in its file) is not used at all: no edge, no further checks.
+    if ix.graph.is_ambiguous(&target) {
+        out.push(Pending::plain(at(
+            RuleCode::RefAmbiguousTarget,
+            raw_target,
+            format!("target `{target}` is declared more than once, so this reference is not used"),
+            "make the target unique (see the id.duplicate or anchor.duplicate finding), then keep this reference",
         )));
         return;
     }

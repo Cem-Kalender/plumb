@@ -23,9 +23,14 @@ pub fn check(docs: &[Document], schema: &Schema, graph: &Graph, out: &mut Vec<Pe
         }
     }
     for d in docs {
-        let (Some(_), Some(t)) = (d.id.as_ref(), d.doc_type.as_deref()) else {
+        let (Some(id), Some(t)) = (d.id.as_ref(), d.doc_type.as_deref()) else {
             continue;
         };
+        // A document whose ID is declared by several files is not in the graph; it is reported
+        // by id.duplicate and not evaluated here (no cascade).
+        if graph.ambiguous_ids().contains(id) {
+            continue;
+        }
         if !schema.doc_types.contains_key(t) {
             continue;
         }

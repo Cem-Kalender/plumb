@@ -281,6 +281,59 @@ pub fn mutate(generated: Generated, seed: u64) -> Broken {
         ctx.expect("constraint.forbid", &path, a + 1, &p.id, None);
     }
 
+    // --- ref.ambiguous-target: a new file declares the ID of a referenced rule R. Both files
+    // get id.duplicate; every reference to R (any anchor) is ambiguous. Referrers must keep
+    // another `requires` to a different rule, so no constraint.min follows; the old ID never
+    // disappears, so nothing becomes unknown.
+    {
+        let rules = of_kind(Kind::Rule);
+        let targets_rule = |r: &crate::generate::GenRef, rule: &GenDoc| {
+            r.target.split('#').next() == Some(rule.id.as_str())
+        };
+        let referrers_of = |rule: &GenDoc| -> Vec<&GenDoc> {
+            docs.iter()
+                .filter(|d| d.refs.iter().any(|r| targets_rule(r, rule)))
+                .collect()
+        };
+        let candidates: Vec<&GenDoc> = rules
+            .iter()
+            .copied()
+            .filter(|rule| {
+                let refs = referrers_of(rule);
+                !refs.is_empty()
+                    && refs.iter().all(|p| {
+                        !ctx.used.contains(&p.id)
+                            && p.refs
+                                .iter()
+                                .any(|x| x.ref_type == "requires" && !targets_rule(x, rule))
+                    })
+            })
+            .collect();
+        let rule = ctx.take(&candidates);
+        let path = "rules/zz-duplicate-id.md".to_string();
+        assert!(!ctx.files.contains_key(&path));
+        ctx.files.insert(
+            path.clone(),
+            vec![
+                "---".into(),
+                format!("id: {}", rule.id),
+                "type: rule".into(),
+                "title: Duplicate".into(),
+                "---".into(),
+                "# Duplicate".into(),
+            ],
+        );
+        ctx.expect("id.duplicate", &rule.path, 2, &rule.id, None);
+        ctx.expect("id.duplicate", &path, 2, &rule.id, None);
+        for p in referrers_of(rule) {
+            ctx.used.insert(p.id.clone());
+            for r in p.refs.iter().filter(|r| targets_rule(r, rule)) {
+                let line = ref_line(&ctx.files[&p.path], p, r);
+                ctx.expect("ref.ambiguous-target", &p.path, line, &r.target, None);
+            }
+        }
+    }
+
     let procs = of_kind(Kind::Procedure);
 
     // --- frontmatter and field mutations on procedures (title is line 4).
@@ -499,7 +552,9 @@ pub fn mutate(generated: Generated, seed: u64) -> Broken {
         let multi: Vec<&GenDoc> = procs
             .iter()
             .copied()
-            .filter(|d| d.sections.len() >= 2)
+            // At least three steps: the two duplicated anchors become ambiguous (no edges), so a
+            // third step must keep the procedure's `requires` (no constraint.min cascade).
+            .filter(|d| d.sections.len() >= 3)
             .collect();
         let d = ctx.take(&multi);
         let first = ctx.find(
@@ -631,6 +686,7 @@ mod tests {
             "marker.level1",
             "marker.malformed",
             "marker.misplaced",
+            "ref.ambiguous-target",
             "ref.deleted-target",
             "ref.malformed",
             "ref.self",

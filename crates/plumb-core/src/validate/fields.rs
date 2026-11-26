@@ -9,8 +9,8 @@ use std::collections::BTreeMap;
 use super::finding::{Issue, RuleCode};
 use super::{Hint, Pending};
 use crate::model::{Location, is_slug};
-use crate::parse::Document;
 use crate::parse::frontmatter::YamlNode;
+use crate::parse::{Document, RawScalar};
 use crate::schema::{DocType, FieldKind, Schema};
 
 pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
@@ -18,101 +18,102 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
         let Some(root) = &d.frontmatter else { continue };
         let at = |issue: Issue| issue.at(&d.path);
 
-        match root.get("id") {
-            Some(e) if e.value.as_str().is_some() => {}
-            Some(e) => out.push(Pending::plain(at(Issue::new(
-                RuleCode::IdMissing,
-                e.key_line,
-                "",
-                format!("`id` must be a single value, found {}", e.value.kind_name()),
-                "write `id: <prefix>-<slug>`",
-            )))),
-            None => out.push(Pending::plain(at(Issue::new(
+        match &d.raw_id {
+            RawScalar::Scalar(_) => {} // format checked below, once the type is known
+            RawScalar::Absent => out.push(Pending::plain(at(Issue::new(
                 RuleCode::IdMissing,
                 1,
                 "",
                 "the frontmatter has no `id`",
                 "add `id: <prefix>-<slug>` with the prefix of the document type",
             )))),
+            RawScalar::Null => out.push(Pending::plain(at(Issue::new(
+                RuleCode::IdMissing,
+                d.id_line,
+                "",
+                "`id` is empty",
+                "write `id: <prefix>-<slug>`",
+            )))),
+            RawScalar::NotScalar(kind) => out.push(Pending::plain(at(Issue::new(
+                RuleCode::IdFormat,
+                d.id_line,
+                *kind,
+                format!("`id` must be a single value, found {kind}"),
+                "write `id: <prefix>-<slug>` on one line",
+            )))),
         }
 
-        let doc_type: Option<&DocType> = match root.get("type") {
-            None => {
+        let known = || {
+            schema
+                .doc_types
+                .keys()
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let doc_type: Option<&DocType> = match &d.raw_type {
+            RawScalar::Absent | RawScalar::Null => {
+                let (line, message) = if d.raw_type == RawScalar::Absent {
+                    (1, "the frontmatter has no `type`")
+                } else {
+                    (d.type_line, "`type` is empty")
+                };
                 out.push(Pending::plain(at(Issue::new(
                     RuleCode::TypeMissing,
-                    1,
+                    line,
                     "",
-                    "the frontmatter has no `type`",
-                    format!(
-                        "add `type: <doc-type>`; known types: {}",
-                        schema
-                            .doc_types
-                            .keys()
-                            .cloned()
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
+                    message,
+                    format!("add `type: <doc-type>`; known types: {}", known()),
                 ))));
                 None
             }
-            Some(e) => match e.value.as_str() {
+            RawScalar::NotScalar(kind) => {
+                out.push(Pending::plain(at(Issue::new(
+                    RuleCode::TypeUnknown,
+                    d.type_line,
+                    *kind,
+                    format!("`type` must be a single value, found {kind}"),
+                    format!("write `type: <doc-type>`; known types: {}", known()),
+                ))));
+                None
+            }
+            RawScalar::Scalar(t) => match schema.doc_types.get(t) {
+                Some(dt) => Some(dt),
                 None => {
-                    out.push(Pending::plain(at(Issue::new(
-                        RuleCode::TypeMissing,
-                        e.key_line,
-                        "",
-                        format!(
-                            "`type` must be a single value, found {}",
-                            e.value.kind_name()
-                        ),
-                        "write `type: <doc-type>`",
-                    ))));
+                    out.push(Pending::new(
+                        at(Issue::new(
+                            RuleCode::TypeUnknown,
+                            d.type_line,
+                            t.as_str(),
+                            format!("unknown document type `{t}`"),
+                            format!("use one of the types in plumb.toml: {}", known()),
+                        )),
+                        Pending::closest(t, schema.doc_types.keys().cloned()),
+                    ));
                     None
                 }
-                Some(t) => match schema.doc_types.get(t) {
-                    Some(dt) => Some(dt),
-                    None => {
-                        out.push(Pending::new(
-                            at(Issue::new(
-                                RuleCode::TypeUnknown,
-                                e.value.line(),
-                                t,
-                                format!("unknown document type `{t}`"),
-                                format!(
-                                    "use one of the types in plumb.toml: {}",
-                                    schema
-                                        .doc_types
-                                        .keys()
-                                        .cloned()
-                                        .collect::<Vec<_>>()
-                                        .join(", ")
-                                ),
-                            )),
-                            Pending::closest(t, schema.doc_types.keys().cloned()),
-                        ));
-                        None
-                    }
-                },
             },
         };
 
-        // Terms field shape (FR-036): a list of terms.
-        if let Some(terms) = &schema.terms
-            && let Some(e) = root.get(&terms.field)
-            && !is_string_list(&e.value)
-        {
-            out.push(Pending::plain(at(Issue::new(
-                RuleCode::FieldInvalid,
-                e.value.line(),
-                shown(&e.value),
-                format!("`{}` must be a list of terms", terms.field),
-                format!("write `{}:` followed by `- <term>` items", terms.field),
-            ))));
+        // Terms field shape (FR-036): the parser lists every value that is not a term.
+        if let Some(terms) = &schema.terms {
+            for bad in &d.invalid_terms {
+                out.push(Pending::plain(at(Issue::new(
+                    RuleCode::FieldInvalid,
+                    bad.line,
+                    bad.found,
+                    format!(
+                        "`{}` must be a list of terms; found {}",
+                        terms.field, bad.found
+                    ),
+                    format!("write `{}:` followed by `- <term>` items", terms.field),
+                ))));
+            }
         }
 
         let Some(dt) = doc_type else { continue };
 
-        if let Some(id) = d.raw_id.as_deref()
+        if let Some(id) = d.raw_id.as_str()
             && let Some(problem) = id_problem(id, dt, schema)
         {
             let fixed = suggested_id(id, dt, schema);

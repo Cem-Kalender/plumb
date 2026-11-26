@@ -25,23 +25,34 @@ pub enum Listed {
 }
 
 /// Lists candidate files under a root. Injectable so tests can shuffle the listing
-/// (determinism gate); discovery sorts the result itself.
+/// (determinism gate); discovery sorts the result itself. `prune(dir)` is true for a
+/// corpus-relative directory whose every descendant is excluded: the lister must not descend
+/// into it (and reports no errors from inside it).
 pub trait Lister: Sync {
-    fn list(&self, root: &Path) -> Vec<Listed>;
+    fn list(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<Listed>;
 }
 
-/// The real lister: walkdir, not following directory symlinks; symlinks to files are listed.
+/// The real lister: walkdir following symbolic links to files and directories (contracts/cli.md
+/// "Discovery"). Dangling links, loops and unreadable directories are listed as errors.
 pub struct WalkdirLister;
 
 impl Lister for WalkdirLister {
-    fn list(&self, root: &Path) -> Vec<Listed> {
+    fn list(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<Listed> {
         let mut out = Vec::new();
-        for entry in walkdir::WalkDir::new(root).follow_links(false) {
+        let walker = walkdir::WalkDir::new(root)
+            .follow_links(true)
+            .into_iter()
+            .filter_entry(|e| {
+                e.depth() == 0
+                    || !e.file_type().is_dir()
+                    || !e.path().strip_prefix(root).is_ok_and(prune)
+            });
+        for entry in walker {
             match entry {
                 Ok(e) => {
-                    let ft = e.file_type();
-                    let is_file = ft.is_file() || (ft.is_symlink() && e.path().is_file());
-                    if is_file && let Ok(rel) = e.path().strip_prefix(root) {
+                    if e.file_type().is_file()
+                        && let Ok(rel) = e.path().strip_prefix(root)
+                    {
                         out.push(Listed::File(rel.to_path_buf()));
                     }
                 }
@@ -53,15 +64,54 @@ impl Lister for WalkdirLister {
                         .unwrap_or_default();
                     // Deterministic text from the error kind only: walkdir's own message embeds
                     // the absolute path, and output must contain corpus-relative paths only.
-                    let message = match err.io_error() {
-                        Some(io) => format!("cannot list: {}", io.kind()),
-                        None => "cannot list: filesystem loop".to_string(),
+                    let is_link = err.path().is_some_and(|p| p.is_symlink());
+                    let message = match (err.loop_ancestor(), err.io_error()) {
+                        (Some(_), _) => "symbolic link loop".to_string(),
+                        (None, Some(io)) if is_link => {
+                            format!("cannot follow symbolic link: {}", io.kind())
+                        }
+                        (None, Some(io)) => format!("cannot list: {}", io.kind()),
+                        (None, None) => "cannot list".to_string(),
                     };
                     out.push(Listed::Error(path, message));
                 }
             }
         }
         out
+    }
+}
+
+/// Directory pruning derived from the exclude patterns. A directory `d` is pruned only when
+/// some exclude pattern has the form `P/**` and `P` matches `d`: then every descendant `d/x`
+/// matches `P/**` (globset's trailing `/**` matches everything below a matching prefix), so
+/// nothing inside `d` can be a corpus file. Any other pattern (e.g. `drafts/*.md`,
+/// `drafts/*`) never prunes — this is a proof, not a heuristic.
+pub struct Pruner {
+    prefixes: GlobSet,
+}
+
+impl Pruner {
+    pub fn new(exclude: &[String]) -> Pruner {
+        let mut b = GlobSetBuilder::new();
+        for p in exclude {
+            if let Some(prefix) = p.strip_suffix("/**")
+                && !prefix.is_empty()
+                && let Ok(g) = GlobBuilder::new(prefix).literal_separator(true).build()
+            {
+                b.add(g);
+            }
+        }
+        Pruner {
+            prefixes: b.build().unwrap_or_else(|_| GlobSet::empty()),
+        }
+    }
+
+    /// True if every path below the corpus-relative directory `dir` is excluded: `dir` or one of
+    /// its ancestors matches a prefix `P` of an exclude pattern `P/**`.
+    pub fn prunes(&self, dir: &Path) -> bool {
+        dir.ancestors()
+            .filter(|a| !a.as_os_str().is_empty())
+            .any(|a| slash_path(a).is_some_and(|d| self.prefixes.is_match(&d)))
     }
 }
 
@@ -143,10 +193,15 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
         return Err(LoadError::Schema(glob_errors));
     }
 
+    let pruner = Pruner::new(&schema.corpus.exclude);
     let mut corpus = Corpus::new(schema);
     let mut matched: Vec<(String, PathBuf)> = Vec::new();
-    for entry in lister.list(root) {
+    for entry in lister.list(root, &|dir| pruner.prunes(dir)) {
         match entry {
+            // An error on a path that is itself excluded (e.g. a dangling excluded link) is
+            // not about the corpus.
+            Listed::Error(path, _)
+                if !path.as_os_str().is_empty() && exclude.is_match(lossy(&path)) => {}
             Listed::Error(path, message) => corpus.input_errors.push(InputError {
                 path: if path.as_os_str().is_empty() {
                     ".".into()
@@ -257,5 +312,73 @@ fn read_optional(path: &Path) -> Result<Option<String>, String> {
             .map_err(|_| "not valid UTF-8".to_string()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("cannot read: {}", e.kind())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn exclude_set(patterns: &[&str]) -> GlobSet {
+        let pats: Vec<String> = patterns.iter().map(|s| s.to_string()).collect();
+        globset(&pats, "corpus.exclude", &mut Vec::new())
+    }
+
+    const DESCENDANTS: [&str; 7] = [
+        "x",
+        "x.md",
+        ".hidden",
+        "a/b.md",
+        "a/b/c/d.txt",
+        "\u{0}",
+        "[!x]",
+    ];
+
+    #[test]
+    fn prunes_only_provably_excluded_directories() {
+        let cases: [(&[&str], &[&str], &[&str]); 6] = [
+            (
+                &["drafts/**"],
+                &["drafts", "drafts/sub"],
+                &["drafts2", "a/drafts", "draft"],
+            ),
+            (&["drafts/*.md"], &[], &["drafts", "drafts/sub"]),
+            (&["drafts/*"], &[], &["drafts", "drafts/sub"]),
+            (
+                &["**/.*/**"],
+                &[".git", "a/.claude", ".git/objects"],
+                &["a.b", "src", "a/b"],
+            ),
+            (
+                &["**/node_modules/**", "README.md"],
+                &["node_modules", "x/node_modules"],
+                &["README.md", "x"],
+            ),
+            (&["drafts/**/[!x]"], &[], &["drafts", "drafts/a"]),
+        ];
+        for (patterns, pruned, kept) in cases {
+            let pruner = Pruner::new(&patterns.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+            let exclude = exclude_set(patterns);
+            for dir in pruned {
+                assert!(
+                    pruner.prunes(Path::new(dir)),
+                    "{patterns:?} should prune {dir}"
+                );
+                // Soundness: every descendant of a pruned directory is excluded.
+                for d in DESCENDANTS {
+                    let p = format!("{dir}/{d}");
+                    assert!(
+                        exclude.is_match(&p),
+                        "{patterns:?}: pruned {dir} but {p:?} is not excluded"
+                    );
+                }
+            }
+            for dir in kept {
+                assert!(
+                    !pruner.prunes(Path::new(dir)),
+                    "{patterns:?} must not prune {dir}"
+                );
+            }
+        }
     }
 }

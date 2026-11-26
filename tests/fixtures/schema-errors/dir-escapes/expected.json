@@ -1,1 +1,12 @@
-[{"key":"doc_types.procedure.dir","code":"invalid-path"},{"key":"doc_types.rule.dir","code":"invalid-path"}]
+[
+  {
+    "key": "doc_types.procedure.dir",
+    "code": "invalid-path",
+    "message": "dir `/abs/procedures` must be a relative path with `/` separators"
+  },
+  {
+    "key": "doc_types.rule.dir",
+    "code": "invalid-path",
+    "message": "dir `../outside` must stay inside the corpus (no `..` segment)"
+  }
+]

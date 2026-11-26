@@ -5,34 +5,56 @@ use plumb_core::output::OutputError;
 use plumb_core::validate::Validation;
 use plumb_core::validate::finding::Finding;
 
+/// Escape control characters so every rendered item stays on one line: `\n`, `\r`, `\t`
+/// and other controls as `\u{..}`; backslashes are kept as they are.
+pub fn esc(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => out.push_str(&format!("\\u{{{:x}}}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 /// `error: <path>:<line>: <message>` (path and line omitted when unknown).
 pub fn error_line(e: &OutputError) -> String {
     let mut loc = String::new();
     if let Some(p) = &e.path {
-        loc.push_str(p);
+        loc.push_str(&esc(p));
         if let Some(l) = e.line {
             loc.push_str(&format!(":{l}"));
         }
         loc.push_str(": ");
     }
     if let Some(k) = &e.key {
-        loc.push_str(&format!("[{k}] "));
+        loc.push_str(&format!("[{}] ", esc(k)));
     }
-    format!("error ({}): {loc}{}", e.kind, e.message)
+    format!("error ({}): {loc}{}", e.kind, esc(&e.message))
 }
 
 /// `<path>:<line>: <rule>: <message> [<value>] — fix: <fix>` plus suggestion and related.
 pub fn finding_line(f: &Finding) -> String {
-    let mut s = format!("{}:{}: {}: {}", f.path, f.line, f.rule.as_str(), f.message);
+    let mut s = format!(
+        "{}:{}: {}: {}",
+        esc(f.path.as_str()),
+        f.line,
+        f.rule.as_str(),
+        esc(&f.message)
+    );
     if !f.value.is_empty() {
-        s.push_str(&format!(" [{}]", f.value));
+        s.push_str(&format!(" [{}]", esc(&f.value)));
     }
-    s.push_str(&format!(" — fix: {}", f.fix));
+    s.push_str(&format!(" — fix: {}", esc(&f.fix)));
     if let Some(sug) = &f.suggestion {
-        s.push_str(&format!(" (did you mean `{sug}`?)"));
+        s.push_str(&format!(" (did you mean `{}`?)", esc(sug)));
     }
     for r in &f.related {
-        s.push_str(&format!("\n    see {}:{}", r.path, r.line));
+        s.push_str(&format!("\n    see {}:{}", esc(r.path.as_str()), r.line));
     }
     s
 }
@@ -80,5 +102,24 @@ mod tests {
             message: "m".into(),
         };
         assert_eq!(error_line(&e), "error (schema): plumb.toml: [doc_types] m");
+    }
+
+    #[test]
+    fn control_characters_are_escaped() {
+        let f = Issue::new(
+            RuleCode::MarkerMalformed,
+            2,
+            "<!--\nplumb:x\t-->\r",
+            "m\nn",
+            "f",
+        )
+        .at(&RelPath::new("a.md").unwrap());
+        let line = finding_line(&f);
+        assert!(
+            !line.contains('\n') && !line.contains('\r') && !line.contains('\t'),
+            "{line}"
+        );
+        assert!(line.contains("[<!--\\nplumb:x\\t-->\\r]"), "{line}");
+        assert_eq!(esc("a\u{7}b"), "a\\u{7}b");
     }
 }

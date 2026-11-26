@@ -188,9 +188,20 @@ Each entry: Decision, Rationale, Alternatives considered. Crate versions checked
 - **Decision**: workspace crate `plumb-fixtures` (`publish = false`, dev-only). It uses
   `rand_chacha::ChaCha8Rng` with a fixed seed — reproducible across platforms and rand versions —
   to generate policy corpora of 1,000 and 2,000 files:
-  - roughly 10% regulations with articles, 30% rules, 40% procedures with steps, 20% definitions;
-  - procedures `requires` 1–3 rule sections, rules `requires` 1–2 regulation articles, and
-    `uses-term` soft references to definitions from about 60% of documents.
+  - exactly 10% regulations (3–6 articles each), 30% rules (2–4 sections), 40% procedures
+    (2–5 steps), 20% definitions (one section, one declared term);
+  - references are declared **per section**, so the graph is denser than "per document"
+    suggests: every rule section `requires` 1–2 regulation articles, every procedure step
+    `requires` 1–3 rule sections (so a procedure has at least 2), and 60% of the
+    non-definition documents (≈ 49% of all files) `uses-term` one definition — half in
+    frontmatter `refs`, half as a marker in the first section;
+  - measured on the seed-1, 2,000-file corpus: 4.5 articles per regulation; 2.9 sections and
+    4.4 `requires` per rule (1.5 per section); 3.5 steps and 7.1 `requires` per procedure (2.0
+    per step); 7,872 graph nodes and 15,175 edges. Benchmarks (docs/benchmarks.md) depend on
+    these densities; changing them changes the baseline.
+  - Only the raw `next_u64` stream of `ChaCha8Rng` is used (with a modulo), not rand's
+    distribution helpers, so a corpus depends only on the seed, the file count and the
+    generator code.
 
   Broken variants apply mutations from a catalog (typo in a target, deleted anchor, duplicate ID,
   misplaced marker, marker in a `#` section, constraint violation, injected cycle, duplicate term,
@@ -243,7 +254,7 @@ Each entry: Decision, Rationale, Alternatives considered. Crate versions checked
 | clap | cli | Argument parsing. |
 | walkdir, globset | cli | File discovery and include/exclude patterns. |
 | rand_chacha | fixtures (dev) | Seeded, portable generator (R13). |
-| rand | fixtures (dev) | Sampling helpers (ranges, weighted choice, shuffle) on top of the ChaCha generator; pinned exactly with rand_chacha (R13). |
+| rand | fixtures (dev) | `Rng`/`SeedableRng` traits for the ChaCha generator (only `next_u64` is used, R13); pinned exactly with rand_chacha. |
 | tempfile | dev | Temporary corpus directories for CLI tests and generated corpora on disk. |
 | insta | dev | Golden tests. |
 | gungraun, criterion | dev (benches) | Instruction-count gate and wall-clock checks (R10). |

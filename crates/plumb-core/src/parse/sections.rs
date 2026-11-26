@@ -42,6 +42,9 @@ pub struct Section {
     pub range: Range<usize>,
     /// data-model.md `Section.parent`: nearest enclosing anchored section.
     pub parent: Option<AnchorId>,
+    /// All enclosing anchored sections, nearest first (`ancestors[0]` is `parent`). Used when
+    /// an ancestor's anchor is ambiguous (declared twice) and must be skipped.
+    pub ancestors: Vec<AnchorId>,
     /// data-model.md `Section.refs` (raw, resolved in document assembly).
     pub refs: Vec<RawRef>,
 }
@@ -59,7 +62,8 @@ pub fn build_sections(
         while stack.last().is_some_and(|(lvl, _)| *lvl >= h.level) {
             stack.pop();
         }
-        let parent = stack.iter().rev().find_map(|(_, a)| a.clone());
+        let ancestors: Vec<AnchorId> = stack.iter().rev().filter_map(|(_, a)| a.clone()).collect();
+        let parent = ancestors.first().cloned();
         // The first anchor marker is the heading's anchor, valid or not.
         let mut anchor_marker: Option<(String, u32)> = None;
         let mut refs = Vec::new();
@@ -127,6 +131,7 @@ pub fn build_sections(
                 heading_text: h.text.clone(),
                 range: h.start..end,
                 parent,
+                ancestors,
                 refs,
             });
         }

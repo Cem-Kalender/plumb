@@ -21,6 +21,7 @@ pub enum RuleCode {
     TypeMissing,
     TypeUnknown,
     RefUnknownTarget,
+    RefAmbiguousTarget,
     RefDeletedTarget,
     RefUnknownAnchor,
     RefUnknownType,
@@ -44,7 +45,7 @@ pub enum RuleCode {
 }
 
 impl RuleCode {
-    pub const ALL: [RuleCode; 34] = [
+    pub const ALL: [RuleCode; 35] = [
         RuleCode::FileEncoding,
         RuleCode::FrontmatterMissing,
         RuleCode::FrontmatterMalformed,
@@ -59,6 +60,7 @@ impl RuleCode {
         RuleCode::TypeMissing,
         RuleCode::TypeUnknown,
         RuleCode::RefUnknownTarget,
+        RuleCode::RefAmbiguousTarget,
         RuleCode::RefDeletedTarget,
         RuleCode::RefUnknownAnchor,
         RuleCode::RefUnknownType,
@@ -98,6 +100,7 @@ impl RuleCode {
             RuleCode::TypeMissing => "type.missing",
             RuleCode::TypeUnknown => "type.unknown",
             RuleCode::RefUnknownTarget => "ref.unknown-target",
+            RuleCode::RefAmbiguousTarget => "ref.ambiguous-target",
             RuleCode::RefDeletedTarget => "ref.deleted-target",
             RuleCode::RefUnknownAnchor => "ref.unknown-anchor",
             RuleCode::RefUnknownType => "ref.unknown-type",
@@ -199,6 +202,8 @@ pub struct Finding {
     pub value: String,
     pub message: String,
     pub fix: String,
+    /// Omitted from JSON when absent (contracts/findings.md: "present when").
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub suggestion: Option<String>,
     pub related: Vec<Location>,
 }
@@ -243,5 +248,18 @@ mod tests {
         sort_findings(&mut v);
         let codes: Vec<&str> = v.iter().map(|f| f.rule.as_str()).collect();
         assert_eq!(codes, ["cycle", "anchor.format", "ref.self"]);
+    }
+
+    #[test]
+    fn suggestion_is_omitted_when_absent() {
+        let p = RelPath::new("a.md").unwrap();
+        let mut f = Issue::new(RuleCode::RefSelf, 1, "x", "m", "f").at(&p);
+        assert!(!serde_json::to_string(&f).unwrap().contains("suggestion"));
+        f.suggestion = Some("y".into());
+        assert!(
+            serde_json::to_string(&f)
+                .unwrap()
+                .contains("\"suggestion\":\"y\"")
+        );
     }
 }
