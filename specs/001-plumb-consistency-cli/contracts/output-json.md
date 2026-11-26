@@ -34,8 +34,9 @@ environment data.
 | `validate` | `{ "findings": [Finding], "cycles": [CycleComponent], "counts": { "<rule>": n } }` |
 | `impact` | `{ "changed": [Address], "direct": [ImpactEntry], "transitive": [ImpactEntry], "soft": [ImpactEntry], "cycles": [CycleComponent] }` |
 | `stale` | `{ "baseline": "committed" \| "explicit", "entries": [StaleEntry], "counts": { "unresolved": n, "updated": n, "acknowledged": n } }` |
-| `lock` | `{ "written": bool, "check": "match" \| "mismatch" \| null, "refused_by": { "findings": [...], "unresolved": [StaleEntry] } }` |
-| `ack` | `{ "added": [Ack], "pruned": [Ack] }` |
+| `lock` | `{ "written": bool, "check": "match" \| "mismatch" \| null, "refused_by": { "findings": [...], "unresolved": [StaleEntry] }, "untouched_findings": n }` |
+| `ack` | `{ "added": [Ack], "pruned": [Ack], "normalized": bool }` |
+| `hook claude post-edit` / `hook claude stop` (`--format json`) | `{ "claude": object, "truncated": bool, "omitted": n }` |
 | `new` / `link` / `rename-id` | `{ "edits": [{ "path": RelPath, "kind": "create" \| "modify" }], "refused": Finding \| null }` |
 | `guide` | `{ "path": RelPath, "check": "match" \| "mismatch" \| null }` |
 | `graph` | `{ "nodes": [{ "address", "kind": "file" \| "section", "doc_type", "path", "line" }], "edges": [{ "from", "to", "type", "class", "path", "line" }], "cycles": [CycleComponent] }` |

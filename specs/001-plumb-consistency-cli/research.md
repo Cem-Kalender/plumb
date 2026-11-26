@@ -118,8 +118,10 @@ Each entry: Decision, Rationale, Alternatives considered. Crate versions checked
   - Output and lock contain only corpus-relative paths and values derived from input.
   - Line endings are normalized (`\r\n` → `\n`) before parsing.
 - **Rationale**: Principle I, made mechanical so a reviewer cannot miss it.
-- **Test**: the determinism test (Principle I gate) runs every command twice per fixture, with the
-  `Corpus` built from a shuffled file order, and compares bytes.
+- **Test**: the determinism test (Principle I gate) runs every command through the CLI layer twice
+  per fixture: once with a shuffled directory listing (injected through a `Lister` trait in
+  discovery) and once each with 1 and 8 rayon threads, then compares bytes. Shuffling at `Corpus`
+  level would prove nothing, because `Corpus.files` is a `BTreeMap`.
 
 ## R9. No git dependency
 

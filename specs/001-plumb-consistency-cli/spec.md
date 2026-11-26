@@ -212,6 +212,12 @@ that nothing new is reported.
    runs the lock check, **Then** the check fails.
 9. **Given** a lock merge conflict, **When** the user takes either side and re-runs lock, **Then**
    the resulting lock is identical whichever side was taken, and the CI lock check passes.
+10. **Given** a validation finding in a file untouched since the committed lock, and no unresolved
+    stale dependents, **When** the user runs lock, **Then** the lock is written and the untouched
+    finding is listed but does not block; **When** validation runs, **Then** it still reports the
+    finding and fails.
+11. **Given** an edit that only adds a reference marker with an unknown target, **When** the user
+    runs lock, **Then** the file counts as touched and the lock is refused.
 
 ---
 
@@ -246,6 +252,9 @@ then change the dependency again and confirm it is flagged again.
    the same result before and after.
 7. **Given** a successful lock, **When** the acknowledgements file is inspected, **Then** lock has
    not removed any entry.
+8. **Given** a union-merged acknowledgements file with unsorted and duplicate lines, **When**
+   validation runs, **Then** it reports the file as not canonical; **When** the user runs
+   `plumb ack --normalize`, **Then** the file is rewritten canonically and validation passes.
 
 ---
 
@@ -258,9 +267,9 @@ updated nor acknowledged.
 **Why this priority**: Commands only help if they are run. Hooks make the check automatic and turn
 "the agent forgot" into "the agent cannot finish".
 
-**Independent Test**: In a scripted agent session with hooks configured, edit a section with hard
-dependents and attempt to finish; confirm finishing is blocked with the list of dependents, and
-allowed after they are updated or acknowledged.
+**Independent Test**: Feed recorded hook inputs to the hook entry points: after an edit to a section
+with hard dependents, confirm the completion check blocks with the list of dependents and the
+resolution options, and allows finishing after they are updated or acknowledged.
 
 **Acceptance Scenarios**:
 
@@ -483,8 +492,9 @@ edge set.
   frontmatter, references to unknown IDs or anchors, untyped references, references with unknown
   types, malformed markers, misplaced markers, multiple anchors under one heading, section
   references without an anchor, duplicate anchors, self-references, reference constraint
-  violations (FR-013a), disallowed cycles (FR-018a) and duplicate term
-  declarations.
+  violations (FR-013a), disallowed cycles (FR-018a), duplicate term declarations, an
+  acknowledgements file not in canonical form, conflicting acknowledgement entries and malformed
+  acknowledgement entries.
 - **FR-010**: Each finding MUST state the file, line, rule, offending value and a concrete fix.
 - **FR-011**: Where a plausible correct value exists (for example a near-identical existing ID),
   the fix MUST include a suggestion. Suggestions MUST be deterministic and MUST NOT affect which
@@ -600,10 +610,15 @@ renderings are equal.
   baseline lock), or acknowledged.
 - **FR-023**: Stale MUST fail only on unresolved dependents, and MUST distinguish "no baseline
   exists" from "nothing is stale".
-- **FR-024**: Lock MUST refuse to run while validation errors or unresolved stale dependents exist,
-  listing them.
+- **FR-024**: Lock MUST refuse while unresolved stale dependents exist or while validation findings
+  exist in files added or changed since the baseline lock, listing them. A file counts as added or
+  changed ("touched") when it is absent from the committed lock or its raw content hash differs
+  from the one recorded there; the raw hash is used so that marker-only and reference-only edits
+  count. Findings in untouched files do not prevent locking; `plumb validate` in CI still reports
+  and fails on every finding in the corpus.
 - **FR-025**: The lock record MUST be stored in a text form that is stable, sorted and readable in a
-  git diff. For every ID and section address it MUST record the file path at lock time, so that
+  git diff. For every file it MUST also record a raw content hash (FR-024). For every ID and section
+  address it MUST record the file path at lock time, so that
   deleted targets can be reported with their last known location (FR-009a).
 - **FR-025a**: Lock MUST be run by the agent's finish hook once the completion check passes, and
   the updated lock is committed together with the change. Humans MAY run it by hand.
@@ -629,7 +644,9 @@ renderings are equal.
 - **FR-029**: Acknowledgements MUST be stored in one acknowledgements file at the corpus root, next
   to the lock, as one readable entry each, in sorted order, so that each addition shows as a
   self-contained change in a git diff and concurrent additions merge cleanly. Acknowledging never
-  modifies a knowledge file.
+  modifies a knowledge file. Every command that writes the file writes it in canonical form (sorted,
+  deduplicated, header first). After a union merge, `plumb ack --normalize` restores canonical
+  form; it refuses while two entries for the same (dependent, dependency, fingerprint) differ.
 - **FR-030**: Lock MUST NOT remove acknowledgements. `plumb ack --prune` MUST remove exactly the
   acknowledgements whose recorded dependency fingerprint differs from that dependency's fingerprint
   in the current lock (including dependencies no longer in the lock). Pruning MUST NOT change any
@@ -644,7 +661,10 @@ renderings are equal.
   outside the corpus.
 - **FR-032**: plumb MUST provide a completion-check entry point that fails while unresolved stale
   dependents exist and lists them with how to resolve each. When the check passes, it runs lock
-  (FR-025a).
+  (FR-025a). Validation findings block only when they are in files added or changed since the
+  baseline lock (as defined in FR-024); other findings are reported without blocking. The check
+  applies exactly the same rule as lock. If plumb cannot complete the check (schema error,
+  unreadable input, no corpus found), the check blocks and states the error; it never fails open.
 - **FR-033**: plumb MUST document (and MAY generate) the hook configuration for at least one agent
   environment (Claude Code).
 
@@ -707,8 +727,8 @@ renderings are equal.
 - **Schema**: The single project-level definition in `plumb.toml`.
 - **Finding**: A validation result with file, line, rule, offending value, fix and optional
   suggestion.
-- **Lock record**: The fingerprint of every file and anchored section, and the path of every ID, at
-  the last lock. Keyed by ID; committed with each change; regenerated, never hand-merged.
+- **Lock record**: The fingerprint of every file and anchored section, the raw content hash of every
+  file, and the path of every ID, at the last lock. Keyed by ID; committed with each change; regenerated, never hand-merged.
 - **Acknowledgement**: A record that a dependent was reviewed against a specific version
   (fingerprint) of a dependency, with a reason. Stored as one entry in the single acknowledgements
   file at the corpus root; applies only while the dependency's fingerprint is unchanged; removed
@@ -738,8 +758,10 @@ renderings are equal.
   byte-identical output in 100% of runs.
 - **SC-008**: Full validation and graph build of a 2,000-file corpus completes in under 2 seconds,
   and a single changed-file check in under 200 ms, on reference laptop hardware.
-- **SC-009**: In scripted agent sessions with hooks configured, zero sessions finish with unresolved
-  flagged dependents.
+- **SC-009**: In golden-tested hook runs, the completion check blocks finishing in 100% of cases with
+  unresolved flagged dependents, within Claude Code's Stop-hook block cap. On fixture corpora, 100%
+  of changes that reach CI with unresolved dependents fail the stale check against the target
+  branch's lock.
 - **SC-010**: 100% of files and links created only through the scaffolding commands pass
   validation.
 - **SC-011**: Every finding includes a fix, and every unknown-ID finding with a near-identical

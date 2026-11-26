@@ -17,7 +17,7 @@ Binary: `plumb`. Every command accepts the global options below. Requirement IDs
 | `validate` | Report every finding. | — | FR-009–FR-013b, FR-018a, FR-036 |
 | `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file ID, file path or section address. `--changed` (path or ID only) restricts the changed items to the file's sections whose fingerprint differs from the baseline lock. | — | FR-014–FR-018b |
 | `stale [--baseline <lock>]` | Stale dependents and their status. | — | FR-021–FR-023 |
-| `lock [--check]` | Refuse on validation errors or unresolved stale dependents; otherwise write `plumb.lock`. `--check` only compares. | `plumb.lock` | FR-024–FR-025d |
+| `lock [--check]` | Refuse while unresolved stale dependents exist or while validation findings exist in touched files (below); otherwise write `plumb.lock`. Findings in untouched files are listed but do not prevent locking. `--check` only compares. | `plumb.lock` | FR-024–FR-025d |
 | `ack <dependent> --on <dependency> --reason <text>` | Acknowledge one stale edge. | `plumb.acks` | FR-026–FR-029 |
 | `ack --prune` | Remove acknowledgements whose fp differs from the current lock. | `plumb.acks` | FR-030 |
 | `ack --normalize` | Rewrite `plumb.acks` in canonical form (after a union merge). Refuses on conflicting entries. | `plumb.acks` | FR-029 |
@@ -30,6 +30,12 @@ Binary: `plumb`. Every command accepts the global options below. Requirement IDs
 | `hook claude stop` | Claude Code Stop adapter (below). | `plumb.lock` when passing | FR-032 |
 
 `--baseline` reads a lock file from an explicit path. plumb never calls git (research R9).
+
+**Touched file**: a corpus file that is absent from the committed lock, or whose raw content hash
+differs from the `src` recorded for it there (contracts/lock-format.md). The raw hash, not the
+fingerprint, decides this, so marker-only and frontmatter-`refs`-only edits count as touches. It
+scopes which findings block `lock` and the stop hook (FR-024, FR-032). `plumb validate` always
+reports and fails on every finding in the corpus.
 
 ## Exit codes (shared by all commands)
 
@@ -61,11 +67,26 @@ reference (`code.claude.com/docs/en/hooks`), checked 2026-11-26; see research R1
   cuts at a whole entry and MUST end with a line stating that the list is truncated, how many
   entries were omitted, and the exact command that shows the full list. Golden tests cover both the
   untruncated and the truncated output.
+- **Output formats** (Principle IV): by default the adapters print Claude Code's hook JSON. With
+  `--format json` they print the plumb envelope (`plumb_format`, `command: "hook claude post-edit"`
+  or `"hook claude stop"`, `complete`, `errors`), with `result` =
+  `{ "claude": <the Claude payload>, "truncated": bool, "omitted": n }`. Both outputs are part of
+  the contract and golden-tested.
+- **Never fail open** (Principle III): the adapters always exit 0, because Claude Code treats any
+  exit code other than 0 or 2 as a non-blocking error and would let the agent finish. Errors are
+  reported inside the payload instead (below).
+- **Project-level settings only**: the hooks belong in the corpus repository's
+  `.claude/settings.json`, never in user-level settings. Outside a plumb corpus they report an
+  error by design. Documented in `docs/hooks.md`.
 
 ### `plumb hook claude post-edit`
 
 - Reads `tool_input.file_path`; converts it to a corpus-relative path (backslashes accepted).
-- Not a corpus file → exit 0, no output.
+- No `plumb.toml` found, schema error or unreadable input → `additionalContext` starts with
+  `plumb: ERROR — impact could not be computed:` followed by the error. Never silent.
+- A file inside the corpus root that is not a corpus file (excluded or not markdown) → no output.
+- No lock yet → every section of the edited file counts as changed, and the text starts with
+  `plumb: no lock yet — showing all dependents of this file.`
 - Otherwise runs `impact --changed` on the file and prints:
 
   ```json
@@ -76,18 +97,24 @@ reference (`code.claude.com/docs/en/hooks`), checked 2026-11-26; see research R1
   leaving room for the truncation notice, for example:
   `plumb: list truncated, 37 more entries omitted. Full list: plumb impact --changed rules/payment-terms.md`
 - Validation findings in the edited file are included before the impact list.
-- Exit 0 in all handled cases; the hook never blocks an edit.
+- Always exit 0; the hook never blocks an edit.
 
 ### `plumb hook claude stop`
 
-- Runs the completion check: validation plus `stale` against the committed lock.
-- Unresolved dependents or findings → prints `{"decision":"block","reason":"…"}` (same cap and
-  truncation notice as post-edit) and exits 0. Every `reason` MUST state the agent's three options
-  explicitly:
+- Runs the completion check, the same check `lock` applies (FR-024): unresolved stale dependents
+  against the committed lock (whole corpus), plus validation findings in touched files.
+- Unresolved dependents or findings in touched files → prints `{"decision":"block","reason":"…"}`
+  (same cap and truncation notice as post-edit) and exits 0. Every `reason` MUST state the agent's
+  three options explicitly:
   1. update the dependent;
   2. acknowledge it with a reason (`plumb ack <dependent> --on <dependency> --reason "…"`);
   3. report the unresolved dependents to the user.
-- Passing → runs `lock`, prints nothing, exits 0.
+  Findings in touched files are listed with the instruction to fix them.
+- No `plumb.toml` found, schema error or unreadable input →
+  `{"decision":"block","reason":"plumb could not check completion: <error>. Fix the error or report it to the user."}`,
+  exit 0.
+- Passing → runs `lock` (which succeeds under the same rule), prints nothing, exits 0. Findings in
+  untouched files never block the agent or the lock; `plumb validate` in CI reports them.
 - It blocks even when `stop_hook_active` is true: the spec requires that the agent cannot finish
   with unresolved dependents. Claude Code itself lets the agent stop after eight consecutive blocks
   without a tool call; CI's stale check against the target branch's lock (FR-025b) is the backstop
@@ -100,14 +127,15 @@ reference (`code.claude.com/docs/en/hooks`), checked 2026-11-26; see research R1
   "hooks": {
     "PostToolUse": [
       { "matcher": "Edit|Write|MultiEdit",
-        "hooks": [ { "type": "command", "command": "plumb hook claude post-edit", "timeout": 30 } ] }
+        "hooks": [ { "type": "command", "command": "plumb --root kb hook claude post-edit", "timeout": 30 } ] }
     ],
     "Stop": [
-      { "hooks": [ { "type": "command", "command": "plumb hook claude stop", "timeout": 60 } ] }
+      { "hooks": [ { "type": "command", "command": "plumb --root kb hook claude stop", "timeout": 60 } ] }
     ]
   }
 }
 ```
 
-The adapters use the corpus root found from the working directory, which Claude Code sets to the
-project directory.
+Set `--root` (relative to the project directory, where Claude Code runs hooks) whenever the corpus
+is not the project root; `kb` above is an example. Without `--root`, the adapters search upward from
+the working directory, and finding no `plumb.toml` is reported as an error, never ignored.

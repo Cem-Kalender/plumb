@@ -54,7 +54,7 @@ performance check. No user story can start before this phase is complete.
 
 - [ ] T006 Implement `RelPath`, `DocId`, `AnchorId` and `Address` in `crates/plumb-core/src/model.rs` per data-model.md `Corpus.files` (RelPath rules: `/`-separated, UTF-8, no `.`/`..`) and data-model.md `Address` (byte-order total order, file before its sections), with unit tests for ordering
 - [ ] T007 Implement the schema model in `crates/plumb-core/src/schema/mod.rs`: data-model.md `Schema`, `DocType.id_prefix`, `DocType.dir`, `FieldDef.kind`, `FieldDef.required`, `RefType.class`, `RefType.allow_cycles`, `Constraint.kind`, `IdFormat.slug_max_len`, `AnchorFormat.max_len`, `TermsDef.field`
-- [ ] T008 Implement `plumb.toml` parsing and schema validation in `crates/plumb-core/src/schema/parse.rs`: unknown keys, missing descriptions (FR-002), duplicate `DocType.id_prefix`, reserved field names (`FieldDef.name`: `id`, `type`, `refs`, terms field), reserved `RefType.name` `anchor`, and constraint shape (exactly one of `min`/`max`/`forbid`) as schema errors
+- [ ] T008 Implement `plumb.toml` parsing and schema validation in `crates/plumb-core/src/schema/parse.rs`: unknown keys, missing descriptions (FR-002), duplicate `DocType.id_prefix`, reserved field names per data-model.md `FieldDef.name`, the reference-type name grammar and the reserved name `anchor` per data-model.md `RefType.name`, unique prefixes per data-model.md `DocType.id_prefix`, and constraint shape (exactly one of `min`/`max`/`forbid`) as schema errors
 - [ ] T009 [P] Create schema-error fixtures in `tests/fixtures/schema-errors/` (one subdirectory per error with an `expected.json`) and the test `crates/plumb-core/tests/schema.rs` asserting each error exactly
 - [ ] T010 Implement `Corpus` in `crates/plumb-core/src/lib.rs` per data-model.md `Corpus` (`files`, `schema`, `lock`, `baseline`, `acks`), with `\r\n` → `\n` normalization on construction (R8)
 
@@ -78,13 +78,13 @@ performance check. No user story can start before this phase is complete.
 ### CLI skeleton
 
 - [ ] T022 Implement the clap CLI skeleton in `crates/plumb/src/cli.rs` and `crates/plumb/src/main.rs`: global `--root` (nearest ancestor with `plumb.toml`) and `--format json|text`, subcommand stubs, and the exit code enum 0–5 from contracts/cli.md in `crates/plumb/src/exit.rs`
-- [ ] T023 Implement corpus discovery in `crates/plumb/src/fs.rs`: walkdir + globset include/exclude from the schema, conversion to `RelPath` (non-UTF-8 → `file.encoding`, exit 5), byte-order sort, file reads, and loading `plumb.lock`/`plumb.acks` if present
+- [ ] T023 Implement corpus discovery in `crates/plumb/src/fs.rs`: walkdir + globset include/exclude from the schema, conversion to `RelPath` (non-UTF-8 → `file.encoding`, exit 5), byte-order sort, file reads, and loading `plumb.lock`/`plumb.acks` if present. Discovery takes the directory listing through a `Lister` trait so tests can inject a shuffled listing (determinism gate)
 - [ ] T024 [P] Implement the text renderer scaffolding in `crates/plumb/src/render.rs` (same information as JSON, one line per item)
 
 ### Fixture generator and test harness
 
 - [ ] T025 Implement the seeded clean-corpus generator in `crates/plumb-fixtures/src/generate.rs` (ChaCha8Rng, fixed seed; `rand` and `rand_chacha` pinned to exact versions (`=0.10.4`, `=0.10.0`) in `crates/plumb-fixtures/Cargo.toml` so generated corpora — and the T116 benchmark comparison — never change on dependency updates, noted in `docs/benchmarks.md`; 1,000 and 2,000 files; ~10% regulations, 30% rules, 40% procedures, 20% definitions; `requires` and `uses-term` patterns per R13), plus a `generate` CLI in `crates/plumb-fixtures/src/main.rs` that writes to `--out`
-- [ ] T026 [P] Create the shared test harness in `crates/plumb-core/tests/common/mod.rs`: load a fixture directory into a `Corpus`, build a `Corpus` from a shuffled file order, and helpers for insta JSON snapshots and determinism assertions
+- [ ] T026 [P] Create the shared test harnesses: `crates/plumb-core/tests/common/mod.rs` (load a fixture directory into a `Corpus`, insta JSON snapshot helpers) and `crates/plumb/tests/common/mod.rs` (run a command end to end through the CLI layer with (a) a shuffled `Lister` and (b) rayon pools of 1 and 8 threads, and assert byte-identical output). A shuffle at `Corpus` level cannot fail, because `Corpus.files` is a `BTreeMap`
 
 ### Early performance confirmation (gate)
 
@@ -108,13 +108,13 @@ manifest's findings on broken (SC-001, SC-014).
 
 - [ ] T028 [P] [US1] Create the clean fixture corpus in `tests/fixtures/validate-clean/` (all four doc types, frontmatter refs, section markers, constraints satisfied)
 - [ ] T029 [P] [US1] Create the deliberately broken corpus in `tests/fixtures/validate-broken/` with one occurrence of every US1 rule code from contracts/findings.md (all except `term.duplicate` and `acks.*`) and the exact expected findings in `tests/fixtures/validate-broken/expected-errors.json`
-- [ ] T030 [P] [US1] Create the marker edge-case fixtures `tests/fixtures/markers-in-code/` (markers in fenced, indented and inline code are content), `tests/fixtures/heading-levels/` (markers under `#` through `######`, two anchors under one heading, references without an anchor) and `tests/fixtures/ordinary-links/` (markdown links create no references), each with `expected-errors.json`
+- [ ] T030 [P] [US1] Create the marker edge-case fixtures `tests/fixtures/markers-in-code/` (markers in fenced, indented and inline code are content), `tests/fixtures/heading-levels/` (markers under `#` through `######`, two anchors under one heading, references without an anchor) `tests/fixtures/ordinary-links/` (markdown links create no references) and `tests/fixtures/moved-files/` (files moved and renamed after a lock, headings retitled: zero findings, SC-002), each with `expected-errors.json`
 - [ ] T031 [P] [US1] Create `tests/fixtures/constraints/` (cardinality min/max and `forbid` violations, frontmatter and marker references counted together) and `tests/fixtures/cycles/` (disallowed component, `allow_cycles = true` type, overlapping cycles, containment-step cycle) with `expected-errors.json`
 - [ ] T032 [P] [US1] Create `tests/fixtures/deleted-target/` with a `plumb.lock` listing an ID and an anchor that are now gone, expecting `ref.deleted-target` with the last path, and the moved-section case expecting the `plumb rename-id` suggestion (FR-009a, FR-005b)
 - [ ] T033 [P] [US1] Implement the mutation catalog and error manifest in `crates/plumb-fixtures/src/mutate.rs` (one mutation per US1 rule code, R13) and the `compare` subcommand in `crates/plumb-fixtures/src/main.rs`
 - [ ] T034 [US1] Write fixture-driven validation tests in `crates/plumb-core/tests/validate.rs`: every hand-written fixture against its `expected-errors.json`, and generated corpora (seeds 1–3, 1,000 and 2,000 files) against their manifests
-- [ ] T035 [P] [US1] Write the JSON golden-output test for `validate` on `tests/fixtures/validate-broken/` in `crates/plumb-core/tests/golden_validate.rs` (insta)
-- [ ] T036 [P] [US1] Write the determinism test for `validate` in `crates/plumb-core/tests/determinism.rs`: run twice with shuffled file order on every US1 fixture and assert byte-identical JSON
+- [ ] T035 [P] [US1] Write the JSON golden-output test for `validate` on `tests/fixtures/validate-broken/` in `crates/plumb-core/tests/golden_validate.rs` (insta), plus a test that renders `tests/fixtures/validate-clean/` to HTML with pulldown-cmark and asserts no marker text is visible (FR-007d)
+- [ ] T036 [P] [US1] Write the determinism test for `validate` in `crates/plumb/tests/determinism.rs`: run every US1 fixture through the CLI-layer harness (shuffled listing; 1 and 8 rayon threads) and assert byte-identical JSON
 - [ ] T037 [P] [US1] Write CLI tests for `plumb validate` exit codes 0, 1, 3 and 5 in `crates/plumb/tests/cli_validate.rs`
 
 ### Implementation for User Story 1
@@ -151,7 +151,7 @@ exactly.
 - [ ] T049 [P] [US2] Create `tests/fixtures/impact-cycles/` (hard cycle A → B → C → A, section-to-file containment cycle) with the expected impact output including the cycle components
 - [ ] T050 [US2] Write fixture-driven impact tests in `crates/plumb-core/tests/impact.rs` covering Story 2 scenarios 1–6 (ID, path and address inputs give identical results)
 - [ ] T051 [P] [US2] Write JSON golden-output tests for `impact` (default, `--soft`, with cycles) in `crates/plumb-core/tests/golden_impact.rs`
-- [ ] T052 [P] [US2] Add `impact` to the determinism test in `crates/plumb-core/tests/determinism.rs`
+- [ ] T052 [P] [US2] Add `impact` to the determinism test in `crates/plumb/tests/determinism.rs`
 
 ### Implementation for User Story 2
 
@@ -159,7 +159,7 @@ exactly.
 - [ ] T054 [US2] Implement the 0-1 BFS over reversed propagation edges in `crates/plumb-core/src/impact.rs` per data-model.md `ImpactEntry.distance` (≥ 1, containment costs 0), `ImpactEntry.via` (all references reaching at shortest distance) and the (`distance`, `address`) sort; direct and transitive lists (FR-015–FR-017)
 - [ ] T055 [US2] Implement `--soft` (direct soft referrers of the changed item, its enclosing sections and file only; data-model.md `ImpactEntry.class`) and cycle-component reporting in impact output in `crates/plumb-core/src/impact.rs` (FR-016, FR-018)
 - [ ] T056 [US2] Wire `plumb impact` in `crates/plumb/src/commands/impact.rs` with JSON and text output
-- [ ] T057 [US2] Extend `crates/plumb-core/benches/wallclock.rs` with real single-file impact on the 2,000-file corpus and update `docs/benchmarks.md`
+- [ ] T057 [US2] Extend `crates/plumb-core/benches/wallclock.rs` with real single-file impact and a full `validate` (budget: under 2 s, SC-008) on the 2,000-file corpus and update `docs/benchmarks.md`
 
 **Checkpoint**: US1 and US2 both work independently.
 
@@ -178,20 +178,20 @@ formatting-only changes → nothing stale (SC-006).
 - [ ] T058 [P] [US3] Create canonicalization fixture pairs in `tests/fixtures/canon/<rule>/{before,after}.md` with `expected.json` (`same` or `different`): one pair per FR-020a rule, per FR-020b rule and per FR-020c rule, the tight/loose list pair (R3 rule 3), and the FR-020d pairs (add, remove and rewrite an anchor marker, a reference marker and a frontmatter reference; a marker change combined with a text change)
 - [ ] T059 [P] [US3] Create `tests/fixtures/stale-basic/` (locked corpus plus `changes/` overlays: content change, formatting-only change, table-cell number, dependent updated, deleted dependency) with expected stale output per overlay
 - [ ] T060 [P] [US3] Create `tests/fixtures/stale-ci/` (base lock, PR lock that hides a change, PR without resolution) and `tests/fixtures/lock-merge/` (two lock variants after a conflict; regenerating from either gives the same bytes) (FR-025b, FR-025c)
-- [ ] T061 [P] [US3] Create `tests/fixtures/lock-lifecycle/` covering added, deleted and moved files and anchors (FR-025d) with the expected lock after `plumb lock`
+- [ ] T061 [P] [US3] Create `tests/fixtures/lock-lifecycle/` covering added, deleted and moved files and anchors (FR-025d), a pre-existing finding in an untouched file (lock succeeds, finding listed), and a marker-only edit with an unknown target (file counts as touched, lock refused) (FR-024), with the expected lock after `plumb lock`
 - [ ] T062 [US3] Write the canonicalization test `crates/plumb-core/tests/canon.rs` iterating all pairs in `tests/fixtures/canon/`
-- [ ] T063 [US3] Write fixture-driven stale and lock tests in `crates/plumb-core/tests/stale.rs` covering Story 3 scenarios 1–9
+- [ ] T063 [US3] Write fixture-driven stale and lock tests in `crates/plumb-core/tests/stale.rs` covering Story 3 scenarios 1–11
 - [ ] T064 [P] [US3] Write JSON golden-output tests for `stale` and `lock` (written, refused, check mismatch) in `crates/plumb-core/tests/golden_stale.rs`, and a golden test of the `plumb.lock` file bytes
-- [ ] T065 [P] [US3] Add `stale` and `lock` to the determinism test in `crates/plumb-core/tests/determinism.rs`
+- [ ] T065 [P] [US3] Add `stale` and `lock` to the determinism test in `crates/plumb/tests/determinism.rs`
 - [ ] T066 [P] [US3] Write CLI tests for `plumb stale --baseline`, exit 4 (no baseline) and `plumb lock --check` in `crates/plumb/tests/cli_stale.rs`
 
 ### Implementation for User Story 3
 
 - [ ] T067 [US3] Implement the canonical token stream and fingerprints in `crates/plumb-core/src/canon.rs` per R3 rules 1–9 and data-model.md `Fingerprint` (128-bit BLAKE3, 32 hex chars), `Section.fingerprint` (includes subsections, markers removed) and `Document.fingerprint` (frontmatter without `id`/`refs`)
 - [ ] T068 [US3] Write `docs/canonicalization.md` documenting every rule with its fixture pair (FR-020)
-- [ ] T069 [US3] Implement `plumb.lock` writing in `crates/plumb-core/src/lockfile.rs` (header, node entries with path and fp for every file and anchored section, edge entries, fixed key order, sorted) per contracts/lock-format.md
+- [ ] T069 [US3] Implement `plumb.lock` writing in `crates/plumb-core/src/lockfile.rs` (header, node entries with path and fp for every file and anchored section, the raw content hash `src` on file nodes per data-model.md Lock `node`, edge entries, fixed key order, sorted) per contracts/lock-format.md
 - [ ] T070 [US3] Implement staleness in `crates/plumb-core/src/stale.rs` per data-model.md `StaleEntry.status` (`unresolved` and `updated` here; `acknowledged` in US4): direct hard dependencies only, baseline = explicit or committed lock, deleted dependencies, "no baseline" result (FR-021–FR-023)
-- [ ] T071 [US3] Implement the lock operation in `crates/plumb-core/src/lockfile.rs`: refuse on validation errors or unresolved stale entries (FR-024), and the check mode comparing regenerated bytes (FR-025b)
+- [ ] T071 [US3] Implement the lock operation in `crates/plumb-core/src/lockfile.rs`: refuse while unresolved stale entries exist or while findings exist in touched files (absent from the committed lock or with a different `src`), listing untouched findings without refusing (FR-024); expose the same rule as the completion check used by the stop hook (FR-032); and the check mode comparing regenerated bytes (FR-025b)
 - [ ] T072 [US3] Wire `plumb stale [--baseline]` and `plumb lock [--check]` in `crates/plumb/src/commands/stale.rs` and `crates/plumb/src/commands/lock.rs`, with atomic lock writes in `crates/plumb/src/fs.rs` (R15)
 
 **Checkpoint**: staleness works with commit-based and CI baselines.
@@ -212,7 +212,7 @@ formatting-only changes → nothing stale (SC-006).
 - [ ] T074 [P] [US4] Create union-merge fixtures in `tests/fixtures/acks-union-merge/{unsorted,duplicate,conflict,malformed,header-misplaced}/` with expected `acks.not-canonical`, `acks.conflict` and `acks.malformed` findings, and expected `--normalize` results (refused on conflict)
 - [ ] T075 [US4] Write fixture-driven ack tests in `crates/plumb-core/tests/acks.rs` covering Story 4 scenarios 1–7, "prune never changes stale results" (SC-013) and normalize/refusal behavior
 - [ ] T076 [P] [US4] Write JSON golden-output tests for `ack`, `ack --prune`, `ack --normalize` and `stale` with acknowledged entries, plus a golden test of `plumb.acks` bytes, in `crates/plumb-core/tests/golden_acks.rs`
-- [ ] T077 [P] [US4] Add `ack` operations to the determinism test in `crates/plumb-core/tests/determinism.rs`
+- [ ] T077 [P] [US4] Add `ack` operations to the determinism test in `crates/plumb/tests/determinism.rs`
 
 ### Implementation for User Story 4
 
@@ -236,18 +236,18 @@ scripted session, finishing is blocked until dependents are resolved (SC-009).
 
 ### Tests for User Story 5 (MANDATORY) ⚠️
 
-- [ ] T083 [P] [US5] Create `tests/fixtures/hooks/` with a locked corpus, edited-file overlays (small impact; impact larger than the 9,000-character cap; file outside the corpus; Windows backslash path) and recorded stdin JSON for PostToolUse and Stop (`stop_hook_active` false and true)
+- [ ] T083 [P] [US5] Create `tests/fixtures/hooks/` with a locked corpus, edited-file overlays (small impact; impact larger than the 9,000-character cap; file outside the corpus; Windows backslash path; corpus without `plumb.lock`; pre-existing finding in an untouched file; invalid `plumb.toml`; unreadable file; working directory with no `plumb.toml` found) and recorded stdin JSON for PostToolUse and Stop (`stop_hook_active` false and true)
 - [ ] T084 [P] [US5] Create the broken variant `tests/fixtures/hooks-broken/` (edited file with validation findings; stop with findings and unresolved dependents)
-- [ ] T085 [US5] Write golden tests in `crates/plumb/tests/hooks.rs` for post-edit (normal, truncated — asserting the truncation line with omitted count and full-list command — outside corpus, backslash path) and stop (block reason listing update / acknowledge with reason / report to user, truncated block, passing run writes the lock)
+- [ ] T085 [US5] Write golden tests in `crates/plumb/tests/hooks.rs` for post-edit (normal, truncated — asserting the truncation line with omitted count and full-list command — outside corpus, backslash path) and stop (block reason listing update / acknowledge with reason / report to user, truncated block, passing run writes the lock, pre-existing untouched finding does not block), the error paths (post-edit `plumb: ERROR` context; stop blocks with the error for schema error, unreadable input and no corpus found; never a non-zero exit), the no-lock fallback, and both adapters with `--format json` (plumb envelope)
 - [ ] T086 [P] [US5] Write the impact `--changed` tests and golden output in `crates/plumb-core/tests/impact_changed.rs`
-- [ ] T087 [P] [US5] Add `impact --changed` and both adapters to the determinism tests in `crates/plumb-core/tests/determinism.rs` and `crates/plumb/tests/hooks.rs`
+- [ ] T087 [P] [US5] Add `impact --changed` and both adapters to the determinism tests in `crates/plumb/tests/determinism.rs` and `crates/plumb/tests/hooks.rs`
 
 ### Implementation for User Story 5
 
-- [ ] T088 [US5] Implement `impact --changed` in `crates/plumb-core/src/impact.rs`: changed items are the file's sections and file whose fingerprint differs from the baseline lock (all of them for a new file); exit 4 without a baseline. Then re-check the 200 ms budget on the real `impact --changed` path (corpus parse, lock read, fingerprinting of the edited file, impact) on the 2,000-file corpus in `crates/plumb-core/benches/wallclock.rs` and record it in `docs/benchmarks.md`. **Gate**: if it fails, stop and revisit the cache decision (R10)
-- [ ] T089 [US5] Implement the adapters in `crates/plumb/src/hook.rs` as pure translation (stdin parse → core calls already used by `impact --changed`, `validate`, `stale`, `lock` → output JSON): 9,000-character cap cut at whole entries with the mandatory truncation line; stop block reason with the three options; no other logic (contracts/cli.md)
+- [ ] T088 [US5] Implement `impact --changed` in `crates/plumb-core/src/impact.rs`: changed items are the file's sections and file whose fingerprint differs from the baseline lock (all of them for a new file); exit 4 without a baseline for the CLI, while the post-edit adapter uses the all-sections fallback (contracts/cli.md). Then re-check the 200 ms budget on the real `impact --changed` path (corpus parse, lock read, fingerprinting of the edited file, impact) on the 2,000-file corpus in `crates/plumb-core/benches/wallclock.rs` and record it in `docs/benchmarks.md`. **Gate**: if it fails, stop and revisit the cache decision (R10)
+- [ ] T089 [US5] Implement the adapters in `crates/plumb/src/hook.rs` as pure translation (stdin parse → core calls already used by `impact --changed`, `validate`, `stale`, `lock` → output JSON): 9,000-character cap cut at whole entries with the mandatory truncation line; stop block reason with the three options; error paths reported in the payload with exit 0 (never fail open); `--format json` plumb envelope; the touched-file rule comes from the core (T071), not the adapter; no other logic (contracts/cli.md)
 - [ ] T090 [US5] Wire `plumb hook claude post-edit` and `plumb hook claude stop` in `crates/plumb/src/commands/hook.rs`
-- [ ] T091 [P] [US5] Write `examples/claude-code/settings.json` and `docs/hooks.md` (setup, matcher, minimum Claude Code version 2.1.143 for the Stop-hook block cap, `.gitattributes` union-merge line, behavior when blocks run out, CI as backstop)
+- [ ] T091 [P] [US5] Write `examples/claude-code/settings.json` and `docs/hooks.md` (setup in project-level `.claude/settings.json` of the corpus repository only — never user-level settings, because outside a plumb corpus the hooks report an error by design; `--root` when the corpus is not the project root; matcher; minimum Claude Code version 2.1.143 for the Stop-hook block cap; `.gitattributes` union-merge line, behavior when blocks run out, CI as backstop)
 
 **Checkpoint**: agents get impact automatically and cannot finish with unresolved dependents.
 
@@ -267,7 +267,7 @@ scripted session, finishing is blocked until dependents are resolved (SC-009).
 - [ ] T093 [P] [US6] Create `tests/fixtures/renames/` (ID rename touching frontmatter refs, markers, acks and lock; target ID already exists) and `tests/fixtures/moved-sections/` (anchor renamed within a file; section moved by hand across files, then `rename-id`) with expected outputs
 - [ ] T094 [US6] Write EditPlan tests in `crates/plumb-core/tests/edit.rs` covering Story 6 scenarios 1–7, idempotent `link`, and "rename alone causes no staleness"
 - [ ] T095 [P] [US6] Write JSON golden-output tests and golden file-content snapshots for `new`, `link` and `rename-id` in `crates/plumb-core/tests/golden_edit.rs`
-- [ ] T096 [P] [US6] Add `new`, `link` and `rename-id` EditPlans to the determinism test in `crates/plumb-core/tests/determinism.rs`
+- [ ] T096 [P] [US6] Add `new`, `link` and `rename-id` EditPlans to the determinism test in `crates/plumb/tests/determinism.rs`
 
 ### Implementation for User Story 6
 
@@ -348,7 +348,7 @@ outdated guidance.
 
 - [ ] T113 [P] Generate JSON Schema files for every command's output into `schemas/` and add `crates/plumb-core/tests/json_schema.rs`, which fails if the committed files differ from the generated ones (R12)
 - [ ] T114 [P] Write `docs/exit-codes.md` (table from contracts/cli.md) and `docs/lock-format.md` (from contracts/lock-format.md)
-- [ ] T115 [P] Add instruction-count benchmarks with gungraun in `crates/plumb-core/benches/instructions.rs`: full validate and graph of the generated 2,000-file corpus, single-file impact, and stale
+- [ ] T115 [P] Add instruction-count benchmarks with gungraun in `crates/plumb-core/benches/instructions.rs`: full validate and graph of the generated 2,000-file corpus, single-file impact, stale, and cycle detection on a cycle-heavy generated corpus at 1,000 and 2,000 files to confirm linear growth (SC-015; add the cycle-heavy option to `crates/plumb-fixtures/src/generate.rs`)
 - [ ] T116 Add the Linux benchmark gate job to `.github/workflows/ci.yml`: run the gungraun benchmarks on the merge base and on the PR in the same job, and fail on a regression above the threshold
 - [ ] T117 Record the regression threshold (proposed 3% of total instructions per benchmark), reference hardware and current wall-clock results in `docs/benchmarks.md`, and check that the threshold is met on the current main branch (Principle VI)
 - [ ] T118 [P] Write the CI example `examples/github-actions/plumb.yml` and `docs/ci.md`: `plumb validate`, `git show origin/main:plumb.lock > "$RUNNER_TEMP/base.lock"` then `plumb stale --baseline`, skip with a notice when the base has no lock, `plumb lock --check`, `plumb ack --prune` on main only, and the benchmark gate (R9)
@@ -406,7 +406,7 @@ Task: "Create marker edge-case fixtures in tests/fixtures/markers-in-code/, head
 Task: "Create tests/fixtures/constraints/ and tests/fixtures/cycles/"
 Task: "Implement the mutation catalog in crates/plumb-fixtures/src/mutate.rs"
 Task: "Golden test in crates/plumb-core/tests/golden_validate.rs"
-Task: "Determinism test in crates/plumb-core/tests/determinism.rs"
+Task: "Determinism test in crates/plumb/tests/determinism.rs"
 
 # Then independent rule modules in parallel:
 Task: "Frontmatter/field/ID/type rules in crates/plumb-core/src/validate/fields.rs"
@@ -447,5 +447,5 @@ US6–US7 and US9 follow once their dependencies land.
 - [P] tasks touch different files and have no dependency on incomplete tasks.
 - Every bug fix adds or extends a fixture (Principle VII).
 - Any new dependency needs a one-line reason in the PR or commit (Principle VIII).
-- `crates/plumb-core/tests/determinism.rs` is extended by every story; keep its cases sorted by
+- Determinism cases run through the CLI layer (`crates/plumb/tests/determinism.rs`) with a shuffled listing and 1 and 8 rayon threads. `crates/plumb/tests/determinism.rs` is extended by every story; keep its cases sorted by
   fixture name to avoid merge conflicts between parallel stories.

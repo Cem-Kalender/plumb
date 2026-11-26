@@ -161,6 +161,20 @@ kept thin enough that its tests mostly cover discovery, writes, exit codes and h
 - The single-file impact benchmark (2,000 files, no cache) comes before any feature that assumes no
   cache.
 
+## Analysis Remediation (2026-11-26)
+
+- Hook adapters support `--format json` (plumb envelope) next to Claude Code's format (Principle
+  IV), and never fail open: errors are reported in the payload and the stop hook blocks on them
+  (Principle III).
+- `lock` and the stop hook share one rule (FR-024, FR-032): refuse or block on unresolved stale
+  dependents and on findings in touched files only. A touched file is absent from the committed lock
+  or has a different raw content hash (`src`, new in file lock entries). `plumb validate` still
+  fails on every finding.
+- Hooks are project-level only and take `--root` when the corpus is not the project root; without a
+  lock, post-edit falls back to all sections of the edited file.
+- Determinism tests run through the CLI layer with a shuffled listing and 1/8 rayon threads.
+- SC-009 is measured by golden hook tests plus the CI stale check, within Claude Code's block cap.
+
 ## Complexity Tracking
 
 No constitution violations. Deviations from the planning input, all confirmed by the user on
@@ -169,7 +183,7 @@ No constitution violations. Deviations from the planning input, all confirmed by
 | Deviation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
 | Two extra subcommands: `plumb hook claude post-edit` / `stop` | Claude Code only passes context through `hookSpecificOutput.additionalContext` (10,000-character cap), and Windows hooks deliver backslash paths. An adapter formats and truncates deterministically and is golden-tested. | Shell scripts with `jq`: an extra tool, platform-dependent, untested output format. |
-| Completion check = `hook claude stop` (validate + stale, then `lock`) | FR-032 requires a check that runs lock when it passes. `lock` already refuses on unresolved dependents, so no separate `check` command is needed. | A separate `plumb check` command: duplicates lock's refusal logic. |
+| Completion check = `hook claude stop` (lock's rule, then `lock`) | FR-032 requires a check that runs lock when it passes. `lock` and the stop hook share one rule (unresolved dependents, findings in touched files), so no separate `check` command is needed. | A separate `plumb check` command: duplicates lock's refusal logic. |
 | `impact --changed` | The post-edit hook must report the edit's impact, not every dependent of the whole file. | Whole-file impact: floods the agent after every small edit. |
 | gungraun instead of iai-callgrind | iai-callgrind was renamed to gungraun (same project). | Pinning the old name: no further releases. |
 | Stop hook blocks even when `stop_hook_active` is true | The spec requires the agent cannot finish with unresolved dependents. Claude Code's eight-consecutive-block limit prevents infinite loops; CI is the backstop. | Honoring `stop_hook_active`: lets the agent finish on the second try. |

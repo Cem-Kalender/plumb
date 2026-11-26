@@ -17,9 +17,9 @@ Covers FR-019, FR-025–FR-030. Both files live at the corpus root and are commi
 
 ```jsonl
 {"plumb_lock":1}
-{"node":"proc-invoice-approval","path":"procedures/invoice-approval.md","fp":"8f1c0a7e3b9d4c2a61f0e5d7b8a93c41"}
+{"node":"proc-invoice-approval","path":"procedures/invoice-approval.md","fp":"8f1c0a7e3b9d4c2a61f0e5d7b8a93c41","src":"77aa01bc5e9f30d2c4b6a8e0f1d3c5b7"}
 {"node":"proc-invoice-approval#step-2","path":"procedures/invoice-approval.md","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5"}
-{"node":"rule-payment-terms","path":"rules/payment-terms.md","fp":"c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1"}
+{"node":"rule-payment-terms","path":"rules/payment-terms.md","fp":"c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1","src":"3e5c7a9b1d0f2e4a6c8b0d2f4a6e8c01"}
 {"node":"rule-payment-terms#grace-period","path":"rules/payment-terms.md","fp":"5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d"}
 {"edge":"proc-invoice-approval#step-2","type":"requires","to":"rule-payment-terms#grace-period"}
 ```
@@ -27,7 +27,7 @@ Covers FR-019, FR-025–FR-030. Both files live at the corpus root and are commi
 | Entry | Keys (in order) | Sort |
 |-------|-----------------|------|
 | header | `plumb_lock` | first |
-| node | `node` (address), `path`, `fp` | by address, byte order |
+| node | `node` (address), `path`, `fp`, and for file nodes only `src` | by address, byte order |
 | edge | `edge` (source address), `type`, `to` | after all nodes; by (source, type, target) |
 
 - Written only by `plumb lock` and `plumb rename-id`.
