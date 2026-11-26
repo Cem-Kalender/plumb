@@ -40,4 +40,6 @@ present when a deterministic hint exists (research R14). All findings are errors
 | `acks.conflict` | Two `plumb.acks` entries with the same (dependent, dependency, fp) but different content. | — |
 | `acks.malformed` | A `plumb.acks` line that is not a valid entry. | — |
 
+Suggestions follow the local rule (research R14): a suggestion must (a) make the reported finding go away when applied, and (b) not cause a new finding at the same spot: same reference (incl. its constraint.forbid, ref.self, ambiguity, unknown target/anchor), same frontmatter key or field (incl. duplicate key and the field's value kind/enum/date), same anchor or ID (incl. duplicates), and (c) for an id.format or anchor change on an address that other documents reference, suggest the `plumb rename-id <old> <new>` command instead of a hand edit (or no suggestion if rename-id cannot apply). Cascades elsewhere (e.g. a repaired type exposing field checks, constraint.min/max of a now-checkable document, newly checkable unsourced refs) are allowed and must be documented in R14.
+
 Findings are sorted by (`path`, `line`, `rule`, `value`).

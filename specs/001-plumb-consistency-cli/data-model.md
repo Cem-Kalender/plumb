@@ -138,9 +138,17 @@ Findings are sorted by (`path`, `line`, `rule`, `value`). There is one severity:
 
 ### CycleComponent
 
-`members: Vec<Address>` (byte-sorted) and `example: Vec<CycleStep>`, where each step is a
-`Ref { loc }` or `Contains`. Example = shortest cycle through `members[0]`, with ties broken by
-lexicographic order of the address sequence (FR-018b).
+`members: Vec<Address>` (byte-sorted), `example: Vec<CycleStep>`, `allowed: bool` and
+`disallowed: Vec<CycleStep>`. A `CycleStep` is `from`, `to`, `kind` (`ref` or `contains`), and
+for references `type`, `path` and `line`. Example = shortest cycle through `members[0]`, with
+ties broken by lexicographic order of the address sequence (FR-018b). `disallowed` = the
+component's internal hard references whose type has `allow_cycles = false`, sorted; the component
+is allowed (no finding) exactly when it is empty.
+
+### ValidateResult
+
+`findings: Vec<Finding>`, `cycles: Vec<CycleComponent>` (every cyclic component, allowed ones
+included), `counts: BTreeMap<rule, n>`, `files: n` (corpus files validated).
 
 ### ImpactEntry
 

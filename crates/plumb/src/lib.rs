@@ -3,6 +3,7 @@
 //! thread count (determinism gate).
 
 pub mod cli;
+pub mod commands;
 pub mod exit;
 pub mod fs;
 pub mod render;
@@ -75,6 +76,7 @@ where
 
 fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     match &cli.command {
+        Command::Validate => commands::validate::run(cli, env, out),
         Command::DebugParse => debug_parse(cli, env, out),
         other => {
             let _ = writeln!(err, "plumb {}: not implemented yet", other.name());
@@ -135,7 +137,7 @@ fn emit_errors(cli: &Cli, out: &mut dyn Write, errors: Vec<OutputError>) -> i32 
 }
 
 /// Load the corpus or produce the exit-3 output.
-fn load(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> Result<Corpus, i32> {
+pub(crate) fn load(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> Result<Corpus, i32> {
     let root = resolve_root(cli, &env.cwd).map_err(|e| emit_errors(cli, out, vec![*e]))?;
     load_corpus(&root, env.lister)
         .map_err(|LoadError::Schema(errors)| emit_errors(cli, out, errors))

@@ -79,6 +79,12 @@ How the CLI finds corpus files under the corpus root (the directory holding `plu
 | 4 | No baseline. | `stale` or `impact --changed` with no lock and no `--baseline` (FR-023). |
 | 5 | Input error; result incomplete. | Unreadable file, non-UTF-8 path, write failure, malformed lock or acks file. |
 
+Precedence when several apply: 3 (schema) before anything else; then 5 whenever any input could
+not be read (non-UTF-8 content or path, unreadable file, malformed lock or acks file) — such
+content is also reported as `file.encoding` findings where it has a path; otherwise 1 whenever
+findings exist, even if `complete` is false because malformed or unsupported frontmatter left
+references unprocessed (that is a finding, not an input error); otherwise 0.
+
 Any other code (for example 101 on panic) is a bug. JSON output, when requested, is written for
 codes 0, 1, 3, 4 and 5, with `complete: false` whenever input could not be fully processed.
 

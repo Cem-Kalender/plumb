@@ -52,3 +52,29 @@ fn example_schema_matches_contract() {
     let end = start + contract[start..].find("```").unwrap();
     assert_eq!(&contract[start..end], example);
 }
+
+/// Fixture schemas are the example schema, possibly extended (extra types, fields, constraints):
+/// every line of examples/schema/plumb.toml appears in each fixture's plumb.toml, in order, so
+/// a change to the example (such as a new exclude pattern) cannot silently drift.
+#[test]
+fn fixture_schemas_extend_the_example_schema() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let example = fs::read_to_string(root.join("examples/schema/plumb.toml")).unwrap();
+    let mut checked = 0;
+    for entry in fs::read_dir(root.join("tests/fixtures")).unwrap() {
+        let path = entry.unwrap().path().join("plumb.toml");
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let mut lines = text.lines();
+        for want in example.lines() {
+            assert!(
+                lines.any(|l| l == want),
+                "{}: missing or out of order: {want:?}",
+                path.display()
+            );
+        }
+        checked += 1;
+    }
+    assert!(checked >= 10, "{checked}");
+}

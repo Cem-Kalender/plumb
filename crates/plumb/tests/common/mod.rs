@@ -104,3 +104,23 @@ pub fn generated_corpus(seed: u64, files: usize) -> tempfile::TempDir {
     write("plumb.lock", &g.lock);
     dir
 }
+
+/// Write a generated broken corpus (with `manifest.json`) to a fresh temporary directory.
+pub fn generated_broken_corpus(seed: u64, files: usize) -> tempfile::TempDir {
+    let b = plumb_fixtures::broken(seed, files);
+    let dir = tempfile::tempdir().unwrap();
+    let write = |rel: &str, content: &str| {
+        let p = dir.path().join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, content).unwrap();
+    };
+    for (p, c) in &b.generated.files {
+        write(p, c);
+    }
+    write("plumb.toml", &b.generated.schema);
+    write("plumb.lock", &b.generated.lock);
+    let mut m = serde_json::to_string_pretty(&b.manifest).unwrap();
+    m.push('\n');
+    write("manifest.json", &m);
+    dir
+}

@@ -16,7 +16,9 @@ use petgraph::Direction;
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::visit::EdgeRef;
 
-use crate::model::{Address, AnchorId, DocId, Location};
+use serde::Serialize;
+
+use crate::model::{Address, AnchorId, DocId, Location, RelPath};
 use crate::parse::{Document, Reference};
 use crate::schema::{RefClass, Schema};
 
@@ -71,10 +73,12 @@ pub fn is_self_reference(doc: &Document, source: &Address, target: &Address) -> 
     let Some(target_anchor) = target.anchor() else {
         return true; // a section referencing its own file
     };
-    doc.sections
-        .iter()
-        .filter(|s| s.anchor.as_str() == anchor)
-        .any(|s| s.ancestors.iter().any(|a| a.as_str() == target_anchor))
+    // A lookup in the per-file ancestor index (O(log n)), not a scan of the sections.
+    crate::work::lookup(doc.ancestors.len());
+    doc.ancestors.get(anchor).is_some_and(|set| {
+        crate::work::lookup(set.len());
+        set.contains(target_anchor)
+    })
 }
 
 impl Graph {
@@ -270,6 +274,162 @@ impl Graph {
             .collect();
         out.sort();
         out
+    }
+}
+
+/// One step of an example cycle (data-model.md `CycleComponent`): a reference with its source
+/// location, or a containment step (a file or section containing a section).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct CycleStep {
+    pub from: Address,
+    pub to: Address,
+    /// `ref` or `contains`.
+    pub kind: &'static str,
+    #[serde(rename = "type")]
+    pub ref_type: Option<String>,
+    pub path: Option<RelPath>,
+    pub line: Option<u32>,
+}
+
+/// A strongly connected component of the propagation graph with more than one member
+/// (FR-018a/b). `allowed` is true when every hard reference inside it has a reference type with
+/// `allow_cycles = true`; such components are reported in results but are not findings.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct CycleComponent {
+    /// Member addresses in byte order.
+    pub members: Vec<Address>,
+    /// The shortest cycle through `members[0]`, starting there; ties broken by the byte order
+    /// of the address sequence.
+    pub example: Vec<CycleStep>,
+    pub allowed: bool,
+    /// The hard references inside the component whose type does not allow cycles (empty when
+    /// `allowed`), sorted by (from, to, type, location). These are what make it an error.
+    pub disallowed: Vec<CycleStep>,
+}
+
+impl Graph {
+    fn step(&self, from: NodeIndex, to: NodeIndex, kind: &EdgeKind) -> CycleStep {
+        let (k, ref_type, path, line) = match kind {
+            EdgeKind::Ref { ref_type, loc, .. } => (
+                "ref",
+                Some(ref_type.clone()),
+                Some(loc.path.clone()),
+                Some(loc.line),
+            ),
+            EdgeKind::Contains => ("contains", None, None, None),
+        };
+        CycleStep {
+            from: self.graph[from].clone(),
+            to: self.graph[to].clone(),
+            kind: k,
+            ref_type,
+            path,
+            line,
+        }
+    }
+
+    /// Every cyclic component of the propagation graph (hard references + containment), sorted
+    /// by smallest member. Linear in the size of the graph: one Kosaraju pass plus one BFS per
+    /// component; individual cycles are never enumerated (FR-018b).
+    pub fn cycle_components(&self, schema: &Schema) -> Vec<CycleComponent> {
+        // The propagation subgraph with identical node indices.
+        let mut prop: DiGraph<(), ()> = DiGraph::with_capacity(self.graph.node_count(), 0);
+        for _ in self.graph.node_indices() {
+            prop.add_node(());
+        }
+        for e in self.graph.edge_references() {
+            if e.weight().propagates() {
+                prop.add_edge(e.source(), e.target(), ());
+            }
+        }
+        let mut out = Vec::new();
+        // Kosaraju, not Tarjan: petgraph's Tarjan recurses once per node on a path and overflows
+        // the stack on a long cyclic chain; Kosaraju's DFS is iterative. Both are linear, and
+        // component order does not matter (sorted below).
+        for scc in petgraph::algo::kosaraju_scc(&prop) {
+            if scc.len() < 2 {
+                continue;
+            }
+            let within: BTreeSet<NodeIndex> = scc.iter().copied().collect();
+            let mut members: Vec<Address> = scc.iter().map(|n| self.graph[*n].clone()).collect();
+            members.sort();
+            let mut disallowed: Vec<CycleStep> = Vec::new();
+            for n in &within {
+                for (t, k) in self.outgoing(*n) {
+                    crate::work::step(1);
+                    if !within.contains(&t) {
+                        continue;
+                    }
+                    if let EdgeKind::Ref {
+                        class: RefClass::Hard,
+                        ref_type,
+                        ..
+                    } = k
+                        && !schema
+                            .ref_types
+                            .get(ref_type)
+                            .is_some_and(|rt| rt.allow_cycles)
+                    {
+                        disallowed.push(self.step(*n, t, k));
+                    }
+                }
+            }
+            disallowed.sort_by(|a, b| {
+                (&a.from, &a.to, &a.ref_type, &a.path, a.line).cmp(&(
+                    &b.from,
+                    &b.to,
+                    &b.ref_type,
+                    &b.path,
+                    b.line,
+                ))
+            });
+            let allowed = disallowed.is_empty();
+            let start = self.index[&members[0]];
+            let example = self.shortest_cycle(start, &within);
+            out.push(CycleComponent {
+                members,
+                example,
+                allowed,
+                disallowed,
+            });
+        }
+        out.sort_by(|a, b| a.members[0].cmp(&b.members[0]));
+        out
+    }
+
+    /// BFS from `start` inside `within` over propagating edges in [`Graph::outgoing`] order
+    /// (sorted by address, then edge kind); the first node found with an edge back to `start`
+    /// closes the shortest, lexicographically smallest cycle.
+    fn shortest_cycle(&self, start: NodeIndex, within: &BTreeSet<NodeIndex>) -> Vec<CycleStep> {
+        let mut parent: BTreeMap<NodeIndex, (NodeIndex, &EdgeKind)> = BTreeMap::new();
+        let mut seen = BTreeSet::from([start]);
+        let mut queue = VecDeque::from([start]);
+        while let Some(u) = queue.pop_front() {
+            for (v, kind) in self.outgoing(u) {
+                crate::work::step(1);
+                if !kind.propagates() || !within.contains(&v) {
+                    continue;
+                }
+                if v == start {
+                    let mut steps = vec![self.step(u, v, kind)];
+                    let mut cur = u;
+                    while cur != start {
+                        let (p, pk) = parent[&cur];
+                        steps.push(self.step(p, cur, pk));
+                        cur = p;
+                    }
+                    steps.reverse();
+                    return steps;
+                }
+                if seen.insert(v) {
+                    parent.insert(v, (u, kind));
+                    queue.push_back(v);
+                }
+            }
+        }
+        Vec::new()
     }
 }
 

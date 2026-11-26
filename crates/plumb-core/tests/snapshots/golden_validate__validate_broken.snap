@@ -1,0 +1,452 @@
+---
+source: crates/plumb-core/tests/golden_validate.rs
+expression: env.to_json()
+---
+{
+  "plumb_format": 1,
+  "command": "validate",
+  "complete": false,
+  "result": {
+    "findings": [
+      {
+        "rule": "type.unknown",
+        "path": "misc/bad-type.md",
+        "line": 3,
+        "value": "definiton",
+        "message": "unknown document type `definiton`",
+        "fix": "use one of the types in plumb.toml: definition, procedure, regulation, rule",
+        "suggestion": "definition",
+        "related": []
+      },
+      {
+        "rule": "frontmatter.duplicate-key",
+        "path": "misc/dupkey.md",
+        "line": 5,
+        "value": "title",
+        "message": "key `title` appears more than once",
+        "fix": "keep one `title` entry and delete the other",
+        "related": []
+      },
+      {
+        "rule": "frontmatter.malformed",
+        "path": "misc/malformed.md",
+        "line": 3,
+        "value": "title: a: b",
+        "message": "frontmatter is not valid YAML: mapping values are not allowed in this context",
+        "fix": "fix the YAML syntax on this line",
+        "related": []
+      },
+      {
+        "rule": "frontmatter.missing",
+        "path": "misc/no-frontmatter.md",
+        "line": 1,
+        "value": "",
+        "message": "file has no frontmatter block",
+        "fix": "start the file with a `---` block containing at least `id` and `type`, or exclude it from the corpus in plumb.toml",
+        "related": []
+      },
+      {
+        "rule": "id.missing",
+        "path": "misc/no-id.md",
+        "line": 1,
+        "value": "",
+        "message": "the frontmatter has no `id`",
+        "fix": "add `id: <prefix>-<slug>` with the prefix of the document type",
+        "related": []
+      },
+      {
+        "rule": "type.missing",
+        "path": "misc/no-type.md",
+        "line": 1,
+        "value": "",
+        "message": "the frontmatter has no `type`",
+        "fix": "add `type: <doc-type>`; known types: definition, procedure, regulation, rule",
+        "related": []
+      },
+      {
+        "rule": "frontmatter.unsupported",
+        "path": "misc/unsupported.md",
+        "line": 4,
+        "value": "anchor",
+        "message": "YAML anchors are not supported in frontmatter",
+        "fix": "remove the anchor and write the value out in full",
+        "related": []
+      },
+      {
+        "rule": "id.format",
+        "path": "procedures/bad-id.md",
+        "line": 2,
+        "value": "proc_bad",
+        "message": "ID `proc_bad` must start with `proc-` (the prefix of type `procedure`)",
+        "fix": "use `proc-<slug>` with a slug of lowercase letters, digits and single hyphens, at most 60 characters",
+        "suggestion": "proc-bad",
+        "related": []
+      },
+      {
+        "rule": "id.duplicate",
+        "path": "procedures/dup-a.md",
+        "line": 2,
+        "value": "proc-dup",
+        "message": "ID `proc-dup` is declared by 2 files",
+        "fix": "give each document its own ID (plumb rename-id renames an ID everywhere)",
+        "related": [
+          {
+            "path": "procedures/dup-b.md",
+            "line": 2
+          }
+        ]
+      },
+      {
+        "rule": "id.duplicate",
+        "path": "procedures/dup-b.md",
+        "line": 2,
+        "value": "proc-dup",
+        "message": "ID `proc-dup` is declared by 2 files",
+        "fix": "give each document its own ID (plumb rename-id renames an ID everywhere)",
+        "related": [
+          {
+            "path": "procedures/dup-a.md",
+            "line": 2
+          }
+        ]
+      },
+      {
+        "rule": "constraint.min",
+        "path": "procedures/no-rule.md",
+        "line": 1,
+        "value": "0",
+        "message": "constraint \"Every procedure carries out at least one rule.\": a procedure needs at least 1 `requires` reference to a rule, found 0",
+        "fix": "add `requires` references to a rule (plumb link)",
+        "related": []
+      },
+      {
+        "rule": "ref.unknown-target",
+        "path": "procedures/refs.md",
+        "line": 14,
+        "value": "rule-bsae",
+        "message": "no document has the ID `rule-bsae`",
+        "fix": "fix the ID, or create the target document (plumb new)",
+        "suggestion": "rule-base",
+        "related": []
+      },
+      {
+        "rule": "ref.unknown-anchor",
+        "path": "procedures/refs.md",
+        "line": 18,
+        "value": "rule-base#s9",
+        "message": "`rule-base` has no section with the anchor `s9`",
+        "fix": "fix the anchor, or add `<!-- plumb:anchor <anchor> -->` under the target heading",
+        "related": []
+      },
+      {
+        "rule": "ref.unknown-type",
+        "path": "procedures/refs.md",
+        "line": 22,
+        "value": "requries",
+        "message": "unknown reference type `requries`",
+        "fix": "use a reference type declared in plumb.toml",
+        "suggestion": "requires",
+        "related": []
+      },
+      {
+        "rule": "ref.malformed",
+        "path": "procedures/refs.md",
+        "line": 26,
+        "value": "Rule-Base",
+        "message": "`Rule-Base` is not a valid target `<id>[#<anchor>]`",
+        "fix": "write the target as an ID, optionally followed by `#<anchor>`, in lowercase letters, digits and hyphens",
+        "related": []
+      },
+      {
+        "rule": "ref.self",
+        "path": "procedures/refs.md",
+        "line": 30,
+        "value": "proc-refs#step-6",
+        "message": "`proc-refs#step-6` refers to itself or to a section or file that contains it",
+        "fix": "remove the reference; a section already depends on its own content",
+        "related": []
+      },
+      {
+        "rule": "ref.deleted-target",
+        "path": "procedures/refs.md",
+        "line": 34,
+        "value": "reg-gone",
+        "message": "target `reg-gone` was deleted since the last lock (was at `regulations/gone.md`)",
+        "fix": "point the reference at the target's new ID or anchor, or remove it; for a moved section use plumb rename-id",
+        "related": []
+      },
+      {
+        "rule": "ref.ambiguous-target",
+        "path": "procedures/refs.md",
+        "line": 38,
+        "value": "proc-dup",
+        "message": "target `proc-dup` is declared more than once, so this reference is not used",
+        "fix": "make the target unique (see the id.duplicate or anchor.duplicate finding), then keep this reference",
+        "related": []
+      },
+      {
+        "rule": "ref.ambiguous-target",
+        "path": "procedures/refs.md",
+        "line": 42,
+        "value": "rule-markers#dup",
+        "message": "target `rule-markers#dup` is declared more than once, so this reference is not used",
+        "fix": "make the target unique (see the id.duplicate or anchor.duplicate finding), then keep this reference",
+        "related": []
+      },
+      {
+        "rule": "field.invalid",
+        "path": "procedures/status.md",
+        "line": 5,
+        "value": "aproved",
+        "message": "field `status`: `aproved` is not one of: draft, approved",
+        "fix": "give `status` a valid value (one of: draft, approved)",
+        "suggestion": "approved",
+        "related": []
+      },
+      {
+        "rule": "cycle",
+        "path": "regulations/cyc.md",
+        "line": 8,
+        "value": "reg-cyc#c1 -> rule-cyc =contains=> rule-cyc#r1 -> reg-cyc#c1",
+        "message": "cycle of hard dependencies through 3 addresses (reg-cyc#c1, rule-cyc, rule-cyc#r1); reference types that do not allow cycles: `requires`; related: the 2 reference(s) of this example cycle first, then 0 other reference(s) of these types inside the component",
+        "fix": "remove one of the `requires` references in the cycle, or set allow_cycles = true for `requires` in plumb.toml if the mutual dependency is intended",
+        "related": [
+          {
+            "path": "regulations/cyc.md",
+            "line": 10
+          },
+          {
+            "path": "rules/cyc.md",
+            "line": 10
+          }
+        ]
+      },
+      {
+        "rule": "constraint.forbid",
+        "path": "regulations/forbid.md",
+        "line": 10,
+        "value": "proc-status",
+        "message": "constraint \"Regulations never depend on internal procedures.\": a regulation must not have hard references to a procedure",
+        "fix": "remove this reference, or change its type to one the constraint allows",
+        "related": []
+      },
+      {
+        "rule": "field.invalid",
+        "path": "rules/bad-fields.md",
+        "line": 5,
+        "value": "2024-13-01",
+        "message": "field `effective`: `2024-13-01` is not a valid date YYYY-MM-DD",
+        "fix": "give `effective` a valid value (a date YYYY-MM-DD)",
+        "related": []
+      },
+      {
+        "rule": "field.unknown",
+        "path": "rules/bad-fields.md",
+        "line": 6,
+        "value": "tittle",
+        "message": "field `tittle` is not declared for type `rule`",
+        "fix": "remove it, or declare it under [doc_types.rule.fields] in plumb.toml",
+        "related": []
+      },
+      {
+        "rule": "constraint.max",
+        "path": "rules/many-regs.md",
+        "line": 1,
+        "value": "3",
+        "message": "constraint \"A rule implements at most two regulation passages.\": a rule may have at most 2 `requires` references to a regulation, found 3",
+        "fix": "remove `requires` references to a regulation until at most 2 remain",
+        "related": []
+      },
+      {
+        "rule": "marker.level1",
+        "path": "rules/markers.md",
+        "line": 7,
+        "value": "<!-- plumb:anchor top -->",
+        "message": "markers are not allowed under a level-1 (`#`) heading",
+        "fix": "declare file-level references in the frontmatter `refs` map instead",
+        "related": []
+      },
+      {
+        "rule": "marker.malformed",
+        "path": "rules/markers.md",
+        "line": 12,
+        "value": "<!-- plumb:requires -->",
+        "message": "malformed plumb marker: a marker needs a keyword and one argument",
+        "fix": "write the marker as `<!-- plumb:<keyword> <argument> -->` on its own line",
+        "related": []
+      },
+      {
+        "rule": "marker.misplaced",
+        "path": "rules/markers.md",
+        "line": 15,
+        "value": "<!-- plumb:see-also def-invoice -->",
+        "message": "marker is not in a heading's marker block, so it is ignored",
+        "fix": "move the marker directly under the heading of the section it belongs to",
+        "related": []
+      },
+      {
+        "rule": "anchor.multiple",
+        "path": "rules/markers.md",
+        "line": 19,
+        "value": "b2",
+        "message": "heading already has the anchor `b`",
+        "fix": "remove the extra anchor marker; a heading has exactly one anchor",
+        "related": []
+      },
+      {
+        "rule": "anchor.required",
+        "path": "rules/markers.md",
+        "line": 21,
+        "value": "C",
+        "message": "this heading declares references but has no anchor, so they are ignored",
+        "fix": "add `<!-- plumb:anchor <anchor-id> -->` as the first line under the heading",
+        "related": []
+      },
+      {
+        "rule": "anchor.format",
+        "path": "rules/markers.md",
+        "line": 25,
+        "value": "Bad_Anchor",
+        "message": "anchor `Bad_Anchor` must be lowercase letters, digits and single hyphens, at most 40 characters; it cannot be referenced",
+        "fix": "edit the anchor marker to the slug form; until then nothing can reference this section",
+        "suggestion": "bad-anchor",
+        "related": []
+      },
+      {
+        "rule": "anchor.duplicate",
+        "path": "rules/markers.md",
+        "line": 28,
+        "value": "dup",
+        "message": "anchor `dup` is declared 2 times in this file",
+        "fix": "give each section of the file its own anchor",
+        "related": [
+          {
+            "path": "rules/markers.md",
+            "line": 31
+          }
+        ]
+      },
+      {
+        "rule": "anchor.duplicate",
+        "path": "rules/markers.md",
+        "line": 31,
+        "value": "dup",
+        "message": "anchor `dup` is declared 2 times in this file",
+        "fix": "give each section of the file its own anchor",
+        "related": [
+          {
+            "path": "rules/markers.md",
+            "line": 28
+          }
+        ]
+      },
+      {
+        "rule": "field.missing",
+        "path": "rules/no-title.md",
+        "line": 1,
+        "value": "title",
+        "message": "required field `title` of type `rule` is missing",
+        "fix": "add `title: …` (a single value)",
+        "related": []
+      },
+      {
+        "rule": "field.unknown",
+        "path": "rules/no-title.md",
+        "line": 4,
+        "value": "tittle",
+        "message": "field `tittle` is not declared for type `rule`",
+        "fix": "remove it, or declare it under [doc_types.rule.fields] in plumb.toml",
+        "suggestion": "title",
+        "related": []
+      }
+    ],
+    "cycles": [
+      {
+        "members": [
+          "reg-cyc#c1",
+          "rule-cyc",
+          "rule-cyc#r1"
+        ],
+        "example": [
+          {
+            "from": "reg-cyc#c1",
+            "to": "rule-cyc",
+            "kind": "ref",
+            "type": "requires",
+            "path": "regulations/cyc.md",
+            "line": 10
+          },
+          {
+            "from": "rule-cyc",
+            "to": "rule-cyc#r1",
+            "kind": "contains",
+            "type": null,
+            "path": null,
+            "line": null
+          },
+          {
+            "from": "rule-cyc#r1",
+            "to": "reg-cyc#c1",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/cyc.md",
+            "line": 10
+          }
+        ],
+        "allowed": false,
+        "disallowed": [
+          {
+            "from": "reg-cyc#c1",
+            "to": "rule-cyc",
+            "kind": "ref",
+            "type": "requires",
+            "path": "regulations/cyc.md",
+            "line": 10
+          },
+          {
+            "from": "rule-cyc#r1",
+            "to": "reg-cyc#c1",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/cyc.md",
+            "line": 10
+          }
+        ]
+      }
+    ],
+    "counts": {
+      "anchor.duplicate": 2,
+      "anchor.format": 1,
+      "anchor.multiple": 1,
+      "anchor.required": 1,
+      "constraint.forbid": 1,
+      "constraint.max": 1,
+      "constraint.min": 1,
+      "cycle": 1,
+      "field.invalid": 2,
+      "field.missing": 1,
+      "field.unknown": 2,
+      "frontmatter.duplicate-key": 1,
+      "frontmatter.malformed": 1,
+      "frontmatter.missing": 1,
+      "frontmatter.unsupported": 1,
+      "id.duplicate": 2,
+      "id.format": 1,
+      "id.missing": 1,
+      "marker.level1": 1,
+      "marker.malformed": 1,
+      "marker.misplaced": 1,
+      "ref.ambiguous-target": 2,
+      "ref.deleted-target": 1,
+      "ref.malformed": 1,
+      "ref.self": 1,
+      "ref.unknown-anchor": 1,
+      "ref.unknown-target": 1,
+      "ref.unknown-type": 1,
+      "type.missing": 1,
+      "type.unknown": 1
+    },
+    "files": 23
+  },
+  "errors": []
+}

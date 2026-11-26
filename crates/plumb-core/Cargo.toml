@@ -16,9 +16,12 @@ serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 rayon.workspace = true
+strsim.workspace = true
 schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
+# `html` renders fixtures in the FR-007d test (markers invisible when rendered).
+pulldown-cmark = { workspace = true, features = ["html"] }
 serde_json.workspace = true
 insta.workspace = true
 criterion.workspace = true

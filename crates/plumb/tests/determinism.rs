@@ -80,3 +80,39 @@ fn debug_parse_with_input_errors() {
         assert_eq!(out.code, 5);
     }
 }
+
+/// US1 (T036): `validate` on every US1 fixture, in both formats.
+#[test]
+fn validate_us1_fixtures() {
+    // Every directory with an `expected-errors.json`, derived from disk so none is forgotten;
+    // the exit code follows from whether findings are expected.
+    let mut fixtures: Vec<(String, i32)> = std::fs::read_dir(fixture_dir(""))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter_map(|p| {
+            let text = std::fs::read_to_string(p.join("expected-errors.json")).ok()?;
+            let expected: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+            let name = p.file_name()?.to_str()?.to_string();
+            Some((name, if expected.is_empty() { 0 } else { 1 }))
+        })
+        .collect();
+    fixtures.sort();
+    assert!(
+        fixtures.iter().any(|(n, _)| n == "orphan-refs"),
+        "{fixtures:?}"
+    );
+    for (name, code) in fixtures {
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(&["--format", fmt, "validate"], &fixture_dir(&name));
+            assert_eq!(out.code, code, "{name} {fmt}: {}{}", out.stdout, out.stderr);
+        }
+    }
+}
+
+/// US1 (T036): `validate` on a generated broken corpus of 1,000 files.
+#[test]
+fn validate_generated_broken_1000() {
+    let dir = common::generated_broken_corpus(2, 1000);
+    let out = assert_deterministic(&["--format", "json", "validate"], dir.path());
+    assert_eq!(out.code, 1, "{}", out.stderr);
+}

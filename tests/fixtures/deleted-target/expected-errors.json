@@ -1,0 +1,6 @@
+[
+  {"rule": "ref.deleted-target", "path": "procedures/p.md", "line": 9, "value": "reg-old", "suggestion": null},
+  {"rule": "ref.deleted-target", "path": "procedures/p.md", "line": 15, "value": "rule-a#moved", "suggestion": "plumb rename-id rule-a#moved rule-b#moved"},
+  {"rule": "ref.unknown-anchor", "path": "procedures/p.md", "line": 16, "value": "rule-a#never", "suggestion": null},
+  {"rule": "ref.unknown-target", "path": "procedures/p.md", "line": 17, "value": "rule-gone#kept", "suggestion": null}
+]

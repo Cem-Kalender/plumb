@@ -5,8 +5,10 @@
 //! only on the seed, the file count and this code.
 
 pub mod generate;
+pub mod mutate;
 
 pub use generate::{GenDoc, GenRef, Generated, Kind, generate};
+pub use mutate::{Broken, Expected, broken, compare};
 
 /// The example schema the generated corpora use (examples/schema/plumb.toml).
 pub const EXAMPLE_SCHEMA: &str = include_str!("../../../examples/schema/plumb.toml");

@@ -1,0 +1,8 @@
+[
+  {"rule": "constraint.max", "path": "definitions/term.md", "line": 1, "value": "2", "suggestion": null},
+  {"rule": "constraint.min", "path": "procedures/soft-only.md", "line": 1, "value": "0", "suggestion": null},
+  {"rule": "ref.unknown-target", "path": "procedures/soft-only.md", "line": 14, "value": "rule-missing", "suggestion": null},
+  {"rule": "constraint.forbid", "path": "regulations/bad.md", "line": 7, "value": "proc-fm-only", "suggestion": null},
+  {"rule": "constraint.forbid", "path": "regulations/bad.md", "line": 13, "value": "proc-soft-only#step", "suggestion": null},
+  {"rule": "constraint.max", "path": "rules/three.md", "line": 1, "value": "3", "suggestion": null}
+]

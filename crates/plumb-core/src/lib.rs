@@ -2,12 +2,14 @@
 //! returns results; it never touches the filesystem, git or a terminal.
 
 pub mod graph;
+pub mod hints;
 pub mod lockfile;
 pub mod model;
 pub mod output;
 pub mod parse;
 pub mod schema;
 pub mod validate;
+mod work;
 
 use std::collections::BTreeMap;
 

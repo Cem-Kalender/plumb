@@ -79,6 +79,7 @@ impl YamlNode {
 pub fn parse_frontmatter(text: &str, first_line: u32) -> (Option<YamlNode>, Vec<Issue>) {
     let mut p = Reader {
         events: Parser::new_from_str(text),
+        source: text.lines().map(str::to_string).collect(),
         first_line,
         issues: Vec::new(),
         fatal: false,
@@ -90,6 +91,8 @@ pub fn parse_frontmatter(text: &str, first_line: u32) -> (Option<YamlNode>, Vec<
 
 struct Reader<I> {
     events: I,
+    /// The YAML source lines, for reporting the offending line as the finding's value.
+    source: Vec<String>,
     first_line: u32,
     issues: Vec<Issue>,
     /// Set after a scan error: parsing stops and the result is `None`.
@@ -117,10 +120,14 @@ where
             }
             Err(e) => {
                 let line = self.file_line(e.marker().line());
+                let text = self
+                    .source
+                    .get(e.marker().line().saturating_sub(1))
+                    .map_or("", |l| l.trim());
                 self.issues.push(Issue::new(
                     RuleCode::FrontmatterMalformed,
                     line,
-                    e.info(),
+                    text,
                     format!("frontmatter is not valid YAML: {}", e.info()),
                     "fix the YAML syntax on this line",
                 ));

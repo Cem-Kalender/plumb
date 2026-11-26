@@ -2,6 +2,7 @@
 //! information the JSON lacks (Principle IV).
 
 use plumb_core::output::OutputError;
+use plumb_core::validate::Validation;
 use plumb_core::validate::finding::Finding;
 
 /// Escape control characters so every rendered item stays on one line: `\n`, `\r`, `\t`
@@ -59,6 +60,20 @@ pub fn finding_line(f: &Finding) -> String {
             .map(|r| format!("{}:{}", esc(r.path.as_str()), r.line))
             .collect();
         s.push_str(&format!("; see {}", related.join(", ")));
+    }
+    s
+}
+
+/// The last line of `validate` text output.
+pub fn validate_summary(v: &Validation) -> String {
+    let r = &v.result;
+    let mut s = match r.findings.len() {
+        0 => format!("plumb validate: no findings in {} files", r.files),
+        1 => format!("plumb validate: 1 finding in {} files", r.files),
+        n => format!("plumb validate: {n} findings in {} files", r.files),
+    };
+    if !v.complete {
+        s.push_str(" (incomplete: some input could not be processed)");
     }
     s
 }
