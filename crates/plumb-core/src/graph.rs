@@ -1,0 +1,315 @@
+//! Graph construction (data-model.md "Graph", research R7).
+//!
+//! Nodes are every document's file address and every anchored section address, inserted in
+//! `Address` byte order so node indices — and everything derived from them — are
+//! deterministic. Edges point in dependency direction:
+//! - `Ref`: source → target ("source depends on target"), resolved references only;
+//! - `Contains`: parent (enclosing section or file) → section ("the parent's content includes
+//!   the section").
+//!
+//! The propagation graph is hard `Ref` edges plus `Contains` edges: a change to node *n*
+//! affects every node that can reach *n*.
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use petgraph::Direction;
+use petgraph::graph::{DiGraph, NodeIndex};
+use petgraph::visit::EdgeRef;
+
+use crate::model::{Address, Location};
+use crate::parse::{Document, Reference};
+use crate::schema::{RefClass, Schema};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EdgeKind {
+    Ref {
+        ref_type: String,
+        class: RefClass,
+        loc: Location,
+    },
+    Contains,
+}
+
+impl EdgeKind {
+    /// Part of the propagation graph (hard reference or containment).
+    pub fn propagates(&self) -> bool {
+        matches!(
+            self,
+            EdgeKind::Contains
+                | EdgeKind::Ref {
+                    class: RefClass::Hard,
+                    ..
+                }
+        )
+    }
+}
+
+#[derive(Debug)]
+pub struct Graph {
+    pub graph: DiGraph<Address, EdgeKind>,
+    pub index: BTreeMap<Address, NodeIndex>,
+}
+
+/// True if `target` is the source itself or one of its containers (its file or an enclosing
+/// section): such a reference is `ref.self` and never becomes an edge.
+pub fn is_self_reference(doc: &Document, source: &Address, target: &Address) -> bool {
+    if source == target {
+        return true;
+    }
+    let Some(anchor) = source.anchor() else {
+        return false;
+    };
+    if target.doc_id() != source.doc_id() {
+        return false;
+    }
+    if target.is_file() {
+        return true;
+    }
+    // Walk the parent chain of the source section.
+    let mut current = doc
+        .sections
+        .iter()
+        .find(|s| s.anchor == anchor)
+        .and_then(|s| s.parent.clone());
+    while let Some(parent) = current {
+        if target.anchor() == Some(parent.as_str()) {
+            return true;
+        }
+        current = doc
+            .sections
+            .iter()
+            .find(|s| s.anchor == parent)
+            .and_then(|s| s.parent.clone());
+    }
+    false
+}
+
+impl Graph {
+    /// Build the graph from parsed documents (in any order; nodes are sorted here).
+    pub fn build(docs: &[Document], schema: &Schema) -> Graph {
+        let mut addresses = BTreeSet::new();
+        for doc in docs {
+            let Some(id) = doc.id.as_deref() else {
+                continue;
+            };
+            addresses.insert(Address::file(id));
+            for s in &doc.sections {
+                addresses.insert(Address::section(id, &s.anchor));
+            }
+        }
+        let mut graph = DiGraph::new();
+        let mut index = BTreeMap::new();
+        for addr in addresses {
+            let n = graph.add_node(addr.clone());
+            index.insert(addr, n);
+        }
+        // Edges in a deterministic order: documents by (id, path), then declaration order.
+        let mut ordered: Vec<&Document> = docs.iter().filter(|d| d.id.is_some()).collect();
+        ordered.sort_by(|a, b| (a.id.as_deref(), &a.path).cmp(&(b.id.as_deref(), &b.path)));
+        let mut contains = BTreeSet::new();
+        for doc in &ordered {
+            let id = doc.id.as_deref().unwrap_or_default();
+            for s in &doc.sections {
+                let child = Address::section(id, &s.anchor);
+                let parent = match &s.parent {
+                    Some(p) => Address::section(id, p),
+                    None => Address::file(id),
+                };
+                if contains.insert((parent.clone(), child.clone())) {
+                    graph.add_edge(index[&parent], index[&child], EdgeKind::Contains);
+                }
+            }
+        }
+        for doc in &ordered {
+            for r in doc.references() {
+                if let Some((from, to, kind)) = resolve(doc, r, schema, &index) {
+                    graph.add_edge(from, to, kind);
+                }
+            }
+        }
+        Graph { graph, index }
+    }
+
+    pub fn node(&self, addr: &Address) -> Option<NodeIndex> {
+        self.index.get(addr).copied()
+    }
+
+    /// Every node that depends on `start` through the propagation graph (hard references and
+    /// containment), excluding `start`, in address order. Used by impact.
+    pub fn propagation_dependents(&self, start: &Address) -> Vec<Address> {
+        let Some(s) = self.node(start) else {
+            return Vec::new();
+        };
+        let mut seen = BTreeSet::from([s]);
+        let mut queue = VecDeque::from([s]);
+        while let Some(n) = queue.pop_front() {
+            // Incoming propagating edges: hard references to `n`, and `Contains` edges from
+            // `n`'s containers, so a change to a section reaches its file (FR-015).
+            for e in self.graph.edges_directed(n, Direction::Incoming) {
+                if e.weight().propagates() && seen.insert(e.source()) {
+                    queue.push_back(e.source());
+                }
+            }
+        }
+        let mut out: Vec<Address> = seen
+            .into_iter()
+            .filter(|n| *n != s)
+            .map(|n| self.graph[n].clone())
+            .collect();
+        out.sort();
+        out
+    }
+}
+
+/// Resolve a reference to an edge, or `None` if it is unresolvable, of unknown type or a self
+/// reference (those are reported by validation and never become edges, FR-012).
+fn resolve(
+    doc: &Document,
+    r: &Reference,
+    schema: &Schema,
+    index: &BTreeMap<Address, NodeIndex>,
+) -> Option<(NodeIndex, NodeIndex, EdgeKind)> {
+    let class = r.class(schema)?;
+    let target = r.target_address()?;
+    if is_self_reference(doc, &r.source, &target) {
+        return None;
+    }
+    let from = *index.get(&r.source)?;
+    let to = *index.get(&target)?;
+    Some((
+        from,
+        to,
+        EdgeKind::Ref {
+            ref_type: r.ref_type.clone(),
+            class,
+            loc: r.loc.clone(),
+        },
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Corpus;
+    use crate::schema::parse_schema;
+
+    fn corpus(files: &[(&str, &str)]) -> Corpus {
+        let schema = parse_schema(include_str!("../../../examples/schema/plumb.toml")).unwrap();
+        let mut c = Corpus::new(schema);
+        for (p, content) in files {
+            c.insert_file(crate::model::RelPath::new(p).unwrap(), content);
+        }
+        c
+    }
+
+    const REG: &str = "---\nid: reg-x\ntype: regulation\ntitle: X\n---\n# X\n## Art 1\n<!-- plumb:anchor art-1 -->\n";
+    const RULE: &str = "---\nid: rule-a\ntype: rule\ntitle: A\nrefs:\n  uses-term:\n    - def-t\n---\n# A\n## S\n<!-- plumb:anchor s -->\n<!-- plumb:requires reg-x#art-1 -->\n<!-- plumb:requires rule-a -->\n<!-- plumb:requires reg-x#nope -->\n### Sub\n<!-- plumb:anchor sub -->\n";
+    const PROC: &str = "---\nid: proc-p\ntype: procedure\ntitle: P\n---\n# P\n## Step\n<!-- plumb:anchor step -->\n<!-- plumb:requires rule-a#sub -->\n";
+    const DEF: &str = "---\nid: def-t\ntype: definition\ntitle: T\n---\n# T\n";
+
+    #[test]
+    fn nodes_sorted_edges_resolved_only() {
+        let c = corpus(&[
+            ("r/a.md", RULE),
+            ("p/p.md", PROC),
+            ("g/x.md", REG),
+            ("d/t.md", DEF),
+        ]);
+        let parsed = c.parse();
+        let g = &parsed.graph;
+        let nodes: Vec<&str> = g
+            .graph
+            .node_indices()
+            .map(|n| g.graph[n].as_str())
+            .collect();
+        assert_eq!(
+            nodes,
+            [
+                "def-t",
+                "proc-p",
+                "proc-p#step",
+                "reg-x",
+                "reg-x#art-1",
+                "rule-a",
+                "rule-a#s",
+                "rule-a#sub"
+            ]
+        );
+        let mut edges: Vec<String> = g
+            .graph
+            .edge_indices()
+            .map(|e| {
+                let (a, b) = g.graph.edge_endpoints(e).unwrap();
+                let kind = match &g.graph[e] {
+                    EdgeKind::Contains => "contains".to_string(),
+                    EdgeKind::Ref { ref_type, .. } => ref_type.clone(),
+                };
+                format!("{} -{kind}-> {}", g.graph[a], g.graph[b])
+            })
+            .collect();
+        edges.sort();
+        // rule-a#s -> rule-a is a self reference and reg-x#nope is unresolved: no edges.
+        assert_eq!(
+            edges,
+            [
+                "proc-p -contains-> proc-p#step",
+                "proc-p#step -requires-> rule-a#sub",
+                "reg-x -contains-> reg-x#art-1",
+                "rule-a -contains-> rule-a#s",
+                "rule-a -uses-term-> def-t",
+                "rule-a#s -contains-> rule-a#sub",
+                "rule-a#s -requires-> reg-x#art-1",
+            ]
+        );
+    }
+
+    #[test]
+    fn propagation_follows_hard_refs_and_containment_not_soft() {
+        let c = corpus(&[
+            ("r/a.md", RULE),
+            ("p/p.md", PROC),
+            ("g/x.md", REG),
+            ("d/t.md", DEF),
+        ]);
+        let parsed = c.parse();
+        let deps = parsed
+            .graph
+            .propagation_dependents(&Address::section("reg-x", "art-1"));
+        let got: Vec<&str> = deps.iter().map(Address::as_str).collect();
+        // reg-x (contains), rule-a#s (requires), rule-a (contains rule-a#s). proc-p depends on
+        // rule-a#sub, which does not contain rule-a#s, so it is not affected.
+        assert_eq!(got, ["reg-x", "rule-a", "rule-a#s"]);
+        assert!(
+            parsed
+                .graph
+                .propagation_dependents(&Address::file("def-t"))
+                .is_empty()
+        );
+        let via_sub = parsed
+            .graph
+            .propagation_dependents(&Address::section("rule-a", "sub"));
+        let got: Vec<&str> = via_sub.iter().map(Address::as_str).collect();
+        assert_eq!(got, ["proc-p", "proc-p#step", "rule-a", "rule-a#s"]);
+    }
+
+    #[test]
+    fn self_reference_detection() {
+        let c = corpus(&[("r/a.md", RULE)]);
+        let parsed = c.parse();
+        let doc = &parsed.documents[0];
+        let sub = Address::section("rule-a", "sub");
+        assert!(is_self_reference(doc, &sub, &sub));
+        assert!(is_self_reference(doc, &sub, &Address::file("rule-a")));
+        assert!(is_self_reference(
+            doc,
+            &sub,
+            &Address::section("rule-a", "s")
+        ));
+        assert!(!is_self_reference(
+            doc,
+            &Address::section("rule-a", "s"),
+            &sub
+        ));
+        assert!(!is_self_reference(doc, &Address::file("rule-a"), &sub));
+    }
+}

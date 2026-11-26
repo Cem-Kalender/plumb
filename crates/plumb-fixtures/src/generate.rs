@@ -1,0 +1,484 @@
+//! Clean corpus generation. Distribution (R13): ~10% regulations with articles, 30% rules
+//! whose sections `requires` 1–2 regulation articles, 40% procedures whose steps `requires`
+//! rule sections (at least 2 per procedure), 20% definitions declaring terms; ~60% of the
+//! other documents `uses-term` a definition, half in frontmatter `refs`, half as a marker.
+//! References only point "down" (procedure → rule → regulation, → definition), so there are no
+//! cycles; every reference resolves and every schema constraint holds.
+
+use std::collections::BTreeMap;
+
+use rand::{Rng, SeedableRng};
+use rand_chacha::ChaCha8Rng;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    Regulation,
+    Rule,
+    Procedure,
+    Definition,
+}
+
+impl Kind {
+    pub fn type_name(self) -> &'static str {
+        match self {
+            Kind::Regulation => "regulation",
+            Kind::Rule => "rule",
+            Kind::Procedure => "procedure",
+            Kind::Definition => "definition",
+        }
+    }
+    fn prefix(self) -> &'static str {
+        match self {
+            Kind::Regulation => "reg",
+            Kind::Rule => "rule",
+            Kind::Procedure => "proc",
+            Kind::Definition => "def",
+        }
+    }
+    fn dir(self) -> &'static str {
+        match self {
+            Kind::Regulation => "regulations",
+            Kind::Rule => "rules",
+            Kind::Procedure => "procedures",
+            Kind::Definition => "definitions",
+        }
+    }
+}
+
+/// A generated reference: `source_anchor` is `None` for frontmatter (file-level) references.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GenRef {
+    pub source_anchor: Option<String>,
+    pub ref_type: String,
+    pub target: String,
+}
+
+/// The structure of a generated document (for mutations and expectations).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GenDoc {
+    pub id: String,
+    pub kind: Kind,
+    pub path: String,
+    pub title: String,
+    /// Section anchors in order.
+    pub sections: Vec<String>,
+    pub refs: Vec<GenRef>,
+    pub terms: Vec<String>,
+}
+
+/// A generated corpus.
+#[derive(Clone, Debug)]
+pub struct Generated {
+    /// Corpus-relative path → content.
+    pub files: BTreeMap<String, String>,
+    /// `plumb.toml` text.
+    pub schema: String,
+    /// `plumb.lock` text. Fingerprints (`fp`) and source hashes (`src`) are placeholders
+    /// (`0` × 32) until real fingerprints exist (US3); nodes, paths and edges are real.
+    pub lock: String,
+    pub docs: Vec<GenDoc>,
+}
+
+const WORDS: [&str; 32] = [
+    "payment",
+    "invoice",
+    "approval",
+    "travel",
+    "expense",
+    "contract",
+    "vendor",
+    "risk",
+    "audit",
+    "access",
+    "privacy",
+    "retention",
+    "incident",
+    "budget",
+    "purchase",
+    "asset",
+    "training",
+    "safety",
+    "quality",
+    "review",
+    "export",
+    "customer",
+    "supplier",
+    "tax",
+    "reporting",
+    "security",
+    "backup",
+    "change",
+    "release",
+    "payroll",
+    "leave",
+    "conduct",
+];
+const FILLER: [&str; 24] = [
+    "the",
+    "team",
+    "must",
+    "record",
+    "each",
+    "request",
+    "within",
+    "days",
+    "and",
+    "confirm",
+    "that",
+    "every",
+    "document",
+    "is",
+    "signed",
+    "before",
+    "it",
+    "is",
+    "filed",
+    "by",
+    "an",
+    "authorized",
+    "person",
+    "promptly",
+];
+
+struct Rand(ChaCha8Rng);
+
+impl Rand {
+    fn below(&mut self, n: usize) -> usize {
+        (self.0.next_u64() % n as u64) as usize
+    }
+    fn range(&mut self, lo: usize, hi_inclusive: usize) -> usize {
+        lo + self.below(hi_inclusive - lo + 1)
+    }
+    fn chance(&mut self, percent: usize) -> bool {
+        self.below(100) < percent
+    }
+    fn word(&mut self) -> &'static str {
+        WORDS[self.below(WORDS.len())]
+    }
+    fn sentence(&mut self) -> String {
+        let n = self.range(6, 14);
+        let words: Vec<&str> = (0..n).map(|_| FILLER[self.below(FILLER.len())]).collect();
+        let mut s = words.join(" ");
+        if let Some(c) = s.get_mut(0..1) {
+            c.make_ascii_uppercase();
+        }
+        s.push('.');
+        s
+    }
+    fn paragraph(&mut self) -> String {
+        let n = self.range(2, 4);
+        (0..n)
+            .map(|_| self.sentence())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+fn capitalize(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_ascii_uppercase().to_string() + c.as_str())
+        .unwrap_or_default()
+}
+
+/// Generate a clean corpus of `n_files` files (at least 10) from `seed`.
+pub fn generate(seed: u64, n_files: usize) -> Generated {
+    assert!(n_files >= 10, "generate at least 10 files");
+    let mut r = Rand(ChaCha8Rng::seed_from_u64(seed));
+    let n_reg = n_files / 10;
+    let n_rule = n_files * 3 / 10;
+    let n_proc = n_files * 4 / 10;
+    let n_def = n_files - n_reg - n_rule - n_proc;
+
+    let mut docs: Vec<GenDoc> = Vec::new();
+    let mk = |r: &mut Rand, kind: Kind, i: usize| {
+        let (a, b) = (r.word(), r.word());
+        let slug = format!("{a}-{b}-{i:04}");
+        GenDoc {
+            id: format!("{}-{slug}", kind.prefix()),
+            kind,
+            path: format!("{}/{slug}.md", kind.dir()),
+            title: format!("{} {b} {i}", capitalize(a)),
+            sections: Vec::new(),
+            refs: Vec::new(),
+            terms: Vec::new(),
+        }
+    };
+    let mut i = 0;
+    for (kind, n) in [
+        (Kind::Regulation, n_reg),
+        (Kind::Rule, n_rule),
+        (Kind::Procedure, n_proc),
+        (Kind::Definition, n_def),
+    ] {
+        for _ in 0..n {
+            i += 1;
+            docs.push(mk(&mut r, kind, i));
+        }
+    }
+
+    // Sections.
+    for d in &mut docs {
+        d.sections = match d.kind {
+            Kind::Regulation => (1..=r.range(3, 6))
+                .map(|k| format!("article-{k}"))
+                .collect(),
+            Kind::Rule => (1..=r.range(2, 4)).map(|k| format!("s-{k}")).collect(),
+            Kind::Procedure => (1..=r.range(2, 5)).map(|k| format!("step-{k}")).collect(),
+            Kind::Definition => vec!["definition".to_string()],
+        };
+        if d.kind == Kind::Definition {
+            d.terms = vec![d.title.to_lowercase()];
+        }
+    }
+
+    let targets = |docs: &[GenDoc], kind: Kind| -> Vec<String> {
+        docs.iter()
+            .filter(|d| d.kind == kind)
+            .flat_map(|d| d.sections.iter().map(move |s| format!("{}#{s}", d.id)))
+            .collect()
+    };
+    let reg_articles = targets(&docs, Kind::Regulation);
+    let rule_sections = targets(&docs, Kind::Rule);
+    let defs: Vec<String> = docs
+        .iter()
+        .filter(|d| d.kind == Kind::Definition)
+        .map(|d| d.id.clone())
+        .collect();
+
+    let pick = |r: &mut Rand, pool: &[String], n: usize| -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        while out.len() < n.min(pool.len()) {
+            let t = pool[r.below(pool.len())].clone();
+            if !out.contains(&t) {
+                out.push(t);
+            }
+        }
+        out
+    };
+
+    for d in &mut docs {
+        let (pool, lo, hi) = match d.kind {
+            Kind::Rule => (&reg_articles, 1, 2),
+            Kind::Procedure => (&rule_sections, 1, 3),
+            _ => (&reg_articles, 0, 0),
+        };
+        if hi > 0 {
+            for s in d.sections.clone() {
+                let n = r.range(lo, hi);
+                for t in pick(&mut r, pool, n) {
+                    d.refs.push(GenRef {
+                        source_anchor: Some(s.clone()),
+                        ref_type: "requires".into(),
+                        target: t,
+                    });
+                }
+            }
+        }
+        if d.kind != Kind::Definition && r.chance(60) {
+            let t = defs[r.below(defs.len())].clone();
+            let anchor = if r.chance(50) {
+                None
+            } else {
+                Some(d.sections[0].clone())
+            };
+            d.refs.push(GenRef {
+                source_anchor: anchor,
+                ref_type: "uses-term".into(),
+                target: t,
+            });
+        }
+    }
+
+    let mut files = BTreeMap::new();
+    for d in &docs {
+        files.insert(d.path.clone(), render(&mut r, d));
+    }
+    let lock = render_lock(&docs);
+    Generated {
+        files,
+        schema: crate::EXAMPLE_SCHEMA.to_string(),
+        lock,
+        docs,
+    }
+}
+
+fn render(r: &mut Rand, d: &GenDoc) -> String {
+    let mut s = format!(
+        "---\nid: {}\ntype: {}\ntitle: {}\n",
+        d.id,
+        d.kind.type_name(),
+        d.title
+    );
+    if !d.terms.is_empty() {
+        s.push_str("defines:\n");
+        for t in &d.terms {
+            s.push_str(&format!("  - {t}\n"));
+        }
+    }
+    let file_refs: Vec<&GenRef> = d
+        .refs
+        .iter()
+        .filter(|x| x.source_anchor.is_none())
+        .collect();
+    if !file_refs.is_empty() {
+        s.push_str("refs:\n");
+        let mut by_type: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for x in file_refs {
+            by_type.entry(&x.ref_type).or_default().push(&x.target);
+        }
+        for (t, targets) in by_type {
+            s.push_str(&format!("  {t}:\n"));
+            for target in targets {
+                s.push_str(&format!("    - {target}\n"));
+            }
+        }
+    }
+    s.push_str(&format!("---\n# {}\n\n{}\n", d.title, r.paragraph()));
+    for (k, anchor) in d.sections.iter().enumerate() {
+        let heading = match d.kind {
+            Kind::Regulation => format!("Article {}", k + 1),
+            Kind::Procedure => format!("Step {}", k + 1),
+            Kind::Definition => "Definition".to_string(),
+            Kind::Rule => format!("{} {}", capitalize(r.word()), r.word()),
+        };
+        s.push_str(&format!("\n## {heading}\n<!-- plumb:anchor {anchor} -->\n"));
+        for x in d
+            .refs
+            .iter()
+            .filter(|x| x.source_anchor.as_deref() == Some(anchor.as_str()))
+        {
+            s.push_str(&format!("<!-- plumb:{} {} -->\n", x.ref_type, x.target));
+        }
+        s.push_str(&format!("\n{}\n", r.paragraph()));
+        match r.below(6) {
+            0 => {
+                s.push('\n');
+                for _ in 0..r.range(2, 4) {
+                    s.push_str(&format!("- {}\n", r.sentence()));
+                }
+            }
+            1 => {
+                s.push_str("\n| Item | Limit |\n|------|-------|\n");
+                for _ in 0..r.range(1, 3) {
+                    s.push_str(&format!("| {} | {} |\n", r.word(), r.range(1, 999)));
+                }
+            }
+            _ => {}
+        }
+    }
+    s
+}
+
+fn js(s: &str) -> String {
+    serde_json::to_string(s).expect("string serializes")
+}
+
+fn render_lock(docs: &[GenDoc]) -> String {
+    const ZERO: &str = "00000000000000000000000000000000";
+    let mut nodes = Vec::new();
+    let mut edges = Vec::new();
+    for d in docs {
+        nodes.push((
+            d.id.clone(),
+            format!(
+                "{{\"node\":{},\"path\":{},\"fp\":\"{ZERO}\",\"src\":\"{ZERO}\"}}",
+                js(&d.id),
+                js(&d.path)
+            ),
+        ));
+        for s in &d.sections {
+            let a = format!("{}#{s}", d.id);
+            nodes.push((
+                a.clone(),
+                format!(
+                    "{{\"node\":{},\"path\":{},\"fp\":\"{ZERO}\"}}",
+                    js(&a),
+                    js(&d.path)
+                ),
+            ));
+        }
+        for x in &d.refs {
+            let from = match &x.source_anchor {
+                Some(a) => format!("{}#{a}", d.id),
+                None => d.id.clone(),
+            };
+            edges.push((from.clone(), x.ref_type.clone(), x.target.clone()));
+        }
+    }
+    nodes.sort();
+    edges.sort();
+    edges.dedup();
+    let mut out = String::from("{\"plumb_lock\":1}\n");
+    for (_, line) in nodes {
+        out.push_str(&line);
+        out.push('\n');
+    }
+    for (from, t, to) in edges {
+        out.push_str(&format!(
+            "{{\"edge\":{},\"type\":{},\"to\":{}}}\n",
+            js(&from),
+            js(&t),
+            js(&to)
+        ));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GOLDEN: u64 = 13_858_019_087_113_268_675;
+
+    #[test]
+    fn deterministic_and_sized() {
+        let a = generate(1, 100);
+        let b = generate(1, 100);
+        assert_eq!(a.files, b.files);
+        assert_eq!(a.lock, b.lock);
+        assert_eq!(a.files.len(), 100);
+        assert_ne!(generate(2, 100).files, a.files);
+        let count = |k| a.docs.iter().filter(|d| d.kind == k).count();
+        assert_eq!(
+            (
+                count(Kind::Regulation),
+                count(Kind::Rule),
+                count(Kind::Procedure),
+                count(Kind::Definition)
+            ),
+            (10, 30, 40, 20)
+        );
+    }
+
+    #[test]
+    fn every_procedure_has_at_least_two_requires() {
+        let g = generate(7, 200);
+        for d in g.docs.iter().filter(|d| d.kind == Kind::Procedure) {
+            assert!(
+                d.refs.iter().filter(|r| r.ref_type == "requires").count() >= 2,
+                "{}",
+                d.id
+            );
+        }
+    }
+
+    /// FNV-1a over all paths and contents, in order.
+    fn fingerprint(g: &Generated) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for (p, c) in &g.files {
+            for b in p.bytes().chain(c.bytes()).chain(g.lock.bytes()) {
+                h ^= u64::from(b);
+                h = h.wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        h
+    }
+
+    #[test]
+    fn seed_one_is_stable() {
+        // Guards the pinning promise (docs/benchmarks.md): if this value changes, the generator
+        // or the RNG stream changed and benchmark baselines are no longer comparable.
+        assert_eq!(fingerprint(&generate(1, 100)), GOLDEN);
+    }
+}

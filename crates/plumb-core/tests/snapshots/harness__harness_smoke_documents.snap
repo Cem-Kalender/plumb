@@ -1,0 +1,10 @@
+---
+source: crates/plumb-core/tests/harness.rs
+expression: "serde_json :: to_string_pretty(& summary).unwrap()"
+---
+[
+  "definitions/invoice.md def-invoice sections=1",
+  "procedures/sub/invoice-approval.md proc-invoice-approval sections=2",
+  "regulations/late-payment.md reg-late-payment sections=1",
+  "rules/payment-terms.md rule-payment-terms sections=1"
+]

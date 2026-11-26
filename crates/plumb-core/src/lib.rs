@@ -1,2 +1,114 @@
 //! plumb-core: the IO-free core of plumb. It takes an in-memory corpus plus the schema and
 //! returns results; it never touches the filesystem, git or a terminal.
+
+pub mod graph;
+pub mod lockfile;
+pub mod model;
+pub mod output;
+pub mod parse;
+pub mod schema;
+pub mod validate;
+
+use std::collections::BTreeMap;
+
+use crate::lockfile::Lock;
+use crate::model::RelPath;
+use crate::schema::Schema;
+
+/// An input problem found while building the corpus (unreadable file, invalid encoding,
+/// malformed lock). Validation turns encoding problems into `file.encoding` findings.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct InputError {
+    /// Corpus-relative path, lossily converted if it is not UTF-8.
+    pub path: String,
+    pub kind: InputErrorKind,
+    pub line: Option<u32>,
+    pub message: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum InputErrorKind {
+    /// Path or content is not valid UTF-8 (`file.encoding`).
+    Encoding,
+    /// The file could not be read.
+    Unreadable,
+    /// `plumb.lock` is malformed.
+    Lock,
+}
+
+/// The in-memory input to every core operation (data-model.md `Corpus`).
+#[derive(Clone, Debug)]
+pub struct Corpus {
+    /// Corpus-relative path → normalized UTF-8 content, in `RelPath` byte order.
+    pub files: BTreeMap<RelPath, String>,
+    pub schema: Schema,
+    /// The committed `plumb.lock`, if any.
+    pub lock: Option<Lock>,
+    /// An explicit baseline (`--baseline`); `None` means "use `lock`".
+    pub baseline: Option<Lock>,
+    /// Raw `plumb.acks` text; parsed with US4.
+    pub acks: Option<String>,
+    pub input_errors: Vec<InputError>,
+}
+
+impl Corpus {
+    pub fn new(schema: Schema) -> Corpus {
+        Corpus {
+            files: BTreeMap::new(),
+            schema,
+            lock: None,
+            baseline: None,
+            acks: None,
+            input_errors: Vec::new(),
+        }
+    }
+
+    /// Add a file; its content is normalized (see [`normalize`]).
+    pub fn insert_file(&mut self, path: RelPath, content: &str) {
+        self.files.insert(path, normalize(content));
+    }
+
+    /// Parse every file and build the graph.
+    pub fn parse(&self) -> Parsed {
+        let files: Vec<(&RelPath, &str)> =
+            self.files.iter().map(|(p, c)| (p, c.as_str())).collect();
+        let mut documents = parse::parse_all(&files, &self.schema);
+        // Sorted by document ID (documents without an ID last), then path (T017, R8).
+        documents.sort_by(|a, b| {
+            (a.id.is_none(), a.id.as_deref(), &a.path).cmp(&(
+                b.id.is_none(),
+                b.id.as_deref(),
+                &b.path,
+            ))
+        });
+        let graph = graph::Graph::build(&documents, &self.schema);
+        Parsed { documents, graph }
+    }
+}
+
+/// Parsed documents (sorted by ID, then path) and the graph built from them.
+#[derive(Debug)]
+pub struct Parsed {
+    pub documents: Vec<parse::Document>,
+    pub graph: graph::Graph,
+}
+
+/// Normalize file content: `\r\n` → `\n` and a leading UTF-8 byte order mark removed. All
+/// parsing and hashing sees only normalized content (R8, FR-024).
+pub fn normalize(content: &str) -> String {
+    content
+        .strip_prefix('\u{feff}')
+        .unwrap_or(content)
+        .replace("\r\n", "\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_crlf_and_bom() {
+        assert_eq!(normalize("\u{feff}a\r\nb\r\n"), "a\nb\n");
+        assert_eq!(normalize("a\rb"), "a\rb");
+    }
+}

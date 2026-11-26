@@ -1,0 +1,234 @@
+//! Findings and their stable rule codes (contracts/findings.md, data-model.md `Finding`).
+
+use serde::{Serialize, Serializer};
+
+use crate::model::{Location, RelPath};
+
+/// Stable rule codes. Codes are only ever added, never renamed or reused (Principle IV).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum RuleCode {
+    FileEncoding,
+    FrontmatterMissing,
+    FrontmatterMalformed,
+    FrontmatterUnsupported,
+    FrontmatterDuplicateKey,
+    FieldMissing,
+    FieldInvalid,
+    FieldUnknown,
+    IdMissing,
+    IdFormat,
+    IdDuplicate,
+    TypeMissing,
+    TypeUnknown,
+    RefUnknownTarget,
+    RefDeletedTarget,
+    RefUnknownAnchor,
+    RefUnknownType,
+    RefMalformed,
+    RefSelf,
+    MarkerMalformed,
+    MarkerMisplaced,
+    MarkerLevel1,
+    AnchorFormat,
+    AnchorMultiple,
+    AnchorRequired,
+    AnchorDuplicate,
+    ConstraintMin,
+    ConstraintMax,
+    ConstraintForbid,
+    Cycle,
+    TermDuplicate,
+    AcksNotCanonical,
+    AcksConflict,
+    AcksMalformed,
+}
+
+impl RuleCode {
+    pub const ALL: [RuleCode; 34] = [
+        RuleCode::FileEncoding,
+        RuleCode::FrontmatterMissing,
+        RuleCode::FrontmatterMalformed,
+        RuleCode::FrontmatterUnsupported,
+        RuleCode::FrontmatterDuplicateKey,
+        RuleCode::FieldMissing,
+        RuleCode::FieldInvalid,
+        RuleCode::FieldUnknown,
+        RuleCode::IdMissing,
+        RuleCode::IdFormat,
+        RuleCode::IdDuplicate,
+        RuleCode::TypeMissing,
+        RuleCode::TypeUnknown,
+        RuleCode::RefUnknownTarget,
+        RuleCode::RefDeletedTarget,
+        RuleCode::RefUnknownAnchor,
+        RuleCode::RefUnknownType,
+        RuleCode::RefMalformed,
+        RuleCode::RefSelf,
+        RuleCode::MarkerMalformed,
+        RuleCode::MarkerMisplaced,
+        RuleCode::MarkerLevel1,
+        RuleCode::AnchorFormat,
+        RuleCode::AnchorMultiple,
+        RuleCode::AnchorRequired,
+        RuleCode::AnchorDuplicate,
+        RuleCode::ConstraintMin,
+        RuleCode::ConstraintMax,
+        RuleCode::ConstraintForbid,
+        RuleCode::Cycle,
+        RuleCode::TermDuplicate,
+        RuleCode::AcksNotCanonical,
+        RuleCode::AcksConflict,
+        RuleCode::AcksMalformed,
+    ];
+
+    /// The code as written in output, e.g. `ref.unknown-target`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RuleCode::FileEncoding => "file.encoding",
+            RuleCode::FrontmatterMissing => "frontmatter.missing",
+            RuleCode::FrontmatterMalformed => "frontmatter.malformed",
+            RuleCode::FrontmatterUnsupported => "frontmatter.unsupported",
+            RuleCode::FrontmatterDuplicateKey => "frontmatter.duplicate-key",
+            RuleCode::FieldMissing => "field.missing",
+            RuleCode::FieldInvalid => "field.invalid",
+            RuleCode::FieldUnknown => "field.unknown",
+            RuleCode::IdMissing => "id.missing",
+            RuleCode::IdFormat => "id.format",
+            RuleCode::IdDuplicate => "id.duplicate",
+            RuleCode::TypeMissing => "type.missing",
+            RuleCode::TypeUnknown => "type.unknown",
+            RuleCode::RefUnknownTarget => "ref.unknown-target",
+            RuleCode::RefDeletedTarget => "ref.deleted-target",
+            RuleCode::RefUnknownAnchor => "ref.unknown-anchor",
+            RuleCode::RefUnknownType => "ref.unknown-type",
+            RuleCode::RefMalformed => "ref.malformed",
+            RuleCode::RefSelf => "ref.self",
+            RuleCode::MarkerMalformed => "marker.malformed",
+            RuleCode::MarkerMisplaced => "marker.misplaced",
+            RuleCode::MarkerLevel1 => "marker.level1",
+            RuleCode::AnchorFormat => "anchor.format",
+            RuleCode::AnchorMultiple => "anchor.multiple",
+            RuleCode::AnchorRequired => "anchor.required",
+            RuleCode::AnchorDuplicate => "anchor.duplicate",
+            RuleCode::ConstraintMin => "constraint.min",
+            RuleCode::ConstraintMax => "constraint.max",
+            RuleCode::ConstraintForbid => "constraint.forbid",
+            RuleCode::Cycle => "cycle",
+            RuleCode::TermDuplicate => "term.duplicate",
+            RuleCode::AcksNotCanonical => "acks.not-canonical",
+            RuleCode::AcksConflict => "acks.conflict",
+            RuleCode::AcksMalformed => "acks.malformed",
+        }
+    }
+
+    /// Parse a code from its string form.
+    pub fn from_str_code(code: &str) -> Option<RuleCode> {
+        RuleCode::ALL.into_iter().find(|c| c.as_str() == code)
+    }
+}
+
+impl Serialize for RuleCode {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.as_str())
+    }
+}
+
+/// A problem found in a file whose location is known before the path is attached
+/// (used by the parser; converted to [`Finding`] per document).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Issue {
+    pub rule: RuleCode,
+    pub line: u32,
+    pub value: String,
+    pub message: String,
+    pub fix: String,
+}
+
+impl Issue {
+    pub fn new(
+        rule: RuleCode,
+        line: u32,
+        value: impl Into<String>,
+        message: impl Into<String>,
+        fix: impl Into<String>,
+    ) -> Issue {
+        Issue {
+            rule,
+            line,
+            value: value.into(),
+            message: message.into(),
+            fix: fix.into(),
+        }
+    }
+
+    pub fn at(self, path: &RelPath) -> Finding {
+        Finding {
+            rule: self.rule,
+            path: path.clone(),
+            line: self.line,
+            value: self.value,
+            message: self.message,
+            fix: self.fix,
+            suggestion: None,
+            related: Vec::new(),
+        }
+    }
+}
+
+/// A validation finding (data-model.md `Finding`). `fix` is always present (FR-010);
+/// `suggestion` is a deterministic hint added after findings are final (Principle I).
+/// All findings are errors.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Finding {
+    pub rule: RuleCode,
+    pub path: RelPath,
+    pub line: u32,
+    pub value: String,
+    pub message: String,
+    pub fix: String,
+    pub suggestion: Option<String>,
+    pub related: Vec<Location>,
+}
+
+impl Finding {
+    /// Sort key: (`path`, `line`, `rule`, `value`) — data-model.md `Finding`.
+    pub fn sort_key(&self) -> (&RelPath, u32, &'static str, &str) {
+        (&self.path, self.line, self.rule.as_str(), &self.value)
+    }
+}
+
+/// Sort findings into their canonical output order.
+pub fn sort_findings(findings: &mut [Finding]) {
+    findings.sort_by(|a, b| {
+        a.sort_key()
+            .cmp(&b.sort_key())
+            .then_with(|| a.message.cmp(&b.message))
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codes_round_trip_and_are_unique() {
+        let mut seen = std::collections::BTreeSet::new();
+        for c in RuleCode::ALL {
+            assert!(seen.insert(c.as_str()), "duplicate code {}", c.as_str());
+            assert_eq!(RuleCode::from_str_code(c.as_str()), Some(c));
+        }
+    }
+
+    #[test]
+    fn sort_uses_rule_string_not_enum_order() {
+        let p = RelPath::new("a.md").unwrap();
+        let mut v = vec![
+            Issue::new(RuleCode::RefSelf, 3, "x", "m", "f").at(&p),
+            Issue::new(RuleCode::AnchorFormat, 3, "x", "m", "f").at(&p),
+            Issue::new(RuleCode::Cycle, 2, "x", "m", "f").at(&p),
+        ];
+        sort_findings(&mut v);
+        let codes: Vec<&str> = v.iter().map(|f| f.rule.as_str()).collect();
+        assert_eq!(codes, ["cycle", "anchor.format", "ref.self"]);
+    }
+}
