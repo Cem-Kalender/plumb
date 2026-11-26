@@ -150,6 +150,18 @@ is allowed (no finding) exactly when it is empty.
 `findings: Vec<Finding>`, `cycles: Vec<CycleComponent>` (every cyclic component, allowed ones
 included), `counts: BTreeMap<rule, n>`, `files: n` (corpus files validated).
 
+### GraphExport
+
+The `graph` result (FR-039). `nodes: Vec<ExportNode>` — `address`, `kind` (`file` / `section`),
+`doc_type` (`null` if missing or undeclared), `path`, `line` (1 for a file, heading line for a
+section), `parent` (containing node; `null` for a file) — sorted by address. `edges:
+Vec<ExportEdge>` — `from`, `to`, `type`, `class`, `path`, `line` of each declared reference that is a
+graph edge — sorted by (`from`, `type`, `to`, `path`, `line`). `cycles: Vec<CycleComponent>` (as in
+ValidateResult). `findings: Vec<Finding>` (the validation findings; empty exactly when the export
+is complete apart from input errors). Containment is not an edge. Ambiguous, unresolved,
+self- and unknown-type references are not edges; documents without a usable or with an
+ambiguous ID and ambiguous sections are not nodes.
+
 ### ImpactEntry
 
 `address`, `distance: u32` (≥ 1), `class` (`hard` / `soft`), `via: Vec<Location>` (every reference

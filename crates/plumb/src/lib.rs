@@ -90,6 +90,7 @@ fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) 
             );
             Exit::Usage.code()
         }
+        Command::Graph => commands::graph::run(cli, env, out),
         Command::Guide {
             out: out_arg,
             check,

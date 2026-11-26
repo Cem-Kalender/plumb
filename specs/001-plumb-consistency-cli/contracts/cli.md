@@ -25,7 +25,7 @@ Binary: `plumb`. Every command accepts the global options below. Requirement IDs
 | `link <source> <ref-type> <target>` | Insert a reference (frontmatter if source is a file, marker if a section). Idempotent. | one `.md` | FR-035 |
 | `rename-id <old> <new>` | Rename an ID or section address everywhere, in one step. | `.md` files, lock, acks | FR-005a, FR-005b |
 | `guide [--out <path>] [--check]` | Generate agent guidance (a Claude Code skill) from the schema only; the corpus is not read. Default file: `.claude/skills/plumb/SKILL.md` below the corpus root, refused (exit 5) if a symbolic link leads it outside the root. `--out` is relative to the working directory and may lie outside the root. `--check` writes nothing and exits 1 when the file is missing or differs (ignoring line endings and a byte-order mark). | guide file and its missing parent directories | FR-037, FR-038 |
-| `graph` | Export the full graph. JSON only (text prints a summary). | — | FR-039 |
+| `graph` | Export the full graph. JSON only (text prints a summary: node, edge and cycle counts, then every finding that makes the export incomplete). | — | FR-039 |
 | `hook claude post-edit` | Claude Code PostToolUse adapter (below). | — | FR-031 |
 | `hook claude stop` | Claude Code Stop adapter (below). | `plumb.lock` when passing | FR-032 |
 
@@ -73,7 +73,7 @@ How the CLI finds corpus files under the corpus root (the directory holding `plu
 | Code | Meaning | Examples |
 |------|---------|----------|
 | 0 | Success; nothing to report. | Valid corpus; no unresolved stale dependents; lock written; check matches. |
-| 1 | Negative result. Output lists why. | Findings; unresolved stale dependents; lock or guide check mismatch; `ack`/`link`/`new`/`rename-id` refused; `impact` target refused (unknown, ambiguous, deleted, malformed). `impact` on a valid target exits 0 even when the corpus has findings; it reports their number (`validation_findings`). |
+| 1 | Negative result. Output lists why. | Findings; unresolved stale dependents; lock or guide check mismatch; `ack`/`link`/`new`/`rename-id` refused; `impact` target refused (unknown, ambiguous, deleted, malformed). `impact` on a valid target exits 0 even when the corpus has findings; it reports their number (`validation_findings`). `graph` exits 1 when findings make the export incomplete (`complete: false`, FR-039); the export is still written. |
 | 2 | Usage error. | Unknown flag, missing argument (clap). |
 | 3 | Schema error. | `plumb.toml` missing, unparsable, inconsistent, or missing a description. |
 | 4 | No baseline. | `stale` or `impact --changed` with no lock and no `--baseline` (FR-023). |
