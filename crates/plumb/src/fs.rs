@@ -198,10 +198,13 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
     let mut matched: Vec<(String, PathBuf)> = Vec::new();
     for entry in lister.list(root, &|dir| pruner.prunes(dir)) {
         match entry {
-            // An error on a path that is itself excluded (e.g. a dangling excluded link) is
-            // not about the corpus.
+            // An error is not about the corpus only if nothing below the path can be a corpus
+            // file: the pruner proves the whole subtree excluded, or the path is excluded and
+            // cannot hold files (not a directory, e.g. a dangling link).
             Listed::Error(path, _)
-                if !path.as_os_str().is_empty() && exclude.is_match(lossy(&path)) => {}
+                if !path.as_os_str().is_empty()
+                    && (pruner.prunes(&path)
+                        || (exclude.is_match(lossy(&path)) && !root.join(&path).is_dir())) => {}
             Listed::Error(path, message) => corpus.input_errors.push(InputError {
                 path: if path.as_os_str().is_empty() {
                     ".".into()

@@ -72,6 +72,10 @@ fn level1(line: u32, text: &str) -> Issue {
     )
 }
 
+/// One `Html` event of an HTML block: its source offset and its text (container prefixes
+/// already stripped by the parser).
+type HtmlPiece = (usize, String);
+
 pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     let mut out = ParsedMarkdown {
         frontmatter: None,
@@ -86,8 +90,14 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     let mut zone: Option<usize> = None;
     let mut zone_end: usize = 0;
     let mut in_metadata = false;
-    let mut in_heading: Option<Heading> = None;
-    let mut html_block: Option<Range<usize>> = None;
+    // The heading being read, and whether it is nested in a container.
+    let mut in_heading: Option<(Heading, bool)> = None;
+    // The HTML block being read: its source range and its `Html` pieces (container prefixes
+    // such as `> ` are already stripped by the parser) with their source offsets.
+    let mut html_block: Option<(Range<usize>, Vec<HtmlPiece>)> = None;
+    // Nesting depth of containers (blockquotes, lists, items, footnotes, definition lists).
+    // Headings inside containers are not sections (contracts/markers.md, FR-007c).
+    let mut containers: usize = 0;
     let mut first = true;
 
     for (event, range) in Parser::new_ext(src, options()).into_offset_iter() {
@@ -105,27 +115,33 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
             }
             continue;
         }
-        if html_block.is_some() {
-            if let Event::End(TagEnd::HtmlBlock) = event {
-                let block = html_block.take().unwrap_or_default();
-                if src
-                    .get(zone_end..block.start)
-                    .is_none_or(|gap| !gap.trim().is_empty())
-                {
-                    zone = None;
+        if let Some((_, pieces)) = html_block.as_mut() {
+            match event {
+                Event::Html(text) => pieces.push((range.start, text.into_string())),
+                Event::End(TagEnd::HtmlBlock) => {
+                    let (block, pieces) = html_block.take().unwrap_or_default();
+                    if src
+                        .get(zone_end..block.start)
+                        .is_none_or(|gap| !gap.trim().is_empty())
+                    {
+                        zone = None;
+                    }
+                    zone_end = block.end;
+                    zone = html_block_markers(&pieces, lines, zone, &mut out);
                 }
-                zone_end = block.end;
-                zone = html_block_markers(src, block, lines, zone, &mut out);
+                _ => {}
             }
             continue;
         }
-        if let Some(h) = in_heading.as_mut() {
+        if let Some((h, _)) = in_heading.as_mut() {
             match event {
                 Event::End(TagEnd::Heading(_)) => {
-                    let h = in_heading.take().expect("in heading");
-                    out.headings.push(h);
-                    zone = Some(out.headings.len() - 1);
-                    zone_end = range.end;
+                    let (h, nested) = in_heading.take().expect("in heading");
+                    if !nested {
+                        out.headings.push(h);
+                        zone = Some(out.headings.len() - 1);
+                        zone_end = range.end;
+                    }
                 }
                 Event::Text(t) | Event::Code(t) => h.text.push_str(&t),
                 Event::SoftBreak | Event::HardBreak => h.text.push(' '),
@@ -140,19 +156,41 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
             }
             Event::Start(Tag::Heading { level, .. }) => {
                 zone = None;
-                in_heading = Some(Heading {
+                let heading = Heading {
                     level: level as u8,
                     line: lines.line(range.start),
                     start: range.start,
                     text: String::new(),
                     markers: Vec::new(),
-                });
+                };
+                in_heading = Some((heading, containers > 0));
             }
-            Event::Start(Tag::HtmlBlock) => html_block = Some(range),
+            Event::Start(Tag::HtmlBlock) => html_block = Some((range, Vec::new())),
             Event::InlineHtml(html) => {
                 zone = None;
                 inline_html(&html, range.start, lines, &mut out);
             }
+            Event::Start(
+                Tag::BlockQuote(_)
+                | Tag::List(_)
+                | Tag::Item
+                | Tag::FootnoteDefinition(_)
+                | Tag::DefinitionList
+                | Tag::DefinitionListTitle
+                | Tag::DefinitionListDefinition,
+            ) => {
+                containers += 1;
+                zone = None;
+            }
+            Event::End(
+                TagEnd::BlockQuote(_)
+                | TagEnd::List(_)
+                | TagEnd::Item
+                | TagEnd::FootnoteDefinition
+                | TagEnd::DefinitionList
+                | TagEnd::DefinitionListTitle
+                | TagEnd::DefinitionListDefinition,
+            ) => containers = containers.saturating_sub(1),
             Event::Start(_) | Event::Rule | Event::DisplayMath(_) => zone = None,
             _ => {}
         }
@@ -181,13 +219,29 @@ fn inline_html(html: &str, start: usize, lines: &LineIndex, out: &mut ParsedMark
 /// belongs to the open marker zone only if it consists of plumb comments and whitespace.
 /// Returns the marker-zone state after the block.
 fn html_block_markers(
-    src: &str,
-    block: Range<usize>,
+    pieces: &[HtmlPiece],
     lines: &LineIndex,
     zone: Option<usize>,
     out: &mut ParsedMarkdown,
 ) -> Option<usize> {
-    let text = &src[block.clone()];
+    // The block's text without container prefixes, and where each piece starts in it and in
+    // the source, to map a position in the text back to a source line.
+    let mut text = String::new();
+    let mut map: Vec<(usize, usize)> = Vec::new();
+    for (src_start, piece) in pieces {
+        map.push((text.len(), *src_start));
+        text.push_str(piece);
+    }
+    let line_of = |pos: usize| {
+        let (text_start, src_start) = map
+            .iter()
+            .rev()
+            .find(|(t, _)| *t <= pos)
+            .copied()
+            .unwrap_or((0, 0));
+        lines.line(src_start + (pos - text_start))
+    };
+    let text = text.as_str();
     let found = plumb_comments(text);
     let mut rest = String::with_capacity(text.len());
     let mut pos = 0;
@@ -198,7 +252,7 @@ fn html_block_markers(
     rest.push_str(&text[pos..]);
     let zone = if rest.trim().is_empty() { zone } else { None };
     for c in found {
-        let line = lines.line(block.start + c.range.start);
+        let line = line_of(c.range.start);
         let raw = &text[c.range.clone()];
         match c.class {
             LineClass::NotPlumb => {}
@@ -314,6 +368,83 @@ mod tests {
         }
         // Escaped comments are text, not HTML: nothing to report.
         assert!(parse("\\<!-- plumb:anchor x -->\n").issues.is_empty());
+    }
+
+    #[test]
+    fn plumb_comments_inside_containers() {
+        let cases: [(&str, Vec<(&str, u32)>); 9] = [
+            (
+                "> <!--\n> plumb:anchor x2\n> -->\n",
+                vec![("marker.malformed", 1)],
+            ),
+            (
+                "> a <!--\n> plumb:anchor x1 -->\n",
+                vec![("marker.malformed", 1)],
+            ),
+            (
+                "- item\n\n  <!--\n  plumb:anchor x3\n  -->\n",
+                vec![("marker.malformed", 3)],
+            ),
+            (
+                "> - q <!--\n>   plumb:anchor x4 -->\n",
+                vec![("marker.malformed", 1)],
+            ),
+            (
+                "> > <!--\n> > plumb:anchor x5\n> > -->\n",
+                vec![("marker.malformed", 1)],
+            ),
+            (
+                "- > <!--\n  > plumb:anchor x6 -->\n",
+                vec![("marker.malformed", 1)],
+            ),
+            // Valid single-line markers inside containers are never in a marker zone.
+            (
+                "## A\n> <!-- plumb:anchor q -->\n",
+                vec![("marker.misplaced", 2)],
+            ),
+            (
+                "## A\n- <!-- plumb:requires rule-x -->\n",
+                vec![("marker.misplaced", 2)],
+            ),
+            (
+                "## A\n<!-- plumb:anchor a -->\n\n> <!-- n -->\n> <!--\n> plumb:x y\n> -->\n",
+                vec![("marker.malformed", 5)],
+            ),
+        ];
+        for (src, want) in cases {
+            assert_eq!(issues(&parse(src)), want, "{src:?}");
+        }
+    }
+
+    #[test]
+    fn nested_headings_are_not_sections() {
+        // A heading in a list item or blockquote is content: not a heading for sections, and
+        // markers under it are misplaced.
+        for (src, line) in [
+            ("- ## L\n  <!-- plumb:anchor l -->\n", 2),
+            ("> ## Q\n> <!-- plumb:anchor q -->\n", 2),
+            ("- ## L\n\n<!-- plumb:anchor z -->\n", 3),
+            ("1. ### N\n   <!-- plumb:requires rule-x -->\n", 2),
+        ] {
+            let p = parse(src);
+            assert!(p.headings.is_empty(), "{src:?}");
+            assert_eq!(issues(&p), [("marker.misplaced", line)], "{src:?}");
+        }
+        // A nested heading neither opens nor closes a section: A runs until B.
+        let src = "## A\n<!-- plumb:anchor a -->\n\n> # Quoted\n\n- ## Listed\n\ntext\n## B\n<!-- plumb:anchor b -->\n";
+        let p = parse(src);
+        assert!(p.issues.is_empty(), "{:?}", p.issues);
+        let texts: Vec<&str> = p.headings.iter().map(|h| h.text.as_str()).collect();
+        assert_eq!(texts, ["A", "B"]);
+        let mut issues = Vec::new();
+        let sections = super::super::sections::build_sections(
+            &p.headings,
+            src.len(),
+            &mut issues,
+            &mut Vec::new(),
+        );
+        assert!(src[sections[0].range.clone()].contains("text"));
+        assert!(src[sections[0].range.clone()].contains("> # Quoted"));
     }
 
     #[test]

@@ -63,11 +63,18 @@ Invoices paid within 14 days of the due date incur no penalty.
 
 - A marker block starts on the first non-blank line after a heading of level 2–6 and contains
   only marker lines and blank lines. It ends at the first other content.
+- Only top-level headings form sections and marker blocks. A heading nested in a container
+  (blockquote, list item, footnote, definition list, …) is content of the enclosing section:
+  it neither starts nor ends a section, and any marker under or after it — including markers
+  inside the container — is `marker.misplaced`.
 - Each marker occupies its own line; the whole line, trimmed, must be exactly one marker.
 - At most one `anchor` marker per heading. A heading with reference markers needs an anchor marker.
 - Markers are recognized only in HTML blocks. Inline HTML comments, comments in code spans and
   comments in fenced or indented code blocks are not markers (FR-007e).
-- Any HTML comment whose content starts with `plumb:` outside code must parse as a marker.
+- Any HTML comment whose content starts with `plumb:` outside code must parse as a marker. The
+  content is checked after trimming whitespace (including newlines) and the container prefixes
+  (`>` and indentation) of continuation lines, so a multi-line `plumb:` comment inside a
+  blockquote or list item is `marker.malformed`, never ignored.
 - HTML comments that do not start with `plumb:` are ordinary content.
 
 ### Placement findings
