@@ -14,10 +14,13 @@ A run guide that proves the feature works. Formats and flags are defined in
 ```sh
 cargo build --release
 cargo test --workspace
+cargo test -p plumb-core --features json-schema
+export PATH="$PWD/target/release:$PATH"   # the steps below call `plumb`
 ```
 
-Expected: all tests pass. This includes the fixture corpora, golden JSON snapshots, the determinism
-test, and the check that committed JSON Schema files match the output types.
+Expected: all tests pass. This includes the fixture corpora, golden JSON snapshots and the
+determinism test; the second command adds the check that the committed JSON Schema files in
+`schemas/` match the output types (it needs the `json-schema` feature).
 
 ## 2. Validate a generated corpus
 
@@ -35,23 +38,29 @@ Expected: the comparison reports every injected error found exactly once and no 
 
 ## 3. Impact, staleness and acknowledgements
 
-Use the hand-written fixture `tests/fixtures/policy-small/`.
+Use the hand-written fixture `tests/fixtures/validate-clean/` (its `README.md` and `drafts/` are
+excluded by its `plumb.toml`).
 
 ```sh
-cd tests/fixtures/policy-small && cp -r . "$TMPDIR/kb" && cd "$TMPDIR/kb"
+mkdir "$TMPDIR/kb" && cp -r tests/fixtures/validate-clean/. "$TMPDIR/kb" && cd "$TMPDIR/kb"
 plumb lock                                           # exit 0, writes plumb.lock
 plumb impact rule-payment-terms#grace-period         # direct + transitive dependents
 ```
 
-1. Change the number in the grace-period section, then run `plumb stale`. Expected: exit 1, the
-   procedure step that `requires` it is `unresolved`.
+1. Change the number in the grace-period section (`14 days`), then run `plumb stale`. Expected:
+   exit 1, two `unresolved` entries: `proc-invoice-approval#step-1`, which `requires` the
+   section, and `proc-invoice-approval#step-2`, which `requires` the whole file (a change to a
+   section changes its file).
 2. Re-wrap the same paragraph and swap `-` list markers for `*`. Run `plumb stale` against the
    original lock. Expected: no additional stale entries (SC-006).
-3. `plumb ack proc-invoice-approval#step-2 --on rule-payment-terms#grace-period --reason "checked"`,
-   then `plumb stale`. Expected: exit 0, status `acknowledged`.
+3. `plumb ack proc-invoice-approval#step-1 --on rule-payment-terms#grace-period --reason "checked"`
+   and `plumb ack proc-invoice-approval#step-2 --on rule-payment-terms --reason "checked"`, then
+   `plumb stale`. Expected: exit 0, both `acknowledged`.
 4. Change the grace period again. Expected: `plumb stale` exits 1 again (SC-005).
 5. `plumb rename-id rule-payment-terms rule-payment-conditions`, then `plumb validate` and
-   `plumb stale`. Expected: both exit 0 (SC-012).
+   `plumb stale`. Expected: `validate` exits 0; `stale` reports the same two `unresolved`
+   entries as in step 4, now under `rule-payment-conditions` (exit 1): renaming changes no
+   result (SC-012).
 
 ## 4. CI flow with an explicit baseline
 
@@ -85,6 +94,10 @@ cargo test -p plumb --test determinism          # byte-identical across runs and
 cargo bench -p plumb-core --bench wallclock      # criterion: validate 2,000 files < 2 s, impact < 200 ms
 cargo bench -p plumb-core --bench instructions   # Linux only: gungraun instruction counts
 ```
+
+Without Valgrind and `gungraun-runner` the last command fails with "Is gungraun-runner
+installed…"; `cargo bench --no-run` still checks that the benchmarks build. In CI the
+instruction counts run in the `bench-gate` job (`.github/workflows/ci.yml`).
 
 Expected: the determinism test passes, and the criterion medians are inside the budgets on
 reference hardware. Record the results in `docs/benchmarks.md` (Principle VI).

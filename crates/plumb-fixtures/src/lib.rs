@@ -7,7 +7,7 @@
 pub mod generate;
 pub mod mutate;
 
-pub use generate::{GenDoc, GenRef, Generated, Kind, generate};
+pub use generate::{GenDoc, GenRef, Generated, Kind, cycle_heavy, generate};
 pub use mutate::{Broken, Expected, broken, compare};
 
 /// The example schema the generated corpora use (examples/schema/plumb.toml).

@@ -370,6 +370,34 @@ fn render(r: &mut Rand, d: &GenDoc) -> String {
     s
 }
 
+/// A cycle-heavy variant of [`generate`] for cycle-detection benchmarks (T115, SC-015): every
+/// rule gets an extra anchored section that `requires` the next rule in its ring of 10 rules,
+/// so the rules form `rules / 10` cyclic components (each a `cycle` finding). Deterministic: a
+/// pure function of `generate(seed, n_files)`; the lock is rendered for the changed files.
+pub fn cycle_heavy(seed: u64, n_files: usize) -> Generated {
+    let mut g = generate(seed, n_files);
+    let rules: Vec<(String, String)> = g
+        .docs
+        .iter()
+        .filter(|d| d.kind == Kind::Rule)
+        .map(|d| (d.id.clone(), d.path.clone()))
+        .collect();
+    for (i, (_, path)) in rules.iter().enumerate() {
+        let ring = i / 10 * 10;
+        let len = (rules.len() - ring).min(10);
+        if len < 2 {
+            continue;
+        }
+        let next = &rules[ring + (i - ring + 1) % len].0;
+        let text = g.files.get_mut(path).expect("generated rule file");
+        text.push_str(&format!(
+            "\n## Ring\n<!-- plumb:anchor ring -->\n<!-- plumb:requires {next} -->\n\nThis rule depends on the next one in its ring.\n"
+        ));
+    }
+    g.lock = render_lock(&g.files);
+    g
+}
+
 /// The lock `plumb lock` would write for `files` under the example schema. The generator
 /// stays deterministic: the lock is a pure function of the generated files.
 fn render_lock(files: &BTreeMap<String, String>) -> String {
@@ -434,6 +462,28 @@ mod tests {
             }
         }
         h
+    }
+
+    #[test]
+    fn cycle_heavy_has_one_component_per_ring() {
+        let g = cycle_heavy(1, 1000);
+        assert_eq!(g.files.len(), 1000);
+        assert_ne!(g.files, generate(1, 1000).files);
+        let schema = plumb_core::schema::parse_schema(crate::EXAMPLE_SCHEMA).unwrap();
+        let mut c = plumb_core::Corpus::new(schema.clone());
+        for (p, t) in &g.files {
+            c.insert_file(plumb_core::model::RelPath::new(p).unwrap(), t);
+        }
+        let parsed = c.parse();
+        let rules = g.docs.iter().filter(|d| d.kind == Kind::Rule).count();
+        let components = parsed.graph.cycle_components(&schema);
+        assert!(
+            components.len() >= rules / 10,
+            "{} < {}",
+            components.len(),
+            rules / 10
+        );
+        assert_eq!(cycle_heavy(1, 1000).lock, g.lock);
     }
 
     #[test]

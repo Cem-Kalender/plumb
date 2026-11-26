@@ -26,6 +26,8 @@ pulldown-cmark = { workspace = true, features = ["html"] }
 serde_json.workspace = true
 insta.workspace = true
 criterion.workspace = true
+# Instruction-count benchmarks (the merge gate; Linux with Valgrind only).
+gungraun.workspace = true
 plumb-fixtures.workspace = true
 
 [lints]
@@ -33,4 +35,8 @@ workspace = true
 
 [[bench]]
 name = "wallclock"
+harness = false
+
+[[bench]]
+name = "instructions"
 harness = false

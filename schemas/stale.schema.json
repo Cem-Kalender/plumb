@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    },
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "result": {
+      "$ref": "#/$defs/StaleResult"
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "Address": {
+      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "type": "string"
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    },
+    "StaleCounts": {
+      "type": "object",
+      "properties": {
+        "acknowledged": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "unresolved": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "updated": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "unresolved",
+        "updated",
+        "acknowledged"
+      ]
+    },
+    "StaleEntry": {
+      "description": "data-model.md `StaleEntry`.",
+      "type": "object",
+      "properties": {
+        "baseline_fp": {
+          "description": "The dependency's fingerprint in the baseline lock.",
+          "type": "string"
+        },
+        "current_fp": {
+          "description": "The dependency's fingerprint now, or `deleted`.",
+          "type": "string"
+        },
+        "dependency": {
+          "$ref": "#/$defs/Address"
+        },
+        "dependent": {
+          "$ref": "#/$defs/Address"
+        },
+        "status": {
+          "$ref": "#/$defs/StaleStatus"
+        }
+      },
+      "required": [
+        "dependent",
+        "dependency",
+        "baseline_fp",
+        "current_fp",
+        "status"
+      ]
+    },
+    "StaleResult": {
+      "description": "The `result` object of `stale` (contracts/output-json.md). `baseline` is `null` when there\nis no baseline (exit 4).",
+      "type": "object",
+      "properties": {
+        "baseline": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/StaleCounts"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StaleEntry"
+          }
+        }
+      },
+      "required": [
+        "entries",
+        "counts"
+      ]
+    },
+    "StaleStatus": {
+      "description": "data-model.md `StaleEntry.status`.",
+      "type": "string",
+      "enum": [
+        "unresolved",
+        "updated",
+        "acknowledged"
+      ]
+    }
+  }
+}

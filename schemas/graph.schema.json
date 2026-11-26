@@ -1,0 +1,394 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    },
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "result": {
+      "$ref": "#/$defs/GraphExport"
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "Address": {
+      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "type": "string"
+    },
+    "CycleComponent": {
+      "description": "A strongly connected component of the propagation graph with more than one member\n(FR-018a/b). `allowed` is true when every hard reference inside it has a reference type with\n`allow_cycles = true`; such components are reported in results but are not findings.",
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "disallowed": {
+          "description": "The hard references inside the component whose type does not allow cycles (empty when\n`allowed`), sorted by (from, to, type, location). These are what make it an error.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CycleStep"
+          }
+        },
+        "example": {
+          "description": "The shortest cycle through `members[0]`, starting there; ties broken by the byte order\nof the address sequence.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CycleStep"
+          }
+        },
+        "members": {
+          "description": "Member addresses in byte order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
+        }
+      },
+      "required": [
+        "members",
+        "example",
+        "allowed",
+        "disallowed"
+      ]
+    },
+    "CycleStep": {
+      "description": "One step of an example cycle (data-model.md `CycleComponent`): a reference with its source\nlocation, or a containment step (a file or section containing a section).",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Address"
+        },
+        "kind": {
+          "description": "`ref` or `contains`.",
+          "type": "string"
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "$ref": "#/$defs/Address"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind"
+      ]
+    },
+    "ExportEdge": {
+      "description": "One declared reference of the export.",
+      "type": "object",
+      "properties": {
+        "class": {
+          "description": "`hard` or `soft`.",
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/$defs/Address"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "to": {
+          "$ref": "#/$defs/Address"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "type",
+        "class",
+        "path",
+        "line"
+      ]
+    },
+    "ExportNode": {
+      "description": "One node of the export.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "doc_type": {
+          "description": "The document's type, or `null` when it is missing or not declared in plumb.toml.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "`file` or `section`.",
+          "type": "string"
+        },
+        "line": {
+          "description": "1 for a file, the heading line for a section.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "parent": {
+          "description": "The containing node (enclosing section or file); `null` for a file.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        }
+      },
+      "required": [
+        "address",
+        "kind",
+        "path",
+        "line"
+      ]
+    },
+    "Finding": {
+      "description": "A validation finding (data-model.md `Finding`). `fix` is always present (FR-010);\n`suggestion` is a deterministic hint added after findings are final (Principle I).\nAll findings are errors.",
+      "type": "object",
+      "properties": {
+        "fix": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "related": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Location"
+          }
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleCode"
+        },
+        "suggestion": {
+          "description": "Omitted from JSON when absent (contracts/findings.md: \"present when\").",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "path",
+        "line",
+        "value",
+        "message",
+        "fix",
+        "related"
+      ]
+    },
+    "GraphExport": {
+      "description": "The `result` object of `graph` (contracts/output-json.md). `findings` is additive: the\nvalidation findings that make the export incomplete (empty when it is complete).",
+      "type": "object",
+      "properties": {
+        "cycles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CycleComponent"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExportEdge"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExportNode"
+          }
+        }
+      },
+      "required": [
+        "nodes",
+        "edges",
+        "cycles",
+        "findings"
+      ]
+    },
+    "Location": {
+      "description": "A position in the corpus: corpus-relative path and 1-based line.",
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        }
+      },
+      "required": [
+        "path",
+        "line"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "RuleCode": {
+      "type": "string",
+      "enum": [
+        "file.encoding",
+        "frontmatter.missing",
+        "frontmatter.malformed",
+        "frontmatter.unsupported",
+        "frontmatter.duplicate-key",
+        "field.missing",
+        "field.invalid",
+        "field.unknown",
+        "id.missing",
+        "id.format",
+        "id.duplicate",
+        "type.missing",
+        "type.unknown",
+        "ref.unknown-target",
+        "ref.ambiguous-target",
+        "ref.deleted-target",
+        "ref.unknown-anchor",
+        "ref.unknown-type",
+        "ref.malformed",
+        "ref.self",
+        "marker.malformed",
+        "marker.misplaced",
+        "marker.level1",
+        "anchor.format",
+        "anchor.multiple",
+        "anchor.required",
+        "anchor.duplicate",
+        "constraint.min",
+        "constraint.max",
+        "constraint.forbid",
+        "cycle",
+        "term.duplicate",
+        "acks.not-canonical",
+        "acks.conflict",
+        "acks.malformed"
+      ]
+    }
+  }
+}

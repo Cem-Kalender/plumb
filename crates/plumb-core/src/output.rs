@@ -21,6 +21,17 @@ pub struct OutputError {
     pub message: String,
 }
 
+/// The `result` of `hook claude post-edit` / `hook claude stop` with `--format json`
+/// (contracts/output-json.md): the Claude Code payload (`null` when the adapter prints nothing)
+/// and whether, and by how many entries, it was truncated.
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct HookResult {
+    pub claude: Option<serde_json::Value>,
+    pub truncated: bool,
+    pub omitted: usize,
+}
+
 /// The envelope shared by all commands.
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]

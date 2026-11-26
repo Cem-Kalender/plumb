@@ -346,15 +346,15 @@ outdated guidance.
 
 **Purpose**: Output contract files, performance gate, CI and release
 
-- [ ] T113 [P] Generate JSON Schema files for every command's output into `schemas/` and add `crates/plumb-core/tests/json_schema.rs`, which fails if the committed files differ from the generated ones (R12)
-- [ ] T114 [P] Write `docs/exit-codes.md` (table from contracts/cli.md) and `docs/lock-format.md` (from contracts/lock-format.md)
-- [ ] T115 [P] Add instruction-count benchmarks with gungraun in `crates/plumb-core/benches/instructions.rs`: full validate and graph of the generated 2,000-file corpus, single-file impact, stale, and cycle detection on a cycle-heavy generated corpus at 1,000 and 2,000 files to confirm linear growth (SC-015; add the cycle-heavy option to `crates/plumb-fixtures/src/generate.rs`)
-- [ ] T116 Add the Linux benchmark gate job to `.github/workflows/ci.yml`: run the gungraun benchmarks on the merge base and on the PR in the same job, and fail on a regression above the threshold
-- [ ] T117 Record the regression threshold (proposed 3% of total instructions per benchmark), reference hardware and current wall-clock results in `docs/benchmarks.md`, and check that the threshold is met on the current main branch (Principle VI)
-- [ ] T118 [P] Write the CI example `examples/github-actions/plumb.yml` and `docs/ci.md`: `plumb validate`, `git show origin/main:plumb.lock > "$RUNNER_TEMP/base.lock"` then `plumb stale --baseline`, skip with a notice when the base has no lock, `plumb lock --check`, `plumb ack --prune` on main only, and the benchmark gate (R9)
-- [ ] T119 [P] Create `.github/workflows/release.yml` building static binaries for `x86_64`/`aarch64-unknown-linux-musl`, `x86_64`/`aarch64-apple-darwin` and `x86_64-pc-windows-msvc` with `+crt-static` (R16)
-- [ ] T120 [P] Write `README.md` (purpose, install, quickstart, links to docs and contracts)
-- [ ] T121 Run every step of `specs/001-plumb-consistency-cli/quickstart.md` end to end and fix any deviation
+- [X] T113 [P] Generate JSON Schema files for every command's output into `schemas/` and add `crates/plumb-core/tests/json_schema.rs`, which fails if the committed files differ from the generated ones (R12)
+- [X] T114 [P] Write `docs/exit-codes.md` (table from contracts/cli.md) and `docs/lock-format.md` (from contracts/lock-format.md)
+- [X] T115 [P] Add instruction-count benchmarks with gungraun in `crates/plumb-core/benches/instructions.rs`: full validate and graph of the generated 2,000-file corpus, single-file impact, stale, and cycle detection on a cycle-heavy generated corpus at 1,000 and 2,000 files to confirm linear growth (SC-015; add the cycle-heavy option to `crates/plumb-fixtures/src/generate.rs`)
+- [X] T116 Add the Linux benchmark gate job to `.github/workflows/ci.yml`: run the gungraun benchmarks on the merge base and on the PR in the same job, and fail on a regression above the threshold
+- [ ] T117 Record the regression threshold (proposed 3% of total instructions per benchmark), reference hardware and current wall-clock results in `docs/benchmarks.md`, and check that the threshold is met on the current main branch (Principle VI) — PARTIAL 2026-11-26: threshold, reference hardware and wall-clock results recorded; the instruction-count check on main is open until the first Linux CI run (no Valgrind on the reference machine)
+- [X] T118 [P] Write the CI example `examples/github-actions/plumb.yml` and `docs/ci.md`: `plumb validate`, `git show origin/main:plumb.lock > "$RUNNER_TEMP/base.lock"` then `plumb stale --baseline`, skip with a notice when the base has no lock, `plumb lock --check`, `plumb ack --prune` on main only, and the benchmark gate (R9)
+- [X] T119 [P] Create `.github/workflows/release.yml` building static binaries for `x86_64`/`aarch64-unknown-linux-musl`, `x86_64`/`aarch64-apple-darwin` and `x86_64-pc-windows-msvc` with `+crt-static` (R16)
+- [X] T120 [P] Write `README.md` (purpose, install, quickstart, links to docs and contracts)
+- [X] T121 Run every step of `specs/001-plumb-consistency-cli/quickstart.md` end to end and fix any deviation
 
 ---
 
