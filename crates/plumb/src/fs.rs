@@ -465,11 +465,12 @@ pub fn check_no_symlinks(root: &Path, rel: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Why an edit plan was not (fully) applied: one message per affected path, and whether some
-/// files were already replaced (a partial write).
+/// Why an edit plan was not (fully) applied: one message per affected path, and the paths that
+/// were already replaced (empty unless a rename failed partway).
 #[derive(Debug)]
 pub struct ApplyError {
     pub errors: Vec<(String, String)>,
+    pub written: Vec<String>,
 }
 
 /// The bytes to write for one file of the plan: the planned content, with the original file's
@@ -506,7 +507,12 @@ fn planned_bytes(root: &Path, f: &plumb_core::edit::FileEdit) -> Result<String, 
 /// place. Nothing is written if a check or a temporary write fails. A rename failing partway
 /// (rare) is reported loudly: which paths were replaced and which were not.
 pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), ApplyError> {
-    let fail = |errors: Vec<(String, String)>| Err(ApplyError { errors });
+    let fail = |errors: Vec<(String, String)>| {
+        Err(ApplyError {
+            errors,
+            written: Vec::new(),
+        })
+    };
     let mut targets: Vec<(String, String)> = Vec::new();
     let mut errors = Vec::new();
     for f in &plan.files {
@@ -554,15 +560,18 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
             cleanup(&temps[k..]);
             let done: Vec<&str> = temps[..k].iter().map(|t| t.2.as_str()).collect();
             let not_done: Vec<&str> = temps[k..].iter().map(|t| t.2.as_str()).collect();
-            return fail(vec![(
-                rel.clone(),
-                format!(
-                    "cannot replace: {}; partial write: replaced [{}], not replaced [{}]",
-                    e.kind(),
-                    done.join(", "),
-                    not_done.join(", ")
-                ),
-            )]);
+            return Err(ApplyError {
+                written: done.iter().map(|p| p.to_string()).collect(),
+                errors: vec![(
+                    rel.clone(),
+                    format!(
+                        "cannot replace: {}; partial write: replaced [{}], not replaced [{}]",
+                        e.kind(),
+                        done.join(", "),
+                        not_done.join(", ")
+                    ),
+                )],
+            });
         }
     }
     Ok(())

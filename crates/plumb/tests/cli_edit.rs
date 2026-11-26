@@ -234,3 +234,21 @@ fn a_failed_temporary_write_changes_nothing() {
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
 }
+
+/// Review round 1: `edits` lists what was written. When nothing is written (exit 5), it is
+/// empty. Repro: a link `rules/x.md` → `../plumb.toml`, then `new rule --title x`.
+#[cfg(unix)]
+#[test]
+fn nothing_written_means_no_edits() {
+    let dir = fixture_copy("scaffold");
+    let schema = fs::read_to_string(dir.path().join("plumb.toml")).unwrap();
+    std::os::unix::fs::symlink("../plumb.toml", dir.path().join("rules/x.md")).unwrap();
+    let (code, v) = json(&["new", "rule", "--title", "x"], dir.path());
+    assert_eq!(code, 5, "{v}");
+    assert_eq!(v["complete"], false);
+    assert_eq!(v["result"]["edits"], serde_json::json!([]), "{v}");
+    assert_eq!(
+        fs::read_to_string(dir.path().join("plumb.toml")).unwrap(),
+        schema
+    );
+}

@@ -768,3 +768,94 @@ fn rename_accepts_the_suggested_forms() {
     let after = e.plan.apply(&c);
     assert!(validate(&after).result.findings.is_empty());
 }
+
+/// Review round 1: only the marker's argument is rewritten, never a matching token elsewhere
+/// on the line — anchors named like the marker syntax (`anchor`, `plumb`), and a reference type
+/// named like the renamed ID.
+fn rename_anchor_named(name: &str) {
+    {
+        let mut c = locked("renames");
+        let p = rel("rules/payment-terms.md");
+        c.insert_file(
+            p.clone(),
+            &c.files()[&p].replace(
+                "<!-- plumb:anchor scope -->",
+                &format!("<!-- plumb:anchor {name} -->"),
+            ),
+        );
+        let c = {
+            let mut c = c;
+            c.lock = Some(read_lock(&render(&c)).0);
+            c
+        };
+        let e = rename_id(
+            &c,
+            &format!("rule-payment-terms#{name}"),
+            "rule-payment-terms#scope2",
+        );
+        assert!(e.result.refused.is_none(), "{:?}", e.result.refused);
+        let after = e.plan.apply(&c);
+        let text = &after.files()[&p];
+        assert!(
+            text.contains("\n<!-- plumb:anchor scope2 -->\n"),
+            "{name}: {text}"
+        );
+        assert!(
+            validate(&after).result.findings.is_empty(),
+            "{name}: {:#?}",
+            validate(&after).result.findings
+        );
+    }
+}
+
+#[test]
+fn rename_anchor_named_anchor() {
+    rename_anchor_named("anchor");
+}
+
+#[test]
+fn rename_anchor_named_plumb() {
+    rename_anchor_named("plumb");
+}
+
+/// A reference type named exactly like the ID that is renamed: the marker keyword and the
+/// frontmatter key stay; only the targets change.
+#[test]
+fn rename_id_named_like_a_ref_type() {
+    let schema = std::fs::read_to_string(fixture_dir("renames").join("plumb.toml")).unwrap()
+        + "\n[ref_types.rule-payment-terms]\ndescription = \"A type named like an ID.\"\nclass = \"soft\"\n";
+    let mut c = Corpus::new(plumb_core::schema::parse_schema(&schema).unwrap());
+    for (p, text) in load_fixture("renames").files() {
+        c.insert_file(p.clone(), text);
+    }
+    let p = rel("rules/late-fees.md");
+    let text = c.files()[&p]
+        .replace(
+            "<!-- plumb:requires rule-payment-terms#grace-period -->",
+            "<!-- plumb:requires rule-payment-terms#grace-period -->\n<!-- plumb:rule-payment-terms rule-payment-terms -->",
+        )
+        .replace("refs:\n", "refs:\n  rule-payment-terms: [rule-payment-terms]\n");
+    c.insert_file(p.clone(), &text);
+    assert!(
+        validate(&c).result.findings.is_empty(),
+        "{:#?}",
+        validate(&c).result.findings
+    );
+    let e = rename_id(&c, "rule-payment-terms", "rule-payment-conditions");
+    assert!(e.result.refused.is_none(), "{:?}", e.result.refused);
+    let after = e.plan.apply(&c);
+    let text = &after.files()[&p];
+    assert!(
+        text.contains("\n<!-- plumb:rule-payment-terms rule-payment-conditions -->\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("\n  rule-payment-terms: [rule-payment-conditions]\n"),
+        "{text}"
+    );
+    assert!(
+        validate(&after).result.findings.is_empty(),
+        "{:#?}",
+        validate(&after).result.findings
+    );
+}

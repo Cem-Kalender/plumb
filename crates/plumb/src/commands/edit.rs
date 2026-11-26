@@ -60,12 +60,17 @@ fn run(
     let e = plan(&corpus);
     let mut errors = input_output_errors(&e.errors);
     let mut complete = e.complete;
+    let mut output = e.output();
     if errors.is_empty()
         && e.result.refused.is_none()
         && !e.plan.is_empty()
         && let Err(failure) = apply_plan(&root, &e.plan)
     {
         complete = false;
+        // `edits` lists what was written: nothing, or what a failed rename left replaced.
+        output
+            .edits
+            .retain(|x| failure.written.iter().any(|w| *w == x.path.as_str()));
         errors = failure
             .errors
             .into_iter()
@@ -91,17 +96,17 @@ fn run(
             let _ = write!(
                 out,
                 "{}",
-                Envelope::new(command, complete, e.output(), errors).to_json()
+                Envelope::new(command, complete, &output, errors).to_json()
             );
         }
         Format::Text => {
             if let Some(r) = &e.result.refused {
                 let _ = writeln!(out, "plumb {command}: refused: {}", render::refusal_line(r));
             } else if errors.is_empty() {
-                if e.result.edits.is_empty() {
+                if output.edits.is_empty() {
                     let _ = writeln!(out, "plumb {command}: nothing to change");
                 }
-                for x in &e.result.edits {
+                for x in &output.edits {
                     let verb = if x.kind == "create" {
                         "created"
                     } else {

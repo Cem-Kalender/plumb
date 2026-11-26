@@ -19,8 +19,8 @@ use std::collections::BTreeMap;
 
 use super::acks::rename_in_acks;
 use super::{
-    Edit, EditPlan, LineEdits, Refusal, line_starts, line_text, refs_lists, replace_token,
-    set_line, unknown_address, write_refs_list,
+    Edit, EditPlan, LineEdits, Refusal, line_starts, line_text, refs_lists, replace_id_value,
+    replace_marker_arg, set_line, unknown_address, write_refs_list,
 };
 use crate::canon::source_hash;
 use crate::lockfile::{Lock, LockEdge, render_lock};
@@ -197,7 +197,7 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
                         text,
                         &starts,
                         d.id_line,
-                        &replace_token(&l, old, new),
+                        &replace_id_value(&l, old, new),
                     );
                 }
                 Some(a) => {
@@ -213,7 +213,7 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
                         text,
                         &starts,
                         s.anchor_line,
-                        &replace_token(&l, a, b),
+                        &replace_marker_arg(&l, a, b),
                     );
                 }
             }
@@ -242,7 +242,13 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         for (target, line) in markers {
             if let Some(n) = map_str(target) {
                 let l = line_text(text, &starts, line);
-                set_line(&mut le, text, &starts, line, &replace_token(&l, target, &n));
+                set_line(
+                    &mut le,
+                    text,
+                    &starts,
+                    line,
+                    &replace_marker_arg(&l, target, &n),
+                );
             }
         }
         if let Some(fe) = le.into_file_edit(&d.path, text) {

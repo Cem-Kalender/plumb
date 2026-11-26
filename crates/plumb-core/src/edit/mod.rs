@@ -367,22 +367,52 @@ fn is_slug_char(c: char) -> bool {
     c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_'
 }
 
-/// `line` with every whole-token occurrence of `old` replaced by `new` (a token is not part of
-/// a longer ID or address).
-pub(crate) fn replace_token(line: &str, old: &str, new: &str) -> String {
-    let mut out = String::new();
-    let mut rest = line;
-    while let Some(i) = rest.find(old) {
-        let before = rest[..i].chars().last();
-        let after = rest[i + old.len()..].chars().next();
-        let bounded = before.is_none_or(|c| !is_slug_char(c) && c != '#')
-            && after.is_none_or(|c| !is_slug_char(c) && c != '#');
-        out.push_str(&rest[..i]);
-        out.push_str(if bounded { new } else { old });
-        rest = &rest[i + old.len()..];
+/// The byte span of a marker's argument in `line` (`<!-- plumb:<keyword> <argument> -->`), as
+/// the parser splits it: the text between `<!--` and `-->`, the keyword after `plumb:`, then the
+/// argument up to whitespace or the end of the comment.
+pub(crate) fn marker_arg_span(line: &str) -> Option<(usize, usize)> {
+    let open = line.find("<!--")? + 4;
+    let close = open + line[open..].find("-->")?;
+    let inner = &line[open..close];
+    let kw = open + inner.find("plumb:")? + "plumb:".len();
+    let kw_end = kw + line[kw..close].find(char::is_whitespace)?;
+    let arg = kw_end + (line[kw_end..close].len() - line[kw_end..close].trim_start().len());
+    let arg_end = line[arg..close]
+        .find(char::is_whitespace)
+        .map_or(close, |i| arg + i);
+    (arg < arg_end).then_some((arg, arg_end))
+}
+
+/// `line` with the marker argument `old` replaced by `new`; only the argument is touched
+/// (never the keyword or anything else that happens to read the same).
+pub(crate) fn replace_marker_arg(line: &str, old: &str, new: &str) -> String {
+    match marker_arg_span(line) {
+        Some((a, b)) if &line[a..b] == old => format!("{}{new}{}", &line[..a], &line[b..]),
+        _ => line.to_string(),
     }
-    out.push_str(rest);
-    out
+}
+
+/// `line` (`id: <value>`, the value plain or quoted) with the value `old` replaced by `new`;
+/// only the value is touched.
+pub(crate) fn replace_id_value(line: &str, old: &str, new: &str) -> String {
+    let Some(colon) = line.find(':') else {
+        return line.to_string();
+    };
+    let rest = &line[colon + 1..];
+    let mut start = colon + 1 + (rest.len() - rest.trim_start().len());
+    if line[start..].starts_with(['"', '\'']) {
+        start += 1;
+    }
+    if line[start..].starts_with(old)
+        && line[start + old.len()..]
+            .chars()
+            .next()
+            .is_none_or(|c| !is_slug_char(c) && c != '#')
+    {
+        format!("{}{new}{}", &line[..start], &line[start + old.len()..])
+    } else {
+        line.to_string()
+    }
 }
 
 /// A YAML scalar for a value plumb writes: plain when it is unambiguous, otherwise a
@@ -662,12 +692,38 @@ mod tests {
     }
 
     #[test]
-    fn helpers() {
+    fn marker_arguments() {
+        let l = "<!-- plumb:anchor anchor -->";
         assert_eq!(
-            replace_token("- rule-a#x", "rule-a#x", "rule-b#x"),
-            "- rule-b#x"
+            replace_marker_arg(l, "anchor", "scope2"),
+            "<!-- plumb:anchor scope2 -->"
         );
-        assert_eq!(replace_token("rule-ab rule-a", "rule-a", "z"), "rule-ab z");
+        let l = "<!-- plumb:anchor plumb-->";
+        assert_eq!(
+            replace_marker_arg(l, "plumb", "x"),
+            "<!-- plumb:anchor x-->"
+        );
+        let l = "<!-- plumb:rule-a rule-a -->";
+        assert_eq!(
+            replace_marker_arg(l, "rule-a", "rule-b"),
+            "<!-- plumb:rule-a rule-b -->"
+        );
+        assert_eq!(
+            replace_id_value("id: rule-a", "rule-a", "rule-b"),
+            "id: rule-b"
+        );
+        assert_eq!(
+            replace_id_value("id: \"rule-a\"", "rule-a", "rule-b"),
+            "id: \"rule-b\""
+        );
+        assert_eq!(
+            replace_id_value("id: rule-ab", "rule-a", "rule-b"),
+            "id: rule-ab"
+        );
+    }
+
+    #[test]
+    fn helpers() {
         assert_eq!(yaml_scalar("Late fees"), "Late fees");
         assert_eq!(yaml_scalar("€"), "\"€\"");
         assert_eq!(yaml_scalar("a: b"), "\"a: b\"");
