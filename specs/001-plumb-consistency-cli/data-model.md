@@ -143,7 +143,7 @@ See [contracts/lock-format.md](contracts/lock-format.md).
 | Entry | Fields |
 |-------|--------|
 | header | `plumb_lock` (format version) |
-| `node` | `addr`, `path`, `fp` — one per file and anchored section; file nodes also carry `src`, the raw content hash (BLAKE3 of the line-ending-normalized bytes, 128 bits), which defines "touched file" (FR-024) |
+| `node` | `addr`, `path`, `fp` — one per file and anchored section; file nodes also carry `src`, the source hash (128-bit BLAKE3 of the normalized content: `\r\n` → `\n`, leading BOM removed — never raw disk bytes), which defines "touched file" (FR-024) |
 | `edge` | `from`, `type`, `to` — one per declared reference |
 
 **Lifecycle**: written only by `plumb lock` (after the completion check passes) and rewritten by

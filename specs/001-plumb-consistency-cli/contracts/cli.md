@@ -31,9 +31,10 @@ Binary: `plumb`. Every command accepts the global options below. Requirement IDs
 
 `--baseline` reads a lock file from an explicit path. plumb never calls git (research R9).
 
-**Touched file**: a corpus file that is absent from the committed lock, or whose raw content hash
-differs from the `src` recorded for it there (contracts/lock-format.md). The raw hash, not the
-fingerprint, decides this, so marker-only and frontmatter-`refs`-only edits count as touches. It
+**Touched file**: a corpus file that is absent from the committed lock, or whose source hash
+differs from the `src` recorded for it there (contracts/lock-format.md). The source hash covers the
+normalized content including markers and frontmatter, so marker-only and frontmatter-`refs`-only
+edits count as touches, while line-ending and byte-order-mark differences do not. It
 scopes which findings block `lock` and the stop hook (FR-024, FR-032). `plumb validate` always
 reports and fails on every finding in the corpus.
 
@@ -84,7 +85,8 @@ reference (`code.claude.com/docs/en/hooks`), checked 2026-11-26; see research R1
 - Reads `tool_input.file_path`; converts it to a corpus-relative path (backslashes accepted).
 - No `plumb.toml` found, schema error or unreadable input → `additionalContext` starts with
   `plumb: ERROR — impact could not be computed:` followed by the error. Never silent.
-- A file inside the corpus root that is not a corpus file (excluded or not markdown) → no output.
+- A file outside the corpus root (for example source code), or inside it but not a corpus file
+  (excluded or not markdown) → no output.
 - No lock yet → every section of the edited file counts as changed, and the text starts with
   `plumb: no lock yet — showing all dependents of this file.`
 - Otherwise runs `impact --changed` on the file and prints:

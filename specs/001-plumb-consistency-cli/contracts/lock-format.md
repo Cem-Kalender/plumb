@@ -27,10 +27,15 @@ Covers FR-019, FR-025–FR-030. Both files live at the corpus root and are commi
 | Entry | Keys (in order) | Sort |
 |-------|-----------------|------|
 | header | `plumb_lock` | first |
-| node | `node` (address), `path`, `fp`, and for file nodes only `src` | by address, byte order |
+| node | `node` (address), `path`, `fp`, and for file nodes only `src` (source hash) | by address, byte order |
 | edge | `edge` (source address), `type`, `to` | after all nodes; by (source, type, target) |
 
-- Written only by `plumb lock` and `plumb rename-id`.
+- `src` is the 128-bit BLAKE3 hash (32 hex chars) of the file's normalized content: `\r\n`
+  replaced by `\n` and a leading UTF-8 byte order mark removed, exactly the content the parser sees.
+  It is never computed over raw disk bytes, so a CRLF checkout of an LF corpus is untouched. Unlike
+  `fp`, it includes markers and frontmatter; it decides which files are "touched" (FR-024).
+- Written only by `plumb lock` and `plumb rename-id`. `rename-id` updates `src` only for files it
+  rewrites that were untouched before the rename (FR-005a).
 - `plumb lock --check` regenerates in memory and fails (exit 1) unless the result is byte-identical
   to the committed file.
 - Merge conflicts: take either side, run `plumb lock` (FR-025c).

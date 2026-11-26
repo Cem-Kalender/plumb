@@ -168,7 +168,7 @@ kept thin enough that its tests mostly cover discovery, writes, exit codes and h
   (Principle III).
 - `lock` and the stop hook share one rule (FR-024, FR-032): refuse or block on unresolved stale
   dependents and on findings in touched files only. A touched file is absent from the committed lock
-  or has a different raw content hash (`src`, new in file lock entries). `plumb validate` still
+  or has a different source hash (`src`, new in file lock entries, computed over normalized content). `plumb validate` still
   fails on every finding.
 - Hooks are project-level only and take `--root` when the corpus is not the project root; without a
   lock, post-edit falls back to all sections of the edited file.

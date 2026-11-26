@@ -448,7 +448,10 @@ edge set.
   the ID in its file, every reference to it (frontmatter and markers), every affected entry in the
   acknowledgements file and the lock. Either all of these are rewritten or none are. A rename alone
   MUST NOT make any document stale; this follows from FR-020d, because the rewritten parts are
-  excluded from fingerprints.
+  excluded from fingerprints. A rename alone MUST NOT make any file touched either (FR-024): for
+  each file it rewrites, rename-id updates the file's source hash in the lock to the rewritten
+  content, but only if the file was untouched before the rename; a file that was already touched
+  stays touched.
 - **FR-005b**: `plumb rename-id` MUST also accept section addresses, to rename or move an anchor
   (for example `rule-a#grace-period` to `rule-b#grace-period`). It rewrites every reference,
   acknowledgement and lock entry from the old address to the new one in the same single step, and
@@ -611,13 +614,16 @@ renderings are equal.
 - **FR-023**: Stale MUST fail only on unresolved dependents, and MUST distinguish "no baseline
   exists" from "nothing is stale".
 - **FR-024**: Lock MUST refuse while unresolved stale dependents exist or while validation findings
-  exist in files added or changed since the baseline lock, listing them. A file counts as added or
-  changed ("touched") when it is absent from the committed lock or its raw content hash differs
-  from the one recorded there; the raw hash is used so that marker-only and reference-only edits
-  count. Findings in untouched files do not prevent locking; `plumb validate` in CI still reports
-  and fails on every finding in the corpus.
+  exist in files added or changed since the committed lock, listing them. A file counts as added or
+  changed ("touched") when it is absent from the committed lock or its source hash differs from the
+  one recorded there. The source hash is computed over the normalized content (`\r\n` → `\n`, a
+  leading UTF-8 byte order mark removed), never over raw disk bytes, so a checkout with different
+  line endings (for example Windows with `core.autocrlf=true`) touches nothing. Unlike fingerprints,
+  it includes markers and frontmatter, so marker-only and reference-only edits count. Findings in
+  untouched files do not prevent locking; `plumb validate` in CI still reports and fails on every
+  finding in the corpus.
 - **FR-025**: The lock record MUST be stored in a text form that is stable, sorted and readable in a
-  git diff. For every file it MUST also record a raw content hash (FR-024). For every ID and section
+  git diff. For every file it MUST also record a source hash (FR-024). For every ID and section
   address it MUST record the file path at lock time, so that
   deleted targets can be reported with their last known location (FR-009a).
 - **FR-025a**: Lock MUST be run by the agent's finish hook once the completion check passes, and
@@ -662,7 +668,7 @@ renderings are equal.
 - **FR-032**: plumb MUST provide a completion-check entry point that fails while unresolved stale
   dependents exist and lists them with how to resolve each. When the check passes, it runs lock
   (FR-025a). Validation findings block only when they are in files added or changed since the
-  baseline lock (as defined in FR-024); other findings are reported without blocking. The check
+  committed lock (as defined in FR-024); other findings are reported without blocking. The check
   applies exactly the same rule as lock. If plumb cannot complete the check (schema error,
   unreadable input, no corpus found), the check blocks and states the error; it never fails open.
 - **FR-033**: plumb MUST document (and MAY generate) the hook configuration for at least one agent
@@ -727,7 +733,7 @@ renderings are equal.
 - **Schema**: The single project-level definition in `plumb.toml`.
 - **Finding**: A validation result with file, line, rule, offending value, fix and optional
   suggestion.
-- **Lock record**: The fingerprint of every file and anchored section, the raw content hash of every
+- **Lock record**: The fingerprint of every file and anchored section, the source hash of every
   file, and the path of every ID, at the last lock. Keyed by ID; committed with each change; regenerated, never hand-merged.
 - **Acknowledgement**: A record that a dependent was reviewed against a specific version
   (fingerprint) of a dependency, with a reason. Stored as one entry in the single acknowledgements
