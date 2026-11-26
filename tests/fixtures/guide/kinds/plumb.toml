@@ -1,0 +1,54 @@
+schema_version = 1
+
+[corpus]
+include = ["kb/**/*.md"]
+
+[id]
+slug_max_len = 30
+
+[anchor]
+max_len = 20
+
+[doc_types.note]
+description = "A short note.\nKeep it to one topic."
+id_prefix = "note"
+dir = "kb/notes"
+
+[doc_types."odd`name"]
+description = "A type whose name contains a backtick."
+id_prefix = "odd"
+dir = "kb/odd"
+[doc_types."odd`name".fields.status]
+description = "Review state."
+required = true
+kind = "enum"
+values = ["draft", "final"]
+[doc_types."odd`name".fields.reviewed]
+description = "Day of the last review."
+kind = "date"
+[doc_types."odd`name".fields.tags]
+description = "Free-form tags."
+kind = "string-list"
+
+[ref_types.builds-on]
+description = "The source extends the target."
+class = "hard"
+allow_cycles = true
+
+[ref_types.mentions]
+description = "The source mentions the target."
+class = "soft"
+
+[[constraints]]
+description = "Notes mention at most two odd documents."
+from = "note"
+to = "odd`name"
+selector = "class:soft"
+max = 2
+
+[[constraints]]
+description = "Odd documents build on at least one note."
+from = "odd`name"
+to = "note"
+selector = "builds-on"
+min = 1

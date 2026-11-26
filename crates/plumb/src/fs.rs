@@ -8,7 +8,7 @@ use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use plumb_core::lockfile::read_lock;
 use plumb_core::model::RelPath;
 use plumb_core::output::OutputError;
-use plumb_core::schema::parse_schema;
+use plumb_core::schema::{Schema, parse_schema};
 use plumb_core::{Corpus, InputError, InputErrorKind};
 use rayon::prelude::*;
 
@@ -195,7 +195,9 @@ fn lossy(rel: &Path) -> String {
 }
 
 /// Load the corpus under `root`: schema, matching files (sorted by `RelPath`), lock, acks.
-pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError> {
+/// Read and check `plumb.toml` under `root`, including its glob patterns (exit 3 on any error),
+/// without reading the corpus. Used by commands that need the schema only (`guide`).
+pub fn load_schema(root: &Path) -> Result<Schema, LoadError> {
     let schema_text = match std::fs::read_to_string(root.join(SCHEMA_FILE)) {
         Ok(t) => t,
         Err(e) => {
@@ -213,6 +215,17 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
                 .collect(),
         )
     })?;
+    let mut glob_errors = Vec::new();
+    globset(&schema.corpus.include, "corpus.include", &mut glob_errors);
+    globset(&schema.corpus.exclude, "corpus.exclude", &mut glob_errors);
+    if !glob_errors.is_empty() {
+        return Err(LoadError::Schema(glob_errors));
+    }
+    Ok(schema)
+}
+
+pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError> {
+    let schema = load_schema(root)?;
     let mut glob_errors = Vec::new();
     let include = globset(&schema.corpus.include, "corpus.include", &mut glob_errors);
     let exclude = globset(&schema.corpus.exclude, "corpus.exclude", &mut glob_errors);
@@ -342,7 +355,7 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
 /// Read an optional root file (`plumb.lock`, `plumb.acks`). Absent is `None`; anything that is
 /// not a regular file (a FIFO would block forever, a dangling link is not "absent") is an error
 /// and is never opened.
-fn read_optional(path: &Path) -> Result<Option<String>, String> {
+pub(crate) fn read_optional(path: &Path) -> Result<Option<String>, String> {
     match std::fs::metadata(path) {
         Ok(m) if !m.is_file() => return Err("not a regular file".to_string()),
         Ok(_) => {}

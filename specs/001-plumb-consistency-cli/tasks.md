@@ -310,13 +310,13 @@ outdated guidance.
 
 ### Tests for User Story 8 (MANDATORY) ⚠️
 
-- [ ] T105 [P] [US8] Create `tests/fixtures/guide/` (example schema; a variant with one changed description; a committed outdated guide) with the expected generated skill file
-- [ ] T106 [P] [US8] Write golden tests of the generated skill and JSON output, the `--check` mismatch case, and a determinism case in `crates/plumb-core/tests/guide.rs`
+- [X] T105 [P] [US8] Create `tests/fixtures/guide/` (example schema; a variant with one changed description; a committed outdated guide) with the expected generated skill file
+- [X] T106 [P] [US8] Write golden tests of the generated skill and JSON output, the `--check` mismatch case, and a determinism case in `crates/plumb-core/tests/guide.rs`
 
 ### Implementation for User Story 8
 
-- [ ] T107 [US8] Implement guidance generation in `crates/plumb-core/src/guide.rs` from schema descriptions only: doc types, fields, reference types with class and cycle policy, constraints, frontmatter and marker syntax, and the commands to run after editing (FR-037)
-- [ ] T108 [US8] Wire `plumb guide [--out] [--check]` in `crates/plumb/src/commands/guide.rs` (default output `.claude/skills/plumb/SKILL.md`)
+- [X] T107 [US8] Implement guidance generation in `crates/plumb-core/src/guide.rs` from schema descriptions only: doc types, fields, reference types with class and cycle policy, constraints, frontmatter and marker syntax, and the commands to run after editing (FR-037)
+- [X] T108 [US8] Wire `plumb guide [--out] [--check]` in `crates/plumb/src/commands/guide.rs` (default output `.claude/skills/plumb/SKILL.md`)
 
 **Checkpoint**: guidance cannot drift from validation.
 

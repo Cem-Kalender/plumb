@@ -53,9 +53,25 @@ fn example_schema_matches_contract() {
     assert_eq!(&contract[start..end], example);
 }
 
+/// Fixture schemas (relative to `tests/fixtures`) that deliberately do not extend the example
+/// schema, with the reason. Each must exist and must really deviate (checked below), so this
+/// list cannot hide drift or go stale.
+const DELIBERATE_DEVIATIONS: [(&str, &str); 2] = [
+    (
+        "guide/changed/plumb.toml",
+        "changes one description to show that `plumb guide` output follows it (US8)",
+    ),
+    (
+        "guide/kinds/plumb.toml",
+        "a minimal schema covering every guide rendering branch (field kinds, no terms, \
+         allow_cycles, class selector, max) that the example schema lacks (US8)",
+    ),
+];
+
 /// Fixture schemas are the example schema, possibly extended (extra types, fields, constraints):
 /// every line of examples/schema/plumb.toml appears in each fixture's plumb.toml, in order, so
-/// a change to the example (such as a new exclude pattern) cannot silently drift.
+/// a change to the example (such as a new exclude pattern) cannot silently drift. Exceptions are
+/// listed in `DELIBERATE_DEVIATIONS`.
 #[test]
 fn fixture_schemas_extend_the_example_schema() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -75,17 +91,38 @@ fn fixture_schemas_extend_the_example_schema() {
         }
     }
     schemas.sort();
+    let extends = |text: &str| -> Result<(), String> {
+        let mut lines = text.lines();
+        for want in example.lines() {
+            if !lines.any(|l| l == want) {
+                return Err(format!("missing or out of order: {want:?}"));
+            }
+        }
+        Ok(())
+    };
+    let fixtures = root.join("tests/fixtures");
+    for (rel, reason) in DELIBERATE_DEVIATIONS {
+        let text = fs::read_to_string(fixtures.join(rel))
+            .unwrap_or_else(|e| panic!("listed deviation {rel} ({reason}) is not readable: {e}"));
+        assert!(
+            extends(&text).is_err(),
+            "{rel} is listed as a deliberate deviation ({reason}) but extends the example \
+             schema: remove it from DELIBERATE_DEVIATIONS"
+        );
+    }
     for path in schemas {
         let Ok(text) = fs::read_to_string(&path) else {
             continue;
         };
-        let mut lines = text.lines();
-        for want in example.lines() {
-            assert!(
-                lines.any(|l| l == want),
-                "{}: missing or out of order: {want:?}",
-                path.display()
-            );
+        let rel = path.strip_prefix(&fixtures).unwrap();
+        if DELIBERATE_DEVIATIONS
+            .iter()
+            .any(|(d, _)| Path::new(d) == rel)
+        {
+            continue;
+        }
+        if let Err(e) = extends(&text) {
+            panic!("{}: {e}", path.display());
         }
         checked += 1;
     }
