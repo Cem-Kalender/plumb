@@ -1,0 +1,7 @@
+---
+source: crates/plumb-core/tests/golden_acks.rs
+assertion_line: 75
+expression: text
+---
+{"plumb_acks":1}
+{"dependent":"proc-approval#step-1","dependency":"rule-payment-terms#limits","fp":"d385ee5019fa08a410641cb1ba9d6201","reason":"Step 1 checks \"the payment limit\" without a number."}

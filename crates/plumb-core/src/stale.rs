@@ -7,7 +7,8 @@
 //!
 //! Status: `updated` when the dependent itself (the reference's source: a section, or the file
 //! for a frontmatter reference) has a different fingerprint than in the baseline, or is not in
-//! it; otherwise `unresolved`. `acknowledged` comes with US4.
+//! it; otherwise `acknowledged` when an acknowledgement for (dependent, dependency) records the
+//! dependency's current fingerprint (FR-027), otherwise `unresolved`.
 //!
 //! A dependency that is new (not in the baseline) is never stale (FR-025d). Ambiguous
 //! addresses are not graph nodes and are reported by validation, not here.
@@ -16,6 +17,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+use crate::acks::Ack;
 use crate::graph::EdgeKind;
 use crate::lockfile::Lock;
 use crate::model::Address;
@@ -94,7 +96,9 @@ pub fn stale(corpus: &Corpus) -> Staleness {
         (None, Some(l)) => (Some(l), Some("committed")),
         (None, None) => (None, None),
     };
-    let entries = baseline.map_or_else(Vec::new, |b| stale_against(&parsed, &corpus.schema, b));
+    let entries = baseline.map_or_else(Vec::new, |b| {
+        stale_against(&parsed, &corpus.schema, b, &crate::acks::entries(corpus))
+    });
     let mut counts = StaleCounts::default();
     for e in &entries {
         match e.status {
@@ -140,7 +144,21 @@ pub(crate) fn current_fingerprints(parsed: &Parsed) -> BTreeMap<Address, &str> {
 
 /// Stale entries of the parsed corpus against `baseline`, sorted by (dependent, dependency).
 /// Linear in references (plus ordered lookups).
-pub fn stale_against(parsed: &Parsed, schema: &Schema, baseline: &Lock) -> Vec<StaleEntry> {
+pub fn stale_against(
+    parsed: &Parsed,
+    schema: &Schema,
+    baseline: &Lock,
+    acks: &[Ack],
+) -> Vec<StaleEntry> {
+    // Active acknowledgements: (dependent, dependency) → acknowledged fingerprints.
+    let mut acked: BTreeMap<(&Address, &Address), Vec<&str>> = BTreeMap::new();
+    for a in acks {
+        crate::work::lookup(acked.len());
+        acked
+            .entry((&a.dependent, &a.dependency))
+            .or_default()
+            .push(a.fp.as_str());
+    }
     let current = current_fingerprints(parsed);
     let mut out: BTreeMap<(Address, Address), StaleEntry> = BTreeMap::new();
     let mut add = |dependent: &Address, dependency: &Address, now: &str| {
@@ -151,8 +169,18 @@ pub fn stale_against(parsed: &Parsed, schema: &Schema, baseline: &Lock) -> Vec<S
             return;
         }
         let dependent_now = current.get(dependent).copied();
+        crate::work::lookup(acked.len());
+        let is_acked = acked
+            .get(&(dependent, dependency))
+            .is_some_and(|fps| fps.contains(&now));
         let status = match baseline.nodes.get(dependent) {
-            Some(b) if Some(b.fp.as_str()) == dependent_now => StaleStatus::Unresolved,
+            Some(b) if Some(b.fp.as_str()) == dependent_now => {
+                if is_acked {
+                    StaleStatus::Acknowledged
+                } else {
+                    StaleStatus::Unresolved
+                }
+            }
             _ => StaleStatus::Updated,
         };
         out.entry((dependent.clone(), dependency.clone()))
@@ -236,7 +264,7 @@ mod tests {
             let now = chain(n, "New.");
             let parsed = now.parse();
             crate::work::take();
-            let entries = stale_against(&parsed, &now.schema, &lock);
+            let entries = stale_against(&parsed, &now.schema, &lock, &[]);
             let w = crate::work::take();
             assert_eq!(entries.len(), n - 1);
             w

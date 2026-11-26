@@ -21,17 +21,39 @@ Binary: `plumb`. Every command accepts the global options below. Requirement IDs
 | `ack <dependent> --on <dependency> --reason <text>` | Acknowledge one stale edge. | `plumb.acks` | FR-026–FR-029 |
 | `ack --prune` | Remove acknowledgements whose fp differs from the current lock. | `plumb.acks` | FR-030 |
 | `ack --normalize` | Rewrite `plumb.acks` in canonical form (after a union merge). Refuses on conflicting entries. | `plumb.acks` | FR-029 |
-| `new <type> --title <text> [--id <id>]` | Create a file in the type's `dir` with an ID generated from the title. If that ID already exists, refuse and require `--id`; no automatic suffixes. | new `.md` | FR-034 |
-| `link <source> <ref-type> <target>` | Insert a reference (frontmatter if source is a file, marker if a section). Idempotent. | one `.md` | FR-035 |
-| `rename-id <old> <new>` | Rename an ID or section address everywhere, in one step. | `.md` files, lock, acks | FR-005a, FR-005b |
-| `guide [--out <path>] [--check]` | Generate agent guidance (a Claude Code skill) from the schema only; the corpus is not read. Default file: `.claude/skills/plumb/SKILL.md` below the corpus root, refused (exit 5) if a symbolic link leads it outside the root. `--out` is relative to the working directory and may lie outside the root. `--check` writes nothing and exits 1 when the file is missing or differs (ignoring line endings and a byte-order mark). | guide file and its missing parent directories | FR-037, FR-038 |
+| `new <type> --title <text> [--id <id>]` | Create a file in the type's `dir` (`<dir>/<slug>.md`) with an ID generated from the title (research R6: lowercase ASCII letters and digits kept, other runs one hyphen, cut at a hyphen within `slug_max_len`) and every required field (`title` holds the title; the others are left empty and listed as `fill_in`). Refused (exit 1, nothing written) when the type is unknown, the slug is empty, `--id` is not valid for the type, or the ID already exists (the colliding file is named); no automatic suffixes. | new `.md` | FR-034 |
+| `link <source> <ref-type> <target>` | Insert a reference: in the frontmatter `refs` if the source is a file (the list written to is sorted), as a marker at the end of the heading's marker block if it is a section. Idempotent. Refused (exit 1) with the finding and suggestion validation would give for the new reference (unknown type, target or anchor, self reference, ambiguity, a `forbid` constraint, a disallowed cycle); an unknown source is refused like an unknown target. Refused when `refs` cannot be rewritten without loss (a flow map, comments or blank lines inside it). | one `.md` | FR-035 |
+| `rename-id <old> <new>` | Rename an ID or section address everywhere, in one step: an ID to an ID (valid for the type, not existing), an anchor within its file (rewriting the anchor marker), or an address that no longer exists but is in the lock to an existing one (after a section was moved by hand). Rewrites every reference, the acknowledgements and the lock (same fingerprints under the new addresses; `src` updated only for files that were untouched). Refused (exit 1, nothing written) when the new address exists or is not valid; a malformed or conflicting `plumb.acks` is an input error (exit 5, nothing written). | `.md` files, lock, acks | FR-005a, FR-005b |
+| `guide [--out <path>] [--check]` | Generate agent guidance (a Claude Code skill) from the schema only; the corpus is not read. Default file: `.claude/skills/plumb/SKILL.md` below the corpus root, refused (exit 5) if any part of it below the root is a symbolic link. `--out` is relative to the working directory and may lie outside the root. `--check` writes nothing and exits 1 when the file is missing or differs (ignoring line endings and a byte-order mark). | guide file and its missing parent directories | FR-037, FR-038 |
 | `graph` | Export the full graph. JSON only (text prints a summary: node, edge and cycle counts, then every finding that makes the export incomplete). | — | FR-039 |
 | `hook claude post-edit` | Claude Code PostToolUse adapter (below). | — | FR-031 |
 | `hook claude stop` | Claude Code Stop adapter (below). | `plumb.lock` when passing | FR-032 |
 
+**`ack`**: exactly one form per call — `<dependent> --on <dependency> --reason <text>`, `--prune`
+or `--normalize`; any other combination (a missing `--on` or `--reason` included) is a usage
+error (exit 2). A refusal exits 1 with `result.refused` (`code`, `message`): an empty or
+whitespace reason (`reason`), a pair that is not currently unresolved-stale against the committed
+lock (`not-stale`, also without a lock), a deleted dependency (`deleted-dependency`), an existing
+acknowledgement for that version (`already-acknowledged`), `--prune` without a lock (`no-lock`) or
+while an entry it would remove still applies, i.e. the lock is out of date (`active-entry`), and
+any write while `plumb.acks` has conflicting (`conflict`) or malformed (`malformed`) lines. A
+malformed `plumb.acks` line is an input error for every command (exit 5, error kind `acks`) and
+is reported by `validate` as `acks.malformed`. `plumb.acks` and `plumb.lock` are written
+atomically (a new temporary file, then a rename) and never through a symbolic link: if either is
+a link, the write is refused (exit 5).
+
 `--baseline` reads a lock file from an explicit path, relative to the working directory. plumb
 never calls git (research R9). A `--baseline` that is missing or malformed is an input error
 (exit 5); plumb never falls back to the committed lock in that case.
+
+**Writes** (`new`, `link`, `rename-id`, `lock`, `ack`, `guide` without `--out`): plumb never writes
+through a symbolic link below the corpus root, at the file or at any directory on the way (an
+in-root link could redirect a write onto `plumb.toml` or out of the corpus); such a write is
+refused (exit 5) and nothing is written. Only a path the user names (`guide --out`) is written
+where it points. Edits are applied as in research R15: every file is first written to a
+temporary file next to it, then all are renamed; a failure before the renames writes nothing, and
+a failed rename is reported path by path (exit 5). Files keep their CRLF line endings and
+byte-order mark.
 
 **`stale` without a baseline** (no `plumb.lock`, no `--baseline`): exit 4, `result.baseline` is
 `null` and `errors` holds one entry of kind `no-baseline`.
@@ -48,10 +70,13 @@ mismatch.
 
 **Staleness status**: a stale entry is `updated` when its dependent (the reference's source: a
 section, or the file for a frontmatter reference) has a different fingerprint than in the
-baseline or is not in the baseline; otherwise `unresolved`.
+baseline or is not in the baseline; otherwise `acknowledged` when an acknowledgement for the
+pair records the dependency's current fingerprint (FR-022, FR-027); otherwise `unresolved`.
 
-**Touched file**: a corpus file that is absent from the committed lock (no file node with its
-path), or whose source hash differs from the `src` recorded for it there (contracts/lock-format.md). The source hash covers the
+**Touched file**: a corpus file that is absent from the committed lock, or whose source hash
+differs from the `src` recorded for it there. A file with a usable ID (valid and unambiguous) is
+looked up by its ID's file node, so moving a file without changing it does not touch it
+(FR-025d); a file without a usable ID is looked up by the file node with its path (contracts/lock-format.md). The source hash covers the
 normalized content including markers and frontmatter, so marker-only and frontmatter-`refs`-only
 edits count as touches, while line-ending and byte-order-mark differences do not. It
 scopes which findings block `lock` and the stop hook (FR-024, FR-032). `plumb validate` always

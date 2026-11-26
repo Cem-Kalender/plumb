@@ -275,9 +275,10 @@ impl Completion {
 }
 
 /// The completion check (FR-024): unresolved stale dependents against the committed lock, and
-/// validation findings split by whether their file is touched. A file is matched to the lock by
-/// its path (a file node with that `path`); a file without an ID has no node and is always
-/// touched, as is any finding whose path is not a parsed corpus file.
+/// validation findings split by whether their file is touched. A file with a usable ID (valid,
+/// unambiguous) is matched to the lock by its ID's file node, so a moved file whose `src` is
+/// unchanged is untouched; a file without a usable ID is matched by path. A finding whose path is
+/// not a parsed corpus file is always touched.
 pub fn completion_check(corpus: &Corpus) -> Completion {
     completion_parsed(corpus, &corpus.parse())
 }
@@ -285,33 +286,45 @@ pub fn completion_check(corpus: &Corpus) -> Completion {
 fn completion_parsed(corpus: &Corpus, parsed: &Parsed) -> Completion {
     let validation = crate::validate::validate_parsed(corpus, parsed);
     let unresolved = corpus.lock.as_ref().map_or_else(Vec::new, |l| {
-        stale_against(parsed, &corpus.schema, l)
+        stale_against(parsed, &corpus.schema, l, &crate::acks::entries(corpus))
             .into_iter()
             .filter(|e| e.status == StaleStatus::Unresolved)
             .collect()
     });
-    let locked_src: BTreeMap<&RelPath, &str> = corpus
-        .lock
-        .iter()
-        .flat_map(|l| l.nodes.values())
+    // Touched files (FR-024, FR-025d). Lock entries are keyed by ID, so a file with a usable ID
+    // (valid and unambiguous) is matched by its file node: moving it changes only the path and
+    // does not touch it. Files without a usable ID fall back to the file node with their path.
+    let lock_nodes = corpus.lock.as_ref().map(|l| &l.nodes);
+    let by_path: BTreeMap<&RelPath, &str> = lock_nodes
+        .into_iter()
+        .flat_map(|n| n.values())
         .filter_map(|n| Some((&n.path, n.src.as_deref()?)))
         .collect();
-    let current_src: BTreeMap<&RelPath, &str> = parsed
+    let untouched: BTreeMap<&RelPath, bool> = parsed
         .documents
         .iter()
-        .map(|d| (&d.path, d.src.as_str()))
+        .map(|d| {
+            crate::work::lookup(by_path.len());
+            let file =
+                d.id.as_ref()
+                    .map(Address::file)
+                    .filter(|a| parsed.graph.node(a).is_some());
+            let locked = match file {
+                Some(a) => lock_nodes
+                    .and_then(|n| n.get(&a))
+                    .and_then(|n| n.src.as_deref()),
+                None => by_path.get(&d.path).copied(),
+            };
+            (&d.path, locked == Some(d.src.as_str()))
+        })
         .collect();
     let mut c = Completion {
         unresolved,
         ..Completion::default()
     };
     for f in validation.result.findings {
-        crate::work::lookup(locked_src.len());
-        let untouched = matches!(
-            (locked_src.get(&f.path), current_src.get(&f.path)),
-            (Some(a), Some(b)) if a == b
-        );
-        if untouched {
+        crate::work::lookup(untouched.len());
+        if untouched.get(&f.path).copied().unwrap_or(false) {
             c.untouched_findings.push(f);
         } else {
             c.touched_findings.push(f);

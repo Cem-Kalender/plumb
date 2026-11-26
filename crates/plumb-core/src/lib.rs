@@ -1,6 +1,7 @@
 //! plumb-core: the IO-free core of plumb. It takes an in-memory corpus plus the schema and
 //! returns results; it never touches the filesystem, git or a terminal.
 
+pub mod acks;
 pub mod canon;
 pub mod edit;
 pub mod export;
@@ -49,6 +50,8 @@ pub enum InputErrorKind {
     InvalidPath,
     /// `plumb.lock` is malformed.
     Lock,
+    /// A line of `plumb.acks` is malformed (also reported as `acks.malformed`).
+    Acks,
 }
 
 /// The in-memory input to every core operation (data-model.md `Corpus`).
@@ -65,7 +68,8 @@ pub struct Corpus {
     pub lock_text: Option<String>,
     /// An explicit baseline (`--baseline`); `None` means "use `lock`".
     pub baseline: Option<Lock>,
-    /// Raw `plumb.acks` text; parsed with US4.
+    /// `plumb.acks` text (normalized); set with [`Corpus::set_acks`] so malformed lines become
+    /// input errors.
     pub acks: Option<String>,
     pub input_errors: Vec<InputError>,
 }
@@ -86,6 +90,16 @@ impl Corpus {
     /// Add a file; its content is normalized (see [`normalize`]).
     pub fn insert_file(&mut self, path: RelPath, content: &str) {
         self.files.insert(path, normalize(content));
+    }
+
+    /// Set the `plumb.acks` text (normalized like corpus files). Malformed lines become input
+    /// errors of kind `Acks` (exit 5), replacing those of a previous call.
+    pub fn set_acks(&mut self, text: &str) {
+        let text = normalize(text);
+        self.input_errors.retain(|e| e.kind != InputErrorKind::Acks);
+        self.input_errors.extend(acks::input_errors(&text));
+        self.input_errors.sort();
+        self.acks = Some(text);
     }
 
     /// The normalized files, in `RelPath` byte order.

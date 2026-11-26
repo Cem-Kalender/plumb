@@ -43,7 +43,8 @@ Strings are JSON-escaped; nothing else varies, so the same corpus always gives t
 - Written only by `plumb lock` and `plumb rename-id`. `rename-id` updates `src` only for files it
   rewrites that were untouched before the rename (FR-005a).
 - `plumb lock --check` regenerates in memory and fails (exit 1) unless the result is byte-identical
-  to the committed file.
+  to the committed file after the same normalization as corpus files (`\r\n` → `\n`, a leading
+  BOM removed), so a CRLF checkout of the lock still matches.
 - Merge conflicts: take either side, run `plumb lock` (FR-025c).
 
 ## `plumb.acks`
@@ -72,7 +73,12 @@ A union merge can leave lines unsorted, duplicated, or produce two entries for t
 |-------|---------------------------|---------------------|--------|
 | Lines out of order, or exact duplicates | `acks.not-canonical` (error) | None; entries are read normally | `plumb ack --normalize` |
 | Two entries with the same key and different content | `acks.conflict` (error, one per key, both lines listed) | The entries still count as an acknowledgement | Delete one line by hand, then `plumb ack --normalize` |
-| Line that is not valid JSON or misses a key | `acks.malformed` (error) | Entry ignored; `complete: false` | Fix by hand |
+| Line that is not valid JSON, misses or adds a key, has an `fp` that is not 32 hex characters or an empty `reason` | `acks.malformed` (error) | Entry ignored; `complete: false`, exit 5 | Fix by hand |
 
-The header line must be first and appear once; anything else is `acks.not-canonical`. Fixtures
+The header line must be first and appear once; anything else is `acks.not-canonical`.
+`acks.not-canonical` is reported once, at the first line that differs from the canonical form
+(malformed lines left out of the comparison; entries with the same key compared by key only);
+`acks.conflict` once per key, at its first line, with the other lines in `related`. An
+acknowledgement applies while the dependency's current fingerprint equals its `fp` and the
+dependent has not changed since the baseline (a changed dependent is `updated`). Fixtures
 simulate union-merged files for each row.

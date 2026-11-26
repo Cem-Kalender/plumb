@@ -190,7 +190,7 @@ An entry of the envelope's `errors` list: an input or schema error that is not a
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `kind` | `String` | `schema`, `no-corpus` (exit 3: no `plumb.toml` found); `no-baseline` (exit 4: `stale` without a lock or `--baseline`); `input`, `lock` (exit 5). `usage` is reserved (exit 2). |
+| `kind` | `String` | `schema`, `no-corpus` (exit 3: no `plumb.toml` found); `no-baseline` (exit 4: `stale` without a lock or `--baseline`); `input`, `lock`, `acks` (exit 5; `acks`: a malformed `plumb.acks` line). `usage` is reserved (exit 2). |
 | `path` | `Option<RelPath>` | Corpus-relative path (`plumb.toml` for schema errors, `.` for the root); `null` for `no-corpus` and `usage`. Never absolute. |
 | `line` | `Option<u32>` | 1-based line, when the error has one (lock entries). |
 | `key` | `Option<String>` | Dotted `plumb.toml` key, for schema errors. |
@@ -221,7 +221,7 @@ See [contracts/lock-format.md](contracts/lock-format.md).
 |-------|--------|
 | header | `plumb_lock` (format version) |
 | `node` | `addr`, `path`, `fp` — one per file and anchored section; file nodes also carry `src`, the source hash (128-bit BLAKE3 of the normalized content: `\r\n` → `\n`, leading BOM removed — never raw disk bytes), which defines "touched file" (FR-024) |
-| `edge` | `from`, `type`, `to` — one per declared reference |
+| `edge` | `from`, `type`, `to` — one per resolved reference (a graph edge, hard or soft; references with findings such as an unknown or ambiguous target are not written) |
 
 **Lifecycle**: written only by `plumb lock` (after the completion check passes) and rewritten by
 `plumb rename-id`. A new address has no entry (never stale); a removed address disappears at the
@@ -229,7 +229,7 @@ next lock (FR-025d). Never hand-merged (FR-025c).
 
 ### Acknowledgement (`plumb.acks`)
 
-See [contracts/acks-format.md](contracts/acks-format.md).
+See [contracts/lock-format.md](contracts/lock-format.md) (`plumb.acks` section).
 
 | Field | Notes |
 |-------|-------|
@@ -254,4 +254,8 @@ Lock never removes entries (FR-030).
 
 `new`, `link` and `rename-id` produce an `EditPlan` in the core: a sorted list of
 `(RelPath, Vec<ByteEdit>)` plus new lock and acks contents. The CLI applies it (research R15), so
-the core stays IO-free and every edit is snapshot-testable.
+the core stays IO-free and every edit is snapshot-testable. Each `FileEdit` has `path`, `kind`
+(`create` / `modify`), `before` (the normalized content the byte ranges refer to; empty for a new
+file) and `edits`; the CLI refuses to apply a plan to a file whose normalized content on disk is
+no longer `before`, and restores the file's CRLF line endings and byte-order mark. The command
+result is `EditResult` (`edits`, `refused: Refusal`), see contracts/output-json.md.

@@ -208,19 +208,19 @@ formatting-only changes → nothing stale (SC-006).
 
 ### Tests for User Story 4 (MANDATORY) ⚠️
 
-- [ ] T073 [P] [US4] Create `tests/fixtures/ack-expiry/` (stale edge, acknowledgement, second change re-flags) and `tests/fixtures/ack-prune/` (entries for old and current fingerprints, removed dependency) with expected outputs
-- [ ] T074 [P] [US4] Create union-merge fixtures in `tests/fixtures/acks-union-merge/{unsorted,duplicate,conflict,malformed,header-misplaced}/` with expected `acks.not-canonical`, `acks.conflict` and `acks.malformed` findings, and expected `--normalize` results (refused on conflict)
-- [ ] T075 [US4] Write fixture-driven ack tests in `crates/plumb-core/tests/acks.rs` covering Story 4 scenarios 1–7, "prune never changes stale results" (SC-013) and normalize/refusal behavior
-- [ ] T076 [P] [US4] Write JSON golden-output tests for `ack`, `ack --prune`, `ack --normalize` and `stale` with acknowledged entries, plus a golden test of `plumb.acks` bytes, in `crates/plumb-core/tests/golden_acks.rs`
-- [ ] T077 [P] [US4] Add `ack` operations to the determinism test in `crates/plumb/tests/determinism.rs`
+- [X] T073 [P] [US4] Create `tests/fixtures/ack-expiry/` (stale edge, acknowledgement, second change re-flags) and `tests/fixtures/ack-prune/` (entries for old and current fingerprints, removed dependency) with expected outputs
+- [X] T074 [P] [US4] Create union-merge fixtures in `tests/fixtures/acks-union-merge/{unsorted,duplicate,conflict,malformed,header-misplaced}/` with expected `acks.not-canonical`, `acks.conflict` and `acks.malformed` findings, and expected `--normalize` results (refused on conflict)
+- [X] T075 [US4] Write fixture-driven ack tests in `crates/plumb-core/tests/acks.rs` covering Story 4 scenarios 1–7, "prune never changes stale results" (SC-013) and normalize/refusal behavior
+- [X] T076 [P] [US4] Write JSON golden-output tests for `ack`, `ack --prune`, `ack --normalize` and `stale` with acknowledged entries, plus a golden test of `plumb.acks` bytes, in `crates/plumb-core/tests/golden_acks.rs`
+- [X] T077 [P] [US4] Add `ack` operations to the determinism test in `crates/plumb/tests/determinism.rs`
 
 ### Implementation for User Story 4
 
-- [ ] T078 [US4] Implement `plumb.acks` reading and canonical writing in `crates/plumb-core/src/acks.rs` per data-model.md `Acknowledgement` (`dependent`, `dependency`, `fp`, `reason` non-empty) and contracts/lock-format.md (sorted by key, deduplicated, header first)
-- [ ] T079 [US4] Implement the `acks.not-canonical`, `acks.conflict` and `acks.malformed` validation rules in `crates/plumb-core/src/validate/acks.rs` and register them in the validate pipeline
-- [ ] T080 [US4] Implement ack creation (refuse if not currently stale against the dependency or reason empty, FR-026–FR-028), prune (FR-030) and normalize (refuse on conflicts) in `crates/plumb-core/src/acks.rs`
-- [ ] T081 [US4] Add the `acknowledged` status to `crates/plumb-core/src/stale.rs` (an acknowledgement applies only while the dependency fingerprint equals `Acknowledgement.fp`)
-- [ ] T082 [US4] Wire `plumb ack`, `--prune` and `--normalize` in `crates/plumb/src/commands/ack.rs` with atomic writes
+- [X] T078 [US4] Implement `plumb.acks` reading and canonical writing in `crates/plumb-core/src/acks.rs` per data-model.md `Acknowledgement` (`dependent`, `dependency`, `fp`, `reason` non-empty) and contracts/lock-format.md (sorted by key, deduplicated, header first)
+- [X] T079 [US4] Implement the `acks.not-canonical`, `acks.conflict` and `acks.malformed` validation rules in `crates/plumb-core/src/validate/acks.rs` and register them in the validate pipeline
+- [X] T080 [US4] Implement ack creation (refuse if not currently stale against the dependency or reason empty, FR-026–FR-028), prune (FR-030) and normalize (refuse on conflicts) in `crates/plumb-core/src/acks.rs`
+- [X] T081 [US4] Add the `acknowledged` status to `crates/plumb-core/src/stale.rs` (an acknowledgement applies only while the dependency fingerprint equals `Acknowledgement.fp`)
+- [X] T082 [US4] Wire `plumb ack`, `--prune` and `--normalize` in `crates/plumb/src/commands/ack.rs` with atomic writes
 
 **Checkpoint**: the full review loop (impact → stale → update or ack → lock) works from the CLI.
 
@@ -263,19 +263,19 @@ scripted session, finishing is blocked until dependents are resolved (SC-009).
 
 ### Tests for User Story 6 (MANDATORY) ⚠️
 
-- [ ] T092 [P] [US6] Create `tests/fixtures/scaffold/` (empty corpus with the example schema; existing IDs for collision; titles with non-ASCII and empty slugs) with expected files and refusals
-- [ ] T093 [P] [US6] Create `tests/fixtures/renames/` (ID rename touching frontmatter refs, markers, acks and lock; target ID already exists) and `tests/fixtures/moved-sections/` (anchor renamed within a file; section moved by hand across files, then `rename-id`) with expected outputs
-- [ ] T094 [US6] Write EditPlan tests in `crates/plumb-core/tests/edit.rs` covering Story 6 scenarios 1–7, idempotent `link`, and "rename alone causes no staleness"
-- [ ] T095 [P] [US6] Write JSON golden-output tests and golden file-content snapshots for `new`, `link` and `rename-id` in `crates/plumb-core/tests/golden_edit.rs`
-- [ ] T096 [P] [US6] Add `new`, `link` and `rename-id` EditPlans to the determinism test in `crates/plumb/tests/determinism.rs`
+- [X] T092 [P] [US6] Create `tests/fixtures/scaffold/` (empty corpus with the example schema; existing IDs for collision; titles with non-ASCII and empty slugs) with expected files and refusals
+- [X] T093 [P] [US6] Create `tests/fixtures/renames/` (ID rename touching frontmatter refs, markers, acks and lock; target ID already exists) and `tests/fixtures/moved-sections/` (anchor renamed within a file; section moved by hand across files, then `rename-id`) with expected outputs
+- [X] T094 [US6] Write EditPlan tests in `crates/plumb-core/tests/edit.rs` covering Story 6 scenarios 1–7, idempotent `link`, and "rename alone causes no staleness"
+- [X] T095 [P] [US6] Write JSON golden-output tests and golden file-content snapshots for `new`, `link` and `rename-id` in `crates/plumb-core/tests/golden_edit.rs`
+- [X] T096 [P] [US6] Add `new`, `link` and `rename-id` EditPlans to the determinism test in `crates/plumb/tests/determinism.rs`
 
 ### Implementation for User Story 6
 
-- [ ] T097 [US6] Implement `EditPlan` and byte-range edits in `crates/plumb-core/src/edit/mod.rs` per data-model.md Edit plan
-- [ ] T098 [P] [US6] Implement `new` in `crates/plumb-core/src/edit/new.rs`: slug from title per R6 within `IdFormat.slug_max_len`, file in `DocType.dir`, all required `FieldDef`s present; refuse when the generated ID exists or the slug is empty and require `--id` (no suffixes)
-- [ ] T099 [P] [US6] Implement `link` in `crates/plumb-core/src/edit/link.rs`: frontmatter `refs` for file sources, a marker line in the heading's marker block for section sources, idempotent, refusals identical to validation findings
-- [ ] T100 [US6] Implement `rename-id` in `crates/plumb-core/src/edit/rename.rs` for IDs (FR-005a) and section addresses (FR-005b), rewriting markers, frontmatter refs, acks and lock entries in one plan; the lock keeps fingerprints under the new address and updates `src` of rewritten files only if they were untouched before the rename (FR-005a)
-- [ ] T101 [US6] Implement `EditPlan` application in `crates/plumb/src/fs.rs` (temp files, then renames, loud partial-failure report, exit 5) and wire `new`, `link` and `rename-id` in `crates/plumb/src/commands/edit.rs`
+- [X] T097 [US6] Implement `EditPlan` and byte-range edits in `crates/plumb-core/src/edit/mod.rs` per data-model.md Edit plan
+- [X] T098 [P] [US6] Implement `new` in `crates/plumb-core/src/edit/new.rs`: slug from title per R6 within `IdFormat.slug_max_len`, file in `DocType.dir`, all required `FieldDef`s present; refuse when the generated ID exists or the slug is empty and require `--id` (no suffixes)
+- [X] T099 [P] [US6] Implement `link` in `crates/plumb-core/src/edit/link.rs`: frontmatter `refs` for file sources, a marker line in the heading's marker block for section sources, idempotent, refusals identical to validation findings
+- [X] T100 [US6] Implement `rename-id` in `crates/plumb-core/src/edit/rename.rs` for IDs (FR-005a) and section addresses (FR-005b), rewriting markers, frontmatter refs, acks and lock entries in one plan; the lock keeps fingerprints under the new address and updates `src` of rewritten files only if they were untouched before the rename (FR-005a)
+- [X] T101 [US6] Implement `EditPlan` application in `crates/plumb/src/fs.rs` (temp files, then renames, loud partial-failure report, exit 5) and wire `new`, `link` and `rename-id` in `crates/plumb/src/commands/edit.rs`
 
 **Checkpoint**: agents never write reference syntax by hand.
 

@@ -1,0 +1,28 @@
+---
+source: crates/plumb-core/tests/golden_acks.rs
+assertion_line: 82
+expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
+---
+{
+  "plumb_format": 1,
+  "command": "stale",
+  "complete": true,
+  "result": {
+    "baseline": "committed",
+    "entries": [
+      {
+        "dependent": "proc-approval#step-1",
+        "dependency": "rule-payment-terms#limits",
+        "baseline_fp": "3605b04c0f9475a8913a05e423eeba50",
+        "current_fp": "d385ee5019fa08a410641cb1ba9d6201",
+        "status": "acknowledged"
+      }
+    ],
+    "counts": {
+      "unresolved": 0,
+      "updated": 0,
+      "acknowledged": 1
+    }
+  },
+  "errors": []
+}

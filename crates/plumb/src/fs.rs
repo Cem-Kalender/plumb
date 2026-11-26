@@ -340,7 +340,8 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
         }),
     }
     match read_optional(&root.join(ACKS_FILE)) {
-        Ok(text) => corpus.acks = text.map(|t| plumb_core::normalize(&t)),
+        Ok(Some(text)) => corpus.set_acks(&text),
+        Ok(None) => {}
         Err(message) => corpus.input_errors.push(InputError {
             path: ACKS_FILE.into(),
             kind: InputErrorKind::Unreadable,
@@ -386,25 +387,55 @@ pub fn read_baseline(
     }
 }
 
-/// Write `content` to `path` atomically (R15): a temporary file in the same directory, synced,
-/// then renamed over the target. On any failure the target is untouched and the temporary file
-/// is removed.
-pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+/// Write `content` to a new temporary file next to `path` (created exclusively, so an existing
+/// file or link of that name is never followed) and sync it; the caller renames it over `path`.
+/// A target that is a symbolic link or not a regular file is refused, never written through or
+/// replaced. On failure nothing is left behind. `tag` keeps temporary names distinct when one
+/// command writes several files.
+pub fn write_temp(path: &Path, content: &str, tag: usize) -> Result<PathBuf, String> {
     use std::io::Write as _;
     let dir = path.parent().unwrap_or(Path::new("."));
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let tmp = dir.join(format!(".{name}.tmp-{}", std::process::id()));
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_symlink() => {
+            return Err(format!(
+                "{name} is a symbolic link; refusing to write through it (replace it with a regular file)"
+            ));
+        }
+        Ok(m) if !m.is_file() => return Err(format!("{name} is not a regular file")),
+        _ => {}
+    }
+    let tmp = dir.join(format!(".{name}.tmp-{}-{tag}", std::process::id()));
     let result = (|| {
-        let mut f = std::fs::File::create(&tmp)?;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)?;
         f.write_all(content.as_bytes())?;
-        f.sync_all()?;
-        std::fs::rename(&tmp, path)
+        f.sync_all()
     })();
-    result.map_err(|e| {
+    match result {
+        Ok(()) => Ok(tmp),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            Err(format!("cannot write {name}: {}", e.kind()))
+        }
+    }
+}
+
+/// Write `content` to `path` atomically (R15): [`write_temp`], then a rename over the target.
+/// On any failure the target is untouched and the temporary file is removed.
+pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+    let tmp = write_temp(path, content, 0)?;
+    std::fs::rename(&tmp, path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         format!("cannot write {name}: {}", e.kind())
     })
 }
@@ -470,11 +501,11 @@ fn planned_bytes(root: &Path, f: &plumb_core::edit::FileEdit) -> Result<String, 
 
 /// Apply an edit plan under `root` (research R15): every target is checked first (no symbolic
 /// links, files unchanged since they were read, new files absent); every new content is written
-/// to a temporary file next to its target; only when all are written are they renamed into
+/// to a temporary file next to its target ([`write_temp`], the shared atomic writer); only when
+/// all are written are they renamed into
 /// place. Nothing is written if a check or a temporary write fails. A rename failing partway
 /// (rare) is reported loudly: which paths were replaced and which were not.
 pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), ApplyError> {
-    use std::io::Write as _;
     let fail = |errors: Vec<(String, String)>| Err(ApplyError { errors });
     let mut targets: Vec<(String, String)> = Vec::new();
     let mut errors = Vec::new();
@@ -505,30 +536,18 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
     };
     for (i, (rel, bytes)) in targets.iter().enumerate() {
         let target = root.join(rel);
-        let dir = target.parent().unwrap_or(root).to_path_buf();
-        let name = target
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let tmp = dir.join(format!(".{name}.plumb-{}-{i}.tmp", std::process::id()));
-        let written = (|| {
-            std::fs::create_dir_all(&dir)?;
-            let mut f = std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&tmp)?;
-            f.write_all(bytes.as_bytes())?;
-            f.sync_all()
-        })();
-        if let Err(e) = written {
-            let _ = std::fs::remove_file(&tmp);
-            cleanup(&temps);
-            return fail(vec![(
-                rel.clone(),
-                format!("cannot write: {}; nothing was written", e.kind()),
-            )]);
+        let written = target
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .map_err(|e| format!("cannot write: {}", e.kind()))
+            .and_then(|()| write_temp(&target, bytes, i));
+        match written {
+            Ok(tmp) => temps.push((tmp, target, rel.clone())),
+            Err(m) => {
+                cleanup(&temps);
+                return fail(vec![(rel.clone(), format!("{m}; nothing was written"))]);
+            }
         }
-        temps.push((tmp, target, rel.clone()));
     }
     for (k, (tmp, target, rel)) in temps.iter().enumerate() {
         if let Err(e) = std::fs::rename(tmp, target) {

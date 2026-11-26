@@ -1,0 +1,17 @@
+{
+  "dependent": "proc-approval#step-1",
+  "dependency": "rule-payment-terms#limits",
+  "reason": "Step 1 checks \"the payment limit\" without a number.",
+  "steps": {
+    "v2_before_ack": {"exit": 1, "entries": [["proc-approval#step-1", "rule-payment-terms#limits", "unresolved"]]},
+    "ack_without_reason": {"refused": "reason"},
+    "ack_whitespace_reason": {"refused": "reason"},
+    "ack_not_stale": {"dependent": "proc-approval#step-2", "dependency": "rule-payment-terms#scope", "refused": "not-stale"},
+    "ack_unknown_pair": {"dependent": "proc-approval#step-2", "dependency": "rule-payment-terms#limits", "refused": "not-stale"},
+    "ack": {"added": 1, "acks_lines": 2},
+    "ack_again": {"refused": "already-acknowledged"},
+    "v2_after_ack": {"exit": 0, "entries": [["proc-approval#step-1", "rule-payment-terms#limits", "acknowledged"]]},
+    "lock_after_ack": {"written": true, "acks_unchanged": true},
+    "v3_after_lock": {"exit": 1, "entries": [["proc-approval#step-1", "rule-payment-terms#limits", "unresolved"]]}
+  }
+}

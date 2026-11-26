@@ -289,7 +289,7 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         (out != *l).then(|| render_lock(&out))
     });
 
-    let acks = match corpus.acks.as_deref().map(|t| rename_in_acks(t, &map_str)) {
+    let acks = match corpus.acks.as_deref().map(|t| rename_in_acks(t, &map_addr)) {
         None => None,
         Some(Ok(text)) => text,
         Some(Err(message)) => {

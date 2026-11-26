@@ -281,3 +281,147 @@ fn stale_and_lock_check_generated() {
         assert_deterministic(&["--format", fmt, "lock", "--check"], broken.path());
     }
 }
+
+/// US4 (T077): `ack`, `ack --prune` and `ack --normalize` write files; each runs on identical
+/// copies under every lister/thread variant and the output and written bytes must match.
+#[test]
+fn ack_operations() {
+    let base = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("ack-expiry/base"), base.path());
+    let lock = common::run_cli(&["lock"], base.path(), &plumb::fs::WalkdirLister, None);
+    assert_eq!(lock.code, 0, "{}", lock.stdout);
+    copy_dir(&fixture_dir("ack-expiry/v2"), base.path());
+    let union = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("acks-union-merge/duplicate"), union.path());
+    let cases: [(&std::path::Path, Vec<&str>); 4] = [
+        (
+            base.path(),
+            vec![
+                "ack",
+                "proc-approval#step-1",
+                "--on",
+                "rule-payment-terms#limits",
+                "--reason",
+                "No number in step 1.",
+            ],
+        ),
+        (base.path(), vec!["ack", "--prune"]),
+        (union.path(), vec!["ack", "--normalize"]),
+        (base.path(), vec!["stale"]),
+    ];
+    for (dir, args) in cases {
+        for fmt in ["json", "text"] {
+            let mut full = vec!["--format", fmt];
+            full.extend(args.iter().copied());
+            let mut seen: Vec<(i32, String, Option<String>)> = Vec::new();
+            for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
+                let copy = tempfile::tempdir().unwrap();
+                copy_dir(dir, copy.path());
+                let out = if seed == 0 {
+                    common::run_cli(&full, copy.path(), &plumb::fs::WalkdirLister, Some(threads))
+                } else {
+                    common::run_cli(
+                        &full,
+                        copy.path(),
+                        &common::ShuffledLister { seed },
+                        Some(threads),
+                    )
+                };
+                seen.push((
+                    out.code,
+                    out.stdout,
+                    std::fs::read_to_string(copy.path().join("plumb.acks")).ok(),
+                ));
+            }
+            assert!(seen.windows(2).all(|w| w[0] == w[1]), "{args:?} {fmt}");
+        }
+    }
+}
+
+/// Every file under `dir`, relative path → content (sorted).
+fn tree(dir: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    fn walk(
+        base: &std::path::Path,
+        d: &std::path::Path,
+        out: &mut std::collections::BTreeMap<String, String>,
+    ) {
+        for e in std::fs::read_dir(d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(base, &p, out);
+            } else {
+                let rel = p
+                    .strip_prefix(base)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.insert(rel, std::fs::read_to_string(&p).unwrap_or_default());
+            }
+        }
+    }
+    let mut out = std::collections::BTreeMap::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+/// US6 (T096): `new`, `link` and `rename-id` edit plans. Each variant (shuffled listings, 1 or
+/// 8 threads, both formats) runs on a fresh copy of the fixture; the exit code, the output and
+/// every written byte must be identical.
+#[test]
+fn edit_commands() {
+    use common::{ShuffledLister, run_cli};
+    use plumb::fs::{Lister, WalkdirLister};
+    let cases: [(&str, &[&str]); 6] = [
+        ("scaffold", &["new", "rule", "--title", "Late fees"]),
+        ("scaffold", &["new", "rule", "--title", "Payment terms"]),
+        (
+            "scaffold",
+            &["link", "rule-discounts", "requires", "reg-act#a1"],
+        ),
+        (
+            "scaffold",
+            &["link", "def-invoice", "see-also", "rule-payment-term"],
+        ),
+        (
+            "renames",
+            &["rename-id", "rule-payment-terms", "rule-payment-conditions"],
+        ),
+        (
+            "renames",
+            &[
+                "rename-id",
+                "rule-payment-terms#grace-period",
+                "rule-payment-terms#grace",
+            ],
+        ),
+    ];
+    for (fixture, args) in cases {
+        for fmt in ["json", "text"] {
+            let mut all = vec!["--format", fmt];
+            all.extend_from_slice(args);
+            let run = |lister: &dyn Lister, threads: usize| {
+                let dir = tempfile::tempdir().unwrap();
+                copy_dir(&fixture_dir(fixture), dir.path());
+                // A lock with real fingerprints, written by the CLI itself.
+                assert_eq!(
+                    run_cli(&["lock"], dir.path(), &WalkdirLister, Some(1)).code,
+                    0
+                );
+                let out = run_cli(&all, dir.path(), lister, Some(threads));
+                (out.code, out.stdout, out.stderr, tree(dir.path()))
+            };
+            let base = run(&WalkdirLister, 1);
+            for (lister, threads) in [
+                (&ShuffledLister { seed: 0x9e37_79b9 } as &dyn Lister, 8),
+                (&ShuffledLister { seed: 42 }, 1),
+                (&WalkdirLister, 8),
+            ] {
+                assert_eq!(
+                    run(lister, threads),
+                    base,
+                    "{fixture} {all:?} ({threads} threads)"
+                );
+            }
+        }
+    }
+}

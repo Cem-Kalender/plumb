@@ -67,8 +67,10 @@ fn input_error(path: &str, message: String) -> OutputError {
 }
 
 /// Write `text` to `target`, creating missing parent directories. Never opens anything that
-/// is not a regular file (a FIFO would block).
-fn write_guide(target: &Path, text: &str) -> Result<(), String> {
+/// is not a regular file (a FIFO would block). The default path goes through the shared atomic
+/// writer (temporary file, then rename; a symbolic link target is refused); a path the user
+/// named with `--out` is written where it points.
+fn write_guide(target: &Path, text: &str, named_by_user: bool) -> Result<(), String> {
     if let Ok(m) = std::fs::metadata(target)
         && !m.is_file()
     {
@@ -77,7 +79,11 @@ fn write_guide(target: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("cannot write: {}", e.kind()))?;
     }
-    std::fs::write(target, text).map_err(|e| format!("cannot write: {}", e.kind()))
+    if named_by_user {
+        std::fs::write(target, text).map_err(|e| format!("cannot write: {}", e.kind()))
+    } else {
+        crate::fs::write_atomic(target, text)
+    }
 }
 
 /// The command that regenerates the guide, as typed (for the out-of-date message).
@@ -144,7 +150,7 @@ pub fn run(
             Ok(existing) => status = Some(check(&schema, existing.as_deref())),
             Err(message) => errors.push(input_error(&path, message)),
         }
-    } else if let Err(message) = write_guide(&target, &generate(&schema)) {
+    } else if let Err(message) = write_guide(&target, &generate(&schema), out_arg.is_some()) {
         errors.push(input_error(&path, message));
     }
 

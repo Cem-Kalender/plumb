@@ -92,6 +92,25 @@ fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) 
         }
         Command::Stale { baseline } => commands::stale::run(cli, env, baseline.as_deref(), out),
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
+        Command::Ack {
+            dependent,
+            on,
+            reason,
+            prune,
+            normalize,
+        } => commands::ack::run(
+            cli,
+            env,
+            commands::ack::Args {
+                dependent: dependent.as_deref(),
+                on: on.as_deref(),
+                reason: reason.as_deref(),
+                prune: *prune,
+                normalize: *normalize,
+            },
+            out,
+            err,
+        ),
         Command::Graph => commands::graph::run(cli, env, out),
         Command::New {
             doc_type,
@@ -184,6 +203,7 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
                 | InputErrorKind::Unreadable
                 | InputErrorKind::InvalidPath => "input".into(),
                 InputErrorKind::Lock => "lock".into(),
+                InputErrorKind::Acks => "acks".into(),
             },
             path: Some(e.path.clone()),
             line: e.line,

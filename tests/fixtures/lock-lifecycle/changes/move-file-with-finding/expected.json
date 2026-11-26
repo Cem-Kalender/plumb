@@ -1,0 +1,60 @@
+{
+  "scenario": "FR-024/FR-025d: a file with a pre-existing finding is moved; matched by ID with the same src it is untouched, so the lock is written and the finding is listed at its new path",
+  "exit": 0,
+  "written": true,
+  "untouched_findings": [
+    [
+      "field.unknown",
+      "rules/archive/legacy.md",
+      5
+    ]
+  ],
+  "refused_findings": [],
+  "unresolved": [],
+  "nodes": [
+    [
+      "proc-approval",
+      "procedures/approval.md"
+    ],
+    [
+      "proc-approval#step-1",
+      "procedures/approval.md"
+    ],
+    [
+      "proc-approval#step-2",
+      "procedures/approval.md"
+    ],
+    [
+      "reg-old",
+      "regulations/old.md"
+    ],
+    [
+      "reg-old#article-1",
+      "regulations/old.md"
+    ],
+    [
+      "rule-audit",
+      "rules/audit.md"
+    ],
+    [
+      "rule-legacy",
+      "rules/archive/legacy.md"
+    ],
+    [
+      "rule-payment-terms",
+      "rules/payment-terms.md"
+    ],
+    [
+      "rule-payment-terms#limits",
+      "rules/payment-terms.md"
+    ],
+    [
+      "rule-payment-terms#notes",
+      "rules/payment-terms.md"
+    ],
+    [
+      "rule-payment-terms#scope",
+      "rules/payment-terms.md"
+    ]
+  ]
+}
