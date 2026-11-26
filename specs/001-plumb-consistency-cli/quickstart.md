@@ -56,17 +56,21 @@ plumb impact rule-payment-terms#grace-period         # direct + transitive depen
 3. `plumb ack proc-invoice-approval#step-1 --on rule-payment-terms#grace-period --reason "checked"`
    and `plumb ack proc-invoice-approval#step-2 --on rule-payment-terms --reason "checked"`, then
    `plumb stale`. Expected: exit 0, both `acknowledged`.
-4. Change the grace period again. Expected: `plumb stale` exits 1 again (SC-005).
-5. `plumb rename-id rule-payment-terms rule-payment-conditions`, then `plumb validate` and
-   `plumb stale`. Expected: `validate` exits 0; `stale` reports the same two `unresolved`
-   entries as in step 4, now under `rule-payment-conditions` (exit 1): renaming changes no
-   result (SC-012).
+4. Change the grace period again (`21 days` → `28 days`). Expected: `plumb stale` exits 1 again:
+   the acknowledgements recorded the previous version, so they no longer apply (SC-005).
+5. Acknowledge both again (the two `plumb ack` commands of step 3), then `plumb lock`. Expected:
+   `plumb stale` exits 0 with both `acknowledged`, and `plumb lock` writes the lock (exit 0);
+   now nothing is stale against the committed lock.
+6. From that clean state, run `plumb rename-id rule-payment-terms rule-payment-conditions`,
+   then `plumb validate` and `plumb stale`. Expected: `validate` exits 0 with no findings, and `stale` exits 0 reporting
+   `0 unresolved, 0 updated, 0 acknowledged`: the rename rewrote the files, the lock and the
+   acknowledgements in one step and broke nothing (SC-012).
 
 ## 4. CI flow with an explicit baseline
 
 ```sh
 cp plumb.lock "$TMPDIR/base.lock"      # stands in for: git show origin/main:plumb.lock
-# edit a hard dependency, then:
+# edit a hard dependency (e.g. the interest section of rules/payment-terms.md), then:
 plumb lock                             # refused: unresolved dependents (exit 1)
 plumb stale --baseline "$TMPDIR/base.lock"   # exit 1, lists them
 plumb lock --check                     # exit 1 if plumb.lock is out of date

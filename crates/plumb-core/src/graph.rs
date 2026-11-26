@@ -480,6 +480,41 @@ mod tests {
     use crate::model::{AnchorId, DocId};
     use crate::schema::parse_schema;
 
+    /// SC-015: cycle detection on the cycle-heavy generated corpus (many overlapping cycles) does
+    /// work linear in the graph: 2× the files costs at most 2.5× the counted items (SCC search,
+    /// example cycle and disallowed references), whatever the cycle structure.
+    #[test]
+    fn cycle_detection_work_is_linear_on_overlapping_cycles() {
+        let measure = |files: usize| {
+            let g = plumb_fixtures::cycle_heavy(1, files);
+            let schema = parse_schema(&g.schema).unwrap();
+            let mut c = Corpus::new(schema.clone());
+            for (p, t) in &g.files {
+                c.insert_file(crate::model::RelPath::new(p).unwrap(), t);
+            }
+            let parsed = c.parse();
+            crate::work::take();
+            let components = parsed.graph.cycle_components(&schema);
+            let w = crate::work::take();
+            let rules = files * 3 / 10;
+            assert_eq!(
+                components.len(),
+                plumb_fixtures::cycle_heavy_components(rules)
+            );
+            w
+        };
+        let (small, large) = (measure(1000), measure(2000));
+        eprintln!(
+            "cycle detection: work {small} → {large} ({:.2}×)",
+            large as f64 / small as f64
+        );
+        assert!(small > 0, "nothing counted");
+        assert!(
+            large * 2 <= small * 5,
+            "work {small} → {large} for 2× the files"
+        );
+    }
+
     fn file(id: &str) -> Address {
         Address::file(&DocId::new(id).unwrap())
     }

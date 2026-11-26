@@ -7,7 +7,9 @@ const CAP: usize = plumb::hook::CAP;
 fn notice(text: &str) -> Option<(usize, String)> {
     let last = text.lines().last()?;
     let rest = last.strip_prefix("plumb: list truncated, ")?;
-    let (n, rest) = rest.split_once(" more entries omitted. Full list: ")?;
+    let (n, rest) = rest
+        .split_once(" more entries omitted. Full list: ")
+        .or_else(|| rest.split_once(" more entry omitted. Full list: "))?;
     Some((n.parse().ok()?, rest.to_string()))
 }
 

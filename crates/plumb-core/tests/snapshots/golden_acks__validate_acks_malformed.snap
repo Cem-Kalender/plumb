@@ -1,0 +1,47 @@
+---
+source: crates/plumb-core/tests/golden_acks.rs
+assertion_line: 149
+expression: "Envelope::new(\"validate\", v.complete, &v.result, vec![]).to_json()"
+---
+{
+  "plumb_format": 1,
+  "command": "validate",
+  "complete": false,
+  "result": {
+    "findings": [
+      {
+        "rule": "acks.malformed",
+        "path": "plumb.acks",
+        "line": 3,
+        "value": "{\"dependent\":\"proc-b\",\"dependency\":\"rule-a\"",
+        "message": "malformed acknowledgement: not a JSON object; the line is ignored",
+        "fix": "fix the line by hand: {\"dependent\":…,\"dependency\":…,\"fp\":<32 hex>,\"reason\":<non-empty>}",
+        "related": []
+      },
+      {
+        "rule": "acks.malformed",
+        "path": "plumb.acks",
+        "line": 4,
+        "value": "{\"dependent\":\"proc-c\",\"dependency\":\"rule-a#s\",\"fp\":\"xyz\",\"reason\":\"Bad fp.\"}",
+        "message": "malformed acknowledgement: `fp` must be 32 lowercase hex characters; the line is ignored",
+        "fix": "fix the line by hand: {\"dependent\":…,\"dependency\":…,\"fp\":<32 hex>,\"reason\":<non-empty>}",
+        "related": []
+      },
+      {
+        "rule": "acks.malformed",
+        "path": "plumb.acks",
+        "line": 5,
+        "value": "{\"dependent\":\"proc-d\",\"dependency\":\"rule-a\",\"fp\":\"fedcba9876543210fedcba9876543210\",\"reason\":\"\"}",
+        "message": "malformed acknowledgement: `reason` must be non-empty text; the line is ignored",
+        "fix": "fix the line by hand: {\"dependent\":…,\"dependency\":…,\"fp\":<32 hex>,\"reason\":<non-empty>}",
+        "related": []
+      }
+    ],
+    "cycles": [],
+    "counts": {
+      "acks.malformed": 3
+    },
+    "files": 1
+  },
+  "errors": []
+}

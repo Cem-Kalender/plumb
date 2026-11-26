@@ -131,3 +131,23 @@ fn golden_normalize() {
         Envelope::new("ack", run.complete, &run.result, vec![]).to_json()
     );
 }
+
+/// `validate` on union-merged `plumb.acks` files: pins every acks finding's message, fix and
+/// suggestion (the fix of `acks.not-canonical` does not repeat its suggestion).
+#[test]
+fn golden_validate_union_merge() {
+    for name in ["unsorted", "conflict", "malformed"] {
+        let dir = fixture_dir("acks-union-merge").join(name);
+        let mut c = Corpus::new(
+            parse_schema(&std::fs::read_to_string(dir.join("plumb.toml")).unwrap()).unwrap(),
+        );
+        let a = std::fs::read_to_string(dir.join("rules/a.md")).unwrap();
+        c.insert_file(RelPath::new("rules/a.md").unwrap(), &a);
+        c.set_acks(&std::fs::read_to_string(dir.join("plumb.acks")).unwrap());
+        let v = plumb_core::validate::validate(&c);
+        insta::assert_snapshot!(
+            format!("validate_acks_{name}"),
+            Envelope::new("validate", v.complete, &v.result, vec![]).to_json()
+        );
+    }
+}

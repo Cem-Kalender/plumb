@@ -25,6 +25,11 @@ pub fn esc(s: &str) -> String {
     out
 }
 
+/// `<n> <one>` or `<n> <many>`: every count in text output agrees with its noun.
+pub fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
 /// `error: <path>:<line>: <message>` (path and line omitted when unknown).
 pub fn error_line(e: &OutputError) -> String {
     let mut loc = String::new();
@@ -72,9 +77,15 @@ pub fn finding_line(f: &Finding) -> String {
 pub fn validate_summary(v: &Validation) -> String {
     let r = &v.result;
     let mut s = match r.findings.len() {
-        0 => format!("plumb validate: no findings in {} files", r.files),
-        1 => format!("plumb validate: 1 finding in {} files", r.files),
-        n => format!("plumb validate: {n} findings in {} files", r.files),
+        0 => format!(
+            "plumb validate: no findings in {}",
+            plural(r.files, "file", "files")
+        ),
+        n => format!(
+            "plumb validate: {} in {}",
+            plural(n, "finding", "findings"),
+            plural(r.files, "file", "files")
+        ),
     };
     if !v.complete {
         s.push_str(" (incomplete: some input could not be processed)");
@@ -171,19 +182,30 @@ pub fn impact_summary(i: &Impact) -> String {
         )
     } else {
         format!(
-            "plumb impact: {} direct, {} transitive dependents of `{}`",
-            r.direct.len(),
-            r.transitive.len(),
+            "plumb impact: {}, {} of `{}`",
+            plural(r.direct.len(), "direct dependent", "direct dependents"),
+            plural(
+                r.transitive.len(),
+                "transitive dependent",
+                "transitive dependents"
+            ),
             esc(&r.target)
         )
     };
     if r.soft_requested && r.refused.is_none() {
-        s.push_str(&format!(", {} soft referrers", r.soft.len()));
+        s.push_str(&format!(
+            ", {}",
+            plural(r.soft.len(), "soft referrer", "soft referrers")
+        ));
     }
     if r.validation_findings > 0 {
         s.push_str(&format!(
-            "; the corpus has {} validation findings, dependents may be missing: run `plumb validate`",
-            r.validation_findings
+            "; the corpus has {}, dependents may be missing: run `plumb validate`",
+            plural(
+                r.validation_findings,
+                "validation finding",
+                "validation findings"
+            )
         ));
     }
     if !i.complete {
@@ -246,14 +268,18 @@ pub fn lock_summary(r: &LockResult, errors: bool) -> String {
     match r.check {
         Some(c) => format!("plumb lock --check: {c}"),
         None if r.written => format!(
-            "plumb lock: written ({} findings in untouched files listed, not blocking)",
-            r.untouched_findings
+            "plumb lock: written ({} in untouched files listed, not blocking)",
+            plural(r.untouched_findings, "finding", "findings")
         ),
         None if errors => "plumb lock: not written (input errors above)".to_string(),
         None => format!(
-            "plumb lock: refused ({} unresolved stale dependents, {} findings in touched files)",
-            r.refused_by.unresolved.len(),
-            r.refused_by.findings.len()
+            "plumb lock: refused ({}, {} in touched files)",
+            plural(
+                r.refused_by.unresolved.len(),
+                "unresolved stale dependent",
+                "unresolved stale dependents"
+            ),
+            plural(r.refused_by.findings.len(), "finding", "findings")
         ),
     }
 }
@@ -323,6 +349,54 @@ mod tests {
     use super::*;
     use plumb_core::model::RelPath;
     use plumb_core::validate::finding::{Issue, RuleCode};
+
+    /// Every count agrees with its noun (review note 3).
+    #[test]
+    fn counts_agree_with_their_nouns() {
+        use plumb_core::lockfile::{LockResult, RefusedBy};
+        assert_eq!(plural(1, "file", "files"), "1 file");
+        assert_eq!(plural(0, "file", "files"), "0 files");
+        let one =
+            Issue::new(RuleCode::RefSelf, 1, "x", "m", "f").at(&RelPath::new("a.md").unwrap());
+        let v = |findings: Vec<_>, files| plumb_core::validate::Validation {
+            result: plumb_core::validate::ValidateResult {
+                findings,
+                cycles: vec![],
+                counts: Default::default(),
+                files,
+            },
+            complete: true,
+            errors: vec![],
+        };
+        assert_eq!(
+            validate_summary(&v(vec![one.clone()], 1)),
+            "plumb validate: 1 finding in 1 file"
+        );
+        assert_eq!(
+            validate_summary(&v(vec![], 1)),
+            "plumb validate: no findings in 1 file"
+        );
+        let refused = LockResult {
+            refused_by: RefusedBy {
+                findings: vec![one],
+                unresolved: vec![],
+            },
+            ..LockResult::default()
+        };
+        assert_eq!(
+            lock_summary(&refused, false),
+            "plumb lock: refused (0 unresolved stale dependents, 1 finding in touched files)"
+        );
+        let written = LockResult {
+            written: true,
+            untouched_findings: 1,
+            ..LockResult::default()
+        };
+        assert_eq!(
+            lock_summary(&written, false),
+            "plumb lock: written (1 finding in untouched files listed, not blocking)"
+        );
+    }
 
     #[test]
     fn renders_finding_and_error() {
