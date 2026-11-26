@@ -1,0 +1,43 @@
+{
+  "scenario": "Story 4 scenario 6 (FR-030, SC-013): base is locked, v2 changes #limits and step-1 is acknowledged against v2, then v2 is locked. ack --prune removes exactly the entries whose fp differs from the current lock, and stale is the same before and after.",
+  "main_branch": {
+    "committed_lock": "v2",
+    "corpus": "v2",
+    "pruned_reasons": [
+      "Old: acknowledged against the base version.",
+      "The dependency is no longer in the lock."
+    ],
+    "kept_reasons": [
+      "Current: acknowledged against v2.",
+      "Current: scope never changed."
+    ],
+    "stale_against_base_lock": {
+      "note": "stale with --baseline = the base lock, before and after pruning (SC-013)",
+      "entries": [
+        [
+          "proc-approval#step-1",
+          "rule-payment-terms#limits",
+          "acknowledged"
+        ]
+      ]
+    },
+    "stale_against_committed_lock": {
+      "entries": []
+    }
+  },
+  "lock_out_of_date": {
+    "scenario": "the corpus is v3 but the committed lock is still v2, and an acknowledgement against v3 is active: pruning it would change stale, so prune is refused",
+    "committed_lock": "v2",
+    "corpus": "v3",
+    "extra_entry": {
+      "dependent": "proc-approval#step-1",
+      "dependency": "rule-payment-terms#limits",
+      "fp": "{fp:v3:rule-payment-terms#limits}",
+      "reason": "Acknowledged against v3."
+    },
+    "refused": "active-entry"
+  },
+  "no_lock": {
+    "refused": "no-lock"
+  }
+}

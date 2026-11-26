@@ -208,19 +208,19 @@ formatting-only changes → nothing stale (SC-006).
 
 ### Tests for User Story 4 (MANDATORY) ⚠️
 
-- [ ] T073 [P] [US4] Create `tests/fixtures/ack-expiry/` (stale edge, acknowledgement, second change re-flags) and `tests/fixtures/ack-prune/` (entries for old and current fingerprints, removed dependency) with expected outputs
-- [ ] T074 [P] [US4] Create union-merge fixtures in `tests/fixtures/acks-union-merge/{unsorted,duplicate,conflict,malformed,header-misplaced}/` with expected `acks.not-canonical`, `acks.conflict` and `acks.malformed` findings, and expected `--normalize` results (refused on conflict)
-- [ ] T075 [US4] Write fixture-driven ack tests in `crates/plumb-core/tests/acks.rs` covering Story 4 scenarios 1–7, "prune never changes stale results" (SC-013) and normalize/refusal behavior
-- [ ] T076 [P] [US4] Write JSON golden-output tests for `ack`, `ack --prune`, `ack --normalize` and `stale` with acknowledged entries, plus a golden test of `plumb.acks` bytes, in `crates/plumb-core/tests/golden_acks.rs`
-- [ ] T077 [P] [US4] Add `ack` operations to the determinism test in `crates/plumb/tests/determinism.rs`
+- [X] T073 [P] [US4] Create `tests/fixtures/ack-expiry/` (stale edge, acknowledgement, second change re-flags) and `tests/fixtures/ack-prune/` (entries for old and current fingerprints, removed dependency) with expected outputs
+- [X] T074 [P] [US4] Create union-merge fixtures in `tests/fixtures/acks-union-merge/{unsorted,duplicate,conflict,malformed,header-misplaced}/` with expected `acks.not-canonical`, `acks.conflict` and `acks.malformed` findings, and expected `--normalize` results (refused on conflict)
+- [X] T075 [US4] Write fixture-driven ack tests in `crates/plumb-core/tests/acks.rs` covering Story 4 scenarios 1–7, "prune never changes stale results" (SC-013) and normalize/refusal behavior
+- [X] T076 [P] [US4] Write JSON golden-output tests for `ack`, `ack --prune`, `ack --normalize` and `stale` with acknowledged entries, plus a golden test of `plumb.acks` bytes, in `crates/plumb-core/tests/golden_acks.rs`
+- [X] T077 [P] [US4] Add `ack` operations to the determinism test in `crates/plumb/tests/determinism.rs`
 
 ### Implementation for User Story 4
 
-- [ ] T078 [US4] Implement `plumb.acks` reading and canonical writing in `crates/plumb-core/src/acks.rs` per data-model.md `Acknowledgement` (`dependent`, `dependency`, `fp`, `reason` non-empty) and contracts/lock-format.md (sorted by key, deduplicated, header first)
-- [ ] T079 [US4] Implement the `acks.not-canonical`, `acks.conflict` and `acks.malformed` validation rules in `crates/plumb-core/src/validate/acks.rs` and register them in the validate pipeline
-- [ ] T080 [US4] Implement ack creation (refuse if not currently stale against the dependency or reason empty, FR-026–FR-028), prune (FR-030) and normalize (refuse on conflicts) in `crates/plumb-core/src/acks.rs`
-- [ ] T081 [US4] Add the `acknowledged` status to `crates/plumb-core/src/stale.rs` (an acknowledgement applies only while the dependency fingerprint equals `Acknowledgement.fp`)
-- [ ] T082 [US4] Wire `plumb ack`, `--prune` and `--normalize` in `crates/plumb/src/commands/ack.rs` with atomic writes
+- [X] T078 [US4] Implement `plumb.acks` reading and canonical writing in `crates/plumb-core/src/acks.rs` per data-model.md `Acknowledgement` (`dependent`, `dependency`, `fp`, `reason` non-empty) and contracts/lock-format.md (sorted by key, deduplicated, header first)
+- [X] T079 [US4] Implement the `acks.not-canonical`, `acks.conflict` and `acks.malformed` validation rules in `crates/plumb-core/src/validate/acks.rs` and register them in the validate pipeline
+- [X] T080 [US4] Implement ack creation (refuse if not currently stale against the dependency or reason empty, FR-026–FR-028), prune (FR-030) and normalize (refuse on conflicts) in `crates/plumb-core/src/acks.rs`
+- [X] T081 [US4] Add the `acknowledged` status to `crates/plumb-core/src/stale.rs` (an acknowledgement applies only while the dependency fingerprint equals `Acknowledgement.fp`)
+- [X] T082 [US4] Wire `plumb ack`, `--prune` and `--normalize` in `crates/plumb/src/commands/ack.rs` with atomic writes
 
 **Checkpoint**: the full review loop (impact → stale → update or ack → lock) works from the CLI.
 

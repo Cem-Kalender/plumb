@@ -1,0 +1,24 @@
+---
+source: crates/plumb-core/tests/golden_acks.rs
+assertion_line: 64
+expression: "Envelope::new(\"ack\", run.complete, &run.result, vec![]).to_json()"
+---
+{
+  "plumb_format": 1,
+  "command": "ack",
+  "complete": true,
+  "result": {
+    "added": [
+      {
+        "dependent": "proc-approval#step-1",
+        "dependency": "rule-payment-terms#limits",
+        "fp": "d385ee5019fa08a410641cb1ba9d6201",
+        "reason": "Step 1 checks \"the payment limit\" without a number."
+      }
+    ],
+    "pruned": [],
+    "normalized": false,
+    "refused": null
+  },
+  "errors": []
+}

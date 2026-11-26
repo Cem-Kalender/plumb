@@ -1,0 +1,24 @@
+---
+source: crates/plumb-core/tests/golden_acks.rs
+assertion_line: 115
+expression: "Envelope::new(\"ack\", run.complete, &run.result, vec![]).to_json()"
+---
+{
+  "plumb_format": 1,
+  "command": "ack",
+  "complete": true,
+  "result": {
+    "added": [],
+    "pruned": [
+      {
+        "dependent": "proc-approval#step-1",
+        "dependency": "rule-payment-terms#limits",
+        "fp": "00000000000000000000000000000000",
+        "reason": "Against an older version."
+      }
+    ],
+    "normalized": false,
+    "refused": null
+  },
+  "errors": []
+}

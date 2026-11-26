@@ -67,7 +67,8 @@ pub fn run(cli: &Cli, env: &Env<'_>, baseline: Option<&Path>, out: &mut dyn Writ
                 let _ = writeln!(out, "{}", render::stale_line(e));
             }
             errors.sort();
-            for e in &errors {
+            // The summary line already says "no baseline"; print it once.
+            for e in errors.iter().filter(|e| e.kind != "no-baseline") {
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
             let _ = writeln!(out, "{}", render::stale_summary(&s));

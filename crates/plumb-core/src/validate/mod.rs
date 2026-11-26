@@ -1,6 +1,7 @@
 //! Validation (US1): every rule over the parsed corpus, findings sorted, hints attached last
 //! (FR-009–FR-013b, FR-018a/b; research R14).
 
+pub mod acks;
 pub mod constraints;
 pub mod cycles;
 pub mod fields;
@@ -127,6 +128,8 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
                 )
                 .at(&path),
             )),
+            // Reported as `acks.malformed` findings below (still exit 5: an input error).
+            (InputErrorKind::Acks, _) => {}
             _ => errors.push(e.clone()),
         }
     }
@@ -143,6 +146,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
         &mut pending,
     );
     constraints::check(docs, schema, &parsed.graph, &mut pending);
+    acks::check(corpus.acks.as_deref(), &mut pending);
     let cycles = parsed.graph.cycle_components(schema);
     cycles::check(docs, &cycles, &mut pending);
     terms::check(docs, &mut pending);

@@ -1,0 +1,17 @@
+---
+source: crates/plumb-core/tests/golden_acks.rs
+assertion_line: 129
+expression: "Envelope::new(\"ack\", run.complete, &run.result, vec![]).to_json()"
+---
+{
+  "plumb_format": 1,
+  "command": "ack",
+  "complete": true,
+  "result": {
+    "added": [],
+    "pruned": [],
+    "normalized": true,
+    "refused": null
+  },
+  "errors": []
+}

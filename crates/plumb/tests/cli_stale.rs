@@ -52,7 +52,12 @@ fn no_baseline_exits_4_with_json() {
     assert_eq!(v["errors"][0]["kind"], "no-baseline");
     let text = plumb(&["stale"], dir.path());
     assert_eq!(text.code, 4);
-    assert!(text.stdout.contains("no baseline"), "{}", text.stdout);
+    assert_eq!(
+        text.stdout.matches("no baseline").count(),
+        1,
+        "{}",
+        text.stdout
+    );
 }
 
 #[test]

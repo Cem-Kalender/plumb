@@ -98,6 +98,11 @@ mod tests {
         for needle in ["RefusedBy", "untouched_findings", "Finding"] {
             assert!(lock.contains(needle), "lock schema lacks {needle}");
         }
+        let ack = serde_json::to_string(&schemars::schema_for!(Envelope<crate::acks::AckResult>))
+            .unwrap();
+        for needle in ["AckRefusal", "normalized", "\"Ack\""] {
+            assert!(ack.contains(needle), "ack schema lacks {needle}");
+        }
         let schema = schemars::schema_for!(Envelope<Vec<Finding>>);
         let json = serde_json::to_string(&schema).unwrap();
         for needle in [

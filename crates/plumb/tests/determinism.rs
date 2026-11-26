@@ -281,3 +281,59 @@ fn stale_and_lock_check_generated() {
         assert_deterministic(&["--format", fmt, "lock", "--check"], broken.path());
     }
 }
+
+/// US4 (T077): `ack`, `ack --prune` and `ack --normalize` write files; each runs on identical
+/// copies under every lister/thread variant and the output and written bytes must match.
+#[test]
+fn ack_operations() {
+    let base = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("ack-expiry/base"), base.path());
+    let lock = common::run_cli(&["lock"], base.path(), &plumb::fs::WalkdirLister, None);
+    assert_eq!(lock.code, 0, "{}", lock.stdout);
+    copy_dir(&fixture_dir("ack-expiry/v2"), base.path());
+    let union = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("acks-union-merge/duplicate"), union.path());
+    let cases: [(&std::path::Path, Vec<&str>); 4] = [
+        (
+            base.path(),
+            vec![
+                "ack",
+                "proc-approval#step-1",
+                "--on",
+                "rule-payment-terms#limits",
+                "--reason",
+                "No number in step 1.",
+            ],
+        ),
+        (base.path(), vec!["ack", "--prune"]),
+        (union.path(), vec!["ack", "--normalize"]),
+        (base.path(), vec!["stale"]),
+    ];
+    for (dir, args) in cases {
+        for fmt in ["json", "text"] {
+            let mut full = vec!["--format", fmt];
+            full.extend(args.iter().copied());
+            let mut seen: Vec<(i32, String, Option<String>)> = Vec::new();
+            for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
+                let copy = tempfile::tempdir().unwrap();
+                copy_dir(dir, copy.path());
+                let out = if seed == 0 {
+                    common::run_cli(&full, copy.path(), &plumb::fs::WalkdirLister, Some(threads))
+                } else {
+                    common::run_cli(
+                        &full,
+                        copy.path(),
+                        &common::ShuffledLister { seed },
+                        Some(threads),
+                    )
+                };
+                seen.push((
+                    out.code,
+                    out.stdout,
+                    std::fs::read_to_string(copy.path().join("plumb.acks")).ok(),
+                ));
+            }
+            assert!(seen.windows(2).all(|w| w[0] == w[1]), "{args:?} {fmt}");
+        }
+    }
+}

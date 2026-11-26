@@ -1,0 +1,6 @@
+{"plumb_acks":1}
+{"dependent":"proc-a#s1","dependency":"rule-a#s","fp":"0123456789abcdef0123456789abcdef","reason":"Checked: no change."}
+{"dependent":"proc-b","dependency":"rule-a"
+{"dependent":"proc-c","dependency":"rule-a#s","fp":"xyz","reason":"Bad fp."}
+{"dependent":"proc-d","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","reason":""}
+{"dependent":"proc-c","dependency":"rule-a#s","fp":"0123456789abcdef0123456789abcdef","reason":"Not affected."}
