@@ -1,0 +1,266 @@
+---
+source: crates/plumb-core/tests/graph_export.rs
+expression: env.to_json()
+---
+{
+  "plumb_format": 1,
+  "command": "graph",
+  "complete": true,
+  "result": {
+    "nodes": [
+      {
+        "address": "def-invoice",
+        "kind": "file",
+        "doc_type": "definition",
+        "path": "definitions/invoice.md",
+        "line": 1,
+        "parent": null
+      },
+      {
+        "address": "def-invoice#meaning",
+        "kind": "section",
+        "doc_type": "definition",
+        "path": "definitions/invoice.md",
+        "line": 10,
+        "parent": "def-invoice"
+      },
+      {
+        "address": "proc-collections",
+        "kind": "file",
+        "doc_type": "procedure",
+        "path": "procedures/collections.md",
+        "line": 1,
+        "parent": null
+      },
+      {
+        "address": "proc-invoice-approval",
+        "kind": "file",
+        "doc_type": "procedure",
+        "path": "procedures/invoice-approval.md",
+        "line": 1,
+        "parent": null
+      },
+      {
+        "address": "proc-invoice-approval#step-1",
+        "kind": "section",
+        "doc_type": "procedure",
+        "path": "procedures/invoice-approval.md",
+        "line": 8,
+        "parent": "proc-invoice-approval"
+      },
+      {
+        "address": "proc-invoice-approval#step-2",
+        "kind": "section",
+        "doc_type": "procedure",
+        "path": "procedures/invoice-approval.md",
+        "line": 14,
+        "parent": "proc-invoice-approval"
+      },
+      {
+        "address": "proc-refunds",
+        "kind": "file",
+        "doc_type": "procedure",
+        "path": "procedures/refunds.md",
+        "line": 1,
+        "parent": null
+      },
+      {
+        "address": "proc-refunds#step-1",
+        "kind": "section",
+        "doc_type": "procedure",
+        "path": "procedures/refunds.md",
+        "line": 11,
+        "parent": "proc-refunds"
+      },
+      {
+        "address": "reg-late-payment",
+        "kind": "file",
+        "doc_type": "regulation",
+        "path": "regulations/late-payment.md",
+        "line": 1,
+        "parent": null
+      },
+      {
+        "address": "reg-late-payment#article-4",
+        "kind": "section",
+        "doc_type": "regulation",
+        "path": "regulations/late-payment.md",
+        "line": 8,
+        "parent": "reg-late-payment"
+      },
+      {
+        "address": "reg-late-payment#article-5",
+        "kind": "section",
+        "doc_type": "regulation",
+        "path": "regulations/late-payment.md",
+        "line": 13,
+        "parent": "reg-late-payment"
+      },
+      {
+        "address": "rule-discounts",
+        "kind": "file",
+        "doc_type": "rule",
+        "path": "rules/discounts.md",
+        "line": 1,
+        "parent": null
+      },
+      {
+        "address": "rule-late-fees",
+        "kind": "file",
+        "doc_type": "rule",
+        "path": "rules/late-fees.md",
+        "line": 1,
+        "parent": null
+      },
+      {
+        "address": "rule-late-fees#fees",
+        "kind": "section",
+        "doc_type": "rule",
+        "path": "rules/late-fees.md",
+        "line": 8,
+        "parent": "rule-late-fees"
+      },
+      {
+        "address": "rule-payment-terms",
+        "kind": "file",
+        "doc_type": "rule",
+        "path": "rules/payment-terms.md",
+        "line": 1,
+        "parent": null
+      },
+      {
+        "address": "rule-payment-terms#grace-period",
+        "kind": "section",
+        "doc_type": "rule",
+        "path": "rules/payment-terms.md",
+        "line": 14,
+        "parent": "rule-payment-terms#limits"
+      },
+      {
+        "address": "rule-payment-terms#limits",
+        "kind": "section",
+        "doc_type": "rule",
+        "path": "rules/payment-terms.md",
+        "line": 8,
+        "parent": "rule-payment-terms"
+      },
+      {
+        "address": "rule-payment-terms#scope",
+        "kind": "section",
+        "doc_type": "rule",
+        "path": "rules/payment-terms.md",
+        "line": 19,
+        "parent": "rule-payment-terms"
+      }
+    ],
+    "edges": [
+      {
+        "from": "def-invoice#meaning",
+        "to": "rule-payment-terms#grace-period",
+        "type": "see-also",
+        "class": "soft",
+        "path": "definitions/invoice.md",
+        "line": 12
+      },
+      {
+        "from": "proc-collections",
+        "to": "rule-discounts",
+        "type": "requires",
+        "class": "hard",
+        "path": "procedures/collections.md",
+        "line": 7
+      },
+      {
+        "from": "proc-collections",
+        "to": "def-invoice",
+        "type": "uses-term",
+        "class": "soft",
+        "path": "procedures/collections.md",
+        "line": 9
+      },
+      {
+        "from": "proc-invoice-approval#step-1",
+        "to": "rule-payment-terms#limits",
+        "type": "requires",
+        "class": "hard",
+        "path": "procedures/invoice-approval.md",
+        "line": 10
+      },
+      {
+        "from": "proc-invoice-approval#step-2",
+        "to": "rule-late-fees#fees",
+        "type": "requires",
+        "class": "hard",
+        "path": "procedures/invoice-approval.md",
+        "line": 16
+      },
+      {
+        "from": "proc-refunds",
+        "to": "rule-late-fees",
+        "type": "see-also",
+        "class": "soft",
+        "path": "procedures/refunds.md",
+        "line": 7
+      },
+      {
+        "from": "proc-refunds#step-1",
+        "to": "rule-discounts",
+        "type": "requires",
+        "class": "hard",
+        "path": "procedures/refunds.md",
+        "line": 13
+      },
+      {
+        "from": "proc-refunds#step-1",
+        "to": "rule-payment-terms#grace-period",
+        "type": "see-also",
+        "class": "soft",
+        "path": "procedures/refunds.md",
+        "line": 14
+      },
+      {
+        "from": "rule-discounts",
+        "to": "rule-payment-terms",
+        "type": "requires",
+        "class": "hard",
+        "path": "rules/discounts.md",
+        "line": 7
+      },
+      {
+        "from": "rule-discounts",
+        "to": "def-invoice",
+        "type": "uses-term",
+        "class": "soft",
+        "path": "rules/discounts.md",
+        "line": 9
+      },
+      {
+        "from": "rule-late-fees#fees",
+        "to": "rule-payment-terms#grace-period",
+        "type": "requires",
+        "class": "hard",
+        "path": "rules/late-fees.md",
+        "line": 10
+      },
+      {
+        "from": "rule-late-fees#fees",
+        "to": "def-invoice#meaning",
+        "type": "uses-term",
+        "class": "soft",
+        "path": "rules/late-fees.md",
+        "line": 11
+      },
+      {
+        "from": "rule-payment-terms#limits",
+        "to": "reg-late-payment#article-4",
+        "type": "requires",
+        "class": "hard",
+        "path": "rules/payment-terms.md",
+        "line": 10
+      }
+    ],
+    "cycles": [],
+    "findings": []
+  },
+  "errors": []
+}
