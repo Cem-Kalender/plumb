@@ -57,7 +57,7 @@ Example (also in `examples/claude-code/settings.json`):
 After an edit to `rules/payment-terms.md` that changes `#limits`:
 
 ```text
-plumb: the edit to rules/payment-terms.md changed rule-payment-terms, rule-payment-terms#limits. 2 direct and 0 transitive dependents to review; update each one that depends on what changed:
+plumb: the edit to rules/payment-terms.md changed rule-payment-terms, rule-payment-terms#limits. 2 direct dependents and 0 transitive dependents to review; update each one that depends on what changed:
 direct 1 proc-approval#step-1 (hard) via procedures/approval.md:10
 direct 1 proc-archive (hard) via procedures/archive.md:7
 ```

@@ -1,10 +1,10 @@
 ---
 source: crates/plumb/tests/hooks.rs
-assertion_line: 234
+assertion_line: 287
 expression: ctx
 ---
-plumb: 1 validation finding(s) in rules/payment-terms.md — fix them:
+plumb: 1 validation finding in rules/payment-terms.md — fix it:
 rules/payment-terms.md:13: ref.unknown-target: no document has the ID `rule-nope` [rule-nope] — fix: fix the ID, or create the target document (plumb new)
-plumb: the edit to rules/payment-terms.md changed rule-payment-terms, rule-payment-terms#limits. 2 direct and 0 transitive dependents to review; update each one that depends on what changed:
+plumb: the edit to rules/payment-terms.md changed rule-payment-terms, rule-payment-terms#limits. 2 direct dependents and 0 transitive dependents to review; update each one that depends on what changed:
 direct 1 proc-approval#step-1 (hard) via procedures/approval.md:10
 direct 1 proc-archive (hard) via procedures/archive.md:7

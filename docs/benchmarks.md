@@ -155,7 +155,8 @@ only the edited one) is included in these numbers.
 `crates/plumb-core/benches/instructions.rs` (gungraun 0.20, Valgrind/Callgrind) counts
 instructions for: full `validate` and parse + graph of the generated 2,000-file corpus, a
 single-file `impact --changed`, `stale`, and cycle detection on the cycle-heavy generated corpus
-(`plumb_fixtures::cycle_heavy`, every rule in a ring of 10) at 1,000 and 2,000 files; the
+(`plumb_fixtures::cycle_heavy`: rings of 10 rules linked in groups of three, so each group is
+one component of 30 rules with many overlapping cycles) at 1,000 and 2,000 files; the
 2,000-file count should be about twice the 1,000-file count (SC-015).
 
 - **Threshold: 3% of total instructions (`ir`) per benchmark.** The CI job `bench-gate` in
@@ -198,3 +199,11 @@ Release binary on the generated 2,000-file corpus (seed 1) on disk, warm page ca
 | `plumb impact reg-vendor-vendor-0021#article-2` | 78.4 ms | 75.9 ms | 84.1 ms |
 | `plumb stale` | 74.9 ms | 69.1 ms | 82.3 ms |
 | `plumb lock --check` | 78.2 ms | 74.8 ms | 82.8 ms |
+
+### Cycle detection is linear (counted work)
+
+`graph::tests::cycle_detection_work_is_linear_on_overlapping_cycles` counts the items cycle
+detection touches on the cycle-heavy corpus (10 components at 1,000 files, 20 at 2,000, each 30
+rules with overlapping cycles) and requires at most 2.5× the work for 2× the files. Measured:
+2,569 → 4,731 items (1.84×). This check runs in `cargo test` on every platform; the instruction
+counts above complement it on Linux.

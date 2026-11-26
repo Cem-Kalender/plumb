@@ -53,9 +53,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
     code.code()
 }
 
-fn plural(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
-}
+use crate::render::plural;
 
 fn summary(e: &Export) -> String {
     let r = &e.result;

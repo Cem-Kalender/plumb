@@ -337,10 +337,10 @@ fn debug_parse(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
         Format::Text => {
             let _ = writeln!(
                 out,
-                "{} documents, {} edges, {} findings",
-                dump.documents.len(),
-                dump.edges.len(),
-                dump.findings.len()
+                "{}, {}, {}",
+                render::plural(dump.documents.len(), "document", "documents"),
+                render::plural(dump.edges.len(), "edge", "edges"),
+                render::plural(dump.findings.len(), "finding", "findings")
             );
             for f in &dump.findings {
                 let _ = writeln!(out, "{}", render::finding_line(f));

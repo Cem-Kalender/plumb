@@ -370,10 +370,14 @@ fn render(r: &mut Rand, d: &GenDoc) -> String {
     s
 }
 
-/// A cycle-heavy variant of [`generate`] for cycle-detection benchmarks (T115, SC-015): every
-/// rule gets an extra anchored section that `requires` the next rule in its ring of 10 rules,
-/// so the rules form `rules / 10` cyclic components (each a `cycle` finding). Deterministic: a
-/// pure function of `generate(seed, n_files)`; the lock is rendered for the changed files.
+/// A cycle-heavy variant of [`generate`] for cycle-detection benchmarks and tests (T115,
+/// SC-015: many overlapping cycles). Every rule gets an extra anchored section `#ring` that
+/// `requires` the next rule in its ring of 10 rules; rings are grouped in threes, and the first
+/// rule of each ring in a group also `requires` the sixth rule of the next ring in the group
+/// (cyclically). Each group is one strongly connected component of 30 rules in which many
+/// cycles share nodes (rings sharing their linking rules), so there are
+/// [`cycle_heavy_components`] cycle components. Deterministic: a pure function of
+/// `generate(seed, n_files)`; the lock is rendered for the changed files.
 pub fn cycle_heavy(seed: u64, n_files: usize) -> Generated {
     let mut g = generate(seed, n_files);
     let rules: Vec<(String, String)> = g
@@ -382,20 +386,45 @@ pub fn cycle_heavy(seed: u64, n_files: usize) -> Generated {
         .filter(|d| d.kind == Kind::Rule)
         .map(|d| (d.id.clone(), d.path.clone()))
         .collect();
-    for (i, (_, path)) in rules.iter().enumerate() {
-        let ring = i / 10 * 10;
-        let len = (rules.len() - ring).min(10);
-        if len < 2 {
-            continue;
+    let rings = rings(rules.len());
+    for group in rings.chunks(3) {
+        for (k, ring) in group.iter().enumerate() {
+            for (j, &i) in ring.iter().enumerate() {
+                let mut targets = vec![&rules[ring[(j + 1) % ring.len()]].0];
+                if j == 0 && group.len() > 1 {
+                    let other = &group[(k + 1) % group.len()];
+                    targets.push(&rules[other[5.min(other.len() - 1)]].0);
+                }
+                let markers: String = targets
+                    .iter()
+                    .map(|t| format!("<!-- plumb:requires {t} -->\n"))
+                    .collect();
+                let text = g.files.get_mut(&rules[i].1).expect("generated rule file");
+                text.push_str(&format!(
+                    "\n## Ring\n<!-- plumb:anchor ring -->\n{markers}\nThis rule depends on the next one in its ring.\n"
+                ));
+            }
         }
-        let next = &rules[ring + (i - ring + 1) % len].0;
-        let text = g.files.get_mut(path).expect("generated rule file");
-        text.push_str(&format!(
-            "\n## Ring\n<!-- plumb:anchor ring -->\n<!-- plumb:requires {next} -->\n\nThis rule depends on the next one in its ring.\n"
-        ));
     }
     g.lock = render_lock(&g.files);
     g
+}
+
+/// The rings of [`cycle_heavy`]: consecutive rule indices in chunks of 10; a last chunk with
+/// fewer than 2 rules forms no ring.
+fn rings(n_rules: usize) -> Vec<Vec<usize>> {
+    (0..n_rules)
+        .collect::<Vec<_>>()
+        .chunks(10)
+        .filter(|c| c.len() >= 2)
+        .map(<[usize]>::to_vec)
+        .collect()
+}
+
+/// The number of cycle components in `cycle_heavy(_, n_files)`: one per group of up to three
+/// rings (the base corpus of [`generate`] is acyclic).
+pub fn cycle_heavy_components(n_rules: usize) -> usize {
+    rings(n_rules).len().div_ceil(3)
 }
 
 /// The lock `plumb lock` would write for `files` under the example schema. The generator
@@ -465,25 +494,35 @@ mod tests {
     }
 
     #[test]
-    fn cycle_heavy_has_one_component_per_ring() {
-        let g = cycle_heavy(1, 1000);
-        assert_eq!(g.files.len(), 1000);
-        assert_ne!(g.files, generate(1, 1000).files);
+    fn cycle_heavy_has_one_component_per_group_of_rings() {
         let schema = plumb_core::schema::parse_schema(crate::EXAMPLE_SCHEMA).unwrap();
+        for files in [1000, 2000] {
+            let g = cycle_heavy(1, files);
+            assert_eq!(g.files.len(), files);
+            let rules = g.docs.iter().filter(|d| d.kind == Kind::Rule).count();
+            let mut c = plumb_core::Corpus::new(schema.clone());
+            for (p, t) in &g.files {
+                c.insert_file(plumb_core::model::RelPath::new(p).unwrap(), t);
+            }
+            let components = c.parse().graph.cycle_components(&schema);
+            // Hand count: 300 rules (1,000 files) → 30 rings → 10 groups; 600 → 60 → 20.
+            assert_eq!(rules, files * 3 / 10);
+            assert_eq!(cycle_heavy_components(rules), files / 100);
+            assert_eq!(components.len(), files / 100, "{files} files");
+            // Overlapping: each component spans three rings (30 rule files and their #ring
+            // sections), more than one ring.
+            for comp in &components {
+                let files_in = comp.members.iter().filter(|m| m.is_file()).count();
+                assert_eq!(files_in, 30, "{:?}", comp.members);
+            }
+            assert_eq!(cycle_heavy(1, files).lock, g.lock);
+        }
+        // The base corpus is acyclic.
         let mut c = plumb_core::Corpus::new(schema.clone());
-        for (p, t) in &g.files {
+        for (p, t) in &generate(1, 1000).files {
             c.insert_file(plumb_core::model::RelPath::new(p).unwrap(), t);
         }
-        let parsed = c.parse();
-        let rules = g.docs.iter().filter(|d| d.kind == Kind::Rule).count();
-        let components = parsed.graph.cycle_components(&schema);
-        assert!(
-            components.len() >= rules / 10,
-            "{} < {}",
-            components.len(),
-            rules / 10
-        );
-        assert_eq!(cycle_heavy(1, 1000).lock, g.lock);
+        assert!(c.parse().graph.cycle_components(&schema).is_empty());
     }
 
     #[test]

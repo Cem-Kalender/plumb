@@ -88,7 +88,8 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
     let total: usize = all.iter().sum();
     let notice = |omitted: usize, commands: &[&str]| {
         format!(
-            "plumb: list truncated, {omitted} more entries omitted. Full list: {}",
+            "plumb: list truncated, {} omitted. Full list: {}",
+            render::plural(omitted, "more entry", "more entries"),
             commands.join("; ")
         )
     };
@@ -305,8 +306,17 @@ pub fn post_edit(
     if !run.file_findings.is_empty() {
         blocks.push(Block {
             head: Some(format!(
-                "plumb: {} validation finding(s) in {rel} — fix them:",
-                run.file_findings.len()
+                "plumb: {} in {rel} — fix {}:",
+                render::plural(
+                    run.file_findings.len(),
+                    "validation finding",
+                    "validation findings"
+                ),
+                if run.file_findings.len() == 1 {
+                    "it"
+                } else {
+                    "them"
+                }
             )),
             entries: run.file_findings.iter().map(render::finding_line).collect(),
             command: "plumb validate".into(),
@@ -325,10 +335,14 @@ pub fn post_edit(
     } else {
         let changed: Vec<&str> = r.changed.iter().map(|a| a.as_str()).collect();
         format!(
-            "plumb: the edit to {rel} changed {}. {} direct and {} transitive dependents to review; update each one that depends on what changed:",
+            "plumb: the edit to {rel} changed {}. {} and {} to review; update each one that depends on what changed:",
             changed.join(", "),
-            r.direct.len(),
-            r.transitive.len()
+            render::plural(r.direct.len(), "direct dependent", "direct dependents"),
+            render::plural(
+                r.transitive.len(),
+                "transitive dependent",
+                "transitive dependents"
+            )
         )
     };
     blocks.push(Block {
@@ -418,10 +432,18 @@ pub fn stop(
     let mut blocks = Vec::new();
     if !r.refused_by.unresolved.is_empty() {
         blocks.push(Block {
-            head: Some(format!(
-                "Unresolved stale dependents ({}): their hard dependency changed since the last lock.",
-                r.refused_by.unresolved.len()
-            )),
+            head: Some({
+                let n = r.refused_by.unresolved.len();
+                format!(
+                    "{}: {} hard dependency changed since the last lock.",
+                    render::plural(
+                        n,
+                        "unresolved stale dependent",
+                        "unresolved stale dependents"
+                    ),
+                    if n == 1 { "its" } else { "their" }
+                )
+            }),
             entries: r
                 .refused_by
                 .unresolved
@@ -447,8 +469,12 @@ pub fn stop(
     if !r.refused_by.findings.is_empty() {
         blocks.push(Block {
             head: Some(format!(
-                "Fix the {} validation finding(s) in files you changed:",
-                r.refused_by.findings.len()
+                "Fix the {} in files you changed:",
+                render::plural(
+                    r.refused_by.findings.len(),
+                    "validation finding",
+                    "validation findings"
+                )
             )),
             entries: r
                 .refused_by
