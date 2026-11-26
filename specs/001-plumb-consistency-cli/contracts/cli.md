@@ -46,14 +46,19 @@ How the CLI finds corpus files under the corpus root (the directory holding `plu
   path (with `/` separators) matches `corpus.include` and not `corpus.exclude`
   (contracts/schema-toml.md). There are no built-in exclusions.
 - Symbolic links are followed, to files and to directories; a corpus file reached through a
-  link keeps the link's path.
+  link keeps the link's path. Following has no boundary: a link to `/` or to a large tree
+  outside the corpus walks all of it (and matching files join the corpus). Do not point links
+  outside intentionally included trees, or exclude them.
 - A directory is not read at all when an exclude pattern `P/**` covers it; errors inside such a
   directory are not reported.
 - Everything else that cannot be discovered or read is an input error with its corpus-relative
   path (exit 5, `complete: false`): a dangling link, a link loop, an unreadable directory or
-  file, a path that is not valid UTF-8 or not a valid corpus path, content that is not UTF-8. An
-  error on a path that is itself excluded is not reported. Error messages contain no absolute
-  paths.
+  file, a path that is not valid UTF-8 or not a valid corpus path, content that is not UTF-8.
+  An error is not reported only when nothing below its path can be a corpus file: the path is
+  inside a directory covered by an exclude pattern `P/**`, or the path is excluded and is not a
+  directory (e.g. an excluded dangling link). An excluded directory that is not covered this
+  way (e.g. `exclude = ["secret"]`) may still hold corpus files (`secret/s.md`), so an error
+  listing it is reported. Error messages contain no absolute paths.
 - Files are processed in byte order of their corpus-relative paths, whatever order the
   filesystem lists them in.
 

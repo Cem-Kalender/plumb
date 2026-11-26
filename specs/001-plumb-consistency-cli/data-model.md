@@ -69,7 +69,8 @@ See [contracts/schema-toml.md](contracts/schema-toml.md) for the file format.
 | `fingerprint` | `Fingerprint` | Over the canonical rendering of `range`, markers removed. Includes subsections. |
 
 Unanchored headings are not sections; their content belongs to the enclosing anchored section or
-the file.
+the file. Headings nested in containers (blockquotes, list items, footnotes, definition lists)
+are never sections and do not end a section's range; they are content (FR-007c).
 
 ### Address
 

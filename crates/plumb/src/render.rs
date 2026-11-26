@@ -53,8 +53,13 @@ pub fn finding_line(f: &Finding) -> String {
     if let Some(sug) = &f.suggestion {
         s.push_str(&format!(" (did you mean `{}`?)", esc(sug)));
     }
-    for r in &f.related {
-        s.push_str(&format!("\n    see {}:{}", esc(r.path.as_str()), r.line));
+    if !f.related.is_empty() {
+        let related: Vec<String> = f
+            .related
+            .iter()
+            .map(|r| format!("{}:{}", esc(r.path.as_str()), r.line))
+            .collect();
+        s.push_str(&format!("; see {}", related.join(", ")));
     }
     s
 }
@@ -121,5 +126,24 @@ mod tests {
         );
         assert!(line.contains("[<!--\\nplumb:x\\t-->\\r]"), "{line}");
         assert_eq!(esc("a\u{7}b"), "a\\u{7}b");
+    }
+
+    #[test]
+    fn related_locations_stay_on_the_same_line() {
+        let p = RelPath::new("a.md").unwrap();
+        let mut f = Issue::new(RuleCode::IdDuplicate, 2, "rule-a", "dup", "rename").at(&p);
+        f.related = vec![
+            plumb_core::model::Location {
+                path: RelPath::new("b.md").unwrap(),
+                line: 2,
+            },
+            plumb_core::model::Location {
+                path: RelPath::new("c\td.md").unwrap(),
+                line: 3,
+            },
+        ];
+        let line = finding_line(&f);
+        assert!(!line.contains('\n'), "{line}");
+        assert!(line.ends_with("; see b.md:2, c\\td.md:3"), "{line}");
     }
 }

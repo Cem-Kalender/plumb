@@ -317,3 +317,41 @@ fn excluded_subtrees_are_not_walked() {
     std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(out.code, 0, "{}", out.stdout);
 }
+
+/// An excluded directory whose descendants are not provably excluded is still walked, and an
+/// error listing it is reported (exclude = ["secret"] excludes the path `secret`, not
+/// `secret/s.md`).
+#[cfg(unix)]
+#[test]
+fn error_on_excluded_dir_with_includable_descendants_is_reported() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let schema = plumb_fixtures::EXAMPLE_SCHEMA.replace(
+        "exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]",
+        "exclude = [\"secret\"]",
+    );
+    assert!(schema.contains("exclude = [\"secret\"]"));
+    std::fs::write(dir.path().join("plumb.toml"), schema).unwrap();
+    let secret = dir.path().join("secret");
+    std::fs::create_dir(&secret).unwrap();
+    std::fs::write(
+        secret.join("s.md"),
+        "---\nid: def-s\ntype: definition\ntitle: S\n---\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let out = run_cli(
+        &["--format", "json", "debug-parse"],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if out.code == 0 && out.stdout.contains("secret/s.md") {
+        return; // privileges that ignore permissions (e.g. root): the file was read
+    }
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["errors"][0]["path"], "secret");
+    assert_eq!(v["errors"][0]["message"], "cannot list: permission denied");
+}

@@ -138,11 +138,16 @@ where
     }
 
     fn unsupported(&mut self, line: u32, what: &str) {
+        let plural = match what {
+            "alias" => "aliases".to_string(),
+            "multiple document" => "multiple documents".to_string(),
+            other => format!("{other}s"),
+        };
         self.issues.push(Issue::new(
             RuleCode::FrontmatterUnsupported,
             line,
             what,
-            format!("YAML {what}s are not supported in frontmatter"),
+            format!("YAML {plural} are not supported in frontmatter"),
             format!("remove the {what} and write the value out in full"),
         ));
     }
@@ -344,6 +349,20 @@ mod tests {
                 ("frontmatter.unsupported", 3, "anchor".to_string()),
                 ("frontmatter.unsupported", 4, "alias".to_string()),
                 ("frontmatter.unsupported", 5, "tag".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn unsupported_messages_are_plural() {
+        let (_, issues) = parse_frontmatter("x: &a 1\ny: *a\nz: !!str q\n", 2);
+        let msgs: Vec<&str> = issues.iter().map(|i| i.message.as_str()).collect();
+        assert_eq!(
+            msgs,
+            [
+                "YAML anchors are not supported in frontmatter",
+                "YAML aliases are not supported in frontmatter",
+                "YAML tags are not supported in frontmatter",
             ]
         );
     }

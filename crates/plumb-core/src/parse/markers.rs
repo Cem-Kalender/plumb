@@ -63,12 +63,33 @@ fn comments(text: &str) -> Vec<(Range<usize>, &str, bool)> {
     out
 }
 
-/// Every plumb comment in `text` (an HTML block's source or an inline HTML event), with its
-/// verdict. Comments that do not start with `plumb:` are ignored (ordinary content).
+/// The comment content with container prefixes removed from continuation lines: inside a
+/// blockquote or list item the raw source of a multi-line comment keeps `> ` markers and
+/// indentation on its continuation lines (inline HTML events are raw source slices).
+fn strip_container_prefixes(inner: &str) -> String {
+    let mut out = String::with_capacity(inner.len());
+    for (i, line) in inner.split('\n').enumerate() {
+        if i > 0 {
+            out.push('\n');
+            out.push_str(line.trim_start_matches(|c: char| c == '>' || c.is_whitespace()));
+        } else {
+            out.push_str(line);
+        }
+    }
+    out
+}
+
+/// Every plumb comment in `text` (an HTML block's text or an inline HTML event), with its
+/// verdict. Comments that do not start with `plumb:` — after trimming whitespace and container
+/// prefixes — are ignored (ordinary content).
 pub fn plumb_comments(text: &str) -> Vec<PlumbComment> {
     comments(text)
         .into_iter()
-        .filter(|(_, inner, _)| inner.trim_start().starts_with("plumb:"))
+        .filter(|(_, inner, _)| {
+            strip_container_prefixes(inner)
+                .trim_start()
+                .starts_with("plumb:")
+        })
         .map(|(range, inner, closed)| {
             let class = if !closed {
                 LineClass::Malformed("the comment is never closed with `-->`".into())
@@ -200,6 +221,24 @@ mod tests {
                 "{text:?}"
             );
         }
+    }
+
+    #[test]
+    fn container_prefixes_on_continuation_lines() {
+        for text in [
+            "<!--\n> plumb:anchor x1 -->",
+            "<!--\n>   plumb:anchor x4 -->",
+            "<!--\n> > plumb:anchor x5\n> > -->",
+            "<!--\n    plumb:anchor x6 -->",
+        ] {
+            let found = plumb_comments(text);
+            assert_eq!(found.len(), 1, "{text:?}");
+            assert!(
+                matches!(found[0].class, LineClass::Malformed(_)),
+                "{text:?}"
+            );
+        }
+        assert!(plumb_comments("<!--\n> just a note -->").is_empty());
     }
 
     #[test]
