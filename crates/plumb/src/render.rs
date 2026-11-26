@@ -2,7 +2,9 @@
 //! information the JSON lacks (Principle IV).
 
 use plumb_core::impact::{Impact, ImpactEntry, ImpactResult};
+use plumb_core::lockfile::LockResult;
 use plumb_core::output::OutputError;
+use plumb_core::stale::{StaleEntry, Staleness};
 use plumb_core::validate::Validation;
 use plumb_core::validate::finding::Finding;
 
@@ -175,6 +177,72 @@ pub fn impact_summary(i: &Impact) -> String {
         s.push_str(" (incomplete: some input could not be processed)");
     }
     s
+}
+
+/// `<status>: <dependent> depends on <dependency> (changed|deleted)`.
+pub fn stale_line(e: &StaleEntry) -> String {
+    format!(
+        "{}: {} depends on {} ({})",
+        e.status.as_str(),
+        e.dependent,
+        e.dependency,
+        if e.current_fp == plumb_core::stale::DELETED {
+            "deleted since the baseline"
+        } else {
+            "changed since the baseline"
+        }
+    )
+}
+
+/// The last line of `stale` text output.
+pub fn stale_summary(s: &Staleness) -> String {
+    let r = &s.result;
+    let mut line = match r.baseline {
+        None => "plumb stale: no baseline (no plumb.lock and no --baseline); run `plumb lock` to create one".to_string(),
+        Some(b) => format!(
+            "plumb stale: {} unresolved, {} updated, {} acknowledged (baseline: {b} lock)",
+            r.counts.unresolved, r.counts.updated, r.counts.acknowledged
+        ),
+    };
+    if !s.complete {
+        line.push_str(" (incomplete: some input could not be processed)");
+    }
+    line
+}
+
+/// The `lock` result: what refused it, then the untouched findings that are only listed.
+pub fn lock_lines(r: &LockResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    for e in &r.refused_by.unresolved {
+        lines.push(format!("refused by {}", stale_line(e)));
+    }
+    for f in &r.refused_by.findings {
+        lines.push(format!(
+            "refused by finding in a touched file: {}",
+            finding_line(f)
+        ));
+    }
+    for f in &r.untouched {
+        lines.push(format!("untouched (not blocking): {}", finding_line(f)));
+    }
+    lines
+}
+
+/// The last line of `lock` text output.
+pub fn lock_summary(r: &LockResult, errors: bool) -> String {
+    match r.check {
+        Some(c) => format!("plumb lock --check: {c}"),
+        None if r.written => format!(
+            "plumb lock: written ({} findings in untouched files listed, not blocking)",
+            r.untouched_findings
+        ),
+        None if errors => "plumb lock: not written (input errors above)".to_string(),
+        None => format!(
+            "plumb lock: refused ({} unresolved stale dependents, {} findings in touched files)",
+            r.refused_by.unresolved.len(),
+            r.refused_by.findings.len()
+        ),
+    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020a indentation",
+  "note": "indented paragraph continuation line: no structural change",
+  "file": "same",
+  "sections": [
+    [
+      "s",
+      "s",
+      "same"
+    ]
+  ]
+}

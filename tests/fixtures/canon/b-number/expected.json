@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020b number",
+  "note": "",
+  "file": "different",
+  "sections": [
+    [
+      "s",
+      "s",
+      "different"
+    ]
+  ]
+}

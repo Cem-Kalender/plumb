@@ -1,0 +1,4 @@
+{"scenario": "Story 3 scenario 5: #limits changed and both dependents were updated", "exit": 0, "entries": [
+  {"dependent": "proc-approval#step-1", "dependency": "rule-payment-terms#limits", "status": "updated", "deleted": false},
+  {"dependent": "proc-archive", "dependency": "rule-payment-terms", "status": "updated", "deleted": false}
+]}

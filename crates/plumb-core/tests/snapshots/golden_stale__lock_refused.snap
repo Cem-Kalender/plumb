@@ -1,0 +1,36 @@
+---
+source: crates/plumb-core/tests/golden_stale.rs
+assertion_line: 85
+expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
+---
+{
+  "plumb_format": 1,
+  "command": "lock",
+  "complete": true,
+  "result": {
+    "written": false,
+    "check": null,
+    "refused_by": {
+      "findings": [],
+      "unresolved": [
+        {
+          "dependent": "proc-approval#step-1",
+          "dependency": "rule-payment-terms#limits",
+          "baseline_fp": "efb5c270a12d222375f1f303edab113f",
+          "current_fp": "792bb51c7a029d4d15faa44ad787fd61",
+          "status": "unresolved"
+        },
+        {
+          "dependent": "proc-archive",
+          "dependency": "rule-payment-terms",
+          "baseline_fp": "bbffd0a6d676dd64a230a88b992f165f",
+          "current_fp": "f2471c5ee839c7fca7ad1a0b2b05ee59",
+          "status": "unresolved"
+        }
+      ]
+    },
+    "untouched_findings": 0,
+    "untouched": []
+  },
+  "errors": []
+}

@@ -90,6 +90,8 @@ fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) 
             );
             Exit::Usage.code()
         }
+        Command::Stale { baseline } => commands::stale::run(cli, env, baseline.as_deref(), out),
+        Command::Lock { check } => commands::lock::run(cli, env, *check, out),
         Command::DebugParse => debug_parse(cli, env, out),
         other => {
             let _ = writeln!(err, "plumb {}: not implemented yet", other.name());

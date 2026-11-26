@@ -29,10 +29,29 @@ Binary: `plumb`. Every command accepts the global options below. Requirement IDs
 | `hook claude post-edit` | Claude Code PostToolUse adapter (below). | — | FR-031 |
 | `hook claude stop` | Claude Code Stop adapter (below). | `plumb.lock` when passing | FR-032 |
 
-`--baseline` reads a lock file from an explicit path. plumb never calls git (research R9).
+`--baseline` reads a lock file from an explicit path, relative to the working directory. plumb
+never calls git (research R9). A `--baseline` that is missing or malformed is an input error
+(exit 5); plumb never falls back to the committed lock in that case.
 
-**Touched file**: a corpus file that is absent from the committed lock, or whose source hash
-differs from the `src` recorded for it there (contracts/lock-format.md). The source hash covers the
+**`stale` without a baseline** (no `plumb.lock`, no `--baseline`): exit 4, `result.baseline` is
+`null` and `errors` holds one entry of kind `no-baseline`.
+
+**`lock` and an unreadable input**: `lock` writes nothing and exits 5 when any input could not
+be read — an unreadable corpus file, or a committed `plumb.lock` that is empty, has no header or
+has malformed lines (for example conflict markers). A lock written from partial input would
+drop entries, and a partially read committed lock would hide staleness and touches. The error
+says how to recover: after a merge conflict take either side and run `plumb lock` again
+(FR-025c); to start over, delete `plumb.lock` and run `plumb lock` (every file then counts as
+touched). `lock --check` compares the regenerated lock with the committed file after the same
+normalization as corpus files (`\r\n` → `\n`, BOM removed); without a committed lock it is a
+mismatch.
+
+**Staleness status**: a stale entry is `updated` when its dependent (the reference's source: a
+section, or the file for a frontmatter reference) has a different fingerprint than in the
+baseline or is not in the baseline; otherwise `unresolved`.
+
+**Touched file**: a corpus file that is absent from the committed lock (no file node with its
+path), or whose source hash differs from the `src` recorded for it there (contracts/lock-format.md). The source hash covers the
 normalized content including markers and frontmatter, so marker-only and frontmatter-`refs`-only
 edits count as touches, while line-ending and byte-order-mark differences do not. It
 scopes which findings block `lock` and the stop hook (FR-024, FR-032). `plumb validate` always

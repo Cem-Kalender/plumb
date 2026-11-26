@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020a whitespace",
+  "note": "a single trailing space or tab is not a hard break",
+  "file": "same",
+  "sections": [
+    [
+      "s",
+      "s",
+      "same"
+    ]
+  ]
+}

@@ -1,6 +1,7 @@
 //! plumb-core: the IO-free core of plumb. It takes an in-memory corpus plus the schema and
 //! returns results; it never touches the filesystem, git or a terminal.
 
+pub mod canon;
 pub mod graph;
 pub mod hints;
 pub mod impact;
@@ -9,6 +10,7 @@ pub mod model;
 pub mod output;
 pub mod parse;
 pub mod schema;
+pub mod stale;
 pub mod validate;
 mod work;
 
@@ -50,6 +52,9 @@ pub struct Corpus {
     pub schema: Schema,
     /// The committed `plumb.lock`, if any.
     pub lock: Option<Lock>,
+    /// The committed `plumb.lock` text, normalized like corpus files; `lock --check` compares
+    /// the regenerated lock with it (FR-025b).
+    pub lock_text: Option<String>,
     /// An explicit baseline (`--baseline`); `None` means "use `lock`".
     pub baseline: Option<Lock>,
     /// Raw `plumb.acks` text; parsed with US4.
@@ -63,6 +68,7 @@ impl Corpus {
             files: BTreeMap::new(),
             schema,
             lock: None,
+            lock_text: None,
             baseline: None,
             acks: None,
             input_errors: Vec::new(),

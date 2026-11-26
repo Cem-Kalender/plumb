@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020a whitespace in a table cell",
+  "note": "cells cannot wrap; padding and delimiter width are whitespace",
+  "file": "same",
+  "sections": [
+    [
+      "s",
+      "s",
+      "same"
+    ]
+  ]
+}

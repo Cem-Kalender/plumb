@@ -1,0 +1,12 @@
+{
+  "scenario": "Story 3 scenarios 7 and 8 (FR-025b): the PR changes #limits, commits its own lock, and neither updates nor acknowledges proc-approval#step-1",
+  "against_target_branch_lock": {
+    "exit": 1,
+    "entries": [
+      {"dependent": "proc-approval#step-1", "dependency": "rule-payment-terms#limits", "status": "unresolved", "deleted": false}
+    ]
+  },
+  "against_pr_lock": {"exit": 0, "entries": []},
+  "check_with_target_branch_lock": "mismatch",
+  "check_with_pr_lock": "match"
+}

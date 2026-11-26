@@ -1,0 +1,12 @@
+{
+  "rule": "data-model Section.fingerprint includes subsections",
+  "note": "",
+  "file": "different",
+  "sections": [
+    [
+      "s",
+      "s",
+      "different"
+    ]
+  ]
+}

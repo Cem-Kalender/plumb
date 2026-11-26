@@ -9,6 +9,7 @@ version.workspace = true
 json-schema = ["dep:schemars"]
 
 [dependencies]
+blake3.workspace = true
 pulldown-cmark.workspace = true
 saphyr-parser.workspace = true
 petgraph.workspace = true

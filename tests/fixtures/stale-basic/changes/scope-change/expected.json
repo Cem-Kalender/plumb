@@ -1,0 +1,4 @@
+{"scenario": "FR-021: only direct dependents; rule-audit depends on the unchanged step-2 and is not stale", "exit": 1, "entries": [
+  {"dependent": "proc-approval#step-2", "dependency": "rule-payment-terms#scope", "status": "unresolved", "deleted": false},
+  {"dependent": "proc-archive", "dependency": "rule-payment-terms", "status": "unresolved", "deleted": false}
+]}

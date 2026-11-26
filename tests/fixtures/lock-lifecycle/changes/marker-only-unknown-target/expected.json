@@ -1,0 +1,20 @@
+{
+  "scenario": "Story 3 scenario 11 (FR-024): adding only a reference marker with an unknown target touches the file; the lock is refused",
+  "exit": 1,
+  "written": false,
+  "untouched_findings": [
+    [
+      "field.unknown",
+      "rules/legacy.md",
+      5
+    ]
+  ],
+  "refused_findings": [
+    [
+      "ref.unknown-target",
+      "procedures/approval.md",
+      11
+    ]
+  ],
+  "unresolved": []
+}

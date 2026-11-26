@@ -1,0 +1,12 @@
+{
+  "rule": "FR-020b removing a list item",
+  "note": "",
+  "file": "different",
+  "sections": [
+    [
+      "s",
+      "s",
+      "different"
+    ]
+  ]
+}
