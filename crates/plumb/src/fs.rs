@@ -50,10 +50,19 @@ impl Lister for WalkdirLister {
         for entry in walker {
             match entry {
                 Ok(e) => {
-                    if e.file_type().is_file()
-                        && let Ok(rel) = e.path().strip_prefix(root)
-                    {
+                    let Ok(rel) = e.path().strip_prefix(root) else {
+                        continue;
+                    };
+                    let ft = e.file_type();
+                    if ft.is_file() {
                         out.push(Listed::File(rel.to_path_buf()));
+                    } else if !ft.is_dir() {
+                        // A FIFO, socket or device (directly or through a link): never opened
+                        // (reading a FIFO would block); reported if it could be a corpus file.
+                        out.push(Listed::Error(
+                            rel.to_path_buf(),
+                            "not a regular file".to_string(),
+                        ));
                     }
                 }
                 Err(err) => {
@@ -129,12 +138,13 @@ pub enum LoadError {
     Schema(Vec<OutputError>),
 }
 
-fn schema_error(key: Option<String>, message: String) -> OutputError {
+fn schema_error(key: Option<String>, code: &str, message: String) -> OutputError {
     OutputError {
         kind: "schema".into(),
         path: Some(SCHEMA_FILE.into()),
         line: None,
         key,
+        code: Some(code.to_string()),
         message,
     }
 }
@@ -148,6 +158,7 @@ fn globset(patterns: &[String], key: &str, errors: &mut Vec<OutputError>) -> Glo
             }
             Err(e) => errors.push(schema_error(
                 Some(key.to_string()),
+                "invalid-glob",
                 format!("invalid glob `{p}`: {e}"),
             )),
         }
@@ -175,6 +186,7 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
         Err(e) => {
             return Err(LoadError::Schema(vec![schema_error(
                 None,
+                "unreadable",
                 format!("cannot read plumb.toml: {}", e.kind()),
             )]));
         }
@@ -182,7 +194,7 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
     let schema = parse_schema(&schema_text).map_err(|errs| {
         LoadError::Schema(
             errs.into_iter()
-                .map(|e| schema_error(Some(e.key), e.message))
+                .map(|e| schema_error(Some(e.key), e.code, e.message))
                 .collect(),
         )
     })?;
@@ -201,10 +213,15 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
             // An error is not about the corpus only if nothing below the path can be a corpus
             // file: the pruner proves the whole subtree excluded, or the path is excluded and
             // cannot hold files (not a directory, e.g. a dangling link).
+            // An error matters only if something at or below the path could be a corpus file:
+            // a directory that the pruner cannot prove excluded, or a non-directory (file,
+            // FIFO, dangling link, ...) whose path is included and not excluded.
             Listed::Error(path, _)
                 if !path.as_os_str().is_empty()
                     && (pruner.prunes(&path)
-                        || (exclude.is_match(lossy(&path)) && !root.join(&path).is_dir())) => {}
+                        || (!root.join(&path).is_dir()
+                            && !(include.is_match(lossy(&path))
+                                && !exclude.is_match(lossy(&path))))) => {}
             Listed::Error(path, message) => corpus.input_errors.push(InputError {
                 path: if path.as_os_str().is_empty() {
                     ".".into()

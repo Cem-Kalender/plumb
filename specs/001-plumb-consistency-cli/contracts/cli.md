@@ -53,12 +53,15 @@ How the CLI finds corpus files under the corpus root (the directory holding `plu
   directory are not reported.
 - Everything else that cannot be discovered or read is an input error with its corpus-relative
   path (exit 5, `complete: false`): a dangling link, a link loop, an unreadable directory or
-  file, a path that is not valid UTF-8 or not a valid corpus path, content that is not UTF-8.
-  An error is not reported only when nothing below its path can be a corpus file: the path is
-  inside a directory covered by an exclude pattern `P/**`, or the path is excluded and is not a
-  directory (e.g. an excluded dangling link). An excluded directory that is not covered this
-  way (e.g. `exclude = ["secret"]`) may still hold corpus files (`secret/s.md`), so an error
-  listing it is reported. Error messages contain no absolute paths.
+  file, an entry that is not a regular file (a FIFO, socket or device, directly or through a
+  link — never opened), a path that is not valid UTF-8 or not a valid corpus path, content
+  that is not UTF-8.
+- An error is reported only if something at or below its path could be a corpus file: for a
+  directory, unless an exclude pattern `P/**` covers it; for anything else (file, FIFO,
+  dangling link, ...), only if its path matches `include` and not `exclude`. An excluded
+  directory that is not covered this way (e.g. `exclude = ["secret"]`) may still hold corpus
+  files (`secret/s.md`), so an error listing it is reported. Error messages contain no
+  absolute paths.
 - Files are processed in byte order of their corpus-relative paths, whatever order the
   filesystem lists them in.
 

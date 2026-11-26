@@ -272,7 +272,24 @@ where
                     if matches!(ev, Event::MappingEnd) {
                         break;
                     }
-                    let key_node = self.node(ev, key_line);
+                    // Keys keep their literal text: a plain `null` or `~` key is the key
+                    // "null" / "~", not an empty key.
+                    let key_node = match ev {
+                        Event::Scalar(value, _, anchor, tag) => {
+                            if anchor != 0 {
+                                self.unsupported(key_line, "anchor");
+                            }
+                            if tag.is_some() {
+                                self.unsupported(key_line, "tag");
+                            }
+                            Some(YamlNode::Scalar {
+                                value: value.into_owned(),
+                                plain: true,
+                                line: key_line,
+                            })
+                        }
+                        other => self.node(other, key_line),
+                    };
                     let (value_event, value_line) = self.next()?;
                     let value = self.node(value_event, value_line);
                     let key = match key_node {
@@ -365,6 +382,17 @@ mod tests {
                 "YAML tags are not supported in frontmatter",
             ]
         );
+    }
+
+    #[test]
+    fn null_like_keys_keep_their_text() {
+        let (root, issues) = parse_frontmatter("null: 1\n~: 2\nNULL: 3\n", 2);
+        assert!(issues.is_empty(), "{issues:?}");
+        let root = root.unwrap();
+        for k in ["null", "~", "NULL"] {
+            assert!(root.get(k).is_some(), "{k}");
+        }
+        assert!(root.get("").is_none());
     }
 
     #[test]

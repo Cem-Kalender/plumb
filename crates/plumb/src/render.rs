@@ -104,6 +104,7 @@ mod tests {
             path: Some("plumb.toml".into()),
             line: None,
             key: Some("doc_types".into()),
+            code: None,
             message: "m".into(),
         };
         assert_eq!(error_line(&e), "error (schema): plumb.toml: [doc_types] m");
