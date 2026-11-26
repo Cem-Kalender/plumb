@@ -1,0 +1,10 @@
+[package]
+name = "plumb-core"
+description = "IO-free core of plumb: parsing, validation, graph, impact and staleness"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true

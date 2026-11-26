@@ -35,11 +35,11 @@ Cargo workspace per plan.md: `crates/plumb-core/` (IO-free library), `crates/plu
 
 **Purpose**: Workspace, lint rules and CI skeleton
 
-- [ ] T001 Create the Cargo workspace in `Cargo.toml` with members `crates/plumb-core`, `crates/plumb`, `crates/plumb-fixtures` (`publish = false`), edition 2024, shared `[workspace.dependencies]` pinned to the versions in plan.md, and empty `lib.rs`/`main.rs` stubs
-- [ ] T002 Add `clippy.toml` banning `std::collections::HashMap` and `HashSet` via `disallowed-types` and enable `clippy::disallowed_types = "deny"` for both `crates/plumb-core` and `crates/plumb` (the renderer and hook adapters produce output) in `crates/plumb-core/Cargo.toml` and `crates/plumb/Cargo.toml` (R8)
-- [ ] T003 [P] Add `rustfmt.toml`, `.gitignore` (`target/`, `.plumb/`) and `.gitattributes` (`plumb.acks merge=union`, `* text=auto eol=lf` for `tests/fixtures/**`) at the repository root
-- [ ] T004 [P] Create `.github/workflows/ci.yml` running `cargo fmt --check`, `cargo clippy --workspace -- -D warnings` and `cargo test --workspace` on Linux, macOS and Windows
-- [ ] T005 [P] Write the example policy schema to `examples/schema/plumb.toml` exactly as in contracts/schema-toml.md (FR-043)
+- [X] T001 Create the Cargo workspace in `Cargo.toml` with members `crates/plumb-core`, `crates/plumb`, `crates/plumb-fixtures` (`publish = false`), edition 2024, shared `[workspace.dependencies]` pinned to the versions in plan.md, and empty `lib.rs`/`main.rs` stubs
+- [X] T002 Add `clippy.toml` banning `std::collections::HashMap` and `HashSet` via `disallowed-types` and enable `clippy::disallowed_types = "deny"` for both `crates/plumb-core` and `crates/plumb` (the renderer and hook adapters produce output) in `crates/plumb-core/Cargo.toml` and `crates/plumb/Cargo.toml` (R8)
+- [X] T003 [P] Add `rustfmt.toml`, `.gitignore` (`target/`, `.plumb/`) and `.gitattributes` (`plumb.acks merge=union`, `* text=auto eol=lf` for `tests/fixtures/**`) at the repository root
+- [X] T004 [P] Create `.github/workflows/ci.yml` running `cargo fmt --check`, `cargo clippy --workspace -- -D warnings` and `cargo test --workspace` on Linux, macOS and Windows
+- [X] T005 [P] Write the example policy schema to `examples/schema/plumb.toml` exactly as in contracts/schema-toml.md (FR-043)
 
 ---
 

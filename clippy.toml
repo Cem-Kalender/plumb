@@ -1,0 +1,6 @@
+# Principle I: hash-ordered collections must never reach output. Use BTreeMap/BTreeSet
+# or sort explicitly. Internal uses that never reach output need an #[allow] with a comment.
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "iteration order is not deterministic; use BTreeMap (Principle I)" },
+    { path = "std::collections::HashSet", reason = "iteration order is not deterministic; use BTreeSet (Principle I)" },
+]
