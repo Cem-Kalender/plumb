@@ -1,1 +1,12 @@
-[{"key":"constraints[1].extra","code":"unknown-key"},{"key":"corpus2","code":"unknown-key"}]
+[
+  {
+    "key": "constraints[1].extra",
+    "code": "unknown-key",
+    "message": "unknown key `extra`"
+  },
+  {
+    "key": "corpus2",
+    "code": "unknown-key",
+    "message": "unknown key `corpus2`"
+  }
+]

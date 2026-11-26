@@ -27,8 +27,7 @@ fn t027(c: &mut Criterion) {
     let parsed = corpus.parse();
     let target: Address = parsed
         .graph
-        .index
-        .keys()
+        .addresses()
         .filter(|a| a.doc_id().starts_with("reg-") && !a.is_file())
         .max_by_key(|a| {
             (
@@ -41,8 +40,8 @@ fn t027(c: &mut Criterion) {
     eprintln!(
         "T027 corpus: {} files, {} nodes, {} edges; lookup target {target} ({} dependents)",
         corpus.files().len(),
-        parsed.graph.graph.node_count(),
-        parsed.graph.graph.edge_count(),
+        parsed.graph.node_count(),
+        parsed.graph.edge_count(),
         parsed.graph.propagation_dependents(&target).len()
     );
 

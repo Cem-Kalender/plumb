@@ -16,8 +16,8 @@ pub struct ShuffledLister {
 }
 
 impl Lister for ShuffledLister {
-    fn list(&self, root: &Path) -> Vec<Listed> {
-        let mut v = WalkdirLister.list(root);
+    fn list(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<Listed> {
+        let mut v = WalkdirLister.list(root, prune);
         let mut x = self.seed | 1;
         for i in (1..v.len()).rev() {
             x ^= x << 13;

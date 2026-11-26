@@ -11,7 +11,7 @@ schema_version = 1
 
 [corpus]
 include = ["**/*.md"]
-exclude = ["README.md", "drafts/**"]
+exclude = ["README.md", "drafts/**", "**/.*/**"]
 
 [id]
 slug_max_len = 60
@@ -91,7 +91,7 @@ forbid = true
 | Key | Required | Meaning |
 |-----|----------|---------|
 | `schema_version` | yes | Format version of this file. Currently `1`. |
-| `corpus.include` / `corpus.exclude` | no | Glob patterns relative to the corpus root. Default include: `**/*.md`. |
+| `corpus.include` / `corpus.exclude` | no | Glob patterns relative to the corpus root (`*` does not cross `/`; `**` does). Default include: `**/*.md`, default exclude: none. Discovery has **no built-in exclusions**: hidden directories such as `.git` and `.claude`, build output and vendored files are part of the corpus unless the schema excludes them (the example excludes hidden directories with `**/.*/**`). A directory is skipped without being read only when an exclude pattern `P/**` covers it. |
 | `id.slug_max_len` | no | Default 60. |
 | `anchor.max_len` | no | Default 40. |
 | `terms.field`, `terms.description` | no | Enables duplicate-definition checks (FR-036). |

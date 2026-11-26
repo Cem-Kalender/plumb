@@ -16,7 +16,7 @@ use petgraph::Direction;
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::visit::EdgeRef;
 
-use crate::model::{Address, Location};
+use crate::model::{Address, AnchorId, DocId, Location};
 use crate::parse::{Document, Reference};
 use crate::schema::{RefClass, Schema};
 
@@ -44,10 +44,16 @@ impl EdgeKind {
     }
 }
 
+/// The dependency graph. Internals are private: callers use the sorted helpers, so petgraph's
+/// iteration orders never reach output (R7).
 #[derive(Debug)]
 pub struct Graph {
-    pub graph: DiGraph<Address, EdgeKind>,
-    pub index: BTreeMap<Address, NodeIndex>,
+    graph: DiGraph<Address, EdgeKind>,
+    index: BTreeMap<Address, NodeIndex>,
+    /// IDs declared by more than one document.
+    ambiguous_ids: BTreeSet<DocId>,
+    /// Section addresses whose anchor is declared more than once in its (unambiguous) file.
+    ambiguous_sections: BTreeSet<Address>,
 }
 
 /// True if `target` is the source itself or one of its containers (its file or an enclosing
@@ -62,39 +68,58 @@ pub fn is_self_reference(doc: &Document, source: &Address, target: &Address) -> 
     if target.doc_id() != source.doc_id() {
         return false;
     }
-    if target.is_file() {
-        return true;
-    }
-    // Walk the parent chain of the source section.
-    let mut current = doc
-        .sections
+    let Some(target_anchor) = target.anchor() else {
+        return true; // a section referencing its own file
+    };
+    doc.sections
         .iter()
-        .find(|s| s.anchor.as_str() == anchor)
-        .and_then(|s| s.parent.clone());
-    while let Some(parent) = current {
-        if target.anchor() == Some(parent.as_str()) {
-            return true;
-        }
-        current = doc
-            .sections
-            .iter()
-            .find(|s| s.anchor == parent)
-            .and_then(|s| s.parent.clone());
-    }
-    false
+        .filter(|s| s.anchor.as_str() == anchor)
+        .any(|s| s.ancestors.iter().any(|a| a.as_str() == target_anchor))
 }
 
 impl Graph {
     /// Build the graph from parsed documents (in any order; nodes are sorted here).
+    ///
+    /// Ambiguous identities never become nodes or edges: an ID declared by more than one
+    /// document (all of those documents are left out, with their sections and references), and
+    /// an anchor declared more than once in its file (those sections and their references are
+    /// left out; their subsections are contained by the nearest unambiguous ancestor).
+    /// References to ambiguous addresses are not edges either; validation reports them as
+    /// `ref.ambiguous-target` using [`Graph::is_ambiguous`].
     pub fn build(docs: &[Document], schema: &Schema) -> Graph {
-        let mut addresses = BTreeSet::new();
+        let mut id_count: BTreeMap<&DocId, usize> = BTreeMap::new();
         for doc in docs {
-            let Some(id) = &doc.id else {
-                continue;
-            };
+            if let Some(id) = &doc.id {
+                *id_count.entry(id).or_default() += 1;
+            }
+        }
+        let ambiguous_ids: BTreeSet<DocId> = id_count
+            .iter()
+            .filter(|(_, n)| **n > 1)
+            .map(|(id, _)| (*id).clone())
+            .collect();
+        let mut ambiguous_sections = BTreeSet::new();
+        // Unambiguous documents, in a deterministic order: by (id, path).
+        let mut ordered: Vec<(&DocId, &Document)> = docs
+            .iter()
+            .filter_map(|d| d.id.as_ref().map(|id| (id, d)))
+            .filter(|(id, _)| !ambiguous_ids.contains(*id))
+            .collect();
+        ordered.sort_by(|a, b| (a.0, &a.1.path).cmp(&(b.0, &b.1.path)));
+        let mut addresses = BTreeSet::new();
+        for (id, doc) in &ordered {
             addresses.insert(Address::file(id));
+            let mut anchor_count: BTreeMap<&AnchorId, usize> = BTreeMap::new();
             for s in &doc.sections {
-                addresses.insert(Address::section(id, &s.anchor));
+                *anchor_count.entry(&s.anchor).or_default() += 1;
+            }
+            for (anchor, n) in anchor_count {
+                let addr = Address::section(id, anchor);
+                if n > 1 {
+                    ambiguous_sections.insert(addr);
+                } else {
+                    addresses.insert(addr);
+                }
             }
         }
         let mut graph = DiGraph::new();
@@ -103,31 +128,87 @@ impl Graph {
             let n = graph.add_node(addr.clone());
             index.insert(addr, n);
         }
-        // Edges in a deterministic order: documents by (id, path), then declaration order.
-        let mut ordered: Vec<&Document> = docs.iter().filter(|d| d.id.is_some()).collect();
-        ordered.sort_by(|a, b| (a.id.as_ref(), &a.path).cmp(&(b.id.as_ref(), &b.path)));
-        let mut contains = BTreeSet::new();
-        for doc in &ordered {
-            let Some(id) = &doc.id else { continue };
+        let mut g = Graph {
+            graph,
+            index,
+            ambiguous_ids,
+            ambiguous_sections,
+        };
+        for (id, doc) in &ordered {
             for s in &doc.sections {
                 let child = Address::section(id, &s.anchor);
-                let parent = match &s.parent {
-                    Some(p) => Address::section(id, p),
-                    None => Address::file(id),
-                };
-                if contains.insert((parent.clone(), child.clone())) {
-                    graph.add_edge(index[&parent], index[&child], EdgeKind::Contains);
-                }
+                let Some(c) = g.node(&child) else { continue };
+                let parent = s
+                    .ancestors
+                    .iter()
+                    .map(|a| Address::section(id, a))
+                    .find(|a| g.index.contains_key(a))
+                    .unwrap_or_else(|| Address::file(id));
+                let p = g.index[&parent];
+                g.graph.add_edge(p, c, EdgeKind::Contains);
             }
         }
-        for doc in &ordered {
+        for (_, doc) in &ordered {
             for r in doc.references() {
-                if let Some((from, to, kind)) = resolve(doc, r, schema, &index) {
-                    graph.add_edge(from, to, kind);
+                if let Some((from, to, kind)) = g.resolve(doc, r, schema) {
+                    g.graph.add_edge(from, to, kind);
                 }
             }
         }
-        Graph { graph, index }
+        g
+    }
+
+    /// True if `addr` is ambiguous: its document ID is declared by more than one document, or
+    /// it is a section whose anchor is declared more than once in its file.
+    pub fn is_ambiguous(&self, addr: &Address) -> bool {
+        DocId::new(addr.doc_id()).is_some_and(|id| self.ambiguous_ids.contains(&id))
+            || self.ambiguous_sections.contains(addr)
+    }
+
+    /// IDs declared by more than one document, sorted.
+    pub fn ambiguous_ids(&self) -> &BTreeSet<DocId> {
+        &self.ambiguous_ids
+    }
+
+    /// Section addresses whose anchor is declared more than once in its file, sorted.
+    pub fn ambiguous_sections(&self) -> &BTreeSet<Address> {
+        &self.ambiguous_sections
+    }
+
+    /// All node addresses, in byte order.
+    pub fn addresses(&self) -> impl Iterator<Item = &Address> {
+        self.index.keys()
+    }
+
+    /// The address of a node.
+    pub fn address(&self, n: NodeIndex) -> &Address {
+        &self.graph[n]
+    }
+
+    pub fn node_count(&self) -> usize {
+        self.graph.node_count()
+    }
+
+    pub fn edge_count(&self) -> usize {
+        self.graph.edge_count()
+    }
+
+    /// Every edge as (from, to, kind), sorted by from, to and kind.
+    pub fn edges(&self) -> Vec<(&Address, &Address, &EdgeKind)> {
+        let mut v: Vec<(&Address, &Address, &EdgeKind)> = self
+            .graph
+            .edge_indices()
+            .filter_map(|e| {
+                let (a, b) = self.graph.edge_endpoints(e)?;
+                Some((&self.graph[a], &self.graph[b], &self.graph[e]))
+            })
+            .collect();
+        v.sort_by(|a, b| {
+            (a.0, a.1)
+                .cmp(&(b.0, b.1))
+                .then_with(|| edge_key(a.2).cmp(&edge_key(b.2)))
+        });
+        v
     }
 
     pub fn node(&self, addr: &Address) -> Option<NodeIndex> {
@@ -200,30 +281,36 @@ fn edge_key(k: &EdgeKind) -> (u8, &str, Option<&Location>) {
     }
 }
 
-/// Resolve a reference to an edge, or `None` if it is unresolvable, of unknown type or a self
-/// reference (those are reported by validation and never become edges, FR-012).
-fn resolve(
-    doc: &Document,
-    r: &Reference,
-    schema: &Schema,
-    index: &BTreeMap<Address, NodeIndex>,
-) -> Option<(NodeIndex, NodeIndex, EdgeKind)> {
-    let class = r.class(schema)?;
-    let target = r.target_address()?;
-    if is_self_reference(doc, &r.source, &target) {
-        return None;
+impl Graph {
+    /// Resolve a reference to an edge, or `None` if it is unresolvable, of unknown type, a self
+    /// reference, or touches an ambiguous address (reported by validation; never an edge,
+    /// FR-012).
+    fn resolve(
+        &self,
+        doc: &Document,
+        r: &Reference,
+        schema: &Schema,
+    ) -> Option<(NodeIndex, NodeIndex, EdgeKind)> {
+        let class = r.class(schema)?;
+        let target = r.target_address()?;
+        if is_self_reference(doc, &r.source, &target)
+            || self.is_ambiguous(&r.source)
+            || self.is_ambiguous(&target)
+        {
+            return None;
+        }
+        let from = self.node(&r.source)?;
+        let to = self.node(&target)?;
+        Some((
+            from,
+            to,
+            EdgeKind::Ref {
+                ref_type: r.ref_type.clone(),
+                class,
+                loc: r.loc.clone(),
+            },
+        ))
     }
-    let from = *index.get(&r.source)?;
-    let to = *index.get(&target)?;
-    Some((
-        from,
-        to,
-        EdgeKind::Ref {
-            ref_type: r.ref_type.clone(),
-            class,
-            loc: r.loc.clone(),
-        },
-    ))
 }
 
 #[cfg(test)]
@@ -397,5 +484,77 @@ mod tests {
             assert_eq!(Address::parse(a.as_str()).as_ref(), Some(a));
         }
         assert_eq!(parsed.documents[0].rejected_anchors[0].value, "a#b");
+    }
+
+    #[test]
+    fn duplicate_anchor_is_ambiguous_no_self_loop() {
+        let src = "---\nid: rule-dup\ntype: rule\ntitle: D\n---\n## A\n<!-- plumb:anchor x -->\n<!-- plumb:requires reg-x#art-1 -->\n### B\n<!-- plumb:anchor x -->\n#### C\n<!-- plumb:anchor c -->\n## E\n<!-- plumb:anchor e -->\n<!-- plumb:requires rule-dup#x -->\n";
+        let parsed = corpus(&[("d.md", src), ("g/x.md", REG)]).parse();
+        let g = &parsed.graph;
+        let x = sec("rule-dup", "x");
+        assert!(g.is_ambiguous(&x));
+        assert!(g.node(&x).is_none());
+        let edges: Vec<String> = g
+            .edges()
+            .iter()
+            .map(|(a, b, _)| format!("{a} -> {b}"))
+            .collect();
+        for (a, b, _) in g.edges() {
+            assert_ne!(a, b, "self-loop");
+            assert!(
+                !g.is_ambiguous(a) && !g.is_ambiguous(b),
+                "edge touches ambiguous address"
+            );
+        }
+        // C's ancestors are x (ambiguous) and x (ambiguous): it is contained by the file.
+        assert!(
+            edges.contains(&"rule-dup -> rule-dup#c".to_string()),
+            "{edges:?}"
+        );
+        assert!(
+            !edges
+                .iter()
+                .any(|e| e.contains("reg-x#art-1") && e.starts_with("rule-dup")),
+            "{edges:?}"
+        );
+    }
+
+    #[test]
+    fn duplicate_document_id_is_ambiguous_everywhere() {
+        let dup = "---\nid: rule-a\ntype: rule\ntitle: A2\n---\n## S\n<!-- plumb:anchor s -->\n<!-- plumb:requires reg-x#art-1 -->\n";
+        let parsed = corpus(&[
+            ("r/a.md", RULE),
+            ("r/a2.md", dup),
+            ("p/p.md", PROC),
+            ("g/x.md", REG),
+            ("d/t.md", DEF),
+        ])
+        .parse();
+        let g = &parsed.graph;
+        assert_eq!(
+            g.ambiguous_ids()
+                .iter()
+                .map(DocId::as_str)
+                .collect::<Vec<_>>(),
+            ["rule-a"]
+        );
+        for a in [
+            file("rule-a"),
+            sec("rule-a", "s"),
+            sec("rule-a", "sub"),
+            sec("rule-a", "nope"),
+        ] {
+            assert!(g.is_ambiguous(&a), "{a}");
+            assert!(g.node(&a).is_none(), "{a}");
+        }
+        for (a, b, _) in g.edges() {
+            assert!(!g.is_ambiguous(a) && !g.is_ambiguous(b), "{a} -> {b}");
+        }
+        // proc-p#step requires rule-a#sub: no edge, and reg-x gets no dependents from rule-a.
+        assert!(
+            g.propagation_dependents(&sec("reg-x", "art-1"))
+                .iter()
+                .all(|a| a.doc_id() != "rule-a")
+        );
     }
 }

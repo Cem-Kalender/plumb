@@ -38,6 +38,25 @@ edits count as touches, while line-ending and byte-order-mark differences do not
 scopes which findings block `lock` and the stop hook (FR-024, FR-032). `plumb validate` always
 reports and fails on every finding in the corpus.
 
+## Discovery
+
+How the CLI finds corpus files under the corpus root (the directory holding `plumb.toml`):
+
+- Every file below the root is a candidate; it belongs to the corpus if its corpus-relative
+  path (with `/` separators) matches `corpus.include` and not `corpus.exclude`
+  (contracts/schema-toml.md). There are no built-in exclusions.
+- Symbolic links are followed, to files and to directories; a corpus file reached through a
+  link keeps the link's path.
+- A directory is not read at all when an exclude pattern `P/**` covers it; errors inside such a
+  directory are not reported.
+- Everything else that cannot be discovered or read is an input error with its corpus-relative
+  path (exit 5, `complete: false`): a dangling link, a link loop, an unreadable directory or
+  file, a path that is not valid UTF-8 or not a valid corpus path, content that is not UTF-8. An
+  error on a path that is itself excluded is not reported. Error messages contain no absolute
+  paths.
+- Files are processed in byte order of their corpus-relative paths, whatever order the
+  filesystem lists them in.
+
 ## Exit codes (shared by all commands)
 
 | Code | Meaning | Examples |

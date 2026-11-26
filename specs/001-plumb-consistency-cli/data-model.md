@@ -43,12 +43,14 @@ See [contracts/schema-toml.md](contracts/schema-toml.md) for the file format.
 | Field | Type | Notes |
 |-------|------|-------|
 | `id` | `Option<DocId>` | From frontmatter `id`, only if it matches the slug grammar (address-safe). `DocId` and `AnchorId` are validated newtypes, byte-ordered. |
-| `raw_id` | `Option<String>` | The `id` value as written (for `id.missing` / `id.format`). |
+| `raw_id` | `RawScalar` | The `id` value as written: `Absent`, `Null`, `NotScalar(kind)` or `Scalar(text)` — distinguishes `id.missing` from an invalid value (`id.format`). |
+| `raw_type` | `RawScalar` | The `type` value as written, same cases. |
 | `doc_type` | `String` | From frontmatter `type`. |
 | `path` | `RelPath` | Location only; never identity. |
 | `frontmatter` | `Frontmatter` | Ordered key/value tree with line numbers (research R2). |
 | `file_refs` | `Vec<Reference>` | From frontmatter `refs` (FR-007a). |
 | `terms` | `Vec<TermDecl>` | From the schema's terms field. |
+| `invalid_terms` | `Vec<InvalidTerms>` | Terms-field values that are not terms (the field is not a list, or an item is not a scalar), with line and what was found; reported as `field.invalid`. |
 | `sections` | `Vec<Section>` | In document order. |
 | `rejected_anchors` | `Vec<RejectedAnchor>` | Anchor markers whose argument breaks the anchor grammar: never sections, graph nodes or lock entries; reported as `anchor.format`. |
 | `fingerprint` | `Fingerprint` | File fingerprint (FR-019, FR-020d). |
@@ -62,6 +64,7 @@ See [contracts/schema-toml.md](contracts/schema-toml.md) for the file format.
 | `heading_line` | `u32` | 1-based. |
 | `range` | byte range | Heading start → next heading of same or higher level (or EOF). |
 | `parent` | `Option<AnchorId>` | Nearest enclosing *anchored* section. |
+| `ancestors` | `Vec<AnchorId>` | All enclosing anchored sections, nearest first. Containment skips ancestors whose anchor is ambiguous. |
 | `refs` | `Vec<Reference>` | From reference markers under the heading (FR-007b). |
 | `fingerprint` | `Fingerprint` | Over the canonical rendering of `range`, markers removed. Includes subsections. |
 
@@ -104,6 +107,14 @@ All edges point in dependency direction ("A → B" means A depends on B). A `Ref
 the declaring source to the target. A `Contains` edge goes from the parent to the section,
 because the parent's content includes the section: a change to the section is a change to the
 parent (FR-015).
+
+**Ambiguous identities** never become nodes or edges: an ID declared by more than one document
+(those documents, their sections and their references are left out), and an anchor declared
+more than once in its file (those sections and their references are left out; their
+subsections are contained by the nearest unambiguous ancestor or the file). References to an
+ambiguous address are not edges; validation reports them as `ref.ambiguous-target`. The graph
+exposes the ambiguous IDs and section addresses, and keeps its petgraph internals private
+behind sorted accessors.
 
 **Propagation graph** = hard `Ref` edges + `Contains` edges. A change to node *n* affects every
 node that can reach *n* in this graph (following edges backwards from *n*).

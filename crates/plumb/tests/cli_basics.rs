@@ -203,3 +203,117 @@ fn unlistable_directory_error_has_relative_deterministic_text() {
         );
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn symlinks_are_followed_and_broken_ones_reported() {
+    use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("plumb.toml"),
+        plumb_fixtures::EXAMPLE_SCHEMA,
+    )
+    .unwrap();
+    std::fs::create_dir_all(outside.path().join("defs")).unwrap();
+    std::fs::write(
+        outside.path().join("defs/a.md"),
+        "---\nid: def-a\ntype: definition\ntitle: A\n---\n",
+    )
+    .unwrap();
+    std::fs::write(
+        outside.path().join("b.md"),
+        "---\nid: def-b\ntype: definition\ntitle: B\n---\n",
+    )
+    .unwrap();
+    symlink(outside.path().join("defs"), dir.path().join("linked-dir")).unwrap();
+    symlink(outside.path().join("b.md"), dir.path().join("linked.md")).unwrap();
+    symlink(
+        dir.path().join("missing.md"),
+        dir.path().join("dangling.md"),
+    )
+    .unwrap();
+    std::fs::create_dir(dir.path().join("loopy")).unwrap();
+    symlink(dir.path(), dir.path().join("loopy/back")).unwrap();
+    let out = run_cli(
+        &["--format", "json", "debug-parse"],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["complete"], false);
+    let paths: Vec<&str> = v["result"]["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(paths, ["linked-dir/a.md", "linked.md"]);
+    let errors: Vec<(String, String)> = v["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            (
+                e["path"].as_str().unwrap().to_string(),
+                e["message"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        errors,
+        [
+            (
+                "dangling.md".to_string(),
+                "cannot follow symbolic link: entity not found".to_string()
+            ),
+            ("loopy/back".to_string(), "symbolic link loop".to_string()),
+        ]
+    );
+    for abs in [dir.path(), outside.path()] {
+        assert!(
+            !out.stdout.contains(abs.to_str().unwrap()),
+            "absolute path leaked"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn excluded_subtrees_are_not_walked() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("plumb.toml"),
+        plumb_fixtures::EXAMPLE_SCHEMA,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("a.md"),
+        "---\nid: def-a\ntype: definition\ntitle: A\n---\n",
+    )
+    .unwrap();
+    let secret = dir.path().join("drafts/secret");
+    std::fs::create_dir_all(&secret).unwrap();
+    std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o000)).unwrap();
+    std::fs::create_dir_all(dir.path().join(".git/objects")).unwrap();
+    std::fs::write(dir.path().join(".git/objects/x.md"), b"\xff").unwrap();
+    symlink(
+        dir.path().join("nowhere"),
+        dir.path().join("drafts/dangling.md"),
+    )
+    .unwrap();
+    // An excluded file that is a dangling link is not an error either.
+    symlink(dir.path().join("nowhere"), dir.path().join("README.md")).unwrap();
+    let out = run_cli(
+        &["--format", "json", "debug-parse"],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(out.code, 0, "{}", out.stdout);
+}

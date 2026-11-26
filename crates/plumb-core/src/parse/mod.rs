@@ -47,6 +47,47 @@ impl Reference {
     }
 }
 
+/// What a frontmatter key that must hold a scalar actually holds.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum RawScalar {
+    /// The key is not present.
+    #[default]
+    Absent,
+    /// The key is present with an empty or `null` value.
+    Null,
+    /// The key holds a list or mapping (the `&str` names which).
+    NotScalar(&'static str),
+    /// The key holds a scalar, as written.
+    Scalar(String),
+}
+
+impl RawScalar {
+    fn of(node: &YamlNode) -> RawScalar {
+        match node {
+            YamlNode::Scalar { value, .. } => RawScalar::Scalar(value.clone()),
+            YamlNode::Null { .. } => RawScalar::Null,
+            other => RawScalar::NotScalar(other.kind_name()),
+        }
+    }
+
+    /// The scalar text, if any.
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            RawScalar::Scalar(s) => Some(s),
+            _ => None,
+        }
+    }
+}
+
+/// A value of the terms field that is not a term: the field is not a list, or an item is not
+/// a scalar. Validation reports it as `field.invalid` (US1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InvalidTerms {
+    pub line: u32,
+    /// What was found instead (`a scalar`, `a mapping`, `null`, ...).
+    pub found: &'static str,
+}
+
 /// A term declared by a document (FR-036).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TermDecl {
@@ -62,10 +103,12 @@ pub struct TermDecl {
 pub struct Document {
     pub path: RelPath,
     pub id: Option<DocId>,
-    /// The `id` value as written, if it is a scalar.
-    pub raw_id: Option<String>,
+    /// The `id` value as written: absent, null, not a scalar, or the scalar.
+    pub raw_id: RawScalar,
     pub id_line: u32,
     pub doc_type: Option<String>,
+    /// The `type` value as written.
+    pub raw_type: RawScalar,
     pub type_line: u32,
     /// The parsed frontmatter mapping; `None` when missing or not parsable into the subset.
     pub frontmatter: Option<YamlNode>,
@@ -74,6 +117,8 @@ pub struct Document {
     /// References from section markers (FR-007b), in document order.
     pub section_refs: Vec<Reference>,
     pub terms: Vec<TermDecl>,
+    /// Terms-field values that are not terms (reported as `field.invalid`).
+    pub invalid_terms: Vec<InvalidTerms>,
     pub sections: Vec<Section>,
     /// Anchor markers that cannot form an address; reported as `anchor.format` (US1).
     pub rejected_anchors: Vec<RejectedAnchor>,
@@ -104,14 +149,16 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     let mut doc = Document {
         path: path.clone(),
         id: None,
-        raw_id: None,
+        raw_id: RawScalar::Absent,
         id_line: 1,
         doc_type: None,
+        raw_type: RawScalar::Absent,
         type_line: 1,
         frontmatter: None,
         file_refs: Vec::new(),
         section_refs: Vec::new(),
         terms: Vec::new(),
+        invalid_terms: Vec::new(),
         sections,
         rejected_anchors,
         findings: Vec::new(),
@@ -147,26 +194,37 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     if let Some(root) = &doc.frontmatter {
         if let Some(entry) = root.get("id") {
             doc.id_line = entry.key_line;
-            doc.raw_id = entry.value.as_str().map(str::to_string);
-            doc.id = doc.raw_id.as_deref().and_then(DocId::new);
+            doc.raw_id = RawScalar::of(&entry.value);
+            doc.id = doc.raw_id.as_str().and_then(DocId::new);
         }
         if let Some(entry) = root.get("type") {
             doc.type_line = entry.key_line;
-            doc.doc_type = entry.value.as_str().map(str::to_string);
+            doc.raw_type = RawScalar::of(&entry.value);
+            doc.doc_type = doc.raw_type.as_str().map(str::to_string);
         }
         if let Some(terms) = &schema.terms
             && let Some(entry) = root.get(&terms.field)
-            && let YamlNode::Seq { items, .. } = &entry.value
         {
-            doc.terms = items
-                .iter()
-                .filter_map(|n| {
-                    n.as_str().map(|t| TermDecl {
-                        term: t.to_string(),
-                        line: n.line(),
-                    })
-                })
-                .collect();
+            match &entry.value {
+                YamlNode::Seq { items, .. } => {
+                    for n in items {
+                        match n.as_str() {
+                            Some(t) => doc.terms.push(TermDecl {
+                                term: t.to_string(),
+                                line: n.line(),
+                            }),
+                            None => doc.invalid_terms.push(InvalidTerms {
+                                line: n.line(),
+                                found: n.kind_name(),
+                            }),
+                        }
+                    }
+                }
+                other => doc.invalid_terms.push(InvalidTerms {
+                    line: entry.key_line,
+                    found: other.kind_name(),
+                }),
+            }
         }
     }
 
@@ -381,7 +439,7 @@ mod tests {
             "---\nid: Proc_A\ntype: procedure\n---\n## S\n<!-- plumb:anchor s -->\n<!-- plumb:requires x -->\n",
             &schema(),
         );
-        assert_eq!(d.raw_id.as_deref(), Some("Proc_A"));
+        assert_eq!(d.raw_id, RawScalar::Scalar("Proc_A".into()));
         assert!(d.id.is_none());
         assert_eq!(d.references().count(), 0);
     }
@@ -434,6 +492,60 @@ mod tests {
                 ("ref.malformed", 5, "def-x"),
                 ("ref.malformed", 7, "see-also")
             ]
+        );
+    }
+
+    #[test]
+    fn id_absent_null_and_not_scalar_are_distinct() {
+        let p = RelPath::new("a.md").unwrap();
+        let cases = [
+            ("---\ntype: rule\n---\n", RawScalar::Absent),
+            ("---\nid:\ntype: rule\n---\n", RawScalar::Null),
+            (
+                "---\nid: [a, b]\ntype: rule\n---\n",
+                RawScalar::NotScalar("a list"),
+            ),
+            (
+                "---\nid: rule-a\ntype: rule\n---\n",
+                RawScalar::Scalar("rule-a".into()),
+            ),
+        ];
+        for (src, want) in cases {
+            assert_eq!(parse_document(&p, src, &schema()).raw_id, want, "{src:?}");
+        }
+        let d = parse_document(&p, "---\nid: a\ntype:\n  x: 1\n---\n", &schema());
+        assert_eq!(d.raw_type, RawScalar::NotScalar("a mapping"));
+        assert!(d.doc_type.is_none());
+    }
+
+    #[test]
+    fn non_list_terms_are_recorded_not_ignored() {
+        let p = RelPath::new("d.md").unwrap();
+        let d = parse_document(
+            &p,
+            "---\nid: def-a\ntype: definition\ndefines: invoice\n---\n",
+            &schema(),
+        );
+        assert!(d.terms.is_empty());
+        assert_eq!(
+            d.invalid_terms,
+            [InvalidTerms {
+                line: 4,
+                found: "a scalar"
+            }]
+        );
+        let d = parse_document(
+            &p,
+            "---\nid: def-a\ntype: definition\ndefines:\n  - invoice\n  - [x]\n---\n",
+            &schema(),
+        );
+        assert_eq!(d.terms.len(), 1);
+        assert_eq!(
+            d.invalid_terms,
+            [InvalidTerms {
+                line: 6,
+                found: "a list"
+            }]
         );
     }
 }
