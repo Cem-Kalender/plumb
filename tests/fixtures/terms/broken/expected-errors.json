@@ -1,0 +1,5 @@
+[
+  {"rule": "term.duplicate", "path": "definitions/due-a.md", "line": 6, "value": "Due Date", "suggestion": null},
+  {"rule": "term.duplicate", "path": "definitions/echeance-1.md", "line": 6, "value": "ÉCHÉANCE", "suggestion": null},
+  {"rule": "term.duplicate", "path": "definitions/payment-tab.md", "line": 6, "value": "payment\tterm", "suggestion": null}
+]
