@@ -30,43 +30,98 @@ pub struct Reply {
     pub errors: Vec<OutputError>,
 }
 
-/// Head lines are always kept; entries are kept whole while they fit. When something is
-/// omitted, the text ends with the truncation line naming the count and `full_list`. The result
-/// never exceeds [`CAP`] characters (head lines are short and few by construction).
-pub fn cap(
-    head: &[String],
-    entries: &[String],
-    full_list: impl Fn(usize) -> String,
-) -> (String, usize) {
+/// The longest line the adapters print; a longer line (a huge path or message) is clipped with
+/// `…`. Together with the few fixed head lines this bounds the part that is always kept.
+pub const MAX_LINE: usize = 500;
+
+fn clip(line: &str) -> String {
+    if line.chars().count() <= MAX_LINE {
+        line.to_string()
+    } else {
+        let mut s: String = line.chars().take(MAX_LINE - 1).collect();
+        s.push('…');
+        s
+    }
+}
+
+/// A variable-length list: an optional short heading (always kept), its entries (kept whole, in
+/// order, while they fit) and the command that lists all of them.
+#[derive(Clone, Debug)]
+pub struct Block {
+    pub head: Option<String>,
+    pub entries: Vec<String>,
+    pub command: String,
+}
+
+/// Cap the text at [`CAP`] characters. `head` holds only fixed short lines; every
+/// variable-length list is a [`Block`]. If everything fits it is returned whole. Otherwise the
+/// heads are kept, entries are kept in order while they fit, and the text ends with
+/// `plumb: list truncated, <n> more entries omitted. Full list: <commands>`, naming the command
+/// of every block with omitted entries. Every line is clipped to [`MAX_LINE`] characters, so
+/// the kept part is bounded; a final guard makes exceeding the cap impossible.
+pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
     let len = |s: &str| s.chars().count();
-    let all: Vec<&str> = head.iter().chain(entries).map(String::as_str).collect();
-    let whole = all.join("\n");
+    let head: Vec<String> = head.iter().map(|h| clip(h)).collect();
+    let blocks: Vec<(Option<String>, Vec<String>, String)> = blocks
+        .iter()
+        .map(|b| {
+            (
+                b.head.as_deref().map(clip),
+                b.entries.iter().map(|e| clip(e)).collect(),
+                clip(&b.command),
+            )
+        })
+        .collect();
+    let render = |kept: &[usize]| {
+        let mut lines: Vec<&str> = head.iter().map(String::as_str).collect();
+        for ((h, entries, _), k) in blocks.iter().zip(kept) {
+            lines.extend(h.as_deref());
+            lines.extend(entries[..*k].iter().map(String::as_str));
+        }
+        lines.join("\n")
+    };
+    let all: Vec<usize> = blocks.iter().map(|b| b.1.len()).collect();
+    let whole = render(&all);
     if len(&whole) <= CAP {
         return (whole, 0);
     }
-    // The notice for the worst case (everything omitted) bounds the notice's length.
-    let notice = |omitted: usize| {
+    let total: usize = all.iter().sum();
+    let notice = |omitted: usize, commands: &[&str]| {
         format!(
             "plumb: list truncated, {omitted} more entries omitted. Full list: {}",
-            full_list(omitted)
+            commands.join("; ")
         )
     };
-    let reserve = len(&notice(entries.len())) + 1;
-    let mut text = head.join("\n");
-    let mut kept = 0;
-    for e in entries {
-        if len(&text) + 1 + len(e) + reserve > CAP {
-            break;
+    let every: Vec<&str> = blocks.iter().map(|b| b.2.as_str()).collect();
+    let reserve = len(&notice(total, &every)) + 1;
+    let none = vec![0; blocks.len()];
+    let mut used = len(&render(&none));
+    let mut kept = none;
+    'fill: for (bi, b) in blocks.iter().enumerate() {
+        for e in &b.1 {
+            if used + 1 + len(e) + reserve > CAP {
+                break 'fill;
+            }
+            used += 1 + len(e);
+            kept[bi] += 1;
         }
-        if !text.is_empty() {
-            text.push('\n');
-        }
-        text.push_str(e);
-        kept += 1;
     }
-    let omitted = entries.len() - kept;
-    text.push('\n');
-    text.push_str(&notice(omitted));
+    let omitted = total - kept.iter().sum::<usize>();
+    let commands: Vec<&str> = blocks
+        .iter()
+        .zip(&kept)
+        .filter(|(b, k)| **k < b.1.len())
+        .map(|(b, _)| b.2.as_str())
+        .collect();
+    let mut text = render(&kept);
+    if !text.is_empty() {
+        text.push('\n');
+    }
+    text.push_str(&notice(omitted, &commands));
+    if len(&text) > CAP {
+        // Unreachable with short fixed heads; kept so the cap holds by construction.
+        text = text.chars().take(CAP).collect();
+    }
     (text, omitted)
 }
 
@@ -133,26 +188,55 @@ pub fn load(
     Ok((root, corpus))
 }
 
-fn describe(errors: &[OutputError]) -> String {
+/// Error lines, one per error (each one an entry when there are several).
+fn error_lines(errors: &[OutputError]) -> Vec<String> {
     errors
         .iter()
         .map(|e| render::error_line(e).replace('\n', " "))
-        .collect::<Vec<_>>()
-        .join("; ")
+        .collect()
+}
+
+/// `<prefix><error><suffix>` for one short error; otherwise a count line and the errors as a
+/// capped list (`plumb validate` lists them all).
+fn error_text(
+    prefix: &str,
+    suffix: &str,
+    many_suffix: &str,
+    lines: Vec<String>,
+) -> (String, usize) {
+    if let [one] = lines.as_slice()
+        && one.chars().count() <= MAX_LINE
+    {
+        return (format!("{prefix}{one}{suffix}"), 0);
+    }
+    let head = vec![format!("{prefix}{} errors{many_suffix}", lines.len())];
+    cap(
+        &head,
+        &[Block {
+            head: None,
+            entries: lines,
+            command: "plumb validate".into(),
+        }],
+    )
 }
 
 fn post_context(text: String) -> Value {
     json!({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}})
 }
 
-fn post_error(message: &str, errors: Vec<OutputError>) -> Reply {
+fn post_error(lines: Vec<String>, errors: Vec<OutputError>) -> Reply {
+    let (text, omitted) = error_text(
+        "plumb: ERROR — impact could not be computed: ",
+        "",
+        ":",
+        lines,
+    );
     Reply {
-        claude: Some(post_context(format!(
-            "plumb: ERROR — impact could not be computed: {message}"
-        ))),
+        claude: Some(post_context(text)),
+        truncated: omitted > 0,
+        omitted,
         complete: false,
         errors,
-        ..Reply::default()
     }
 }
 
@@ -168,16 +252,18 @@ pub fn post_edit(
     }) {
         Ok(v) => match v["tool_input"]["file_path"].as_str() {
             Some(f) => f.to_string(),
-            None => return post_error("the hook input has no tool_input.file_path", vec![]),
+            None => {
+                return post_error(
+                    vec!["the hook input has no tool_input.file_path".into()],
+                    vec![],
+                );
+            }
         },
-        Err(e) => return post_error(&e, vec![]),
+        Err(e) => return post_error(vec![e], vec![]),
     };
     let (root, corpus) = match load(cli, cwd, lister) {
         Ok(x) => x,
-        Err(errors) => {
-            let m = describe(&errors);
-            return post_error(&m, errors);
-        }
+        Err(errors) => return post_error(error_lines(&errors), errors),
     };
     let Some(rel) = corpus_path(&file_path, cwd, &root) else {
         return Reply {
@@ -189,8 +275,7 @@ pub fn post_edit(
         plumb_core::model::RelPath::new(&rel).is_ok_and(|p| corpus.files().contains_key(&p));
     let input_errors = crate::input_output_errors(&corpus.input_errors);
     if !input_errors.is_empty() {
-        let m = describe(&input_errors);
-        return post_error(&m, input_errors);
+        return post_error(error_lines(&input_errors), input_errors);
     }
     if !is_file {
         // Not a corpus file (outside the include patterns, excluded, or not markdown).
@@ -212,40 +297,51 @@ pub fn post_edit(
     if r.changed_against == Some("none") {
         head.push("plumb: no lock yet — showing all dependents of this file.".to_string());
     }
+    let mut blocks = Vec::new();
     if !run.file_findings.is_empty() {
-        head.push(format!(
-            "plumb: {} validation finding(s) in {rel} — fix them:",
-            run.file_findings.len()
-        ));
-        head.extend(run.file_findings.iter().map(render::finding_line));
+        blocks.push(Block {
+            head: Some(format!(
+                "plumb: {} validation finding(s) in {rel} — fix them:",
+                run.file_findings.len()
+            )),
+            entries: run.file_findings.iter().map(render::finding_line).collect(),
+            command: "plumb validate".into(),
+        });
     }
-    let mut entries = Vec::new();
-    if let Some(e) = &r.refused {
-        head.push(format!(
+    let impact_head = if let Some(e) = &r.refused {
+        format!(
             "plumb: impact could not be computed for {rel}: {} — fix: {}",
             render::esc(&e.message),
             render::esc(&e.fix)
-        ));
+        )
     } else if r.changed.is_empty() {
-        head.push(format!(
+        format!(
             "plumb: {rel} has no content change since the last lock (formatting or plumb markers only); no dependents are affected."
-        ));
+        )
     } else {
         let changed: Vec<&str> = r.changed.iter().map(|a| a.as_str()).collect();
-        head.push(format!(
+        format!(
             "plumb: the edit to {rel} changed {}. {} direct and {} transitive dependents to review; update each one that depends on what changed:",
             changed.join(", "),
             r.direct.len(),
             r.transitive.len()
-        ));
-        entries.extend(r.direct.iter().map(|e| render::entry_line("direct", e)));
-        entries.extend(
-            r.transitive
-                .iter()
-                .map(|e| render::entry_line("transitive", e)),
-        );
-    }
-    let (text, omitted) = cap(&head, &entries, |_| format!("plumb impact --changed {rel}"));
+        )
+    };
+    blocks.push(Block {
+        head: Some(impact_head),
+        entries: r
+            .direct
+            .iter()
+            .map(|e| render::entry_line("direct", e))
+            .chain(
+                r.transitive
+                    .iter()
+                    .map(|e| render::entry_line("transitive", e)),
+            )
+            .collect(),
+        command: format!("plumb impact --changed {rel}"),
+    });
+    let (text, omitted) = cap(&head, &blocks);
     Reply {
         claude: Some(post_context(text)),
         truncated: omitted > 0,
@@ -259,14 +355,19 @@ fn block(reason: String) -> Value {
     json!({"decision": "block", "reason": reason})
 }
 
-fn stop_error(message: &str, errors: Vec<OutputError>) -> Reply {
+fn stop_error(lines: Vec<String>, errors: Vec<OutputError>) -> Reply {
+    let (text, omitted) = error_text(
+        "plumb could not check completion: ",
+        ". Fix the error or report it to the user.",
+        " (below). Fix the error or report it to the user:",
+        lines,
+    );
     Reply {
-        claude: Some(block(format!(
-            "plumb could not check completion: {message}. Fix the error or report it to the user."
-        ))),
+        claude: Some(block(text)),
+        truncated: omitted > 0,
+        omitted,
         complete: false,
         errors,
-        ..Reply::default()
     }
 }
 
@@ -285,19 +386,15 @@ pub fn stop(
             .map(|_| ())
             .ok_or_else(|| "the hook input is not a JSON object".to_string())
     }) {
-        return stop_error(&e, vec![]);
+        return stop_error(vec![e], vec![]);
     }
     let (root, corpus) = match load(cli, cwd, lister) {
         Ok(x) => x,
-        Err(errors) => {
-            let m = describe(&errors);
-            return stop_error(&m, errors);
-        }
+        Err(errors) => return stop_error(error_lines(&errors), errors),
     };
     let input_errors = crate::input_output_errors(&corpus.input_errors);
     if !input_errors.is_empty() {
-        let m = describe(&input_errors);
-        return stop_error(&m, input_errors);
+        return stop_error(error_lines(&input_errors), input_errors);
     }
     let run = plumb_core::lockfile::lock(&corpus);
     if let Some(text) = &run.text {
@@ -306,63 +403,59 @@ pub fn stop(
                 complete: run.complete,
                 ..Reply::default()
             },
-            Err(m) => stop_error(&m, vec![]),
+            Err(m) => stop_error(vec![m], vec![]),
         };
     }
     let r = &run.result;
-    let mut head = vec![
+    let head = vec![
         "plumb: you cannot finish yet.".to_string(),
         "For each unresolved stale dependent below, either (1) update the dependent, (2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason \"…\", or (3) report the unresolved dependents to the user.".to_string(),
     ];
-    if !r.refused_by.findings.is_empty() {
-        head.push(format!(
-            "Fix the {} validation finding(s) in files you changed (listed after the dependents).",
-            r.refused_by.findings.len()
-        ));
-    }
+    let mut blocks = Vec::new();
     if !r.refused_by.unresolved.is_empty() {
-        head.push(format!(
-            "Unresolved stale dependents ({}): their hard dependency changed since the last lock.",
-            r.refused_by.unresolved.len()
-        ));
+        blocks.push(Block {
+            head: Some(format!(
+                "Unresolved stale dependents ({}): their hard dependency changed since the last lock.",
+                r.refused_by.unresolved.len()
+            )),
+            entries: r
+                .refused_by
+                .unresolved
+                .iter()
+                .map(|e| {
+                    format!(
+                        "- {} depends on {} ({}): plumb ack {} --on {} --reason \"…\"",
+                        e.dependent,
+                        e.dependency,
+                        if e.current_fp == plumb_core::stale::DELETED {
+                            "deleted"
+                        } else {
+                            "changed"
+                        },
+                        e.dependent,
+                        e.dependency
+                    )
+                })
+                .collect(),
+            command: "plumb stale".into(),
+        });
     }
-    let unresolved: Vec<String> = r
-        .refused_by
-        .unresolved
-        .iter()
-        .map(|e| {
-            format!(
-                "- {} depends on {} ({}): plumb ack {} --on {} --reason \"…\"",
-                e.dependent,
-                e.dependency,
-                if e.current_fp == plumb_core::stale::DELETED {
-                    "deleted"
-                } else {
-                    "changed"
-                },
-                e.dependent,
-                e.dependency
-            )
-        })
-        .collect();
-    let findings: Vec<String> = r
-        .refused_by
-        .findings
-        .iter()
-        .map(|f| format!("- fix: {}", render::finding_line(f)))
-        .collect();
-    let n_unresolved = unresolved.len();
-    let entries: Vec<String> = unresolved.into_iter().chain(findings).collect();
-    let total = entries.len();
-    let (text, omitted) = cap(&head, &entries, |omitted| {
-        // Entries are dependents first, then findings: name what was cut.
-        let kept = total - omitted;
-        match (kept < n_unresolved, omitted > 0 && total > n_unresolved) {
-            (true, true) => "plumb stale; plumb validate".to_string(),
-            (true, false) => "plumb stale".to_string(),
-            _ => "plumb validate".to_string(),
-        }
-    });
+    if !r.refused_by.findings.is_empty() {
+        blocks.push(Block {
+            head: Some(format!(
+                "Fix the {} validation finding(s) in files you changed:",
+                r.refused_by.findings.len()
+            )),
+            entries: r
+                .refused_by
+                .findings
+                .iter()
+                .map(|f| format!("- fix: {}", render::finding_line(f)))
+                .collect(),
+            command: "plumb validate".into(),
+        });
+    }
+    let (text, omitted) = cap(&head, &blocks);
     Reply {
         claude: Some(block(text)),
         truncated: omitted > 0,

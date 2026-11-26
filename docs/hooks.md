@@ -92,6 +92,14 @@ plumb: list truncated, 37 more entries omitted. Full list: plumb impact --change
 (for the stop hook: `Full list: plumb stale`, `plumb validate`, or both). The three options of a
 block are never cut.
 
+Every list is capped the same way — the findings of the edited file, the dependents, and the
+errors when several files cannot be read — and the truncation line names the command for each
+list that was cut (`plumb validate`, `plumb impact --changed <file>`, `plumb stale`).
+
+**Corpus errors come first.** The post-edit hook loads the corpus before it looks at the edited
+path, so while the corpus cannot be loaded (an invalid `plumb.toml`, an unreadable file), even an
+edit to a file outside the corpus reports the error instead of staying silent.
+
 ## When blocks run out, and CI
 
 The stop hook blocks even when Claude Code reports `stop_hook_active`. Claude Code itself lets

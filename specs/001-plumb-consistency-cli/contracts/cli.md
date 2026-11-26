@@ -139,6 +139,14 @@ reference (`code.claude.com/docs/en/hooks`), checked 2026-11-26; see research R1
   cuts at a whole entry and MUST end with a line stating that the list is truncated, how many
   entries were omitted, and the exact command that shows the full list. Golden tests cover both the
   untruncated and the truncated output.
+- **What is capped**: every variable-length list — the edited file's findings, the dependents,
+  the unresolved dependents, the findings in touched files, and input errors — is a list of
+  entries cut at a whole entry; only fixed short lines (the three options, the no-lock line, the
+  error prefix, list headings) are always kept, and every line is clipped to 500 characters
+  (ending in `…`). The truncation line names the command that lists each cut list in full
+  (`plumb validate`, `plumb impact --changed <file>`, `plumb stale`), joined with `; `. One short
+  error is reported in the single-line form below; several errors as a count line followed by
+  the list.
 - **Output formats** (Principle IV): by default the adapters print Claude Code's hook JSON. With
   `--format json` they print the plumb envelope (`plumb_format`, `command: "hook claude post-edit"`
   or `"hook claude stop"`, `complete`, `errors`), with `result` =

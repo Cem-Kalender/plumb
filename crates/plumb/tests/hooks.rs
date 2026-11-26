@@ -586,3 +586,97 @@ fn adapters_are_deterministic() {
         }
     }
 }
+
+// ---- the cap holds for every output (review round 1, F1/F1b) ----
+
+/// The notice at the end of a truncated text, parsed: (omitted, full-list command).
+fn notice(text: &str) -> Option<(usize, String)> {
+    let last = text.lines().last()?;
+    let rest = last.strip_prefix("plumb: list truncated, ")?;
+    let (n, rest) = rest.split_once(" more entries omitted. Full list: ")?;
+    Some((n.parse().ok()?, rest.to_string()))
+}
+
+/// F1: 200 malformed-target markers in the edited file. Findings are entries, so the context
+/// stays under the cap and the notice counts exactly the findings not shown.
+#[test]
+fn post_edit_many_findings_in_the_edited_file() {
+    let dir = corpus("hooks", None);
+    let p = dir.path().join("rules/payment-terms.md");
+    let mut text = std::fs::read_to_string(&p).unwrap();
+    for n in 0..200 {
+        text.push_str(&format!("\n<!-- plumb:requires rule-nope-{n} -->\n"));
+    }
+    std::fs::write(&p, text).unwrap();
+    let v = run(
+        &["--format", "json", "validate"],
+        dir.path(),
+        "",
+        &WalkdirLister,
+        None,
+    );
+    let v: serde_json::Value = serde_json::from_str(&v.stdout).unwrap();
+    let total = v["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["path"] == "rules/payment-terms.md")
+        .count();
+    assert!(total >= 200, "{total}");
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(ctx.chars().count() <= CAP, "{} chars", ctx.chars().count());
+    let shown = ctx
+        .lines()
+        .filter(|l| l.starts_with("rules/payment-terms.md:"))
+        .count();
+    let (omitted, command) = notice(&ctx).expect("truncation notice");
+    assert_eq!(omitted, total - shown, "{ctx}");
+    assert!(command.contains("plumb validate"), "{command}");
+}
+
+/// F1b: 150 unreadable files. Each input error is an entry, in post-edit and in stop.
+#[test]
+fn error_paths_with_many_input_errors_stay_under_the_cap() {
+    let dir = corpus("hooks", Some("small-impact"));
+    for e in std::fs::read_dir(dir.path().join("procedures/bulk")).unwrap() {
+        let p = e.unwrap().path();
+        let mut bytes = std::fs::read(&p).unwrap();
+        bytes.push(0xff);
+        std::fs::write(&p, bytes).unwrap();
+    }
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(
+        ctx.starts_with("plumb: ERROR — impact could not be computed:"),
+        "{ctx}"
+    );
+    assert!(ctx.chars().count() <= CAP, "{} chars", ctx.chars().count());
+    let shown = ctx
+        .lines()
+        .filter(|l| l.contains("procedures/bulk/"))
+        .count();
+    let (omitted, command) = notice(&ctx).expect("truncation notice");
+    assert_eq!(omitted, 150 - shown);
+    assert_eq!(command, "plumb validate");
+
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    assert!(r.starts_with("plumb could not check completion: "), "{r}");
+    assert!(r.contains("Fix the error"), "{r}");
+    assert!(r.chars().count() <= CAP, "{} chars", r.chars().count());
+    let shown = r.lines().filter(|l| l.contains("procedures/bulk/")).count();
+    let (omitted, _) = notice(&r).expect("truncation notice");
+    assert_eq!(omitted, 150 - shown);
+}
