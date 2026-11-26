@@ -1,0 +1,35 @@
+---
+source: crates/plumb-core/tests/golden_edit.rs
+expression: "golden(\"link\", &c, &link(&c, \"rule-discounts\", \"requires\", \"reg-act#a1\"))"
+---
+{
+  "plumb_format": 1,
+  "command": "link",
+  "complete": true,
+  "result": {
+    "edits": [
+      {
+        "path": "rules/discounts.md",
+        "kind": "modify"
+      }
+    ],
+    "refused": null
+  },
+  "errors": []
+}
+
+=== rules/discounts.md (modify)
+---
+id: rule-discounts
+type: rule
+title: Discounts
+owner: Sales
+refs:
+  requires:
+    - reg-act
+    - reg-act#a1
+    - rule-payment-terms
+  see-also:
+    - def-invoice
+---
+# Discounts

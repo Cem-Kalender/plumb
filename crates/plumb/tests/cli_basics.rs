@@ -76,13 +76,8 @@ fn schema_error_is_exit_3() {
 fn usage_errors_and_stubs() {
     let cwd = fixture_dir("harness-smoke");
     assert_eq!(run_cli(&["--bogus"], &cwd, &WalkdirLister, None).code, 2);
-    // `link` is not implemented yet (US6); `graph` was the stub example before US9.
-    let out = run_cli(
-        &["link", "rule-a", "requires", "rule-b"],
-        &cwd,
-        &WalkdirLister,
-        None,
-    );
+    // `hook` is not implemented yet (US5); `link` was the stub example before US6.
+    let out = run_cli(&["hook", "claude", "stop"], &cwd, &WalkdirLister, None);
     assert_eq!(out.code, 2);
     assert!(out.stderr.contains("not implemented yet"));
     let help = run_cli(&["--help"], &cwd, &WalkdirLister, None);

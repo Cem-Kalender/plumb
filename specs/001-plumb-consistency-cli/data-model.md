@@ -254,4 +254,8 @@ Lock never removes entries (FR-030).
 
 `new`, `link` and `rename-id` produce an `EditPlan` in the core: a sorted list of
 `(RelPath, Vec<ByteEdit>)` plus new lock and acks contents. The CLI applies it (research R15), so
-the core stays IO-free and every edit is snapshot-testable.
+the core stays IO-free and every edit is snapshot-testable. Each `FileEdit` has `path`, `kind`
+(`create` / `modify`), `before` (the normalized content the byte ranges refer to; empty for a new
+file) and `edits`; the CLI refuses to apply a plan to a file whose normalized content on disk is
+no longer `before`, and restores the file's CRLF line endings and byte-order mark. The command
+result is `EditResult` (`edits`, `refused: Refusal`), see contracts/output-json.md.

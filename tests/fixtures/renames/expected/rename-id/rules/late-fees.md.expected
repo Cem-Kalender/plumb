@@ -1,0 +1,16 @@
+---
+id: rule-late-fees
+type: rule
+title: Late fees
+refs:
+  see-also:
+    - def-invoice
+    - rule-payment-conditions
+---
+# Late fees
+
+## Fees
+<!-- plumb:anchor fees -->
+<!-- plumb:requires rule-payment-conditions#grace-period -->
+
+Charged after the grace period.

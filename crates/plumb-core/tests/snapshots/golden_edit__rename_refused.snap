@@ -1,0 +1,22 @@
+---
+source: crates/plumb-core/tests/golden_edit.rs
+expression: "golden(\"rename-id\", &c,\n&rename_id(&c, \"rule-payment-terms\", \"rule-late-fees\"))"
+---
+{
+  "plumb_format": 1,
+  "command": "rename-id",
+  "complete": true,
+  "result": {
+    "edits": [],
+    "refused": {
+      "rule": "id.duplicate",
+      "path": "rules/late-fees.md",
+      "line": 2,
+      "value": "rule-late-fees",
+      "message": "the ID `rule-late-fees` already exists in `rules/late-fees.md`; nothing was changed",
+      "fix": "choose another ID",
+      "related": []
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,22 @@
+---
+source: crates/plumb-core/tests/golden_edit.rs
+expression: "golden(\"new\", &c, &new_doc(&c, \"rule\", \"Payment terms\", None))"
+---
+{
+  "plumb_format": 1,
+  "command": "new",
+  "complete": true,
+  "result": {
+    "edits": [],
+    "refused": {
+      "rule": "id.duplicate",
+      "path": "rules/payment-terms.md",
+      "line": 2,
+      "value": "rule-payment-terms",
+      "message": "the ID `rule-payment-terms` already exists in `rules/payment-terms.md`; plumb never adds a suffix",
+      "fix": "pass --id with another ID",
+      "related": []
+    }
+  },
+  "errors": []
+}

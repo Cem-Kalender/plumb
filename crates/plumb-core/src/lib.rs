@@ -3,6 +3,7 @@
 
 pub mod acks;
 pub mod canon;
+pub mod edit;
 pub mod export;
 pub mod graph;
 pub mod guide;
@@ -16,6 +17,11 @@ pub mod schema;
 pub mod stale;
 pub mod validate;
 mod work;
+
+/// The lock file at the corpus root (contracts/lock-format.md).
+pub const LOCK_FILE: &str = "plumb.lock";
+/// The acknowledgements file at the corpus root (contracts/lock-format.md).
+pub const ACKS_FILE: &str = "plumb.acks";
 
 use std::collections::BTreeMap;
 

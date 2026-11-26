@@ -34,7 +34,9 @@ YAML subset (research R2): one document, no anchors/aliases, no tags, no duplica
 complex keys. Violations are `frontmatter.*` findings.
 
 `refs` lists are kept in the order written; plumb sorts them only when it writes them (`link`,
-`rename-id`). Fingerprints ignore `id` and `refs` (FR-020d).
+`rename-id`), and then only the list it writes into. plumb rewrites `refs` only as a block map of
+block lists (or one-line flow lists) without comments or blank lines inside; otherwise the command
+is refused and nothing is written. Fingerprints ignore `id` and `refs` (FR-020d).
 
 ## Markers
 

@@ -337,3 +337,91 @@ fn ack_operations() {
         }
     }
 }
+
+/// Every file under `dir`, relative path → content (sorted).
+fn tree(dir: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    fn walk(
+        base: &std::path::Path,
+        d: &std::path::Path,
+        out: &mut std::collections::BTreeMap<String, String>,
+    ) {
+        for e in std::fs::read_dir(d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(base, &p, out);
+            } else {
+                let rel = p
+                    .strip_prefix(base)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.insert(rel, std::fs::read_to_string(&p).unwrap_or_default());
+            }
+        }
+    }
+    let mut out = std::collections::BTreeMap::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+/// US6 (T096): `new`, `link` and `rename-id` edit plans. Each variant (shuffled listings, 1 or
+/// 8 threads, both formats) runs on a fresh copy of the fixture; the exit code, the output and
+/// every written byte must be identical.
+#[test]
+fn edit_commands() {
+    use common::{ShuffledLister, run_cli};
+    use plumb::fs::{Lister, WalkdirLister};
+    let cases: [(&str, &[&str]); 6] = [
+        ("scaffold", &["new", "rule", "--title", "Late fees"]),
+        ("scaffold", &["new", "rule", "--title", "Payment terms"]),
+        (
+            "scaffold",
+            &["link", "rule-discounts", "requires", "reg-act#a1"],
+        ),
+        (
+            "scaffold",
+            &["link", "def-invoice", "see-also", "rule-payment-term"],
+        ),
+        (
+            "renames",
+            &["rename-id", "rule-payment-terms", "rule-payment-conditions"],
+        ),
+        (
+            "renames",
+            &[
+                "rename-id",
+                "rule-payment-terms#grace-period",
+                "rule-payment-terms#grace",
+            ],
+        ),
+    ];
+    for (fixture, args) in cases {
+        for fmt in ["json", "text"] {
+            let mut all = vec!["--format", fmt];
+            all.extend_from_slice(args);
+            let run = |lister: &dyn Lister, threads: usize| {
+                let dir = tempfile::tempdir().unwrap();
+                copy_dir(&fixture_dir(fixture), dir.path());
+                // A lock with real fingerprints, written by the CLI itself.
+                assert_eq!(
+                    run_cli(&["lock"], dir.path(), &WalkdirLister, Some(1)).code,
+                    0
+                );
+                let out = run_cli(&all, dir.path(), lister, Some(threads));
+                (out.code, out.stdout, out.stderr, tree(dir.path()))
+            };
+            let base = run(&WalkdirLister, 1);
+            for (lister, threads) in [
+                (&ShuffledLister { seed: 0x9e37_79b9 } as &dyn Lister, 8),
+                (&ShuffledLister { seed: 42 }, 1),
+                (&WalkdirLister, 8),
+            ] {
+                assert_eq!(
+                    run(lister, threads),
+                    base,
+                    "{fixture} {all:?} ({threads} threads)"
+                );
+            }
+        }
+    }
+}

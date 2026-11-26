@@ -2,9 +2,9 @@
 //!
 //! Reads `plumb.toml` only, never the corpus. Writes exactly one file (and its missing parent
 //! directories): `--out` relative to the working directory, or `.claude/skills/plumb/SKILL.md`
-//! below the corpus root. The default path is not named by the user, so it must stay inside
-//! the corpus root after following symbolic links; an explicit `--out` is written where it
-//! points. `--check` writes nothing.
+//! below the corpus root. The default path is not named by the user, so no part of it below
+//! the root may be a symbolic link; an explicit `--out` is written where it points. `--check`
+//! writes nothing.
 
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -67,8 +67,10 @@ fn input_error(path: &str, message: String) -> OutputError {
 }
 
 /// Write `text` to `target`, creating missing parent directories. Never opens anything that
-/// is not a regular file (a FIFO would block).
-fn write_guide(target: &Path, text: &str) -> Result<(), String> {
+/// is not a regular file (a FIFO would block). The default path goes through the shared atomic
+/// writer (temporary file, then rename; a symbolic link target is refused); a path the user
+/// named with `--out` is written where it points.
+fn write_guide(target: &Path, text: &str, named_by_user: bool) -> Result<(), String> {
     if let Ok(m) = std::fs::metadata(target)
         && !m.is_file()
     {
@@ -77,7 +79,11 @@ fn write_guide(target: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("cannot write: {}", e.kind()))?;
     }
-    std::fs::write(target, text).map_err(|e| format!("cannot write: {}", e.kind()))
+    if named_by_user {
+        std::fs::write(target, text).map_err(|e| format!("cannot write: {}", e.kind()))
+    } else {
+        crate::fs::write_atomic(target, text)
+    }
 }
 
 /// The command that regenerates the guide, as typed (for the out-of-date message).
@@ -124,30 +130,27 @@ pub fn run(
             |p| p.to_string_lossy().into_owned(),
         ),
     };
-    // The default path must not lead out of the corpus root (through a link at `.claude`, at
-    // any directory below it, or at the file itself, dangling or not).
-    let default_escapes = out_arg.is_none()
-        && (resolved
-            .as_ref()
-            .is_none_or(|r| !r.starts_with(&canonical_root))
-            || std::fs::symlink_metadata(&target).is_ok_and(|m| m.is_symlink())
-                && std::fs::canonicalize(&target).is_err());
-
+    // The default path is not named by the user: no part of it below the root may be a
+    // symbolic link (an in-root link could redirect the write onto plumb.toml; one at `.claude`
+    // could lead out of the corpus).
+    let link_in_default = if out_arg.is_none() {
+        crate::fs::check_no_symlinks(&root, DEFAULT_PATH).err()
+    } else {
+        None
+    };
     let mut errors = Vec::new();
     let mut status = None;
-    if default_escapes {
+    if let Some(why) = link_in_default {
         errors.push(input_error(
             DEFAULT_PATH,
-            "the default guide path leads outside the corpus root through a symbolic link; \
-             pass --out to choose the file"
-                .to_string(),
+            format!("the default guide path is not written: {why}; pass --out to choose the file"),
         ));
     } else if check_only {
         match read_optional(&target) {
             Ok(existing) => status = Some(check(&schema, existing.as_deref())),
             Err(message) => errors.push(input_error(&path, message)),
         }
-    } else if let Err(message) = write_guide(&target, &generate(&schema)) {
+    } else if let Err(message) = write_guide(&target, &generate(&schema), out_arg.is_some()) {
         errors.push(input_error(&path, message));
     }
 

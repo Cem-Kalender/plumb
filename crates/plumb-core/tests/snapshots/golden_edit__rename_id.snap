@@ -1,0 +1,119 @@
+---
+source: crates/plumb-core/tests/golden_edit.rs
+expression: "golden(\"rename-id\", &c,\n&rename_id(&c, \"rule-payment-terms\", \"rule-payment-conditions\"))"
+---
+{
+  "plumb_format": 1,
+  "command": "rename-id",
+  "complete": true,
+  "result": {
+    "edits": [
+      {
+        "path": "plumb.acks",
+        "kind": "modify"
+      },
+      {
+        "path": "plumb.lock",
+        "kind": "modify"
+      },
+      {
+        "path": "procedures/collect.md",
+        "kind": "modify"
+      },
+      {
+        "path": "rules/late-fees.md",
+        "kind": "modify"
+      },
+      {
+        "path": "rules/payment-terms.md",
+        "kind": "modify"
+      }
+    ],
+    "refused": null
+  },
+  "errors": []
+}
+
+=== procedures/collect.md (modify)
+---
+id: proc-collect
+type: procedure
+title: Collect
+refs:
+  requires:
+    - rule-payment-conditions#grace-period
+---
+# Collect
+
+## Step 1
+<!-- plumb:anchor step-1 -->
+<!-- plumb:requires rule-late-fees#fees -->
+<!-- plumb:see-also rule-payment-conditions -->
+
+Collect the payment.
+
+=== rules/late-fees.md (modify)
+---
+id: rule-late-fees
+type: rule
+title: Late fees
+refs:
+  see-also:
+    - def-invoice
+    - rule-payment-conditions
+---
+# Late fees
+
+## Fees
+<!-- plumb:anchor fees -->
+<!-- plumb:requires rule-payment-conditions#grace-period -->
+
+Charged after the grace period.
+
+=== rules/payment-terms.md (modify)
+---
+id: rule-payment-conditions
+type: rule
+title: Payment terms
+refs:
+  requires:
+    - reg-act#a1
+---
+# Payment terms
+
+## Grace period
+<!-- plumb:anchor grace-period -->
+
+Fourteen days.
+
+## Scope
+<!-- plumb:anchor scope -->
+
+All suppliers.
+
+=== plumb.lock
+{"plumb_lock":1}
+{"node":"def-invoice","path":"definitions/invoice.md","fp":"638df9ba10504d7fb8c93772a7f79aca","src":"affe4bcbddec7c4c773b37c8247f988b"}
+{"node":"proc-collect","path":"procedures/collect.md","fp":"13b88e1050b9f88188c3e6cf08c77334","src":"10d08d7184b5fc542bfd46633589c88b"}
+{"node":"proc-collect#step-1","path":"procedures/collect.md","fp":"0f67976cde37705921e2eb7bb38ee4ff"}
+{"node":"reg-act","path":"regulations/act.md","fp":"69f7c8514e479a666061a7443a8eccc6","src":"8f5b64de1e70ba7794bb5061f6ac5c05"}
+{"node":"reg-act#a1","path":"regulations/act.md","fp":"37a062b344616abb5ef6bbdd834618a0"}
+{"node":"rule-late-fees","path":"rules/late-fees.md","fp":"d3589079f8e97d08a0f36aaed7e5217e","src":"c1392aa2c803596fe06a6764a731b706"}
+{"node":"rule-late-fees#fees","path":"rules/late-fees.md","fp":"819bb5bb01266a6889c19b2bb3b03b23"}
+{"node":"rule-payment-conditions","path":"rules/payment-terms.md","fp":"92fa1a7146ca428cf8e266703f700ca8","src":"6528d3cc7ad963383b25a179c07f6f4e"}
+{"node":"rule-payment-conditions#grace-period","path":"rules/payment-terms.md","fp":"8e7d4e528e191d3c72599648d9136b31"}
+{"node":"rule-payment-conditions#scope","path":"rules/payment-terms.md","fp":"d101b188d86da4cbcb7de933c7b8e5b0"}
+{"edge":"proc-collect","type":"requires","to":"rule-payment-conditions#grace-period"}
+{"edge":"proc-collect#step-1","type":"requires","to":"rule-late-fees#fees"}
+{"edge":"proc-collect#step-1","type":"see-also","to":"rule-payment-conditions"}
+{"edge":"rule-late-fees","type":"see-also","to":"def-invoice"}
+{"edge":"rule-late-fees","type":"see-also","to":"rule-payment-conditions"}
+{"edge":"rule-late-fees#fees","type":"requires","to":"rule-payment-conditions#grace-period"}
+{"edge":"rule-payment-conditions","type":"requires","to":"reg-act#a1"}
+
+=== plumb.acks
+{"plumb_acks":1}
+{"dependent":"proc-collect","dependency":"rule-payment-conditions#grace-period","fp":"00000000000000000000000000000000","reason":"Reviewed."}
+{"dependent":"rule-late-fees#fees","dependency":"reg-act#a1","fp":"22222222222222222222222222222222","reason":"Unrelated."}
+{"dependent":"rule-late-fees#fees","dependency":"rule-payment-conditions#grace-period","fp":"11111111111111111111111111111111","reason":"Still correct."}
+{"dependent":"rule-payment-conditions","dependency":"reg-act#a1","fp":"33333333333333333333333333333333","reason":"Checked."}
