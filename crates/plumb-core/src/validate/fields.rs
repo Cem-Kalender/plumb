@@ -160,7 +160,10 @@ pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {
                     )),
                     Pending::closest(&e.key, dt.fields.keys().cloned()),
                 )
-                .in_slot(Slot::Field { doc: i })),
+                .in_slot(Slot::Field {
+                    doc: i,
+                    old: e.key.clone(),
+                })),
                 Some(fd) => {
                     if matches!(e.value, YamlNode::Null { .. }) {
                         continue; // reported as missing below when required
@@ -295,7 +298,7 @@ fn kind_text(kind: &FieldKind) -> String {
     }
 }
 
-fn kind_problem(v: &YamlNode, kind: &FieldKind) -> Option<String> {
+pub(crate) fn kind_problem(v: &YamlNode, kind: &FieldKind) -> Option<String> {
     match kind {
         FieldKind::String => match v {
             YamlNode::Scalar { .. } => None,

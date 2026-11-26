@@ -74,10 +74,11 @@ pub fn is_self_reference(doc: &Document, source: &Address, target: &Address) -> 
         return true; // a section referencing its own file
     };
     // A lookup in the per-file ancestor index (O(log n)), not a scan of the sections.
-    crate::work::step(1);
-    doc.ancestors
-        .get(anchor)
-        .is_some_and(|set| set.contains(target_anchor))
+    crate::work::lookup(doc.ancestors.len());
+    doc.ancestors.get(anchor).is_some_and(|set| {
+        crate::work::lookup(set.len());
+        set.contains(target_anchor)
+    })
 }
 
 impl Graph {

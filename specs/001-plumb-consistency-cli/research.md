@@ -218,12 +218,30 @@ Each entry: Decision, Rationale, Alternatives considered. Crate versions checked
   its distance is ≤ 2 and ≤ a third of the value's length. The best is the smallest distance, then
   byte order; one suggestion per finding. Hints are computed after the finding list is final and
   never change it.
-  A suggestion is never itself an error: every candidate (closest match or exact fix such as a
-  slug form or a `plumb rename-id` command) is first checked against the rules it would face where
-  it is written (`validate/suggest.rs`, one `Slot` per kind: a target must resolve, be unambiguous
-  and not be the source or a container of it; a new anchor or ID must be valid and not yet
-  declared; a frontmatter key must not be present yet; a document type must match the ID prefix),
-  and dropped if it fails.
+- **Suggestion rule** (decided by the project owner, verbatim):
+
+  > LOCAL RULE — a suggestion must (a) make the reported finding go away when applied, and (b) not cause a new finding at the same spot: same reference (incl. its constraint.forbid, ref.self, ambiguity, unknown target/anchor), same frontmatter key or field (incl. duplicate key and the field's value kind/enum/date), same anchor or ID (incl. duplicates), and (c) for an id.format or anchor change on an address that other documents reference, suggest the `plumb rename-id <old> <new>` command instead of a hand edit (or no suggestion if rename-id cannot apply). Cascades elsewhere (e.g. a repaired type exposing field checks, constraint.min/max of a now-checkable document, newly checkable unsourced refs) are allowed and must be documented in R14.
+
+  Implementation: every hint names the slot its text would be written in (`validate/suggest.rs`:
+  reference type, target, rename, anchor, ID, field, document type, or a closed vocabulary), and
+  `Checker::finalize` applies the rules that text would face there, returning the text, a
+  `plumb rename-id` command (rule c), or nothing. The property test
+  `applied_suggestions_follow_the_local_rule` applies every suggestion in all fixtures, the
+  generated broken corpora and the review probes and checks (a) and (b) exactly.
+- **Documented cascades** (new findings away from the repaired spot, allowed): a repaired type
+  exposes that type's field checks (`field.missing`, `field.invalid`, `field.unknown`); a
+  repaired ID or type makes the document subject to its constraints (`constraint.min`,
+  `constraint.max`, `constraint.forbid`) and cycle detection (`cycle`); a repaired ID or anchor
+  gives the references under it a source, so they are newly checkable (`ref.self`, and the
+  constraints above).
+- **Complexity**: large candidate sets (all IDs; the anchors of one file) are indexed once per
+  validation in a trie (`hints::NearIndex`). A query walks the trie with one Levenshtein row per
+  node and stops where the whole row exceeds the allowed distance, so its work is the number of
+  trie nodes within that distance of a prefix of the value, not the number of candidates; only
+  the near candidates, best first, are checked against the rule, and the first acceptable one is
+  used. Resolving all hints is near linear in the corpus (deterministic work-count test
+  `hint_resolution_work_is_linear`: 4× the unknown targets or unknown anchors costs < 6× the
+  counted work; quadratic would be 16×).
 - **Alternatives**: hand-written Levenshtein (about 30 lines, saves one tiny dependency; acceptable
   either way); Jaro-Winkler (worse on hyphenated IDs).
 

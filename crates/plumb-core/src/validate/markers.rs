@@ -35,7 +35,7 @@ fn format_finding(
     );
     if ignored > 0 {
         message.push_str(&format!(
-            "; the {ignored} reference marker(s) under its heading have no source address, so they are not dependencies until the anchor is fixed (their types and targets are still checked)"
+            "; the {ignored} reference marker(s) under its heading have no source address, so they are not dependencies until the anchor is fixed (their reference types and targets are still checked, but not whether they point at their own section)"
         ));
     }
     Pending::new(
@@ -53,7 +53,10 @@ fn format_finding(
         .at(&d.path),
         hint,
     )
-    .in_slot(Slot::Anchor { doc })
+    .in_slot(Slot::Anchor {
+        doc,
+        old: anchor.to_string(),
+    })
 }
 
 pub fn check(docs: &[Document], schema: &Schema, out: &mut Vec<Pending>) {

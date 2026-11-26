@@ -14,13 +14,12 @@ use super::{Hint, Pending};
 use crate::graph::{Graph, is_self_reference};
 use crate::lockfile::Lock;
 use crate::model::{Address, DocId, Location};
-use crate::parse::Document;
+use crate::parse::{Document, Origin};
 use crate::schema::Schema;
 
 struct Index<'a> {
     /// Every valid ID and the anchors declared under it (across files sharing an ID).
     anchors: BTreeMap<&'a str, BTreeSet<&'a str>>,
-    ids: Vec<String>,
     lock: Option<&'a Lock>,
     schema: &'a Schema,
     graph: &'a Graph,
@@ -42,10 +41,8 @@ pub fn check(
             }
         }
     }
-    let ids = anchors.keys().map(|s| s.to_string()).collect();
     let ix = Index {
         anchors,
-        ids,
         lock,
         schema,
         graph,
@@ -54,6 +51,7 @@ pub fn check(
         for r in d.references() {
             check_one(
                 &ix,
+                (i, r.origin),
                 &r.ref_type,
                 &r.target,
                 &r.loc,
@@ -62,13 +60,24 @@ pub fn check(
             );
         }
         for r in &d.unsourced_refs {
-            check_one(&ix, &r.ref_type, &r.target, &r.loc, None, out);
+            check_one(
+                &ix,
+                (i, r.origin),
+                &r.ref_type,
+                &r.target,
+                &r.loc,
+                None,
+                out,
+            );
         }
     }
 }
 
+/// `declared`: the document the reference is written in, and where (a frontmatter `refs`
+/// map or a marker). `source`: its source address, if it has one.
 fn check_one(
     ix: &Index<'_>,
+    declared: (usize, Origin),
     ref_type: &str,
     raw_target: &str,
     loc: &Location,
@@ -79,20 +88,27 @@ fn check_one(
     let target_slot = || Slot::Target {
         doc: source.map(|(i, _, _)| i),
         source: source.map(|(_, _, a)| a.clone()),
+        ref_type: ref_type.to_string(),
     };
     let at = |rule, value: &str, message: String, fix: &str| {
         Issue::new(rule, loc.line, value, message, fix).at(&loc.path)
     };
     if !ix.schema.ref_types.contains_key(ref_type) {
-        out.push(Pending::new(
-            at(
-                RuleCode::RefUnknownType,
-                ref_type,
-                format!("unknown reference type `{ref_type}`"),
-                "use a reference type declared in plumb.toml",
-            ),
-            Pending::closest(ref_type, ix.schema.ref_types.keys().cloned()),
-        ));
+        out.push(
+            Pending::new(
+                at(
+                    RuleCode::RefUnknownType,
+                    ref_type,
+                    format!("unknown reference type `{ref_type}`"),
+                    "use a reference type declared in plumb.toml",
+                ),
+                Pending::closest(ref_type, ix.schema.ref_types.keys().cloned()),
+            )
+            .in_slot(Slot::RefType {
+                doc: declared.0,
+                in_refs_map: declared.1 == Origin::Frontmatter,
+            }),
+        );
         // The target is still checked: type and target are independent problems.
     }
     let Some(target) = Address::parse(raw_target) else {
@@ -173,6 +189,7 @@ fn check_one(
         .in_slot(Slot::Rename {
             doc: source.map(|(i, _, _)| i),
             source: source.map(|(_, _, a)| a.clone()),
+            ref_type: ref_type.to_string(),
         }));
     } else if !doc_known {
         out.push(
@@ -185,7 +202,6 @@ fn check_one(
                 ),
                 Hint::ClosestTarget {
                     doc_id: doc_id.to_string(),
-                    candidates: ix.ids.clone(),
                     anchor: target.anchor().map(str::to_string),
                 },
             )
@@ -193,11 +209,10 @@ fn check_one(
         );
     } else {
         let anchor = target.anchor().unwrap_or_default();
-        let candidates = ix.anchors[doc_id].iter().map(|a| a.to_string());
-        let mut hint = Pending::closest(anchor, candidates);
-        if let Hint::Closest { prefix, .. } = &mut hint {
-            *prefix = format!("{doc_id}#");
-        }
+        let hint = Hint::ClosestAnchor {
+            doc_id: doc_id.to_string(),
+            anchor: anchor.to_string(),
+        };
         out.push(Pending::new(
             at(
                 RuleCode::RefUnknownAnchor,
