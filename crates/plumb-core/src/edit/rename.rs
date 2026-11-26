@@ -192,13 +192,15 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
             match old_a.anchor() {
                 None => {
                     let l = line_text(text, &starts, d.id_line);
-                    set_line(
-                        &mut le,
-                        text,
-                        &starts,
-                        d.id_line,
-                        &replace_id_value(&l, old, new),
-                    );
+                    let Some(new_line) = replace_id_value(&l, old, new) else {
+                        return Edit::refused(cannot_rewrite(
+                            RuleCode::IdFormat,
+                            &d.path,
+                            d.id_line,
+                            old,
+                        ));
+                    };
+                    set_line(&mut le, text, &starts, d.id_line, &new_line);
                 }
                 Some(a) => {
                     let s = d
@@ -208,13 +210,15 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
                         .expect("the old section exists");
                     let l = line_text(text, &starts, s.anchor_line);
                     let b = new_a.anchor().expect("section");
-                    set_line(
-                        &mut le,
-                        text,
-                        &starts,
-                        s.anchor_line,
-                        &replace_marker_arg(&l, a, b),
-                    );
+                    let Some(new_line) = replace_marker_arg(&l, a, b) else {
+                        return Edit::refused(cannot_rewrite(
+                            RuleCode::MarkerMalformed,
+                            &d.path,
+                            s.anchor_line,
+                            a,
+                        ));
+                    };
+                    set_line(&mut le, text, &starts, s.anchor_line, &new_line);
                 }
             }
         }
@@ -242,13 +246,15 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         for (target, line) in markers {
             if let Some(n) = map_str(target) {
                 let l = line_text(text, &starts, line);
-                set_line(
-                    &mut le,
-                    text,
-                    &starts,
-                    line,
-                    &replace_marker_arg(&l, target, &n),
-                );
+                let Some(new_line) = replace_marker_arg(&l, target, &n) else {
+                    return Edit::refused(cannot_rewrite(
+                        RuleCode::MarkerMalformed,
+                        &d.path,
+                        line,
+                        target,
+                    ));
+                };
+                set_line(&mut le, text, &starts, line, &new_line);
             }
         }
         if let Some(fe) = le.into_file_edit(&d.path, text) {
@@ -314,4 +320,19 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
 
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Edit::planned(EditPlan { files, lock, acks })
+}
+
+/// rename-id found `value` at `path:line` but cannot rewrite that line in place (e.g. an `id`
+/// written as a block scalar): refuse, so no reference or declaration is left unrenamed.
+fn cannot_rewrite(rule: RuleCode, path: &crate::model::RelPath, line: u32, value: &str) -> Refusal {
+    Refusal::at(
+        rule,
+        path,
+        line,
+        value,
+        format!(
+            "rename-id cannot rewrite `{value}` on this line in place (it is not written as a plain or quoted value on one line); nothing was changed"
+        ),
+        "write the value on one line (e.g. `id: <id>`), then run rename-id again",
+    )
 }

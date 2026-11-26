@@ -859,3 +859,28 @@ fn rename_id_named_like_a_ref_type() {
         validate(&after).result.findings
     );
 }
+
+/// Review follow-up (a): when the `id:` line cannot be rewritten in place (here a folded block
+/// scalar, which parses to the same ID), rename-id refuses and plans nothing instead of
+/// silently leaving the declaration unchanged.
+#[test]
+fn rename_id_refuses_an_id_line_it_cannot_rewrite() {
+    let mut c = locked("renames");
+    let p = rel("rules/payment-terms.md");
+    let text = c.files()[&p].replace("id: rule-payment-terms\n", "id: >-\n  rule-payment-terms\n");
+    c.insert_file(p.clone(), &text);
+    let (lock, _) = read_lock(&render(&c));
+    c.lock = Some(lock);
+    assert!(
+        validate(&c).result.findings.iter().all(|f| f.path != p),
+        "the block scalar is a valid ID"
+    );
+    let e = rename_id(&c, "rule-payment-terms", "rule-payment-conditions");
+    let r = e.result.refused.as_ref().expect("refused");
+    assert_eq!(
+        r.path.as_ref().map(|p| p.as_str()),
+        Some("rules/payment-terms.md")
+    );
+    assert!(r.message.contains("cannot rewrite"), "{}", r.message);
+    assert!(e.plan.is_empty());
+}

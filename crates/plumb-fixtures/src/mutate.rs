@@ -1,11 +1,12 @@
 //! Mutation catalog (T033, research R13): deliberately broken variants of a generated corpus,
 //! with a manifest of every injected error and its exact expected finding.
 //!
-//! One mutation per US1 rule code, except:
+//! One mutation per validation rule code, `term.duplicate` included, except:
 //! - `file.encoding`: it only arises when reading files from disk (CLI tests cover it);
 //! - `constraint.max`: the example schema declares no `max` constraint (hand-written fixtures
 //!   cover it);
-//! - `term.duplicate` and `acks.*`: later user stories.
+//! - `acks.*`: they concern `plumb.acks`, not corpus files (the acks-union-merge fixtures
+//!   cover them).
 //!
 //! Every mutation edits a file no other mutation touches, and targets are chosen so no
 //! finding cascades into another: procedures have no incoming references, so they host the

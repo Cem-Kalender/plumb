@@ -384,20 +384,20 @@ pub(crate) fn marker_arg_span(line: &str) -> Option<(usize, usize)> {
 }
 
 /// `line` with the marker argument `old` replaced by `new`; only the argument is touched
-/// (never the keyword or anything else that happens to read the same).
-pub(crate) fn replace_marker_arg(line: &str, old: &str, new: &str) -> String {
+/// (never the keyword or anything else that happens to read the same). `None` when the line has
+/// no marker argument `old`: the caller must refuse rather than leave it unchanged.
+pub(crate) fn replace_marker_arg(line: &str, old: &str, new: &str) -> Option<String> {
     match marker_arg_span(line) {
-        Some((a, b)) if &line[a..b] == old => format!("{}{new}{}", &line[..a], &line[b..]),
-        _ => line.to_string(),
+        Some((a, b)) if &line[a..b] == old => Some(format!("{}{new}{}", &line[..a], &line[b..])),
+        _ => None,
     }
 }
 
 /// `line` (`id: <value>`, the value plain or quoted) with the value `old` replaced by `new`;
-/// only the value is touched.
-pub(crate) fn replace_id_value(line: &str, old: &str, new: &str) -> String {
-    let Some(colon) = line.find(':') else {
-        return line.to_string();
-    };
+/// only the value is touched. `None` when the value is not written on this line in one of those
+/// forms (e.g. a block scalar): the caller must refuse rather than leave it unchanged.
+pub(crate) fn replace_id_value(line: &str, old: &str, new: &str) -> Option<String> {
+    let colon = line.find(':')?;
     let rest = &line[colon + 1..];
     let mut start = colon + 1 + (rest.len() - rest.trim_start().len());
     if line[start..].starts_with(['"', '\'']) {
@@ -409,9 +409,13 @@ pub(crate) fn replace_id_value(line: &str, old: &str, new: &str) -> String {
             .next()
             .is_none_or(|c| !is_slug_char(c) && c != '#')
     {
-        format!("{}{new}{}", &line[..start], &line[start + old.len()..])
+        Some(format!(
+            "{}{new}{}",
+            &line[..start],
+            &line[start + old.len()..]
+        ))
     } else {
-        line.to_string()
+        None
     }
 }
 
@@ -695,31 +699,30 @@ mod tests {
     fn marker_arguments() {
         let l = "<!-- plumb:anchor anchor -->";
         assert_eq!(
-            replace_marker_arg(l, "anchor", "scope2"),
-            "<!-- plumb:anchor scope2 -->"
+            replace_marker_arg(l, "anchor", "scope2").as_deref(),
+            Some("<!-- plumb:anchor scope2 -->")
         );
         let l = "<!-- plumb:anchor plumb-->";
         assert_eq!(
-            replace_marker_arg(l, "plumb", "x"),
-            "<!-- plumb:anchor x-->"
+            replace_marker_arg(l, "plumb", "x").as_deref(),
+            Some("<!-- plumb:anchor x-->")
         );
         let l = "<!-- plumb:rule-a rule-a -->";
         assert_eq!(
-            replace_marker_arg(l, "rule-a", "rule-b"),
-            "<!-- plumb:rule-a rule-b -->"
+            replace_marker_arg(l, "rule-a", "rule-b").as_deref(),
+            Some("<!-- plumb:rule-a rule-b -->")
+        );
+        assert_eq!(replace_marker_arg(l, "rule-x", "rule-b"), None);
+        assert_eq!(
+            replace_id_value("id: rule-a", "rule-a", "rule-b").as_deref(),
+            Some("id: rule-b")
         );
         assert_eq!(
-            replace_id_value("id: rule-a", "rule-a", "rule-b"),
-            "id: rule-b"
+            replace_id_value("id: \"rule-a\"", "rule-a", "rule-b").as_deref(),
+            Some("id: \"rule-b\"")
         );
-        assert_eq!(
-            replace_id_value("id: \"rule-a\"", "rule-a", "rule-b"),
-            "id: \"rule-b\""
-        );
-        assert_eq!(
-            replace_id_value("id: rule-ab", "rule-a", "rule-b"),
-            "id: rule-ab"
-        );
+        assert_eq!(replace_id_value("id: rule-ab", "rule-a", "rule-b"), None);
+        assert_eq!(replace_id_value("id: >-", "rule-a", "rule-b"), None);
     }
 
     #[test]
