@@ -1,0 +1,461 @@
+{
+  "complete": false,
+  "nodes": [
+    {
+      "address": "def-badtype",
+      "kind": "file",
+      "doc_type": null,
+      "path": "misc/bad-type.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "def-dupkey",
+      "kind": "file",
+      "doc_type": "definition",
+      "path": "misc/dupkey.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "def-grace-a",
+      "kind": "file",
+      "doc_type": "definition",
+      "path": "definitions/grace-a.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "def-grace-b",
+      "kind": "file",
+      "doc_type": "definition",
+      "path": "definitions/grace-b.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "def-invoice",
+      "kind": "file",
+      "doc_type": "definition",
+      "path": "definitions/invoice.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "def-notype",
+      "kind": "file",
+      "doc_type": null,
+      "path": "misc/no-type.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "proc-norule",
+      "kind": "file",
+      "doc_type": "procedure",
+      "path": "procedures/no-rule.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "proc-refs",
+      "kind": "file",
+      "doc_type": "procedure",
+      "path": "procedures/refs.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "proc-refs#step-1",
+      "kind": "section",
+      "doc_type": "procedure",
+      "path": "procedures/refs.md",
+      "line": 8,
+      "parent": "proc-refs"
+    },
+    {
+      "address": "proc-refs#step-2",
+      "kind": "section",
+      "doc_type": "procedure",
+      "path": "procedures/refs.md",
+      "line": 12,
+      "parent": "proc-refs"
+    },
+    {
+      "address": "proc-refs#step-3",
+      "kind": "section",
+      "doc_type": "procedure",
+      "path": "procedures/refs.md",
+      "line": 16,
+      "parent": "proc-refs"
+    },
+    {
+      "address": "proc-refs#step-4",
+      "kind": "section",
+      "doc_type": "procedure",
+      "path": "procedures/refs.md",
+      "line": 20,
+      "parent": "proc-refs"
+    },
+    {
+      "address": "proc-refs#step-5",
+      "kind": "section",
+      "doc_type": "procedure",
+      "path": "procedures/refs.md",
+      "line": 24,
+      "parent": "proc-refs"
+    },
+    {
+      "address": "proc-refs#step-6",
+      "kind": "section",
+      "doc_type": "procedure",
+      "path": "procedures/refs.md",
+      "line": 28,
+      "parent": "proc-refs"
+    },
+    {
+      "address": "proc-refs#step-7",
+      "kind": "section",
+      "doc_type": "procedure",
+      "path": "procedures/refs.md",
+      "line": 32,
+      "parent": "proc-refs"
+    },
+    {
+      "address": "proc-refs#step-8",
+      "kind": "section",
+      "doc_type": "procedure",
+      "path": "procedures/refs.md",
+      "line": 36,
+      "parent": "proc-refs"
+    },
+    {
+      "address": "proc-refs#step-9",
+      "kind": "section",
+      "doc_type": "procedure",
+      "path": "procedures/refs.md",
+      "line": 40,
+      "parent": "proc-refs"
+    },
+    {
+      "address": "proc-status",
+      "kind": "file",
+      "doc_type": "procedure",
+      "path": "procedures/status.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "proc-status#step",
+      "kind": "section",
+      "doc_type": "procedure",
+      "path": "procedures/status.md",
+      "line": 9,
+      "parent": "proc-status"
+    },
+    {
+      "address": "reg-act",
+      "kind": "file",
+      "doc_type": "regulation",
+      "path": "regulations/act.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "reg-act#a1",
+      "kind": "section",
+      "doc_type": "regulation",
+      "path": "regulations/act.md",
+      "line": 8,
+      "parent": "reg-act"
+    },
+    {
+      "address": "reg-act#a2",
+      "kind": "section",
+      "doc_type": "regulation",
+      "path": "regulations/act.md",
+      "line": 13,
+      "parent": "reg-act"
+    },
+    {
+      "address": "reg-cyc",
+      "kind": "file",
+      "doc_type": "regulation",
+      "path": "regulations/cyc.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "reg-cyc#c1",
+      "kind": "section",
+      "doc_type": "regulation",
+      "path": "regulations/cyc.md",
+      "line": 8,
+      "parent": "reg-cyc"
+    },
+    {
+      "address": "reg-forbid",
+      "kind": "file",
+      "doc_type": "regulation",
+      "path": "regulations/forbid.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "reg-forbid#x",
+      "kind": "section",
+      "doc_type": "regulation",
+      "path": "regulations/forbid.md",
+      "line": 8,
+      "parent": "reg-forbid"
+    },
+    {
+      "address": "rule-bad-fields",
+      "kind": "file",
+      "doc_type": "rule",
+      "path": "rules/bad-fields.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "rule-base",
+      "kind": "file",
+      "doc_type": "rule",
+      "path": "rules/base.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "rule-base#s1",
+      "kind": "section",
+      "doc_type": "rule",
+      "path": "rules/base.md",
+      "line": 8,
+      "parent": "rule-base"
+    },
+    {
+      "address": "rule-cyc",
+      "kind": "file",
+      "doc_type": "rule",
+      "path": "rules/cyc.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "rule-cyc#r1",
+      "kind": "section",
+      "doc_type": "rule",
+      "path": "rules/cyc.md",
+      "line": 8,
+      "parent": "rule-cyc"
+    },
+    {
+      "address": "rule-many",
+      "kind": "file",
+      "doc_type": "rule",
+      "path": "rules/many-regs.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "rule-many#one",
+      "kind": "section",
+      "doc_type": "rule",
+      "path": "rules/many-regs.md",
+      "line": 11,
+      "parent": "rule-many"
+    },
+    {
+      "address": "rule-markers",
+      "kind": "file",
+      "doc_type": "rule",
+      "path": "rules/markers.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "rule-markers#a",
+      "kind": "section",
+      "doc_type": "rule",
+      "path": "rules/markers.md",
+      "line": 9,
+      "parent": "rule-markers"
+    },
+    {
+      "address": "rule-markers#b",
+      "kind": "section",
+      "doc_type": "rule",
+      "path": "rules/markers.md",
+      "line": 17,
+      "parent": "rule-markers"
+    },
+    {
+      "address": "rule-no-title",
+      "kind": "file",
+      "doc_type": "rule",
+      "path": "rules/no-title.md",
+      "line": 1,
+      "parent": null
+    },
+    {
+      "address": "rule-no-title#body",
+      "kind": "section",
+      "doc_type": "rule",
+      "path": "rules/no-title.md",
+      "line": 8,
+      "parent": "rule-no-title"
+    }
+  ],
+  "edges": [
+    {
+      "from": "proc-norule",
+      "to": "rule-base#s1",
+      "type": "see-also",
+      "class": "soft",
+      "path": "procedures/no-rule.md",
+      "line": 7
+    },
+    {
+      "from": "proc-refs#step-1",
+      "to": "rule-base#s1",
+      "type": "requires",
+      "class": "hard",
+      "path": "procedures/refs.md",
+      "line": 10
+    },
+    {
+      "from": "proc-status#step",
+      "to": "rule-base#s1",
+      "type": "requires",
+      "class": "hard",
+      "path": "procedures/status.md",
+      "line": 11
+    },
+    {
+      "from": "reg-cyc#c1",
+      "to": "rule-cyc",
+      "type": "requires",
+      "class": "hard",
+      "path": "regulations/cyc.md",
+      "line": 10
+    },
+    {
+      "from": "reg-forbid#x",
+      "to": "proc-status",
+      "type": "requires",
+      "class": "hard",
+      "path": "regulations/forbid.md",
+      "line": 10
+    },
+    {
+      "from": "rule-base#s1",
+      "to": "reg-act#a1",
+      "type": "requires",
+      "class": "hard",
+      "path": "rules/base.md",
+      "line": 10
+    },
+    {
+      "from": "rule-cyc#r1",
+      "to": "reg-cyc#c1",
+      "type": "requires",
+      "class": "hard",
+      "path": "rules/cyc.md",
+      "line": 10
+    },
+    {
+      "from": "rule-many",
+      "to": "reg-act",
+      "type": "requires",
+      "class": "hard",
+      "path": "rules/many-regs.md",
+      "line": 7
+    },
+    {
+      "from": "rule-many#one",
+      "to": "reg-act#a1",
+      "type": "requires",
+      "class": "hard",
+      "path": "rules/many-regs.md",
+      "line": 13
+    },
+    {
+      "from": "rule-many#one",
+      "to": "reg-act#a2",
+      "type": "requires",
+      "class": "hard",
+      "path": "rules/many-regs.md",
+      "line": 14
+    },
+    {
+      "from": "rule-markers#a",
+      "to": "reg-act#a1",
+      "type": "requires",
+      "class": "hard",
+      "path": "rules/markers.md",
+      "line": 11
+    },
+    {
+      "from": "rule-no-title#body",
+      "to": "reg-act#a2",
+      "type": "requires",
+      "class": "hard",
+      "path": "rules/no-title.md",
+      "line": 10
+    }
+  ],
+  "cycles": [
+    {
+      "members": [
+        "reg-cyc#c1",
+        "rule-cyc",
+        "rule-cyc#r1"
+      ],
+      "example": [
+        {
+          "from": "reg-cyc#c1",
+          "to": "rule-cyc",
+          "kind": "ref",
+          "type": "requires",
+          "path": "regulations/cyc.md",
+          "line": 10
+        },
+        {
+          "from": "rule-cyc",
+          "to": "rule-cyc#r1",
+          "kind": "contains",
+          "type": null,
+          "path": null,
+          "line": null
+        },
+        {
+          "from": "rule-cyc#r1",
+          "to": "reg-cyc#c1",
+          "kind": "ref",
+          "type": "requires",
+          "path": "rules/cyc.md",
+          "line": 10
+        }
+      ],
+      "allowed": false,
+      "disallowed": [
+        {
+          "from": "reg-cyc#c1",
+          "to": "rule-cyc",
+          "kind": "ref",
+          "type": "requires",
+          "path": "regulations/cyc.md",
+          "line": 10
+        },
+        {
+          "from": "rule-cyc#r1",
+          "to": "reg-cyc#c1",
+          "kind": "ref",
+          "type": "requires",
+          "path": "rules/cyc.md",
+          "line": 10
+        }
+      ]
+    }
+  ]
+}

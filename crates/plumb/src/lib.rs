@@ -92,6 +92,7 @@ fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) 
         }
         Command::Stale { baseline } => commands::stale::run(cli, env, baseline.as_deref(), out),
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
+        Command::Graph => commands::graph::run(cli, env, out),
         Command::Guide {
             out: out_arg,
             check,

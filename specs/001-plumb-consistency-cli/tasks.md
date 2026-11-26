@@ -330,13 +330,13 @@ outdated guidance.
 
 ### Tests for User Story 9 (MANDATORY) ⚠️
 
-- [ ] T109 [P] [US9] Reuse `tests/fixtures/impact-graph/` for the clean case and `tests/fixtures/validate-broken/` for the incomplete case; add `expected-graph.json` to each
-- [ ] T110 [P] [US9] Write golden and determinism tests for `graph` in `crates/plumb-core/tests/graph_export.rs`
+- [X] T109 [P] [US9] Reuse `tests/fixtures/impact-graph/` for the clean case and `tests/fixtures/validate-broken/` for the incomplete case; add `expected-graph.json` to each
+- [X] T110 [P] [US9] Write golden and determinism tests for `graph` in `crates/plumb-core/tests/graph_export.rs`
 
 ### Implementation for User Story 9
 
-- [ ] T111 [US9] Implement the export in `crates/plumb-core/src/export.rs` per contracts/output-json.md (`nodes`, `edges`, `cycles`, sorted; `complete: false` when validation errors exist) (FR-039)
-- [ ] T112 [US9] Wire `plumb graph` in `crates/plumb/src/commands/graph.rs` (text format prints a summary)
+- [X] T111 [US9] Implement the export in `crates/plumb-core/src/export.rs` per contracts/output-json.md (`nodes`, `edges`, `cycles`, sorted; `complete: false` when validation errors exist) (FR-039)
+- [X] T112 [US9] Wire `plumb graph` in `crates/plumb/src/commands/graph.rs` (text format prints a summary)
 
 **Checkpoint**: all user stories are independently functional.
 

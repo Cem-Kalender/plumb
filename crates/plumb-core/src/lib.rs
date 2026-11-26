@@ -2,6 +2,7 @@
 //! returns results; it never touches the filesystem, git or a terminal.
 
 pub mod canon;
+pub mod export;
 pub mod graph;
 pub mod guide;
 pub mod hints;
