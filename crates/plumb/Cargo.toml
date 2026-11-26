@@ -23,6 +23,8 @@ rayon.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+# Golden outputs of the hook adapters (T085).
+insta.workspace = true
 plumb-fixtures.workspace = true
 
 [lints]

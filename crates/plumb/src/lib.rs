@@ -6,6 +6,7 @@ pub mod cli;
 pub mod commands;
 pub mod exit;
 pub mod fs;
+pub mod hook;
 pub mod render;
 
 use std::ffi::OsString;
@@ -17,7 +18,7 @@ use plumb_core::output::{Envelope, OutputError};
 use plumb_core::{Corpus, InputError, InputErrorKind};
 use serde::Serialize;
 
-use crate::cli::{Cli, Command, Format};
+use crate::cli::{Cli, Command, Format, HookAgent};
 use crate::exit::Exit;
 use crate::fs::{Lister, LoadError, find_root, load_corpus};
 
@@ -29,8 +30,25 @@ pub struct Env<'a> {
     pub threads: Option<usize>,
 }
 
-/// Run plumb with `args` (including the program name). Returns the exit code.
+/// Run plumb with `args` (including the program name) and an empty stdin. Returns the exit
+/// code.
 pub fn run<I, T>(args: I, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) -> i32
+where
+    I: IntoIterator<Item = T>,
+    T: Into<OsString> + Clone,
+{
+    run_io(args, env, &mut std::io::empty(), out, err)
+}
+
+/// Run plumb with `args` and `stdin`. Only the hook adapters read stdin (all of it, before
+/// anything else runs); other commands never touch it, so they cannot block on a terminal.
+pub fn run_io<I, T>(
+    args: I,
+    env: &Env<'_>,
+    stdin: &mut dyn std::io::Read,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> i32
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
@@ -52,13 +70,23 @@ where
             return code;
         }
     };
+    let input = if matches!(cli.command, Command::Hook { .. }) {
+        let mut bytes = Vec::new();
+        match stdin.read_to_end(&mut bytes) {
+            Ok(_) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
+            Err(e) => Err(format!("cannot read the hook input: {}", e.kind())),
+        }
+    } else {
+        Ok(String::new())
+    };
+    let input = &input;
     match env.threads {
         Some(n) => match rayon::ThreadPoolBuilder::new().num_threads(n).build() {
             Ok(pool) => {
                 // Output is buffered so the closure is Send; written once the command ends.
                 let (code, o, e) = pool.install(|| {
                     let (mut o, mut e) = (Vec::new(), Vec::new());
-                    let code = dispatch(&cli, env, &mut o, &mut e);
+                    let code = dispatch(&cli, env, input, &mut o, &mut e);
                     (code, o, e)
                 });
                 let _ = out.write_all(&o);
@@ -70,11 +98,17 @@ where
                 Exit::Input.code()
             }
         },
-        None => dispatch(&cli, env, out, err),
+        None => dispatch(&cli, env, input, out, err),
     }
 }
 
-fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+fn dispatch(
+    cli: &Cli,
+    env: &Env<'_>,
+    input: &Result<String, String>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> i32 {
     match &cli.command {
         Command::Validate => commands::validate::run(cli, env, out),
         Command::Impact {
@@ -83,13 +117,19 @@ fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) 
             changed: false,
             baseline: None,
         } => commands::impact::run(cli, env, target, *soft, out),
+        Command::Impact {
+            target,
+            soft,
+            changed: true,
+            baseline,
+        } => commands::impact::run_changed(cli, env, target, *soft, baseline.as_deref(), out),
         Command::Impact { .. } => {
-            let _ = writeln!(
-                err,
-                "plumb impact: --changed and --baseline are not implemented yet (US3)"
-            );
+            let _ = writeln!(err, "plumb impact: --baseline applies only with --changed");
             Exit::Usage.code()
         }
+        Command::Hook {
+            agent: HookAgent::Claude { event },
+        } => commands::hook::run(cli, env, event, input, out),
         Command::Stale { baseline } => commands::stale::run(cli, env, baseline.as_deref(), out),
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
         Command::Ack {

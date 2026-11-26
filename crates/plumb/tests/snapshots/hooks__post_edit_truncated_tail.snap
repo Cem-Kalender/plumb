@@ -1,0 +1,8 @@
+---
+source: crates/plumb/tests/hooks.rs
+assertion_line: 166
+expression: "ctx.lines().rev().take(3).collect::<Vec<_>>().join(\"\\n\")"
+---
+plumb: list truncated, 22 more entries omitted. Full list: plumb impact --changed rules/fees.md
+direct 1 proc-fee-check-128 (hard) via procedures/bulk/fee-128.md:7
+direct 1 proc-fee-check-127 (hard) via procedures/bulk/fee-127.md:7

@@ -10,6 +10,11 @@
 //! T057, same corpus: (d) the real single-target `impact` (parse, graph, validation for the
 //! findings count, target resolution, 0-1 BFS, soft referrers, cycles) on that article, with
 //! `--soft`; (e) a full `validate`.
+//!
+//! T088, same corpus: (f) the real `impact --changed` path — reading the committed lock, then
+//! parsing the corpus (every file is fingerprinted while parsing), comparing the edited file's
+//! fingerprints with the lock, and computing impact — after one section of the regulation file
+//! with the most dependents was edited.
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use plumb_core::Corpus;
@@ -101,5 +106,87 @@ fn t027(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, t027);
+fn t088(c: &mut Criterion) {
+    let (base, lock_text) = corpus_2000();
+    let parsed = base.parse();
+    // The regulation file whose sections have the most hard dependents.
+    let file = parsed
+        .documents
+        .iter()
+        .filter(|d| {
+            d.id.as_ref()
+                .is_some_and(|i| i.as_str().starts_with("reg-"))
+        })
+        .max_by_key(|d| {
+            let id = d.id.as_ref().unwrap();
+            let n: usize = d
+                .sections
+                .iter()
+                .map(|s| {
+                    parsed
+                        .graph
+                        .propagation_dependents(&Address::section(id, &s.anchor))
+                        .len()
+                })
+                .sum();
+            (n, std::cmp::Reverse(d.path.clone()))
+        })
+        .unwrap();
+    let path = file.path.clone();
+    // Append a paragraph to the end of its section with the most dependents.
+    let id = file.id.as_ref().unwrap();
+    let section = file
+        .sections
+        .iter()
+        .max_by_key(|s| {
+            parsed
+                .graph
+                .propagation_dependents(&Address::section(id, &s.anchor))
+                .len()
+        })
+        .unwrap();
+    let at = section.range.end;
+    let mut edited = Corpus::new(base.schema.clone());
+    for (p, text) in base.files() {
+        let text = if *p == path {
+            format!(
+                "{}\nEdited for the benchmark.\n\n{}",
+                &text[..at],
+                &text[at..]
+            )
+        } else {
+            text.clone()
+        };
+        edited.insert_file(p.clone(), &text);
+    }
+    let run = |c: &Corpus| {
+        let mut c = c.clone();
+        c.lock = Some(read_lock(&lock_text).0);
+        plumb_core::impact::impact_changed(
+            &c,
+            &plumb_core::impact::ChangedRequest {
+                target: path.as_str(),
+                soft: false,
+                fallback: false,
+            },
+        )
+    };
+    let r = run(&edited);
+    eprintln!(
+        "T088 impact --changed {}: {} changed, {} direct, {} transitive",
+        path,
+        r.result.changed.len(),
+        r.result.direct.len(),
+        r.result.transitive.len()
+    );
+    assert!(!r.result.changed.is_empty());
+    let mut group = c.benchmark_group("t088");
+    group.sample_size(20);
+    group.bench_function("f_impact_changed_2000", |b| {
+        b.iter(|| std::hint::black_box(run(&edited)))
+    });
+    group.finish();
+}
+
+criterion_group!(benches, t027, t088);
 criterion_main!(benches);

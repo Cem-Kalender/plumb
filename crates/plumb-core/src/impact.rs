@@ -95,6 +95,11 @@ pub struct ImpactResult {
     pub validation_findings: usize,
     /// Set when the target was refused; the lists are then empty.
     pub refused: Option<TargetError>,
+    /// `impact --changed` only (additive): what the changed items were compared with —
+    /// `committed` or `explicit` lock, or `none` for the post-edit adapter's no-lock fallback
+    /// (every section of the file counts as changed). Absent for a plain `impact`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed_against: Option<&'static str>,
 }
 
 /// An impact run: the result, whether all input was processed, and the input errors.
@@ -119,6 +124,7 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
         soft_requested: req.soft,
         validation_findings: validation.result.findings.len(),
         refused: None,
+        changed_against: None,
     };
     match resolve(corpus, &parsed, req.target) {
         Err(e) => result.refused = Some(e),
@@ -134,6 +140,120 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
     errors.sort();
     Impact {
         result,
+        complete: validation.complete,
+        errors,
+    }
+}
+
+/// What `impact --changed` computes impact for.
+pub struct ChangedRequest<'a> {
+    /// A corpus-relative path or a document ID (a whole file).
+    pub target: &'a str,
+    pub soft: bool,
+    /// Without a baseline, count every section of the file as changed (the post-edit adapter's
+    /// no-lock fallback) instead of reporting "no baseline".
+    pub fallback: bool,
+}
+
+/// An `impact --changed` run.
+#[derive(Clone, Debug)]
+pub struct ImpactChanged {
+    pub result: ImpactResult,
+    /// No explicit baseline and no committed lock, and no fallback requested (CLI exit 4).
+    pub no_baseline: bool,
+    /// The validation findings in the target file (the post-edit adapter shows them first).
+    pub file_findings: Vec<crate::validate::finding::Finding>,
+    pub complete: bool,
+    pub errors: Vec<InputError>,
+}
+
+/// `impact --changed <file>` (T088): the changed items are the file and those of its sections
+/// whose fingerprint differs from the baseline (the explicit baseline, else the committed lock),
+/// or that the baseline does not have (a new file or anchor counts entirely). A section change
+/// always changes its file's fingerprint, and its enclosing sections', so the set is closed under
+/// FR-015. Nothing changed (formatting or markers only) → no changed items and no dependents.
+pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChanged {
+    let parsed = corpus.parse();
+    let validation = crate::validate::validate_parsed(corpus, &parsed);
+    let (baseline, against) = match (&corpus.baseline, &corpus.lock) {
+        (Some(b), _) => (Some(b), "explicit"),
+        (None, Some(l)) => (Some(l), "committed"),
+        (None, None) => (None, "none"),
+    };
+    let no_baseline = baseline.is_none() && !req.fallback;
+    let mut result = ImpactResult {
+        changed: Vec::new(),
+        direct: Vec::new(),
+        transitive: Vec::new(),
+        soft: Vec::new(),
+        cycles: Vec::new(),
+        target: req.target.to_string(),
+        soft_requested: req.soft,
+        validation_findings: validation.result.findings.len(),
+        refused: None,
+        changed_against: (!no_baseline).then_some(against),
+    };
+    let mut file_findings = Vec::new();
+    let section = Address::parse(req.target).is_some_and(|a| !a.is_file());
+    let resolved = if section {
+        Err(refuse(
+            RuleCode::RefMalformed,
+            req.target,
+            format!(
+                "`--changed` takes a whole file, but `{}` is a section",
+                req.target
+            ),
+            "pass the file's corpus-relative path or its ID",
+        ))
+    } else {
+        resolve(corpus, &parsed, req.target)
+    };
+    match resolved {
+        Err(e) => result.refused = Some(e),
+        Ok(seeds) => {
+            if let Some(file) = seeds.first().map(|n| parsed.graph.address(*n))
+                && let Some(doc) = parsed
+                    .documents
+                    .iter()
+                    .find(|d| d.id.as_ref().map(|i| i.as_str()) == Some(file.doc_id()))
+            {
+                file_findings = validation
+                    .result
+                    .findings
+                    .iter()
+                    .filter(|f| f.path == doc.path)
+                    .cloned()
+                    .collect();
+            }
+            if !no_baseline {
+                let current = crate::stale::current_fingerprints(&parsed);
+                let changed: Vec<NodeIndex> = seeds
+                    .into_iter()
+                    .filter(|n| {
+                        crate::work::step(1);
+                        let a = parsed.graph.address(*n);
+                        match baseline.and_then(|b| b.nodes.get(a)) {
+                            None => true,
+                            Some(node) => current.get(a).copied() != Some(node.fp.as_str()),
+                        }
+                    })
+                    .collect();
+                compute(
+                    &parsed.graph,
+                    &validation.result.cycles,
+                    &changed,
+                    req.soft,
+                    &mut result,
+                );
+            }
+        }
+    }
+    let mut errors = corpus.input_errors.clone();
+    errors.sort();
+    ImpactChanged {
+        result,
+        no_baseline,
+        file_findings,
         complete: validation.complete,
         errors,
     }
@@ -533,6 +653,7 @@ mod tests {
                 soft_requested: true,
                 validation_findings: 0,
                 refused: None,
+                changed_against: None,
             };
             crate::work::take();
             compute(&parsed.graph, &[], &seeds, true, &mut out);

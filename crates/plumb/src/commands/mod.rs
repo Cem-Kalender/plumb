@@ -3,6 +3,7 @@
 pub mod ack;
 pub mod graph;
 pub mod guide;
+pub mod hook;
 pub mod impact;
 pub mod lock;
 pub mod stale;
