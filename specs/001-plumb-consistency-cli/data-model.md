@@ -1,0 +1,180 @@
+# Data Model: plumb
+
+All types live in `plumb-core`. Every collection that can reach output is a `BTreeMap`, a
+`BTreeSet` or a `Vec` sorted before use (research R8). Requirement IDs refer to
+[spec.md](spec.md).
+
+## Input
+
+### Corpus
+
+The in-memory input to every core operation. The CLI builds it; the core never touches disk.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `files` | `BTreeMap<RelPath, String>` | Corpus-relative path → UTF-8 content. Ordered by `RelPath` byte order. |
+| `schema` | `Schema` | Parsed `plumb.toml`. |
+| `lock` | `Option<Lock>` | Committed `plumb.lock`, if any. |
+| `baseline` | `Option<Lock>` | Explicit baseline (`--baseline`); defaults to `lock`. |
+| `acks` | `Acks` | Parsed `plumb.acks` (empty if absent). |
+
+**RelPath**: corpus-relative, `/`-separated, valid UTF-8, no `.`/`..` segments. Non-UTF-8 paths and
+content are errors (`file.encoding`). Paths are never absolute (Principle I).
+
+### Schema (`plumb.toml`)
+
+See [contracts/schema-toml.md](contracts/schema-toml.md) for the file format.
+
+| Entity | Fields | Rules |
+|--------|--------|-------|
+| `Schema` | `version`, `corpus` (include/exclude globs), `id` (`IdFormat`), `anchor` (`AnchorFormat`), `doc_types`, `ref_types`, `constraints`, `terms` | Every description present (FR-002); unknown keys are errors. |
+| `DocType` | `name`, `description`, `id_prefix`, `dir`, `fields: BTreeMap<String, FieldDef>` | `id_prefix` unique across types; `dir` is where `plumb new` creates files. |
+| `FieldDef` | `name`, `description`, `required: bool`, `kind` (`string`, `string-list`, `date`, `enum[...]`) | Names `id`, `type`, `refs` are reserved. |
+| `RefType` | `name`, `description`, `class` (`hard`/`soft`), `allow_cycles: bool` (default `false`) | `name` matches the marker keyword grammar; `anchor` is reserved. |
+| `Constraint` | `description`, `from` (doc type), `to` (doc type), `selector` (ref type name or class), `kind`: `min(n)` / `max(n)` / `forbid` | Evaluated on the finished graph (FR-013a). |
+| `IdFormat` | `slug_max_len` | ID = `<id_prefix>-<slug>`, slug `[a-z0-9]+(-[a-z0-9]+)*`. |
+| `AnchorFormat` | `max_len` | Anchor = `[a-z0-9]+(-[a-z0-9]+)*`. |
+| `TermsDef` | `field` (frontmatter field that declares terms), `description` | Normalization: case-fold + whitespace collapse (FR-036). |
+
+## Parsed model
+
+### Document
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `id` | `DocId` | From frontmatter `id`. |
+| `doc_type` | `String` | From frontmatter `type`. |
+| `path` | `RelPath` | Location only; never identity. |
+| `frontmatter` | `Frontmatter` | Ordered key/value tree with line numbers (research R2). |
+| `file_refs` | `Vec<Reference>` | From frontmatter `refs` (FR-007a). |
+| `terms` | `Vec<TermDecl>` | From the schema's terms field. |
+| `sections` | `Vec<Section>` | In document order. |
+| `fingerprint` | `Fingerprint` | File fingerprint (FR-019, FR-020d). |
+
+### Section
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `anchor` | `AnchorId` | From `<!-- plumb:anchor … -->` (FR-006a). |
+| `level` | `u8` | 2–6 (FR-007c). |
+| `heading_line` | `u32` | 1-based. |
+| `range` | byte range | Heading start → next heading of same or higher level (or EOF). |
+| `parent` | `Option<AnchorId>` | Nearest enclosing *anchored* section. |
+| `refs` | `Vec<Reference>` | From reference markers under the heading (FR-007b). |
+| `fingerprint` | `Fingerprint` | Over the canonical rendering of `range`, markers removed. Includes subsections. |
+
+Unanchored headings are not sections; their content belongs to the enclosing anchored section or
+the file.
+
+### Address
+
+`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: plain byte order of the string, so a file sorts
+directly before its sections (FR-017).
+
+### Reference
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `source` | `Address` | File (frontmatter ref) or section (marker). |
+| `target` | `Address` | As written. |
+| `ref_type` | `String` | Must exist in schema. |
+| `class` | `Hard` / `Soft` | From `RefType`. |
+| `origin` | `Frontmatter` / `Marker` | |
+| `loc` | `Location` | `RelPath` + 1-based line. |
+
+### Fingerprint
+
+128-bit truncated BLAKE3 of the canonical token stream, written as 32 lowercase hex characters
+(research R3).
+
+## Graph
+
+Built after all documents are parsed and sorted. Nodes are inserted in `Address` byte order, so
+petgraph indices — and therefore SCC discovery order — are deterministic.
+
+| Edge kind | Direction | Used by |
+|-----------|-----------|---------|
+| `Ref { hard }` | source → target | impact, stale, cycles, constraints, graph export |
+| `Ref { soft }` | source → target | impact (`--soft`), constraints, graph export |
+| `Contains` | section → parent section or file | impact propagation and cycle detection (FR-015, FR-018a) |
+
+**Propagation graph** = hard `Ref` edges + `Contains` edges. A change to node *n* affects every
+node that can reach *n* in this graph.
+
+## Results
+
+### Finding
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `rule` | `RuleCode` | Stable code, see [contracts/findings.md](contracts/findings.md). |
+| `path`, `line` | `RelPath`, `u32` | |
+| `value` | `String` | Offending value. |
+| `message` | `String` | |
+| `fix` | `String` | Always present (FR-010). |
+| `suggestion` | `Option<String>` | Deterministic hint, computed after findings are final (Principle I). |
+| `related` | `Vec<Location>` | Other locations (duplicates, cycle example). |
+
+Findings are sorted by (`path`, `line`, `rule`, `value`). There is one severity: error.
+
+### CycleComponent
+
+`members: Vec<Address>` (byte-sorted) and `example: Vec<CycleStep>`, where each step is a
+`Ref { loc }` or `Contains`. Example = shortest cycle through `members[0]`, with ties broken by
+lexicographic order of the address sequence (FR-018b).
+
+### ImpactEntry
+
+`address`, `distance: u32` (≥ 1), `class` (`hard` / `soft`), `via: Vec<Location>` (every reference
+that reaches this entry at its shortest distance). Sorted by (`distance`, `address`). Direct
+(distance 1) and transitive entries are in separate lists.
+
+### StaleEntry
+
+`dependent: Address`, `dependency: Address`, `baseline_fp`, `current_fp` (or `deleted`),
+`status`: `unresolved` / `updated` / `acknowledged`. Sorted by (`dependent`, `dependency`).
+
+## Files on disk
+
+### Lock (`plumb.lock`)
+
+See [contracts/lock-format.md](contracts/lock-format.md).
+
+| Entry | Fields |
+|-------|--------|
+| header | `plumb_lock` (format version) |
+| `node` | `addr`, `path`, `fp` — one per file and anchored section |
+| `edge` | `from`, `type`, `to` — one per declared reference |
+
+**Lifecycle**: written only by `plumb lock` (after the completion check passes) and rewritten by
+`plumb rename-id`. A new address has no entry (never stale); a removed address disappears at the
+next lock (FR-025d). Never hand-merged (FR-025c).
+
+### Acknowledgement (`plumb.acks`)
+
+See [contracts/acks-format.md](contracts/acks-format.md).
+
+| Field | Notes |
+|-------|-------|
+| `dependent` | Address of the stale source. |
+| `dependency` | Address of the changed target. |
+| `fp` | Dependency fingerprint being acknowledged. |
+| `reason` | Non-empty text. |
+
+**State transitions**:
+
+```text
+             ack (dependent stale vs dependency, reason given)
+  (none) ───────────────────────────────────────────────► active
+  active ── dependency fingerprint changes ─────────────► inert (no effect; dependent stale again)
+  inert ─── plumb ack --prune (fp ≠ fp in current lock) ─► removed
+  active/inert ── plumb rename-id ──────────────────────► same state, addresses rewritten
+```
+
+Lock never removes entries (FR-030).
+
+### Edit plan
+
+`new`, `link` and `rename-id` produce an `EditPlan` in the core: a sorted list of
+`(RelPath, Vec<ByteEdit>)` plus new lock and acks contents. The CLI applies it (research R15), so
+the core stays IO-free and every edit is snapshot-testable.

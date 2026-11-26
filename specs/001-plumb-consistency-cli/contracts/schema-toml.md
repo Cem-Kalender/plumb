@@ -1,0 +1,114 @@
+# Contract: `plumb.toml`
+
+Covers FR-001–FR-004, FR-013a, FR-018a, FR-036, FR-043. The schema is the single source of truth
+(Principle II). Unknown keys, missing descriptions and inconsistent definitions are schema errors:
+every command exits with code 3 before reading the corpus.
+
+## Example schema (policy knowledge base)
+
+```toml
+schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "drafts/**"]
+
+[id]
+slug_max_len = 60
+
+[anchor]
+max_len = 40
+
+[terms]
+field = "defines"
+description = "Terms this document is the single authoritative definition of."
+
+[doc_types.regulation]
+description = "External law or regulation, quoted or summarized. Use for text the organization does not control."
+id_prefix = "reg"
+dir = "regulations"
+[doc_types.regulation.fields.title]
+description = "Official short title."
+required = true
+kind = "string"
+
+[doc_types.rule]
+description = "An internal rule that implements one or more regulations."
+id_prefix = "rule"
+dir = "rules"
+[doc_types.rule.fields.title]
+description = "Short imperative title."
+required = true
+kind = "string"
+
+[doc_types.procedure]
+description = "Step-by-step instructions that carry out rules."
+id_prefix = "proc"
+dir = "procedures"
+[doc_types.procedure.fields.title]
+description = "Task-oriented title."
+required = true
+kind = "string"
+
+[doc_types.definition]
+description = "The single authoritative definition of one or more terms."
+id_prefix = "def"
+dir = "definitions"
+[doc_types.definition.fields.title]
+description = "The primary term."
+required = true
+kind = "string"
+
+[ref_types.requires]
+description = "The source is only correct if the target stays as it is. Use when a change in the target may require changing the source."
+class = "hard"
+
+[ref_types.uses-term]
+description = "The source uses a term defined by the target. Informational."
+class = "soft"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"
+
+[[constraints]]
+description = "Every procedure carries out at least one rule."
+from = "procedure"
+to = "rule"
+selector = "requires"
+min = 1
+
+[[constraints]]
+description = "Regulations never depend on internal procedures."
+from = "regulation"
+to = "procedure"
+selector = "class:hard"
+forbid = true
+```
+
+## Keys
+
+| Key | Required | Meaning |
+|-----|----------|---------|
+| `schema_version` | yes | Format version of this file. Currently `1`. |
+| `corpus.include` / `corpus.exclude` | no | Glob patterns relative to the corpus root. Default include: `**/*.md`. |
+| `id.slug_max_len` | no | Default 60. |
+| `anchor.max_len` | no | Default 40. |
+| `terms.field`, `terms.description` | no | Enables duplicate-definition checks (FR-036). |
+| `doc_types.<name>` | ≥1 | `description`, `id_prefix` (unique), `dir` (where `plumb new` puts files), `fields`. |
+| `doc_types.<name>.fields.<field>` | no | `description`, `required` (default false), `kind`: `string`, `string-list`, `date` (`YYYY-MM-DD`), `enum` with `values`. |
+| `ref_types.<name>` | ≥1 | `description`, `class` (`hard`/`soft`), `allow_cycles` (default `false`). `anchor` is reserved. |
+| `[[constraints]]` | no | `description`, `from`, `to`, `selector` (`<ref-type>` or `class:hard`/`class:soft`), and exactly one of `min`, `max` or `forbid = true`. |
+
+Reserved frontmatter keys: `id`, `type`, `refs`, and the terms field.
+
+## Derived uses
+
+| Consumer | What it reads |
+|----------|---------------|
+| Validation | Everything. |
+| `plumb new` | `doc_types` (`id_prefix`, `dir`, required fields). |
+| `plumb link` | `ref_types`. |
+| Graph and impact | `ref_types.*.class`. |
+| Cycle check | `ref_types.*.allow_cycles`. |
+| `plumb guide` | Every `description`, plus the marker and frontmatter syntax. |

@@ -1,0 +1,67 @@
+# Contract: `plumb.lock` and `plumb.acks`
+
+Covers FR-019, FR-025–FR-030. Both files live at the corpus root and are committed.
+
+## Common rules
+
+- UTF-8, `\n` line endings, final newline.
+- JSON Lines: line 1 is a header object; every following line is one entry.
+- Each object is written with a fixed key order and no insignificant whitespace.
+- Entries are sorted; unchanged entries produce byte-identical lines, so a diff shows only real
+  changes.
+- No timestamps, user names, absolute paths or host data.
+- Readers accept entries in any order and duplicates (after a union merge) and normalize on the
+  next write.
+
+## `plumb.lock`
+
+```jsonl
+{"plumb_lock":1}
+{"node":"proc-invoice-approval","path":"procedures/invoice-approval.md","fp":"8f1c0a7e3b9d4c2a61f0e5d7b8a93c41"}
+{"node":"proc-invoice-approval#step-2","path":"procedures/invoice-approval.md","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5"}
+{"node":"rule-payment-terms","path":"rules/payment-terms.md","fp":"c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1"}
+{"node":"rule-payment-terms#grace-period","path":"rules/payment-terms.md","fp":"5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d"}
+{"edge":"proc-invoice-approval#step-2","type":"requires","to":"rule-payment-terms#grace-period"}
+```
+
+| Entry | Keys (in order) | Sort |
+|-------|-----------------|------|
+| header | `plumb_lock` | first |
+| node | `node` (address), `path`, `fp` | by address, byte order |
+| edge | `edge` (source address), `type`, `to` | after all nodes; by (source, type, target) |
+
+- Written only by `plumb lock` and `plumb rename-id`.
+- `plumb lock --check` regenerates in memory and fails (exit 1) unless the result is byte-identical
+  to the committed file.
+- Merge conflicts: take either side, run `plumb lock` (FR-025c).
+
+## `plumb.acks`
+
+```jsonl
+{"plumb_acks":1}
+{"dependent":"proc-invoice-approval#step-2","dependency":"rule-payment-terms#grace-period","fp":"9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b","reason":"Grace period extended; step 2 already refers to 'the grace period' without a number."}
+```
+
+| Keys (in order) | Sort |
+|-----------------|------|
+| `dependent`, `dependency`, `fp`, `reason` | by (dependent, dependency, fp) |
+
+- `reason` is a JSON string; newlines are escaped, so each acknowledgement stays on one line.
+- Recommended `.gitattributes`: `plumb.acks merge=union`. Because each entry is one line, concurrent
+  additions merge without conflicts (FR-029). The setup docs include this line.
+- Written by `plumb ack`, `plumb ack --prune`, `plumb ack --normalize` and `plumb rename-id`. Never
+  by `plumb lock`. Every write produces the canonical form.
+
+### Canonical form and union merges
+
+A union merge can leave lines unsorted, duplicated, or produce two entries for the same key
+(`dependent`, `dependency`, `fp`) with different reasons.
+
+| State | Reported by `validate` as | Effect on staleness | Repair |
+|-------|---------------------------|---------------------|--------|
+| Lines out of order, or exact duplicates | `acks.not-canonical` (error) | None; entries are read normally | `plumb ack --normalize` |
+| Two entries with the same key and different content | `acks.conflict` (error, one per key, both lines listed) | The entries still count as an acknowledgement | Delete one line by hand, then `plumb ack --normalize` |
+| Line that is not valid JSON or misses a key | `acks.malformed` (error) | Entry ignored; `complete: false` | Fix by hand |
+
+The header line must be first and appear once; anything else is `acks.not-canonical`. Fixtures
+simulate union-merged files for each row.
