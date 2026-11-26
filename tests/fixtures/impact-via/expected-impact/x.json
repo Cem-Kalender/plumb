@@ -1,0 +1,14 @@
+{
+  "target": "rule-x",
+  "soft": false,
+  "changed": ["rule-x"],
+  "direct": [
+    {"address": "rule-f", "distance": 1, "class": "hard", "via": ["rules/f.md:7"]},
+    {"address": "rule-k", "distance": 1, "class": "hard", "via": ["rules/k.md:7"]}
+  ],
+  "transitive": [
+    {"address": "rule-g", "distance": 2, "class": "hard", "via": ["rules/g.md:7"]}
+  ],
+  "soft_entries": [],
+  "cycles": []
+}

@@ -1,0 +1,19 @@
+{
+  "target": "rule-t",
+  "soft": false,
+  "changed": ["rule-t"],
+  "direct": [
+    {"address": "rule-f", "distance": 1, "class": "hard", "via": ["rules/f.md:13"]},
+    {"address": "rule-f#s", "distance": 1, "class": "hard", "via": ["rules/f.md:13"]},
+    {"address": "rule-h", "distance": 1, "class": "hard", "via": ["rules/h.md:7", "rules/h.md:13"]},
+    {"address": "rule-h#a", "distance": 1, "class": "hard", "via": ["rules/h.md:13"]},
+    {"address": "rule-x", "distance": 1, "class": "hard", "via": ["rules/x.md:7"]},
+    {"address": "rule-y", "distance": 1, "class": "hard", "via": ["rules/y.md:7"]}
+  ],
+  "transitive": [
+    {"address": "rule-g", "distance": 2, "class": "hard", "via": ["rules/g.md:7"]},
+    {"address": "rule-k", "distance": 2, "class": "hard", "via": ["rules/k.md:7", "rules/k.md:8"]}
+  ],
+  "soft_entries": [],
+  "cycles": []
+}

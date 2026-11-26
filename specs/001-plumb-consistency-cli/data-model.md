@@ -158,12 +158,10 @@ that reaches this entry at its shortest distance). Sorted by (`distance`, `addre
 
 Entries are the affected addresses that are the source of a hard reference to an affected
 address; changed items (FR-015) are never entries, and addresses reached only through
-containment (the file of a dependent section) are not entries. `via` holds the references from
-the entry to affected addresses with the smallest (target distance + 1); this equals `distance`
-except when the entry is also reached at a smaller distance through containment, i.e. one of its
-own sections is a dependent: then `distance` is the smaller value and `via` still lists the entry's
-own references. In the `soft` list every entry has `distance` 1 and `class` `soft`; an address that
-is a hard dependent is listed only once, as hard.
+containment (the file of a dependent section) are not entries. `via` holds every reference on a
+shortest path to the entry, including a reference of one of its sections when the entry is
+reached through that section (containment costs 0). In the `soft` list every entry has
+`distance` 1 and `class` `soft`; an address that is a hard dependent is listed only once, as hard.
 
 ### TargetError
 

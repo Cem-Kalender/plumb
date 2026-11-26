@@ -10,10 +10,9 @@
 //!   Neighbours are visited in address order (the sorted graph helpers).
 //! - **Entries** (FR-017): every affected address, other than a changed item, that is the source
 //!   of a hard reference to an affected address. Its distance is the number of hard references on
-//!   the shortest path from the changed items. `via` lists the references from the entry to
-//!   affected addresses that reach it at its smallest reference distance. That equals the distance
-//!   unless the entry was reached more cheaply through one of its own sections (containment
-//!   shortcut); data-model.md `ImpactEntry` covers that case.
+//!   the shortest path from the changed items. `via` lists every reference on a shortest path to
+//!   it: its own references to an address one closer, and, through containment, those of its
+//!   sections at the same distance.
 //! - **Soft** (FR-016): with `--soft`, the direct soft referrers of the changed items, not
 //!   followed onward. An address that is already a hard dependent is listed once, as hard.
 //! - **Cycles** (FR-018): every cycle component that contains an affected address, in the
@@ -361,43 +360,31 @@ fn compute(
     out.changed.sort();
 
     // Entries: affected, not changed, and the source of a hard reference to an affected node.
+    // `via` is every reference on a shortest path to the entry (FR-017), including references
+    // of its sections that reach it through containment.
+    let mut vias: BTreeMap<NodeIndex, Vec<Location>> = BTreeMap::new();
     let mut hard: Vec<ImpactEntry> = Vec::new();
     for (&n, &d) in &dist {
         if changed.contains(&n) {
             continue;
         }
-        let mut best: Option<u32> = None;
-        let mut via: Vec<Location> = Vec::new();
-        for (to, kind) in g.outgoing(n) {
+        let is_source = g.outgoing(n).into_iter().any(|(to, kind)| {
             crate::work::step(1);
-            let EdgeKind::Ref {
-                class: RefClass::Hard,
-                loc,
-                ..
-            } = kind
-            else {
-                continue;
-            };
             crate::work::lookup(dist.len());
-            let Some(&td) = dist.get(&to) else { continue };
-            let rd = td + 1;
-            match best {
-                Some(b) if rd > b => {}
-                Some(b) if rd == b => via.push(loc.clone()),
-                _ => {
-                    best = Some(rd);
-                    via = vec![loc.clone()];
+            matches!(
+                kind,
+                EdgeKind::Ref {
+                    class: RefClass::Hard,
+                    ..
                 }
-            }
-        }
-        if best.is_some() {
-            via.sort();
-            via.dedup();
+            ) && dist.contains_key(&to)
+        });
+        if is_source {
             hard.push(ImpactEntry {
                 address: g.address(n).clone(),
                 distance: d,
                 class: "hard",
-                via,
+                via: shortest_via(g, &dist, n, &mut vias).to_vec(),
             });
         }
     }
@@ -455,6 +442,45 @@ fn compute(
         })
         .cloned()
         .collect();
+}
+
+/// The references on the shortest paths to the affected node `n` (distance ≥ 1): its own hard
+/// references to a node one closer, plus those of its sections at the same distance (a change to
+/// a section is a change to its containers, at cost 0). Memoized in `vias`; the recursion follows
+/// containment only, so its depth is the heading depth. Sorted by (path, line), no duplicates.
+fn shortest_via<'v>(
+    g: &Graph,
+    dist: &BTreeMap<NodeIndex, u32>,
+    n: NodeIndex,
+    vias: &'v mut BTreeMap<NodeIndex, Vec<Location>>,
+) -> &'v [Location] {
+    crate::work::lookup(vias.len());
+    if !vias.contains_key(&n) {
+        let d = dist[&n];
+        let mut via: Vec<Location> = Vec::new();
+        for (to, kind) in g.outgoing(n) {
+            crate::work::step(1);
+            crate::work::lookup(dist.len());
+            let Some(&td) = dist.get(&to) else { continue };
+            match kind {
+                EdgeKind::Ref {
+                    class: RefClass::Hard,
+                    loc,
+                    ..
+                } if td + 1 == d => via.push(loc.clone()),
+                EdgeKind::Contains if td == d => {
+                    let child = shortest_via(g, dist, to, vias);
+                    crate::work::step(child.len());
+                    via.extend_from_slice(child);
+                }
+                _ => {}
+            }
+        }
+        via.sort();
+        via.dedup();
+        vias.insert(n, via);
+    }
+    &vias[&n]
 }
 
 #[cfg(test)]
