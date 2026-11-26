@@ -132,7 +132,7 @@ manifest's findings on broken (SC-001, SC-014).
 
 ### Real-corpus checkpoint (needs user input)
 
-- [ ] T046 [US1] **STOP and ask the user** for a sample of real knowledge files from the target project. Run `plumb validate` on it with the example schema; record every finding that reveals a wrong schema or generator assumption as a new fixture under `tests/fixtures/real-sample/` (anonymized as the user directs) and add the case to `crates/plumb-core/tests/validate.rs`; adjust `examples/schema/plumb.toml` and `crates/plumb-fixtures/src/generate.rs` if needed. Record the outcome in `docs/real-corpus-check.md`. Do not start US2 until this is done
+- [ ] T046 [US1] **STOP and ask the user** for a sample of real knowledge files from the target project. Run `plumb validate` on it with the example schema; record every finding that reveals a wrong schema or generator assumption as a new fixture under `tests/fixtures/real-sample/` (anonymized as the user directs) and add the case to `crates/plumb-core/tests/validate.rs`; adjust `examples/schema/plumb.toml` and `crates/plumb-fixtures/src/generate.rs` if needed. Record the outcome in `docs/real-corpus-check.md`. Do not start US2 until this is done — SKIPPED by owner decision 2026-11-26; US2 proceeds on the example schema
 
 ---
 
