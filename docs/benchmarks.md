@@ -86,7 +86,7 @@ during discovery.
 | T027 (a) parse + graph, 2000 files | 9.67 ms |
 | T027 (b) lock read, 2000 files | 8.94 ms |
 | T027 (c) reverse lookup | 0.004 ms |
-| **T027 total** | **18.6 ms** (budget 2000 ms) |
+| **T027 total** | **18.6 ms** (budget 200 ms) |
 | Release `debug-parse`, corpus only (median of 21) | 66.9 ms |
 | + 51k-file `.git`, pruned by `**/.*/**` | 66.8 ms |
 | + 51k-file `.git`, not excluded | 106.2 ms |
