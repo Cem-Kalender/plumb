@@ -77,6 +77,19 @@ where
 fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     match &cli.command {
         Command::Validate => commands::validate::run(cli, env, out),
+        Command::Impact {
+            target,
+            soft,
+            changed: false,
+            baseline: None,
+        } => commands::impact::run(cli, env, target, *soft, out),
+        Command::Impact { .. } => {
+            let _ = writeln!(
+                err,
+                "plumb impact: --changed and --baseline are not implemented yet (US3)"
+            );
+            Exit::Usage.code()
+        }
         Command::DebugParse => debug_parse(cli, env, out),
         other => {
             let _ = writeln!(err, "plumb {}: not implemented yet", other.name());
@@ -87,7 +100,7 @@ fn dispatch(cli: &Cli, env: &Env<'_>, out: &mut dyn Write, err: &mut dyn Write) 
 
 /// Resolve the corpus root: `--root` (relative to the working directory) or the nearest
 /// ancestor containing `plumb.toml`.
-fn resolve_root(cli: &Cli, cwd: &Path) -> Result<PathBuf, Box<OutputError>> {
+pub(crate) fn resolve_root(cli: &Cli, cwd: &Path) -> Result<PathBuf, Box<OutputError>> {
     let no_corpus = |message: String| {
         Box::new(OutputError {
             code: None,

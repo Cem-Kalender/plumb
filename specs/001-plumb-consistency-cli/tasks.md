@@ -132,7 +132,7 @@ manifest's findings on broken (SC-001, SC-014).
 
 ### Real-corpus checkpoint (needs user input)
 
-- [ ] T046 [US1] **STOP and ask the user** for a sample of real knowledge files from the target project. Run `plumb validate` on it with the example schema; record every finding that reveals a wrong schema or generator assumption as a new fixture under `tests/fixtures/real-sample/` (anonymized as the user directs) and add the case to `crates/plumb-core/tests/validate.rs`; adjust `examples/schema/plumb.toml` and `crates/plumb-fixtures/src/generate.rs` if needed. Record the outcome in `docs/real-corpus-check.md`. Do not start US2 until this is done
+- [ ] T046 [US1] **STOP and ask the user** for a sample of real knowledge files from the target project. Run `plumb validate` on it with the example schema; record every finding that reveals a wrong schema or generator assumption as a new fixture under `tests/fixtures/real-sample/` (anonymized as the user directs) and add the case to `crates/plumb-core/tests/validate.rs`; adjust `examples/schema/plumb.toml` and `crates/plumb-fixtures/src/generate.rs` if needed. Record the outcome in `docs/real-corpus-check.md`. Do not start US2 until this is done — SKIPPED by owner decision 2026-11-26; US2 proceeds on the example schema
 
 ---
 
@@ -146,20 +146,20 @@ exactly.
 
 ### Tests for User Story 2 (MANDATORY) ⚠️
 
-- [ ] T047 [P] [US2] Create the clean fixture `tests/fixtures/impact-graph/` with a documented dependency graph (multi-level chains, file-level and section-level targets, containment, soft-only targets) and `expected-impact/*.json` for chosen targets
-- [ ] T048 [P] [US2] Create the broken fixture `tests/fixtures/impact-errors/` (unknown target ID, unknown anchor, path outside the corpus) with expected errors and suggestions
-- [ ] T049 [P] [US2] Create `tests/fixtures/impact-cycles/` (hard cycle A → B → C → A, section-to-file containment cycle) with the expected impact output including the cycle components
-- [ ] T050 [US2] Write fixture-driven impact tests in `crates/plumb-core/tests/impact.rs` covering Story 2 scenarios 1–6 (ID, path and address inputs give identical results)
-- [ ] T051 [P] [US2] Write JSON golden-output tests for `impact` (default, `--soft`, with cycles) in `crates/plumb-core/tests/golden_impact.rs`
-- [ ] T052 [P] [US2] Add `impact` to the determinism test in `crates/plumb/tests/determinism.rs`
+- [X] T047 [P] [US2] Create the clean fixture `tests/fixtures/impact-graph/` with a documented dependency graph (multi-level chains, file-level and section-level targets, containment, soft-only targets) and `expected-impact/*.json` for chosen targets
+- [X] T048 [P] [US2] Create the broken fixture `tests/fixtures/impact-errors/` (unknown target ID, unknown anchor, path outside the corpus) with expected errors and suggestions
+- [X] T049 [P] [US2] Create `tests/fixtures/impact-cycles/` (hard cycle A → B → C → A, section-to-file containment cycle) with the expected impact output including the cycle components
+- [X] T050 [US2] Write fixture-driven impact tests in `crates/plumb-core/tests/impact.rs` covering Story 2 scenarios 1–6 (ID, path and address inputs give identical results)
+- [X] T051 [P] [US2] Write JSON golden-output tests for `impact` (default, `--soft`, with cycles) in `crates/plumb-core/tests/golden_impact.rs`
+- [X] T052 [P] [US2] Add `impact` to the determinism test in `crates/plumb/tests/determinism.rs`
 
 ### Implementation for User Story 2
 
-- [ ] T053 [US2] Implement target resolution (file ID, corpus path, section address) in `crates/plumb-core/src/impact.rs`, with unknown targets as errors carrying suggestions
-- [ ] T054 [US2] Implement the 0-1 BFS over reversed propagation edges in `crates/plumb-core/src/impact.rs` per data-model.md `ImpactEntry.distance` (≥ 1, containment costs 0), `ImpactEntry.via` (all references reaching at shortest distance) and the (`distance`, `address`) sort; direct and transitive lists (FR-015–FR-017)
-- [ ] T055 [US2] Implement `--soft` (direct soft referrers of the changed item, its enclosing sections and file only; data-model.md `ImpactEntry.class`) and cycle-component reporting in impact output in `crates/plumb-core/src/impact.rs` (FR-016, FR-018)
-- [ ] T056 [US2] Wire `plumb impact` in `crates/plumb/src/commands/impact.rs` with JSON and text output
-- [ ] T057 [US2] Extend `crates/plumb-core/benches/wallclock.rs` with real single-file impact and a full `validate` (budget: under 2 s, SC-008) on the 2,000-file corpus and update `docs/benchmarks.md`
+- [X] T053 [US2] Implement target resolution (file ID, corpus path, section address) in `crates/plumb-core/src/impact.rs`, with unknown targets as errors carrying suggestions
+- [X] T054 [US2] Implement the 0-1 BFS over reversed propagation edges in `crates/plumb-core/src/impact.rs` per data-model.md `ImpactEntry.distance` (≥ 1, containment costs 0), `ImpactEntry.via` (all references reaching at shortest distance) and the (`distance`, `address`) sort; direct and transitive lists (FR-015–FR-017)
+- [X] T055 [US2] Implement `--soft` (direct soft referrers of the changed item, its enclosing sections and file only; data-model.md `ImpactEntry.class`) and cycle-component reporting in impact output in `crates/plumb-core/src/impact.rs` (FR-016, FR-018)
+- [X] T056 [US2] Wire `plumb impact` in `crates/plumb/src/commands/impact.rs` with JSON and text output
+- [X] T057 [US2] Extend `crates/plumb-core/benches/wallclock.rs` with real single-file impact and a full `validate` (budget: under 2 s, SC-008) on the 2,000-file corpus and update `docs/benchmarks.md`
 
 **Checkpoint**: US1 and US2 both work independently.
 

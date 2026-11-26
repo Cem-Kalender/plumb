@@ -1,0 +1,9 @@
+{
+  "target": "def-invoice#meaning",
+  "soft": false,
+  "changed": ["def-invoice", "def-invoice#meaning"],
+  "direct": [],
+  "transitive": [],
+  "soft_entries": [],
+  "cycles": []
+}

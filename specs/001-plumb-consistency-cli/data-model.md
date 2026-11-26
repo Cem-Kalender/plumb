@@ -156,6 +156,20 @@ included), `counts: BTreeMap<rule, n>`, `files: n` (corpus files validated).
 that reaches this entry at its shortest distance). Sorted by (`distance`, `address`). Direct
 (distance 1) and transitive entries are in separate lists.
 
+Entries are the affected addresses that are the source of a hard reference to an affected
+address; changed items (FR-015) are never entries, and addresses reached only through
+containment (the file of a dependent section) are not entries. `via` holds every reference on a
+shortest path to the entry, including a reference of one of its sections when the entry is
+reached through that section (containment costs 0). In the `soft` list every entry has
+`distance` 1 and `class` `soft`; an address that is a hard dependent is listed only once, as hard.
+
+### TargetError
+
+Why `impact` refused its target: `rule` (`ref.unknown-target`, `ref.unknown-anchor`,
+`ref.ambiguous-target`, `ref.deleted-target`, `ref.malformed`, `id.missing`, `id.format`),
+`value` (the target), `message`, `fix`, optional `suggestion` (the closest existing, unambiguous
+ID, anchor of the same file, or corpus path, by the R14 distance rule).
+
 ### OutputError
 
 An entry of the envelope's `errors` list: an input or schema error that is not a finding

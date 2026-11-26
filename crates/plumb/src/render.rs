@@ -1,6 +1,7 @@
 //! Text output: a rendering of the same result as JSON, one line per item. Never a source of
 //! information the JSON lacks (Principle IV).
 
+use plumb_core::impact::{Impact, ImpactEntry, ImpactResult};
 use plumb_core::output::OutputError;
 use plumb_core::validate::Validation;
 use plumb_core::validate::finding::Finding;
@@ -73,6 +74,104 @@ pub fn validate_summary(v: &Validation) -> String {
         n => format!("plumb validate: {n} findings in {} files", r.files),
     };
     if !v.complete {
+        s.push_str(" (incomplete: some input could not be processed)");
+    }
+    s
+}
+
+fn entry_line(list: &str, e: &ImpactEntry) -> String {
+    let via: Vec<String> = e
+        .via
+        .iter()
+        .map(|l| format!("{}:{}", esc(l.path.as_str()), l.line))
+        .collect();
+    format!(
+        "{list} {} {} ({}) via {}",
+        e.distance,
+        e.address,
+        e.class,
+        via.join(", ")
+    )
+}
+
+/// The `impact` result, one line per item: the refusal, or the changed items, the direct,
+/// transitive and soft entries (already sorted), and each traversed cycle component.
+pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(e) = &r.refused {
+        let mut s = format!(
+            "error: {}: {} [{}] — fix: {}",
+            e.rule.as_str(),
+            esc(&e.message),
+            esc(&e.value),
+            esc(&e.fix)
+        );
+        if let Some(sug) = &e.suggestion {
+            s.push_str(&format!(" (did you mean `{}`?)", esc(sug)));
+        }
+        lines.push(s);
+        return lines;
+    }
+    for c in &r.changed {
+        lines.push(format!("changed {c}"));
+    }
+    for e in &r.direct {
+        lines.push(entry_line("direct", e));
+    }
+    for e in &r.transitive {
+        lines.push(entry_line("transitive", e));
+    }
+    for e in &r.soft {
+        lines.push(entry_line("soft", e));
+    }
+    for c in &r.cycles {
+        let mut chain = c
+            .example
+            .first()
+            .map(|s| s.from.to_string())
+            .unwrap_or_default();
+        for s in &c.example {
+            chain.push_str(if s.kind == "contains" {
+                " =contains=> "
+            } else {
+                " -> "
+            });
+            chain.push_str(s.to.as_str());
+        }
+        let members: Vec<&str> = c.members.iter().map(|m| m.as_str()).collect();
+        lines.push(format!(
+            "cycle {} ({}): {chain}{}",
+            members.len(),
+            members.join(", "),
+            if c.allowed { " (allowed)" } else { "" }
+        ));
+    }
+    lines
+}
+
+/// The last line of `impact` text output.
+pub fn impact_summary(i: &Impact) -> String {
+    let r = &i.result;
+    let mut s = if r.refused.is_some() {
+        format!("plumb impact: target `{}` refused", esc(&r.target))
+    } else {
+        format!(
+            "plumb impact: {} direct, {} transitive dependents of `{}`",
+            r.direct.len(),
+            r.transitive.len(),
+            esc(&r.target)
+        )
+    };
+    if r.soft_requested && r.refused.is_none() {
+        s.push_str(&format!(", {} soft referrers", r.soft.len()));
+    }
+    if r.validation_findings > 0 {
+        s.push_str(&format!(
+            "; the corpus has {} validation findings, dependents may be missing: run `plumb validate`",
+            r.validation_findings
+        ));
+    }
+    if !i.complete {
         s.push_str(" (incomplete: some input could not be processed)");
     }
     s

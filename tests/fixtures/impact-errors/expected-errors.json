@@ -1,0 +1,7 @@
+[
+  {"rule": "id.missing", "path": "procedures/no-id.md", "line": 1, "value": "", "suggestion": null},
+  {"rule": "anchor.duplicate", "path": "rules/dup.md", "line": 9, "value": "twice", "suggestion": null},
+  {"rule": "anchor.duplicate", "path": "rules/dup.md", "line": 14, "value": "twice", "suggestion": null},
+  {"rule": "id.duplicate", "path": "rules/twin-a.md", "line": 2, "value": "rule-twin", "suggestion": null},
+  {"rule": "id.duplicate", "path": "rules/twin-b.md", "line": 2, "value": "rule-twin", "suggestion": null}
+]

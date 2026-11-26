@@ -1,0 +1,119 @@
+---
+source: crates/plumb-core/tests/golden_impact.rs
+expression: "golden(\"impact-cycles\", \"rule-a\", false)"
+---
+{
+  "plumb_format": 1,
+  "command": "impact",
+  "complete": true,
+  "result": {
+    "changed": [
+      "rule-a"
+    ],
+    "direct": [
+      {
+        "address": "proc-p",
+        "distance": 1,
+        "class": "hard",
+        "via": [
+          {
+            "path": "procedures/p.md",
+            "line": 7
+          }
+        ]
+      },
+      {
+        "address": "rule-c",
+        "distance": 1,
+        "class": "hard",
+        "via": [
+          {
+            "path": "rules/c.md",
+            "line": 7
+          }
+        ]
+      }
+    ],
+    "transitive": [
+      {
+        "address": "rule-b",
+        "distance": 2,
+        "class": "hard",
+        "via": [
+          {
+            "path": "rules/b.md",
+            "line": 7
+          }
+        ]
+      }
+    ],
+    "soft": [],
+    "cycles": [
+      {
+        "members": [
+          "rule-a",
+          "rule-b",
+          "rule-c"
+        ],
+        "example": [
+          {
+            "from": "rule-a",
+            "to": "rule-b",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/a.md",
+            "line": 7
+          },
+          {
+            "from": "rule-b",
+            "to": "rule-c",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/b.md",
+            "line": 7
+          },
+          {
+            "from": "rule-c",
+            "to": "rule-a",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/c.md",
+            "line": 7
+          }
+        ],
+        "allowed": false,
+        "disallowed": [
+          {
+            "from": "rule-a",
+            "to": "rule-b",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/a.md",
+            "line": 7
+          },
+          {
+            "from": "rule-b",
+            "to": "rule-c",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/b.md",
+            "line": 7
+          },
+          {
+            "from": "rule-c",
+            "to": "rule-a",
+            "kind": "ref",
+            "type": "requires",
+            "path": "rules/c.md",
+            "line": 7
+          }
+        ]
+      }
+    ],
+    "target": "rule-a",
+    "soft_requested": false,
+    "validation_findings": 2,
+    "refused": null
+  },
+  "errors": []
+}

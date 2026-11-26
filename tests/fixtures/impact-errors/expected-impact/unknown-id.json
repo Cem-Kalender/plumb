@@ -1,0 +1,1 @@
+{"target": "rule-paymnet-terms", "soft": false, "refused": {"rule": "ref.unknown-target", "value": "rule-paymnet-terms", "suggestion": "rule-payment-terms"}}

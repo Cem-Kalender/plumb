@@ -1,0 +1,13 @@
+{
+  "target": "def-invoice#meaning",
+  "soft": true,
+  "changed": ["def-invoice", "def-invoice#meaning"],
+  "direct": [],
+  "transitive": [],
+  "soft_entries": [
+    {"address": "proc-collections", "distance": 1, "class": "soft", "via": ["procedures/collections.md:9"]},
+    {"address": "rule-discounts", "distance": 1, "class": "soft", "via": ["rules/discounts.md:9"]},
+    {"address": "rule-late-fees#fees", "distance": 1, "class": "soft", "via": ["rules/late-fees.md:11"]}
+  ],
+  "cycles": []
+}

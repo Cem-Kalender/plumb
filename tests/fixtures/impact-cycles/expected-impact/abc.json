@@ -1,0 +1,16 @@
+{
+  "target": "rule-a",
+  "soft": false,
+  "changed": ["rule-a"],
+  "direct": [
+    {"address": "proc-p", "distance": 1, "class": "hard", "via": ["procedures/p.md:7"]},
+    {"address": "rule-c", "distance": 1, "class": "hard", "via": ["rules/c.md:7"]}
+  ],
+  "transitive": [
+    {"address": "rule-b", "distance": 2, "class": "hard", "via": ["rules/b.md:7"]}
+  ],
+  "soft_entries": [],
+  "cycles": [
+    {"members": ["rule-a", "rule-b", "rule-c"], "example": "rule-a -> rule-b -> rule-c -> rule-a"}
+  ]
+}

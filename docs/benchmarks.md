@@ -92,3 +92,30 @@ during discovery.
 | + 51k-file `.git`, not excluded | 106.2 ms |
 
 No regression against round 2 (22.9 ms T027 total; 74.6 / 68.4 / 109.2 ms end to end).
+
+## T057 — real impact and full validate (2026-11-26)
+
+Same machine and corpus (generated, seed 1, 2,000 files; 7,872 nodes, 15,175 edges). Target:
+`reg-vendor-vendor-0021#article-2`, the regulation article with the most propagation
+dependents; impact with `--soft` gives 2 changed items, 10 direct, 30 transitive, 0 soft
+entries and no cycles. The corpus has no findings.
+
+`cargo bench -p plumb-core --bench wallclock` (criterion, 20 samples; median of the estimate).
+Both include parsing and the graph build; impact also runs validation for its findings count:
+
+| Step | Median | Budget |
+|------|--------|--------|
+| (d) `impact` on one target, in-memory corpus | 19.31 ms | < 200 ms |
+| (e) full `validate`, in-memory corpus | 19.38 ms | < 2 s |
+
+Release binary end to end (discovery, reads, output; warm page cache; median of 21 runs):
+
+| Command | Median | Min | Max |
+|---------|--------|-----|-----|
+| `plumb impact <target> --soft` (text) | 77.2 ms | 72.8 ms | 373.0 ms |
+| `plumb impact <target> --soft --format json` | 76.2 ms | 72.1 ms | 78.9 ms |
+| `plumb validate` | 73.2 ms | 70.1 ms | 88.2 ms |
+
+Result: **pass** for both budgets. Impact runs the full validation to count findings, which is
+why (d) ≈ (e); the BFS itself is the 0.004 ms of T027 (c) order. The single-file budget is
+re-checked on `impact --changed` (lock read and fingerprinting) in T088.

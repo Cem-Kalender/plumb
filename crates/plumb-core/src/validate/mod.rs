@@ -16,7 +16,7 @@ use serde::Serialize;
 use self::finding::{Finding, Issue, RuleCode, sort_findings};
 use crate::graph::CycleComponent;
 use crate::model::RelPath;
-use crate::{Corpus, InputError, InputErrorKind, hints};
+use crate::{Corpus, InputError, InputErrorKind, Parsed, hints};
 
 /// How a finding's suggestion is computed once the finding list is final (Principle I: hints
 /// never influence which findings exist). Large candidate sets (all IDs, the anchors of a file)
@@ -103,7 +103,12 @@ pub struct Validation {
 
 /// Validate the whole corpus.
 pub fn validate(corpus: &Corpus) -> Validation {
-    let parsed = corpus.parse();
+    validate_parsed(corpus, &corpus.parse())
+}
+
+/// Validate a corpus that is already parsed (`parsed` must come from `corpus.parse()`), so
+/// other commands (impact) can reuse the parse and graph.
+pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     let docs = &parsed.documents;
     let schema = &corpus.schema;
     let mut pending: Vec<Pending> = Vec::new();
