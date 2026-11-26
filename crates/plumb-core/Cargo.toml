@@ -4,7 +4,6 @@ description = "IO-free core of plumb: parsing, validation, graph, impact and sta
 edition.workspace = true
 license.workspace = true
 version.workspace = true
-rust-version.workspace = true
 
 [lints]
 workspace = true

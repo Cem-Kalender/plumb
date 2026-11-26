@@ -2,3 +2,4 @@
 .plumb/
 *.snap.new
 .DS_Store
+*.pending-snap

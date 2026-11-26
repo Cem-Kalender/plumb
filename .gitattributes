@@ -1,3 +1,5 @@
+# LF everywhere so fixtures, snapshots and examples are byte-identical on every OS.
+* text=auto eol=lf
 # Concurrent acknowledgements merge without conflicts (contracts/lock-format.md).
 plumb.acks merge=union
 # Fixture corpora are byte-exact: line numbers and hashes in expectations depend on it.
