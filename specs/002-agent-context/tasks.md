@@ -158,7 +158,7 @@ touched files, finish its turn, and leave lock and CI failing (FR-001–FR-013, 
 
 ### Tests first
 
-- [ ] T032 [P] [US2] Write hand-written fixtures:
+- [X] T032 [P] [US2] Write hand-written fixtures:
   - `tests/fixtures/snapshot-basic/` (locked corpus with `plumb.snapshot` written by hand per contracts/files.md, then rate 8% → 10%);
   - `snapshot-missing/` (no snapshot);
   - `snapshot-mismatch/` (entry fp ≠ lock fp);
@@ -166,36 +166,36 @@ touched files, finish its turn, and leave lock and CI failing (FR-001–FR-013, 
   - `snapshot-deleted-dependency/`;
   - `snapshot-baseline/` (an explicit baseline lock with its own snapshot next to it);
   - `snapshot-file-target/` (a file-level hard reference, so the entry holds the whole file).
-- [ ] T033 [P] [US2] Write snapshot format tests in `crates/plumb-core/tests/snapshot.rs`:
+- [X] T033 [P] [US2] Write snapshot format tests in `crates/plumb-core/tests/snapshot.rs`:
   - the exact expected bytes of the snapshot for `tests/fixtures/invoicing` after lock, written by hand (header, `@ address fp`, `| ` lines, empty `|`, sort);
   - byte-identical regeneration;
   - `lock --check` mismatch on a hand-edited snapshot;
   - `rename-id` re-keys entries.
 
   Covers data-model.md `SnapshotEntry.fp`, `SnapshotEntry.text`.
-- [ ] T034 [P] [US2] Write TextChange tests in `crates/plumb-core/tests/text_change.rs`:
+- [X] T034 [P] [US2] Write TextChange tests in `crates/plumb-core/tests/text_change.rs`:
   - old/new texts per pair;
   - `Unavailable` reasons `no-snapshot`, `no-entry` (a hard reference added after the lock), `fingerprint-mismatch` and `malformed`, each with its fix;
   - a deleted dependency → `deleted`;
   - staleness results unchanged in every case (FR-018).
 
   Covers data-model.md `TextChange.old`, `TextChange.new`.
-- [ ] T035 [P] [US2] Write line-diff tests in `crates/plumb-core/tests/textdiff.rs` with hand-written expected diffs: change in the middle, insertion, deletion, empty old, two context lines, deterministic tie-breaking (research R6).
-- [ ] T036 [P] [US2] Write goldens for `plumb stale` text and JSON, and for the post-edit and stop hooks with diffs (including truncation at the cap), in `crates/plumb/tests/cli_stale.rs` and `crates/plumb/tests/hooks.rs`. Include `--baseline` with a snapshot next to it and `--baseline-snapshot`.
+- [X] T035 [P] [US2] Write line-diff tests in `crates/plumb-core/tests/textdiff.rs` with hand-written expected diffs: change in the middle, insertion, deletion, empty old, two context lines, deterministic tie-breaking (research R6).
+- [X] T036 [P] [US2] Write goldens for `plumb stale` text and JSON, and for the post-edit and stop hooks with diffs (including truncation at the cap), in `crates/plumb/tests/cli_stale.rs` and `crates/plumb/tests/hooks.rs`. Include `--baseline` with a snapshot next to it and `--baseline-snapshot`.
 
 ### Implementation
 
-- [ ] T037 [US2] Implement `crates/plumb-core/src/snapshot.rs`:
+- [X] T037 [US2] Implement `crates/plumb-core/src/snapshot.rs`:
   - build from the locked graph (every hard-reference target; section text = `Section.range`, file text = whole normalized file);
   - block-format write and read with lazy lookup (research R2, R13);
   - `rename-id` re-keying in `crates/plumb-core/src/edit/`.
   Covers data-model.md `SnapshotEntry.fp`, `SnapshotEntry.text`.
-- [ ] T038 [US2] Make `lock` write `plumb.snapshot` together with `plumb.lock` and `lock --check` compare both, in `crates/plumb-core/src/lockfile.rs` and `crates/plumb/src/commands/lock.rs`. Writes are atomic and refuse symlinks (FR-014, FR-015).
-- [ ] T039 [US2] Load the baseline snapshot in `crates/plumb/src/fs.rs`. Order: `--baseline-snapshot`, else next to `--baseline`, else committed. Add the option in `crates/plumb/src/cli.rs` (FR-017).
-- [ ] T040 [US2] Implement `TextChange` and fill `StaleEntry.change` in `crates/plumb-core/src/text_change.rs`, called from `crates/plumb-core/src/stale.rs` (FR-016, FR-018). Covers data-model.md `TextChange.old`, `TextChange.new`.
-- [ ] T041 [US2] Implement `crates/plumb-core/src/textdiff.rs` (Myers, line-based). Render diffs in `crates/plumb/src/render.rs` for `stale` and in `crates/plumb/src/hook.rs` for both hooks, within 001's caps.
-- [ ] T042 [US2] Extend `crates/plumb-fixtures/src/generate.rs` to write `plumb.snapshot` with the generated lock. Update `docs/lock-format.md` and `docs/ci.md`: CI copies the target branch's `plumb.snapshot` next to the baseline lock (`git show origin/main:plumb.snapshot`).
-- [ ] T043 [US2] Add snapshot and stale-with-text to `crates/plumb/tests/determinism.rs`; regenerate `schemas/`.
+- [X] T038 [US2] Make `lock` write `plumb.snapshot` together with `plumb.lock` and `lock --check` compare both, in `crates/plumb-core/src/lockfile.rs` and `crates/plumb/src/commands/lock.rs`. Writes are atomic and refuse symlinks (FR-014, FR-015).
+- [X] T039 [US2] Load the baseline snapshot in `crates/plumb/src/fs.rs`. Order: `--baseline-snapshot`, else next to `--baseline`, else committed. Add the option in `crates/plumb/src/cli.rs` (FR-017).
+- [X] T040 [US2] Implement `TextChange` and fill `StaleEntry.change` in `crates/plumb-core/src/text_change.rs`, called from `crates/plumb-core/src/stale.rs` (FR-016, FR-018). Covers data-model.md `TextChange.old`, `TextChange.new`.
+- [X] T041 [US2] Implement `crates/plumb-core/src/textdiff.rs` (Myers, line-based). Render diffs in `crates/plumb/src/render.rs` for `stale` and in `crates/plumb/src/hook.rs` for both hooks, within 001's caps.
+- [X] T042 [US2] Extend `crates/plumb-fixtures/src/generate.rs` to write `plumb.snapshot` with the generated lock. Update `docs/lock-format.md` and `docs/ci.md`: CI copies the target branch's `plumb.snapshot` next to the baseline lock (`git show origin/main:plumb.snapshot`).
+- [X] T043 [US2] Add snapshot and stale-with-text to `crates/plumb/tests/determinism.rs`; regenerate `schemas/`.
 
 **Checkpoint**: US2 independently testable; gate passes.
 

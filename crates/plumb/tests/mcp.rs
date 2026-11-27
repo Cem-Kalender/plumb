@@ -239,7 +239,16 @@ fn equivalent(prepare: impl Fn(&Path), tool: &str, arguments: Value, cli_args: &
     }
     let mut lens = Vec::new();
     lengths(sc, &mut lens);
-    for f in facts(text) {
+    // Diff lines (002 US2: `@@` hunk headers and ` `/`-`/`+` lines under a change header) are a
+    // rendering of `change.old`/`change.new`, which the structured content carries in full.
+    let undiffed: String = text
+        .lines()
+        .filter(|l| {
+            !(l.starts_with("  ") && l[2..].starts_with([' ', '-', '+']) || l.starts_with("  @@ "))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    for f in facts(&undiffed) {
         assert!(
             serialized.contains(&f) || lens.contains(&f),
             "{tool}: `{f}` is in the text but not in structuredContent"
@@ -483,14 +492,14 @@ fn write_tools_equal_the_cli() {
         ],
     );
     assert_eq!(r["structuredContent"]["exit_code"], 0);
-    // stale with passed-on entries: their text spans two lines.
+    // stale with passed-on entries: each entry's text spans several lines (old → new text).
     let r = equivalent(ack_direct, "stale", json!({}), &["stale"]);
     assert!(r["content"][0]["text"].as_str().unwrap().contains("\n  "));
     let r = equivalent(ack_all, "lock", json!({}), &["lock"]);
     assert_eq!(r["structuredContent"]["exit_code"], 0);
 }
 
-/// An entry whose text spans several lines (a passed-on pair and its old-text line) is kept or
+/// An entry whose text spans several lines (a pair and its old → new text) is kept or
 /// dropped as a whole when the result is narrowed or cut.
 #[test]
 fn multi_line_entries_are_cut_whole() {
@@ -538,11 +547,17 @@ fn multi_line_entries_are_cut_whole() {
     want.push(&notice);
     let got_lines: Vec<&str> = got.lines().collect();
     assert_eq!(&got_lines[..got_lines.len() - 1], &want[..], "{got}");
-    // Dropping the passed-on entry drops its continuation line too.
+    // Dropping the passed-on entry drops its continuation lines too: the text ends with the
+    // previous entry's block (002 US2: continuation lines are old → new diffs, which other
+    // entries may share, so compare whole blocks).
     let r = mcp_call(dir.path(), "stale", json!({"limit": p.max(1)}));
     let got = r["content"][0]["text"].as_str().unwrap();
     if p >= 1 {
-        assert!(!got.contains(block_of(p)[1]), "{got}");
+        assert!(!got.contains(block_of(p)[0]), "{got}");
+        let got_lines: Vec<&str> = got.lines().collect();
+        let want: Vec<&str> = (0..p).flat_map(block_of).collect();
+        assert_eq!(&got_lines[..want.len()], &want[..], "{got}");
+        assert!(!got_lines[want.len()].starts_with("  "), "{got}");
     }
 }
 

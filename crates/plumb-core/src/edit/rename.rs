@@ -352,12 +352,45 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
     };
 
     files.sort_by(|a, b| a.path.cmp(&b.path));
-    Edit::planned(EditPlan {
+    let mut plan = EditPlan {
         files,
         lock,
         acks,
         escalations,
-    })
+        snapshot: None,
+    };
+    plan.snapshot = corpus
+        .snapshot
+        .as_deref()
+        .and_then(|t| rename_snapshot(corpus, &plan, t, &map_addr));
+    Edit::planned(plan)
+}
+
+/// `plumb.snapshot` re-keyed for the rename (FR-055). An entry whose fingerprint still equals
+/// its node's fingerprint after the rename takes the node's text after the rename (it differs
+/// only in rewritten plumb markers and IDs, which the fingerprint ignores), so the snapshot
+/// stays exactly what `plumb lock` would write and `lock --check` keeps passing; every other
+/// entry keeps its text. `None` when nothing changes or the snapshot is malformed (left as is).
+/// Costs one parse of the corpus after the rename.
+fn rename_snapshot(
+    corpus: &Corpus,
+    plan: &EditPlan,
+    text: &str,
+    map: &dyn Fn(&Address) -> Option<Address>,
+) -> Option<String> {
+    let mut snapshot = crate::snapshot::rename_in_snapshot(text, map)?;
+    let after = plan.apply(corpus);
+    let parsed = after.parse();
+    let fps = crate::stale::current_fingerprints(&parsed);
+    for (a, e) in snapshot.entries.iter_mut() {
+        if fps.get(a).copied() == Some(e.fp.as_str())
+            && let Some(t) = crate::snapshot::node_text(&after, &parsed, a)
+        {
+            e.text = t;
+        }
+    }
+    let rendered = crate::snapshot::render(&snapshot);
+    (rendered != text).then_some(rendered)
 }
 
 /// rename-id found `value` at `path:line` but cannot rewrite that line in place (e.g. an `id`

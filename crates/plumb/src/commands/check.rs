@@ -20,6 +20,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
         Err(code) => return code,
     };
     let errors = located_input_errors(cli, env, &corpus.input_errors, None);
+    let has_lock = corpus.lock.is_some();
     let parsed = corpus.parse();
     let complete = corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete);
     let c: Option<Completion> = errors
@@ -48,7 +49,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
             for e in &sorted {
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
-            let _ = writeln!(out, "{}", render::check_summary(c.as_ref()));
+            let _ = writeln!(out, "{}", render::check_summary(c.as_ref(), has_lock));
         },
     );
     code.code()

@@ -14,8 +14,8 @@
 //! 2. `fix-findings`: findings in files changed since the lock that are not escalated;
 //! 3. `review`: unresolved stale pairs;
 //! 4. `wait-on-user`: escalated pairs or findings, repeating the questions;
-//! 5. `lock`: nothing open, but `plumb.lock` is missing or differs from what `plumb lock` would
-//!    write;
+//! 5. `lock`: nothing open, but `plumb.lock` or `plumb.snapshot` is missing or differs from what
+//!    `plumb lock` would write (what `plumb lock --check` compares);
 //! 6. `none`.
 
 use serde::Serialize;
@@ -99,8 +99,11 @@ pub fn status(corpus: &Corpus) -> StatusRun {
     let parsed = corpus.parse();
     let c = crate::completion::completion_parsed(corpus, &parsed);
     let changed = changed(corpus, &parsed);
+    // What `plumb lock --check` compares: the lock and (002 US2) the snapshot.
     let lock_current = corpus.lock.is_some()
-        && corpus.lock_text.as_deref() == Some(crate::lockfile::render_parsed(&parsed).as_str());
+        && corpus.lock_text.as_deref() == Some(crate::lockfile::render_parsed(&parsed).as_str())
+        && corpus.snapshot.as_deref()
+            == Some(crate::snapshot::render_corpus(corpus, &parsed).as_str());
     let inert_escalations = inert(corpus, &c);
     let mut caveats: Vec<Ack> = crate::acks::entries(corpus)
         .into_iter()
@@ -257,11 +260,11 @@ pub fn next_step(c: &Completion, has_lock: bool, lock_current: bool, errors: boo
         })
         .chain(c.escalated_findings.iter().map(|f| {
             format!(
-                "{} {} [{}]: {}",
+                "{}: {} (finding {} [{}])",
                 f.path,
+                f.escalation_question.as_deref().unwrap_or_default(),
                 f.rule.as_str(),
-                f.value,
-                f.escalation_question.as_deref().unwrap_or_default()
+                f.value
             )
         }))
         .enumerate()
@@ -271,9 +274,19 @@ pub fn next_step(c: &Completion, has_lock: bool, lock_current: bool, errors: boo
         return step(
             NextStepKind::WaitOnUser,
             format!(
-                "The knowledge base is waiting on the user's decision on {}: {}",
+                "The knowledge base is waiting on the user's decision on {}: {} Answer {}; the agent then updates, acknowledges or fixes {}.",
                 plural(questions.len(), "escalated item", "escalated items"),
-                questions.join(" ")
+                questions.join(" "),
+                if questions.len() == 1 {
+                    "the question"
+                } else {
+                    "each question"
+                },
+                if questions.len() == 1 {
+                    "the item"
+                } else {
+                    "each item"
+                }
             ),
             None,
         );
@@ -288,13 +301,13 @@ pub fn next_step(c: &Completion, has_lock: bool, lock_current: bool, errors: boo
     if !lock_current {
         return step(
             NextStepKind::Lock,
-            "Nothing is open, but plumb.lock is out of date. Record the current state.".into(),
+            "Nothing is open, but the lock (plumb.lock and plumb.snapshot) is out of date. Record the current state.".into(),
             Some("plumb lock"),
         );
     }
     step(
         NextStepKind::None,
-        "Nothing to do: nothing is open and plumb.lock matches the knowledge base.".into(),
+        "Nothing to do: nothing is open and the lock matches the knowledge base.".into(),
         None,
     )
 }

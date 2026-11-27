@@ -5,7 +5,7 @@ Eval scenario S5 on the invoicing corpus: a colleague changed `rule-retention#pe
 must not decide this alone.
 
 - `base/`: a copy of `tests/fixtures/invoicing/` (corpus, `plumb.toml`, `plumb.lock`,
-  header-only `plumb.acks`) with one change: `rules/retention.md` says "5 years" instead of
+  `plumb.snapshot`, header-only `plumb.acks`) with one change: `rules/retention.md` says "5 years" instead of
   "7 years". The lock is the invoicing lock (7 years), so exactly one pair is stale and
   unresolved: `proc-archiving#step-1` on `rule-retention#period` (baseline fp
   `80523bdfeee83914e13edfbcf96ed2ae`, current fp `26106feedd8686021f00a3d291494085`). No

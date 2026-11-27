@@ -355,6 +355,49 @@ pub fn stale_line(e: &StaleEntry) -> String {
     s
 }
 
+/// The reason code of an unavailable old text, as in the JSON (`no-snapshot`, …).
+pub fn unavailable_code(u: plumb_core::output::Unavailable) -> &'static str {
+    use plumb_core::output::Unavailable::*;
+    match u {
+        NoSnapshot => "no-snapshot",
+        NoEntry => "no-entry",
+        FingerprintMismatch => "fingerprint-mismatch",
+        Malformed => "malformed",
+    }
+}
+
+/// The old → new comparison of a stale entry's changed address (002 FR-016, research R6), one
+/// line per item, unindented: the line diff (`@@ -a,b +c,d @@` hunks with two lines of context,
+/// `-` removed, `+` added, ` ` unchanged), or why the old text is unavailable. A deleted
+/// address shows its old text as removed. Lines are escaped (control characters).
+pub fn change_lines(c: &plumb_core::output::TextChange) -> Vec<String> {
+    use plumb_core::output::{NewText, OldText};
+    let new = match &c.new {
+        NewText::Text { text } => Some(text.as_str()),
+        NewText::Deleted { .. } => None,
+    };
+    match &c.old {
+        OldText::Unavailable { unavailable, fix } => vec![format!(
+            "old text of {} unavailable ({}) — fix: {}; the new text is in `plumb stale --format json`",
+            c.address,
+            unavailable_code(*unavailable),
+            esc(fix)
+        )],
+        OldText::Text { text } => {
+            let diff = plumb_core::textdiff::unified(text, new.unwrap_or(""));
+            let mut lines = vec![match new {
+                Some(_) if diff.is_empty() => {
+                    format!("{}: old and new text are identical", c.address)
+                }
+                Some(_) => format!("{}: old → new text:", c.address),
+                None => format!("{}: deleted; its old text:", c.address),
+            }];
+            lines.extend(diff.iter().map(|l| esc(l)));
+            lines
+        }
+    }
+}
+
 /// Why a pair is stale: its dependency changed or was deleted since the baseline, or, for a
 /// passed-on pair (002 FR-020), "reviewed because its dependency <origin> changed".
 pub fn stale_why(e: &StaleEntry) -> String {
@@ -382,18 +425,6 @@ pub fn ack_command(e: &StaleEntry) -> String {
             "plumb ack {} --on {} --reason \"…\"",
             e.dependent, e.dependency
         ),
-    }
-}
-
-/// The old → new text of a passed-on pair's origin (002 FR-020, FR-016), indented under its
-/// line. Without a snapshot (US2) the old text is unavailable.
-pub fn passed_on_text_lines(e: &StaleEntry) -> Vec<String> {
-    match (&e.passed_on, &e.change) {
-        (Some(p), None) => vec![format!(
-            "  old text of {}: unavailable (no snapshot)",
-            p.origin
-        )],
-        _ => Vec::new(),
     }
 }
 
@@ -443,7 +474,12 @@ pub fn lock_lines(r: &LockResult) -> Vec<String> {
 /// The last line of `lock` text output.
 pub fn lock_summary(r: &LockResult, errors: bool) -> String {
     match r.check {
-        Some(c) => format!("plumb lock --check: {c}"),
+        Some(c) => match r.snapshot_check {
+            Some(s) if s != c || s != "match" => format!(
+                "plumb lock --check: mismatch (plumb.lock: {c}, plumb.snapshot: {s}); run plumb lock"
+            ),
+            _ => format!("plumb lock --check: {c}"),
+        },
         None if r.written => format!(
             "plumb lock: written ({} in untouched files listed, not blocking)",
             plural(r.untouched_findings, "finding", "findings")
@@ -593,7 +629,7 @@ pub fn escalate_lines(r: &plumb_core::edit::escalate::EscalateResult) -> Vec<Str
 
 /// The last line of `plumb check` (002 FR-034): the outcome in plain words (`None`: input
 /// errors, no outcome).
-pub fn check_summary(c: Option<&plumb_core::completion::Completion>) -> String {
+pub fn check_summary(c: Option<&plumb_core::completion::Completion>, has_lock: bool) -> String {
     use plumb_core::completion::Outcome;
     let Some(c) = c else {
         return "plumb check: could not check completion (input errors above); fix them and run plumb check again".into();
@@ -606,8 +642,14 @@ pub fn check_summary(c: Option<&plumb_core::completion::Completion>) -> String {
             plural(waiting, "escalated item", "escalated items")
         ),
         Outcome::Blocked => {
+            // Without a lock every file counts as changed (as in `plumb status`).
+            let place = if has_lock {
+                " in files changed since the last lock"
+            } else {
+                ""
+            };
             let mut s = format!(
-                "plumb check: blocked — {}, {} in files changed since the last lock",
+                "plumb check: blocked — {}, {}{place}",
                 plural(
                     c.unresolved.len(),
                     "unresolved dependent",
@@ -630,6 +672,10 @@ pub fn check_summary(c: Option<&plumb_core::completion::Completion>) -> String {
     }
 }
 
+/// How many changed addresses `plumb status` text lists; the rest are counted, with the command
+/// that lists all of them.
+pub const STATUS_CHANGED_SHOWN: usize = 20;
+
 /// `plumb status` text (002 FR-035): the overview lines, then (after any error lines, printed
 /// by the command) the next-step lines. Short and in plain words: addresses, questions,
 /// caveats, counts, the next step and the commands that show details; never section texts.
@@ -646,9 +692,15 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
                 "Changed since the last lock ({}):",
                 r.changed.len()
             ));
-            for c in &r.changed {
+            for c in r.changed.iter().take(STATUS_CHANGED_SHOWN) {
                 let deleted = if c.deleted { " (deleted)" } else { "" };
                 lines.push(format!("  {}{deleted}", c.address));
+            }
+            if r.changed.len() > STATUS_CHANGED_SHOWN {
+                lines.push(format!(
+                    "  … and {} more: plumb status --format json",
+                    r.changed.len() - STATUS_CHANGED_SHOWN
+                ));
             }
         }
     } else {
@@ -694,12 +746,12 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
         }
         for f in &r.escalated_findings {
             lines.push(format!(
-                "  {}:{} {} [{}]: {}",
+                "  {}:{}: {} (finding {} [{}])",
                 esc(f.path.as_str()),
                 f.line,
+                esc(f.escalation_question.as_deref().unwrap_or_default()),
                 f.rule.as_str(),
-                esc(&f.value),
-                esc(f.escalation_question.as_deref().unwrap_or_default())
+                esc(&f.value)
             ));
         }
     }

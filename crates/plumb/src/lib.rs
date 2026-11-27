@@ -144,7 +144,16 @@ pub(crate) fn dispatch(
         Command::Requirements { target, soft } => {
             commands::requirements::run(cli, env, target, *soft, out)
         }
-        Command::Stale { baseline } => commands::stale::run(cli, env, baseline.as_deref(), out),
+        Command::Stale {
+            baseline,
+            baseline_snapshot,
+        } => commands::stale::run(
+            cli,
+            env,
+            baseline.as_deref(),
+            baseline_snapshot.as_deref(),
+            out,
+        ),
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
         Command::Check => commands::check::run(cli, env, out),
         Command::Status => commands::status::run(cli, env, out),
@@ -282,7 +291,8 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
             kind: match e.kind {
                 InputErrorKind::Encoding
                 | InputErrorKind::Unreadable
-                | InputErrorKind::InvalidPath => "input".into(),
+                | InputErrorKind::InvalidPath
+                | InputErrorKind::Snapshot => "input".into(),
                 InputErrorKind::Lock => "lock".into(),
                 InputErrorKind::Acks => "acks".into(),
                 InputErrorKind::Escalations => "escalations".into(),
@@ -300,7 +310,7 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
 
 /// Input errors as output errors, with the working directory and the resolved path on every
 /// path error (002 FR-030, research R9): a corpus file or directory, `plumb.acks`,
-/// `plumb.escalations` or `plumb.lock` that cannot be read (resolved below the corpus root), and
+/// `plumb.escalations`, `plumb.lock` or `plumb.snapshot` that cannot be read (resolved below the corpus root), and
 /// an explicit `--baseline` that cannot be found or read (resolved against the working
 /// directory). JSON carries both in `cwd` and `resolved`, text appends them
 /// ([`render::error_line`]); the message itself stays relative and gains the fix. Every other
@@ -335,6 +345,11 @@ pub(crate) fn located_input_errors(
                     };
                     (path, fix)
                 }),
+                // 002 US2: the committed snapshot cannot be read (a malformed one has lines and
+                // is a content error; the baseline's snapshot is located by `stale`).
+                (InputErrorKind::Snapshot, None) if e.path == fs::SNAPSHOT_FILE => root
+                    .as_ref()
+                    .map(|r| (r.join(&e.path), "make it a readable regular file")),
                 (InputErrorKind::InvalidPath, _) => root.as_ref().map(|r| {
                     (r.join(&e.path), "rename it, or exclude it in plumb.toml")
                 }),

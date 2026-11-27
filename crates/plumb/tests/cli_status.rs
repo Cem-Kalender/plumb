@@ -25,9 +25,9 @@ const NO_REVIEW: &str = "Needs review: nothing.\n";
 const NOT_WAITING: &str = "Waiting on the user: nothing.\n";
 const TEXTS: &str = "Old and new text of what changed: plumb stale\n";
 const NEXT_REVIEW: &str = "Next step: Review the 1 unresolved dependent: update it, acknowledge it if it still holds, or escalate it to the user if only the user can decide.\nRun: plumb stale\n";
-const NEXT_LOCK: &str = "Next step: Nothing is open, but plumb.lock is out of date. Record the current state.\nRun: plumb lock\n";
+const NEXT_LOCK: &str = "Next step: Nothing is open, but the lock (plumb.lock and plumb.snapshot) is out of date. Record the current state.\nRun: plumb lock\n";
 const NEXT_NONE: &str =
-    "Next step: Nothing to do: nothing is open and plumb.lock matches the knowledge base.\n";
+    "Next step: Nothing to do: nothing is open and the lock matches the knowledge base.\n";
 
 fn copy_dir(from: &Path, to: &Path) {
     for entry in std::fs::read_dir(from).unwrap() {
@@ -104,14 +104,14 @@ fn only_escalated() {
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}Waiting on the user (1):\n  proc-archiving#step-1 depends on rule-retention#period: {Q_PAIR}\n{TEXTS}Next step: The knowledge base is waiting on the user's decision on 1 escalated item: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR}\n"
+            "{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}Waiting on the user (1):\n  proc-archiving#step-1 depends on rule-retention#period: {Q_PAIR}\n{TEXTS}Next step: The knowledge base is waiting on the user's decision on 1 escalated item: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} Answer the question; the agent then updates, acknowledges or fixes the item.\n"
         )
     );
     let dir = s5(Some("finding-escalated"));
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "{LOCKED}Changed since the last lock (4):\n  proc-disputes\n  proc-disputes#step-1\n  rule-retention\n  rule-retention#period\n{NO_REVIEW}Waiting on the user (2):\n  proc-archiving#step-1 depends on rule-retention#period: {Q_PAIR}\n  procedures/disputes.md:1 constraint.min [0]: {Q_FINDING}\n{TEXTS}Next step: The knowledge base is waiting on the user's decision on 2 escalated items: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} (2) procedures/disputes.md constraint.min [0]: {Q_FINDING}\n"
+            "{LOCKED}Changed since the last lock (4):\n  proc-disputes\n  proc-disputes#step-1\n  rule-retention\n  rule-retention#period\n{NO_REVIEW}Waiting on the user (2):\n  proc-archiving#step-1 depends on rule-retention#period: {Q_PAIR}\n  procedures/disputes.md:1: {Q_FINDING} (finding constraint.min [0])\n{TEXTS}Next step: The knowledge base is waiting on the user's decision on 2 escalated items: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} (2) procedures/disputes.md: {Q_FINDING} (finding constraint.min [0]) Answer each question; the agent then updates, acknowledges or fixes each item.\n"
         )
     );
 }
@@ -123,7 +123,7 @@ fn touched_findings() {
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "{LOCKED}Changed since the last lock (6):\n  proc-disputes\n  proc-disputes#step-1\n  proc-refunds\n  proc-refunds#step-1\n  rule-retention\n  rule-retention#period\n{REVIEW_ONE}Waiting on the user (1):\n  procedures/disputes.md:1 constraint.min [0]: {Q_FINDING}\nValidation findings in files changed since the last lock: 1. List them: plumb validate\n{TEXTS}Next step: Fix the 1 validation finding in files changed since the last lock, or escalate it to the user if only the user can decide.\nRun: plumb validate\n"
+            "{LOCKED}Changed since the last lock (6):\n  proc-disputes\n  proc-disputes#step-1\n  proc-refunds\n  proc-refunds#step-1\n  rule-retention\n  rule-retention#period\n{REVIEW_ONE}Waiting on the user (1):\n  procedures/disputes.md:1: {Q_FINDING} (finding constraint.min [0])\nValidation findings in files changed since the last lock: 1. List them: plumb validate\n{TEXTS}Next step: Fix the 1 validation finding in files changed since the last lock, or escalate it to the user if only the user can decide.\nRun: plumb validate\n"
         )
     );
 }
@@ -346,4 +346,28 @@ fn ack_with_caveat_reaches_status_and_check() {
         out.stdout,
         "plumb: caveats of acknowledgements added since the last lock:\n- proc-archiving#step-1 on rule-retention#period: Legal must confirm the 5-year rule.\nplumb check: complete — nothing is open\n"
     );
+}
+
+/// The changed list in the text stays short: the first 20 addresses, then a count with the
+/// command that lists all of them.
+#[test]
+fn changed_list_is_capped() {
+    let dir = invoicing();
+    for i in 1..=25 {
+        std::fs::write(
+            dir.path().join(format!("definitions/x{i:02}.md")),
+            format!("---\nid: def-x{i:02}\ntype: definition\ntitle: X {i}\n---\n\n# X\n"),
+        )
+        .unwrap();
+    }
+    let text = status_text(dir.path());
+    let shown: String = (1..=20).map(|i| format!("  def-x{i:02}\n")).collect();
+    assert!(
+        text.starts_with(&format!(
+            "{LOCKED}Changed since the last lock (25):\n{shown}  … and 5 more: plumb status --format json\n{NO_REVIEW}"
+        )),
+        "{text}"
+    );
+    let v = json_of(&plumb(&["--format", "json", "status"], dir.path()));
+    assert_eq!(v["result"]["changed"].as_array().unwrap().len(), 25);
 }

@@ -10,6 +10,7 @@ proc-customer-onboarding#terms, proc-invoice-approval#step-1, proc-invoice-appro
 and rule-reminders#first-reminder.
 
 `expected-stale.json` and `expected-stale.txt` are the hand-written `plumb stale` outputs after
-that acknowledgement (before US2: `change` is `null` and the text says the origin's old text is
-unavailable). Fingerprints are named, not spelled: `<fp <address> base>` is the committed
+that acknowledgement. Every entry's `change` shows rule-payment-terms#standard-term (for the
+passed-on pair: its origin), old text from the committed `plumb.snapshot` (30 days, lines 15–21
+of `rules/payment-terms.md`), new text 45 days (002 US2). Fingerprints are named, not spelled: `<fp <address> base>` is the committed
 lock's, `<fp <address> now>` a fresh lock's of the changed files.

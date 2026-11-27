@@ -175,15 +175,8 @@
           ]
         },
         "change": {
-          "description": "002: old and new text of the changed address (FR-016); `null` until filled in.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/TextChange"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "description": "002: old and new text of the changed address (FR-016); always present.",
+          "$ref": "#/$defs/TextChange"
         },
         "requirements": {
           "description": "002: direct requirements of the changed address, with text (FR-027).",
@@ -199,6 +192,7 @@
         "baseline_fp",
         "current_fp",
         "status",
+        "change",
         "requirements"
       ]
     },

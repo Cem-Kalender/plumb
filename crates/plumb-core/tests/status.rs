@@ -2,8 +2,8 @@
 //! `StatusReport`, `StatusReport.next_step`, `StatusReport.caveats`): the whole report in every
 //! state, written by hand. The fingerprints are those of the `escalate-s5` fixture README; the
 //! next step follows the FR-036 order (fix-error, fix-findings, review, wait-on-user, lock,
-//! none). `change` stays `null` until 002 US2 fills it; `requirements` (US4) are the
-//! changed period's direct requirement.
+//! none). `change` (US2) holds the period's old text from the committed snapshot and
+//! its current text; `requirements` (US4) are the changed period's direct requirement.
 
 mod common;
 
@@ -28,9 +28,8 @@ const MIN_FIX: &str = "add `requires` references to a rule (plumb link)";
 /// (002 US4): from its heading to the end of the section.
 const ARTICLE_2: &str = "## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
 const REVIEW_ONE: &str = "Review the 1 unresolved dependent: update it, acknowledge it if it still holds, or escalate it to the user if only the user can decide.";
-const LOCK_OUTDATED: &str =
-    "Nothing is open, but plumb.lock is out of date. Record the current state.";
-const NOTHING: &str = "Nothing to do: nothing is open and plumb.lock matches the knowledge base.";
+const LOCK_OUTDATED: &str = "Nothing is open, but the lock (plumb.lock and plumb.snapshot) is out of date. Record the current state.";
+const NOTHING: &str = "Nothing to do: nothing is open and the lock matches the knowledge base.";
 
 fn s5(variant: Option<&str>) -> BTreeMap<String, String> {
     layered_files(
@@ -45,7 +44,18 @@ fn report(files: &BTreeMap<String, String>) -> Value {
     serde_json::to_value(&run.result).unwrap()
 }
 
+/// rule-retention#period with the retention period `years` (rules/retention.md lines 9–15),
+/// from its heading to the end of the section.
+fn period(years: &str) -> String {
+    format!(
+        "## Period\n<!-- plumb:anchor period -->\n<!-- plumb:requires reg-record-retention#article-2 -->\n\nWe keep every issued and received invoice, with its credit notes and payment records, for {years} years\nfrom the end of the financial year in which it was issued.\n\n"
+    )
+}
+
+/// The stale pair, with (002 US2) the period's old text from the committed snapshot (7 years)
+/// and its current text (5, or 6 after the second change).
 fn pair(status: &str, current_fp: &str, question: Option<&str>) -> Value {
+    let now = if current_fp == FP_AGAIN { "6" } else { "5" };
     json!({
         "dependent": "proc-archiving#step-1",
         "dependency": "rule-retention#period",
@@ -55,7 +65,11 @@ fn pair(status: &str, current_fp: &str, question: Option<&str>) -> Value {
         "passed_on": null,
         "question": question,
         "caveat": null,
-        "change": null,
+        "change": {
+            "address": "rule-retention#period",
+            "old": {"text": period("7")},
+            "new": {"text": period(now)}
+        },
         "requirements": [{
             "address": "reg-record-retention#article-2",
             "distance": 1,
@@ -116,6 +130,20 @@ fn clean() {
     );
 }
 
+/// The lock is current only when `plumb.snapshot` is too (what `plumb lock --check` compares,
+/// 002 US2): without it, nothing open → `lock`.
+#[test]
+fn snapshot_missing_is_lock_outdated() {
+    let mut files = layered_files("invoicing", None);
+    files.remove("plumb.snapshot");
+    let r = report(&files);
+    assert_eq!(r["changed"], json!([]));
+    assert_eq!(
+        r["next_step"],
+        step("lock", LOCK_OUTDATED, Some("plumb lock"))
+    );
+}
+
 /// Changed with an unresolved pair → `review`.
 #[test]
 fn changed_and_unresolved() {
@@ -151,7 +179,7 @@ fn only_escalated() {
             "touched_findings": [],
             "next_step": step(
                 "wait-on-user",
-                &format!("The knowledge base is waiting on the user's decision on 1 escalated item: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR}"),
+                &format!("The knowledge base is waiting on the user's decision on 1 escalated item: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} Answer the question; the agent then updates, acknowledges or fixes the item."),
                 None
             )
         })
@@ -169,7 +197,7 @@ fn only_escalated() {
             "touched_findings": [],
             "next_step": step(
                 "wait-on-user",
-                &format!("The knowledge base is waiting on the user's decision on 2 escalated items: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} (2) procedures/disputes.md constraint.min [0]: {Q_FINDING}"),
+                &format!("The knowledge base is waiting on the user's decision on 2 escalated items: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} (2) procedures/disputes.md: {Q_FINDING} (finding constraint.min [0]) Answer each question; the agent then updates, acknowledges or fixes each item."),
                 None
             )
         })
@@ -310,6 +338,19 @@ fn inert_escalations() {
     );
 }
 
+/// What `plumb lock` writes on `complete`: `plumb.lock` and (002 US2) `plumb.snapshot`.
+fn lock_files(files: &mut BTreeMap<String, String>) {
+    let run = plumb_core::lockfile::lock(&corpus_from_files(files));
+    files.insert(
+        "plumb.lock".into(),
+        run.text.expect("complete: lock written"),
+    );
+    files.insert(
+        "plumb.snapshot".into(),
+        run.snapshot.expect("written with the lock"),
+    );
+}
+
 /// Every caveat in `plumb.acks` is listed (FR-039), also after the lock records it, until
 /// `ack --prune` removes its acknowledgement.
 #[test]
@@ -329,10 +370,7 @@ fn caveats_until_pruned() {
         step("lock", LOCK_OUTDATED, Some("plumb lock"))
     );
     // Locked: no longer new for the stop hook, still listed by status.
-    let text = plumb_core::lockfile::lock(&corpus_from_files(&files))
-        .text
-        .expect("complete: lock written");
-    files.insert("plumb.lock".into(), text);
+    lock_files(&mut files);
     let r = report(&files);
     assert_eq!(r["changed"], json!([]));
     assert_eq!(r["caveats"], json!([caveat]));
@@ -355,10 +393,7 @@ fn caveats_until_pruned() {
         files.insert(path.into(), text);
     }
     assert_eq!(report(&files)["caveats"], json!([caveat]));
-    let text = plumb_core::lockfile::lock(&corpus_from_files(&files))
-        .text
-        .expect("complete: lock written");
-    files.insert("plumb.lock".into(), text);
+    lock_files(&mut files);
     assert_eq!(report(&files)["caveats"], json!([caveat]));
     let pruned = plumb_core::acks::prune(&corpus_from_files(&files));
     assert_eq!(pruned.result.pruned.len(), 1);

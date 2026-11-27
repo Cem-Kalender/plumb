@@ -14,7 +14,15 @@
         "passed_on": null,
         "question": null,
         "caveat": null,
-        "change": null,
+        "change": {
+          "address": "rule-payment-terms#standard-term",
+          "old": {
+            "text": "## Standard term\n<!-- plumb:anchor standard-term -->\n<!-- plumb:requires reg-late-payment-act#article-3 -->\n\nCustomers pay each invoice within 30 days of the invoice date. The due date is printed on the\ninvoice.\n\n"
+          },
+          "new": {
+            "text": "## Standard term\n<!-- plumb:anchor standard-term -->\n<!-- plumb:requires reg-late-payment-act#article-3 -->\n\nCustomers pay each invoice within 45 days of the invoice date. The due date is printed on the\ninvoice.\n\n"
+          }
+        },
         "requirements": [
           {
             "address": "reg-late-payment-act#article-3",
@@ -45,7 +53,15 @@
         },
         "question": null,
         "caveat": null,
-        "change": null,
+        "change": {
+          "address": "rule-payment-terms#standard-term",
+          "old": {
+            "text": "## Standard term\n<!-- plumb:anchor standard-term -->\n<!-- plumb:requires reg-late-payment-act#article-3 -->\n\nCustomers pay each invoice within 30 days of the invoice date. The due date is printed on the\ninvoice.\n\n"
+          },
+          "new": {
+            "text": "## Standard term\n<!-- plumb:anchor standard-term -->\n<!-- plumb:requires reg-late-payment-act#article-3 -->\n\nCustomers pay each invoice within 45 days of the invoice date. The due date is printed on the\ninvoice.\n\n"
+          }
+        },
         "requirements": [
           {
             "address": "reg-late-payment-act#article-3",
@@ -72,7 +88,15 @@
         "passed_on": null,
         "question": null,
         "caveat": null,
-        "change": null,
+        "change": {
+          "address": "rule-payment-terms#standard-term",
+          "old": {
+            "text": "## Standard term\n<!-- plumb:anchor standard-term -->\n<!-- plumb:requires reg-late-payment-act#article-3 -->\n\nCustomers pay each invoice within 30 days of the invoice date. The due date is printed on the\ninvoice.\n\n"
+          },
+          "new": {
+            "text": "## Standard term\n<!-- plumb:anchor standard-term -->\n<!-- plumb:requires reg-late-payment-act#article-3 -->\n\nCustomers pay each invoice within 45 days of the invoice date. The due date is printed on the\ninvoice.\n\n"
+          }
+        },
         "requirements": [
           {
             "address": "reg-late-payment-act#article-3",
@@ -99,7 +123,15 @@
         "passed_on": null,
         "question": null,
         "caveat": null,
-        "change": null,
+        "change": {
+          "address": "rule-payment-terms#standard-term",
+          "old": {
+            "text": "## Standard term\n<!-- plumb:anchor standard-term -->\n<!-- plumb:requires reg-late-payment-act#article-3 -->\n\nCustomers pay each invoice within 30 days of the invoice date. The due date is printed on the\ninvoice.\n\n"
+          },
+          "new": {
+            "text": "## Standard term\n<!-- plumb:anchor standard-term -->\n<!-- plumb:requires reg-late-payment-act#article-3 -->\n\nCustomers pay each invoice within 45 days of the invoice date. The due date is printed on the\ninvoice.\n\n"
+          }
+        },
         "requirements": [
           {
             "address": "reg-late-payment-act#article-3",
@@ -126,7 +158,15 @@
         "passed_on": null,
         "question": null,
         "caveat": null,
-        "change": null,
+        "change": {
+          "address": "rule-payment-terms#standard-term",
+          "old": {
+            "text": "## Standard term\n<!-- plumb:anchor standard-term -->\n<!-- plumb:requires reg-late-payment-act#article-3 -->\n\nCustomers pay each invoice within 30 days of the invoice date. The due date is printed on the\ninvoice.\n\n"
+          },
+          "new": {
+            "text": "## Standard term\n<!-- plumb:anchor standard-term -->\n<!-- plumb:requires reg-late-payment-act#article-3 -->\n\nCustomers pay each invoice within 45 days of the invoice date. The due date is printed on the\ninvoice.\n\n"
+          }
+        },
         "requirements": [
           {
             "address": "reg-late-payment-act#article-3",
@@ -150,7 +190,8 @@
       "updated": 0,
       "acknowledged": 1,
       "escalated": 0
-    }
+    },
+    "snapshot": "committed"
   },
   "errors": []
 }

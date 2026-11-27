@@ -20,9 +20,22 @@ const MIN_FIX: &str = "add `requires` references to a rule (plumb link)";
 const CAVEAT: &str = "reg-record-retention#article-2 still requires 7 years; rule-retention#period (5 years) needs a legal review.";
 const PAIR_OPTIONS: &str = "For each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".";
 const FINDING_OPTIONS: &str = "For each validation finding below: (1) fix it; or (2) if only the user can decide, escalate it with the question for the user: plumb escalate --finding <path> --rule <rule> --value <value> --question \"…\".";
-/// The unresolved pair, then (002 US4) the changed dependency's direct requirement with its
-/// current text.
-const UNRESOLVED_PAIR: &str = "1 unresolved stale dependent: its hard dependency changed since the last lock.\n- proc-archiving#step-1 depends on rule-retention#period (changed): plumb ack proc-archiving#step-1 --on rule-retention#period --reason \"…\" | plumb escalate proc-archiving#step-1 --on rule-retention#period --question \"…\"\nThe changed dependencies must stay consistent with their direct requirements (current text):\n- rule-retention#period requires reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\\n<!-- plumb:anchor article-2 -->\\n\\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\\nof the financial year in which they were issued.\\n\\n";
+/// rule-retention#period's old → new text (002 US2): the line-level diff of the section from
+/// the committed snapshot (7 years) to now (`years`), indented under its entry.
+fn diff(years: &str) -> String {
+    format!(
+        "  rule-retention#period: old → new text:\n  @@ -3,5 +3,5 @@\n   <!-- plumb:requires reg-record-retention#article-2 -->\n   \n  -We keep every issued and received invoice, with its credit notes and payment records, for 7 years\n  +We keep every issued and received invoice, with its credit notes and payment records, for {years} years\n   from the end of the financial year in which it was issued.\n   "
+    )
+}
+
+/// The unresolved pair with its diff, then (002 US4) the changed dependency's direct
+/// requirement with its current text.
+fn unresolved_pair(years: &str) -> String {
+    format!(
+        "1 unresolved stale dependent: its hard dependency changed since the last lock.\n- proc-archiving#step-1 depends on rule-retention#period (changed): plumb ack proc-archiving#step-1 --on rule-retention#period --reason \"…\" | plumb escalate proc-archiving#step-1 --on rule-retention#period --question \"…\"\n{}\nThe changed dependencies must stay consistent with their direct requirements (current text):\n- rule-retention#period requires reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\\n<!-- plumb:anchor article-2 -->\\n\\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\\nof the financial year in which they were issued.\\n\\n",
+        diff(years)
+    )
+}
 
 fn copy_dir(from: &Path, to: &Path) {
     for entry in std::fs::read_dir(from).unwrap() {
@@ -95,28 +108,32 @@ fn tree(dir: &Path) -> BTreeMap<String, Vec<u8>> {
 /// The variants, their exit code and the full text output of `plumb check`, by hand.
 fn cases() -> Vec<(Option<&'static str>, i32, String)> {
     let blocked_mixed = format!(
-        "plumb: you cannot finish yet.\n{PAIR_OPTIONS}\n{FINDING_OPTIONS}\n{UNRESOLVED_PAIR}\nFix the 1 validation finding in files you changed:\n- fix: procedures/refunds.md:1: constraint.min: {MIN_MESSAGE} [0] — fix: {MIN_FIX} | plumb escalate --finding procedures/refunds.md --rule constraint.min --value 0 --question \"…\"\nAlready escalated, waiting on the user (not for you to resolve): procedures/disputes.md constraint.min [0].\nplumb check: blocked — 1 unresolved dependent, 1 validation finding in files changed since the last lock; 1 escalated item waiting on the user\n"
+        "plumb: you cannot finish yet.\n{PAIR_OPTIONS}\n{FINDING_OPTIONS}\n{}\nFix the 1 validation finding in files you changed:\n- fix: procedures/refunds.md:1: constraint.min: {MIN_MESSAGE} [0] — fix: {MIN_FIX} | plumb escalate --finding procedures/refunds.md --rule constraint.min --value 0 --question \"…\"\nAlready escalated, waiting on the user (not for you to resolve): procedures/disputes.md constraint.min [0].\nplumb check: blocked — 1 unresolved dependent, 1 validation finding in files changed since the last lock; 1 escalated item waiting on the user\n",
+        unresolved_pair("5")
     );
     vec![
         (
             None,
             1,
             format!(
-                "plumb: you cannot finish yet.\n{PAIR_OPTIONS}\n{UNRESOLVED_PAIR}\nplumb check: blocked — 1 unresolved dependent, 0 validation findings in files changed since the last lock\n"
+                "plumb: you cannot finish yet.\n{PAIR_OPTIONS}\n{}\nplumb check: blocked — 1 unresolved dependent, 0 validation findings in files changed since the last lock\n",
+                unresolved_pair("5")
             ),
         ),
         (
             Some("escalated"),
             6,
             format!(
-                "plumb: waiting on your decision — the agent escalated 1 item to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:\n- proc-archiving#step-1 depends on rule-retention#period (changed): {Q_PAIR}\nplumb check: waiting on the user — 1 escalated item the user must decide, nothing else is open\n"
+                "plumb: waiting on your decision — the agent escalated 1 item to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:\n- proc-archiving#step-1 depends on rule-retention#period (changed): {Q_PAIR}\n{}\nplumb check: waiting on the user — 1 escalated item the user must decide, nothing else is open\n",
+                diff("5")
             ),
         ),
         (
             Some("finding-escalated"),
             6,
             format!(
-                "plumb: waiting on your decision — the agent escalated 2 items to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:\n- proc-archiving#step-1 depends on rule-retention#period (changed): {Q_PAIR}\n- procedures/disputes.md:1: constraint.min [0]: {Q_FINDING}\nplumb check: waiting on the user — 2 escalated items the user must decide, nothing else is open\n"
+                "plumb: waiting on your decision — the agent escalated 2 items to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:\n- proc-archiving#step-1 depends on rule-retention#period (changed): {Q_PAIR}\n{}\n- procedures/disputes.md:1: constraint.min [0]: {Q_FINDING}\nplumb check: waiting on the user — 2 escalated items the user must decide, nothing else is open\n",
+                diff("5")
             ),
         ),
         (Some("blocked-mixed"), 1, blocked_mixed),
@@ -124,7 +141,8 @@ fn cases() -> Vec<(Option<&'static str>, i32, String)> {
             Some("dependency-changed-again"),
             1,
             format!(
-                "plumb: you cannot finish yet.\n{PAIR_OPTIONS}\n{UNRESOLVED_PAIR}\nplumb check: blocked — 1 unresolved dependent, 0 validation findings in files changed since the last lock\n"
+                "plumb: you cannot finish yet.\n{PAIR_OPTIONS}\n{}\nplumb check: blocked — 1 unresolved dependent, 0 validation findings in files changed since the last lock\n",
+                unresolved_pair("6")
             ),
         ),
         (
@@ -227,6 +245,20 @@ fn json_result() {
     assert_eq!(r["outcome"], "blocked");
     assert_eq!(r["unresolved"][0]["dependent"], "proc-archiving#step-1");
     assert_eq!(r["unresolved"].as_array().unwrap().len(), 1);
+    // 002 US2: the full old and new text of the changed period (rules/retention.md lines 9–15).
+    let period = |years: &str| {
+        format!(
+            "## Period\n<!-- plumb:anchor period -->\n<!-- plumb:requires reg-record-retention#article-2 -->\n\nWe keep every issued and received invoice, with its credit notes and payment records, for {years} years\nfrom the end of the financial year in which it was issued.\n\n"
+        )
+    };
+    assert_eq!(
+        r["unresolved"][0]["change"],
+        json!({
+            "address": "rule-retention#period",
+            "old": {"text": period("7")},
+            "new": {"text": period("5")}
+        })
+    );
     assert_eq!(
         r["findings"],
         json!([finding("procedures/refunds.md", None)])
@@ -266,4 +298,17 @@ fn input_errors_exit_5() {
 fn no_corpus_exit_3() {
     let dir = tempfile::tempdir().unwrap();
     assert_eq!(plumb(&["check"], dir.path()).code, 3);
+}
+
+/// Without a lock every file counts as changed: the summary does not speak of "the last lock".
+#[test]
+fn no_lock_summary() {
+    let dir = s5(Some("blocked-mixed"));
+    std::fs::remove_file(dir.path().join("plumb.lock")).unwrap();
+    let out = plumb(&["check"], dir.path());
+    assert_eq!(out.code, 1);
+    assert_eq!(
+        out.stdout.lines().last().unwrap(),
+        "plumb check: blocked — 0 unresolved dependents, 1 validation finding; 1 escalated item waiting on the user"
+    );
 }

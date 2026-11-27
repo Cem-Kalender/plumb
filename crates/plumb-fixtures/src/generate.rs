@@ -76,6 +76,8 @@ pub struct Generated {
     /// `plumb.lock` text, exactly as `plumb lock` writes it for these files (real
     /// fingerprints and source hashes, from `plumb_core::lockfile::render`).
     pub lock: String,
+    /// `plumb.snapshot` text, exactly as `plumb lock` writes it with the lock (002 US2).
+    pub snapshot: String,
     pub docs: Vec<GenDoc>,
 }
 
@@ -294,11 +296,12 @@ pub fn generate(seed: u64, n_files: usize) -> Generated {
     for d in &docs {
         files.insert(d.path.clone(), render(&mut r, d));
     }
-    let lock = render_lock(&files);
+    let (lock, snapshot) = render_lock(&files);
     Generated {
         files,
         schema: crate::EXAMPLE_SCHEMA.to_string(),
         lock,
+        snapshot,
         docs,
     }
 }
@@ -406,7 +409,7 @@ pub fn cycle_heavy(seed: u64, n_files: usize) -> Generated {
             }
         }
     }
-    g.lock = render_lock(&g.files);
+    (g.lock, g.snapshot) = render_lock(&g.files);
     g
 }
 
@@ -427,9 +430,9 @@ pub fn cycle_heavy_components(n_rules: usize) -> usize {
     rings(n_rules).len().div_ceil(3)
 }
 
-/// The lock `plumb lock` would write for `files` under the example schema. The generator
-/// stays deterministic: the lock is a pure function of the generated files.
-fn render_lock(files: &BTreeMap<String, String>) -> String {
+/// The lock and snapshot `plumb lock` would write for `files` under the example schema. The
+/// generator stays deterministic: both are pure functions of the generated files.
+fn render_lock(files: &BTreeMap<String, String>) -> (String, String) {
     let schema = plumb_core::schema::parse_schema(crate::EXAMPLE_SCHEMA)
         .expect("the example schema is valid");
     let mut corpus = plumb_core::Corpus::new(schema);
@@ -439,7 +442,11 @@ fn render_lock(files: &BTreeMap<String, String>) -> String {
             c,
         );
     }
-    plumb_core::lockfile::render(&corpus)
+    let parsed = corpus.parse();
+    (
+        plumb_core::lockfile::render(&corpus),
+        plumb_core::snapshot::render_corpus(&corpus, &parsed),
+    )
 }
 
 #[cfg(test)]
@@ -455,6 +462,8 @@ mod tests {
         let b = generate(1, 100);
         assert_eq!(a.files, b.files);
         assert_eq!(a.lock, b.lock);
+        assert_eq!(a.snapshot, b.snapshot);
+        assert!(a.snapshot.starts_with("plumb-snapshot 1\n@ "));
         assert_eq!(a.files.len(), 100);
         assert_ne!(generate(2, 100).files, a.files);
         let count = |k| a.docs.iter().filter(|d| d.kind == k).count();

@@ -66,6 +66,9 @@ pub enum Command {
     Stale {
         #[arg(long)]
         baseline: Option<PathBuf>,
+        /// The snapshot belonging to --baseline (default: plumb.snapshot next to it).
+        #[arg(long, requires = "baseline")]
+        baseline_snapshot: Option<PathBuf>,
     },
     /// The completion check of the stop hook, by hand; read-only. Exit 0 complete, 6 waiting on
     /// the user, 1 blocked.

@@ -1,8 +1,25 @@
 ---
 source: crates/plumb/tests/hooks.rs
-assertion_line: 133
+assertion_line: 141
 expression: ctx
 ---
+plumb: what changed in rules/payment-terms.md since the last lock (old → new):
+- rule-payment-terms: old → new text:
+  @@ -12,5 +12,5 @@
+   <!-- plumb:anchor limits -->
+   
+  -Invoices are paid within 30 days
+  +Invoices are paid within 45 days
+   of receipt.
+   
+- rule-payment-terms#limits: old → new text:
+  @@ -2,5 +2,5 @@
+   <!-- plumb:anchor limits -->
+   
+  -Invoices are paid within 30 days
+  +Invoices are paid within 45 days
+   of receipt.
+   
 plumb: the edit to rules/payment-terms.md changed rule-payment-terms, rule-payment-terms#limits. 2 direct dependents and 0 transitive dependents to review; update each one that depends on what changed:
 direct 1 proc-approval#step-1 (hard) via procedures/approval.md:10
 direct 1 proc-archive (hard) via procedures/archive.md:7

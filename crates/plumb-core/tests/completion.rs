@@ -1,7 +1,9 @@
 //! The completion check (002 T019; FR-009, FR-010; data-model.md `Completion`; research R8):
 //! the three outcomes on every `escalate-s5` variant, with the whole `Completion` JSON written
-//! by hand. `change` stays `null` until 002 US2 fills it; `requirements` (US4) are those of
-//! `rule-retention#period`: `reg-record-retention#article-2` with its text.
+//! by hand. `change` (002 US2) holds rule-retention#period's old text from the committed
+//! snapshot (7 years, rules/retention.md lines 9–15 of the invoicing lock) and its current text;
+//! `requirements` (US4) are those of `rule-retention#period`: `reg-record-retention#article-2`
+//! with its text.
 
 mod common;
 
@@ -38,7 +40,15 @@ fn check(variant: Option<&str>) -> (Outcome, Value) {
     (c.outcome, serde_json::to_value(&c).unwrap())
 }
 
+/// rule-retention#period with the retention period `years` (rules/retention.md lines 9–15).
+fn period(years: &str) -> String {
+    format!(
+        "## Period\n<!-- plumb:anchor period -->\n<!-- plumb:requires reg-record-retention#article-2 -->\n\nWe keep every issued and received invoice, with its credit notes and payment records, for {years} years\nfrom the end of the financial year in which it was issued.\n\n"
+    )
+}
+
 fn pair(status: &str, current_fp: &str, question: Option<&str>) -> Value {
+    let now = if current_fp == FP_AGAIN { "6" } else { "5" };
     json!({
         "dependent": "proc-archiving#step-1",
         "dependency": "rule-retention#period",
@@ -48,7 +58,11 @@ fn pair(status: &str, current_fp: &str, question: Option<&str>) -> Value {
         "passed_on": null,
         "question": question,
         "caveat": null,
-        "change": null,
+        "change": {
+            "address": "rule-retention#period",
+            "old": {"text": period("7")},
+            "new": {"text": period(now)}
+        },
         "requirements": [{
             "address": "reg-record-retention#article-2",
             "distance": 1,
