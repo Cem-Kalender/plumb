@@ -18,6 +18,12 @@ The corpus root is `.`, relative to the project directory (the directory that co
 
 Run the `plumb` commands below in a shell. `plumb status` shows at any time what changed, what is open and the next step; `--format json` gives any command's full result.
 
+Three more commands answer questions about the whole knowledge base in one call:
+
+- `plumb coverage`: answers "which X have no path to (or from) any Y" (X and Y by document type, node kind and field values, over the reference types you choose). Use it for coverage questions instead of many `plumb impact` or `plumb requirements` calls.
+- `plumb mentions`: lists text that names a document or section without a declared reference (see "Unlinked mentions"). Advisory: it never blocks.
+- `plumb ref-profile`: shows which (source type → target type) pairs occur per reference type, with counts and examples, and suggests constraints to propose to the user. Use it before writing or reviewing constraints, and after importing material. It never writes.
+
 ## Workflow
 
 A dependent is a file or section with a hard reference; the target is its dependency. When a dependency changes after `plumb.lock` was written, the pair (dependent, dependency) is stale and has one of these states:
@@ -65,6 +71,35 @@ Prefer these commands over editing by hand:
    - `see-also` (soft): Related reading.
 6. When a section states a value derived from another section (a number, a date, a condition computed from it), declare a hard reference from that section to the section it derives from, so a change to the source is flagged for review. This rule applies once `plumb.toml` defines a hard reference type.
 
+## What plumb's results cover
+
+`impact`, `requirements` and `coverage` follow declared references only, and `stale` follows declared hard references only (soft references never make anything stale). plumb never flags a dependency that nobody declared. Text that names a document or section without a declared reference is listed by `plumb mentions` (MCP: `mentions`); never tell the user that plumb will flag an undeclared dependent.
+
+## Unlinked mentions
+
+After an edit plumb lists text that names an item without a declared reference. For each one:
+
+- If the text depends on the named item or refers to it, declare the reference: `plumb link <source> <type> <target>`. Choose hard or soft by decision rule 5.
+- Otherwise mark it as a plain mention in the text itself, in the same paragraph: `<!-- plumb:mention <target> -->`, or once for a whole section as a line in the section's marker block.
+- Never mark a mention to silence a real dependency. Mentions never block finishing.
+
+## Importing existing material
+
+1. For a structured source (a catalogue, a table, a numbered document), write a conversion script that creates the files with frontmatter, markers and references; do not write many files by hand. If scripts cannot run here, tell the user and stop; do not continue by hand silently.
+2. Run the script, then `plumb validate` and fix every finding (in the script, then re-run it).
+3. Compare the declared references with the source: count references per type and list missing or extra ones from `plumb graph --format json` (see "Scripting against the graph").
+4. Run `plumb ref-profile`: look for unexpected (source type → target type) pairs and propose the suggested constraints to the user; plumb never adds them itself.
+5. Run `plumb check`, then `plumb lock`.
+
+## Scripting against the graph
+
+Use `requirements`, `impact` and `coverage` first; they answer closure and coverage questions in one call. For other questions, script against `plumb graph --format json`:
+
+- `result.nodes[]`: `address`, `kind` (`file` or `section`), `doc_type`, `path`, `line`, `parent` (the containing node), `fields` (frontmatter values of a file node; `null` for sections);
+- `result.edges[]`: `from`, `to`, `type`, `class` (`hard` or `soft`), `path`, `line`;
+- a section has its file's `doc_type` and `fields`; containment is `parent`, not an edge;
+- references with findings are missing (`complete` is `false`): fix findings first.
+
 ## Frontmatter
 
 Every file starts with YAML frontmatter between `---` lines, beginning at the first byte:
@@ -105,6 +140,8 @@ A heading of level 2 to 6 becomes a section, addressed as `<id>#<anchor>`, when 
 - A heading has at most one anchor marker, and needs one if it has reference markers. An anchor follows the slug rule, has at most 40 bytes and is unique within its file.
 - Only top-level headings form sections; a heading inside a blockquote, list or other container does not. A marker anywhere else, or under a level-1 heading, is an error: put references from the whole file in the frontmatter `refs`.
 - Every HTML comment that starts with `plumb:` must be a valid marker. Comments in code spans and code blocks are not markers.
+- A mention marker `<!-- plumb:mention <target id> -->` or `<!-- plumb:mention <target id>#<anchor> -->` records that the text names the target without depending on it; it is not a reference. Written inline after text in a paragraph, heading, list item or table row, it covers the mentions in that block; as a line in a heading's marker block, it covers the section and its subsections.
+- Never start a line of text with an inline mention marker: a line that starts with an HTML comment is an HTML block, where the marker is misplaced (`marker.misplaced`). Write it after text on the line.
 
 ## Document types
 

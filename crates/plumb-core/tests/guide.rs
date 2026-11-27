@@ -368,7 +368,9 @@ fn golden_with_mcp() {
         .filter(|(a, b)| a != b)
         .collect();
     assert_eq!(cli.lines().count(), mcp.lines().count());
-    assert_eq!(differing.len(), 1);
+    // The access paragraph, and (003) the intro and the three whole-corpus tool lines, which
+    // name tools instead of commands.
+    assert_eq!(differing.len(), 5, "{differing:#?}");
     assert!(
         differing[0]
             .0
@@ -379,6 +381,25 @@ fn golden_with_mcp() {
             .1
             .starts_with("The `plumb` MCP server is configured")
     );
+    assert_eq!(
+        differing[1],
+        (
+            "Three more commands answer questions about the whole knowledge base in one call:",
+            "Three more tools answer questions about the whole knowledge base in one call:"
+        )
+    );
+    for (i, (cli_name, mcp_name)) in [
+        ("`plumb coverage`", "`coverage`"),
+        ("`plumb mentions`", "`mentions`"),
+        ("`plumb ref-profile`", "`ref_profile` (for `ref-profile`)"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (c, m) = differing[i + 2];
+        assert!(c.starts_with(&format!("- {cli_name}: ")), "{c}");
+        assert!(m.starts_with(&format!("- {mcp_name}: ")), "{m}");
+    }
     // Byte-identical across runs.
     assert_eq!(mcp, generate_for(&s, &root, Access::Mcp));
 }
@@ -459,4 +480,42 @@ fn check_covers_the_rules() {
         check(&s, Some(&read(RULES, "mcp-SKILL.md"))),
         CheckStatus::Mismatch
     );
+}
+
+// ---- 003 US5 (T062, FR-030–FR-034): scope, mentions, import and scripting ----
+
+/// With `[mentions]` the guide names the configured mention types and what a mention can name;
+/// the four new sections follow the decision rules in contract order.
+#[test]
+fn golden_with_mentions_config() {
+    let text = generate(&schema("guide/mentions"));
+    assert_text_eq(&text, &read("guide/mentions", "expected-SKILL.md"));
+    let order = [
+        "## Decision rules",
+        "## What plumb's results cover",
+        "## Unlinked mentions",
+        "## Importing existing material",
+        "## Scripting against the graph",
+        "## Frontmatter",
+    ];
+    let at: Vec<usize> = order
+        .iter()
+        .map(|h| text.find(&format!("\n{h}\n")).expect(h))
+        .collect();
+    assert!(at.windows(2).all(|w| w[0] < w[1]), "{at:?}");
+}
+
+/// Principle II: the new fixed text names no document or reference type; without `[mentions]`
+/// no mention type is suggested.
+#[test]
+fn new_sections_name_no_schema_item() {
+    let text = generate(&schema("guide/kinds"));
+    let start = text.find("## What plumb's results cover").unwrap();
+    let end = text.find("## Frontmatter").unwrap();
+    let new = &text[start..end];
+    for name in ["note", "odd`name", "builds-on", "`mentions` (soft)"] {
+        assert!(!new.contains(&format!("`{name}`")), "{name}");
+    }
+    assert!(new.contains("Choose hard or soft by decision rule 5.\n"));
+    assert!(new.contains("Text that names a document or section without"));
 }
