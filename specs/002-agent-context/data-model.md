@@ -172,7 +172,10 @@ Ordered like impact: (`distance`, `address`). Cycles are reported as `CycleCompo
 ### OutputError (additive)
 
 001's fields plus `cwd: string | null` and `resolved: string | null`, set only for kinds
-`no-corpus` and path errors of kind `input` (FR-030). Messages use relative paths where possible.
+`no-corpus` and path errors: of kind `input` (a corpus file or directory, `plumb.acks` or
+`plumb.escalations` that cannot be read) and of kind `lock` without a line (`plumb.lock` or a
+`--baseline` that cannot be found or read) (FR-030). Messages use relative paths where possible
+and end with the fix; the text rendering appends the working directory and the resolved path.
 
 ## MCP (FR-040–FR-044)
 

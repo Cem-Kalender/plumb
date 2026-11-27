@@ -267,7 +267,7 @@ pub fn post_edit(
     };
     let is_file =
         plumb_core::model::RelPath::new(&rel).is_ok_and(|p| corpus.files().contains_key(&p));
-    let input_errors = crate::input_output_errors(&corpus.input_errors);
+    let input_errors = crate::located_input_errors(cli, env, &corpus.input_errors, None);
     if !input_errors.is_empty() {
         return post_error(error_lines(&input_errors), input_errors);
     }
@@ -366,8 +366,8 @@ fn block(reason: String) -> Value {
 fn stop_error(lines: Vec<String>, errors: Vec<OutputError>) -> Reply {
     let (text, omitted) = error_text(
         "plumb could not check completion: ",
-        ". Fix the error or report it to the user.",
-        " (below). Fix the error or report it to the user:",
+        ". Fix the error; the stop stays blocked until plumb can check completion.",
+        " (below). Fix the errors; the stop stays blocked until plumb can check completion:",
         lines,
     );
     Reply {
@@ -401,11 +401,13 @@ fn origin_arg(e: &plumb_core::stale::StaleEntry) -> String {
         .unwrap_or_default()
 }
 
-fn change_word(e: &plumb_core::stale::StaleEntry) -> &'static str {
-    if e.current_fp == plumb_core::stale::DELETED {
-        "deleted"
-    } else {
-        "changed"
+/// Why the pair is stale, short: `changed` / `deleted`, or for a passed-on pair (002 FR-020)
+/// the review reason ([`render::stale_why`]).
+fn change_word(e: &plumb_core::stale::StaleEntry) -> String {
+    match &e.passed_on {
+        Some(_) => render::stale_why(e),
+        None if e.current_fp == plumb_core::stale::DELETED => "deleted".into(),
+        None => "changed".into(),
     }
 }
 
@@ -466,7 +468,7 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
         Ok(x) => x,
         Err(errors) => return stop_error(error_lines(&errors), errors),
     };
-    let input_errors = crate::input_output_errors(&corpus.input_errors);
+    let input_errors = crate::located_input_errors(cli, env, &corpus.input_errors, None);
     if !input_errors.is_empty() {
         return stop_error(error_lines(&input_errors), input_errors);
     }
@@ -576,13 +578,19 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                         .unresolved
                         .iter()
                         .map(|e| {
-                            let o = origin_arg(e);
-                            format!(
-                                "- {d} depends on {on} ({c}): plumb ack {d} --on {on}{o} --reason \"…\" | plumb escalate {d} --on {on}{o} --question \"…\"",
+                            let mut entry = format!(
+                                "- {d} depends on {on} ({c}): {ack} | plumb escalate {d} --on {on}{o} --question \"…\"",
                                 d = e.dependent,
                                 on = e.dependency,
                                 c = change_word(e),
-                            )
+                                ack = render::ack_command(e),
+                                o = origin_arg(e),
+                            );
+                            for line in render::passed_on_text_lines(e) {
+                                entry.push('\n');
+                                entry.push_str(&line);
+                            }
+                            entry
                         })
                         .collect(),
                     command: "plumb stale".into(),

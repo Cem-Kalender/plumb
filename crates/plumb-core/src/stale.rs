@@ -15,7 +15,8 @@
 //!
 //! 002: the status order is [`pair_status`] (FR-004): `updated`, then `acknowledged`, then
 //! `escalated`, then `unresolved`. Only direct acknowledgements (without `origin`) apply to the
-//! direct pairs computed here. The entry fields `passed_on`, `question`, `caveat`, `change` and
+//! direct pairs computed here. After them, [`crate::passed_on`] adds the passed-on pairs (US3,
+//! FR-020–FR-024) with `passed_on` set. The entry fields `question`, `caveat`, `change` and
 //! `requirements` are filled in by the 002 stories; until then they are `null`/empty.
 
 use std::collections::BTreeMap;
@@ -23,6 +24,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::acks::Ack;
+use crate::escalations::{Escalation, PairIndex};
 use crate::graph::EdgeKind;
 use crate::lockfile::Lock;
 use crate::model::Address;
@@ -192,57 +194,18 @@ pub fn stale(corpus: &Corpus) -> Staleness {
     }
 }
 
-/// Every stale pair of the corpus against `baseline` with its final status: 001's direct pairs
-/// with acknowledgements, then escalations applied (002 FR-004). The one place `stale`, the
-/// completion check, `lock`, `ack` and `escalate` get their pairs from.
+/// Every stale pair of the corpus against `baseline` with its final status (direct and
+/// passed-on, acknowledgements and escalations applied): [`stale_against`] with the corpus's
+/// `plumb.acks` and `plumb.escalations`. What `stale`, the completion check, `lock`, `ack` and
+/// `escalate` use.
 pub fn pairs(corpus: &Corpus, parsed: &Parsed, baseline: &Lock) -> Vec<StaleEntry> {
-    let mut entries = stale_against(
+    stale_against(
         parsed,
         &corpus.schema,
         baseline,
         &crate::acks::entries(corpus),
-    );
-    crate::escalations::apply(&mut entries, &crate::escalations::entries(corpus));
-    entries
-}
-
-/// Which stale pair a command (`ack`, `escalate`) names.
-#[derive(Debug, PartialEq, Eq)]
-pub enum PairChoice<'a> {
-    Found(&'a StaleEntry),
-    /// No stale pair (dependent, dependency), or none with the given origin.
-    NotStale,
-    /// Several passed-on pairs (one per origin) and no origin given: the origins, sorted.
-    AmbiguousOrigin(Vec<&'a Address>),
-}
-
-/// The stale pair (`dependent`, `dependency`) among `entries`; with `origin`, the passed-on
-/// pair with that origin (002 FR-022, research R5: `--origin` is needed only when the dependent
-/// has more than one origin on that dependency).
-pub fn select_pair<'a>(
-    entries: &'a [StaleEntry],
-    dependent: &Address,
-    dependency: &Address,
-    origin: Option<&Address>,
-) -> PairChoice<'a> {
-    let matching: Vec<&StaleEntry> = entries
-        .iter()
-        .filter(|e| &e.dependent == dependent && &e.dependency == dependency)
-        .filter(|e| origin.is_none_or(|o| e.passed_on.as_ref().map(|p| &p.origin) == Some(o)))
-        .collect();
-    match matching.as_slice() {
-        [] => PairChoice::NotStale,
-        [one] => PairChoice::Found(one),
-        many => {
-            let mut origins: Vec<&Address> = many
-                .iter()
-                .filter_map(|e| e.passed_on.as_ref().map(|p| &p.origin))
-                .collect();
-            origins.sort();
-            origins.dedup();
-            PairChoice::AmbiguousOrigin(origins)
-        }
-    }
+        &crate::escalations::entries(corpus),
+    )
 }
 
 /// Current fingerprints of every graph node (unambiguous file and section addresses).
@@ -266,13 +229,17 @@ pub(crate) fn current_fingerprints(parsed: &Parsed) -> BTreeMap<Address, &str> {
     fps
 }
 
-/// Stale entries of the parsed corpus against `baseline`, sorted by (dependent, dependency).
-/// Linear in references (plus ordered lookups).
+/// Stale entries of the parsed corpus against `baseline`: the direct pairs, then the passed-on
+/// pairs (002 FR-020), sorted by (dependent, dependency, origin) with direct pairs first
+/// (contracts/output-json.md). Linear in references (plus ordered lookups), and linear per
+/// origin for the passed-on pairs (FR-023). Every status comes from [`pair_status`]; escalations
+/// of direct and passed-on pairs are matched by one [`PairIndex`].
 pub fn stale_against(
     parsed: &Parsed,
     schema: &Schema,
     baseline: &Lock,
     acks: &[Ack],
+    escalations: &[Escalation],
 ) -> Vec<StaleEntry> {
     // Active direct acknowledgements: (dependent, dependency) → acknowledged fingerprints.
     // Passed-on acknowledgements (with an origin) never apply to a direct pair.
@@ -284,6 +251,7 @@ pub fn stale_against(
             .or_default()
             .push(a.fp.as_str());
     }
+    let escalated = PairIndex::new(escalations);
     let current = current_fingerprints(parsed);
     let mut out: BTreeMap<(Address, Address), StaleEntry> = BTreeMap::new();
     let mut add = |dependent: &Address, dependency: &Address, now: &str| {
@@ -302,16 +270,21 @@ pub fn stale_against(
             baseline.nodes.get(dependent),
             Some(b) if Some(b.fp.as_str()) == dependent_now
         );
-        let status = pair_status(updated, is_acked, false);
+        let question = escalated.question(dependent, dependency, now, None);
+        let status = pair_status(updated, is_acked, question.is_some());
         out.entry((dependent.clone(), dependency.clone()))
             .or_insert_with(|| {
-                StaleEntry::new(
+                let mut e = StaleEntry::new(
                     dependent.clone(),
                     dependency.clone(),
                     base.fp.clone(),
                     now.to_string(),
                     status,
-                )
+                );
+                if status == StaleStatus::Escalated {
+                    e.question = question.map(str::to_string);
+                }
+                e
             });
     };
     // Existing dependencies: the graph's hard reference edges.
@@ -347,7 +320,17 @@ pub fn stale_against(
             add(&r.source, &target, DELETED);
         }
     }
-    out.into_values().collect()
+    let passed = crate::passed_on::passed_on(parsed, baseline, &current, &out, acks, &escalated);
+    let mut entries: Vec<StaleEntry> = out.into_values().chain(passed).collect();
+    fn key(e: &StaleEntry) -> (&Address, &Address, Option<&Address>) {
+        (
+            &e.dependent,
+            &e.dependency,
+            e.passed_on.as_ref().map(|p| &p.origin),
+        )
+    }
+    entries.sort_by(|a, b| key(a).cmp(&key(b)));
+    entries
 }
 
 #[cfg(test)]
@@ -405,7 +388,7 @@ mod tests {
             let now = chain(n, "New.");
             let parsed = now.parse();
             crate::work::take();
-            let entries = stale_against(&parsed, &now.schema, &lock, &[]);
+            let entries = stale_against(&parsed, &now.schema, &lock, &[], &[]);
             let w = crate::work::take();
             assert_eq!(entries.len(), n - 1);
             w

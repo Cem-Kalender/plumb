@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 
 use crate::escalations::Escalation;
 use crate::model::Address;
-use crate::stale::{DELETED, PairChoice, StaleStatus, select_pair};
+use crate::stale::{DELETED, StaleStatus};
 use crate::{Corpus, InputError, InputErrorKind};
 
 /// The acknowledgements file name (relative to the corpus root).
@@ -456,7 +456,8 @@ fn writable(corpus: &Corpus) -> Result<(), Box<AckRun>> {
 pub struct AckRequest<'a> {
     pub dependent: &'a str,
     pub dependency: &'a str,
-    /// 002: selects a passed-on pair by its origin (FR-022).
+    /// `--origin`: selects a passed-on pair by its origin (002 FR-022); needed only when the
+    /// dependent has several origins on that dependency.
     pub origin: Option<&'a str>,
     pub reason: &'a str,
 }
@@ -464,7 +465,9 @@ pub struct AckRequest<'a> {
 /// `plumb ack <dependent> --on <dependency> --reason <text>` (FR-026–FR-028): refuse an empty
 /// reason, a pair that is not currently stale (unresolved) against the committed lock, a deleted
 /// dependency, or an existing acknowledgement; otherwise add the entry with the dependency's
-/// current fingerprint. Never touches a knowledge file.
+/// current fingerprint. A passed-on pair (002 FR-022) is selected with
+/// [`crate::passed_on::select`] (`--origin`, refusal `ambiguous-origin`) and its entry also
+/// records the origin and the origin's current fingerprint. Never touches a knowledge file.
 pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
     if req.reason.trim().is_empty() {
         return refuse(
@@ -473,30 +476,21 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
             "a non-empty --reason is required: say why no change is needed".into(),
         );
     }
-    let (Some(dependent), Some(dependency)) = (
+    let (Some(dependent), Some(dependency), Ok(origin)) = (
         Address::parse(req.dependent),
         Address::parse(req.dependency),
+        req.origin.map(|o| Address::parse(o).ok_or(())).transpose(),
     ) else {
         return refuse(
             corpus,
             "address",
-            "the dependent and the dependency must be addresses `<id>[#<anchor>]`".into(),
+            "the dependent, the dependency and the origin must be addresses `<id>[#<anchor>]`"
+                .into(),
         );
     };
     if let Err(r) = writable(corpus) {
         return *r;
     }
-    let origin = match req.origin.map(Address::parse) {
-        None => None,
-        Some(Some(o)) => Some(o),
-        Some(None) => {
-            return refuse(
-                corpus,
-                "address",
-                "--origin must be an address `<id>[#<anchor>]`".into(),
-            );
-        }
-    };
     let Some(lock) = &corpus.lock else {
         return refuse(
             corpus,
@@ -506,29 +500,10 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
     };
     let parsed = corpus.parse();
     let existing = entries(corpus);
-    let pairs = crate::stale::pairs(corpus, &parsed, lock);
-    let entry = match select_pair(&pairs, &dependent, &dependency, origin.as_ref()) {
-        PairChoice::Found(e) => e.clone(),
-        PairChoice::NotStale => {
-            return refuse(
-                corpus,
-                "not-stale",
-                format!(
-                    "`{dependent}` is not stale against `{dependency}`: either it does not hard-depend on it, or `{dependency}` has not changed since the last lock"
-                ),
-            );
-        }
-        PairChoice::AmbiguousOrigin(origins) => {
-            let list: Vec<&str> = origins.iter().map(|o| o.as_str()).collect();
-            return refuse(
-                corpus,
-                "ambiguous-origin",
-                format!(
-                    "`{dependent}` is stale on `{dependency}` for several origins ({}); name one with --origin",
-                    list.join(", ")
-                ),
-            );
-        }
+    let all = crate::stale::pairs(corpus, &parsed, lock);
+    let entry = match crate::passed_on::select(&all, &dependent, &dependency, origin.as_ref()) {
+        Ok(e) => e.clone(),
+        Err((code, message)) => return refuse(corpus, code, message),
     };
     match entry.status {
         StaleStatus::Unresolved if entry.current_fp == DELETED => refuse(
@@ -586,7 +561,15 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
         StaleStatus::Acknowledged => refuse(
             corpus,
             "already-acknowledged",
-            format!("`{dependent}` is already acknowledged against this version of `{dependency}`"),
+            match &entry.passed_on {
+                None => format!(
+                    "`{dependent}` is already acknowledged against this version of `{dependency}`"
+                ),
+                Some(p) => format!(
+                    "`{dependent}` is already acknowledged against this version of `{dependency}` for the change of `{}`",
+                    p.origin
+                ),
+            },
         ),
         StaleStatus::Updated => refuse(
             corpus,

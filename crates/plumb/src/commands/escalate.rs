@@ -16,7 +16,7 @@ use plumb_core::output::{Envelope, OutputError};
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render, resolve_root};
+use crate::{Env, load, located_input_errors, render, resolve_root};
 
 pub struct Args<'a> {
     pub dependent: Option<&'a str>,
@@ -160,7 +160,7 @@ pub fn run(
         Op::Prune => prune(&corpus),
         Op::Normalize => normalize(&corpus),
     };
-    let mut errors = input_output_errors(&run.errors);
+    let mut errors = located_input_errors(cli, env, &run.errors, None);
     if !errors.is_empty() {
         // Never write from partial input: a missing file could hide a pair or a finding.
         if run.result.refused.is_none() {

@@ -17,7 +17,7 @@ use serde_json::{Map, Value};
 
 use crate::acks::{Malformed, is_hash};
 use crate::model::{Address, RelPath};
-use crate::stale::{StaleEntry, StaleStatus, pair_status};
+use crate::stale::StaleEntry;
 use crate::validate::finding::{Finding, RuleCode};
 use crate::{Corpus, InputError, InputErrorKind};
 
@@ -87,6 +87,27 @@ pub enum EscalationKey<'a> {
 
 fn json(v: &str) -> String {
     serde_json::to_string(v).expect("strings serialize")
+}
+
+impl PairEscalation {
+    /// The escalation of a stale pair (select it with [`crate::passed_on::select`]): the
+    /// dependency's current fingerprint and, for a passed-on pair, its origin and the origin's
+    /// current fingerprint (FR-002, FR-022).
+    pub fn for_entry(entry: &crate::stale::StaleEntry, question: &str) -> PairEscalation {
+        let (origin, origin_fp) = entry
+            .passed_on
+            .as_ref()
+            .map(|p| (p.origin.clone(), p.origin_fp.clone()))
+            .unzip();
+        PairEscalation {
+            dependent: entry.dependent.clone(),
+            dependency: entry.dependency.clone(),
+            fp: entry.current_fp.clone(),
+            origin,
+            origin_fp,
+            question: question.to_string(),
+        }
+    }
 }
 
 impl Escalation {
@@ -422,18 +443,52 @@ pub fn entries(corpus: &Corpus) -> Vec<Escalation> {
         .unwrap_or_default()
 }
 
-/// The valid pair escalations, keyed (dependent, dependency, fp, origin, origin_fp) → question.
-/// A conflicting key keeps the first question in file order (the conflict is reported as
-/// `escalations.conflict`; the pair is escalated either way).
-fn pair_index(escalations: &[Escalation]) -> BTreeMap<EscalationKey<'_>, &str> {
-    let mut index = BTreeMap::new();
-    for e in escalations {
-        if let Escalation::Pair(p) = e {
-            crate::work::lookup(index.len());
-            index.entry(e.key()).or_insert(p.question.as_str());
+/// The pair escalations, indexed by their full key (dependent, dependency, fp, origin,
+/// origin_fp) → question: the one place where an escalation is matched to a stale pair, direct
+/// or passed-on (002 FR-002–FR-004, FR-022). Conflicting entries (same key, different questions;
+/// `escalations.conflict`) keep the smallest question, so the result never depends on file order.
+#[derive(Debug, Default)]
+pub struct PairIndex<'a> {
+    map: BTreeMap<EscalationKey<'a>, &'a str>,
+}
+
+impl<'a> PairIndex<'a> {
+    pub fn new(escalations: &'a [Escalation]) -> PairIndex<'a> {
+        let mut map: BTreeMap<EscalationKey<'a>, &'a str> = BTreeMap::new();
+        for e in escalations {
+            if let Escalation::Pair(p) = e {
+                crate::work::lookup(map.len());
+                let q = map.entry(e.key()).or_insert(p.question.as_str());
+                if p.question.as_str() < *q {
+                    *q = p.question.as_str();
+                }
+            }
         }
+        PairIndex { map }
     }
-    index
+
+    /// The question of the escalation of (dependent, dependency) at the dependency's current
+    /// fingerprint `fp` and, for a passed-on pair, at (origin, origin's current fingerprint).
+    /// A direct escalation (no origin) never matches a passed-on pair and vice versa; a deleted
+    /// dependency (`fp` = `deleted`) never matches a recorded fingerprint.
+    pub fn question(
+        &self,
+        dependent: &Address,
+        dependency: &Address,
+        fp: &str,
+        origin: Option<(&Address, &str)>,
+    ) -> Option<&'a str> {
+        crate::work::lookup(self.map.len());
+        self.map
+            .get(&EscalationKey::Pair(
+                dependent,
+                dependency,
+                fp,
+                origin.map(|o| o.0),
+                origin.map(|o| o.1),
+            ))
+            .copied()
+    }
 }
 
 /// The key an escalation of `entry` has: its dependency's current fingerprint and, for a
@@ -446,28 +501,6 @@ pub fn pair_key(entry: &StaleEntry) -> EscalationKey<'_> {
         entry.passed_on.as_ref().map(|p| &p.origin),
         entry.passed_on.as_ref().map(|p| p.origin_fp.as_str()),
     )
-}
-
-/// Apply pair escalations to stale entries whose status is final otherwise (002 FR-002–FR-004):
-/// an `unresolved` pair with an escalation for exactly its key becomes `escalated` and carries
-/// the question. `updated` and `acknowledged` take precedence ([`pair_status`]); a deleted
-/// dependency (`current_fp` = `deleted`) never matches a recorded fingerprint. Escalations that
-/// match no pair are inert. Linear in entries plus escalations (ordered lookups).
-pub fn apply(entries: &mut [StaleEntry], escalations: &[Escalation]) {
-    let index = pair_index(escalations);
-    if index.is_empty() {
-        return;
-    }
-    for e in entries.iter_mut() {
-        crate::work::lookup(index.len());
-        if e.status != StaleStatus::Unresolved {
-            continue;
-        }
-        if let Some(q) = index.get(&pair_key(e)).map(|q| (*q).to_string()) {
-            e.status = pair_status(false, false, true);
-            e.question = Some(q);
-        }
-    }
 }
 
 /// The valid finding escalations, keyed (path, rule, value) → question (first in file order).
@@ -514,22 +547,11 @@ mod tests {
         Address::parse(s).unwrap()
     }
 
-    /// Applying escalations (index build plus one lookup per entry) is linear: 4× the entries
-    /// and escalations cost at most 6× the counted work. Annotating findings likewise.
+    /// Matching escalations (index build plus one lookup per pair) is linear: 4× the pairs and
+    /// escalations cost at most 6× the counted work. Annotating findings likewise.
     #[test]
-    fn apply_work_is_linear() {
+    fn pair_matching_work_is_linear() {
         let measure = |n: usize| {
-            let mut entries: Vec<StaleEntry> = (0..n)
-                .map(|i| {
-                    StaleEntry::new(
-                        addr(&format!("proc-{i:06}")),
-                        addr("rule-b"),
-                        "0".repeat(32),
-                        FP.into(),
-                        StaleStatus::Unresolved,
-                    )
-                })
-                .collect();
             let escalations: Vec<Escalation> = (0..n)
                 .map(|i| {
                     Escalation::Pair(PairEscalation {
@@ -542,11 +564,16 @@ mod tests {
                     })
                 })
                 .collect();
+            let dependents: Vec<Address> = (0..n).map(|i| addr(&format!("proc-{i:06}"))).collect();
+            let b = addr("rule-b");
             crate::work::take();
-            apply(&mut entries, &escalations);
-            let w = crate::work::take();
-            assert!(entries.iter().all(|e| e.status == StaleStatus::Escalated));
-            w
+            let index = PairIndex::new(&escalations);
+            assert!(
+                dependents
+                    .iter()
+                    .all(|d| index.question(d, &b, FP, None) == Some("Q?"))
+            );
+            crate::work::take()
         };
         let (small, large) = (measure(500), measure(2000));
         assert!(small > 0 && large <= small * 6, "{small} → {large}");

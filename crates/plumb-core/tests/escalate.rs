@@ -15,7 +15,7 @@ use plumb_core::edit::escalate::{
 };
 use plumb_core::escalations::{Escalation, FindingEscalation, FindingKey, PairEscalation};
 use plumb_core::model::{Address, RelPath};
-use plumb_core::stale::{PairChoice, PassedOn, StaleEntry, StaleStatus, select_pair, stale};
+use plumb_core::stale::{StaleStatus, stale};
 
 const BASE_FP: &str = "80523bdfeee83914e13edfbcf96ed2ae";
 const FP: &str = "26106feedd8686021f00a3d291494085";
@@ -269,94 +269,137 @@ fn pair_refusals() {
     );
 }
 
-fn entry(dependent: &str, origin: Option<&str>) -> StaleEntry {
-    let mut e = StaleEntry::new(
-        addr(dependent),
-        addr("rule-b"),
-        BASE_FP.into(),
-        FP.into(),
-        StaleStatus::Unresolved,
-    );
-    e.passed_on = origin.map(|o| PassedOn {
-        reviewed: addr("rule-b"),
-        origin: addr(o),
-        origin_fp: FP_AGAIN.into(),
-    });
-    e
+/// The `passed-on-origins` fixture (002 US3): base locked, `v2` applied (both origins
+/// changed), and `rule-i#s` acknowledged on each origin, so `proc-x#step-1` has two passed-on
+/// pairs on `rule-i#s`, one per origin.
+fn two_origins() -> Corpus {
+    let mut files = layered_files("passed-on-origins/base", None);
+    files.remove("README.md");
+    let lock = plumb_core::lockfile::render(&corpus_from_files(&files));
+    let v2 = layered_files("passed-on-origins/changes/v2/files", None);
+    files.extend(v2);
+    files.insert("plumb.lock".into(), lock);
+    let mut c = corpus_from_files(&files);
+    for origin in ["rule-o1#s", "rule-o2#s"] {
+        let run = plumb_core::acks::ack(
+            &c,
+            &plumb_core::acks::AckRequest {
+                dependent: "rule-i#s",
+                dependency: origin,
+                origin: None,
+                reason: "Its own text still holds.",
+            },
+        );
+        assert_eq!(run.result.refused, None);
+        c = run.plan().apply(&c);
+    }
+    c
 }
 
-/// `ambiguous-origin` (research R5): with several passed-on pairs (one per origin) on the same
-/// (dependent, dependency), the pair must be named with `--origin`. Passed-on pairs come with
-/// 002 US3, so the selection is tested on hand-built entries.
+/// FR-022, `ambiguous-origin`: a passed-on pair is escalated with `--origin`; the entry records
+/// the origin and the origin's current fingerprint (those of the passed-on pair), the pair
+/// becomes `escalated` while the other origin's pair stays `unresolved`, and acknowledging the
+/// escalated pair removes its escalation in the same write (FR-007).
 #[test]
-fn pair_selection_by_origin() {
-    let entries = vec![
-        entry("proc-a", None),
-        entry("proc-x", Some("reg-z")),
-        entry("proc-x", Some("reg-y")),
-    ];
-    let (a, x, b) = (addr("proc-a"), addr("proc-x"), addr("rule-b"));
-    assert_eq!(
-        select_pair(&entries, &a, &b, None),
-        PairChoice::Found(&entries[0])
-    );
-    assert_eq!(
-        select_pair(&entries, &x, &b, None),
-        PairChoice::AmbiguousOrigin(vec![&addr("reg-y"), &addr("reg-z")])
-    );
-    assert_eq!(
-        select_pair(&entries, &x, &b, Some(&addr("reg-z"))),
-        PairChoice::Found(&entries[1])
-    );
-    assert_eq!(
-        select_pair(&entries, &x, &b, Some(&addr("reg-q"))),
-        PairChoice::NotStale
-    );
-    assert_eq!(
-        select_pair(&entries, &a, &b, Some(&addr("reg-z"))),
-        PairChoice::NotStale
-    );
-    assert_eq!(
-        select_pair(&entries, &addr("proc-none"), &b, None),
-        PairChoice::NotStale
-    );
-}
-
-/// A passed-on pair's escalation records and matches the origin and its fingerprint (FR-003,
-/// FR-022): only the entry with all five key fields equal escalates it.
-#[test]
-fn passed_on_escalation_matches_origin_and_origin_fp() {
-    let mut entries = vec![entry("proc-x", Some("reg-z"))];
-    let make = |origin_fp: &str| {
-        Escalation::Pair(PairEscalation {
-            dependent: addr("proc-x"),
-            dependency: addr("rule-b"),
-            fp: FP.into(),
-            origin: Some(addr("reg-z")),
-            origin_fp: Some(origin_fp.into()),
-            question: "Q?".into(),
-        })
+fn escalating_a_passed_on_pair() {
+    let c = two_origins();
+    let req = |origin: Option<&'static str>| PairRequest {
+        dependent: "proc-x#step-1",
+        dependency: "rule-i#s",
+        origin,
+        question: "Does the reminder state the new interest rate?",
     };
-    // The origin changed again since the escalation: inert.
-    plumb_core::escalations::apply(&mut entries, &[make(FP)]);
-    assert_eq!(entries[0].status, StaleStatus::Unresolved);
-    // Without origin fields it is a direct escalation and never applies to a passed-on pair.
-    plumb_core::escalations::apply(&mut entries, &[pair_like("proc-x", "rule-b", FP)]);
-    assert_eq!(entries[0].status, StaleStatus::Unresolved);
-    plumb_core::escalations::apply(&mut entries, &[make(FP_AGAIN)]);
-    assert_eq!(entries[0].status, StaleStatus::Escalated);
-    assert_eq!(entries[0].question.as_deref(), Some("Q?"));
-}
-
-fn pair_like(dependent: &str, dependency: &str, fp: &str) -> Escalation {
-    Escalation::Pair(PairEscalation {
-        dependent: addr(dependent),
-        dependency: addr(dependency),
-        fp: fp.into(),
-        origin: None,
-        origin_fp: None,
-        question: "Q?".into(),
-    })
+    assert_eq!(
+        refused_code(&escalate_pair(&c, &req(None))),
+        "ambiguous-origin"
+    );
+    assert_eq!(
+        refused_code(&escalate_pair(&c, &req(Some("rule-o3#s")))),
+        "not-stale"
+    );
+    let run = escalate_pair(&c, &req(Some("rule-o2#s")));
+    assert_eq!(run.result.refused, None);
+    let pair = stale(&c)
+        .result
+        .entries
+        .into_iter()
+        .find(|e| {
+            e.passed_on
+                .as_ref()
+                .is_some_and(|p| p.origin == addr("rule-o2#s"))
+        })
+        .unwrap();
+    let p = pair.passed_on.clone().unwrap();
+    assert_eq!(p.reviewed, addr("rule-i#s"));
+    let escalated = vec![Escalation::Pair(PairEscalation {
+        dependent: addr("proc-x#step-1"),
+        dependency: addr("rule-i#s"),
+        fp: pair.current_fp.clone(),
+        origin: Some(addr("rule-o2#s")),
+        origin_fp: Some(p.origin_fp.clone()),
+        question: "Does the reminder state the new interest rate?".into(),
+    })];
+    assert_eq!(run.result.added, escalated);
+    let after = run.plan.apply(&c);
+    let got: Vec<(String, StaleStatus, Option<String>)> = stale(&after)
+        .result
+        .entries
+        .into_iter()
+        .filter(|e| e.dependent == addr("proc-x#step-1"))
+        .map(|e| {
+            (
+                e.passed_on.unwrap().origin.to_string(),
+                e.status,
+                e.question,
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("rule-o1#s".into(), StaleStatus::Unresolved, None),
+            (
+                "rule-o2#s".into(),
+                StaleStatus::Escalated,
+                Some("Does the reminder state the new interest rate?".into())
+            ),
+        ]
+    );
+    // Already escalated for this version.
+    assert_eq!(
+        refused_code(&escalate_pair(&after, &req(Some("rule-o2#s")))),
+        "not-unresolved"
+    );
+    // A direct escalation with the same (dependent, dependency, fp) never applies to it.
+    let mut direct = after.clone();
+    direct.set_escalations(&format!(
+        "{HEADER}{{\"dependent\":\"proc-x#step-1\",\"dependency\":\"rule-i#s\",\"fp\":\"{}\",\"question\":\"Q?\"}}\n",
+        pair.current_fp
+    ));
+    assert!(
+        stale(&direct)
+            .result
+            .entries
+            .iter()
+            .all(|e| e.status != StaleStatus::Escalated)
+    );
+    // Acknowledging the escalated passed-on pair removes its escalation (FR-007).
+    let run = plumb_core::acks::ack(
+        &after,
+        &plumb_core::acks::AckRequest {
+            dependent: "proc-x#step-1",
+            dependency: "rule-i#s",
+            origin: Some("rule-o2#s"),
+            reason: "The user decided: the reminder states no rate.",
+        },
+    );
+    assert_eq!(run.result.refused, None);
+    assert_eq!(run.result.removed_escalations, escalated);
+    assert_eq!(run.escalations.as_deref(), Some(HEADER));
+    assert_eq!(
+        run.result.added[0].origin_fp.as_deref(),
+        Some(p.origin_fp.as_str())
+    );
 }
 
 /// Scenario 5 and FR-007: acknowledging the escalated pair removes its escalation entry in the

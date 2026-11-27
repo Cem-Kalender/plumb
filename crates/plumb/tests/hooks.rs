@@ -412,7 +412,7 @@ fn stop_blocks_on_findings_in_touched_files() {
 #[test]
 fn stop_error_paths_block() {
     let prefix = "plumb could not check completion: ";
-    let suffix = ". Fix the error or report it to the user.";
+    let suffix = ". Fix the error; the stop stays blocked until plumb can check completion.";
     let check = |dir: &Path, stdin_text: &str, needle: &str| {
         let r = reason(&hook("stop", dir, stdin_text));
         assert!(r.starts_with(prefix) && r.ends_with(suffix), "{r}");
@@ -906,4 +906,49 @@ fn stop_waiting_truncated() {
         "one more entry would not fit"
     );
     assert!(omitted > 0);
+}
+
+/// 002 US3 (T049): a passed-on pair in the stop block names why it is stale, the `ack` command
+/// with its origin, and (without a snapshot, before US2) that the origin's old text is
+/// unavailable. Eval S1 on the invoicing corpus; the reason is written by hand.
+#[test]
+fn stop_block_passed_on() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("invoicing"), dir.path());
+    copy_dir(
+        &fixture_dir("passed-on-s1/changes/standard-term-45/files"),
+        dir.path(),
+    );
+    let ack = run(
+        &[
+            "ack",
+            "rule-reminders#first-reminder",
+            "--on",
+            "rule-payment-terms#standard-term",
+            "--reason",
+            "States no day count of its own.",
+        ],
+        dir.path(),
+        "",
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(ack.code, 0, "{}", ack.stdout);
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    let want = [
+        "plumb: you cannot finish yet.",
+        "For each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".",
+        "4 unresolved stale dependents: their hard dependency changed since the last lock.",
+        "- proc-customer-onboarding#terms depends on rule-payment-terms#standard-term (changed): plumb ack proc-customer-onboarding#terms --on rule-payment-terms#standard-term --reason \"…\" | plumb escalate proc-customer-onboarding#terms --on rule-payment-terms#standard-term --question \"…\"",
+        "- proc-dunning#step-1 depends on rule-reminders#first-reminder (reviewed because its dependency rule-payment-terms#standard-term changed): plumb ack proc-dunning#step-1 --on rule-reminders#first-reminder --origin rule-payment-terms#standard-term --reason \"…\" | plumb escalate proc-dunning#step-1 --on rule-reminders#first-reminder --origin rule-payment-terms#standard-term --question \"…\"",
+        "  old text of rule-payment-terms#standard-term: unavailable (no snapshot)",
+        "- proc-invoice-approval#step-1 depends on rule-payment-terms#standard-term (changed): plumb ack proc-invoice-approval#step-1 --on rule-payment-terms#standard-term --reason \"…\" | plumb escalate proc-invoice-approval#step-1 --on rule-payment-terms#standard-term --question \"…\"",
+        "- proc-invoice-approval#step-2 depends on rule-payment-terms#standard-term (changed): plumb ack proc-invoice-approval#step-2 --on rule-payment-terms#standard-term --reason \"…\" | plumb escalate proc-invoice-approval#step-2 --on rule-payment-terms#standard-term --question \"…\"",
+    ]
+    .join("\n");
+    assert_eq!(r, want);
 }

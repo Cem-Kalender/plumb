@@ -1,7 +1,6 @@
-//! `plumb ack <dependent> --on <dependency> [--origin <address>] --reason <text>`, `ack --prune`
-//! and `ack --normalize` (US4, T082; 002 FR-007, FR-022). Writes `plumb.acks` (and
-//! `plumb.escalations` when the acknowledged pair was escalated) atomically and never through a
-//! link.
+//! `plumb ack <dependent> --on <dependency> [--origin <address>] --reason <text>`,
+//! `ack --prune` and `ack --normalize` (US4, T082; `--origin`: 002 FR-022). Writes
+//! `plumb.acks` atomically and never through a link.
 
 use std::io::Write;
 
@@ -10,13 +9,13 @@ use plumb_core::output::{Envelope, OutputError};
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render, resolve_root};
+use crate::{Env, load, located_input_errors, render, resolve_root};
 
 pub struct Args<'a> {
     pub dependent: Option<&'a str>,
     pub on: Option<&'a str>,
-    pub reason: Option<&'a str>,
     pub origin: Option<&'a str>,
+    pub reason: Option<&'a str>,
     pub prune: bool,
     pub normalize: bool,
 }
@@ -37,16 +36,13 @@ fn op<'a>(a: &Args<'a>) -> Result<Op<'a>, &'static str> {
                 reason,
             }))
         }
-        _ if a.origin.is_some() && a.dependent.is_none() => {
-            Err("--origin applies only to ack <dependent> --on <dependency> --reason <text>")
-        }
-        (None, None, None, true, false) => Ok(Op::Prune),
-        (None, None, None, false, true) => Ok(Op::Normalize),
+        (None, None, None, true, false) if a.origin.is_none() => Ok(Op::Prune),
+        (None, None, None, false, true) if a.origin.is_none() => Ok(Op::Normalize),
         (Some(_), _, _, false, false) => {
             Err("ack needs <dependent>, --on <dependency> and --reason <text>")
         }
         _ => Err(
-            "use one of: ack <dependent> --on <dependency> --reason <text> | ack --prune | ack --normalize",
+            "use one of: ack <dependent> --on <dependency> [--origin <address>] --reason <text> | ack --prune | ack --normalize",
         ),
     }
 }
@@ -76,7 +72,7 @@ pub fn run(
         Op::Prune => plumb_core::acks::prune(&corpus),
         Op::Normalize => plumb_core::acks::normalize(&corpus),
     };
-    let mut errors = input_output_errors(&run.errors);
+    let mut errors = located_input_errors(cli, env, &run.errors, None);
     // `plumb.acks` and, when an escalation is removed (002 FR-007), `plumb.escalations`: one
     // plan, written with the shared atomic writer (temporary files, then renames).
     let plan = run.plan();

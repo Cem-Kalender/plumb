@@ -15,6 +15,7 @@ pub mod lockfile;
 pub mod model;
 pub mod output;
 pub mod parse;
+pub mod passed_on;
 pub mod schema;
 pub mod stale;
 pub mod validate;

@@ -65,11 +65,11 @@ pub enum Command {
         dependent: Option<String>,
         #[arg(long)]
         on: Option<String>,
-        #[arg(long)]
-        reason: Option<String>,
-        /// Select a passed-on pair by its origin.
+        /// Select a passed-on pair by its origin (needed when there are several).
         #[arg(long)]
         origin: Option<String>,
+        #[arg(long)]
+        reason: Option<String>,
         #[arg(long)]
         prune: bool,
         #[arg(long)]
@@ -80,7 +80,7 @@ pub enum Command {
         dependent: Option<String>,
         #[arg(long)]
         on: Option<String>,
-        /// Select a passed-on pair by its origin.
+        /// Select a passed-on pair by its origin (needed when there are several).
         #[arg(long)]
         origin: Option<String>,
         /// The question for the user (non-empty).

@@ -282,12 +282,13 @@ fn hook_root_errors_say_what_it_was_resolved_against() {
     let (_d, p, input) = edited();
     let cwd = p.join("kb/rules");
     let fix = "pass --root the directory that contains plumb.toml (relative to the project directory, or absolute)";
-    // No project directory: the working directory is used, and the error says so.
+    // No project directory: the working directory is used, and the error says so; only an
+    // absolute root is reliable then (the working directory follows the agent's `cd`).
     let ctx = hook(&["--root", "kb"], &cwd, None, &input);
     assert_eq!(
         ctx,
         format!(
-            "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `{}` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `{}`; {fix}",
+            "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `{}` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `{}`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${{CLAUDE_PROJECT_DIR}}/<dir>\" in the hook command",
             s(&cwd),
             s(&cwd.join("kb"))
         )
@@ -298,9 +299,10 @@ fn hook_root_errors_say_what_it_was_resolved_against() {
     assert_eq!(
         ctx,
         format!(
-            "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `{}` (CLAUDE_PROJECT_DIR) to `{}`; {fix}",
+            "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `{}` (CLAUDE_PROJECT_DIR) to `{}` (working directory `{}`); {fix}",
             s(&other),
-            s(&other.join("kb"))
+            s(&other.join("kb")),
+            s(&cwd)
         )
     );
     // --project-dir pointing elsewhere.
@@ -313,9 +315,10 @@ fn hook_root_errors_say_what_it_was_resolved_against() {
     assert_eq!(
         ctx,
         format!(
-            "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `{}` (--project-dir) to `{}`; {fix}",
+            "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `{}` (--project-dir) to `{}` (working directory `{}`); {fix}",
             s(&other),
-            s(&other.join("kb"))
+            s(&other.join("kb")),
+            s(&cwd)
         )
     );
 }
@@ -346,4 +349,194 @@ fn project_dir_is_ignored_by_other_commands() {
         &mut err,
     );
     assert_eq!(code, 0, "{}", String::from_utf8_lossy(&out));
+}
+
+// ---- 002 US5 (T060; lead decision Q1/N1/N3): every path error names the working directory ----
+
+/// An absolute root without plumb.toml: the message names the working directory too.
+#[test]
+fn absolute_root_error_names_the_working_directory() {
+    let (_d, p) = project();
+    let cwd = p.join("kb/rules");
+    let given = p.join("elsewhere");
+    let out = run_cli(
+        &["--root", &s(&given), "--format", "json", "validate"],
+        &cwd,
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 3, "{}", out.stdout);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(
+        v["errors"],
+        serde_json::json!([{
+            "kind": "no-corpus",
+            "path": null,
+            "line": null,
+            "key": null,
+            "code": null,
+            "message": format!(
+                "no plumb.toml in --root `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the working directory, or absolute)",
+                s(&given),
+                s(&cwd)
+            ),
+            "cwd": s(&cwd),
+            "resolved": s(&given),
+        }])
+    );
+    // In a hook with a project directory, the same.
+    let stdin =
+        serde_json::json!({"hook_event_name": "Stop", "stop_hook_active": false}).to_string();
+    let env = Env {
+        cwd: cwd.clone(),
+        lister: &WalkdirLister,
+        threads: None,
+        claude_project_dir: Some(p.clone()),
+    };
+    let (mut o, mut e) = (Vec::new(), Vec::new());
+    let given_s = s(&given);
+    let code = plumb::run_io(
+        [
+            "plumb",
+            "--root",
+            given_s.as_str(),
+            "hook",
+            "claude",
+            "stop",
+        ],
+        &env,
+        &mut stdin.as_bytes(),
+        &mut o,
+        &mut e,
+    );
+    assert_eq!(code, 0);
+    let v: serde_json::Value = serde_json::from_slice(&o).unwrap();
+    assert_eq!(
+        v["reason"],
+        format!(
+            "plumb could not check completion: error (no-corpus): no plumb.toml in --root `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute). Fix the error; the stop stays blocked until plumb can check completion.",
+            s(&given),
+            s(&cwd)
+        )
+    );
+}
+
+/// A baseline that cannot be found: the path as given in the message, the working directory
+/// and the resolved path in JSON and text, and the fix.
+#[test]
+fn missing_baseline_names_cwd_given_and_resolved() {
+    let (_d, p) = project();
+    let cwd = p.join("kb/rules");
+    let out = run_cli(
+        &[
+            "--format",
+            "json",
+            "stale",
+            "--baseline",
+            "../old/plumb.lock",
+        ],
+        &cwd,
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(
+        v["errors"],
+        serde_json::json!([{
+            "kind": "lock",
+            "path": "../old/plumb.lock",
+            "line": null,
+            "key": null,
+            "code": null,
+            "message": "baseline lock not found; pass --baseline an existing lock file (relative to the working directory, or absolute)",
+            "cwd": s(&cwd),
+            "resolved": s(&p.join("kb/old/plumb.lock")),
+        }])
+    );
+    let out = run_cli(
+        &[
+            "impact",
+            "--changed",
+            "retention.md",
+            "--baseline",
+            "../old/plumb.lock",
+        ],
+        &cwd,
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    let want = format!(
+        "error (lock): ../old/plumb.lock: baseline lock not found; pass --baseline an existing lock file (relative to the working directory, or absolute) (working directory `{}`, resolved to `{}`)",
+        s(&cwd),
+        s(&p.join("kb/old/plumb.lock"))
+    );
+    assert!(
+        out.stdout.lines().any(|l| l == want),
+        "{}\nwant: {want}",
+        out.stdout
+    );
+    // A baseline that is a directory: "cannot be read", the same paths.
+    std::fs::create_dir_all(p.join("kb/old/plumb.lock")).unwrap();
+    let out = run_cli(
+        &[
+            "--format",
+            "json",
+            "stale",
+            "--baseline",
+            "../old/plumb.lock",
+        ],
+        &cwd,
+        &WalkdirLister,
+        None,
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(
+        v["errors"][0]["message"],
+        "baseline lock cannot be read: not a regular file; pass --baseline an existing lock file (relative to the working directory, or absolute)"
+    );
+    assert_eq!(v["errors"][0]["resolved"], s(&p.join("kb/old/plumb.lock")));
+}
+
+/// A committed plumb.lock named `plumb.lock` and a `--baseline plumb.lock` from a subdirectory
+/// are told apart: only the baseline resolves against the working directory.
+#[test]
+fn baseline_named_like_the_lock_resolves_against_the_working_directory() {
+    let (_d, p) = project();
+    let cwd = p.join("kb/rules");
+    let out = run_cli(
+        &["--format", "json", "stale", "--baseline", "plumb.lock"],
+        &cwd,
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(
+        v["errors"][0]["resolved"],
+        s(&p.join("kb/rules/plumb.lock"))
+    );
+}
+
+/// A corpus file that cannot be read (a dangling link) carries cwd and resolved; its text line
+/// names both and the fix.
+#[cfg(unix)]
+#[test]
+fn unreadable_corpus_file_names_cwd_and_resolved() {
+    let (_d, p) = project();
+    let cwd = p.join("kb/rules");
+    std::os::unix::fs::symlink("missing.md", p.join("kb/rules/gone.md")).unwrap();
+    let out = run_cli(&["validate"], &cwd, &WalkdirLister, None);
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    let want = format!(
+        "error (input): rules/gone.md: cannot follow symbolic link: entity not found; make it a readable file or directory, or exclude it in plumb.toml (working directory `{}`, resolved to `{}`)",
+        s(&cwd),
+        s(&p.join("kb/rules/gone.md"))
+    );
+    assert!(
+        out.stdout.lines().any(|l| l == want),
+        "{}\nwant: {want}",
+        out.stdout
+    );
 }

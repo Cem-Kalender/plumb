@@ -16,7 +16,7 @@ use crate::escalations::{
     normalized, read_escalations, render_escalations, writable,
 };
 use crate::model::{Address, RelPath};
-use crate::stale::{DELETED, PairChoice, StaleStatus, select_pair};
+use crate::stale::{DELETED, StaleStatus};
 use crate::{Corpus, InputError};
 
 /// Why an `escalate` operation was refused.
@@ -147,33 +147,9 @@ pub fn escalate_pair(corpus: &Corpus, req: &PairRequest<'_>) -> EscalateRun {
     };
     let parsed = corpus.parse();
     let pairs = crate::stale::pairs(corpus, &parsed, lock);
-    let entry = match select_pair(&pairs, &dependent, &dependency, origin.as_ref()) {
-        PairChoice::Found(e) => e,
-        PairChoice::NotStale => {
-            return refuse(
-                corpus,
-                "not-stale",
-                match &origin {
-                    None => format!(
-                        "`{dependent}` is not stale against `{dependency}`: either it does not hard-depend on it, or `{dependency}` has not changed since the last lock"
-                    ),
-                    Some(o) => format!(
-                        "`{dependent}` has no stale pair on `{dependency}` with origin `{o}`"
-                    ),
-                },
-            );
-        }
-        PairChoice::AmbiguousOrigin(origins) => {
-            let list: Vec<&str> = origins.iter().map(|o| o.as_str()).collect();
-            return refuse(
-                corpus,
-                "ambiguous-origin",
-                format!(
-                    "`{dependent}` is stale on `{dependency}` for several origins ({}); name one with --origin",
-                    list.join(", ")
-                ),
-            );
-        }
+    let entry = match crate::passed_on::select(&pairs, &dependent, &dependency, origin.as_ref()) {
+        Ok(e) => e,
+        Err((code, message)) => return refuse(corpus, code, message),
     };
     match entry.status {
         StaleStatus::Unresolved if entry.current_fp == DELETED => refuse(
@@ -184,14 +160,8 @@ pub fn escalate_pair(corpus: &Corpus, req: &PairRequest<'_>) -> EscalateRun {
             ),
         ),
         StaleStatus::Unresolved => {
-            let new = Escalation::Pair(PairEscalation {
-                dependent,
-                dependency,
-                fp: entry.current_fp.clone(),
-                origin: entry.passed_on.as_ref().map(|p| p.origin.clone()),
-                origin_fp: entry.passed_on.as_ref().map(|p| p.origin_fp.clone()),
-                question: req.question.to_string(),
-            });
+            // A passed-on pair records its origin and the origin's fingerprint (FR-022).
+            let new = Escalation::Pair(PairEscalation::for_entry(entry, req.question));
             let text = with(corpus, &new);
             run(
                 corpus,
