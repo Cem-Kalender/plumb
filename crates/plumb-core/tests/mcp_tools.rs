@@ -19,6 +19,30 @@ const LIMIT: &str = "At most this many entries per list; the entries left out ar
 fn expected_inputs() -> Value {
     json!({"tools": [
         {
+            "name": "status",
+            "description": "The overview at any time: what changed since the last lock, what needs review, what waits on the user, the caveats, and the next step (in `guidance`). Call when you start and whenever you are unsure what to do next. `address` narrows the lists to one item.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "address": {"type": "string", "description": "Only entries whose dependent, dependency or address is this address or lies inside it (a file ID includes its sections); entries without an address are kept."},
+                    "limit": {"type": "integer", "minimum": 1, "description": LIMIT}
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "check",
+            "description": "The completion check, read-only: complete, waiting on the user, or blocked with the items to resolve. Call before you finish. Blocked: update each listed dependent, acknowledge it only when it still holds as written, or escalate it when the decision belongs to the user; fix the listed findings. Waiting on the user: finish and tell the user the questions; do not lock. Complete: call lock.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "address": {"type": "string", "description": "Only entries whose dependent, dependency or address is this address or lies inside it (a file ID includes its sections); entries without an address are kept."},
+                    "limit": {"type": "integer", "minimum": 1, "description": LIMIT}
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "validate",
             "description": "Report every finding in the corpus: schema fields, IDs, anchors, references, cycles and constraints, each with its fix. Call after editing to check your changes. `path` narrows the findings to a file or directory.",
             "inputSchema": {
@@ -39,6 +63,20 @@ fn expected_inputs() -> Value {
                     "target": {"type": "string", "description": "A file ID, a section address (`<id>#<anchor>`) or a corpus-relative file path."},
                     "changed": {"type": "boolean", "description": "Compare the target file with the baseline lock; only the items whose content changed count as changed."},
                     "soft": {"type": "boolean", "description": "Also list the direct soft (informational) referrers."},
+                    "limit": {"type": "integer", "minimum": 1, "description": LIMIT}
+                },
+                "required": ["target"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "requirements",
+            "description": "Call before changing a section: lists what it must stay consistent with, with the text of each direct requirement. If the intended change contradicts one of them, do not edit: ask the user first.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "target": {"type": "string", "description": "A file ID, a section address (`<id>#<anchor>`) or a corpus-relative file path."},
+                    "soft": {"type": "boolean", "description": "Also list the direct soft (informational) targets."},
                     "limit": {"type": "integer", "minimum": 1, "description": LIMIT}
                 },
                 "required": ["target"],
@@ -70,6 +108,32 @@ fn expected_inputs() -> Value {
                     "caveat": {"type": "string", "description": "Something the user should know although no change is needed; shown to the user until the acknowledgement is pruned. Non-empty when given (CLI `--caveat`)."}
                 },
                 "required": ["dependent", "dependency", "reason"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "escalate",
+            "description": "Record a question for the user in plumb.escalations, about a stale pair (`dependent`, `dependency`, `origin` for a passed-on pair) or a validation finding (`finding`). When the decision belongs to the user: a change contradicts a requirement, a dependency change looks wrong, or it would revert someone else's change. Escalated items do not block you, but nothing is locked until the user decides.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "dependent": {"type": "string", "description": "The stale dependent's address (with `dependency`; not with `finding`)."},
+                    "dependency": {"type": "string", "description": "The changed dependency's address (CLI `--on`)."},
+                    "origin": {"type": "string", "description": "For a passed-on pair: its origin (`passed_on.origin` in stale), needed when several origins passed it on (CLI `--origin`)."},
+                    "finding": {
+                        "type": "object",
+                        "description": "A validation finding in a file you changed, as `validate` reports it (not with `dependent`).",
+                        "properties": {
+                            "path": {"type": "string", "description": "The finding's corpus-relative path."},
+                            "rule": {"type": "string", "description": "The finding's rule code."},
+                            "value": {"type": "string", "description": "The finding's value."}
+                        },
+                        "required": ["path", "rule", "value"],
+                        "additionalProperties": false
+                    },
+                    "question": {"type": "string", "description": "The question for the user (non-empty)."}
+                },
+                "required": ["question"],
                 "additionalProperties": false
             }
         },
@@ -169,6 +233,16 @@ fn extension() -> Value {
                 "full_command": {"type": "string"}
             },
             "required": ["truncated", "omitted", "full_command"]
+        },
+        "version_mismatch": {
+            "description": "Present only when the running plumb differs from the version the plugin was generated for (`--expect-version`): the notice, and both versions.",
+            "type": "object",
+            "properties": {
+                "message": {"type": "string"},
+                "expected": {"type": "string"},
+                "running": {"type": "string"}
+            },
+            "required": ["message", "expected", "running"]
         }
     })
 }
@@ -198,6 +272,23 @@ fn tools_list_on_the_example_schema() {
         serde_json::to_string(&expected_inputs()).unwrap()
     );
     let names: Vec<&str> = outputs.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "status",
+            "check",
+            "validate",
+            "impact",
+            "requirements",
+            "stale",
+            "ack",
+            "escalate",
+            "new",
+            "link",
+            "rename_id",
+            "lock"
+        ]
+    );
     assert_eq!(names, TOOL_NAMES);
     for (name, schema) in outputs {
         let command = if name == "rename_id" {
@@ -227,7 +318,8 @@ fn tools_list_on_the_example_schema() {
                 "errors",
                 "exit_code",
                 "guidance",
-                "truncation"
+                "truncation",
+                "version_mismatch"
             ],
             "{name}"
         );
@@ -239,22 +331,14 @@ fn tools_list_on_the_example_schema() {
             json!({"anyOf": [base["properties"]["result"], {"type": "null"}]}),
             "{name}"
         );
-        for k in ["exit_code", "guidance", "truncation"] {
+        for k in ["exit_code", "guidance", "truncation", "version_mismatch"] {
             assert_eq!(props[k], extension()[k], "{name}.{k}");
         }
-        assert_eq!(
-            schema["required"],
-            json!([
-                "plumb_format",
-                "command",
-                "complete",
-                "result",
-                "errors",
-                "exit_code",
-                "guidance"
-            ]),
-            "{name}"
-        );
+        // The committed required list (check's `result` is optional: `null` on input errors)
+        // plus `exit_code` and `guidance`.
+        let mut required = base["required"].as_array().unwrap().clone();
+        required.extend([json!("exit_code"), json!("guidance")]);
+        assert_eq!(schema["required"], Value::Array(required), "{name}");
     }
 }
 

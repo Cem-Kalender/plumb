@@ -29,6 +29,11 @@ pub struct Cli {
     /// directory.
     #[arg(long, global = true)]
     pub project_dir: Option<PathBuf>,
+    /// The plumb version the calling configuration was generated for (`plumb plugin` writes it
+    /// into every hook and MCP command). A different running version is reported in every hook
+    /// output and MCP tool result; the command otherwise runs normally (002 FR-046).
+    #[arg(long, global = true, value_name = "VERSION")]
+    pub expect_version: Option<String>,
     /// Output format.
     #[arg(long, global = true, value_enum, default_value = "text")]
     pub format: Format,
@@ -146,6 +151,23 @@ pub enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Generate the Claude Code integration: a plugin (default) or the project files.
+    Plugin {
+        /// `plugin`: a plugin directory (--out); `project`: hooks in .claude/settings.json, the
+        /// MCP server in .mcp.json and the guide in .claude/skills/plumb/SKILL.md.
+        #[arg(long, value_enum, default_value = "plugin")]
+        layout: PluginLayout,
+        /// Also write the repository marketplace and the project settings keys that enable the
+        /// plugin for everyone (--layout plugin).
+        #[arg(long)]
+        project: bool,
+        /// The plugin directory, relative to the project directory (default .claude/plumb).
+        #[arg(long)]
+        out: Option<String>,
+        /// Write nothing; exit 1 when a generated file or plumb's settings keys differ.
+        #[arg(long)]
+        check: bool,
+    },
     /// Export the full graph.
     Graph,
     /// MCP server over stdio for agent clients (002 contracts/mcp.md).
@@ -158,6 +180,12 @@ pub enum Command {
     /// Internal: dump the parsed corpus (testing aid, not part of the output contract).
     #[command(name = "debug-parse", hide = true)]
     DebugParse,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum PluginLayout {
+    Plugin,
+    Project,
 }
 
 #[derive(Debug, Subcommand)]
@@ -194,6 +222,7 @@ impl Command {
             Command::Guide { .. } => "guide",
             Command::Graph => "graph",
             Command::Mcp => "mcp",
+            Command::Plugin { .. } => "plugin",
             Command::Hook {
                 agent:
                     HookAgent::Claude {

@@ -10,13 +10,16 @@ use serde_json::{Map, Value, json};
 
 use crate::schema::{RefClass, Schema};
 
-/// The tools of the 001 commands, in the contract's order (contracts/mcp.md "Tools"; the 002
-/// tools `status`, `check`, `requirements` and `escalate` come with their commands).
-pub const TOOL_NAMES: [&str; 8] = [
+/// Every tool, in the contract's order (contracts/mcp.md "Tools").
+pub const TOOL_NAMES: [&str; 12] = [
+    "status",
+    "check",
     "validate",
     "impact",
+    "requirements",
     "stale",
     "ack",
+    "escalate",
     "new",
     "link",
     "rename_id",
@@ -56,6 +59,12 @@ const LIMIT: &str = "At most this many entries per list; the entries left out ar
 
 fn limit() -> Value {
     json!({"type": "integer", "minimum": 1, "description": LIMIT})
+}
+
+fn address() -> Value {
+    string(
+        "Only entries whose dependent, dependency or address is this address or lies inside it (a file ID includes its sections); entries without an address are kept.",
+    )
 }
 
 fn string(description: &str) -> Value {
@@ -121,6 +130,10 @@ fn ref_type(schema: Option<&Schema>) -> Value {
 /// The committed output schema of a command (`schemas/<command>.schema.json`).
 fn committed(command: &str) -> &'static str {
     match command {
+        "status" => include_str!("../../../schemas/status.schema.json"),
+        "check" => include_str!("../../../schemas/check.schema.json"),
+        "requirements" => include_str!("../../../schemas/requirements.schema.json"),
+        "escalate" => include_str!("../../../schemas/escalate.schema.json"),
         "validate" => include_str!("../../../schemas/validate.schema.json"),
         "impact" => include_str!("../../../schemas/impact.schema.json"),
         "stale" => include_str!("../../../schemas/stale.schema.json"),
@@ -133,7 +146,7 @@ fn committed(command: &str) -> &'static str {
     }
 }
 
-/// The three MCP-only fields of `structuredContent` (contracts/mcp.md "Results"), as JSON
+/// The MCP-only fields of `structuredContent` (contracts/mcp.md "Results"), as JSON
 /// Schema properties.
 pub fn result_extension() -> Value {
     json!({
@@ -164,6 +177,16 @@ pub fn result_extension() -> Value {
                 "full_command": {"type": "string"}
             },
             "required": ["truncated", "omitted", "full_command"]
+        },
+        "version_mismatch": {
+            "description": "Present only when the running plumb differs from the version the plugin was generated for (`--expect-version`): the notice, and both versions.",
+            "type": "object",
+            "properties": {
+                "message": {"type": "string"},
+                "expected": {"type": "string"},
+                "running": {"type": "string"}
+            },
+            "required": ["message", "expected", "running"]
         }
     })
 }
@@ -206,6 +229,36 @@ pub fn tools_list(schema: Option<&Schema>) -> Value {
 
 fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
     let (description, input_schema, command) = match name {
+        "status" => (
+            "The overview at any time: what changed since the last lock, what needs review, what waits on the user, the caveats, and the next step (in `guidance`). Call when you start and whenever you are unsure what to do next. `address` narrows the lists to one item.",
+            object(vec![("address", address()), ("limit", limit())], &[]),
+            "status",
+        ),
+        "check" => (
+            "The completion check, read-only: complete, waiting on the user, or blocked with the items to resolve. Call before you finish. Blocked: update each listed dependent, acknowledge it only when it still holds as written, or escalate it when the decision belongs to the user; fix the listed findings. Waiting on the user: finish and tell the user the questions; do not lock. Complete: call lock.",
+            object(vec![("address", address()), ("limit", limit())], &[]),
+            "check",
+        ),
+        "requirements" => (
+            "Call before changing a section: lists what it must stay consistent with, with the text of each direct requirement. If the intended change contradicts one of them, do not edit: ask the user first.",
+            object(
+                vec![
+                    (
+                        "target",
+                        string(
+                            "A file ID, a section address (`<id>#<anchor>`) or a corpus-relative file path.",
+                        ),
+                    ),
+                    (
+                        "soft",
+                        boolean("Also list the direct soft (informational) targets."),
+                    ),
+                    ("limit", limit()),
+                ],
+                &["target"],
+            ),
+            "requirements",
+        ),
         "validate" => (
             "Report every finding in the corpus: schema fields, IDs, anchors, references, cycles and constraints, each with its fix. Call after editing to check your changes. `path` narrows the findings to a file or directory.",
             object(
@@ -293,6 +346,46 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
                 &["dependent", "dependency", "reason"],
             ),
             "ack",
+        ),
+        "escalate" => (
+            "Record a question for the user in plumb.escalations, about a stale pair (`dependent`, `dependency`, `origin` for a passed-on pair) or a validation finding (`finding`). When the decision belongs to the user: a change contradicts a requirement, a dependency change looks wrong, or it would revert someone else's change. Escalated items do not block you, but nothing is locked until the user decides.",
+            object(
+                vec![
+                    (
+                        "dependent",
+                        string(
+                            "The stale dependent's address (with `dependency`; not with `finding`).",
+                        ),
+                    ),
+                    (
+                        "dependency",
+                        string("The changed dependency's address (CLI `--on`)."),
+                    ),
+                    (
+                        "origin",
+                        string(
+                            "For a passed-on pair: its origin (`passed_on.origin` in stale), needed when several origins passed it on (CLI `--origin`).",
+                        ),
+                    ),
+                    (
+                        "finding",
+                        json!({
+                            "type": "object",
+                            "description": "A validation finding in a file you changed, as `validate` reports it (not with `dependent`).",
+                            "properties": {
+                                "path": {"type": "string", "description": "The finding's corpus-relative path."},
+                                "rule": {"type": "string", "description": "The finding's rule code."},
+                                "value": {"type": "string", "description": "The finding's value."}
+                            },
+                            "required": ["path", "rule", "value"],
+                            "additionalProperties": false
+                        }),
+                    ),
+                    ("question", string("The question for the user (non-empty).")),
+                ],
+                &["question"],
+            ),
+            "escalate",
         ),
         "new" => (
             "Create a document of a schema document type, with a valid ID and frontmatter, in the type's directory. Call instead of writing a new file by hand; then fill in what the result lists.",

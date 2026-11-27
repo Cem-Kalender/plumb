@@ -196,3 +196,29 @@ impl InvocationContext {
         self.cwd.join(p)
     }
 }
+
+/// A difference between `--expect-version` and the running binary (002 FR-046; data-model.md
+/// `InvocationContext.expect_version`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VersionMismatch {
+    pub expected: String,
+    pub running: String,
+    /// `plumb: version mismatch — plugin generated for <v1>, running <v2>; install <v1> or run
+    /// plumb plugin again.` (contracts/cli.md).
+    pub message: String,
+}
+
+/// The running version (the crate version).
+pub const RUNNING_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The mismatch of `cli`'s `--expect-version`, if any.
+pub fn version_mismatch(cli: &Cli) -> Option<VersionMismatch> {
+    let expected = cli.expect_version.as_deref()?;
+    (expected != RUNNING_VERSION).then(|| VersionMismatch {
+        expected: expected.to_string(),
+        running: RUNNING_VERSION.to_string(),
+        message: format!(
+            "plumb: version mismatch — plugin generated for {expected}, running {RUNNING_VERSION}; install {expected} or run plumb plugin again."
+        ),
+    })
+}

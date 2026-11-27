@@ -9,6 +9,7 @@ pub mod guide;
 pub mod hook;
 pub mod impact;
 pub mod lock;
+pub mod plugin;
 pub mod requirements;
 pub mod stale;
 pub mod status;

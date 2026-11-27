@@ -5,15 +5,27 @@ unverified ones).
 
 ## Command
 
-`plumb [--root <corpus>] plugin [--project <dir>] [--out <dir>] [--check]`
+`plumb [--root <corpus>] [--project-dir <dir>] plugin [--layout plugin|project] [--project] [--out <dir>] [--check]`
 
-- `--project`: the project directory (where Claude Code runs). Default: `--cwd`. The corpus root
-  must be at or below it; otherwise exit 1 with `refused` (`root-outside-project`).
-- `--out`: plugin directory, relative to the project directory. Default `.claude/plumb`.
+- Project directory (where Claude Code runs): `--project-dir` (relative to the working
+  directory), else `CLAUDE_PROJECT_DIR`, else the working directory. The corpus root must be at
+  or below it; otherwise exit 1 with `refused` (`root-outside-project`).
+- `--layout` (US6b lead decision; spike T001's interactive part is still open): `plugin`
+  (default) writes the plugin directory; `project` writes the FR-045b fallback (below). The
+  default may change once the interactive check is done (`docs/claude-code.md`).
+- `--project` (layout `plugin`): also write the repository marketplace and the project settings
+  keys that enable the plugin for everyone who trusts the folder. Without it only the plugin
+  directory is written (use it with `claude --plugin-dir`).
+- `--out` (layout `plugin`): plugin directory, relative to the project directory. Default
+  `.claude/plumb`. `--project`/`--out` with `--layout project`: exit 2.
 - Generated from the schema, the corpus root relative to the project directory, and the plumb
   version only. Byte-identical for the same inputs.
-- `--check`: writes nothing; exit 1 when a generated file is missing or differs, or the settings
-  keys are missing or different (reported per path).
+- `--check`: writes nothing; exit 1 when a generated file is missing or differs, or plumb's keys
+  in a shared JSON file are missing or different (compared as JSON values), reported per path.
+- Result (`--format json`): contracts/output-json.md `plugin`. Exit codes: 0 written, unchanged
+  or matching; 1 refused or out of date; 2 wrong options; 3 schema errors; 5 a file that cannot
+  be read, is not valid JSON, is or passes through a symbolic link, or cannot be written
+  (everything is read and checked before anything is written).
 
 ## Files written (paths relative to the project directory; `<plugin>` = `--out`, `<kb>` = corpus root)
 
@@ -23,8 +35,19 @@ unverified ones).
 | `<plugin>/hooks/hooks.json` | PostToolUse (`Edit\|Write\|MultiEdit`) → `plumb --expect-version <v> --root "${CLAUDE_PROJECT_DIR}/<kb>" hook claude post-edit` (timeout 30); Stop → `plumb --expect-version <v> --root "${CLAUDE_PROJECT_DIR}/<kb>" hook claude stop` (timeout 60). |
 | `<plugin>/.mcp.json` | `{"mcpServers":{"plumb":{"command":"plumb","args":["--expect-version","<v>","--root","${CLAUDE_PROJECT_DIR}/<kb>","mcp"]}}}` |
 | `<plugin>/skills/plumb/SKILL.md` | The guide (`plumb guide` output for this project, with the corpus root and the MCP tool names). |
-| `.claude-plugin/marketplace.json` | A marketplace with the fixed name `plumb-local` (no machine-dependent names), listing plugin `plumb` with `"source": "./<plugin>"`. If the file exists with other plugins, the `plumb` entry is added or replaced and the rest kept. |
-| `.claude/settings.json` | Keys set (other content kept, R10/R14): `extraKnownMarketplaces.plumb-local = {"source": {"source": "directory", "path": "."}}` and `enabledPlugins["plumb@plumb-local"] = true`. |
+| `.claude-plugin/marketplace.json` (`--project`) | A marketplace with the fixed name `plumb-local` (no machine-dependent names; `name`, `owner: {"name": "plumb"}` and `metadata.description` set only when absent), listing plugin `plumb` with `"source": "./<plugin>"` and a description. If the file exists with other plugins, the `plumb` entry is added or replaced and the rest kept. An existing marketplace with another name is refused (`marketplace-name`). |
+| `.claude/settings.json` (`--project`) | Keys set (other content kept, R10/R14): `extraKnownMarketplaces.plumb-local = {"source": {"source": "directory", "path": "."}}` and `enabledPlugins["plumb@plumb-local"] = true`. |
+
+### `--layout project` (FR-045b)
+
+| Path | Content |
+|------|---------|
+| `.claude/skills/plumb/SKILL.md` | The guide for MCP access, as in the plugin. |
+| `.mcp.json` | Key `mcpServers.plumb` set to the server above; other servers kept. |
+| `.claude/settings.json` | In `hooks.PostToolUse` and `hooks.Stop`, plumb's matcher group (every hook a command starting with `plumb ` and containing `hook claude post-edit` / `hook claude stop`) is replaced by the generated one, appended after the user's groups; everything else kept. |
+
+Shared JSON files are parsed with key order kept and written with 2-space indentation and a final
+newline; a file whose plumb keys already have the generated values is not rewritten.
 
 `<kb>` is written with `/` separators; `.` when the corpus root is the project directory (then
 `--root "${CLAUDE_PROJECT_DIR}"`).
@@ -39,9 +62,13 @@ unverified ones).
   marketplaces apply, and to approve project MCP servers; `docs/claude-code.md` says so.
 - Headless runs (`claude -p`) do not load repository marketplaces: use
   `claude --plugin-dir <plugin> -p …` (the eval harness does this).
-- If the corpus root is the project directory and the schema does not exclude the plugin
-  directory, the generated `SKILL.md` would be a corpus file: `plumb plugin` refuses
-  (`plugin-in-corpus`) and names the exclude pattern to add (for example `**/.*/**`).
+- If a generated or edited path lies below the corpus root and the schema includes it (for
+  example the corpus root is the project directory and nothing excludes `.claude/`), it would be
+  a corpus file: `plumb plugin` refuses (`plugin-in-corpus`) and names the exclude pattern to add
+  (for example `**/.*/**`).
+- `claude plugin validate` (2.1.332) passes for the generated plugin and marketplace of
+  `examples/claude-code/plugin/`, with only the plugin-directory submission notes (README,
+  LICENSE, icon) and a marketplace warning about missing author information (US6b).
 
 ## Verification before implementation (unverified facts)
 

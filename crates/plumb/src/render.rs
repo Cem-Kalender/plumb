@@ -807,6 +807,66 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
     (lines, next)
 }
 
+/// `plumb plugin` text: the refusal, or one line per path with its state.
+pub fn plugin_lines(r: &plumb_core::plugin::PluginResult) -> Vec<String> {
+    if let Some(x) = &r.refused {
+        return vec![format!(
+            "plumb plugin: refused ({}): {} — fix: {}",
+            x.code,
+            esc(&x.message),
+            esc(&x.fix)
+        )];
+    }
+    r.paths
+        .iter()
+        .map(|p| {
+            let what = if p.kind == "keys" {
+                " (plumb's keys)"
+            } else {
+                ""
+            };
+            format!("{} {}{what}", p.state, esc(&p.path))
+        })
+        .collect()
+}
+
+/// The last line of `plumb plugin`.
+pub fn plugin_summary(r: &plumb_core::plugin::PluginResult, errors: bool) -> String {
+    let count = |state: &str| r.paths.iter().filter(|p| p.state == state).count();
+    if r.refused.is_some() {
+        return "plumb plugin: refused, nothing written".into();
+    }
+    match r.check.as_deref() {
+        Some("match") => format!("plumb plugin --check: match (layout {})", r.layout),
+        Some(_) => format!(
+            "plumb plugin --check: mismatch — {} out of date (layout {}); run plumb plugin to regenerate",
+            plural(
+                r.paths.iter().filter(|p| p.state != "match").count(),
+                "path",
+                "paths"
+            ),
+            r.layout
+        ),
+        None if errors && count("written") == 0 => {
+            format!(
+                "plumb plugin: nothing written (errors above; layout {})",
+                r.layout
+            )
+        }
+        None if errors => format!(
+            "plumb plugin: {} written before the error above (layout {})",
+            plural(count("written"), "path", "paths"),
+            r.layout
+        ),
+        None => format!(
+            "plumb plugin: {}, {} unchanged (layout {})",
+            plural(count("written"), "path written", "paths written"),
+            count("unchanged"),
+            r.layout
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

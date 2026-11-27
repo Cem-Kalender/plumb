@@ -10,6 +10,7 @@ pub mod fs;
 pub mod hook;
 pub mod mcp;
 pub mod render;
+pub mod settings;
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -208,6 +209,26 @@ pub(crate) fn dispatch(
             err,
         ),
         Command::Graph => commands::graph::run(cli, env, out),
+        Command::Plugin {
+            layout,
+            project,
+            out: out_arg,
+            check,
+        } => commands::plugin::run(
+            cli,
+            env,
+            commands::plugin::Args {
+                layout: match layout {
+                    crate::cli::PluginLayout::Plugin => plumb_core::plugin::Layout::Plugin,
+                    crate::cli::PluginLayout::Project => plumb_core::plugin::Layout::Project,
+                },
+                project: *project,
+                out: out_arg.as_deref(),
+                check: *check,
+            },
+            out,
+            err,
+        ),
         Command::New {
             doc_type,
             title,

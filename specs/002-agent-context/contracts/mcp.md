@@ -23,7 +23,7 @@ facts used are from the MCP specification revisions `2025-06-18`/`2025-11-25` an
 | `ping` | Empty result. |
 | `tools/list` | The tool definitions below, in the order listed; no pagination. |
 | `tools/call` | Runs the tool (below). |
-| other requests | JSON-RPC error `-32601` (method not found), never a hang or an exit. This includes `server/discover`, which Claude Code 2.1.332 sends before `initialize` (a 2026-07-28 probe); the `-32601` reply makes it fall back to `initialize` with `2025-11-25` (research R1, spike T004). Malformed JSON: `-32700`; invalid params: `-32602` with the offending parameter. |
+| other requests | JSON-RPC error `-32601` (method not found), never a hang or an exit. This includes `server/discover`, which Claude Code 2.1.332 sends before `initialize` (a 2026-07-28 probe); the `-32601` reply makes it fall back to `initialize` with `2025-11-25` (research R1, spike T004). Malformed JSON: `-32700`; a message that is not a JSON-RPC request: `-32600`. `tools/call` with an unknown tool name or with `params` that are not `{name, arguments}`: `-32602`. **Argument errors are tool results**, not protocol errors (see "Argument errors"). |
 
 Server → client: `notifications/tools/list_changed` when, at the start of a `tools/call`, the BLAKE3
 hash of the normalized `plumb.toml` differs from the one the current tool list was built from; the
@@ -46,8 +46,29 @@ call itself then runs with the new schema (FR-043).
 | `rename_id` | `rename-id` | `old`, `new` | as CLI |
 | `lock` | `lock` | — | `plumb.lock`, `plumb.snapshot` |
 
-`address` narrows a result to entries whose dependent, dependency or target equals the address or
-lies inside it; `limit` caps each list (entries beyond it are counted in `omitted`).
+`address` narrows a result to entries whose dependent, dependency or address equals the address
+or lies inside it (a file ID includes its sections); entries without an address (findings) are
+kept. `path` (validate) keeps findings in that file or below that directory. Narrowing is not
+truncation: counts, `exit_code` and `guidance` describe the whole result. `limit` caps each list
+(entries beyond it are counted in `omitted`, with `truncation`).
+
+`escalate` takes either `dependent` + `dependency` (+ `origin` for a passed-on pair) or
+`finding: {path, rule, value}`, and always `question`; its input schema lists all of them as
+optional properties except `question` (a top-level `oneOf` is not accepted by every client), and
+the server checks the combination.
+
+### Argument errors (US6b, lead decision)
+
+MCP `2025-11-25` recommends reporting input validation errors as tool execution errors, so the
+model sees them and can correct the call (it reads tool results, not JSON-RPC errors). An
+unknown argument, a wrong type, a missing required argument, `limit < 1`, a malformed `finding`
+or a wrong `escalate` combination is a tool result with `isError: true`:
+`structuredContent` = the envelope of a usage error (`command` = the CLI command, `complete:
+false`, `result: null`, one error `{kind: "usage", code: "invalid-argument", message}` whose
+message names the argument), `exit_code: 2`, `guidance` (`fix-error`: correct the arguments as
+`errors` says, then call the tool again); `content[0]` = `error (usage): <message>` and the
+next-step line. Values are not checked against the schema's enums: the command refuses an
+unknown document or reference type itself, with a suggestion (exit 1).
 
 **Descriptions** (research R12): fixed text per tool saying what it does and when to call it
 (e.g. `requirements`: "Call before changing a section: lists what it must stay consistent with,
@@ -92,10 +113,20 @@ Nothing may exist only in `content`.
   The envelope's `result` already carries the old → new texts (stale, status, requirements), so
   they reach the model; the text rendering may shorten them, `structuredContent` does not (except
   by whole-entry truncation below).
+  - `version_mismatch` (only with `--expect-version` differing from the running binary, FR-046):
+    `{message, expected, running}`; the rest of `structuredContent` is unchanged.
 - `outputSchema` in `tools/list` is the command's committed JSON Schema extended by `exit_code`,
-  `guidance` and `truncation`.
-- `content[0]` is the CLI's text rendering (9,000-character cap with 001's truncation notice); it
-  says the same as `structuredContent` (guidance, truncation, how to get the rest) in text.
+  `guidance`, `truncation` and `version_mismatch`; its `result` also admits `null` (a run that
+  produced no result: exit 2 or 3).
+- `content[0]` is the CLI's text output for the entries `structuredContent` keeps, then 001's
+  truncation notice when entries were left out (`plumb: list truncated, <n> more entries omitted.
+  Full list: <full_command>`), then the next-step line `plumb: next step (<kind>): <message>`
+  (and `` (`<command>`) `` when there is one); with a version mismatch the mismatch line comes
+  first. Capped at 9,000 characters (lines clipped at 500 characters, whole entries dropped from
+  the end and counted in the notice). Entries are the CLI's entry lines with their continuation
+  lines (indented by two spaces); for `status` and `check`, whose text is not entries-first, a
+  narrowed or cut result drops every entry line that names an address or path the cut
+  `structuredContent` lacks. Nothing is in `content[0]` that `structuredContent` lacks.
   `content[1]` is `structuredContent` serialized, for clients that ignore `structuredContent`.
 - `isError` is `true` only for exit codes 2, 3 and 5. Negative results (1), no baseline (4) and
   waiting on the user (6) are ordinary results.
@@ -106,10 +137,37 @@ Nothing may exist only in `content`.
   `content[1]` is the same cut object. Never silent.
 - Write tools write exactly what the CLI writes (same `EditPlan`, same atomic writes).
 
+### Guidance (fixed rule, from the exit code and the result)
+
+| Tool / outcome | `kind` | `message` (summary) | `command` |
+|---|---|---|---|
+| any, exit 2 | `fix-error` | correct the arguments as `errors` says, call again | — |
+| any, exit 3 | `fix-error` | fix the schema or corpus-root error, call again | — |
+| any, exit 5 | `fix-error` | fix the input errors, call again | — |
+| any, exit 4 | `lock` | no baseline: call `lock` | `plumb lock` |
+| `status` | `result.next_step` | | |
+| `check` complete / waiting (6) / blocked (1) | `lock` / `wait-on-user` / `review` | lock / finish and tell the user, do not lock / resolve the listed items | `plumb lock` / — / `plumb check` |
+| `validate` findings / none | `fix-findings` / `none` | fix each finding as its `fix` says | `plumb validate` / — |
+| `impact`, `requirements` refused | `fix-error` | correct the target as `result.refused.fix` says | — |
+| `impact` dependents / none | `review` / `none` | after changing the target, review each dependent | — |
+| `requirements` entries / none | `review` / `none` | keep the change consistent; if it contradicts one, ask the user first | — |
+| `stale` unresolved / none | `review` / `none` | update, or ack when it still holds | `plumb stale` / — |
+| `ack`, `escalate`, `new`, `link`, `rename_id` refused | `fix-error` | see `result.refused` | — |
+| `ack` done | `none` | acknowledged | — |
+| `escalate` done | `wait-on-user` | tell the user the question when finishing; nothing is locked until the user decides | — |
+| `new` with `fill_in`/`constraints` | `fix-findings` | fill in, then validate | `plumb validate` |
+| `new`, `link`, `rename_id` done | `none` | written / nothing to change | — |
+| `lock` refused / written | `review` / `none` | review the unresolved dependents, fix the findings / locked | `plumb stale` / — |
+
+When lists were cut, the message adds how to narrow the call (`address`, `path`, `limit`) and
+the command that returns everything. The exact texts are in `crates/plumb/src/mcp/tools.rs`
+and the session goldens (`tests/fixtures/mcp/`).
+
 ## Tests
 
 A recorded session (requests in, responses out) per tool on fixture corpora, compared byte for
 byte; equality of `structuredContent` (minus `exit_code`, `guidance`, `truncation`) with the CLI's
 JSON for the same input (SC-017); every fact in `content[0]` also present in `structuredContent`;
 a `server/discover` request answered with `-32601`; a schema change mid-session producing
-`notifications/tools/list_changed`; a root error reported in every tool result.
+`notifications/tools/list_changed`; a root error reported in every tool result; argument errors
+as `isError` results; `--expect-version` (crates/plumb/tests/cli_version.rs).

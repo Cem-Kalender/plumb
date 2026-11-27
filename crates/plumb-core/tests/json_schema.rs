@@ -55,6 +55,10 @@ fn generated() -> Vec<(String, String)> {
         ("impact", pretty(schema_for!(Envelope<ImpactResult>))),
         ("link", pretty(schema_for!(Envelope<EditOutput>))),
         ("lock", pretty(schema_for!(Envelope<LockResult>))),
+        (
+            "plugin",
+            pretty(schema_for!(Envelope<plumb_core::plugin::PluginResult>)),
+        ),
         ("new", pretty(schema_for!(Envelope<EditOutput>))),
         ("rename-id", pretty(schema_for!(Envelope<EditOutput>))),
         (

@@ -391,26 +391,26 @@ plugin).
 
 ### Tests first
 
-- [ ] T083 [P] [US6] Write hand-written MCP session goldens `tests/fixtures/mcp/session-status.jsonl`, `session-check.jsonl`, `session-escalate.jsonl` and `session-requirements.jsonl` (including a narrowed call with `address` and `limit`), run by `crates/plumb/tests/mcp.rs`.
-- [ ] T084 [P] [US6] Extend the hand-written `tools/list` golden in `crates/plumb-core/tests/mcp_tools.rs` to all 12 tools, with the decision-rule sentences in the descriptions of `requirements`, `check`, `ack` and `escalate` (FR-041; data-model.md `ToolDef.description`, `ToolDef.input_schema`).
-- [ ] T085 [P] [US6] Extend the equivalence tests in `crates/plumb/tests/mcp.rs` to the new tools (SC-017).
-- [ ] T086 [P] [US6] Write plugin goldens in `crates/plumb/tests/cli_plugin.rs` with hand-written expected files for the layout chosen in T001:
+- [X] T083 [P] [US6] Write hand-written MCP session goldens `tests/fixtures/mcp/session-status.jsonl`, `session-check.jsonl`, `session-escalate.jsonl` and `session-requirements.jsonl` (including a narrowed call with `address` and `limit`), run by `crates/plumb/tests/mcp.rs`.
+- [X] T084 [P] [US6] Extend the hand-written `tools/list` golden in `crates/plumb-core/tests/mcp_tools.rs` to all 12 tools, with the decision-rule sentences in the descriptions of `requirements`, `check`, `ack` and `escalate` (FR-041; data-model.md `ToolDef.description`, `ToolDef.input_schema`).
+- [X] T085 [P] [US6] Extend the equivalence tests in `crates/plumb/tests/mcp.rs` to the new tools (SC-017).
+- [X] T086 [P] [US6] Write plugin goldens in `crates/plumb/tests/cli_plugin.rs` with hand-written expected files for the layout chosen in T001:
   - `.claude/plumb/**`, `.claude-plugin/marketplace.json` and settings keys, or the FR-045b fallback;
   - `--check` match/mismatch;
   - settings edit preserving unrelated bytes;
   - refusals for invalid JSON, symlinks, `root-outside-project` and `plugin-in-corpus`;
   - user-level settings never touched (FR-045c).
-- [ ] T087 [P] [US6] Write version-check tests in `crates/plumb/tests/cli_version.rs` with hand-written outputs: `--expect-version` equal → no notice; different → the mismatch line first in post-edit `additionalContext`, in the stop `reason` or `systemMessage` (and a `systemMessage` on an otherwise silent complete outcome), and at the start of every MCP tool result's text, with `structuredContent` unchanged apart from an added `version_mismatch` field (FR-046; data-model.md `InvocationContext.expect_version`).
+- [X] T087 [P] [US6] Write version-check tests in `crates/plumb/tests/cli_version.rs` with hand-written outputs: `--expect-version` equal → no notice; different → the mismatch line first in post-edit `additionalContext`, in the stop `reason` or `systemMessage` (and a `systemMessage` on an otherwise silent complete outcome), and at the start of every MCP tool result's text, with `structuredContent` unchanged apart from an added `version_mismatch` field (FR-046; data-model.md `InvocationContext.expect_version`).
 
 ### Implementation
 
-- [ ] T088 [US6] Add the tools `escalate`, `requirements`, `check` and `status` to `crates/plumb-core/src/mcp_tools.rs` and `crates/plumb/src/mcp/tools.rs` (contracts/mcp.md).
-- [ ] T089 [US6] Implement `--expect-version` in `crates/plumb/src/cli.rs` and `crates/plumb/src/context.rs`, with the notice in `crates/plumb/src/hook.rs` and `crates/plumb/src/mcp/tools.rs` (contracts/cli.md global options; FR-046; data-model.md `InvocationContext.expect_version`). Never silent; the command otherwise runs normally.
-- [ ] T090 [US6] Implement `crates/plumb-core/src/plugin.rs` (`PluginBundle` for the layout chosen in T001: plugin, or FR-045b fallback). Implement `crates/plumb/src/settings.rs`: project `.claude/settings.json`, marketplace and `.mcp.json` edits limited to plumb's keys, preserving other bytes, refusing invalid JSON and symlinks, atomic, using the T005 approach (FR-045, FR-045a–c; contracts/plugin.md); every generated command carries `--expect-version`.
-- [ ] T091 [US6] Add the `plumb plugin [--project] [--out] [--check]` command in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/plugin.rs`.
-- [ ] T092 [US6] Write `docs/claude-code.md`: plugin or fallback install in one step; trust and MCP approval prompts (FR-045a); headless `--plugin-dir`; minimum plumb and Claude Code versions; separate binary install (FR-046). Add `examples/claude-code/plugin/`, generated from `examples/schema/plumb.toml`.
+- [X] T088 [US6] Add the tools `escalate`, `requirements`, `check` and `status` to `crates/plumb-core/src/mcp_tools.rs` and `crates/plumb/src/mcp/tools.rs` (contracts/mcp.md).
+- [X] T089 [US6] Implement `--expect-version` in `crates/plumb/src/cli.rs` and `crates/plumb/src/context.rs`, with the notice in `crates/plumb/src/hook.rs` and `crates/plumb/src/mcp/tools.rs` (contracts/cli.md global options; FR-046; data-model.md `InvocationContext.expect_version`). Never silent; the command otherwise runs normally.
+- [X] T090 [US6] Implement `crates/plumb-core/src/plugin.rs` (`PluginBundle` for the layout chosen in T001: plugin, or FR-045b fallback). Implement `crates/plumb/src/settings.rs`: project `.claude/settings.json`, marketplace and `.mcp.json` edits limited to plumb's keys, preserving other bytes, refusing invalid JSON and symlinks, atomic, using the T005 approach (FR-045, FR-045a–c; contracts/plugin.md); every generated command carries `--expect-version`.
+- [X] T091 [US6] Add the `plumb plugin [--project] [--out] [--check]` command in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/plugin.rs`.
+- [X] T092 [US6] Write `docs/claude-code.md`: plugin or fallback install in one step; trust and MCP approval prompts (FR-045a); headless `--plugin-dir`; minimum plumb and Claude Code versions; separate binary install (FR-046). Add `examples/claude-code/plugin/`, generated from `examples/schema/plumb.toml`.
 - [ ] T093 [US6] Manual check: `claude plugin validate` on the generated example, plus one interactive session confirming hooks, skill and MCP tools are active. Record the result in `docs/claude-code.md`.
-- [ ] T094 [US6] Add the new-command MCP sessions, the full tool list and the plugin bundle to `crates/plumb/tests/determinism.rs`; regenerate `schemas/`.
+- [X] T094 [US6] Add the new-command MCP sessions, the full tool list and the plugin bundle to `crates/plumb/tests/determinism.rs`; regenerate `schemas/`.
 
 **Checkpoint**: US6 complete; gate passes.
 

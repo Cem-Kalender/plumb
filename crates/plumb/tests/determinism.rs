@@ -910,6 +910,10 @@ fn mcp_sessions() {
         ("session-errors", "missing"),
         ("session-list-changed", "kb"),
         ("session-truncated", "kb"),
+        ("session-status", "kb"),
+        ("session-check", "kb"),
+        ("session-escalate", "kb"),
+        ("session-requirements", "kb"),
     ] {
         let outputs: Vec<String> = (0..variants.len())
             .map(|v| {
@@ -936,6 +940,13 @@ fn mcp_sessions() {
                 call(1, "validate", serde_json::json!({})),
                 call(2, "validate", serde_json::json!({"limit": 3})),
                 call(3, "stale", serde_json::json!({})),
+                call(4, "status", serde_json::json!({})),
+                call(5, "check", serde_json::json!({"limit": 2})),
+                call(
+                    6,
+                    "requirements",
+                    serde_json::json!({"target": "proc-p000001"}),
+                ),
             ];
             run(dir.path(), &[], steps, v)
         })
@@ -1058,6 +1069,47 @@ fn passed_on_fixtures() {
                 ));
             }
             assert!(seen.windows(2).all(|w| w[0] == w[1]), "{fixture} {fmt}");
+        }
+    }
+}
+
+/// US6b (T094): the plugin bundle of both layouts is byte-identical across listings and thread
+/// counts (it reads only plumb.toml; the listing must not leak in).
+#[test]
+fn plugin_bundle() {
+    use plumb::fs::WalkdirLister;
+    for args in [
+        &["plugin", "--project"][..],
+        &["plugin", "--layout", "project"][..],
+    ] {
+        let trees: Vec<std::collections::BTreeMap<String, String>> = [
+            (0usize, Some(1usize)),
+            (1, Some(8)),
+            (2, Some(1)),
+            (0, Some(8)),
+        ]
+        .iter()
+        .map(|&(l, threads)| {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir_all(dir.path().join("kb")).unwrap();
+            copy_dir(&fixture_dir("invoicing"), &dir.path().join("kb"));
+            let listers: [&dyn plumb::fs::Lister; 3] = [
+                &WalkdirLister,
+                &common::ShuffledLister { seed: 0x9e37_79b9 },
+                &common::ShuffledLister { seed: 42 },
+            ];
+            let mut full = vec!["--root", "kb"];
+            full.extend_from_slice(args);
+            let out = common::run_cli(&full, dir.path(), listers[l], threads);
+            assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+            let mut t = tree(dir.path());
+            t.retain(|k, _| !k.starts_with("kb/"));
+            t.insert("stdout".into(), out.stdout);
+            t
+        })
+        .collect();
+        for t in &trees[1..] {
+            assert_eq!(&trees[0], t, "{args:?}");
         }
     }
 }

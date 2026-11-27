@@ -25,7 +25,7 @@ mentioned here is unchanged. Requirement IDs refer to [spec.md](../spec.md).
 | `check` | The completion check by hand; read-only. | — | 0 complete, 6 waiting on the user, 1 blocked | FR-010, FR-034 |
 | `status` | Plain-language overview with next step. | — | 0; 3, 5 on errors | FR-035, FR-036 |
 | `mcp` | MCP server on stdio ([mcp.md](mcp.md)). Runs until stdin closes. | as the tools | 0 on clean shutdown | FR-040–FR-044 |
-| `plugin [--project <dir>] [--out <dir>] [--check]` | Generate the Claude Code plugin ([plugin.md](plugin.md)). | plugin files, marketplace, settings keys | 0; 1 check mismatch; 5 write refused | FR-045, FR-045a |
+| `plugin [--layout plugin\|project] [--project] [--out <dir>] [--check]` | Generate the Claude Code plugin or the FR-045b project files ([plugin.md](plugin.md)). | plugin files; with `--project` the marketplace and settings keys; `--layout project`: project settings hooks, `.mcp.json`, skill | 0; 1 refused or check mismatch; 2 wrong options; 3 schema; 5 unreadable, invalid JSON, symbolic link or write failure | FR-045–FR-045c |
 
 Escalate refusal codes (`result.refused.code`): `question` (empty), `not-stale`,
 `not-unresolved` (acknowledged, updated or already escalated), `deleted-dependency`,
