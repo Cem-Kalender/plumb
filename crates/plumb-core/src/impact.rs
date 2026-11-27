@@ -130,9 +130,12 @@ fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
     let edges: BTreeSet<&Location> = graph
         .edges()
         .into_iter()
-        .filter_map(|(_, _, kind)| match kind {
-            EdgeKind::Ref { loc, .. } => Some(loc),
-            EdgeKind::Contains => None,
+        .filter_map(|(_, _, kind)| {
+            crate::work::step(1);
+            match kind {
+                EdgeKind::Ref { loc, .. } => Some(loc),
+                EdgeKind::Contains => None,
+            }
         })
         .collect();
     let mut dropped = corpus
@@ -699,6 +702,46 @@ mod tests {
             );
         }
         c
+    }
+
+    /// FR-038: counting dropped declarations is linear: the edges, documents, sections and
+    /// references it scans (plus ordered lookups). Every file of the chain also declares one
+    /// reference to an unknown target, so exactly `n` declarations are dropped. 4× the input
+    /// costs at most 6× the counted work (quadratic would be 16×).
+    #[test]
+    fn dropped_declarations_work_is_linear() {
+        let measure = |n: usize| {
+            let mut c = Corpus::new(parse_schema(SCHEMA).unwrap());
+            for i in 0..n {
+                let refs = if i == 0 {
+                    String::new()
+                } else {
+                    format!("refs:\n  requires:\n    - rule-c{:06}\n", i - 1)
+                };
+                c.insert_file(
+                    RelPath::new(&format!("rules/c{i:06}.md")).unwrap(),
+                    &format!(
+                        "---\nid: rule-c{i:06}\ntype: rule\ntitle: C\n{refs}---\n# C\n\n## S\n<!-- plumb:anchor s -->\n<!-- plumb:requires rule-nope -->\n\nText.\n"
+                    ),
+                );
+            }
+            let parsed = c.parse();
+            crate::work::take();
+            let dropped = dropped_declarations(&c, &parsed);
+            let w = crate::work::take();
+            assert_eq!(dropped, n);
+            w
+        };
+        let (small, large) = (measure(500), measure(2000));
+        eprintln!(
+            "dropped declarations: work {small} → {large} ({:.2}×)",
+            large as f64 / small as f64
+        );
+        assert!(small > 0);
+        assert!(
+            large <= small * 6,
+            "dropped-declarations work {small} → {large} for 4× the input"
+        );
     }
 
     /// Impact work (items touched by the BFS, the entry pass and the soft pass) is linear in
