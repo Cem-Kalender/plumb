@@ -16,7 +16,8 @@ expression: "Envelope::new(\"validate\", v.complete, &v.result, vec![]).to_json(
         "value": "{\"dependent\":\"proc-b\",\"dependency\":\"rule-a\"",
         "message": "malformed acknowledgement: not a JSON object; the line is ignored",
         "fix": "fix the line by hand: {\"dependent\":…,\"dependency\":…,\"fp\":<32 hex>,\"reason\":<non-empty>}",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "acks.malformed",
@@ -25,7 +26,8 @@ expression: "Envelope::new(\"validate\", v.complete, &v.result, vec![]).to_json(
         "value": "{\"dependent\":\"proc-c\",\"dependency\":\"rule-a#s\",\"fp\":\"xyz\",\"reason\":\"Bad fp.\"}",
         "message": "malformed acknowledgement: `fp` must be 32 lowercase hex characters; the line is ignored",
         "fix": "fix the line by hand: {\"dependent\":…,\"dependency\":…,\"fp\":<32 hex>,\"reason\":<non-empty>}",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "acks.malformed",
@@ -34,7 +36,8 @@ expression: "Envelope::new(\"validate\", v.complete, &v.result, vec![]).to_json(
         "value": "{\"dependent\":\"proc-d\",\"dependency\":\"rule-a\",\"fp\":\"fedcba9876543210fedcba9876543210\",\"reason\":\"\"}",
         "message": "malformed acknowledgement: `reason` must be non-empty text; the line is ignored",
         "fix": "fix the line by hand: {\"dependent\":…,\"dependency\":…,\"fp\":<32 hex>,\"reason\":<non-empty>}",
-        "related": []
+        "related": [],
+        "escalation_question": null
       }
     ],
     "cycles": [],

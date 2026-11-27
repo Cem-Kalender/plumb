@@ -195,6 +195,7 @@ impl Issue {
             fix: self.fix,
             suggestion: None,
             related: Vec::new(),
+            escalation_question: None,
         }
     }
 }
@@ -215,6 +216,9 @@ pub struct Finding {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub suggestion: Option<String>,
     pub related: Vec<Location>,
+    /// 002 (FR-004b): the question of the escalation for this finding's (path, rule, value), or
+    /// `null`. An escalated finding is still a finding: counts and exit codes are unchanged.
+    pub escalation_question: Option<String>,
 }
 
 impl Finding {

@@ -290,7 +290,7 @@ fn invoicing_s5_stale_entry_requirements() {
         format!(
             "unresolved: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline)\n  \
              requirement 1 reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: {S5_ARTICLE_2}\n\
-             plumb stale: 1 unresolved, 0 updated, 0 acknowledged (baseline: committed lock)\n"
+             plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
         )
     );
     let out = plumb(&["--format", "json", "stale"], dir.path());

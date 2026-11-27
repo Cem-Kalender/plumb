@@ -108,6 +108,13 @@
           "items": {
             "$ref": "#/$defs/Location"
           }
+        },
+        "escalation_question": {
+          "description": "002 (FR-004b): the question of the escalation for this finding's (path, rule, value), or\n`null`. An escalated finding is still a finding: counts and exit codes are unchanged.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

@@ -7,7 +7,7 @@ use std::io::Write;
 use plumb_core::acks::AckRequest;
 use plumb_core::output::{Envelope, OutputError};
 
-use crate::cli::{Cli, Format};
+use crate::cli::Cli;
 use crate::exit::Exit;
 use crate::{Env, load, located_input_errors, render, resolve_root};
 
@@ -73,24 +73,26 @@ pub fn run(
         Op::Normalize => plumb_core::acks::normalize(&corpus),
     };
     let mut errors = located_input_errors(cli, env, &run.errors, None);
-    if let Some(text) = run.text.take() {
+    // `plumb.acks` and, when an escalation is removed (002 FR-007), `plumb.escalations`: one
+    // plan, written with the shared atomic writer (temporary files, then renames).
+    let plan = run.plan();
+    if !plan.is_empty() {
         let written = resolve_root(cli, env)
-            .map(|root| root.join(crate::fs::ACKS_FILE))
-            .map_err(|e| e.message)
-            .and_then(|p| crate::fs::write_atomic(&p, &text));
-        if let Err(message) = written {
+            .map_err(|e| vec![(crate::fs::ACKS_FILE.to_string(), e.message)])
+            .and_then(|root| crate::fs::apply_plan(&root, &plan).map_err(|f| f.errors));
+        if let Err(failures) = written {
             run.result = Default::default();
             run.complete = false;
-            errors.push(OutputError {
+            errors.extend(failures.into_iter().map(|(path, message)| OutputError {
                 kind: "input".into(),
-                path: Some(crate::fs::ACKS_FILE.into()),
+                path: Some(path),
                 line: None,
                 key: None,
                 code: None,
                 message,
                 cwd: None,
                 resolved: None,
-            });
+            }));
         }
     }
     let code = if !errors.is_empty() {
@@ -100,23 +102,20 @@ pub fn run(
     } else {
         Exit::Ok
     };
-    match cli.format {
-        Format::Json => {
-            let _ = write!(
-                out,
-                "{}",
-                Envelope::new("ack", run.complete, &run.result, errors).to_json()
-            );
-        }
-        Format::Text => {
+    let mut sorted = errors.clone();
+    sorted.sort();
+    crate::emit(
+        cli,
+        out,
+        || Envelope::new("ack", run.complete, &run.result, errors).to_json(),
+        |out| {
             for line in render::ack_lines(&run.result) {
                 let _ = writeln!(out, "{line}");
             }
-            errors.sort();
-            for e in &errors {
+            for e in &sorted {
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
-        }
-    }
+        },
+    );
     code.code()
 }

@@ -316,7 +316,7 @@ fn stale_entry_lists_the_dependency_requirements() {
     );
     assert_eq!(e.requirements, q.result.direct);
     // The completion check (lock refusal, stop hook) carries the same requirements.
-    let c = plumb_core::lockfile::completion_check(&corpus);
+    let c = plumb_core::completion::completion(&corpus);
     let u = c
         .unresolved
         .iter()

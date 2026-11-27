@@ -19,3 +19,8 @@ Cases built by the tests themselves: a file outside the corpus (`src/main.rs` an
 in an excluded `drafts/` directory), the same edit given as a Windows path with backslashes, the
 corpus without `plumb.lock`, an unreadable corpus file (non-UTF-8 bytes written in the test, so
 git cannot normalize them), and a working directory with no `plumb.toml` above it.
+
+002 US1 (T021): `stop-waiting.json`, `stop-blocked-mixed.json` and `stop-complete-caveat.json`
+are recorded Stop inputs (with `last_assistant_message`, which plumb ignores) for the three
+completion outcomes. The tests run them on `tests/fixtures/escalate-s5/` (variants
+`finding-escalated`, `blocked-mixed` and `complete-caveat`).

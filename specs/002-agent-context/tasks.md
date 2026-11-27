@@ -115,17 +115,17 @@ touched files, finish its turn, and leave lock and CI failing (FR-001–FR-013, 
 
 ### Tests first (hand-written expectations)
 
-- [ ] T017 [P] [US1] Write the fixture `tests/fixtures/escalate-s5/`: the invoicing corpus locked, then `rule-retention#period` changed 7 → 5 years. Add the variants `escalated/` (an escalation entry for the archiving pair), `acked-after-escalation/`, `dependency-changed-again/`, and `finding-escalated/` (a new procedure with `constraint.min` plus a finding escalation).
-- [ ] T018 [P] [US1] Write core tests in `crates/plumb-core/tests/escalate.rs` for US1 acceptance scenarios 1–10 with hand-written expected results:
+- [X] T017 [P] [US1] Write the fixture `tests/fixtures/escalate-s5/`: the invoicing corpus locked, then `rule-retention#period` changed 7 → 5 years. Add the variants `escalated/` (an escalation entry for the archiving pair), `acked-after-escalation/`, `dependency-changed-again/`, and `finding-escalated/` (a new procedure with `constraint.min` plus a finding escalation).
+- [X] T018 [P] [US1] Write core tests in `crates/plumb-core/tests/escalate.rs` for US1 acceptance scenarios 1–10 with hand-written expected results:
   - status precedence;
   - refusal codes `question`, `not-stale`, `not-unresolved`, `deleted-dependency`, `ambiguous-origin`, `no-finding`, `untouched`, `already-escalated`;
   - an ack removes the matching escalation;
   - a dependency change makes the escalation inert;
   - a finding escalation expires when the finding is gone;
   - prune and normalize.
-- [ ] T019 [P] [US1] Write completion tests in `crates/plumb-core/tests/completion.rs`: the three outcomes (FR-010) on each fixture variant, with hand-written `Completion` JSON (data-model.md `Completion.*`).
-- [ ] T020 [P] [US1] Write hand-written JSON goldens for `plumb escalate`, `plumb stale` (`escalated` status, `counts.escalated`, exit 6) and `plumb lock` (`refused_by.escalated`, `refused_by.escalated_findings`) in `crates/plumb/tests/cli_escalate.rs`.
-- [ ] T021 [P] [US1] Write stop-hook goldens in `crates/plumb/tests/hooks.rs` with recorded inputs `tests/fixtures/hooks/stop-waiting.json`, `stop-blocked-mixed.json` and `stop-complete-caveat.json`:
+- [X] T019 [P] [US1] Write completion tests in `crates/plumb-core/tests/completion.rs`: the three outcomes (FR-010) on each fixture variant, with hand-written `Completion` JSON (data-model.md `Completion.*`).
+- [X] T020 [P] [US1] Write hand-written JSON goldens for `plumb escalate`, `plumb stale` (`escalated` status, `counts.escalated`, exit 6) and `plumb lock` (`refused_by.escalated`, `refused_by.escalated_findings`) in `crates/plumb/tests/cli_escalate.rs`.
+- [X] T021 [P] [US1] Write stop-hook goldens in `crates/plumb/tests/hooks.rs` with recorded inputs `tests/fixtures/hooks/stop-waiting.json`, `stop-blocked-mixed.json` and `stop-complete-caveat.json`:
   - waiting → `{"systemMessage":…}` with the questions, no `decision`, no lock written;
   - blocked → options in FR-011 order (pairs and findings);
   - the 9,000-character cap with truncation.
@@ -134,16 +134,16 @@ touched files, finish its turn, and leave lock and CI failing (FR-001–FR-013, 
 
 ### Implementation
 
-- [ ] T022 [US1] Implement pair escalation and status computation in `crates/plumb-core/src/escalations.rs`, wired into `crates/plumb-core/src/stale.rs` through the precedence function: applies-while rules, inert detection (data-model.md `Escalation.fp`, `Escalation.origin_fp`; FR-002, FR-003).
-- [ ] T023 [US1] Implement finding escalation in `crates/plumb-core/src/escalations.rs`. The key is (path, rule, value); refuse for untouched files. Wire `Finding.escalation_question` into `crates/plumb-core/src/validate/` without changing counts or exit codes (FR-004a, FR-004b; data-model.md `Escalation.Finding`).
-- [ ] T024 [US1] Implement the edit plans for `escalate` (add, prune, normalize) and the ack→escalation removal in `crates/plumb-core/src/edit/` and `crates/plumb-core/src/acks.rs` (FR-006, FR-007).
-- [ ] T025 [US1] Make `rename-id` rewrite `plumb.escalations` entries (dependent, dependency, origin and finding paths when the file moves with the ID) in the same single step, in `crates/plumb-core/src/edit/`, with hand-written expectations in `crates/plumb-core/tests/edit.rs` (FR-055; data-model.md `Escalation.dependent`, `Escalation.origin`).
-- [ ] T026 [US1] Implement `crates/plumb-core/src/completion.rs`: the three outcomes with open-item rules (FR-010), and new caveats per research R8 (data-model.md `Completion.new_caveats`). Make `lock`'s refusal in `crates/plumb-core/src/lockfile.rs` use the same rule (FR-009).
-- [ ] T027 [US1] Add the `plumb escalate` command (pair and `--finding` forms, `--prune`, `--normalize`, `--origin`) and `ack --origin` in `crates/plumb/src/cli.rs`, `crates/plumb/src/commands/escalate.rs` (new) and `crates/plumb/src/commands/ack.rs`. Refusal codes follow contracts/cli.md. Covers data-model.md `Escalation.question` (non-empty after trim; refusal `question`).
-- [ ] T028 [US1] Update `plumb stale` exit codes (1, then 6) and `plumb lock` refusals in `crates/plumb/src/commands/stale.rs` and `crates/plumb/src/commands/lock.rs`. Render escalated items and questions in `crates/plumb/src/render.rs`.
-- [ ] T029 [US1] Rewrite the stop adapter in `crates/plumb/src/hook.rs` for the three outcomes. Translation only, from `Completion`: `systemMessage` for waiting and for new caveats; the block reason with the FR-011 options; "report to the user" removed (FR-011, FR-012; research R7 and the T003 outcome).
-- [ ] T030 [US1] Update `docs/hooks.md` (the three outcomes, escalation instead of "report to the user") and `docs/lock-format.md` (point to `plumb.escalations` in contracts/files.md). Add `plumb.escalations merge=union` to the recommended `.gitattributes` in `docs/ci.md`.
-- [ ] T031 [US1] Add US1 commands and fixtures to `crates/plumb/tests/determinism.rs`; regenerate `schemas/` for `escalate`.
+- [X] T022 [US1] Implement pair escalation and status computation in `crates/plumb-core/src/escalations.rs`, wired into `crates/plumb-core/src/stale.rs` through the precedence function: applies-while rules, inert detection (data-model.md `Escalation.fp`, `Escalation.origin_fp`; FR-002, FR-003).
+- [X] T023 [US1] Implement finding escalation in `crates/plumb-core/src/escalations.rs`. The key is (path, rule, value); refuse for untouched files. Wire `Finding.escalation_question` into `crates/plumb-core/src/validate/` without changing counts or exit codes (FR-004a, FR-004b; data-model.md `Escalation.Finding`).
+- [X] T024 [US1] Implement the edit plans for `escalate` (add, prune, normalize) and the ack→escalation removal in `crates/plumb-core/src/edit/` and `crates/plumb-core/src/acks.rs` (FR-006, FR-007).
+- [X] T025 [US1] Make `rename-id` rewrite `plumb.escalations` entries (dependent, dependency, origin and finding paths when the file moves with the ID) in the same single step, in `crates/plumb-core/src/edit/`, with hand-written expectations in `crates/plumb-core/tests/edit.rs` (FR-055; data-model.md `Escalation.dependent`, `Escalation.origin`).
+- [X] T026 [US1] Implement `crates/plumb-core/src/completion.rs`: the three outcomes with open-item rules (FR-010), and new caveats per research R8 (data-model.md `Completion.new_caveats`). Make `lock`'s refusal in `crates/plumb-core/src/lockfile.rs` use the same rule (FR-009).
+- [X] T027 [US1] Add the `plumb escalate` command (pair and `--finding` forms, `--prune`, `--normalize`, `--origin`) and `ack --origin` in `crates/plumb/src/cli.rs`, `crates/plumb/src/commands/escalate.rs` (new) and `crates/plumb/src/commands/ack.rs`. Refusal codes follow contracts/cli.md. Covers data-model.md `Escalation.question` (non-empty after trim; refusal `question`).
+- [X] T028 [US1] Update `plumb stale` exit codes (1, then 6) and `plumb lock` refusals in `crates/plumb/src/commands/stale.rs` and `crates/plumb/src/commands/lock.rs`. Render escalated items and questions in `crates/plumb/src/render.rs`.
+- [X] T029 [US1] Rewrite the stop adapter in `crates/plumb/src/hook.rs` for the three outcomes. Translation only, from `Completion`: `systemMessage` for waiting and for new caveats; the block reason with the FR-011 options; "report to the user" removed (FR-011, FR-012; research R7 and the T003 outcome).
+- [X] T030 [US1] Update `docs/hooks.md` (the three outcomes, escalation instead of "report to the user") and `docs/lock-format.md` (point to `plumb.escalations` in contracts/files.md). Add `plumb.escalations merge=union` to the recommended `.gitattributes` in `docs/ci.md`.
+- [X] T031 [US1] Add US1 commands and fixtures to `crates/plumb/tests/determinism.rs`; regenerate `schemas/` for `escalate`.
 
 **Checkpoint**: US1 independently testable; phase exit gate passes; mergeable on its own.
 
@@ -301,17 +301,17 @@ CLI's JSON for the same input.
 
 ### Tests first
 
-- [ ] T063 [P] [US6] Write hand-written MCP session goldens in `tests/fixtures/mcp/`: `session-initialize.jsonl` (protocol version, capabilities, instructions), `session-validate.jsonl`, `session-errors.jsonl` (unknown method `-32601`, including the `server/discover` probe Claude Code sends before `initialize`, bad JSON `-32700`, bad params `-32602`, root error inside a tool result), `session-list-changed.jsonl` (`plumb.toml` changed between calls) and `session-truncated.jsonl` (serialized `structuredContent` over 40,000 characters: cut at whole entries with the `truncation` object). The test runner is `crates/plumb/tests/mcp.rs` (contracts/mcp.md).
-- [ ] T064 [P] [US6] Write tool-definition goldens in `crates/plumb-core/tests/mcp_tools.rs`: the expected `tools/list` JSON for the 001-command tools (`validate`, `impact`, `stale`, `ack`, `new`, `link`, `rename_id`, `lock`) on the example schema, written by hand (descriptions, `oneOf` enums for `doc_type`/`ref_type` with class, output schemas). Covers data-model.md `ToolDef.input_schema`, `ToolDef.description`.
-- [ ] T065 [P] [US6] Write equivalence tests in `crates/plumb/tests/mcp.rs`: for every 001-command tool on `tests/fixtures/invoicing`, `structuredContent` minus `exit_code`, `guidance` and `truncation` equals the CLI's `--format json` envelope, every fact in the text block is also in `structuredContent`, and write tools produce the same files (SC-017).
+- [X] T063 [P] [US6] Write hand-written MCP session goldens in `tests/fixtures/mcp/`: `session-initialize.jsonl` (protocol version, capabilities, instructions), `session-validate.jsonl`, `session-errors.jsonl` (unknown method `-32601`, including the `server/discover` probe Claude Code sends before `initialize`, bad JSON `-32700`, bad params `-32602`, root error inside a tool result), `session-list-changed.jsonl` (`plumb.toml` changed between calls) and `session-truncated.jsonl` (serialized `structuredContent` over 40,000 characters: cut at whole entries with the `truncation` object). The test runner is `crates/plumb/tests/mcp.rs` (contracts/mcp.md).
+- [X] T064 [P] [US6] Write tool-definition goldens in `crates/plumb-core/tests/mcp_tools.rs`: the expected `tools/list` JSON for the 001-command tools (`validate`, `impact`, `stale`, `ack`, `new`, `link`, `rename_id`, `lock`) on the example schema, written by hand (descriptions, `oneOf` enums for `doc_type`/`ref_type` with class, output schemas). Covers data-model.md `ToolDef.input_schema`, `ToolDef.description`.
+- [X] T065 [P] [US6] Write equivalence tests in `crates/plumb/tests/mcp.rs`: for every 001-command tool on `tests/fixtures/invoicing`, `structuredContent` minus `exit_code`, `guidance` and `truncation` equals the CLI's `--format json` envelope, every fact in the text block is also in `structuredContent`, and write tools produce the same files (SC-017).
 
 ### Implementation
 
-- [ ] T066 [US6] Implement `crates/plumb-core/src/mcp_tools.rs`: tool definitions for the 001-command tools from fixed text and the schema, output schemas from `schemas/`, and the schema hash (research R12; data-model.md `ToolDef.*`).
-- [ ] T067 [US6] Implement JSON-RPC framing and errors in `crates/plumb/src/mcp/jsonrpc.rs`, and the lifecycle (initialize with the pinned version, ping, tools/list, `list_changed`, shutdown on EOF) in `crates/plumb/src/mcp/server.rs` (research R1).
-- [ ] T068 [US6] Implement tool dispatch for the 001-command tools in `crates/plumb/src/mcp/tools.rs`. It maps to the same command functions as the CLI, builds results (`structuredContent` = envelope + `exit_code` + `guidance` + `truncation` when capped, with the 40,000-character cap and whole-entry cutting on its serialized size; text block capped at 9,000 characters saying the same; second text block = serialized `structuredContent`; `isError` only for 2/3/5; contracts/mcp.md "Results"), and supports the `address`/`limit` narrowing (FR-042, FR-042a; research R11).
-- [ ] T069 [US6] Add the `plumb mcp` command in `crates/plumb/src/cli.rs`.
-- [ ] T070 [US6] Add the 001-command MCP sessions and their tool list to `crates/plumb/tests/determinism.rs`.
+- [X] T066 [US6] Implement `crates/plumb-core/src/mcp_tools.rs`: tool definitions for the 001-command tools from fixed text and the schema, output schemas from `schemas/`, and the schema hash (research R12; data-model.md `ToolDef.*`).
+- [X] T067 [US6] Implement JSON-RPC framing and errors in `crates/plumb/src/mcp/jsonrpc.rs`, and the lifecycle (initialize with the pinned version, ping, tools/list, `list_changed`, shutdown on EOF) in `crates/plumb/src/mcp/server.rs` (research R1).
+- [X] T068 [US6] Implement tool dispatch for the 001-command tools in `crates/plumb/src/mcp/tools.rs`. It maps to the same command functions as the CLI, builds results (`structuredContent` = envelope + `exit_code` + `guidance` + `truncation` when capped, with the 40,000-character cap and whole-entry cutting on its serialized size; text block capped at 9,000 characters saying the same; second text block = serialized `structuredContent`; `isError` only for 2/3/5; contracts/mcp.md "Results"), and supports the `address`/`limit` narrowing (FR-042, FR-042a; research R11).
+- [X] T069 [US6] Add the `plumb mcp` command in `crates/plumb/src/cli.rs`.
+- [X] T070 [US6] Add the 001-command MCP sessions and their tool list to `crates/plumb/tests/determinism.rs`.
 
 **Checkpoint**: US6a independently testable; gate passes.
 
@@ -368,12 +368,12 @@ next-step rule (FR-034–FR-036, FR-039 display).
 
 ### Tests first
 
-- [ ] T080 [P] [US7] Write the hand-written expected guide `tests/fixtures/guide/decision-rules/.claude/skills/plumb/SKILL.md` for the example schema. Include a variant schema without hard types (rules present, no type names) and a variant with MCP configured. Tests go in `crates/plumb-core/tests/guide.rs`; `guide --check` detects drift.
+- [X] T080 [P] [US7] Write the hand-written expected guide `tests/fixtures/guide/decision-rules/.claude/skills/plumb/SKILL.md` for the example schema. Include a variant schema without hard types (rules present, no type names) and a variant with MCP configured. Tests go in `crates/plumb-core/tests/guide.rs`; `guide --check` detects drift.
 
 ### Implementation
 
-- [ ] T081 [US7] Add the workflow and decision rules 1–6 (with hard/soft types listed from the schema) and the MCP-or-CLI section to `crates/plumb-core/src/guide.rs` (FR-048–FR-051).
-- [ ] T082 [US7] Update the committed guide examples and `docs/` references; check `guide --check` in `examples/github-actions/plumb.yml`.
+- [X] T081 [US7] Add the workflow and decision rules 1–6 (with hard/soft types listed from the schema) and the MCP-or-CLI section to `crates/plumb-core/src/guide.rs` (FR-048–FR-051).
+- [X] T082 [US7] Update the committed guide examples and `docs/` references; check `guide --check` in `examples/github-actions/plumb.yml`.
 
 **Checkpoint**: US7 independently testable; gate passes.
 

@@ -16,8 +16,10 @@ in the path-resolution errors of FR-030. Requirement IDs refer to [spec.md](spec
 | `escalations` | `Escalations` | Parsed `plumb.escalations` (empty if absent). New. |
 | `snapshot` | `Option<Snapshot>` | Snapshot belonging to the baseline: `plumb.snapshot` next to the committed lock, or the one supplied with `--baseline` (FR-017). `None` = old text unavailable (FR-018). New. |
 
-The CLI reads the three new or changed files like `plumb.acks`: never through a symbolic link
-below the root, malformed content is an input error (exit 5) except where noted.
+The CLI reads the three new or changed files exactly as 001 reads `plumb.acks`: a symbolic link
+to a regular file is followed; a dangling link or anything that is not a regular file is an input
+error. plumb never *writes* through a symbolic link (the atomic writer refuses a link target).
+Malformed content is an input error (exit 5) except where noted.
 
 ## Escalations (FR-001–FR-013)
 

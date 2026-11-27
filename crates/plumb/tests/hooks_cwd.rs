@@ -138,7 +138,7 @@ const POST_EDIT: &str = concat!(
 );
 
 const STOP_BLOCK: &str = concat!(
-    "plumb: you cannot finish yet.\nFor each unresolved stale dependent below, either (1) update the dependent, (2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason \"…\", or (3) report the unresolved dependents to the user.\n1 unresolved stale dependent: its hard dependency changed since the last lock.\n- proc-archiving#step-1 depends on rule-retention#period (changed): plumb ack proc-archiving#step-1 --on rule-retention#period --reason \"…\"",
+    "plumb: you cannot finish yet.\nFor each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".\n1 unresolved stale dependent: its hard dependency changed since the last lock.\n- proc-archiving#step-1 depends on rule-retention#period (changed): plumb ack proc-archiving#step-1 --on rule-retention#period --reason \"…\" | plumb escalate proc-archiving#step-1 --on rule-retention#period --question \"…\"",
     "\nThe changed dependencies must stay consistent with their direct requirements (current text):\n- rule-retention#period requires ",
     r"reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n",
 );
@@ -324,7 +324,7 @@ fn without_a_project_directory_the_fallback_is_stated() {
     assert_eq!(
         out,
         block_output(&format!(
-            "plumb could not check completion: {message}. Fix the error or report it to the user."
+            "plumb could not check completion: {message}. Fix the error; the stop stays blocked until plumb can check completion."
         ))
     );
     // JSON: the working directory and the resolved root as fields too.
@@ -370,7 +370,7 @@ fn wrong_project_directory_names_both_directories() {
     assert_eq!(
         out,
         block_output(&format!(
-            "plumb could not check completion: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `{}` (CLAUDE_PROJECT_DIR) to `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute). Fix the error or report it to the user.",
+            "plumb could not check completion: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `{}` (CLAUDE_PROJECT_DIR) to `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute). Fix the error; the stop stays blocked until plumb can check completion.",
             s(&other),
             s(&other.join("kb")),
             s(&kb)

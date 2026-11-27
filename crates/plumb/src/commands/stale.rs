@@ -10,7 +10,8 @@ use crate::exit::Exit;
 use crate::{Env, load, located_input_errors, render};
 
 /// Exit 5 when any input could not be read (including the baseline), 4 without a baseline,
-/// 1 with unresolved entries, otherwise 0 (contracts/cli.md).
+/// 1 with unresolved entries, 6 with escalated (and no unresolved) entries, otherwise 0
+/// (contracts/cli.md; 002 FR-008).
 pub fn run(cli: &Cli, env: &Env<'_>, baseline: Option<&Path>, out: &mut dyn Write) -> i32 {
     let mut corpus = match load(cli, env, out) {
         Ok(c) => c,
@@ -48,6 +49,9 @@ pub fn run(cli: &Cli, env: &Env<'_>, baseline: Option<&Path>, out: &mut dyn Writ
         Exit::NoBaseline
     } else if s.result.counts.unresolved > 0 {
         Exit::Negative
+    } else if s.result.counts.escalated > 0 {
+        // 002 FR-008: nothing unresolved, but escalated pairs wait on the user.
+        Exit::WaitingOnUser
     } else {
         Exit::Ok
     };

@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use plumb_core::acks::AckResult;
 use plumb_core::edit::EditOutput;
+use plumb_core::edit::escalate::EscalateResult;
 use plumb_core::export::GraphExport;
 use plumb_core::guide::GuideResult;
 use plumb_core::impact::ImpactResult;
@@ -36,6 +37,7 @@ fn generated() -> Vec<(String, String)> {
     let mut v = vec![
         ("ack", pretty(schema_for!(Envelope<AckResult>))),
         ("error", pretty(schema_for!(Envelope<Option<()>>))),
+        ("escalate", pretty(schema_for!(Envelope<EscalateResult>))),
         ("graph", pretty(schema_for!(Envelope<GraphExport>))),
         ("guide", pretty(schema_for!(Envelope<GuideResult>))),
         (

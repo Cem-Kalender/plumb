@@ -121,6 +121,10 @@ pub struct HookResult {
     pub claude: Option<serde_json::Value>,
     pub truncated: bool,
     pub omitted: usize,
+    /// 002: `hook claude stop` only: the completion outcome (as `check`); absent for post-edit
+    /// and when the check could not run (errors).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<crate::completion::Outcome>,
 }
 
 /// The envelope shared by all commands.
