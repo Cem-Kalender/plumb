@@ -39,11 +39,14 @@ Example (also in `examples/claude-code/settings.json`):
 }
 ```
 
-- **`--root`**: Claude Code runs hooks in the project directory. If the corpus (the directory with
-  `plumb.toml`) is not the project root, pass `--root` relative to the project directory (`kb` is
-  an example). If the corpus is the project root, drop `--root kb`. Without `--root`, plumb
-  searches upward from the working directory; finding no `plumb.toml` is reported as an error,
-  never ignored.
+- **`--root`**: If the corpus (the directory with `plumb.toml`) is not the project root, pass
+  `--root` relative to the project directory (`kb` is an example). In the hook adapters a
+  relative `--root` resolves against the project directory: `--project-dir` if given, else
+  `CLAUDE_PROJECT_DIR`, which Claude Code sets to the project root and which does not follow the
+  agent's `cd`. Only when neither is set does it resolve against the working directory, and an
+  error then says so. If the corpus is the project root, drop `--root kb`. Without `--root`,
+  plumb searches upward from the working directory; finding no `plumb.toml` is reported as an
+  error naming the working directory, the searched directories and the fix, never ignored.
 - **Matcher**: the tools that write files. `MultiEdit` is kept for older Claude Code versions; a
   tool name that does not exist simply never matches.
 - **`plumb` on the PATH**: the command must find the plumb binary; use an absolute path to it

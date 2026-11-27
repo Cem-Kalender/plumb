@@ -472,3 +472,42 @@ fn edit_commands() {
         }
     }
 }
+
+/// 002 T015: `plumb.escalations` is loaded with the corpus; `validate` reports its findings
+/// identically under shuffled listings and 1/8 threads. The invoicing corpus with an unsorted
+/// (findings, exit 1), a malformed (exit 5) and a canonical (exit 0) escalations file.
+#[test]
+fn validate_with_escalations_files() {
+    fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap() {
+            let p = e.unwrap().path();
+            let t = to.join(p.file_name().unwrap());
+            if p.is_dir() {
+                copy_dir(&p, &t);
+            } else {
+                std::fs::copy(&p, &t).unwrap();
+            }
+        }
+    }
+    for (file, code) in [
+        ("escalations-union-merge/unsorted.escalations", 1),
+        ("escalations-malformed/malformed.escalations", 5),
+        ("escalations-union-merge/canonical.escalations", 0),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&fixture_dir("invoicing"), dir.path());
+        std::fs::copy(fixture_dir(file), dir.path().join("plumb.escalations")).unwrap();
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(&["--format", fmt, "validate"], dir.path());
+            assert_eq!(out.code, code, "{file} {fmt}: {}", out.stdout);
+            if code != 0 {
+                assert!(
+                    out.stdout.contains("escalations."),
+                    "{file}: {}",
+                    out.stdout
+                );
+            }
+        }
+    }
+}

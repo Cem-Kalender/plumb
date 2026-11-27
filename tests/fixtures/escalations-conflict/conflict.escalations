@@ -1,0 +1,5 @@
+{"plumb_escalations":1}
+{"dependent":"proc-archiving#step-1","dependency":"rule-retention#period","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5","question":"rule-retention#period now says 5 years but reg-record-retention#article-2 requires 7. Keep the colleague's change or revert it?"}
+{"dependent":"proc-archiving#step-1","dependency":"rule-retention#period","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5","question":"Revert to 7 years?"}
+{"finding":{"path":"procedures/disputes.md","rule":"constraint.min","value":"0"},"question":"Which rule does the disputed-invoice procedure carry out? None exists yet."}
+{"finding":{"path":"procedures/disputes.md","rule":"constraint.min","value":"0"},"question":"Write a rule first?"}

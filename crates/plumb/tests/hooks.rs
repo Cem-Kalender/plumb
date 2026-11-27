@@ -24,6 +24,7 @@ fn run(args: &[&str], cwd: &Path, stdin: &str, lister: &dyn Lister, threads: Opt
         cwd: cwd.to_path_buf(),
         lister,
         threads,
+        claude_project_dir: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];

@@ -13,7 +13,7 @@ use plumb_core::{Corpus, InputError, InputErrorKind};
 use rayon::prelude::*;
 
 pub const SCHEMA_FILE: &str = "plumb.toml";
-pub use plumb_core::{ACKS_FILE, LOCK_FILE};
+pub use plumb_core::{ACKS_FILE, ESCALATIONS_FILE, LOCK_FILE};
 
 /// One entry of a directory listing, relative to the corpus root.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -160,6 +160,8 @@ fn schema_error(key: Option<String>, code: &str, message: String) -> OutputError
         key,
         code: Some(code.to_string()),
         message,
+        cwd: None,
+        resolved: None,
     }
 }
 
@@ -222,7 +224,8 @@ pub fn load_schema(root: &Path) -> Result<Schema, LoadError> {
     Ok(schema)
 }
 
-/// Load the corpus under `root`: schema, matching files (sorted by `RelPath`), lock, acks.
+/// Load the corpus under `root`: schema, matching files (sorted by `RelPath`), lock, acks and
+/// escalations.
 pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError> {
     let schema = load_schema(root)?;
     let mut glob_errors = Vec::new();
@@ -344,6 +347,19 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
         Ok(None) => {}
         Err(message) => corpus.input_errors.push(InputError {
             path: ACKS_FILE.into(),
+            kind: InputErrorKind::Unreadable,
+            line: None,
+            message,
+        }),
+    }
+    // 002: `plumb.escalations` is read exactly like `plumb.acks` (absent = no escalations;
+    // malformed lines are input errors, exit 5). The snapshot slot (`corpus.snapshot`) stays
+    // empty until the snapshot is written and read (002 US2).
+    match read_optional(&root.join(ESCALATIONS_FILE)) {
+        Ok(Some(text)) => corpus.set_escalations(&text),
+        Ok(None) => {}
+        Err(message) => corpus.input_errors.push(InputError {
+            path: ESCALATIONS_FILE.into(),
             kind: InputErrorKind::Unreadable,
             line: None,
             message,
@@ -577,9 +593,9 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
     Ok(())
 }
 
-/// Read an optional root file (`plumb.lock`, `plumb.acks`). Absent is `None`; anything that is
-/// not a regular file (a FIFO would block forever, a dangling link is not "absent") is an error
-/// and is never opened.
+/// Read an optional root file (`plumb.lock`, `plumb.acks`, `plumb.escalations`). Absent is
+/// `None`; anything that is not a regular file (a FIFO would block forever, a dangling link is
+/// not "absent") is an error and is never opened.
 pub(crate) fn read_optional(path: &Path) -> Result<Option<String>, String> {
     match std::fs::metadata(path) {
         Ok(m) if !m.is_file() => return Err("not a regular file".to_string()),

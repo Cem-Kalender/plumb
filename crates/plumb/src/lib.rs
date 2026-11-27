@@ -4,6 +4,7 @@
 
 pub mod cli;
 pub mod commands;
+pub mod context;
 pub mod exit;
 pub mod fs;
 pub mod hook;
@@ -11,7 +12,7 @@ pub mod render;
 
 use std::ffi::OsString;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use clap::Parser;
 use plumb_core::output::{Envelope, OutputError};
@@ -20,7 +21,7 @@ use serde::Serialize;
 
 use crate::cli::{Cli, Command, Format, HookAgent};
 use crate::exit::Exit;
-use crate::fs::{Lister, LoadError, find_root, load_corpus};
+use crate::fs::{Lister, LoadError, load_corpus};
 
 /// The process environment, injectable for tests.
 pub struct Env<'a> {
@@ -28,6 +29,9 @@ pub struct Env<'a> {
     pub lister: &'a dyn Lister,
     /// Size of the rayon pool; `None` uses rayon's default.
     pub threads: Option<usize>,
+    /// `CLAUDE_PROJECT_DIR` as set by the agent environment (read by `hook` only; 002 FR-029).
+    /// `--project-dir` overrides it.
+    pub claude_project_dir: Option<PathBuf>,
 }
 
 /// Run plumb with `args` (including the program name) and an empty stdin. Returns the exit
@@ -80,6 +84,8 @@ where
         Ok(String::new())
     };
     let input = &input;
+    // `--cwd` applies here, once, for every command (002 R9).
+    let env = &context::effective_env(&cli, env);
     match env.threads {
         Some(n) => match rayon::ThreadPoolBuilder::new().num_threads(n).build() {
             Ok(pool) => {
@@ -171,37 +177,10 @@ fn dispatch(
     }
 }
 
-/// Resolve the corpus root: `--root` (relative to the working directory) or the nearest
-/// ancestor containing `plumb.toml`.
-pub(crate) fn resolve_root(cli: &Cli, cwd: &Path) -> Result<PathBuf, Box<OutputError>> {
-    let no_corpus = |message: String| {
-        Box::new(OutputError {
-            code: None,
-            kind: "no-corpus".into(),
-            path: None,
-            line: None,
-            key: None,
-            message,
-        })
-    };
-    match &cli.root {
-        Some(r) => {
-            let root = cwd.join(r);
-            if root.join(fs::SCHEMA_FILE).is_file() {
-                Ok(root)
-            } else {
-                Err(no_corpus(format!(
-                    "no plumb.toml in --root `{}`",
-                    r.display()
-                )))
-            }
-        }
-        None => find_root(cwd).ok_or_else(|| {
-            no_corpus(
-                "no plumb.toml found in the working directory or any parent; pass --root".into(),
-            )
-        }),
-    }
+/// Resolve the corpus root through the invocation context (`--root`, `--cwd`, and in hooks the
+/// project directory): see [`context::InvocationContext::resolve_root`].
+pub(crate) fn resolve_root(cli: &Cli, env: &Env<'_>) -> Result<PathBuf, Box<OutputError>> {
+    context::InvocationContext::new(cli, env).resolve_root()
 }
 
 /// Output for failures before any result exists (no corpus, schema errors): exit 3.
@@ -224,7 +203,7 @@ fn emit_errors(cli: &Cli, out: &mut dyn Write, errors: Vec<OutputError>) -> i32 
 
 /// Load the corpus or produce the exit-3 output.
 pub(crate) fn load(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> Result<Corpus, i32> {
-    let root = resolve_root(cli, &env.cwd).map_err(|e| emit_errors(cli, out, vec![*e]))?;
+    let root = resolve_root(cli, env).map_err(|e| emit_errors(cli, out, vec![*e]))?;
     load_corpus(&root, env.lister)
         .map_err(|LoadError::Schema(errors)| emit_errors(cli, out, errors))
 }
@@ -240,12 +219,15 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
                 | InputErrorKind::InvalidPath => "input".into(),
                 InputErrorKind::Lock => "lock".into(),
                 InputErrorKind::Acks => "acks".into(),
+                InputErrorKind::Escalations => "escalations".into(),
             },
             path: Some(e.path.clone()),
             line: e.line,
             key: None,
             code: None,
             message: e.message.clone(),
+            cwd: None,
+            resolved: None,
         })
         .collect()
 }

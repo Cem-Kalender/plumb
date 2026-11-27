@@ -103,6 +103,20 @@
         },
         "message": {
           "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, for kind `no-corpus` and\npath-related `input` errors only; otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

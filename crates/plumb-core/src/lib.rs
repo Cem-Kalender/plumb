@@ -4,6 +4,7 @@
 pub mod acks;
 pub mod canon;
 pub mod edit;
+pub mod escalations;
 pub mod export;
 pub mod graph;
 pub mod guide;
@@ -22,6 +23,10 @@ mod work;
 pub const LOCK_FILE: &str = "plumb.lock";
 /// The acknowledgements file at the corpus root (contracts/lock-format.md).
 pub const ACKS_FILE: &str = "plumb.acks";
+/// The escalations file at the corpus root (002 contracts/files.md).
+pub const ESCALATIONS_FILE: &str = escalations::ESCALATIONS_FILE;
+/// The snapshot file at the corpus root (002 contracts/files.md).
+pub const SNAPSHOT_FILE: &str = "plumb.snapshot";
 
 use std::collections::BTreeMap;
 
@@ -52,6 +57,8 @@ pub enum InputErrorKind {
     Lock,
     /// A line of `plumb.acks` is malformed (also reported as `acks.malformed`).
     Acks,
+    /// A line of `plumb.escalations` is malformed (also reported as `escalations.malformed`).
+    Escalations,
 }
 
 /// The in-memory input to every core operation (data-model.md `Corpus`).
@@ -71,6 +78,13 @@ pub struct Corpus {
     /// `plumb.acks` text (normalized); set with [`Corpus::set_acks`] so malformed lines become
     /// input errors.
     pub acks: Option<String>,
+    /// `plumb.escalations` text (normalized, 002); set with [`Corpus::set_escalations`] so
+    /// malformed lines become input errors. `None` when the file is absent (no escalations).
+    pub escalations: Option<String>,
+    /// The snapshot belonging to the baseline (002 data-model.md `Corpus.snapshot`, FR-017):
+    /// `plumb.snapshot` text, parsed lazily by its readers (research R13). `None` = old text
+    /// unavailable. Not loaded yet: the snapshot is written and read from 002 US2 on.
+    pub snapshot: Option<String>,
     pub input_errors: Vec<InputError>,
 }
 
@@ -83,6 +97,8 @@ impl Corpus {
             lock_text: None,
             baseline: None,
             acks: None,
+            escalations: None,
+            snapshot: None,
             input_errors: Vec::new(),
         }
     }
@@ -100,6 +116,17 @@ impl Corpus {
         self.input_errors.extend(acks::input_errors(&text));
         self.input_errors.sort();
         self.acks = Some(text);
+    }
+
+    /// Set the `plumb.escalations` text (normalized like corpus files). Malformed lines become
+    /// input errors of kind `Escalations` (exit 5), replacing those of a previous call.
+    pub fn set_escalations(&mut self, text: &str) {
+        let text = normalize(text);
+        self.input_errors
+            .retain(|e| e.kind != InputErrorKind::Escalations);
+        self.input_errors.extend(escalations::input_errors(&text));
+        self.input_errors.sort();
+        self.escalations = Some(text);
     }
 
     /// The normalized files, in `RelPath` byte order.

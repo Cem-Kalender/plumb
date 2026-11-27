@@ -71,8 +71,8 @@ module and wires it in at a single call site, so stories rarely touch the same l
 
 ### Tests first
 
-- [ ] T006 [P] Write the invoicing fixture corpus `tests/fixtures/invoicing/`. It is the eval's knowledge base (`regulations/`, `rules/`, `procedures/`, `definitions/` exactly as in the eval's `kb/`, with the `rule-late-interest#rate` off-by-one fixed), plus `plumb.toml` (example schema), a committed `plumb.lock` and `plumb.acks`. It is the base fixture for US1–US5 and US8.
-- [ ] T007 [P] Write acks v2 tests in `crates/plumb-core/tests/acks_v2.rs` with hand-written files in `tests/fixtures/acks-v2/`:
+- [X] T006 [P] Write the invoicing fixture corpus `tests/fixtures/invoicing/`. It is the eval's knowledge base (`regulations/`, `rules/`, `procedures/`, `definitions/` exactly as in the eval's `kb/`, with the `rule-late-interest#rate` off-by-one fixed), plus `plumb.toml` (example schema), a committed `plumb.lock` and `plumb.acks`. It is the base fixture for US1–US5 and US8.
+- [X] T007 [P] Write acks v2 tests in `crates/plumb-core/tests/acks_v2.rs` with hand-written files in `tests/fixtures/acks-v2/`:
   - v1 files read and written unchanged;
   - header `2` exactly when `origin`/`origin_fp`/`caveat` appear;
   - key order and sort;
@@ -80,27 +80,27 @@ module and wires it in at a single call site, so stories rarely touch the same l
   - a v1 header with a new key → `acks.malformed`.
 
   Covers data-model.md `Acknowledgement.origin`, `Acknowledgement.origin_fp`, `Acknowledgement.caveat` and contracts/files.md.
-- [ ] T008 [P] Write escalations-file tests in `crates/plumb-core/tests/escalations_file.rs` with hand-written files in `tests/fixtures/escalations-union-merge/`, `escalations-conflict/` and `escalations-malformed/`:
+- [X] T008 [P] Write escalations-file tests in `crates/plumb-core/tests/escalations_file.rs` with hand-written files in `tests/fixtures/escalations-union-merge/`, `escalations-conflict/` and `escalations-malformed/`:
   - parse, canonical write and sort (pairs, then findings);
   - `escalations.not-canonical`, `escalations.conflict` and `escalations.malformed` asserted exactly (path, line, rule, value).
 
   Covers data-model.md `Escalation.question` (non-empty after trim), `Escalation.origin`/`Escalation.origin_fp` (both or neither) and contracts/files.md.
-- [ ] T009 [P] Write CLI tests for `--cwd` and path errors in `crates/plumb/tests/cli_paths.rs`, with hand-written expected messages. No `plumb.toml` found: the message names cwd, the searched directories and the fix, and JSON `errors[0]` has `cwd`/`resolved`. A relative `--root` resolves against `--cwd`. Non-path errors contain no absolute paths. Covers data-model.md `OutputError.cwd`, `OutputError.resolved`.
+- [X] T009 [P] Write CLI tests for `--cwd` and path errors in `crates/plumb/tests/cli_paths.rs`, with hand-written expected messages. No `plumb.toml` found: the message names cwd, the searched directories and the fix, and JSON `errors[0]` has `cwd`/`resolved`. A relative `--root` resolves against `--cwd`. Non-path errors contain no absolute paths. Covers data-model.md `OutputError.cwd`, `OutputError.resolved`.
 
 ### Implementation
 
-- [ ] T010 Implement acks v2 in `crates/plumb-core/src/acks.rs`: optional `origin`, `origin_fp`, `caveat`; key (dependent, dependency, fp, origin, origin_fp); header version rule (research R4); prune compares `origin_fp` (data-model.md `Acknowledgement.*`).
-- [ ] T011 [P] Implement `crates/plumb-core/src/escalations.rs`: the `Escalation` enum (`Pair`, `Finding`), parse, canonical write, normalize, conflict and malformed detection, and `escalations.*` findings registered in `crates/plumb-core/src/validate/` (data-model.md `Escalation.*`; contracts/files.md).
-- [ ] T012 Extend `crates/plumb-core/src/stale.rs` and `crates/plumb-core/src/output.rs`:
+- [X] T010 Implement acks v2 in `crates/plumb-core/src/acks.rs`: optional `origin`, `origin_fp`, `caveat`; key (dependent, dependency, fp, origin, origin_fp); header version rule (research R4); prune compares `origin_fp` (data-model.md `Acknowledgement.*`).
+- [X] T011 [P] Implement `crates/plumb-core/src/escalations.rs`: the `Escalation` enum (`Pair`, `Finding`), parse, canonical write, normalize, conflict and malformed detection, and `escalations.*` findings registered in `crates/plumb-core/src/validate/` (data-model.md `Escalation.*`; contracts/files.md).
+- [X] T012 Extend `crates/plumb-core/src/stale.rs` and `crates/plumb-core/src/output.rs`:
   - `StaleStatus::Escalated`;
   - the precedence function (FR-004);
   - `StaleEntry` fields `passed_on`, `question`, `caveat`, `change` and `requirements`, defaulting to `None`/empty, serialized as in contracts/output-json.md.
 
   Stories fill these in. This task only adds the types and the defaults, so 001's goldens change only by the new keys (`null`/`[]`), and those changes are reviewed by hand.
-- [ ] T013 Add exit code 6 to `crates/plumb/src/exit.rs` with precedence 3 > 5 > 1 > 6 > 0 (contracts/cli.md), and document it in `docs/exit-codes.md`.
-- [ ] T014 Implement the invocation context in `crates/plumb/src/context.rs`. It covers `--cwd` and `--project-dir` (global options in `crates/plumb/src/cli.rs`; `--project-dir` overrides `CLAUDE_PROJECT_DIR`, which is read for `hook` and `mcp` only), and root resolution. Tests pin both options (FR-029; Principle I). Path errors carry `cwd`/`resolved` (data-model.md `InvocationContext.cwd`, `InvocationContext.project_dir`, `OutputError.cwd`, `OutputError.resolved`; research R9). Route every command through it.
-- [ ] T015 Load `plumb.escalations` (and the snapshot slot, empty for now) into `Corpus` in `crates/plumb/src/fs.rs` and `crates/plumb-core/src/lib.rs`. Use 001's symlink and atomic-write rules, and extend the `Lister`-based determinism hooks (data-model.md `Corpus.escalations`, `Corpus.snapshot`).
-- [ ] T016 Regenerate `schemas/` for the changed types. Update 001 goldens for the additive keys only, and review the diff for unintended changes.
+- [X] T013 Add exit code 6 to `crates/plumb/src/exit.rs` with precedence 3 > 5 > 1 > 6 > 0 (contracts/cli.md), and document it in `docs/exit-codes.md`.
+- [X] T014 Implement the invocation context in `crates/plumb/src/context.rs`. It covers `--cwd` and `--project-dir` (global options in `crates/plumb/src/cli.rs`; `--project-dir` overrides `CLAUDE_PROJECT_DIR`, which is read for `hook` and `mcp` only), and root resolution. Tests pin both options (FR-029; Principle I). Path errors carry `cwd`/`resolved` (data-model.md `InvocationContext.cwd`, `InvocationContext.project_dir`, `OutputError.cwd`, `OutputError.resolved`; research R9). Route every command through it.
+- [X] T015 Load `plumb.escalations` (and the snapshot slot, empty for now) into `Corpus` in `crates/plumb/src/fs.rs` and `crates/plumb-core/src/lib.rs`. Use 001's symlink and atomic-write rules, and extend the `Lister`-based determinism hooks (data-model.md `Corpus.escalations`, `Corpus.snapshot`).
+- [X] T016 Regenerate `schemas/` for the changed types. Update 001 goldens for the additive keys only, and review the diff for unintended changes.
 
 **Checkpoint**: phase exit gate passes; 001's behavior is unchanged apart from additive JSON keys.
 

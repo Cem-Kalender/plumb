@@ -15,13 +15,19 @@ expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
         "dependency": "rule-payment-terms#limits",
         "baseline_fp": "3605b04c0f9475a8913a05e423eeba50",
         "current_fp": "d385ee5019fa08a410641cb1ba9d6201",
-        "status": "acknowledged"
+        "status": "acknowledged",
+        "passed_on": null,
+        "question": null,
+        "caveat": null,
+        "change": null,
+        "requirements": []
       }
     ],
     "counts": {
       "unresolved": 0,
       "updated": 0,
-      "acknowledged": 1
+      "acknowledged": 1,
+      "escalated": 0
     }
   },
   "errors": []
