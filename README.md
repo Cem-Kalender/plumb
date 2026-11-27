@@ -8,7 +8,10 @@ Every knowledge file declares an ID and its typed references (frontmatter and in
 `<!-- plumb:… -->` markers). plumb validates them against a schema (`plumb.toml`), tells you what
 an edit affects, catches dependents that went stale since the last lock, records reviewed
 "no change needed" decisions, and blocks an agent from finishing while dependents are
-unresolved. The same input always gives byte-identical output.
+unresolved. When only the user can decide, the agent escalates the question instead and finishes
+"waiting on the user". Every stale pair comes with the dependency's old and new text (from
+`plumb.snapshot`) and what the changed item must stay consistent with. The same input always
+gives byte-identical output.
 
 ## Install
 
@@ -32,13 +35,19 @@ plumb impact --changed rules/payment-terms.md   # what the edit affects
 plumb status                    # where things stand, and the next step
 plumb stale                     # dependents whose hard dependency changed since the lock
 plumb ack proc-invoice-approval#step-1 --on rule-payment-terms#grace-period --reason "checked"
+plumb escalate rule-reminders#first-reminder --on rule-payment-terms#grace-period \
+  --question "Should the first reminder move with the grace period?"   # only the user can decide
 plumb check                     # the stop hook's rule by hand: 0 complete, 6 waiting on the user, 1 blocked
-plumb lock                      # refused while anything is unresolved
+plumb lock                      # refused while anything is unresolved or escalated
 ```
 
+For Claude Code, `plumb plugin` generates the hooks, the guide and the MCP server in one
+committed step ([docs/claude-code.md](docs/claude-code.md)).
+
 Every command accepts `--format json` (a stable, versioned envelope; schemas in `schemas/`) and
-`--root <dir>`. A full end-to-end walkthrough is in
-[specs/001-plumb-consistency-cli/quickstart.md](specs/001-plumb-consistency-cli/quickstart.md).
+`--root <dir>`. Full end-to-end walkthroughs:
+[001 quickstart](specs/001-plumb-consistency-cli/quickstart.md) and
+[002 quickstart](specs/002-agent-context/quickstart.md) (escalation, old → new text, the plugin).
 
 ## Commands
 
@@ -46,15 +55,24 @@ Every command accepts `--format json` (a stable, versioned envelope; schemas in 
 |---------|---------|
 | `validate` | Report every finding (schema, references, markers, anchors, constraints, cycles, terms, acks). |
 | `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file, ID or section, direct and transitive. |
-| `stale [--baseline <lock>]` | Dependents whose direct hard dependency changed since the lock. |
+| `requirements <target> [--soft]` | What a file, ID or section must stay consistent with (its hard dependencies), with their current text. |
+| `stale [--baseline <lock>] [--baseline-snapshot <file>]` | Dependents whose direct hard dependency changed since the lock, with the old and new text, the dependency's requirements, and the pairs passed on by acknowledgements. Exit 6 when the only open pairs are escalated. |
 | `status` | Plain-language overview: what changed since the last lock, what needs review, what waits on the user (with the questions), caveats, findings in changed files, and the one next step. Exit 0 whatever the state; JSON carries the old and new texts. |
 | `check` | The stop hook's completion check by hand, without hook input; writes nothing. Exit 0 complete, 6 waiting on the user, 1 blocked. |
-| `lock [--check]` | Write `plumb.lock`, refusing while dependents are unresolved or touched files have findings. |
-| `ack <dependent> --on <dependency> --reason <text> [--caveat <text>]`, `ack --prune`, `ack --normalize` | Record that a stale dependent was reviewed; a caveat is shown to the user until the acknowledgement is pruned. |
+| `lock [--check]` | Write `plumb.lock` and `plumb.snapshot`, refusing while dependents are unresolved or escalated or touched files have findings. |
+| `ack <dependent> --on <dependency> --reason <text> [--origin <origin>] [--caveat <text>]`, `ack --prune`, `ack --normalize` | Record that a stale dependent was reviewed (`--origin` for a passed-on pair); a caveat is shown to the user until the acknowledgement is pruned. |
+| `escalate <dependent> --on <dependency> --question <text> [--origin <origin>]`, `escalate --finding <path> --rule <rule> --value <value> --question <text>`, `escalate --prune`, `escalate --normalize` | Hand a decision to the user (`plumb.escalations`): the agent may finish, lock and CI wait for the user. |
 | `new`, `link`, `rename-id` | Create files, insert references and rename IDs without breaking anything. |
 | `guide [--check]` | Generate agent guidance (a Claude Code skill) from the schema: the corpus root, the review workflow, decision rules (when to acknowledge, when to escalate to the user, hard or soft references) and the schema's types. |
 | `graph` | Export the full graph as JSON. |
-| `hook claude post-edit`, `hook claude stop` | Claude Code hook adapters. |
+| `hook claude post-edit`, `hook claude stop` | Claude Code hook adapters (the stop hook has three outcomes: complete, blocked, waiting on the user). |
+| `mcp` | MCP server (stdio) with one tool per command, for agents. |
+| `plugin [--layout plugin\|project] [--project] [--out <dir>] [--check]` | Generate the Claude Code integration (hooks, guide, MCP server) from the schema, or check it. |
+
+Global options: `--format text|json`, `--root <dir>`, `--cwd <dir>` (the working directory paths
+are resolved against), `--project-dir <dir>` (hooks and MCP; overrides `CLAUDE_PROJECT_DIR`) and
+`--expect-version <v>` (generated hook and MCP commands report a different installed plumb
+version).
 
 `plumb status` picks its next step by a fixed rule, the first that applies: fix the input errors;
 fix the validation findings in files changed since the last lock; review the unresolved
@@ -67,8 +85,9 @@ escalations that no longer apply are listed with `plumb escalate --prune` as the
 
 - [Exit codes](docs/exit-codes.md)
 - [What counts as a change: canonicalization](docs/canonicalization.md)
-- [`plumb.lock` and `plumb.acks`](docs/lock-format.md)
-- [Claude Code hooks](docs/hooks.md) and [example settings](examples/claude-code/settings.json)
+- [Corpus files: `plumb.lock`, `plumb.snapshot`, `plumb.acks`, `plumb.escalations`](docs/lock-format.md)
+- [Claude Code: plugin, MCP tools and guide](docs/claude-code.md),
+  [hooks](docs/hooks.md) and [example settings](examples/claude-code/settings.json)
 - [CI](docs/ci.md) and [example workflow](examples/github-actions/plumb.yml)
 - [Benchmarks and the performance gate](docs/benchmarks.md)
 - Contracts (authoritative): [CLI](specs/001-plumb-consistency-cli/contracts/cli.md),
@@ -76,8 +95,14 @@ escalations that no longer apply are listed with `plumb escalate --prune` as the
   [findings](specs/001-plumb-consistency-cli/contracts/findings.md),
   [knowledge file syntax](specs/001-plumb-consistency-cli/contracts/markers.md),
   [`plumb.toml`](specs/001-plumb-consistency-cli/contracts/schema-toml.md),
-  [lock and acks](specs/001-plumb-consistency-cli/contracts/lock-format.md)
-- Specification: [spec.md](specs/001-plumb-consistency-cli/spec.md)
+  [lock and acks](specs/001-plumb-consistency-cli/contracts/lock-format.md); 002 amendments:
+  [CLI](specs/002-agent-context/contracts/cli.md),
+  [JSON output](specs/002-agent-context/contracts/output-json.md),
+  [files](specs/002-agent-context/contracts/files.md),
+  [MCP](specs/002-agent-context/contracts/mcp.md),
+  [plugin](specs/002-agent-context/contracts/plugin.md)
+- Specifications: [001](specs/001-plumb-consistency-cli/spec.md),
+  [002 agent context](specs/002-agent-context/spec.md); [changelog](CHANGELOG.md)
 
 ## Development
 

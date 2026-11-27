@@ -22,10 +22,12 @@ pub struct OutputError {
     /// Stable machine-readable category, for schema errors (e.g. `missing-description`).
     pub code: Option<String>,
     pub message: String,
-    /// 002 (FR-030, research R9): the working directory, absolute, for kind `no-corpus` and
-    /// path-related `input` errors only; otherwise `null`.
+    /// 002 (FR-030, research R9): the working directory, absolute, on every path error — kind
+    /// `no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a
+    /// corpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,
+    /// `plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.
     pub cwd: Option<String>,
-    /// 002: the path as resolved (absolute) for the same errors, when a path was given.
+    /// 002: the path as resolved (absolute) for the same errors, when a path was given or derived.
     pub resolved: Option<String>,
 }
 

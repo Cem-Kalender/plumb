@@ -85,7 +85,7 @@ fn expected_inputs() -> Value {
         },
         {
             "name": "stale",
-            "description": "List the dependents whose dependencies changed since the baseline lock, with their status (unresolved, updated, acknowledged). Call after editing to see what must be reviewed. `address` narrows the list to one item.",
+            "description": "List the dependents whose dependencies changed since the baseline lock, with their status (unresolved, updated, acknowledged, escalated). Call after editing to see what must be reviewed. `address` narrows the list to one item.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

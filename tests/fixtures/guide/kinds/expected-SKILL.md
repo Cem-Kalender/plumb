@@ -31,7 +31,7 @@ A dependent is a file or section with a hard reference; the target is its depend
 Steps:
 
 1. Before changing a document or section, run `plumb requirements <id or address>` (what it must stay consistent with, with their text) and `plumb impact <id or address>` (what depends on it). Apply decision rule 1.
-2. After editing, run `plumb validate` and fix every finding. Each finding names the file, line, rule and a fix. If only the user can decide a finding, escalate it: `plumb escalate --finding <path> --rule <rule> --value <value> --question "<question>"`.
+2. After editing, run `plumb validate` and fix every finding. Each finding names the file, line, rule and a fix. If only the user can decide a finding (in a file you touched), escalate it: `plumb escalate --finding <path> --rule <rule> --value <value> --question "<question>"`.
 3. Run `plumb stale`. For every unresolved pair, compare the dependency's old and new text and its requirements with the dependent, then do one of:
    - update the dependent;
    - acknowledge it, only if it still holds as written (rule 4): `plumb ack <dependent> --on <dependency> --reason "<why it still holds>"`, adding `--caveat "<doubt>"` when it is unaffected by this change but questionable anyway;
@@ -42,6 +42,7 @@ Steps:
    - complete (exit 0): run `plumb lock` to record the reviewed state in `plumb.lock` and `plumb.snapshot`.
    - waiting on the user (exit 6): every open item is escalated. Finish and tell the user the questions; do not lock.
    - blocked (exit 1): go back to step 2 or 3 for the items it lists.
+   - input or schema errors (exit 5 or 3): fix what the errors name, then run `plumb check` again.
 
 Prefer these commands over editing by hand:
 

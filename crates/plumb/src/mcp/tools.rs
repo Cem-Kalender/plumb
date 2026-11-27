@@ -919,9 +919,17 @@ fn result(
             sc["truncation"] =
                 json!({"truncated": true, "omitted": total, "full_command": full_command});
         }
-        if let Some(m) = mismatch {
-            sc["version_mismatch"] =
-                json!({"message": m.message, "expected": m.expected, "running": m.running});
+        if let Some(m) = mismatch
+            && let Value::Object(rest) = sc
+        {
+            // FR-046: the first field, so the model reads it before the result.
+            let mut first = Map::new();
+            first.insert(
+                "version_mismatch".into(),
+                json!({"message": m.message, "expected": m.expected, "running": m.running}),
+            );
+            first.extend(rest);
+            return Value::Object(first);
         }
         sc
     };
@@ -966,7 +974,6 @@ fn result(
         cli_text,
         full_command,
         &sc["guidance"],
-        &serialized,
         mismatch.map_or(0, |m| m.message.chars().count() + 1),
     );
     if let Some(m) = mismatch {
@@ -988,6 +995,11 @@ fn result(
 fn named(line: &str) -> Vec<&str> {
     line.split(|c: char| c.is_whitespace() || "`'\"(),;[]".contains(c))
         .map(|t| t.trim_end_matches(['.', ':', '…']))
+        // `path:line` names the path.
+        .map(|t| match t.rsplit_once(':') {
+            Some((p, n)) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => p,
+            _ => t,
+        })
         .filter(|t| {
             t.contains('#')
                 || t.contains('/')
@@ -1002,8 +1014,16 @@ fn named(line: &str) -> Vec<&str> {
 
 /// The CLI text without the entries the cut result lacks: an entry is a line starting with
 /// `- ` or two spaces, with the lines below it indented further (status and check text). An
-/// entry is dropped when it names something (see [`named`]) absent from `serialized`.
-fn filter_entry_lines(cli_text: &str, serialized: &str) -> Vec<String> {
+/// entry is kept only when one kept list entry accounts for it: the first thing the line names
+/// (see [`named`]) is that entry's own address or path ([`identity`]) and everything else it
+/// names occurs in that entry. Guidance and other entries do not count, so a line about an
+/// address outside the narrowing is dropped even when the guidance or a kept entry mentions it.
+/// Lines naming nothing (counts, commands) are kept.
+fn filter_entry_lines(cli_text: &str, kept: &[&Value]) -> Vec<String> {
+    let kept: Vec<(Option<String>, String)> = kept
+        .iter()
+        .map(|e| (identity(e).map(str::to_string), e.to_string()))
+        .collect();
     let lines: Vec<&str> = cli_text.lines().collect();
     let mut out = Vec::new();
     let mut i = 0;
@@ -1026,12 +1046,50 @@ fn filter_entry_lines(cli_text: &str, serialized: &str) -> Vec<String> {
             j += 1;
         }
         let names: Vec<&str> = named(lines[i]);
-        if names.iter().all(|n| serialized.contains(n)) {
+        let accounted = match names.split_first() {
+            None => true,
+            Some((first, rest)) => kept.iter().any(|(id, data)| {
+                id.as_deref() == Some(*first) && rest.iter().all(|n| occurs(data, n))
+            }),
+        };
+        if accounted {
             out.extend(lines[i..j].iter().map(|s| s.to_string()));
         }
         i = j;
     }
     out
+}
+
+/// The address or path a list entry is about: its `dependent`, `address` or `path`, or that of
+/// the object it wraps (an inert escalation), searched level by level.
+fn identity(entry: &Value) -> Option<&str> {
+    let mut level = vec![entry];
+    while !level.is_empty() {
+        for o in level.iter().filter_map(|v| v.as_object()) {
+            for k in ["dependent", "address", "path"] {
+                if let Some(s) = o.get(k).and_then(Value::as_str) {
+                    return Some(s);
+                }
+            }
+        }
+        level = level
+            .iter()
+            .filter_map(|v| v.as_object())
+            .flat_map(|o| o.values().filter(|v| v.is_object()))
+            .collect();
+    }
+    None
+}
+
+/// Whether `name` occurs in `data` as a whole name (not as part of a longer address or path).
+fn occurs(data: &str, name: &str) -> bool {
+    // A name may end a sentence (`.` after it), never continue with another part.
+    let before = |c: char| c.is_ascii_alphanumeric() || "#-./_".contains(c);
+    let after = |c: char| c.is_ascii_alphanumeric() || "#-/_".contains(c);
+    data.match_indices(name).any(|(at, _)| {
+        !data[..at].chars().next_back().is_some_and(before)
+            && !data[at + name.len()..].chars().next().is_some_and(after)
+    })
 }
 
 fn clip(line: &str) -> String {
@@ -1067,14 +1125,18 @@ fn text_rendering(
     cli_text: &str,
     full_command: &str,
     guidance: &Value,
-    serialized: &str,
     head: usize,
 ) -> String {
     // `head` characters go in front (the version-mismatch line).
     let cap = TEXT_CAP - head;
     let filtered;
     let lines: Vec<&str> = if spec.filter_text && cut {
-        filtered = filter_entry_lines(cli_text, serialized);
+        let entries: Vec<&Value> = lists
+            .iter()
+            .zip(kept)
+            .flat_map(|(l, k)| k.iter().map(|&i| &l[i]))
+            .collect();
+        filtered = filter_entry_lines(cli_text, &entries);
         filtered.iter().map(String::as_str).collect()
     } else {
         cli_text.lines().collect()

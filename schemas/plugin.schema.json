@@ -155,14 +155,14 @@
           "type": "string"
         },
         "cwd": {
-          "description": "002 (FR-030, research R9): the working directory, absolute, for kind `no-corpus` and\npath-related `input` errors only; otherwise `null`.",
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
           "type": [
             "string",
             "null"
           ]
         },
         "resolved": {
-          "description": "002: the path as resolved (absolute) for the same errors, when a path was given.",
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
           "type": [
             "string",
             "null"

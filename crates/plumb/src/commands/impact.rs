@@ -35,6 +35,45 @@ pub(crate) fn corpus_relative(target: &str, cwd: &Path, root: &Path) -> String {
     parts.map_or_else(|| target.to_string(), |p| p.join("/"))
 }
 
+/// FR-030: when `target` names an existing file outside the corpus root (relative to the
+/// working directory, or absolute), the corpus root relative to the working directory.
+fn outside_root(target: &str, cwd: &Path, root: &Path) -> Option<String> {
+    let candidate = cwd.join(target);
+    if !candidate.is_file() {
+        return None;
+    }
+    let (file, root, cwd) = (
+        candidate.canonicalize().ok()?,
+        root.canonicalize().ok()?,
+        cwd.canonicalize().ok()?,
+    );
+    (!file.starts_with(&root)).then(|| plumb_core::guide::relative_path(&root, &cwd))
+}
+
+/// The refusal of a target that is a file outside the corpus root states that, with the corpus
+/// root relative to the working directory and a concrete fix (FR-030), instead of "no knowledge
+/// file in the corpus". A result, not a path-resolution error: no absolute paths (Principle I).
+pub(crate) fn explain_outside(
+    refused: &mut Option<plumb_core::impact::TargetError>,
+    target: &str,
+    cwd: &Path,
+    root: Option<&Path>,
+) {
+    let Some(r) = refused.as_mut().filter(|r| r.value == target) else {
+        return;
+    };
+    let Some(root_rel) = root.and_then(|root| outside_root(target, cwd, root)) else {
+        return;
+    };
+    r.message = format!(
+        "`{target}` is a file outside the corpus root `{root_rel}` (both relative to the working directory)"
+    );
+    r.fix = format!(
+        "pass a knowledge file below `{root_rel}`, a document ID or `<id>#<anchor>`; for a file of another corpus, pass --root <dir>"
+    );
+    r.suggestion = None;
+}
+
 /// Exit 0 when the impact was computed, 1 when the target was refused, 5 when any input could
 /// not be read (contracts/cli.md).
 pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Write) -> i32 {
@@ -42,17 +81,20 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
         Ok(c) => c,
         Err(code) => return code,
     };
-    let target = match resolve_root(cli, env) {
-        Ok(root) => corpus_relative(target, &env.cwd, &root),
-        Err(_) => target.to_string(),
+    let root = resolve_root(cli, env).ok();
+    let given = target;
+    let target = match &root {
+        Some(root) => corpus_relative(target, &env.cwd, root),
+        None => target.to_string(),
     };
-    let i = impact(
+    let mut i = impact(
         &corpus,
         &ImpactRequest {
             target: &target,
             soft,
         },
     );
+    explain_outside(&mut i.result.refused, given, &env.cwd, root.as_deref());
     let errors = located_input_errors(cli, env, &i.errors, None);
     let code = Exit::most_severe([
         Exit::when(!corpus.input_errors.is_empty(), Exit::Input),
@@ -102,9 +144,11 @@ pub fn run_changed(
             Err(errors) => corpus.input_errors.extend(errors),
         }
     }
-    let target = match resolve_root(cli, env) {
-        Ok(root) => corpus_relative(target, &env.cwd, &root),
-        Err(_) => target.to_string(),
+    let root = resolve_root(cli, env).ok();
+    let given = target;
+    let target = match &root {
+        Some(root) => corpus_relative(target, &env.cwd, root),
+        None => target.to_string(),
     };
     let explicit_failed = baseline.is_some() && corpus.baseline.is_none();
     let mut i = plumb_core::impact::impact_changed(
@@ -115,6 +159,7 @@ pub fn run_changed(
             fallback: false,
         },
     );
+    explain_outside(&mut i.result.refused, given, &env.cwd, root.as_deref());
     if explicit_failed {
         // An unreadable explicit baseline is never replaced by the committed lock.
         i.result.changed.clear();

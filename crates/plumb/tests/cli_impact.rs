@@ -486,3 +486,53 @@ fn two_markers_on_one_line_count_both() {
          so dependents may be missing: run `plumb validate`\n"
     );
 }
+
+/// FR-030: a target that is an existing file outside the corpus root is refused with that
+/// reason, the corpus root relative to the working directory and a concrete fix (not "no
+/// knowledge file in the corpus"); `impact`, `impact --changed` and `requirements` alike. The
+/// refusal is a result, so it carries no absolute path (Principle I).
+#[test]
+fn target_file_outside_the_root_is_explained() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("kb")).unwrap();
+    copy_dir(&fixture_dir("impact-graph"), &dir.path().join("kb"));
+    std::fs::write(dir.path().join("outside.md"), "# Outside\n").unwrap();
+    assert_eq!(plumb(&["--root", "kb", "lock"], dir.path()).code, 0);
+    let line = "error: ref.unknown-target: `outside.md` is a file outside the corpus root `kb` (both relative to the working directory) [outside.md] — fix: pass a knowledge file below `kb`, a document ID or `<id>#<anchor>`; for a file of another corpus, pass --root <dir>";
+    for (args, summary) in [
+        (
+            &["--root", "kb", "impact", "outside.md"][..],
+            "plumb impact: target `outside.md` refused",
+        ),
+        (
+            &["--root", "kb", "impact", "--changed", "outside.md"][..],
+            "plumb impact: target `outside.md` refused",
+        ),
+    ] {
+        let out = plumb(args, dir.path());
+        assert_eq!(out.code, 1, "{args:?}: {}", out.stdout);
+        assert_eq!(out.stdout, format!("{line}\n{summary}\n"), "{args:?}");
+    }
+    let out = plumb(&["--root", "kb", "requirements", "outside.md"], dir.path());
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    assert!(
+        out.stdout.starts_with(&format!("{line}\n")),
+        "{}",
+        out.stdout
+    );
+    let out = plumb(
+        &["--root", "kb", "--format", "json", "impact", "outside.md"],
+        dir.path(),
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(
+        v["result"]["refused"],
+        serde_json::json!({
+            "rule": "ref.unknown-target",
+            "value": "outside.md",
+            "message": "`outside.md` is a file outside the corpus root `kb` (both relative to the working directory)",
+            "fix": "pass a knowledge file below `kb`, a document ID or `<id>#<anchor>`; for a file of another corpus, pass --root <dir>"
+        })
+    );
+    assert!(!out.stdout.contains(dir.path().to_str().unwrap()));
+}

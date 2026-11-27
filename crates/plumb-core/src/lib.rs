@@ -11,6 +11,7 @@ pub mod graph;
 pub mod guide;
 pub mod hints;
 pub mod impact;
+mod json_text;
 pub mod lockfile;
 pub mod mcp_tools;
 pub mod model;

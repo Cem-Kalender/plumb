@@ -1,12 +1,14 @@
-//! `plumb-fixtures generate --seed <n> --files <n> [--broken] --out <dir>`: write a generated
-//! corpus (markdown files, plumb.toml, plumb.lock; with `--broken` also `manifest.json`).
+//! `plumb-fixtures generate --seed <n> --files <n> [--broken | --scenario] --out <dir>`: write a
+//! generated corpus (markdown files, plumb.toml, plumb.lock, plumb.snapshot; with `--broken` also
+//! `manifest.json`; with `--scenario` the 002 benchmark scenario instead: one section edited and
+//! plumb.acks with an acknowledgement whose review is passed on, `plumb_fixtures::scenario`).
 //! `plumb-fixtures compare <manifest.json> <validate.json>`: check that `plumb validate
 //! --format json` reported exactly the manifest's findings (SC-001).
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: plumb-fixtures generate --seed <u64> --files <n> [--broken] --out <dir>\n       plumb-fixtures compare <manifest.json> <validate.json>";
+const USAGE: &str = "usage: plumb-fixtures generate --seed <u64> --files <n> [--broken | --scenario] --out <dir>\n       plumb-fixtures compare <manifest.json> <validate.json>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -21,11 +23,12 @@ fn main() -> ExitCode {
 }
 
 fn generate(args: &[String]) -> ExitCode {
-    let (mut seed, mut files, mut out, mut broken) = (None, None, None, false);
+    let (mut seed, mut files, mut out, mut broken, mut scenario) = (None, None, None, false, false);
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         match flag.as_str() {
             "--broken" => broken = true,
+            "--scenario" => scenario = true,
             "--seed" => seed = it.next().and_then(|v| v.parse::<u64>().ok()),
             "--files" => files = it.next().and_then(|v| v.parse::<usize>().ok()),
             "--out" => out = it.next().map(PathBuf::from),
@@ -39,6 +42,28 @@ fn generate(args: &[String]) -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
+    if broken && scenario {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    }
+    if scenario {
+        let s = plumb_fixtures::scenario(seed, files);
+        let result = s.disk_files().iter().try_for_each(|(rel, content)| {
+            let p = out.join(rel);
+            if let Some(parent) = p.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(p, content)
+        });
+        println!("edited: {}", s.edited);
+        return match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("plumb-fixtures: {e}");
+                ExitCode::from(5)
+            }
+        };
+    }
     let (g, manifest) = if broken {
         let b = plumb_fixtures::broken(seed, files);
         (b.generated, Some(b.manifest))

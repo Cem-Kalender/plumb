@@ -27,7 +27,17 @@ It runs, in order:
 4. **`plumb guide --check`** — the committed agent guide (`.claude/skills/plumb/SKILL.md` below
    the corpus root, or the path given with `--out`) must be exactly what `plumb guide` writes
    for the current `plumb.toml`, including the workflow and decision rules (002 FR-051).
-5. **`plumb ack --prune`** on pushes to `main` only — removes acknowledgements whose dependency
+5. **`plumb plugin --check`** — the committed Claude Code integration (plugin directory and
+   marketplace, or with `--layout project` the hooks in `.claude/settings.json`, the server in
+   `.mcp.json` and the guide) must be exactly what `plumb plugin` writes for the current
+   `plumb.toml`, corpus root and plumb version (002 FR-045, FR-047): generated files byte for
+   byte, plumb's keys in shared JSON files by value. Pass the options the integration was
+   generated with (`PLUMB_PLUGIN_ARGS` in the example, e.g. `--project` or `--layout project`),
+   or set it to `skip` when the repository does not commit one. CI must install the plumb
+   version the integration was generated with: the version is part of every generated command.
+   When the guide comes only from `plumb plugin` (the plugin layout keeps it inside the plugin
+   directory), this step covers it and step 4 can be dropped.
+6. **`plumb ack --prune`** on pushes to `main` only — removes acknowledgements whose dependency
    fingerprint differs from the lock, and commits the result. Pull requests keep their
    acknowledgements, because CI compares them against the target branch's lock (FR-030).
    Pruning never changes a staleness result; it refuses if the lock is out of date.
@@ -49,8 +59,11 @@ conflicts. After a union merge, run `plumb ack --normalize` and `plumb escalate 
 ## plumb's own CI
 
 The plumb repository's `.github/workflows/ci.yml` runs formatting, clippy and the tests on
-Linux, macOS and Windows, the JSON Schema drift check (`--features json-schema`), and, on pull
-requests, the instruction-count benchmark gate: gungraun benchmarks of the merge base and of
-the pull request in one Linux job, failing on a regression above 3% of instructions per
-benchmark ([benchmarks.md](benchmarks.md)). `.github/workflows/release.yml` builds the release
+Linux, macOS and Windows, the JSON Schema drift check (`--features json-schema`), a build of
+every benchmark (`cargo bench --workspace --no-run`), and, on pull requests, the
+instruction-count benchmark gate: gungraun benchmarks of the merge base and of the pull request
+in one Linux job, failing on a regression above 3% of instructions per benchmark, plus the MCP
+round-trip budget (`tools/call status` under 2 s on the 2,000-file corpus;
+[benchmarks.md](benchmarks.md)). The CLI test suite needs neither the plugin nor an MCP client
+(002 FR-047). `.github/workflows/release.yml` builds the release
 binaries.

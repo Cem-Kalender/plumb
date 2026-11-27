@@ -165,9 +165,14 @@ and get a verification task. Local Claude Code: 2.1.332.
   (used only by `hook` and `mcp`), so tests pin it like `--cwd`.
 - **Decision**: a global `--cwd <dir>` option (default: the process working directory) defines
   the directory against which relative paths are resolved and which path errors display. Tests
-  pin it. JSON `errors` entries gain `cwd` and `resolved` (absolute, only for kind `no-corpus` and
-  path-related `input` errors); every other output keeps 001's "no absolute paths" rule. Messages
-  show paths relative to the working directory or the corpus root where possible.
+  pin it. JSON `errors` entries gain `cwd` and `resolved` (absolute) on every path error: kind
+  `no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a corpus
+  file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`, `plumb.snapshot`, an
+  explicit `--baseline` or baseline snapshot); every other output keeps 001's "no absolute
+  paths" rule. Messages show paths relative to the working directory or the corpus root where
+  possible. A target that is a file outside the corpus root (`impact`, `requirements`) is a
+  refusal in the result, not an error: its message names the corpus root relative to the
+  working directory and gives the fix, without absolute paths.
 - **Rationale**: Principle I ("environment enters only through an explicit, overridable input");
   the amendment to 001's contract is limited to the errors that need it.
 
@@ -190,9 +195,12 @@ and get a verification task. Local Claude Code: 2.1.332.
   - the plugin directory (default `.claude/plumb/` under the project directory) with
     `.claude-plugin/plugin.json`, `hooks/hooks.json`, `skills/plumb/SKILL.md` (the guide), `.mcp.json`;
   - `.claude-plugin/marketplace.json` at the project directory listing it with a relative source;
-  - the two settings keys in `.claude/settings.json` (created if absent; if present, the keys are
-    added or updated with other content preserved — serde_json `preserve_order`, written with
-    2-space indentation).
+  - the two settings keys in `.claude/settings.json` (created if absent as 2-space pretty JSON;
+    if present, only plumb's keys are inserted or replaced in the text and every other byte is
+    kept — the user's formatting, key order, numbers and non-ASCII text (FR-045c). New entries
+    follow their neighbours' layout (one line or several, the file's indentation unit and line
+    break). The result is checked against the value-level edit (serde_json `preserve_order`);
+    only if they ever differ is the file pretty-printed with key order kept.)
   All hook and MCP commands use `--root "${CLAUDE_PROJECT_DIR}/<corpus rel>"`, never
   `${CLAUDE_PLUGIN_ROOT}`, because an installed plugin may run from Claude Code's plugin cache
   rather than the repository (**unverified** whether repository-local plugins are copied).

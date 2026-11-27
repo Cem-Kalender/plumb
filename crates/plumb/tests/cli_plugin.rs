@@ -400,43 +400,22 @@ fn check_reports_drift_without_writing() {
     assert_eq!(tree(tmp.path()), before, "--check writes nothing");
 }
 
-const PROJECT_SETTINGS: &str = r#"{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "echo bash"
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "plumb --expect-version 0.1.0 --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude post-edit",
-            "timeout": 30
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "plumb --expect-version 0.1.0 --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude stop",
-            "timeout": 60
-          }
-        ]
-      }
-    ]
-  }
-}
-"#;
+/// The user's compact settings of `project_layout` after the edit (FR-045c): the old plumb
+/// group removed with its comma, the new one appended in the file's 4-space multi-line layout,
+/// `Stop` added on the line of its one-line parent object; no final newline added.
+const PROJECT_SETTINGS_KEPT: &str = r#"{"hooks": {"PostToolUse": [
+            {"matcher": "Bash", "hooks": [{"type": "command", "command": "echo bash"}]},
+            {
+                "matcher": "Edit|Write|MultiEdit",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "plumb --expect-version 0.1.0 --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude post-edit",
+                        "timeout": 30
+                    }
+                ]
+            }
+        ], "Stop": [{"hooks": [{"type": "command", "command": "plumb --expect-version 0.1.0 --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude stop", "timeout": 60}]}]}}"#;
 
 /// FR-045b: hooks in the project settings (the user's hooks kept, an older plumb hook
 /// replaced, never duplicated), the MCP server in the project `.mcp.json` (other servers
@@ -467,27 +446,13 @@ fn project_layout() {
          written .claude/settings.json (plumb's keys)\n\
          plumb plugin: 3 paths written, 0 unchanged (layout project)\n"
     );
-    assert_eq!(read(&project, ".claude/settings.json"), PROJECT_SETTINGS);
+    assert_eq!(
+        read(&project, ".claude/settings.json"),
+        PROJECT_SETTINGS_KEPT
+    );
     assert_eq!(
         read(&project, ".mcp.json"),
-        r#"{
-  "mcpServers": {
-    "other": {
-      "command": "other"
-    },
-    "plumb": {
-      "command": "plumb",
-      "args": [
-        "--expect-version",
-        "0.1.0",
-        "--root",
-        "${CLAUDE_PROJECT_DIR}/kb",
-        "mcp"
-      ]
-    }
-  }
-}
-"#
+        "{\"mcpServers\": {\"other\": {\"command\": \"other\"}, \"plumb\": {\"command\": \"plumb\", \"args\": [\"--expect-version\", \"0.1.0\", \"--root\", \"${CLAUDE_PROJECT_DIR}/kb\", \"mcp\"]}}}\n"
     );
     assert_eq!(read(&project, ".claude/skills/plumb/SKILL.md"), guide("kb"));
     assert!(!project.join(".claude/plumb").exists());
@@ -497,7 +462,10 @@ fn project_layout() {
         out.stdout
             .ends_with("0 paths written, 3 unchanged (layout project)\n")
     );
-    assert_eq!(read(&project, ".claude/settings.json"), PROJECT_SETTINGS);
+    assert_eq!(
+        read(&project, ".claude/settings.json"),
+        PROJECT_SETTINGS_KEPT
+    );
     let out = run(
         &project,
         &["--root", "kb", "plugin", "--layout", "project", "--check"],

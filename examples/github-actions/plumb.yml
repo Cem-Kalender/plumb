@@ -1,4 +1,4 @@
-# Example CI workflow for a repository that holds a plumb corpus (T118, research R9).
+# Example CI workflow for a repository that holds a plumb corpus (T118, research R9; 002 T099).
 # Copy to .github/workflows/plumb.yml. Set PLUMB_ROOT if the corpus is not the repository root,
 # and install plumb from a release (adjust the version and target).
 name: plumb
@@ -11,6 +11,9 @@ on:
 env:
   PLUMB_VERSION: "v0.1.0"
   PLUMB_ROOT: "."
+  # The options `plumb plugin` was run with (e.g. "--project" or "--layout project"), or "skip"
+  # if the repository does not commit a generated Claude Code integration.
+  PLUMB_PLUGIN_ARGS: "--project"
 
 jobs:
   plumb:
@@ -61,6 +64,14 @@ jobs:
       # for the current plumb.toml. Add --out <path> if the guide lives elsewhere.
       - name: Guide check
         run: plumb --root "$PLUMB_ROOT" guide --check
+
+      # The committed Claude Code integration (hooks, guide, MCP server) is what plumb plugin
+      # writes for this plumb.toml, corpus root and plumb version (run from the project
+      # directory, the repository root). With the plugin layout the guide lives in the plugin
+      # directory; drop the guide check above if no other guide is committed.
+      - name: Plugin check
+        if: env.PLUMB_PLUGIN_ARGS != 'skip'
+        run: plumb --root "$PLUMB_ROOT" plugin $PLUMB_PLUGIN_ARGS --check
 
       # Main only: drop acknowledgements of dependency versions older than the lock. Pull
       # requests keep theirs for the comparison against the target branch's lock (FR-030).
