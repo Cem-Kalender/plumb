@@ -61,6 +61,13 @@ coverage; impact, requirements and stale cover declared references only."
 002's 40,000-character rule, with per-list `omitted` and the `truncation` object; `limit` caps each.
 Counts (`uncovered_count`, `counts`) always describe the whole result.
 
+`ref_profile` is cut by its own rule: every reference type entry stays with its `total`; its
+`pairs` are cut at whole pairs with `omitted: {"pairs": n}` in that entry; `suggestions` are cut
+first (whole suggestions, `result.omitted.suggestions`): the budget goes to pairs, taken
+round-robin over the reference types (the first pair of each, then the second, …), then to
+suggestions in order. The text shows exactly the kept pairs and suggestions, cut again in the same
+order to the 9,000-character text cap; the truncation notice counts every entry left out.
+
 ## Tests
 
 Recorded sessions per new tool on the invoicing and NIST-like fixtures; `structuredContent` equals

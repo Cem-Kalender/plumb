@@ -891,7 +891,11 @@ pub fn ref_profile_lines(r: &plumb_core::profile::ProfileResult) -> Vec<String> 
                 p.to_type,
                 p.count,
                 plural(p.sources, "document", "documents"),
-                p.from_type,
+                if p.from_type == plumb_core::profile::NONE_TYPE {
+                    "untyped document"
+                } else {
+                    &p.from_type
+                },
                 p.per_document.min,
                 p.per_document.max
             );

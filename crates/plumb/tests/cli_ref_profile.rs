@@ -368,3 +368,35 @@ fn copied_suggestions_catch_the_wrong_links() {
         assert_eq!(out.code, if want.is_empty() { 0 } else { 1 }, "{fixture}");
     }
 }
+
+/// Review round 1: a pair from untyped documents says `per untyped document`. nist-slice plus
+/// `note-review` (related → ctl-qx-17) and `note-index` (related → note-review), both untyped.
+#[test]
+fn untyped_sources_are_named_in_words() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("nist-slice"), dir.path());
+    std::fs::create_dir_all(dir.path().join("notes")).unwrap();
+    std::fs::write(
+        dir.path().join("notes/review.md"),
+        "---\nid: note-review\ntitle: Review note\nrefs:\n  related: [ctl-qx-17]\n---\n\n# Review note\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("notes/index.md"),
+        "---\nid: note-index\ntitle: Index\nrefs:\n  related: [note-review]\n---\n\n# Index\n",
+    )
+    .unwrap();
+    let out = plumb(&["ref-profile", "--ref-type", "related"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let lines: Vec<&str> = out.stdout.lines().collect();
+    assert_eq!(
+        lines[..5],
+        [
+            "related (soft): 9 references",
+            "  (none) -> (none)  1  (1 document; per untyped document 0..1)",
+            "    notes/index.md:5  note-index -> note-review",
+            "  (none) -> control  1  (1 document; per untyped document 0..1)",
+            "    notes/review.md:5  note-review -> ctl-qx-17",
+        ]
+    );
+}

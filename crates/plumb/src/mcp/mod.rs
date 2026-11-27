@@ -2,5 +2,6 @@
 //! hand (research R1): JSON-RPC framing, the lifecycle, and tools that run the CLI commands.
 
 pub mod jsonrpc;
+mod ref_profile;
 pub mod server;
 pub mod tools;

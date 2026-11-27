@@ -516,3 +516,44 @@ fn profile_is_identical_for_any_insertion_order() {
     }
     assert_eq!(profile_json(&c, None), profile_json(&base, None));
 }
+
+// --- Review round 1: `class:` selectors state `forbid` and `max` only --------------------------
+
+/// Invoicing with two `class:hard` constraints added: a minimum on rule → regulation (a
+/// class-level minimum does not state one for `requires`: the `min` suggestion stays) and a
+/// maximum on rule → rule (it covers `requires`: the `max` suggestion goes).
+#[test]
+fn class_selectors_state_forbid_and_max_only() {
+    let base = load_fixture("invoicing");
+    let schema_text = fs::read_to_string(fixture_dir("invoicing").join("plumb.toml")).unwrap();
+    let extra = "\n[[constraints]]\ndescription = \"Rules rest on regulations.\"\nfrom = \"rule\"\nto = \"regulation\"\nselector = \"class:hard\"\nmin = 1\n\n[[constraints]]\ndescription = \"At most one hard link between rules.\"\nfrom = \"rule\"\nto = \"rule\"\nselector = \"class:hard\"\nmax = 1\n";
+    let mut corpus = Corpus::new(parse_schema(&format!("{schema_text}{extra}")).unwrap());
+    for (p, t) in base.files() {
+        corpus.insert_file(p.clone(), t);
+    }
+    let got = profile_json(&corpus, Some("requires"));
+    let rules: Vec<(&str, &str, &str)> = got["suggestions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["rule"] != "forbid")
+        .map(|s| {
+            (
+                s["rule"].as_str().unwrap(),
+                s["from"].as_str().unwrap(),
+                s["to"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(rules, [("min", "rule", "regulation")]);
+    // Both apply to their pairs, by description.
+    let pairs = &got["ref_types"][0]["pairs"];
+    assert_eq!(
+        pairs[1]["constraints"],
+        json!(["Rules rest on regulations."])
+    );
+    assert_eq!(
+        pairs[2]["constraints"],
+        json!(["At most one hard link between rules."])
+    );
+}

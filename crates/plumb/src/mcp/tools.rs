@@ -263,17 +263,14 @@ const SPECS: [Spec; 13] = [
         narrow: "run the command below",
         filter_text: false,
     },
-    // 003 US3: whole reference types (with their pairs) and whole suggestions are cut; the
-    // text lists both as blocks ([`toml_line`]).
+    // 003 US3: the profile is cut by its own rule (pairs inside each reference type, then
+    // whole suggestions): `super::ref_profile`.
     Spec {
         name: "ref_profile",
         command: "ref-profile",
         params: &[("ref_type", Kind::Str, false)],
         write: false,
-        lists: &[
-            list("ref_types", TextMap::Always),
-            list("suggestions", TextMap::Always),
-        ],
+        lists: &[],
         narrow: "call ref_profile with `ref_type`",
         filter_text: false,
     },
@@ -645,7 +642,7 @@ fn usage_envelope(command: &str, message: &str) -> Value {
     serde_json::to_value(&env).expect("envelopes serialize")
 }
 
-fn chars(v: &Value) -> usize {
+pub(super) fn chars(v: &Value) -> usize {
     v.to_string().chars().count()
 }
 
@@ -900,6 +897,15 @@ fn result(
     mismatch: Option<&crate::context::VersionMismatch>,
 ) -> Value {
     let (kind, message, command) = guidance(spec, code, &envelope);
+    if spec.name == "ref_profile" && envelope["result"]["ref_types"].is_array() {
+        let g = super::ref_profile::Guidance {
+            kind,
+            message,
+            command,
+            narrow: spec.narrow,
+        };
+        return super::ref_profile::result(code, envelope, cli_text, full_command, &g, mismatch);
+    }
     let lists: Vec<Vec<Value>> = spec
         .lists
         .iter()
@@ -1143,23 +1149,7 @@ fn occurs(data: &str, name: &str) -> bool {
     })
 }
 
-/// Whether `line` continues a `ref-profile` suggestion block `b` (render.rs
-/// `ref_profile_lines`): a block is `[[constraints]]` and its `key = value` lines; the first
-/// one also carries the "Suggested constraints" line before it.
-fn toml_line(b: &[String], line: &str) -> bool {
-    let header = b[0].starts_with("Suggested constraints (");
-    if !(header || b[0] == "[[constraints]]") {
-        return false;
-    }
-    if line == "[[constraints]]" {
-        return header && b.len() == 1;
-    }
-    line.split_once(" = ").is_some_and(|(k, _)| {
-        !k.is_empty() && k.chars().all(|c| c.is_ascii_lowercase() || c == '_')
-    })
-}
-
-fn clip(line: &str) -> String {
+pub(super) fn clip(line: &str) -> String {
     if line.chars().count() <= MAX_LINE {
         line.to_string()
     } else {
@@ -1170,7 +1160,7 @@ fn clip(line: &str) -> String {
 }
 
 /// 001's truncation notice (hook contract; `crate::hook::cap`).
-fn notice(omitted: usize, full_command: &str) -> String {
+pub(super) fn notice(omitted: usize, full_command: &str) -> String {
     format!(
         "plumb: list truncated, {} omitted. Full list: {full_command}",
         render::plural(omitted, "more entry", "more entries")
@@ -1232,7 +1222,7 @@ fn text_rendering(
     while blocks.len() < n && at < lines.len() {
         let mut b = vec![lines[at].to_string()];
         at += 1;
-        while at < lines.len() && (lines[at].starts_with("  ") || toml_line(&b, lines[at])) {
+        while at < lines.len() && lines[at].starts_with("  ") {
             b.push(lines[at].to_string());
             at += 1;
         }

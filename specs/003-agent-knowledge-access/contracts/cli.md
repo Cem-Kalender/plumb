@@ -79,6 +79,14 @@ Suggested constraints (copy into plumb.toml if they state your intent; never app
 …
 ```
 
+A pair line is `  <from> -> <to>  <count>  (<n> document(s); per <from> <min>..<max>)`, then
+`  constraints: "<description>", …` when constraints apply, then up to 3 example lines
+`    <path>:<line>  <from> -> <to>`. For an untyped source the pair line says `per untyped document`.
+Each suggestion is its TOML block (contracts/syntax.md); without suggestions the line is
+`Suggested constraints: none.` The last line is `plumb ref-profile: <n> reference type(s), <m>
+suggested constraint(s)` (with the 002 warning when `graph_findings > 0`), or `plumb ref-profile:
+reference type `<name>` refused` after the refusal line.
+
 ## Changed commands
 
 | Command | Change | Spec |

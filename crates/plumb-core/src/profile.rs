@@ -9,9 +9,11 @@
 //!   documents (and documents of an undeclared type) are `(none)`.
 //! - **Suggestions** (FR-023, fixed rules): `forbid` for every pair of declared types with no
 //!   reference where the source is a source type or the target a target type of the reference
-//!   type; `min = 1` when every document of the source type has one; `max = 1` when none has
-//!   more than one. A suggestion already stated by a constraint with the same `from`, `to` and
-//!   a selector equal to the type or its class (same or stricter limit) is left out.
+//!   type (both counted over typed → typed pairs only); `min = 1` when every document of the
+//!   source type has one; `max = 1` when none has more than one. A suggestion already stated
+//!   by a constraint with the same `from` and `to` and the same or a stricter limit is left
+//!   out: a selector equal to the type states any limit, a `class:` selector covering the
+//!   type states `forbid` and `max` only (a class-level minimum says nothing about one type).
 //! - Nothing is written (FR-024): suggestions are text to copy.
 //!
 //! One pass over the counted references, then work proportional to the schema (types²) and the
@@ -326,7 +328,12 @@ fn suggest(
                     (SuggestionRule::Forbid, k) => {
                         matches!(k, ConstraintKind::Forbid | ConstraintKind::Max(0))
                     }
-                    (SuggestionRule::Min, k) => matches!(k, ConstraintKind::Min(m) if m >= 1),
+                    // A class-level minimum does not imply one for this type (lead decision,
+                    // FR-023): only a constraint naming the type states it.
+                    (SuggestionRule::Min, k) => {
+                        matches!(&c.selector, Selector::RefType(n) if n == rt)
+                            && matches!(k, ConstraintKind::Min(m) if m >= 1)
+                    }
                     (SuggestionRule::Max, k) => {
                         matches!(k, ConstraintKind::Forbid)
                             || matches!(k, ConstraintKind::Max(m) if m <= 1)

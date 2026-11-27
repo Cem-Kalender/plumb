@@ -460,12 +460,15 @@ otherwise.
   TOML block with a generated description, to copy, never applied:
   - **forbid**: for reference type R, every pair (S, T) of declared document types with no R
     reference from S to T, where S is the source type or T the target type of at least one R
-    reference;
+    reference from a typed document to a typed document (references with an untyped end make
+    no type a source or target type and produce no suggestion);
   - **min = 1**: for (R, S, T) when every document of type S has at least one R reference to T;
   - **max = 1**: for (R, S, T) when no document of type S has more than one R reference to T and at
     least one has one.
-  No suggestion is made where an existing constraint with the same `from`, `to` and selector, or a
-  `class:` selector covering R, already states the same limit or a stricter one. Adding all
+  No suggestion is made where an existing constraint with the same `from` and `to` already
+  states the same limit or a stricter one: one whose selector is R states any of the three; one
+  whose `class:` selector covers R states `forbid` and `max` only (a class-level minimum does not
+  imply a minimum for R, so a `min` suggestion is still made). Adding all
   suggestions to the schema MUST NOT create a finding on the corpus they were computed from.
 - **FR-024**: The profile MUST NOT write `plumb.toml` or any other file. Exit 0 whenever computed;
   1 when `--ref-type` names an unknown type (with a suggestion); 2, 3 and 5 as 001.
