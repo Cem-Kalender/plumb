@@ -26,7 +26,7 @@ A dependent is a file or section with a hard reference; the target is its depend
 - `updated`: the dependent was changed too; plumb counts it as reviewed.
 - `acknowledged`: reviewed and still correct as written, recorded in `plumb.acks` with a reason.
 - `escalated`: the decision belongs to the user, recorded in `plumb.escalations` with a question. It does not block you, but nothing is locked until the user decides.
-- passed-on: acknowledging a dependent passes the review on to its own hard dependents. Each becomes a pair "reviewed because its dependency <origin> changed", shown with the origin's old and new text, and takes the same states.
+- passed-on: acknowledging a dependent passes the review on to its own hard dependents. `plumb stale` reports each as a pair "reviewed because its dependency <origin> changed", with the origin's old and new text. It takes the same states.
 
 Steps:
 
@@ -37,7 +37,7 @@ Steps:
    - acknowledge it, only if it still holds as written (rule 4): `plumb ack <dependent> --on <dependency> --reason "<why it still holds>"`, adding `--caveat "<doubt>"` when it is unaffected by this change but questionable anyway;
    - escalate it, when the decision belongs to the user (rules 2 and 3): `plumb escalate <dependent> --on <dependency> --question "<question>"`.
 
-   For a passed-on pair, add `--origin <origin>` when the dependent has passed-on pairs from several origins on that dependency. Review the passed-on pairs that your acknowledgements create in the same way.
+   For a passed-on pair, name its origin: add `--origin <origin>` to `plumb ack` or `plumb escalate`, as in the command `plumb stale` shows. Review the passed-on pairs that your acknowledgements create in the same way.
 4. Run `plumb check`, the completion check:
    - complete (exit 0): run `plumb lock` to record the reviewed state in `plumb.lock` and `plumb.snapshot`.
    - waiting on the user (exit 6): every open item is escalated. Finish and tell the user the questions; do not lock.
@@ -60,7 +60,7 @@ Prefer these commands over editing by hand:
    - `mentions` (soft): The source mentions the target.
      No dependency.
    - `see-also` (soft): Related reading.
-6. When a section states a value derived from another section (a number, a date, a condition computed from it), declare a hard reference from that section to the section it derives from (`plumb link <id>#<anchor> <hard reference type> <id>#<anchor>`), so a change to the source is flagged for review.
+6. When a section states a value derived from another section (a number, a date, a condition computed from it), declare a hard reference from that section to the section it derives from, so a change to the source is flagged for review. This rule applies once `plumb.toml` defines a hard reference type.
 
 ## Frontmatter
 

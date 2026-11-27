@@ -209,9 +209,9 @@ has one of these states:
 - `acknowledged`: reviewed and still correct as written, recorded in `plumb.acks` with a reason.
 - `escalated`: the decision belongs to the user, recorded in `plumb.escalations` with a \
 question. It does not block you, but nothing is locked until the user decides.
-- passed-on: acknowledging a dependent passes the review on to its own hard dependents. Each \
-becomes a pair \"reviewed because its dependency <origin> changed\", shown with the origin's old \
-and new text, and takes the same states.
+- passed-on: acknowledging a dependent passes the review on to its own hard dependents. \
+`plumb stale` reports each as a pair \"reviewed because its dependency <origin> changed\", with \
+the origin's old and new text. It takes the same states.
 
 Steps:
 
@@ -230,9 +230,9 @@ its requirements with the dependent, then do one of:
    - escalate it, when the decision belongs to the user (rules 2 and 3): \
 `plumb escalate <dependent> --on <dependency> --question \"<question>\"`.
 
-   For a passed-on pair, add `--origin <origin>` when the dependent has passed-on pairs from \
-several origins on that dependency. Review the passed-on pairs that your acknowledgements create \
-in the same way.
+   For a passed-on pair, name its origin: add `--origin <origin>` to `plumb ack` or \
+`plumb escalate`, as in the command `plumb stale` shows. Review the passed-on pairs that your \
+acknowledgements create in the same way.
 4. Run `plumb check`, the completion check:
    - complete (exit 0): run `plumb lock` to record the reviewed state in `plumb.lock` and \
 `plumb.snapshot`.
@@ -417,7 +417,7 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
 
 /// The decision rules (002 FR-050): rule 5 lists the reference types from the schema, hard
 /// before soft, each class in byte order of the names; rule 6 names the hard type when the
-/// schema has exactly one.
+/// schema has exactly one, and says it applies once a hard type exists when there is none.
 fn rules(s: &mut String, schema: &Schema) {
     s.push_str(RULES);
     let of_class = |class: RefClass| -> Vec<&RefType> {
@@ -455,19 +455,29 @@ fn rules(s: &mut String, schema: &Schema) {
             );
         }
     }
-    let hard_type = match hard.as_slice() {
-        [only] => shell_word(&only.name),
-        _ => "<hard reference type>".to_string(),
-    };
-    let _ = write!(
-        s,
+    s.push_str(
         "6. When a section states a value derived from another section (a number, a date, a \
          condition computed from it), declare a hard reference from that section to the section \
-         it derives from ({}), so a change to the source is flagged for review.\n\n",
-        code(&format!(
-            "plumb link <id>#<anchor> {hard_type} <id>#<anchor>"
-        ))
+         it derives from",
     );
+    let hard_type = match hard.as_slice() {
+        [] => None,
+        [only] => Some(shell_word(&only.name)),
+        _ => Some("<hard reference type>".to_string()),
+    };
+    match hard_type {
+        Some(t) => {
+            let _ = write!(
+                s,
+                " ({}), so a change to the source is flagged for review.\n\n",
+                code(&format!("plumb link <id>#<anchor> {t} <id>#<anchor>"))
+            );
+        }
+        None => s.push_str(
+            ", so a change to the source is flagged for review. This rule applies once \
+             `plumb.toml` defines a hard reference type.\n\n",
+        ),
+    }
 }
 
 fn doc_type(s: &mut String, t: &DocType) {

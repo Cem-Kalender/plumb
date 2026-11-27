@@ -348,7 +348,8 @@ fn golden_without_hard_types() {
         assert!(!text.contains(&format!("`{name}`")), "{name}");
     }
     assert!(rules.contains("- Hard: none defined in `plumb.toml`"));
-    assert!(rules.contains("<hard reference type>"));
+    assert!(!rules.contains("<hard reference type>"));
+    assert!(rules.contains("This rule applies once `plumb.toml` defines a hard reference type."));
 }
 
 /// FR-048: with the MCP server configured the guide names its tools; it differs from the CLI
