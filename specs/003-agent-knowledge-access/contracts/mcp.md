@@ -14,8 +14,12 @@ FR-034.
 
 `from` and `to` are required for `coverage` (an empty object selects every node). Enum entries
 carry the schema description (002 rule: `oneOf` of `{const, description}`; reference types with the
-hard/soft sentence). `where.field` is a string; the command refuses unknown fields (exit 1,
-`fix-error`).
+hard/soft sentence). `where.field` is a string without `=`; the command refuses unknown fields (exit 1,
+`fix-error`). The tool passes each condition to the command as `--from-where-eq` /
+`--from-where-ne` (or the `--to-` forms; contracts/cli.md), so a value may contain `=` or `!=`.
+`via`, when given, must name at least one reference type or class: `via: []` is an argument
+error (exit 2, `isError`, usage envelope with code `invalid-argument`), not the default; omit
+`via` for `class:hard`.
 
 **Descriptions** (fixed text plus schema-derived enums; golden-tested):
 
@@ -60,6 +64,13 @@ coverage; impact, requirements and stale cover declared references only."
 `requirements.mentions` and `ref_profile.ref_types[].pairs` are lists cut at whole entries under
 002's 40,000-character rule, with per-list `omitted` and the `truncation` object; `limit` caps each.
 Counts (`uncovered_count`, `counts`) always describe the whole result.
+
+`ref_profile` is cut by its own rule: every reference type entry stays with its `total`; its
+`pairs` are cut at whole pairs with `omitted: {"pairs": n}` in that entry; `suggestions` are cut
+first (whole suggestions, `result.omitted.suggestions`): the budget goes to pairs, taken
+round-robin over the reference types (the first pair of each, then the second, …), then to
+suggestions in order. The text shows exactly the kept pairs and suggestions, cut again in the same
+order to the 9,000-character text cap; the truncation notice counts every entry left out.
 
 ## Tests
 

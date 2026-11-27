@@ -4,6 +4,7 @@
 pub mod acks;
 pub mod canon;
 pub mod completion;
+pub mod coverage;
 pub mod edit;
 pub mod escalations;
 pub mod export;
@@ -20,6 +21,7 @@ pub mod output;
 pub mod parse;
 pub mod passed_on;
 pub mod plugin;
+pub mod profile;
 pub mod requirements;
 pub mod schema;
 pub mod snapshot;

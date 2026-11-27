@@ -6,6 +6,10 @@ use serde::Serialize;
 use crate::model::{Address, RelPath};
 use crate::schema::RefClass;
 
+/// 003 data-model.md `CoverageEntry`, `CoveredEntry`, `CoverageResult` (defined with the
+/// computation in [`crate::coverage`], as impact and requirements define theirs).
+pub use crate::coverage::{CoverageEntry, CoverageResult, CoveredEntry};
+
 /// Major output format version. Changes within a version are additive only.
 pub const PLUMB_FORMAT: u32 = 1;
 

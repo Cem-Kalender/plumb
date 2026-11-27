@@ -1,0 +1,494 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/CoverageResult"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "CoverageResult": {
+      "description": "The `result` object of `coverage` (data-model.md `CoverageResult`).",
+      "type": "object",
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/CoverageRequest"
+        },
+        "from_count": {
+          "description": "The number of X nodes (matched by `from`).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "to_count": {
+          "description": "The number of Y nodes (matched by `to`). 0: nothing can be covered.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "covered_count": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "uncovered_count": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "uncovered": {
+          "description": "The X nodes with no path, sorted by address.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CoverageEntry"
+          }
+        },
+        "covered": {
+          "description": "With `covered`: the covered X nodes, sorted by address; otherwise `null`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/CoveredEntry"
+          }
+        },
+        "graph_findings": {
+          "description": "Declared documents, sections and references missing from the graph because of findings\n(002 FR-038): when non-zero, paths may be missing (run `plumb validate`).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "covers": {
+          "description": "Always `declared`: only declared references are followed.",
+          "type": "string"
+        },
+        "refused": {
+          "description": "Set when a selector or type was refused; the counts are then 0 and the lists empty.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CoverageRefusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "request",
+        "from_count",
+        "to_count",
+        "covered_count",
+        "uncovered_count",
+        "uncovered",
+        "graph_findings",
+        "covers"
+      ]
+    },
+    "CoverageRequest": {
+      "description": "data-model.md `CoverageRequest`; in the result, the request as resolved: document types and\n`via` sorted without duplicates (`class:` selectors kept as given) and `via_types` the\nexpanded reference type names, sorted (filled in by the command; ignored on input).",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Selector"
+        },
+        "to": {
+          "$ref": "#/$defs/Selector"
+        },
+        "via": {
+          "description": "Reference type names, `class:hard` or `class:soft` (union). Default `[\"class:hard\"]`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "via_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "direction": {
+          "$ref": "#/$defs/Direction"
+        },
+        "max_depth": {
+          "description": "At most this many references on a path (≥ 1; 1 = direct references only); `null`: any\nlength.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "covered": {
+          "description": "Also list the covered X nodes with witness and path.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "via",
+        "via_types",
+        "direction",
+        "covered"
+      ]
+    },
+    "Selector": {
+      "description": "data-model.md `Selector`: document types (none = all, untyped documents included), node\nkind and field conditions (all must hold). A section has its file's type and fields.",
+      "type": "object",
+      "properties": {
+        "doc_types": {
+          "description": "Sorted, without duplicates, in the resolved request.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "kind": {
+          "$ref": "#/$defs/NodeKind"
+        },
+        "where": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Condition"
+          }
+        }
+      },
+      "required": [
+        "doc_types",
+        "kind",
+        "where"
+      ]
+    },
+    "NodeKind": {
+      "description": "data-model.md `Selector.kind`.",
+      "type": "string",
+      "enum": [
+        "file",
+        "section",
+        "any"
+      ]
+    },
+    "Condition": {
+      "description": "One field condition of a selector.",
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "op": {
+          "$ref": "#/$defs/Op"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "op",
+        "value"
+      ]
+    },
+    "Op": {
+      "description": "`=` or `!=` (data-model.md `Selector.where`).",
+      "oneOf": [
+        {
+          "description": "The field's value is the value; for a list field, the list contains it. A missing field\nnever satisfies it.",
+          "type": "string",
+          "const": "="
+        },
+        {
+          "description": "The negation of `=`: a missing field always satisfies it.",
+          "type": "string",
+          "const": "!="
+        }
+      ]
+    },
+    "Direction": {
+      "description": "`upstream` (X's references lead to Y, as `requirements`) or `downstream` (Y's references lead\nto X, as `impact`).",
+      "type": "string",
+      "enum": [
+        "upstream",
+        "downstream"
+      ]
+    },
+    "CoverageEntry": {
+      "description": "data-model.md `CoverageEntry`.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "kind": {
+          "description": "`file` or `section`.",
+          "type": "string"
+        },
+        "doc_type": {
+          "description": "The document's type, or `null` when it is missing or not declared in plumb.toml.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "description": "1 for a file, the heading line for a section.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "address",
+        "kind",
+        "path",
+        "line"
+      ]
+    },
+    "Address": {
+      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "type": "string"
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "CoveredEntry": {
+      "description": "data-model.md `CoveredEntry`: a covered X node, its witness and the path to it.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "kind": {
+          "description": "`file` or `section`.",
+          "type": "string"
+        },
+        "doc_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "witness": {
+          "description": "The reached Y node at the smallest distance, ties broken by address.",
+          "$ref": "#/$defs/Address"
+        },
+        "distance": {
+          "description": "The number of references on the path (≥ 1).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "witness_path": {
+          "description": "The edges from the X node to the witness, in traversal order; each step is the edge as\ndeclared (`from` is the referring or containing node), so a downstream path lists the\nreferences that lead to X.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CycleStep"
+          }
+        }
+      },
+      "required": [
+        "address",
+        "kind",
+        "path",
+        "line",
+        "witness",
+        "distance",
+        "witness_path"
+      ]
+    },
+    "CycleStep": {
+      "description": "One step of an example cycle (data-model.md `CycleComponent`): a reference with its source\nlocation, or a containment step (a file or section containing a section).",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Address"
+        },
+        "to": {
+          "$ref": "#/$defs/Address"
+        },
+        "kind": {
+          "description": "`ref` or `contains`.",
+          "type": "string"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind"
+      ]
+    },
+    "CoverageRefusal": {
+      "description": "data-model.md `CoverageResult.refused`.",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/RefusalRule"
+        },
+        "value": {
+          "description": "The refused value as given.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "suggestion": {
+          "description": "The closest accepted name; omitted when there is none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "value",
+        "message",
+        "fix"
+      ]
+    },
+    "RefusalRule": {
+      "description": "Why a query was refused (exit 1).",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "unknown-doc-type",
+            "unknown-field",
+            "invalid-selector"
+          ]
+        },
+        {
+          "description": "001's rule for an unknown reference type (as every command that refuses one).",
+          "type": "string",
+          "const": "ref.unknown-type"
+        }
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

@@ -1214,6 +1214,157 @@ fn scenario_sweep_002() {
     }
 }
 
+/// 003 US2 (T044, T045): `coverage` in both formats on the coverage fixtures and on a generated
+/// corpus (with `--covered`), and the `coverage` MCP session, under shuffled listings and 1/8
+/// threads: byte-identical.
+#[test]
+fn coverage_cases() {
+    for (fixture, args) in [
+        (
+            "invoicing",
+            &[
+                "coverage",
+                "--from",
+                "procedure",
+                "--from-kind",
+                "section",
+                "--to",
+                "regulation",
+                "--covered",
+            ][..],
+        ),
+        (
+            "coverage-containment",
+            &[
+                "coverage",
+                "--from",
+                "",
+                "--to",
+                "",
+                "--via",
+                "class:soft",
+                "--via",
+                "class:hard",
+                "--covered",
+            ][..],
+        ),
+        (
+            "coverage-containment",
+            &[
+                "coverage",
+                "--from",
+                "",
+                "--to",
+                "",
+                "--direction",
+                "downstream",
+                "--covered",
+            ][..],
+        ),
+        (
+            "nist-slice",
+            &[
+                "coverage",
+                "--from",
+                "control",
+                "--to",
+                "enhancement",
+                "--via",
+                "enhances",
+                "--direction",
+                "downstream",
+                "--covered",
+            ][..],
+        ),
+        (
+            "impact-errors",
+            &["coverage", "--from", "", "--to", "", "--covered"][..],
+        ),
+    ] {
+        for fmt in ["json", "text"] {
+            let mut full = vec!["--format", fmt];
+            full.extend_from_slice(args);
+            let out = assert_deterministic(&full, &fixture_dir(fixture));
+            assert_eq!(out.code, 0, "{fixture} {args:?}: {}", out.stderr);
+        }
+    }
+    let dir = generated_corpus(3, 1000);
+    for (from, to, direction) in [
+        ("regulation", "procedure", "downstream"),
+        ("procedure", "regulation", "upstream"),
+    ] {
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(
+                &[
+                    "--format",
+                    fmt,
+                    "coverage",
+                    "--from",
+                    from,
+                    "--from-kind",
+                    "section",
+                    "--to",
+                    to,
+                    "--direction",
+                    direction,
+                    "--covered",
+                ],
+                dir.path(),
+            );
+            assert_eq!(out.code, 0, "{}", out.stderr);
+        }
+    }
+    // The MCP session, as in `mcp_sessions`.
+    use mcp_session::{golden, project, serve};
+    use plumb::fs::{Lister, WalkdirLister};
+    static SHUFFLED_A: common::ShuffledLister = common::ShuffledLister { seed: 0x9e37_79b9 };
+    static SHUFFLED_B: common::ShuffledLister = common::ShuffledLister { seed: 42 };
+    let variants: [(&'static (dyn Lister + Send + Sync), usize); 4] = [
+        (&WalkdirLister, 1),
+        (&SHUFFLED_A, 8),
+        (&SHUFFLED_B, 1),
+        (&WalkdirLister, 8),
+    ];
+    let outputs: Vec<String> = variants
+        .iter()
+        .map(|(lister, threads)| {
+            let dir = project();
+            let s = serve(
+                &["--root", "kb"],
+                dir.path(),
+                golden("session-coverage", &[]).0,
+                Some(*threads),
+                *lister,
+            );
+            assert_eq!(s.code, 0, "{}", s.stderr);
+            s.stdout.replace(dir.path().to_str().unwrap(), "<DIR>")
+        })
+        .collect();
+    for o in &outputs[1..] {
+        assert_eq!(&outputs[0], o, "session-coverage");
+    }
+}
+
+/// 003 US3 (T054): `ref-profile` on the NIST-like fixtures, invoicing and the generated corpus.
+#[test]
+fn ref_profile_fixtures_and_generated() {
+    for fixture in ["invoicing", "nist-slice", "nist-slice-wrong-enhances"] {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["--format", fmt, "ref-profile"][..],
+                &["--format", fmt, "ref-profile", "--ref-type", "enhances"],
+            ] {
+                assert_deterministic(args, &fixture_dir(fixture));
+            }
+        }
+    }
+    let dir = generated_corpus(3, 1000);
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "ref-profile"], dir.path());
+        assert_eq!(out.code, 0, "{}", out.stderr);
+    }
+}
+
 /// 003: `mentions` (default, `--all`, `--touched`, a target) on the mention fixtures and on the
 /// generated corpus with mentions; status with its mention counts. Shuffled listing, 1 and 8
 /// threads.

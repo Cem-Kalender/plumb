@@ -1,0 +1,9 @@
+{
+  "args": ["--from", "need", "--from-kind", "section", "--to", "need"],
+  "from_count": 8,
+  "to_count": 12,
+  "uncovered": ["need-a#s1", "need-a#s1a", "need-a#s2", "need-a#s3", "need-b#s1", "need-c#s1", "need-d#s1"],
+  "covered": [
+    {"address": "need-d#s2", "witness": "need-a#s2", "distance": 1, "path": ["need-d#s2 -requires-> need-a#s2 (needs/d.md:18)"]}
+  ]
+}

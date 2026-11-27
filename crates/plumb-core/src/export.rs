@@ -58,7 +58,7 @@ pub enum FieldValue {
 }
 
 /// The `fields` of a document's file node (see [`ExportNode::fields`]).
-fn doc_fields(d: &Document, schema: &Schema) -> BTreeMap<String, FieldValue> {
+pub(crate) fn doc_fields(d: &Document, schema: &Schema) -> BTreeMap<String, FieldValue> {
     let mut out = BTreeMap::new();
     let Some(root) = &d.frontmatter else {
         return out;

@@ -11,19 +11,42 @@ use crate::model::DocId;
 use crate::parse::{Document, Reference};
 use crate::schema::{ConstraintKind, Schema, Selector};
 
-pub fn check(docs: &[Document], schema: &Schema, graph: &Graph, out: &mut Vec<Pending>) {
+/// The references of one document that constraints count (FR-013a; research R8): every
+/// reference of the document, from frontmatter and every section marker, that is a graph edge
+/// (self-references excluded), with the declared type of the target document (`None` when the
+/// target document is untyped or its type is not declared). Shared by validation and the
+/// reference profile, so a suggested constraint is checked by exactly the counts it was
+/// computed from.
+pub struct CountedRefs<'d> {
+    pub doc: &'d Document,
+    /// The document's declared type; `None` when untyped or not declared in the schema.
+    pub doc_type: Option<&'d str>,
+    pub refs: Vec<(&'d Reference, Option<&'d str>)>,
+}
+
+/// [`CountedRefs`] for every document that constraints evaluate or that has a graph node: a
+/// document with an ID that is not ambiguous, in `docs` order.
+pub fn counted_references<'d>(
+    docs: &'d [Document],
+    schema: &Schema,
+    graph: &Graph,
+) -> Vec<CountedRefs<'d>> {
     // Document type per ID (first document with that ID in sorted order; duplicates are
     // reported by id.duplicate).
     let mut types: BTreeMap<&str, &str> = BTreeMap::new();
     for d in docs {
+        crate::work::step(1);
         if let (Some(id), Some(t)) = (d.id.as_ref().map(DocId::as_str), d.doc_type.as_deref())
             && schema.doc_types.contains_key(t)
         {
+            crate::work::lookup(types.len());
             types.entry(id).or_insert(t);
         }
     }
+    let mut out = Vec::new();
     for d in docs {
-        let (Some(id), Some(t)) = (d.id.as_ref(), d.doc_type.as_deref()) else {
+        crate::work::step(1);
+        let Some(id) = d.id.as_ref() else {
             continue;
         };
         // A document whose ID is declared by several files is not in the graph; it is reported
@@ -31,13 +54,14 @@ pub fn check(docs: &[Document], schema: &Schema, graph: &Graph, out: &mut Vec<Pe
         if graph.ambiguous_ids().contains(id) {
             continue;
         }
-        if !schema.doc_types.contains_key(t) {
-            continue;
-        }
-        // (reference, target type) for every reference that is a graph edge.
-        let edges: Vec<(&Reference, &str)> = d
+        let doc_type = d
+            .doc_type
+            .as_deref()
+            .filter(|t| schema.doc_types.contains_key(*t));
+        let refs: Vec<(&Reference, Option<&str>)> = d
             .references()
             .filter_map(|r| {
+                crate::work::step(1);
                 schema.ref_types.get(&r.ref_type)?;
                 let target = r.target_address()?;
                 if is_self_reference(d, &r.source, &target) {
@@ -45,8 +69,29 @@ pub fn check(docs: &[Document], schema: &Schema, graph: &Graph, out: &mut Vec<Pe
                 }
                 graph.node(&r.source)?;
                 graph.node(&target)?;
-                Some((r, *types.get(target.doc_id())?))
+                crate::work::lookup(types.len());
+                Some((r, types.get(target.doc_id()).copied()))
             })
+            .collect();
+        out.push(CountedRefs {
+            doc: d,
+            doc_type,
+            refs,
+        });
+    }
+    out
+}
+
+pub fn check(docs: &[Document], schema: &Schema, graph: &Graph, out: &mut Vec<Pending>) {
+    for counted in counted_references(docs, schema, graph) {
+        let (d, Some(t)) = (counted.doc, counted.doc_type) else {
+            continue;
+        };
+        // (reference, target type) for every counted reference to a typed document.
+        let edges: Vec<(&Reference, &str)> = counted
+            .refs
+            .iter()
+            .filter_map(|(r, tt)| Some((*r, (*tt)?)))
             .collect();
         for c in schema.constraints.iter().filter(|c| c.from == t) {
             let matching: Vec<&Reference> = edges
