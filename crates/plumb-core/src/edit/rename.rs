@@ -1,6 +1,6 @@
 //! `plumb rename-id <old> <new>` (FR-005a, FR-005b): one plan that rewrites the declaration,
-//! every reference (frontmatter `refs` and markers, of every document), the acknowledgements
-//! and the lock — or nothing.
+//! every reference (frontmatter `refs` and markers, of every document), the acknowledgements,
+//! the escalations (002 FR-055) and the lock — or nothing.
 //!
 //! Accepted forms (also the ones validation suggests):
 //! - an ID to an ID (`id.format` hints): the `id` line is rewritten; the new ID must be valid
@@ -318,11 +318,45 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         }
     };
 
+    // 002 FR-055: escalations like acknowledgements; a finding path follows a file that moved
+    // with its ID (the moved form, where the lock's path of the old ID differs from the new
+    // declaration's path).
+    let moved_path = (moved && old_a.is_file())
+        .then(|| {
+            let from = corpus.lock.as_ref()?.nodes.get(&old_a)?.path.clone();
+            let to = decl(new_a.doc_id())?.path.clone();
+            (from != to).then_some((from, to))
+        })
+        .flatten();
+    let escalations = match corpus.escalations.as_deref().map(|t| {
+        super::escalate::rename_in_escalations(
+            t,
+            &map_addr,
+            moved_path.as_ref().map(|(a, b)| (a, b)),
+        )
+    }) {
+        None => None,
+        Some(Ok(text)) => text,
+        Some(Err(message)) => {
+            return Edit {
+                complete: false,
+                errors: vec![InputError {
+                    path: crate::ESCALATIONS_FILE.to_string(),
+                    kind: InputErrorKind::Unreadable,
+                    line: None,
+                    message: format!("{message}; rename-id changed nothing"),
+                }],
+                ..Edit::default()
+            };
+        }
+    };
+
     files.sort_by(|a, b| a.path.cmp(&b.path));
     let mut plan = EditPlan {
         files,
         lock,
         acks,
+        escalations,
         snapshot: None,
     };
     plan.snapshot = corpus

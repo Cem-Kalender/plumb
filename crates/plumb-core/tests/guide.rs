@@ -9,7 +9,8 @@ use common::fixture_dir;
 use std::path::Path;
 
 use plumb_core::guide::{
-    CheckStatus, CorpusRoot, DEFAULT_PATH, GuideResult, RootBase, generate as generate_at,
+    Access, CheckStatus, CorpusRoot, DEFAULT_PATH, GuideResult, RootBase, generate as generate_at,
+    generate_for,
 };
 use plumb_core::output::Envelope;
 use plumb_core::schema::{Schema, parse_schema};
@@ -62,9 +63,10 @@ fn golden_all_kinds() {
     );
 }
 
-/// Scenario 1 / Principle II: changing one description changes exactly that line.
+/// Scenario 1 / Principle II: changing one description changes exactly its lines: the
+/// reference type's own section and its entry in decision rule 5 (002 US7).
 #[test]
-fn changed_description_changes_only_its_line() {
+fn changed_description_changes_only_its_lines() {
     let before = generate(&schema("guide/example"));
     let after = generate(&schema("guide/changed"));
     let diff: Vec<(&str, &str)> = before
@@ -75,10 +77,16 @@ fn changed_description_changes_only_its_line() {
     assert_eq!(before.lines().count(), after.lines().count());
     assert_eq!(
         diff,
-        [(
-            "Related reading. Informational.",
-            "Background reading on a related topic. Informational."
-        )]
+        [
+            (
+                "   - `see-also` (soft): Related reading. Informational.",
+                "   - `see-also` (soft): Background reading on a related topic. Informational."
+            ),
+            (
+                "Related reading. Informational.",
+                "Background reading on a related topic. Informational."
+            )
+        ]
     );
 }
 
@@ -185,13 +193,19 @@ fn default_guide_names_the_root_as_the_project_directory() {
         .iter()
         .position(|l| l.starts_with("The corpus root is"))
         .expect("root line");
-    // Right after the include and exclude patterns, before the commands.
+    // First in "How to reach plumb", right after the include and exclude patterns, before how
+    // to run the commands (002 US7, FR-048).
+    assert_eq!(lines[at - 2], "## How to reach plumb");
     assert!(
-        lines[at - 2].starts_with("- Exclude: "),
+        lines[at - 4].starts_with("- Exclude: "),
         "{}",
-        lines[at - 2]
+        lines[at - 4]
     );
-    assert_eq!(lines[at + 2], "## After editing");
+    assert!(
+        lines[at + 2].starts_with("Run the `plumb` commands below in a shell."),
+        "{}",
+        lines[at + 2]
+    );
     assert_eq!(format!("{}\n", lines[at]), DEFAULT_ROOT);
 }
 
@@ -272,5 +286,177 @@ fn guide_elsewhere_names_the_root_relative_to_its_own_directory() {
     assert!(
         generate_at(&s, &odd)
             .contains("from the project directory, that is `plumb --root 'my kb' <command>`.")
+    );
+}
+
+// ---- the workflow and decision rules (002 US7, T080, FR-048–FR-051) ----
+
+const RULES: &str = "guide/decision-rules";
+
+/// The hand-written guide for the example schema at its default path (CLI access).
+fn rules_guide() -> String {
+    read(RULES, ".claude/skills/plumb/SKILL.md")
+}
+
+/// Scenario 1: the example schema's guide has the workflow, rules 1–6 and the hard and soft
+/// reference types listed from the schema with their descriptions.
+#[test]
+fn golden_decision_rules() {
+    let expected = rules_guide();
+    assert_text_eq(&generate(&schema(RULES)), &expected);
+    // The decision-rules fixture holds the example schema; every committed copy of its guide
+    // is the same file.
+    assert_eq!(schema(RULES), schema("guide/example"));
+    assert_eq!(read("guide/example", "expected-SKILL.md"), expected);
+    assert_eq!(
+        read("guide/changed", ".claude/skills/plumb/SKILL.md"),
+        expected
+    );
+    for heading in ["## How to reach plumb", "## Workflow", "## Decision rules"] {
+        assert_eq!(
+            expected.lines().filter(|l| *l == heading).count(),
+            1,
+            "{heading}"
+        );
+    }
+}
+
+/// The rules section of a guide: from its heading to the next section.
+fn rules_section(text: &str) -> &str {
+    let start = text.find("## Decision rules\n").expect("rules section");
+    let end = start
+        + text[start..]
+            .find("\n## Frontmatter\n")
+            .expect("next section");
+    &text[start..end]
+}
+
+/// Scenario 2: without hard reference types the rules about requirements and passed-on review
+/// are still there, but they name no type the schema does not define.
+#[test]
+fn golden_without_hard_types() {
+    let dir = format!("{RULES}/no-hard");
+    let text = generate(&schema(&dir));
+    assert_text_eq(&text, &read(&dir, "expected-SKILL.md"));
+    let rules = rules_section(&text);
+    for n in 1..=6 {
+        assert!(rules.contains(&format!("\n{n}. ")), "rule {n}");
+    }
+    assert!(text.contains("`plumb requirements <id or address>`"));
+    assert!(text.contains("- passed-on: acknowledging a dependent passes the review on"));
+    for name in ["requires", "uses-term", "builds-on", "definition"] {
+        assert!(!text.contains(&format!("`{name}`")), "{name}");
+    }
+    assert!(rules.contains("- Hard: none defined in `plumb.toml`"));
+    assert!(!rules.contains("<hard reference type>"));
+    assert!(rules.contains("This rule applies once `plumb.toml` defines a hard reference type."));
+}
+
+/// FR-048: with the MCP server configured the guide names its tools; it differs from the CLI
+/// guide only in that paragraph.
+#[test]
+fn golden_with_mcp() {
+    let s = schema(RULES);
+    let root = CorpusRoot::default_location();
+    let mcp = generate_for(&s, &root, Access::Mcp);
+    assert_text_eq(&mcp, &read(RULES, "mcp-SKILL.md"));
+    assert_eq!(generate_for(&s, &root, Access::Cli), generate(&s));
+    let cli = generate(&s);
+    let differing: Vec<(&str, &str)> = cli
+        .lines()
+        .zip(mcp.lines())
+        .filter(|(a, b)| a != b)
+        .collect();
+    assert_eq!(cli.lines().count(), mcp.lines().count());
+    assert_eq!(differing.len(), 1);
+    assert!(
+        differing[0]
+            .0
+            .starts_with("Run the `plumb` commands below in a shell.")
+    );
+    assert!(
+        differing[0]
+            .1
+            .starts_with("The `plumb` MCP server is configured")
+    );
+    // Byte-identical across runs.
+    assert_eq!(mcp, generate_for(&s, &root, Access::Mcp));
+}
+
+/// Changing a reference type's class moves it in rule 5; rule 6 names the hard type only
+/// while there is exactly one.
+#[test]
+fn changed_class_changes_the_reference_choice_rule() {
+    let text = schema_text(RULES);
+    let soft =
+        "[ref_types.see-also]\ndescription = \"Related reading. Informational.\"\nclass = \"soft\"";
+    assert!(text.contains(soft));
+    let changed = parse_schema(&text.replace(soft, &soft.replace("\"soft\"", "\"hard\""))).unwrap();
+    let before = generate(&schema(RULES));
+    let after = generate(&changed);
+    let diff: Vec<(&str, &str)> = before
+        .lines()
+        .zip(after.lines())
+        .filter(|(a, b)| a != b)
+        .collect();
+    assert_eq!(
+        &diff[..2],
+        [
+            (
+                "   - `see-also` (soft): Related reading. Informational.",
+                "   - `see-also` (hard): Related reading. Informational."
+            ),
+            (
+                "6. When a section states a value derived from another section (a number, a date, a condition computed from it), declare a hard reference from that section to the section it derives from (`plumb link <id>#<anchor> requires <id>#<anchor>`), so a change to the source is flagged for review.",
+                "6. When a section states a value derived from another section (a number, a date, a condition computed from it), declare a hard reference from that section to the section it derives from (`plumb link <id>#<anchor> <hard reference type> <id>#<anchor>`), so a change to the source is flagged for review."
+            )
+        ]
+    );
+    // The rest of the diff is the reference type's own section.
+    assert!(
+        diff[2..]
+            .iter()
+            .all(|(a, _)| !rules_section(&before).contains(a))
+    );
+}
+
+/// Hard types come first in rule 5, each class in byte order of the names.
+#[test]
+fn rule_five_lists_hard_types_first() {
+    let text = schema_text(RULES);
+    let soft = "[ref_types.uses-term]\ndescription = \"The source uses a term defined by the target. Informational.\"\nclass = \"soft\"";
+    assert!(text.contains(soft));
+    let changed = parse_schema(&text.replace(soft, &soft.replace("\"soft\"", "\"hard\""))).unwrap();
+    let guide = generate(&changed);
+    let entries: Vec<&str> = rules_section(&guide)
+        .lines()
+        .filter(|l| l.starts_with("   - `"))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            "   - `requires` (hard): The source is only correct if the target stays as it is. Use when a change in the target may require changing the source.",
+            "   - `uses-term` (hard): The source uses a term defined by the target. Informational.",
+            "   - `see-also` (soft): Related reading. Informational.",
+        ]
+    );
+}
+
+/// FR-051: `guide --check` covers the new content: a guide without the rules, or with a rule
+/// edited, is out of date; the MCP guide is not the CLI guide.
+#[test]
+fn check_covers_the_rules() {
+    let s = schema(RULES);
+    let committed = rules_guide();
+    assert_eq!(check(&s, Some(&committed)), CheckStatus::Match);
+    let without_rules = committed.replace(rules_section(&committed), "");
+    assert_ne!(without_rules, committed);
+    assert_eq!(check(&s, Some(&without_rules)), CheckStatus::Mismatch);
+    let edited = committed.replace("Never acknowledge to get past `plumb check`. ", "");
+    assert_ne!(edited, committed);
+    assert_eq!(check(&s, Some(&edited)), CheckStatus::Mismatch);
+    assert_eq!(
+        check(&s, Some(&read(RULES, "mcp-SKILL.md"))),
+        CheckStatus::Mismatch
     );
 }

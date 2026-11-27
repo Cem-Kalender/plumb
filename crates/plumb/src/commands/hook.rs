@@ -26,6 +26,7 @@ pub fn run(
                 claude: reply.claude.clone(),
                 truncated: reply.truncated,
                 omitted: reply.omitted,
+                outcome: reply.outcome,
             };
             let _ = write!(
                 out,

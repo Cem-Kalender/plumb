@@ -17,8 +17,10 @@ in the path-resolution errors of FR-030. Requirement IDs refer to [spec.md](spec
 | `snapshot` | `Option<Snapshot>` | The committed `plumb.snapshot` (belongs to the committed lock; `lock --check` compares the regenerated snapshot with it). `None` = file absent. Parsed lazily (R13). New. |
 | `baseline_snapshot` | `Option<Snapshot>` | The snapshot supplied with an explicit `--baseline`: `--baseline-snapshot <file>`, else the `plumb.snapshot` next to the baseline lock (FR-017). With an explicit baseline and no supplied snapshot, `snapshot` is consulted; its entries are shown only where their fingerprints match the baseline. Old text comes from `baseline_snapshot` with an explicit baseline, else `snapshot`; neither = `no-snapshot` (FR-018). New. |
 
-The CLI reads the three new or changed files like `plumb.acks`: never through a symbolic link
-below the root, malformed content is an input error (exit 5) except where noted.
+The CLI reads the three new or changed files exactly as 001 reads `plumb.acks`: a symbolic link
+to a regular file is followed; a dangling link or anything that is not a regular file is an input
+error. plumb never *writes* through a symbolic link (the atomic writer refuses a link target).
+Malformed content is an input error (exit 5) except where noted.
 
 ## Escalations (FR-001–FR-013)
 

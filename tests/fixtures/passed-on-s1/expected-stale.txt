@@ -43,4 +43,4 @@ acknowledged: rule-reminders#first-reminder depends on rule-payment-terms#standa
   +Customers pay each invoice within 45 days of the invoice date. The due date is printed on the
    invoice.
    
-plumb stale: 4 unresolved, 0 updated, 1 acknowledged (baseline: committed lock)
+plumb stale: 4 unresolved, 0 escalated, 0 updated, 1 acknowledged (baseline: committed lock)

@@ -1,0 +1,2 @@
+{"plumb_acks":1}
+{"dependent":"proc-archiving#step-1","dependency":"rule-retention#period","fp":"26106feedd8686021f00a3d291494085","reason":"The user decided: archive records stay 7 years, stricter than the rule's minimum; step 1 stays as written."}

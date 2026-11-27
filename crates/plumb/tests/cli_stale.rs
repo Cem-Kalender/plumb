@@ -444,7 +444,7 @@ fn stale_text_shows_the_diff() {
     assert_eq!(
         out.stdout,
         format!(
-            "unresolved: proc-dunning#step-2 depends on rule-late-interest#rate (changed since the baseline)\n{RATE_DIFF}plumb stale: 1 unresolved, 0 updated, 0 acknowledged (baseline: committed lock)\n"
+            "unresolved: proc-dunning#step-2 depends on rule-late-interest#rate (changed since the baseline)\n{RATE_DIFF}plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
         )
     );
 }
@@ -503,7 +503,7 @@ fn stale_without_snapshot_keeps_the_result() {
         out.stdout,
         "unresolved: proc-dunning#step-2 depends on rule-late-interest#rate (changed since the baseline)
   old text of rule-late-interest#rate unavailable (no-snapshot) — fix: no plumb.snapshot exists; run `plumb lock` once the current changes are resolved (it writes plumb.snapshot with plumb.lock); the new text is in `plumb stale --format json`
-plumb stale: 1 unresolved, 0 updated, 0 acknowledged (baseline: committed lock)
+plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)
 "
     );
     let v: serde_json::Value =
@@ -543,7 +543,7 @@ fn stale_with_malformed_snapshot_exits_5_and_lock_rewrites_it() {
     assert_eq!(
         out.stdout,
         "error (input): plumb.snapshot:6: a line must start with `@ ` or `| ` (an empty text line is `|`); old texts are unavailable until plumb lock rewrites the snapshot
-plumb stale: 0 unresolved, 0 updated, 0 acknowledged (baseline: committed lock) (incomplete: some input could not be processed)
+plumb stale: 0 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock) (incomplete: some input could not be processed)
 "
     );
     let out = plumb(&["lock"], dir.path());
@@ -572,7 +572,7 @@ fn stale_deleted_dependency_shows_the_old_text() {
   -Overdue amounts bear interest at 8% per year.
   -Interest is calculated daily.
   -
-plumb stale: 1 unresolved, 0 updated, 0 acknowledged (baseline: committed lock)
+plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)
 "
     );
     let v: serde_json::Value =
@@ -596,7 +596,7 @@ fn baseline_snapshot_next_to_the_lock_or_explicit() {
     let pr = dir.path().join("pr");
     assert_eq!(plumb(&["stale"], &pr).code, 0, "the PR's own lock hides it");
     let want = format!(
-        "unresolved: proc-dunning#step-2 depends on rule-late-interest#rate (changed since the baseline)\n{RATE_DIFF}plumb stale: 1 unresolved, 0 updated, 0 acknowledged (baseline: explicit lock)\n"
+        "unresolved: proc-dunning#step-2 depends on rule-late-interest#rate (changed since the baseline)\n{RATE_DIFF}plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: explicit lock)\n"
     );
     let out = plumb(&["stale", "--baseline", "../baseline/plumb.lock"], &pr);
     assert_eq!((out.code, out.stdout.as_str()), (1, want.as_str()));
@@ -747,6 +747,10 @@ fn lock_refuses_a_symlinked_snapshot() {
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     assert_eq!(v["result"]["written"], false);
     assert_eq!(v["result"]["snapshot_written"], false);
+    assert_eq!(
+        v["errors"][0]["path"], "plumb.snapshot",
+        "the error names the link"
+    );
     assert!(
         v["errors"][0]["message"]
             .as_str()

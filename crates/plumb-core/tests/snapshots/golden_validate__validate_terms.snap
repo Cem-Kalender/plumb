@@ -24,7 +24,8 @@ expression: env.to_json()
             "path": "definitions/due-b.md",
             "line": 6
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "term.duplicate",
@@ -38,7 +39,8 @@ expression: env.to_json()
             "path": "definitions/echeance-2.md",
             "line": 6
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "term.duplicate",
@@ -56,7 +58,8 @@ expression: env.to_json()
             "path": "definitions/payment-term.md",
             "line": 6
           }
-        ]
+        ],
+        "escalation_question": null
       }
     ],
     "cycles": [],

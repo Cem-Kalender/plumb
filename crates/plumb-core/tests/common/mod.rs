@@ -18,7 +18,7 @@ pub fn fixture_dir(name: &str) -> PathBuf {
         .join(name)
 }
 
-fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
+pub fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
@@ -36,7 +36,7 @@ fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
 
 /// Load a fixture: `plumb.toml`, every `.md` file that is not excluded by a simple
 /// `README.md` / `drafts/` rule (the core harness has no glob engine; the CLI harness uses the
-/// real discovery), and `plumb.lock` if present.
+/// real discovery), and `plumb.lock`, `plumb.acks` and `plumb.escalations` if present.
 pub fn load_fixture(name: &str) -> Corpus {
     let root = fixture_dir(name);
     let schema = parse_schema(&fs::read_to_string(root.join("plumb.toml")).unwrap()).unwrap();
@@ -53,6 +53,9 @@ pub fn load_fixture(name: &str) -> Corpus {
     }
     if let Ok(text) = fs::read_to_string(root.join("plumb.acks")) {
         corpus.set_acks(&text);
+    }
+    if let Ok(text) = fs::read_to_string(root.join("plumb.escalations")) {
+        corpus.set_escalations(&text);
     }
     if let Ok(text) = fs::read_to_string(root.join("plumb.lock")) {
         let (lock, errors) = read_lock(&text);
@@ -71,4 +74,50 @@ macro_rules! snapshot_json {
     ($name:expr, $value:expr) => {
         insta::assert_snapshot!($name, serde_json::to_string_pretty(&$value).unwrap())
     };
+}
+
+/// Every file of `tests/fixtures/<base>` with the files of `tests/fixtures/<overlay>` laid over
+/// it (002 story fixtures keep only the changed files of a variant), corpus-relative path →
+/// content.
+pub fn layered_files(
+    base: &str,
+    overlay: Option<&str>,
+) -> std::collections::BTreeMap<String, String> {
+    let mut files = std::collections::BTreeMap::new();
+    for dir in std::iter::once(base).chain(overlay) {
+        let root = fixture_dir(dir);
+        let mut rels = Vec::new();
+        walk(&root, &root, &mut rels);
+        for rel in rels {
+            files.insert(rel.clone(), fs::read_to_string(root.join(&rel)).unwrap());
+        }
+    }
+    files
+}
+
+/// A corpus from [`layered_files`] output: `plumb.toml`, the `.md` files (`README.md` and
+/// `drafts/` excluded as in [`load_fixture`]), and the lock, acks and escalations if present.
+pub fn corpus_from_files(files: &std::collections::BTreeMap<String, String>) -> Corpus {
+    let schema = parse_schema(&files["plumb.toml"]).unwrap();
+    let mut corpus = Corpus::new(schema);
+    for (rel, text) in files {
+        if rel.ends_with(".md") && rel != "README.md" && !rel.starts_with("drafts/") {
+            corpus.insert_file(RelPath::new(rel).unwrap(), text);
+        }
+    }
+    if let Some(text) = files.get("plumb.acks") {
+        corpus.set_acks(text);
+    }
+    if let Some(text) = files.get("plumb.escalations") {
+        corpus.set_escalations(text);
+    }
+    if let Some(text) = files.get("plumb.lock") {
+        let (lock, errors) = read_lock(text);
+        assert!(errors.is_empty(), "fixture lock has errors: {errors:?}");
+        corpus.lock = Some(lock);
+        corpus.lock_text = Some(text.clone());
+    }
+    // 002 US2: the committed snapshot, as the CLI loads it.
+    corpus.snapshot = files.get("plumb.snapshot").cloned();
+    corpus
 }

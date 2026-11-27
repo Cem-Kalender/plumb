@@ -448,32 +448,33 @@ pub fn baseline_snapshot_path(
 
 /// Write `plumb.lock` and `plumb.snapshot` under `root` (002 FR-014): both are written to
 /// temporary files first ([`write_temp`]: never through a symbolic link), then renamed into
-/// place, snapshot first. Nothing is replaced if a temporary write fails.
-pub fn write_lock_files(root: &Path, lock: &str, snapshot: &str) -> Result<(), String> {
+/// place, snapshot first. Nothing is replaced if a temporary write fails. An error names the
+/// file it concerns.
+pub fn write_lock_files(
+    root: &Path,
+    lock: &str,
+    snapshot: &str,
+) -> Result<(), (&'static str, String)> {
     let targets = [(SNAPSHOT_FILE, snapshot), (LOCK_FILE, lock)];
     let mut temps = Vec::new();
     for (i, (name, text)) in targets.iter().enumerate() {
         let target = root.join(name);
         match check_no_symlinks(root, name).and_then(|()| write_temp(&target, text, i)) {
-            Ok(tmp) => temps.push((tmp, target)),
+            Ok(tmp) => temps.push((tmp, target, *name)),
             Err(m) => {
-                for (tmp, _) in &temps {
+                for (tmp, _, _) in &temps {
                     let _ = std::fs::remove_file(tmp);
                 }
-                return Err(m);
+                return Err((name, m));
             }
         }
     }
-    for (k, (tmp, target)) in temps.iter().enumerate() {
+    for (k, (tmp, target, name)) in temps.iter().enumerate() {
         if let Err(e) = std::fs::rename(tmp, target) {
-            for (t, _) in &temps[k..] {
+            for (t, _, _) in &temps[k..] {
                 let _ = std::fs::remove_file(t);
             }
-            let name = target
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            return Err(format!("cannot write {name}: {}", e.kind()));
+            return Err((name, format!("cannot write {name}: {}", e.kind())));
         }
     }
     Ok(())
@@ -659,6 +660,7 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
     for (name, text) in [
         (LOCK_FILE, &plan.lock),
         (ACKS_FILE, &plan.acks),
+        (ESCALATIONS_FILE, &plan.escalations),
         (SNAPSHOT_FILE, &plan.snapshot),
     ] {
         if let Some(t) = text {

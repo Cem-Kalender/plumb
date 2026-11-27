@@ -34,6 +34,11 @@ pub struct Cli {
     pub format: Format,
     #[command(subcommand)]
     pub command: Command,
+    /// Set by the MCP server only (002 US6), never from the command line: a command run with
+    /// `--format json` also renders its text output into this buffer, so a write tool writes
+    /// once and still gets both renderings (`crate::emit`).
+    #[arg(skip)]
+    pub text_copy: Option<std::sync::Mutex<Vec<u8>>>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -78,6 +83,30 @@ pub enum Command {
         #[arg(long)]
         normalize: bool,
     },
+    /// Escalate a stale pair or a finding to the user; prune or normalize plumb.escalations.
+    Escalate {
+        dependent: Option<String>,
+        #[arg(long)]
+        on: Option<String>,
+        /// Select a passed-on pair by its origin (needed when there are several).
+        #[arg(long)]
+        origin: Option<String>,
+        /// The question for the user (non-empty).
+        #[arg(long)]
+        question: Option<String>,
+        /// Escalate the finding in this file (corpus-relative or relative to the working
+        /// directory); needs --rule and --value.
+        #[arg(long)]
+        finding: Option<PathBuf>,
+        #[arg(long)]
+        rule: Option<String>,
+        #[arg(long)]
+        value: Option<String>,
+        #[arg(long)]
+        prune: bool,
+        #[arg(long)]
+        normalize: bool,
+    },
     /// Create a file of a document type.
     New {
         doc_type: String,
@@ -103,6 +132,8 @@ pub enum Command {
     },
     /// Export the full graph.
     Graph,
+    /// MCP server over stdio for agent clients (002 contracts/mcp.md).
+    Mcp,
     /// Agent hook adapters.
     Hook {
         #[command(subcommand)]
@@ -137,11 +168,13 @@ impl Command {
             Command::Stale { .. } => "stale",
             Command::Lock { .. } => "lock",
             Command::Ack { .. } => "ack",
+            Command::Escalate { .. } => "escalate",
             Command::New { .. } => "new",
             Command::Link { .. } => "link",
             Command::RenameId { .. } => "rename-id",
             Command::Guide { .. } => "guide",
             Command::Graph => "graph",
+            Command::Mcp => "mcp",
             Command::Hook {
                 agent:
                     HookAgent::Claude {

@@ -57,6 +57,11 @@ jobs:
       - name: Lock check
         run: plumb --root "$PLUMB_ROOT" lock --check
 
+      # The committed agent guide (workflow, decision rules, schema) is what plumb guide writes
+      # for the current plumb.toml. Add --out <path> if the guide lives elsewhere.
+      - name: Guide check
+        run: plumb --root "$PLUMB_ROOT" guide --check
+
       # Main only: drop acknowledgements of dependency versions older than the lock. Pull
       # requests keep theirs for the comparison against the target branch's lock (FR-030).
       - name: Prune acknowledgements

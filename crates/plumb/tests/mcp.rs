@@ -1,0 +1,710 @@
+//! `plumb mcp` (002 US6a, T063, T065; contracts/mcp.md): recorded sessions compared byte for
+//! byte with the hand-written goldens in `tests/fixtures/mcp/`, equivalence of every 001-command
+//! tool with the CLI's JSON (SC-017), and the process-level lifecycle (exit 0 on end of input,
+//! never blocking on a closed stdin). Every test that runs the server has a timeout.
+
+mod mcp_session;
+
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use mcp_session::{Session, Step, TIMEOUT, golden, guarded, project, serve};
+use plumb::Env;
+use plumb::fs::WalkdirLister;
+use serde_json::{Value, json};
+
+/// Compare the session output with the golden line by line (a readable failure), then byte for
+/// byte. The project directory's absolute path is written as `<DIR>` in goldens.
+fn assert_session(name: &str, args: &[&str], dir: &Path, subst: &[(&str, Value)]) -> Session {
+    let (steps, expected) = golden(name, subst);
+    let s = serve(args, dir, steps, Some(1), &WalkdirLister);
+    assert_eq!(s.code, 0, "{name}: {}", s.stderr);
+    assert_eq!(s.stderr, "", "{name}");
+    let got = s.stdout.replace(dir.to_str().unwrap(), "<DIR>");
+    let (g, e): (Vec<&str>, Vec<&str>) = (got.lines().collect(), expected.lines().collect());
+    for (i, (a, b)) in g.iter().zip(&e).enumerate() {
+        assert_eq!(a, b, "{name}: message {} differs", i + 1);
+    }
+    assert_eq!(g.len(), e.len(), "{name}: message count\n{got}");
+    assert_eq!(got, expected, "{name}");
+    s
+}
+
+fn example_tools(extra_toml: &str) -> Value {
+    let toml = format!("{}{extra_toml}", plumb_fixtures::EXAMPLE_SCHEMA);
+    let schema = plumb_core::schema::parse_schema(&toml).unwrap();
+    plumb_core::mcp_tools::tools_list(Some(&schema))
+}
+
+// --- T063: recorded sessions ------------------------------------------------------------------
+
+#[test]
+fn session_initialize() {
+    let dir = project();
+    assert_session("session-initialize", &["--root", "kb"], dir.path(), &[]);
+}
+
+#[test]
+fn session_validate() {
+    let dir = project();
+    assert_session("session-validate", &["--root", "kb"], dir.path(), &[]);
+}
+
+#[test]
+fn session_errors() {
+    let dir = project();
+    assert_session("session-errors", &["--root", "missing"], dir.path(), &[]);
+}
+
+#[test]
+fn session_list_changed() {
+    let dir = project();
+    let memo = "\n[doc_types.memo]\ndescription = \"An internal memo.\"\nid_prefix = \"memo\"\ndir = \"memos\"\n";
+    assert_session(
+        "session-list-changed",
+        &["--root", "kb"],
+        dir.path(),
+        &[
+            ("$TOOLS_LIST", example_tools("")),
+            ("$TOOLS_LIST_WITH_MEMO", example_tools(memo)),
+        ],
+    );
+    // The call after the change ran with the new schema: the memo exists.
+    assert!(dir.path().join("kb/memos/weekly-note.md").is_file());
+}
+
+#[test]
+fn session_truncated() {
+    let dir = project();
+    let s = assert_session("session-truncated", &["--root", "kb"], dir.path(), &[]);
+    // Independent of the golden: every serialized structuredContent is within the cap and is
+    // content[1] exactly; every text block within 9,000 characters.
+    for line in s.stdout.lines() {
+        let v: Value = serde_json::from_str(line).unwrap();
+        let Some(r) = v
+            .get("result")
+            .filter(|r| r.get("structuredContent").is_some())
+        else {
+            continue;
+        };
+        let sc = r["structuredContent"].to_string();
+        assert!(sc.chars().count() <= 40_000, "{}", sc.chars().count());
+        assert_eq!(r["content"][1]["text"].as_str().unwrap(), sc);
+        assert!(r["content"][0]["text"].as_str().unwrap().chars().count() <= 9_000);
+    }
+}
+
+/// The served tool list is the core's for the corpus schema (its bytes are golden-tested in
+/// plumb-core `mcp_tools`).
+#[test]
+fn tools_list_is_the_core_tool_list() {
+    let dir = project();
+    let steps = vec![Step::Send(
+        json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).to_string(),
+    )];
+    let s = serve(&["--root", "kb"], dir.path(), steps, None, &WalkdirLister);
+    assert_eq!(
+        s.stdout,
+        format!(
+            "{}\n",
+            json!({"jsonrpc": "2.0", "id": 1, "result": example_tools("")})
+        )
+    );
+}
+
+// --- T065: equivalence with the CLI (SC-017) ----------------------------------------------------
+
+/// `plumb --root kb --format <fmt> <args>` in `dir`.
+fn cli(dir: &Path, fmt: &str, args: &[&str]) -> (i32, String) {
+    let env = Env {
+        cwd: dir.to_path_buf(),
+        lister: &WalkdirLister,
+        threads: None,
+        claude_project_dir: None,
+    };
+    let mut full = vec!["plumb", "--root", "kb", "--format", fmt];
+    full.extend_from_slice(args);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = plumb::run(full, &env, &mut out, &mut err);
+    assert_eq!(String::from_utf8(err).unwrap(), "");
+    (code, String::from_utf8(out).unwrap())
+}
+
+/// One `tools/call` in a fresh session; the `result` object.
+fn mcp_call(dir: &Path, tool: &str, arguments: Value) -> Value {
+    let steps = vec![Step::Send(
+        json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": tool, "arguments": arguments}})
+        .to_string(),
+    )];
+    let s = serve(&["--root", "kb"], dir, steps, None, &WalkdirLister);
+    assert_eq!(s.code, 0, "{}", s.stderr);
+    let v: Value = serde_json::from_str(s.stdout.trim_end()).unwrap();
+    assert_eq!(s.stdout.lines().count(), 1, "{}", s.stdout);
+    v["result"].clone()
+}
+
+/// Every file under `dir`, path → bytes.
+fn tree(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    fn walk(dir: &Path, root: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(&p, root, out);
+            } else {
+                let rel = p.strip_prefix(root).unwrap().to_str().unwrap().to_string();
+                out.insert(rel, std::fs::read(&p).unwrap());
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+/// Tokens of a text line that carry data: anything with a digit, `#`, `/`, `.` or `-`.
+fn facts(text: &str) -> Vec<String> {
+    text.split(|c: char| c.is_whitespace() || "`'\"(),:;[]".contains(c))
+        .map(|t| t.trim_end_matches(['.', '…']))
+        .filter(|t| t.chars().any(|c| c.is_ascii_digit() || "#/.-".contains(c)))
+        .filter(|t| !t.is_empty() && *t != "-" && *t != "—")
+        .map(str::to_string)
+        .collect()
+}
+
+/// SC-017 for one call: run the CLI on one copy and the tool on an identical copy, then compare
+/// the JSON, the exit code, the text, `content[1]`, `isError` and (write tools) the files.
+fn equivalent(prepare: impl Fn(&Path), tool: &str, arguments: Value, cli_args: &[&str]) -> Value {
+    let (a, b) = (project(), project());
+    prepare(a.path());
+    prepare(b.path());
+    let (code, json_out) = cli(a.path(), "json", cli_args);
+    let r = mcp_call(b.path(), tool, arguments);
+    let sc = &r["structuredContent"];
+    assert_eq!(sc["exit_code"], json!(code), "{tool}: exit code");
+    let mut stripped = sc.clone();
+    for k in ["exit_code", "guidance", "truncation"] {
+        stripped.as_object_mut().unwrap().remove(k);
+    }
+    let want: Value = serde_json::from_str(&json_out).unwrap();
+    assert_eq!(stripped, want, "{tool}: structuredContent ≠ CLI JSON");
+    assert_eq!(
+        serde_json::to_string(&stripped).unwrap(),
+        serde_json::to_string(&want).unwrap(),
+        "{tool}: key order"
+    );
+    assert!(sc.get("truncation").is_none(), "{tool}");
+    let g = &sc["guidance"];
+    assert!(g["kind"].is_string() && g["message"].is_string(), "{tool}");
+    assert_eq!(r["content"][1]["text"].as_str().unwrap(), sc.to_string());
+    assert_eq!(r["isError"], json!(matches!(code, 2 | 3 | 5)), "{tool}");
+    assert_eq!(
+        tree(a.path()),
+        tree(b.path()),
+        "{tool}: written files differ"
+    );
+    // The text block is the CLI's text plus the guidance line, and says nothing the
+    // structured content lacks. (Text runs on a third copy: write commands write.)
+    let c = project();
+    prepare(c.path());
+    let (_, text_out) = cli(c.path(), "text", cli_args);
+    let text = r["content"][0]["text"].as_str().unwrap();
+    let mut want_text = text_out.trim_end_matches('\n').to_string();
+    if !want_text.is_empty() {
+        want_text.push('\n');
+    }
+    let mut next = format!(
+        "plumb: next step ({}): {}",
+        g["kind"].as_str().unwrap(),
+        g["message"].as_str().unwrap()
+    );
+    if let Some(c) = g["command"].as_str() {
+        next.push_str(&format!(" (`{c}`)"));
+    }
+    want_text.push_str(&next);
+    assert_eq!(text, want_text, "{tool}: text");
+    let serialized = sc.to_string();
+    // A count in the text is a fact of the JSON when it is a list's length there.
+    fn lengths(v: &Value, out: &mut Vec<String>) {
+        match v {
+            Value::Array(a) => {
+                out.push(a.len().to_string());
+                a.iter().for_each(|x| lengths(x, out));
+            }
+            Value::Object(o) => o.values().for_each(|x| lengths(x, out)),
+            _ => {}
+        }
+    }
+    let mut lens = Vec::new();
+    lengths(sc, &mut lens);
+    // Diff lines (002 US2: `@@` hunk headers and ` `/`-`/`+` lines under a change header) are a
+    // rendering of `change.old`/`change.new`, which the structured content carries in full.
+    let undiffed: String = text
+        .lines()
+        .filter(|l| {
+            !(l.starts_with("  ") && l[2..].starts_with([' ', '-', '+']) || l.starts_with("  @@ "))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    for f in facts(&undiffed) {
+        assert!(
+            serialized.contains(&f) || lens.contains(&f),
+            "{tool}: `{f}` is in the text but not in structuredContent"
+        );
+    }
+    r
+}
+
+fn no_change(_: &Path) {}
+
+/// The standard term changes from 30 to 14 days: its dependents become stale.
+fn change_standard_term(dir: &Path) {
+    let p = dir.join("kb/rules/payment-terms.md");
+    let text = std::fs::read_to_string(&p).unwrap();
+    let changed = text.replace("within 30 days", "within 14 days");
+    assert_ne!(text, changed);
+    std::fs::write(&p, changed).unwrap();
+}
+
+#[test]
+fn read_tools_equal_the_cli() {
+    let r = equivalent(no_change, "validate", json!({}), &["validate"]);
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    let broken = |dir: &Path| {
+        std::fs::write(
+            dir.join("kb/rules/broken.md"),
+            "---\nid: rule-broken\ntype: rule\ntitle: Broken\nrefs:\n  requires:\n    - rule-nope\n---\n\n# Broken\n",
+        )
+        .unwrap();
+    };
+    let r = equivalent(broken, "validate", json!({}), &["validate"]);
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    equivalent(
+        no_change,
+        "impact",
+        json!({"target": "rule-payment-terms"}),
+        &["impact", "rule-payment-terms"],
+    );
+    equivalent(
+        no_change,
+        "impact",
+        json!({"target": "def-due-date", "soft": true}),
+        &["impact", "--soft", "def-due-date"],
+    );
+    let r = equivalent(
+        no_change,
+        "impact",
+        json!({"target": "rule-nope"}),
+        &["impact", "rule-nope"],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    equivalent(
+        change_standard_term,
+        "impact",
+        json!({"target": "rules/payment-terms.md", "changed": true}),
+        &["impact", "--changed", "rules/payment-terms.md"],
+    );
+    equivalent(no_change, "stale", json!({}), &["stale"]);
+    let r = equivalent(change_standard_term, "stale", json!({}), &["stale"]);
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    assert!(
+        !r["structuredContent"]["result"]["entries"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    // No baseline: exit 4 is an ordinary result.
+    let r = equivalent(
+        |d: &Path| std::fs::remove_file(d.join("kb/plumb.lock")).unwrap(),
+        "stale",
+        json!({}),
+        &["stale"],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 4);
+    assert_eq!(r["isError"], false);
+    assert_eq!(r["structuredContent"]["guidance"]["kind"], "lock");
+}
+
+#[test]
+fn write_tools_equal_the_cli() {
+    let r = equivalent(
+        no_change,
+        "new",
+        json!({"doc_type": "rule", "title": "Round invoice totals"}),
+        &["new", "rule", "--title", "Round invoice totals"],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    equivalent(
+        no_change,
+        "new",
+        json!({"doc_type": "rule", "title": "Round", "id": "rule-rounding"}),
+        &["new", "rule", "--title", "Round", "--id", "rule-rounding"],
+    );
+    let r = equivalent(
+        no_change,
+        "new",
+        json!({"doc_type": "rul", "title": "X"}),
+        &["new", "rul", "--title", "X"],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    equivalent(
+        no_change,
+        "link",
+        json!({"source": "proc-credit-note#step-2", "ref_type": "requires", "target": "rule-credit-notes"}),
+        &[
+            "link",
+            "proc-credit-note#step-2",
+            "requires",
+            "rule-credit-notes",
+        ],
+    );
+    let r = equivalent(
+        no_change,
+        "link",
+        json!({"source": "proc-credit-note#step-2", "ref_type": "requries", "target": "rule-credit-notes"}),
+        &[
+            "link",
+            "proc-credit-note#step-2",
+            "requries",
+            "rule-credit-notes",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    equivalent(
+        no_change,
+        "rename_id",
+        json!({"old": "def-grace-period", "new": "def-grace-days"}),
+        &["rename-id", "def-grace-period", "def-grace-days"],
+    );
+    // A refused lock (unresolved stale dependents), then ack, then a written lock.
+    let r = equivalent(change_standard_term, "lock", json!({}), &["lock"]);
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    let first = {
+        let d = project();
+        change_standard_term(d.path());
+        let (_, out) = cli(d.path(), "json", &["stale"]);
+        let v: Value = serde_json::from_str(&out).unwrap();
+        v["result"]["entries"][0].clone()
+    };
+    let (dependent, dependency) = (
+        first["dependent"].as_str().unwrap().to_string(),
+        first["dependency"].as_str().unwrap().to_string(),
+    );
+    let r = equivalent(
+        change_standard_term,
+        "ack",
+        json!({"dependent": dependent, "dependency": dependency, "reason": "Still holds: \"14 days\" is quoted elsewhere."}),
+        &[
+            "ack",
+            &dependent,
+            "--on",
+            &dependency,
+            "--reason",
+            "Still holds: \"14 days\" is quoted elsewhere.",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    // Acknowledging the direct pairs passes the change on (002 FR-020): ack in rounds until
+    // nothing is unresolved, with `--origin` for passed-on pairs.
+    let ack_direct = |d: &Path| {
+        change_standard_term(d);
+        ack_round(d);
+    };
+    let ack_all = |d: &Path| {
+        change_standard_term(d);
+        while ack_round(d) > 0 {}
+    };
+    // The passed-on pair, acknowledged through the tool with its origin.
+    let passed = {
+        let d = project();
+        ack_direct(d.path());
+        let (_, out) = cli(d.path(), "json", &["stale"]);
+        let v: Value = serde_json::from_str(&out).unwrap();
+        v["result"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["status"] == "unresolved" && e["passed_on"].is_object())
+            .expect("a passed-on pair")
+            .clone()
+    };
+    let (dependent, dependency, origin) = (
+        passed["dependent"].as_str().unwrap().to_string(),
+        passed["dependency"].as_str().unwrap().to_string(),
+        passed["passed_on"]["origin"].as_str().unwrap().to_string(),
+    );
+    let r = equivalent(
+        ack_direct,
+        "ack",
+        json!({"dependent": dependent, "dependency": dependency, "origin": origin, "reason": "checked"}),
+        &[
+            "ack",
+            &dependent,
+            "--on",
+            &dependency,
+            "--origin",
+            &origin,
+            "--reason",
+            "checked",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    // stale with passed-on entries: each entry's text spans several lines (old → new text).
+    let r = equivalent(ack_direct, "stale", json!({}), &["stale"]);
+    assert!(r["content"][0]["text"].as_str().unwrap().contains("\n  "));
+    let r = equivalent(ack_all, "lock", json!({}), &["lock"]);
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+}
+
+/// An entry whose text spans several lines (a pair and its old → new text) is kept or
+/// dropped as a whole when the result is narrowed or cut.
+#[test]
+fn multi_line_entries_are_cut_whole() {
+    let dir = project();
+    change_standard_term(dir.path());
+    ack_round(dir.path());
+    let (_, all) = cli(dir.path(), "json", &["stale"]);
+    let all: Value = serde_json::from_str(&all).unwrap();
+    let (_, text) = cli(dir.path(), "text", &["stale"]);
+    let entries = all["result"]["entries"].as_array().unwrap();
+    let p = entries
+        .iter()
+        .position(|e| e["passed_on"].is_object())
+        .unwrap();
+    assert!(p + 1 < entries.len(), "an entry after the passed-on one");
+    let lines: Vec<&str> = text.lines().collect();
+    let block_of = |i: usize| -> Vec<&str> {
+        // Entry i's line and its indented continuation lines in the CLI text.
+        let mut seen = 0;
+        let mut out = Vec::new();
+        for l in &lines {
+            if !l.starts_with("  ") {
+                if seen == i + 1 {
+                    break;
+                }
+                seen += 1;
+            }
+            if seen == i + 1 {
+                out.push(*l);
+            }
+        }
+        out
+    };
+    assert!(block_of(p).len() >= 2, "{text}");
+    let r = mcp_call(dir.path(), "stale", json!({"limit": p + 1}));
+    let got = r["content"][0]["text"].as_str().unwrap();
+    let mut want: Vec<&str> = (0..=p).flat_map(block_of).collect();
+    let summary = lines.last().unwrap();
+    want.push(summary);
+    let n = entries.len() - p - 1;
+    let notice = format!(
+        "plumb: list truncated, {n} more {} omitted. Full list: plumb stale",
+        if n == 1 { "entry" } else { "entries" }
+    );
+    want.push(&notice);
+    let got_lines: Vec<&str> = got.lines().collect();
+    assert_eq!(&got_lines[..got_lines.len() - 1], &want[..], "{got}");
+    // Dropping the passed-on entry drops its continuation lines too: the text ends with the
+    // previous entry's block (002 US2: continuation lines are old → new diffs, which other
+    // entries may share, so compare whole blocks).
+    let r = mcp_call(dir.path(), "stale", json!({"limit": p.max(1)}));
+    let got = r["content"][0]["text"].as_str().unwrap();
+    if p >= 1 {
+        assert!(!got.contains(block_of(p)[0]), "{got}");
+        let got_lines: Vec<&str> = got.lines().collect();
+        let want: Vec<&str> = (0..p).flat_map(block_of).collect();
+        assert_eq!(&got_lines[..want.len()], &want[..], "{got}");
+        assert!(!got_lines[want.len()].starts_with("  "), "{got}");
+    }
+}
+
+/// Acknowledge every unresolved pair once (`--origin` for passed-on pairs); the number acked.
+fn ack_round(d: &Path) -> usize {
+    let (_, out) = cli(d, "json", &["stale"]);
+    let v: Value = serde_json::from_str(&out).unwrap();
+    let mut n = 0;
+    for e in v["result"]["entries"].as_array().unwrap() {
+        if e["status"] != "unresolved" {
+            continue;
+        }
+        let mut args = vec![
+            "ack",
+            e["dependent"].as_str().unwrap(),
+            "--on",
+            e["dependency"].as_str().unwrap(),
+        ];
+        if let Some(o) = e["passed_on"]["origin"].as_str() {
+            args.extend(["--origin", o]);
+        }
+        args.extend(["--reason", "checked"]);
+        let (code, _) = cli(d, "json", &args);
+        assert_eq!(code, 0);
+        n += 1;
+    }
+    n
+}
+
+/// Arguments that start with `-` are values, not options (the tool passes them after `--`).
+#[test]
+fn dash_arguments_are_values() {
+    equivalent(
+        no_change,
+        "impact",
+        json!({"target": "--soft"}),
+        &["impact", "--", "--soft"],
+    );
+}
+
+/// `path`, `address` and `limit` narrow the result; narrowing by `path`/`address` is not
+/// truncation, `limit` is (FR-042a).
+#[test]
+fn narrowing_parameters() {
+    let dir = project();
+    change_standard_term(dir.path());
+    let (_, all) = cli(dir.path(), "json", &["stale"]);
+    let all: Value = serde_json::from_str(&all).unwrap();
+    let entries = all["result"]["entries"].as_array().unwrap().clone();
+    assert!(entries.len() >= 2, "{all}");
+    let addr = entries[0]["dependent"].as_str().unwrap();
+    let file = addr.split('#').next().unwrap();
+    let r = mcp_call(dir.path(), "stale", json!({"address": file}));
+    let sc = &r["structuredContent"];
+    let want: Vec<&Value> = entries
+        .iter()
+        .filter(|e| {
+            ["dependent", "dependency"].iter().any(|k| {
+                let a = e[*k].as_str().unwrap();
+                a == file || a.starts_with(&format!("{file}#"))
+            })
+        })
+        .collect();
+    assert_eq!(
+        sc["result"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .collect::<Vec<_>>(),
+        want
+    );
+    assert!(sc.get("truncation").is_none());
+    assert_eq!(sc["result"]["counts"], all["result"]["counts"]);
+    let r = mcp_call(dir.path(), "stale", json!({"limit": 1}));
+    let sc = &r["structuredContent"];
+    assert_eq!(sc["result"]["entries"], json!([entries[0]]));
+    let n = entries.len() - 1;
+    assert_eq!(sc["result"]["omitted"], json!({"entries": n}));
+    assert_eq!(
+        sc["truncation"],
+        json!({"truncated": true, "omitted": n, "full_command": "plumb stale"})
+    );
+    let text = r["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains(&format!(
+        "plumb: list truncated, {n} more {} omitted. Full list: plumb stale",
+        if n == 1 { "entry" } else { "entries" }
+    )));
+    // The text lists only the kept entry.
+    let second = format!(
+        "{} depends on {}",
+        entries[1]["dependent"].as_str().unwrap(),
+        entries[1]["dependency"].as_str().unwrap()
+    );
+    assert!(!text.contains(&second), "{text}");
+}
+
+// --- lifecycle through the real binary ----------------------------------------------------------
+
+/// Spawn the binary, write `input`, close stdin and wait for the exit (with a timeout).
+fn binary(args: &[&str], dir: &Path, input: &[u8]) -> (i32, String) {
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_plumb"))
+        .args(args)
+        .current_dir(dir)
+        .env_remove("CLAUDE_PROJECT_DIR")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(input).unwrap();
+    drop(stdin);
+    let start = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            let mut out = String::new();
+            child
+                .stdout
+                .take()
+                .unwrap()
+                .read_to_string(&mut out)
+                .unwrap();
+            return (status.code().unwrap(), out);
+        }
+        if start.elapsed() > TIMEOUT {
+            let _ = child.kill();
+            panic!("plumb mcp did not exit after stdin closed");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn closed_stdin_exits_0() {
+    let dir = project();
+    let (code, out) = binary(&["--root", "kb", "mcp"], dir.path(), b"");
+    assert_eq!((code, out.as_str()), (0, ""));
+}
+
+/// A last line without `\n` is still answered; then end of input ends the server.
+#[test]
+fn last_line_without_newline() {
+    let dir = project();
+    let (code, out) = binary(
+        &["--root", "kb", "mcp"],
+        dir.path(),
+        br#"{"jsonrpc":"2.0","id":9,"method":"ping"}"#,
+    );
+    assert_eq!(code, 0);
+    assert_eq!(out, "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":{}}\n");
+}
+
+/// Answers are written per line while stdin stays open (the server never reads ahead to the
+/// end of input), and closing stdin then ends it with exit 0.
+#[test]
+fn answers_while_stdin_is_open() {
+    let dir = project();
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_plumb"))
+        .args(["--root", "kb", "mcp"])
+        .current_dir(dir.path())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = std::io::BufReader::new(child.stdout.take().unwrap());
+    stdin
+        .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}\n")
+        .unwrap();
+    stdin.flush().unwrap();
+    let line = guarded(move || {
+        let mut line = String::new();
+        std::io::BufRead::read_line(&mut stdout, &mut line).unwrap();
+        line
+    });
+    assert_eq!(line, "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n");
+    drop(stdin);
+    let start = Instant::now();
+    let status = loop {
+        if let Some(s) = child.try_wait().unwrap() {
+            break s;
+        }
+        if start.elapsed() > TIMEOUT {
+            let _ = child.kill();
+            panic!("plumb mcp did not exit after stdin closed");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(status.code(), Some(0));
+}

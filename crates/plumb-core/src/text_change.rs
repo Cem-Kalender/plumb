@@ -54,9 +54,9 @@ pub fn fix(reason: Unavailable, explicit: bool) -> String {
         ),
         (Unavailable::FingerprintMismatch, true) => "the snapshot entry does not belong to the baseline lock (its fingerprint differs); supply the plumb.snapshot written together with the baseline lock (in CI: the target branch's)".to_string(),
         (Unavailable::Malformed, false) => format!(
-            "plumb.snapshot is malformed (see errors); after a merge conflict take either side, then {relock}"
+            "plumb.snapshot is malformed (`plumb stale` reports where); after a merge conflict take either side, then {relock}"
         ),
-        (Unavailable::Malformed, true) => "the baseline's snapshot is malformed (see errors); supply the plumb.snapshot written together with the baseline lock".to_string(),
+        (Unavailable::Malformed, true) => "the baseline's snapshot is malformed (`plumb stale` reports where); supply the plumb.snapshot written together with the baseline lock".to_string(),
     }
 }
 

@@ -158,7 +158,7 @@ fn malformed() {
             unavailable(&c),
             (
                 Unavailable::Malformed,
-                "plumb.snapshot is malformed (see errors); after a merge conflict take either side, then run `plumb lock` once the current changes are resolved (it writes plumb.snapshot with plumb.lock)".into()
+                "plumb.snapshot is malformed (`plumb stale` reports where); after a merge conflict take either side, then run `plumb lock` once the current changes are resolved (it writes plumb.snapshot with plumb.lock)".into()
             )
         );
         let s = stale(&c);
@@ -267,7 +267,7 @@ fn explicit_baseline_snapshot() {
 #[test]
 fn completion_entries_carry_texts() {
     let c = load("snapshot-basic", Some("rate-10"));
-    let done = plumb_core::lockfile::completion_check(&c);
+    let done = plumb_core::completion::completion(&c);
     assert_eq!(done.unresolved.len(), 1);
     assert_eq!(
         done.unresolved[0].change.old,

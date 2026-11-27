@@ -19,16 +19,32 @@ It runs, in order:
    committed snapshot and shows only entries whose fingerprints match the target branch's lock;
    the others are reported as unavailable, and the result and exit code are the same. plumb
    never calls git itself. When the target branch has no lock yet, the step is skipped with a
-   notice.
+   notice. Escalated pairs (questions waiting on the user, `plumb.escalations`) fail it too, with
+   exit 6 instead of 1, until the user decides and the pair is updated or acknowledged.
 3. **`plumb lock --check`** — the committed `plumb.lock` and `plumb.snapshot` must be exactly
    what `plumb lock` writes for the corpus (after line-ending normalization). This also guards
    merge conflicts in either file: take either side and run `plumb lock` (FR-025c, 002 FR-015).
-4. **`plumb ack --prune`** on pushes to `main` only — removes acknowledgements whose dependency
+4. **`plumb guide --check`** — the committed agent guide (`.claude/skills/plumb/SKILL.md` below
+   the corpus root, or the path given with `--out`) must be exactly what `plumb guide` writes
+   for the current `plumb.toml`, including the workflow and decision rules (002 FR-051).
+5. **`plumb ack --prune`** on pushes to `main` only — removes acknowledgements whose dependency
    fingerprint differs from the lock, and commits the result. Pull requests keep their
    acknowledgements, because CI compares them against the target branch's lock (FR-030).
    Pruning never changes a staleness result; it refuses if the lock is out of date.
 
 Exit codes are listed in [exit-codes.md](exit-codes.md); exit 4 from `stale` means no baseline.
+
+## Recommended `.gitattributes`
+
+```text
+plumb.acks merge=union
+plumb.escalations merge=union
+```
+
+Both files hold one entry per line, so entries added on different branches merge without
+conflicts. After a union merge, run `plumb ack --normalize` and `plumb escalate --normalize`
+(`plumb validate` reports `acks.not-canonical` / `escalations.not-canonical` until then).
+`plumb.lock` is not union-merged: after a conflict take either side and run `plumb lock`.
 
 ## plumb's own CI
 

@@ -12,7 +12,9 @@ expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
     "check": "mismatch",
     "refused_by": {
       "findings": [],
-      "unresolved": []
+      "unresolved": [],
+      "escalated": [],
+      "escalated_findings": []
     },
     "untouched_findings": 0,
     "untouched": [],

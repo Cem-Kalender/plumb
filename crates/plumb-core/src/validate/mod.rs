@@ -196,6 +196,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
         })
         .collect();
     sort_findings(&mut findings);
+    crate::escalations::annotate_findings(&mut findings, &crate::escalations::entries(corpus));
     let mut counts = BTreeMap::new();
     for f in &findings {
         *counts.entry(f.rule.as_str().to_string()).or_insert(0) += 1;

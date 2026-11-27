@@ -45,11 +45,31 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0
+        },
+        "outcome": {
+          "description": "002: `hook claude stop` only: the completion outcome (as `check`); absent for post-edit\nand when the check could not run (errors).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Outcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "truncated",
         "omitted"
+      ]
+    },
+    "Outcome": {
+      "description": "data-model.md `Completion.outcome`.",
+      "type": "string",
+      "enum": [
+        "complete",
+        "waiting-on-user",
+        "blocked"
       ]
     },
     "OutputError": {
