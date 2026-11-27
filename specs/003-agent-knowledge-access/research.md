@@ -87,7 +87,13 @@ reference is reported as unused).
   marker line, 001's fingerprint rules apply unchanged).
 
 **Rationale**: Q1 decision C; no change to existing findings except that a previously misplaced
-inline `plumb:mention` comment becomes valid (no 001/002 fixture contains one; checked by T005).
+inline `plumb:mention` comment becomes valid (no 001/002 fixture contains one; checked by T004).
+
+**Checked** (T004, 2026-11-27): no file under `tests/fixtures/`, `examples/` or `schemas/` of this
+repository, and none under the eval repository's `evals/agent/` (the `kb` and `nist` schemas of
+R15 and the copies in its recorded runs), contains a `plumb:mention` comment or a
+`[ref_types.mention]` reference type. The change of the inline comment's meaning and the new
+reserved name affect no existing corpus.
 
 ## R5 Inbound mentions in the post-edit hook and impact
 
@@ -210,6 +216,17 @@ one changed file. Targets: full scan < 150 ms (so `mentions` < 2 s with margin),
 end to end < 200 ms. Results go to docs/benchmarks.md; gungraun benchmarks are added for
 `mentions` (full), the post-edit path with mentions, `coverage` (L3 shape) and `ref-profile`.
 Stop and report if the hook exceeds 120 ms end to end (leaves margin for slower hardware).
+
+**Measured** (T003, 2026-11-27, docs/benchmarks.md "Mentions (003)"): on
+`plumb_fixtures::with_mentions(1, 2000)` (23,269 text blocks, 2,186 mentions) the full scan takes
+41.5 ms, the index build 1.7 ms, the inbound scan with prefilter 0.6 ms for a rule file and 9.7 ms
+for a definition file (lowercase prefilter for its terms); text-block extraction adds about
+0.4–2 ms to the parse. The post-edit hook end to end with the mention work added (measurement
+build) is about 103 ms median against about 101 ms without it. Both are under the stop rule (120 ms
+hook, 150 ms scan); the design stands without the aho-corasick fallback. The prefilter checks the
+documents' text blocks rather than the raw file text: a name split by emphasis or written with an
+entity is in the block text but not in the raw text, so only the block text keeps the result
+identical to the full scan.
 
 ## R14 rename-id
 

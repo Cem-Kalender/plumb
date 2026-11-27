@@ -26,8 +26,8 @@ using the reminder template in the billing system.
 <!-- plumb:requires rule-late-interest#rate -->
 <!-- plumb:requires rule-payment-terms#grace-period -->
 
-From day 45 after the invoice date, charge interest at 8% per year on the unpaid amount. Add the
-accrued interest to the next statement sent to the customer.
+From day 45 after the invoice date (the term in rule-payment-terms#standard-term plus the grace
+period), charge interest at 8% per year on the unpaid amount. See `rule-payment-terms` for the template.
 
 ## Step 3 — Escalation
 <!-- plumb:anchor step-3 -->

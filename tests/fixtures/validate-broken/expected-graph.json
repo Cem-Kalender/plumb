@@ -7,7 +7,8 @@
       "doc_type": null,
       "path": "misc/bad-type.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {}
     },
     {
       "address": "def-dupkey",
@@ -15,7 +16,8 @@
       "doc_type": "definition",
       "path": "misc/dupkey.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"title": "One"}
     },
     {
       "address": "def-grace-a",
@@ -23,7 +25,8 @@
       "doc_type": "definition",
       "path": "definitions/grace-a.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"defines": ["Grace Period"], "title": "Grace period"}
     },
     {
       "address": "def-grace-b",
@@ -31,7 +34,8 @@
       "doc_type": "definition",
       "path": "definitions/grace-b.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"defines": ["grace  period"], "title": "Grace period copy"}
     },
     {
       "address": "def-invoice",
@@ -39,7 +43,8 @@
       "doc_type": "definition",
       "path": "definitions/invoice.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"defines": ["invoice"], "title": "Invoice"}
     },
     {
       "address": "def-notype",
@@ -47,7 +52,8 @@
       "doc_type": null,
       "path": "misc/no-type.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {}
     },
     {
       "address": "proc-norule",
@@ -55,7 +61,8 @@
       "doc_type": "procedure",
       "path": "procedures/no-rule.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"title": "No rule"}
     },
     {
       "address": "proc-refs",
@@ -63,7 +70,8 @@
       "doc_type": "procedure",
       "path": "procedures/refs.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"title": "References"}
     },
     {
       "address": "proc-refs#step-1",
@@ -71,7 +79,8 @@
       "doc_type": "procedure",
       "path": "procedures/refs.md",
       "line": 8,
-      "parent": "proc-refs"
+      "parent": "proc-refs",
+      "fields": null
     },
     {
       "address": "proc-refs#step-2",
@@ -79,7 +88,8 @@
       "doc_type": "procedure",
       "path": "procedures/refs.md",
       "line": 12,
-      "parent": "proc-refs"
+      "parent": "proc-refs",
+      "fields": null
     },
     {
       "address": "proc-refs#step-3",
@@ -87,7 +97,8 @@
       "doc_type": "procedure",
       "path": "procedures/refs.md",
       "line": 16,
-      "parent": "proc-refs"
+      "parent": "proc-refs",
+      "fields": null
     },
     {
       "address": "proc-refs#step-4",
@@ -95,7 +106,8 @@
       "doc_type": "procedure",
       "path": "procedures/refs.md",
       "line": 20,
-      "parent": "proc-refs"
+      "parent": "proc-refs",
+      "fields": null
     },
     {
       "address": "proc-refs#step-5",
@@ -103,7 +115,8 @@
       "doc_type": "procedure",
       "path": "procedures/refs.md",
       "line": 24,
-      "parent": "proc-refs"
+      "parent": "proc-refs",
+      "fields": null
     },
     {
       "address": "proc-refs#step-6",
@@ -111,7 +124,8 @@
       "doc_type": "procedure",
       "path": "procedures/refs.md",
       "line": 28,
-      "parent": "proc-refs"
+      "parent": "proc-refs",
+      "fields": null
     },
     {
       "address": "proc-refs#step-7",
@@ -119,7 +133,8 @@
       "doc_type": "procedure",
       "path": "procedures/refs.md",
       "line": 32,
-      "parent": "proc-refs"
+      "parent": "proc-refs",
+      "fields": null
     },
     {
       "address": "proc-refs#step-8",
@@ -127,7 +142,8 @@
       "doc_type": "procedure",
       "path": "procedures/refs.md",
       "line": 36,
-      "parent": "proc-refs"
+      "parent": "proc-refs",
+      "fields": null
     },
     {
       "address": "proc-refs#step-9",
@@ -135,7 +151,8 @@
       "doc_type": "procedure",
       "path": "procedures/refs.md",
       "line": 40,
-      "parent": "proc-refs"
+      "parent": "proc-refs",
+      "fields": null
     },
     {
       "address": "proc-status",
@@ -143,7 +160,8 @@
       "doc_type": "procedure",
       "path": "procedures/status.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"status": "aproved", "title": "Status"}
     },
     {
       "address": "proc-status#step",
@@ -151,7 +169,8 @@
       "doc_type": "procedure",
       "path": "procedures/status.md",
       "line": 9,
-      "parent": "proc-status"
+      "parent": "proc-status",
+      "fields": null
     },
     {
       "address": "reg-act",
@@ -159,7 +178,8 @@
       "doc_type": "regulation",
       "path": "regulations/act.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"title": "Act"}
     },
     {
       "address": "reg-act#a1",
@@ -167,7 +187,8 @@
       "doc_type": "regulation",
       "path": "regulations/act.md",
       "line": 8,
-      "parent": "reg-act"
+      "parent": "reg-act",
+      "fields": null
     },
     {
       "address": "reg-act#a2",
@@ -175,7 +196,8 @@
       "doc_type": "regulation",
       "path": "regulations/act.md",
       "line": 13,
-      "parent": "reg-act"
+      "parent": "reg-act",
+      "fields": null
     },
     {
       "address": "reg-cyc",
@@ -183,7 +205,8 @@
       "doc_type": "regulation",
       "path": "regulations/cyc.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"title": "Cycle regulation"}
     },
     {
       "address": "reg-cyc#c1",
@@ -191,7 +214,8 @@
       "doc_type": "regulation",
       "path": "regulations/cyc.md",
       "line": 8,
-      "parent": "reg-cyc"
+      "parent": "reg-cyc",
+      "fields": null
     },
     {
       "address": "reg-forbid",
@@ -199,7 +223,8 @@
       "doc_type": "regulation",
       "path": "regulations/forbid.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"title": "Forbidden dependency"}
     },
     {
       "address": "reg-forbid#x",
@@ -207,7 +232,8 @@
       "doc_type": "regulation",
       "path": "regulations/forbid.md",
       "line": 8,
-      "parent": "reg-forbid"
+      "parent": "reg-forbid",
+      "fields": null
     },
     {
       "address": "rule-bad-fields",
@@ -215,7 +241,8 @@
       "doc_type": "rule",
       "path": "rules/bad-fields.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"effective": "2024-13-01", "title": "Bad fields"}
     },
     {
       "address": "rule-base",
@@ -223,7 +250,8 @@
       "doc_type": "rule",
       "path": "rules/base.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"title": "Base rule"}
     },
     {
       "address": "rule-base#s1",
@@ -231,7 +259,8 @@
       "doc_type": "rule",
       "path": "rules/base.md",
       "line": 8,
-      "parent": "rule-base"
+      "parent": "rule-base",
+      "fields": null
     },
     {
       "address": "rule-cyc",
@@ -239,7 +268,8 @@
       "doc_type": "rule",
       "path": "rules/cyc.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"title": "Cycle rule"}
     },
     {
       "address": "rule-cyc#r1",
@@ -247,7 +277,8 @@
       "doc_type": "rule",
       "path": "rules/cyc.md",
       "line": 8,
-      "parent": "rule-cyc"
+      "parent": "rule-cyc",
+      "fields": null
     },
     {
       "address": "rule-many",
@@ -255,7 +286,8 @@
       "doc_type": "rule",
       "path": "rules/many-regs.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"title": "Many regulations"}
     },
     {
       "address": "rule-many#one",
@@ -263,7 +295,8 @@
       "doc_type": "rule",
       "path": "rules/many-regs.md",
       "line": 11,
-      "parent": "rule-many"
+      "parent": "rule-many",
+      "fields": null
     },
     {
       "address": "rule-markers",
@@ -271,7 +304,8 @@
       "doc_type": "rule",
       "path": "rules/markers.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {"title": "Markers"}
     },
     {
       "address": "rule-markers#a",
@@ -279,7 +313,8 @@
       "doc_type": "rule",
       "path": "rules/markers.md",
       "line": 9,
-      "parent": "rule-markers"
+      "parent": "rule-markers",
+      "fields": null
     },
     {
       "address": "rule-markers#b",
@@ -287,7 +322,8 @@
       "doc_type": "rule",
       "path": "rules/markers.md",
       "line": 17,
-      "parent": "rule-markers"
+      "parent": "rule-markers",
+      "fields": null
     },
     {
       "address": "rule-no-title",
@@ -295,7 +331,8 @@
       "doc_type": "rule",
       "path": "rules/no-title.md",
       "line": 1,
-      "parent": null
+      "parent": null,
+      "fields": {}
     },
     {
       "address": "rule-no-title#body",
@@ -303,7 +340,8 @@
       "doc_type": "rule",
       "path": "rules/no-title.md",
       "line": 8,
-      "parent": "rule-no-title"
+      "parent": "rule-no-title",
+      "fields": null
     }
   ],
   "edges": [

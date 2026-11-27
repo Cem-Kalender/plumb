@@ -102,6 +102,37 @@ fn schema_error_exits_3() {
     assert!(!v["errors"].as_array().unwrap().is_empty());
 }
 
+/// 003 T005: a `[mentions]` schema error is a schema error like any other: exit 3, the
+/// hand-written error in the JSON envelope.
+#[test]
+fn mentions_schema_error_exits_3() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(
+        fixture_dir("mentions-schema-errors/reserved-name").join("plumb.toml"),
+        dir.path().join("plumb.toml"),
+    )
+    .unwrap();
+    let out = run_cli(
+        &["--format", "json", "validate"],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 3, "{}{}", out.stdout, out.stderr);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["complete"], false);
+    let errors = v["errors"].as_array().unwrap();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0]["code"], "reserved-name");
+    assert_eq!(errors[0]["key"], "ref_types.mention");
+    assert_eq!(
+        errors[0]["message"],
+        "`mention` is reserved for mention markers"
+    );
+    let text = run_cli(&["validate"], dir.path(), &WalkdirLister, None);
+    assert_eq!(text.code, 3);
+}
+
 /// T029: `file.encoding` asserted exactly, like every other code. A non-UTF-8 file cannot sit
 /// in a git-committed fixture comfortably, so the test builds it: the validate-broken corpus
 /// plus one Latin-1 file. The full finding list must be the fixture's hand-written

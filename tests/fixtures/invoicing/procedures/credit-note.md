@@ -20,4 +20,4 @@ full amount and refers to the original invoice number.
 <!-- plumb:anchor step-2 -->
 
 If the customer still owes an amount, issue a new invoice with the corrected details and send both
-documents together.
+documents together. A credit issued within the grace period needs no new approval.

@@ -92,6 +92,8 @@ pub fn build_sections(
                         line: *line,
                     });
                 }
+                // 003: not a reference; recorded as a mention marker in document assembly.
+                MarkerKind::Mention(_) => {}
             }
         }
         let anchor = match &anchor_marker {

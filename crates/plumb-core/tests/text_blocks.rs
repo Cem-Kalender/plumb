@@ -1,0 +1,232 @@
+//! 003 T007: text blocks (data-model.md `TextBlock`, research R1). Every expected block text,
+//! owner, line and column is written by hand from the inputs below.
+
+use plumb_core::model::RelPath;
+use plumb_core::parse::{Document, parse_document};
+use plumb_core::schema::parse_schema;
+
+fn doc(text: &str) -> Document {
+    let schema = parse_schema(include_str!("../../../examples/schema/plumb.toml")).unwrap();
+    parse_document(
+        &RelPath::new("rules/blocks.md").unwrap(),
+        &plumb_core::normalize(text),
+        &schema,
+    )
+}
+
+fn texts(d: &Document) -> Vec<&str> {
+    d.text_blocks.iter().map(|b| b.text.as_str()).collect()
+}
+
+/// 1-based line and column (Unicode scalar values) of a source byte offset.
+fn line_col(src: &str, at: usize) -> (u32, u32) {
+    let before = &src[..at];
+    let line = before.matches('\n').count() as u32 + 1;
+    let start = before.rfind('\n').map_or(0, |i| i + 1);
+    (line, src[start..at].chars().count() as u32 + 1)
+}
+
+/// The line and column where `needle` (searched in the block text) starts in the source.
+fn locate(d: &Document, src: &str, block: usize, needle: &str) -> (u32, u32) {
+    let b = &d.text_blocks[block];
+    let pos = b
+        .text
+        .find(needle)
+        .unwrap_or_else(|| panic!("{needle} in {:?}", b.text));
+    let at = b.source_offset(pos);
+    assert!(
+        src[at..].starts_with(needle),
+        "{needle}: maps to {:?}",
+        &src[at..]
+    );
+    line_col(src, at)
+}
+
+const EXCLUSIONS: &str = "---
+id: rule-a
+type: rule
+title: T
+---
+
+# Head `code` text
+
+Para with `span` and <span>html</span> and <!-- note --> and [link text](https://x.example/dest) and ![alt text](img.png) and <https://auto.example> end.
+
+```text
+fenced rule-x
+```
+
+    indented rule-y
+
+<div>
+raw html block
+</div>
+
+<!-- plumb:anchor stray -->
+
+- item one
+- item *two*
+
+| A | B |
+|---|---|
+| c | d |
+";
+
+/// Code spans, fenced and indented code, HTML comments, raw HTML, link and image destinations,
+/// autolinks and frontmatter produce no text; link text, headings, list items and table cells
+/// do. Each excluded inline element is one boundary character; each table cell ends with one.
+#[test]
+fn excluded_positions_produce_no_text() {
+    let d = doc(EXCLUSIONS);
+    assert_eq!(
+        texts(&d),
+        [
+            "Head \u{0} text",
+            "Para with \u{0} and \u{0}html\u{0} and \u{0} and link text and \u{0} and \u{0} end.",
+            "item one",
+            "item two",
+            "A\u{0}B\u{0}",
+            "c\u{0}d\u{0}",
+        ]
+    );
+    for b in &d.text_blocks {
+        for gone in [
+            "rule-x",
+            "rule-y",
+            "raw html",
+            "id:",
+            "alt text",
+            "auto.example",
+            "dest",
+            "stray",
+            "note",
+        ] {
+            assert!(!b.text.contains(gone), "{gone} in {:?}", b.text);
+        }
+    }
+}
+
+#[test]
+fn link_destinations_and_nesting() {
+    let src = "---
+id: rule-l
+type: rule
+title: T
+---
+
+[x](rule-dest) and [y][ref] and [rule-z](<rule-w>)
+
+[ref]: rule-ref
+
+> quoted rule-q
+
+- a
+  - b
+- c
+";
+    let d = doc(src);
+    assert_eq!(
+        texts(&d),
+        ["x and y and rule-z", "quoted rule-q", "a", "b", "c"]
+    );
+}
+
+const BREAKS: &str = "---
+id: rule-b
+type: rule
+title: T
+---
+
+First line
+second **grace** period ends
+here &amp; rule-x now.
+
+Ünïcödé → rule-y.
+";
+
+/// Soft and hard breaks become one space, text split by emphasis is joined, and every offset
+/// maps back to its exact line and 1-based column in Unicode scalar values.
+#[test]
+fn breaks_emphasis_and_offsets() {
+    let d = doc(BREAKS);
+    let src = plumb_core::normalize(BREAKS);
+    assert_eq!(
+        texts(&d),
+        [
+            "First line second grace period ends here & rule-x now.",
+            "Ünïcödé → rule-y."
+        ]
+    );
+    assert_eq!(locate(&d, &src, 0, "First"), (7, 1));
+    assert_eq!(locate(&d, &src, 0, "second"), (8, 1));
+    assert_eq!(locate(&d, &src, 0, "grace"), (8, 10));
+    assert_eq!(locate(&d, &src, 0, "period"), (8, 18));
+    assert_eq!(locate(&d, &src, 0, "here"), (9, 1));
+    assert_eq!(locate(&d, &src, 0, "rule-x"), (9, 12));
+    assert_eq!(locate(&d, &src, 1, "rule-y"), (11, 11));
+    // The decoded entity maps to where the entity starts.
+    let b = &d.text_blocks[0];
+    let amp = b.text.find('&').unwrap();
+    assert_eq!(line_col(&src, b.source_offset(amp)), (9, 6));
+}
+
+const OWNERS: &str = "---
+id: rule-c
+type: rule
+title: T
+---
+
+# Title
+
+Intro.
+
+## One
+<!-- plumb:anchor one -->
+
+In one.
+
+### Sub without anchor
+
+In sub.
+
+### Inner
+<!-- plumb:anchor inner -->
+
+In inner.
+
+## Two
+
+In two.
+";
+
+/// The owner is the innermost anchored section containing the block, else the file; a section
+/// without an anchor belongs to the enclosing anchored section.
+#[test]
+fn owner_is_the_innermost_anchored_section_or_the_file() {
+    let d = doc(OWNERS);
+    let got: Vec<(&str, Option<&str>)> = d
+        .text_blocks
+        .iter()
+        .map(|b| {
+            (
+                b.text.as_str(),
+                b.owner.map(|i| d.sections[i].anchor.as_str()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Title", None),
+            ("Intro.", None),
+            ("One", Some("one")),
+            ("In one.", Some("one")),
+            ("Sub without anchor", Some("one")),
+            ("In sub.", Some("one")),
+            ("Inner", Some("inner")),
+            ("In inner.", Some("inner")),
+            ("Two", None),
+            ("In two.", None),
+        ]
+    );
+}

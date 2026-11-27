@@ -46,6 +46,65 @@ impl EdgeKind {
     }
 }
 
+/// 003 research R6: the reference types a propagation traversal follows, besides containment
+/// (which it always follows). `class:hard` / `class:soft` expand to the type names of that class.
+/// The default of impact and requirements is [`RefFilter::hard`], which follows exactly the
+/// edges for which [`EdgeKind::propagates`] holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RefFilter {
+    types: BTreeSet<String>,
+}
+
+impl RefFilter {
+    /// Every reference type of `class` in the schema.
+    pub fn class(schema: &Schema, class: RefClass) -> RefFilter {
+        RefFilter {
+            types: schema
+                .ref_types
+                .values()
+                .filter(|t| t.class == class)
+                .map(|t| t.name.clone())
+                .collect(),
+        }
+    }
+
+    /// `class:hard`: the propagation graph of 001 (hard references and containment).
+    pub fn hard(schema: &Schema) -> RefFilter {
+        RefFilter::class(schema, RefClass::Hard)
+    }
+
+    /// Exactly these reference type names.
+    pub fn types<I: IntoIterator<Item = S>, S: Into<String>>(types: I) -> RefFilter {
+        RefFilter {
+            types: types.into_iter().map(Into::into).collect(),
+        }
+    }
+
+    /// The selected type names, sorted.
+    pub fn names(&self) -> &BTreeSet<String> {
+        &self.types
+    }
+
+    /// The type and location of a reference edge whose type is selected; `None` for
+    /// containment and for other references.
+    pub fn selects<'k>(&self, kind: &'k EdgeKind) -> Option<(&'k str, &'k Location)> {
+        match kind {
+            EdgeKind::Ref { ref_type, loc, .. } => {
+                crate::work::lookup(self.types.len());
+                self.types
+                    .contains(ref_type)
+                    .then_some((ref_type.as_str(), loc))
+            }
+            EdgeKind::Contains => None,
+        }
+    }
+
+    /// True if the traversal follows this edge: containment, or a selected reference.
+    pub fn follows(&self, kind: &EdgeKind) -> bool {
+        matches!(kind, EdgeKind::Contains) || self.selects(kind).is_some()
+    }
+}
+
 /// The dependency graph. Internals are private: callers use the sorted helpers, so petgraph's
 /// iteration orders never reach output (R7).
 #[derive(Debug)]

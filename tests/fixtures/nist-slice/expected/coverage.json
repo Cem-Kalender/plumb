@@ -1,0 +1,86 @@
+{
+  "cov-controls-never-related": {
+    "question": "Which active base controls are never named as a related control by any other active control or enhancement in the catalogue?",
+    "answer": ["ctl-wk-68", "ctl-wk-70"],
+    "combine": "the uncovered nodes of call 1",
+    "calls": [
+      {
+        "args": ["--from", "control", "--from-kind", "file", "--from-where", "status=active", "--to", "control,enhancement", "--to-where", "status=active", "--via", "related", "--direction", "downstream", "--max-depth", "1"],
+        "from_count": 7,
+        "to_count": 42,
+        "covered": ["ctl-qx-17", "ctl-qx-18", "ctl-qx-19", "ctl-wk-40", "ctl-wk-54"],
+        "uncovered": ["ctl-wk-68", "ctl-wk-70"]
+      }
+    ]
+  },
+  "cov-enh-baseline-without-base": {
+    "question": "Consistency check: are there enhancements that a baseline (low, moderate or high) selects while that same baseline does not select the enhancement's base control? List them all.",
+    "answer": ["enh-wk-54-11", "enh-wk-54-3"],
+    "combine": "the union of the uncovered nodes of calls 1-3",
+    "calls": [
+      {
+        "args": ["--from", "enhancement", "--from-kind", "file", "--from-where", "baselines=low", "--to", "control", "--to-where", "baselines=low", "--via", "enhances", "--direction", "upstream", "--max-depth", "1"],
+        "from_count": 1,
+        "to_count": 6,
+        "covered": [],
+        "uncovered": ["enh-wk-54-3"]
+      },
+      {
+        "args": ["--from", "enhancement", "--from-kind", "file", "--from-where", "baselines=moderate", "--to", "control", "--to-where", "baselines=moderate", "--via", "enhances", "--direction", "upstream", "--max-depth", "1"],
+        "from_count": 4,
+        "to_count": 12,
+        "covered": ["enh-qx-17-1", "enh-qx-18-2", "enh-wk-40-2", "enh-wk-54-11"],
+        "uncovered": []
+      },
+      {
+        "args": ["--from", "enhancement", "--from-kind", "file", "--from-where", "baselines=high", "--to", "control", "--to-where", "baselines=high", "--via", "enhances", "--direction", "upstream", "--max-depth", "1"],
+        "from_count": 6,
+        "to_count": 15,
+        "covered": ["enh-qx-17-1", "enh-qx-17-2", "enh-qx-19-1", "enh-wk-40-2", "enh-wk-40-8"],
+        "uncovered": ["enh-wk-54-11"]
+      }
+    ]
+  },
+  "cov-high-controls-no-high-enh": {
+    "question": "Which active base controls in the high baseline have at least one active enhancement, yet none of their enhancements is selected by the high baseline?",
+    "answer": ["ctl-qx-18"],
+    "combine": "the covered nodes of call 1 that are uncovered in call 2 (two calls, call 1 with --covered)",
+    "calls": [
+      {
+        "args": ["--from", "control", "--from-kind", "file", "--from-where", "status=active", "--from-where", "baselines=high", "--to", "enhancement", "--to-where", "status=active", "--via", "enhances", "--direction", "downstream", "--max-depth", "1", "--covered"],
+        "from_count": 5,
+        "to_count": 21,
+        "covered": ["ctl-qx-17", "ctl-qx-18", "ctl-qx-19", "ctl-wk-40"],
+        "uncovered": ["ctl-wk-70"]
+      },
+      {
+        "args": ["--from", "control", "--from-kind", "file", "--from-where", "status=active", "--from-where", "baselines=high", "--to", "enhancement", "--to-where", "baselines=high", "--via", "enhances", "--direction", "downstream", "--max-depth", "1"],
+        "from_count": 5,
+        "to_count": 13,
+        "covered": ["ctl-qx-17", "ctl-qx-19", "ctl-wk-40"],
+        "uncovered": ["ctl-qx-18", "ctl-wk-70"]
+      }
+    ]
+  },
+  "cov-isolated-controls": {
+    "question": "Which active base controls have no active enhancements and also list no related controls of their own?",
+    "answer": ["ctl-wk-68"],
+    "combine": "the nodes uncovered in both calls",
+    "calls": [
+      {
+        "args": ["--from", "control", "--from-kind", "file", "--from-where", "status=active", "--to", "enhancement", "--to-where", "status=active", "--via", "enhances", "--direction", "downstream", "--max-depth", "1"],
+        "from_count": 7,
+        "to_count": 21,
+        "covered": ["ctl-qx-17", "ctl-qx-18", "ctl-qx-19", "ctl-wk-40", "ctl-wk-54"],
+        "uncovered": ["ctl-wk-68", "ctl-wk-70"]
+      },
+      {
+        "args": ["--from", "control", "--from-kind", "file", "--from-where", "status=active", "--to", "", "--via", "related", "--direction", "upstream", "--max-depth", "1"],
+        "from_count": 7,
+        "to_count": 54,
+        "covered": ["ctl-qx-17", "ctl-qx-18", "ctl-qx-19", "ctl-wk-40", "ctl-wk-70"],
+        "uncovered": ["ctl-wk-54", "ctl-wk-68"]
+      }
+    ]
+  }
+}

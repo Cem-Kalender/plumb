@@ -127,3 +127,63 @@ fn graph_is_deterministic() {
         }
     }
 }
+
+/// 003 T008: on the invoicing fixture, file nodes carry their declared fields and the terms
+/// field (`title`; `defines` as an array for definitions), in field-name order; sections carry
+/// `null`. Hand-written from the fixture's frontmatter.
+#[test]
+fn invoicing_file_nodes_carry_fields() {
+    let out = run_cli(
+        &["--format", "json", "graph"],
+        &fixture_dir("invoicing"),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let mut files = serde_json::Map::new();
+    for n in v["result"]["nodes"].as_array().unwrap() {
+        if n["kind"] == "file" {
+            files.insert(
+                n["address"].as_str().unwrap().to_string(),
+                n["fields"].clone(),
+            );
+        } else {
+            assert_eq!(n["fields"], serde_json::Value::Null, "{n}");
+        }
+    }
+    let want = serde_json::json!({
+        "def-credit-note": {"defines": ["credit note"], "title": "Credit note"},
+        "def-due-date": {"defines": ["due date"], "title": "Due date"},
+        "def-grace-period": {"defines": ["grace period"], "title": "Grace period"},
+        "def-invoice": {"defines": ["invoice", "invoice date"], "title": "Invoice"},
+        "def-reminder": {"defines": ["payment reminder"], "title": "Payment reminder"},
+        "proc-archiving": {"title": "Archive invoice records"},
+        "proc-credit-note": {"title": "Issue a credit note"},
+        "proc-customer-onboarding": {"title": "Onboard a new business customer"},
+        "proc-dunning": {"title": "Chase unpaid invoices"},
+        "proc-invoice-approval": {"title": "Approve an invoice before sending"},
+        "proc-invoice-issuing": {"title": "Issue an invoice"},
+        "reg-late-payment-act": {"title": "Late Payment in Commercial Transactions Act"},
+        "reg-record-retention": {"title": "Bookkeeping Records Retention Decree"},
+        "reg-vat-invoicing": {"title": "VAT Invoicing Regulation"},
+        "rule-credit-notes": {"title": "Correct invoices with credit notes"},
+        "rule-invoice-content": {"title": "Include the required invoice content"},
+        "rule-late-interest": {"title": "Charge interest on late payments"},
+        "rule-payment-terms": {"title": "Apply our standard payment terms"},
+        "rule-reminders": {"title": "Send payment reminders"},
+        "rule-retention": {"title": "Keep invoice records"},
+    });
+    assert_eq!(serde_json::Value::Object(files), want);
+    // Field-name byte order in the output: `defines` before `title`.
+    let at = out.stdout.find("\"address\": \"def-invoice\"").unwrap();
+    let node = &out.stdout[at..at + out.stdout[at..].find('}').unwrap()];
+    let (d, t) = (
+        node.find("\"defines\"").unwrap(),
+        node.find("\"title\"").unwrap(),
+    );
+    assert!(d < t, "{node}");
+    // The text output is unchanged by the new field.
+    let text = run_cli(&["graph"], &fixture_dir("invoicing"), &WalkdirLister, None);
+    assert!(!text.stdout.contains("fields"), "{}", text.stdout);
+}

@@ -291,3 +291,52 @@ single 480 ms run is the first run after the build), `status`, `check` and `stal
 instruction counts were measured**: `cargo bench --workspace --no-run` only confirms that they
 build. Their baselines are recorded by the first `bench-gate` run on Linux CI, which then
 compares every pull request against the merge base (threshold 3% `ir`, as above).
+
+## Mentions (003) — T003 early performance check (2026-11-27)
+
+Reference machine as above (Apple M5 Pro, macOS 26.7.3, rustc 1.100.0, release profile). Other
+builds ran on the machine at the same time (load average 5–10 on 18 cores); medians below are
+from the quietest of several rounds.
+
+### Corpus
+
+`plumb_fixtures::with_mentions(1, 2000)` (also `plumb-fixtures generate --seed 1 --files 2000
+--mentions --out <dir>`): the seed-1 generated corpus plus a required `code` field in every
+document (`RG-1`, `RL-201`, …), `[mentions] names = ["code"]`, `terms = "uses-term"`, and in 30%
+of the sections (own seeded stream) a paragraph naming document IDs, section addresses, codes and
+declared terms; some names are in code spans, some repeat a declared reference. 23,269 text
+blocks; the full scan finds 2,186 mentions (1,320 address, 452 name, 414 term). `plumb validate`
+reports no findings and `plumb lock --check` matches.
+
+### In-memory (criterion, 20 samples, median)
+
+`cargo bench -p plumb-core --bench wallclock -- t003`:
+
+| Benchmark | Median | Target |
+|-----------|--------|--------|
+| (m) parse + graph build, including text-block extraction | 14.61 ms | — |
+| (n) mention index build (addresses, names, terms) | 1.71 ms | — |
+| (o) full mention scan (every document) | 41.52 ms | < 150 ms |
+| (p) inbound scan with prefilter, items of `rules/access-tax-0331.md` (5 inbound mentions, equal to the full scan's) | 0.57 ms | — |
+| (p2) inbound scan with prefilter, items of `definitions/expense-safety-1759.md` (8 inbound; its terms need the lowercase prefilter) | 9.73 ms | — |
+| (q) post-edit core work of (g) plus index, outbound scan of the edited file and inbound scan of its changed items (a paragraph appended to the first section of `rules/access-tax-0331.md`) | 39.13 ms | — |
+
+Text-block extraction runs inside the existing markdown pass. Its cost, measured as T027 (a)
+parse + graph on the unchanged seed-1 corpus before and after the change, alternating builds:
+13.75 → 15.98 ms and 14.66 → 15.06 ms, about 0.4–2 ms.
+
+### End to end, release binary
+
+The corpus on disk, the same edit to `rules/access-tax-0331.md`, stdin the recorded Edit hook
+input for that file, warm page cache, 21 runs per round, three alternating rounds:
+
+| Binary | Medians of the rounds |
+|--------|-----------------------|
+| `plumb hook claude post-edit` (this commit: extraction in the parse, no mention block yet) | 101.0 / 100.1 / 101.3 ms |
+| same, with the mention work of (q) added to the hook (index, outbound, inbound; a measurement-only build, not committed) | 103.2 / 102.6 / 100.5 ms |
+
+Result: **pass** — full scan 41.5 ms (stop rule: 150 ms), post-edit hook with the mention work
+about 103 ms end to end (stop rule: 120 ms; budget 200 ms). No aho-corasick fallback is needed
+(research R2, R13). Under heavy machine load (load average 15) single rounds of both binaries
+rose to 180–210 ms medians alike; the difference between them stayed within noise.
+

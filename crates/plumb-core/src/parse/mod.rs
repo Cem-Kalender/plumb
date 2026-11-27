@@ -159,6 +159,12 @@ pub struct Document {
     pub fingerprint: String,
     /// Source hash of the normalized content (FR-024; crate::canon::source_hash).
     pub src: String,
+    /// 003 data-model.md `Document.text_blocks` (research R1), in source order, each with its
+    /// owner (innermost section containing it, or the file).
+    pub text_blocks: Vec<markdown::TextBlock>,
+    /// 003 data-model.md `Document.mention_markers`: mention markers of marker blocks, in
+    /// source order (inline ones are stored with their text block).
+    pub mention_markers: Vec<markdown::MentionMarker>,
 }
 
 impl Document {
@@ -180,6 +186,8 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     let mut rejected_anchors = Vec::new();
     let sections = build_sections(&md.headings, md.len, &mut issues, &mut rejected_anchors);
     let md_headings = md.headings;
+    let text_blocks = assign_owners(md.text_blocks, &sections);
+    let mention_markers = block_mention_markers(&md_headings, md.len, &sections);
     let mut doc = Document {
         path: path.clone(),
         id: None,
@@ -206,11 +214,20 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         sections,
         rejected_anchors,
         frontmatter_block: false,
-        ignored_declarations: md.ignored_markers.iter().map(|(_, line)| *line).collect(),
+        // Mention markers are not declarations of the graph (003): a misplaced one is only its
+        // finding.
+        ignored_declarations: md
+            .ignored_markers
+            .iter()
+            .filter(|(kind, _)| !matches!(kind, MarkerKind::Mention(_)))
+            .map(|(_, line)| *line)
+            .collect(),
         findings: Vec::new(),
         complete: true,
         fingerprint: String::new(),
         src: crate::canon::source_hash(content),
+        text_blocks,
+        mention_markers,
     };
 
     match &md.frontmatter {
@@ -379,6 +396,61 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     }
     doc.findings = issues.into_iter().map(|i| i.at(path)).collect();
     doc
+}
+
+/// The innermost section containing source offset `at` (sections in source order, nested
+/// ranges), `None` for the file.
+fn innermost(sections: &[Section], at: usize) -> Option<usize> {
+    let before = sections.partition_point(|s| s.range.start <= at);
+    (0..before).rev().find(|&i| sections[i].range.contains(&at))
+}
+
+/// 003: the mention lines of every heading's marker block as [`markdown::MentionMarker`]s with
+/// section scope: the heading's own extent (to the next heading of the same or a higher level),
+/// also for a heading without an anchor.
+fn block_mention_markers(
+    headings: &[markdown::Heading],
+    len: usize,
+    sections: &[Section],
+) -> Vec<markdown::MentionMarker> {
+    let mut out = Vec::new();
+    for (i, h) in headings.iter().enumerate() {
+        if h.mentions.is_empty() {
+            continue;
+        }
+        let end = headings[i + 1..]
+            .iter()
+            .find(|n| n.level <= h.level)
+            .map_or(len, |n| n.start);
+        for (target, line, range) in &h.mentions {
+            out.push(markdown::MentionMarker {
+                target: target.clone(),
+                scope: markdown::MentionScope::Section {
+                    owner: innermost(sections, h.start),
+                    range: h.start..end,
+                },
+                line: *line,
+                range: range.clone(),
+            });
+        }
+    }
+    out
+}
+
+/// Set each block's owner: the innermost section whose range contains the block's start
+/// (data-model.md `TextBlock.owner`). Blocks and sections are both in source order; sections
+/// that start before the block are tried from the nearest one back, and the first that still
+/// contains it is the innermost (nested ranges).
+fn assign_owners(
+    mut blocks: Vec<markdown::TextBlock>,
+    sections: &[Section],
+) -> Vec<markdown::TextBlock> {
+    for b in &mut blocks {
+        let at = b.start();
+        let before = sections.partition_point(|s| s.range.start <= at);
+        b.owner = (0..before).rev().find(|&i| sections[i].range.contains(&at));
+    }
+    blocks
 }
 
 /// `refs`: a map from reference type to a list of targets (contracts/markers.md, research R5).

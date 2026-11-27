@@ -1071,3 +1071,111 @@ fn term_duplicates_list_all_locations() {
 fn term_declared_twice_in_one_file_is_not_a_finding() {
     check_fixture("terms/clean");
 }
+
+/// 003 T006: mention markers. Inline ones in a paragraph, heading, list item and table row and
+/// a marker-block mention line without an anchor marker are valid; the broken positions are the
+/// hand-written findings of `expected-errors.json`. Mention markers are recorded with their
+/// block or section and create no edge.
+#[test]
+fn mention_markers() {
+    use plumb_core::parse::markdown::MentionScope;
+
+    check_fixture("mentions-markers");
+    let corpus = load_fixture("mentions-markers");
+    let parsed = corpus.parse();
+    let doc = |p: &str| {
+        parsed
+            .documents
+            .iter()
+            .find(|d| d.path.as_str() == p)
+            .unwrap()
+    };
+    let alpha = doc("rules/alpha.md");
+    let src = &corpus.files()[&RelPath::new("rules/alpha.md").unwrap()];
+    // Inline markers, each in the block it is written in.
+    let inline: Vec<(&str, u32, &str)> = alpha
+        .text_blocks
+        .iter()
+        .flat_map(|b| {
+            b.inline_markers
+                .iter()
+                .map(move |m| (m.target.as_str(), m.line, b.text.as_str()))
+        })
+        .collect();
+    assert_eq!(
+        inline,
+        [
+            (
+                "rule-beta",
+                9,
+                "Alpha follows rule-beta\u{0} in every case."
+            ),
+            ("rule-beta#scope", 11, "Terms rule-beta#scope \u{0}"),
+            (
+                "rule-beta#limits",
+                15,
+                "See rule-beta#limits \u{0} for limits."
+            ),
+            ("rule-beta", 20, "rule-beta \u{0}\u{0}applies\u{0}"),
+        ]
+    );
+    for b in &alpha.text_blocks {
+        for m in &b.inline_markers {
+            assert_eq!(m.scope, MentionScope::Block);
+            assert_eq!(
+                &src[m.range.clone()],
+                format!("<!-- plumb:mention {} -->", m.target)
+            );
+        }
+    }
+    // The marker-block line under `## Background` (no anchor): scope is that heading's section
+    // text, which runs to the end of the file.
+    assert_eq!(alpha.mention_markers.len(), 1);
+    let m = &alpha.mention_markers[0];
+    assert_eq!((m.target.as_str(), m.line), ("rule-beta", 23));
+    assert_eq!(&src[m.range.clone()], "<!-- plumb:mention rule-beta -->");
+    let MentionScope::Section { range, .. } = &m.scope else {
+        panic!("{:?}", m.scope)
+    };
+    assert_eq!(
+        &src[range.clone()],
+        "## Background\n<!-- plumb:mention rule-beta -->\n\nThe background is rule-beta.\n"
+    );
+    // Misplaced, level-1 and malformed mention markers are not recorded.
+    let gamma = doc("rules/gamma.md");
+    assert!(gamma.mention_markers.is_empty());
+    assert!(
+        gamma
+            .text_blocks
+            .iter()
+            .all(|b| b.inline_markers.is_empty())
+    );
+    // Mention markers are not references and create no edge: the only edge is the one
+    // reference marker of `rule-alpha#terms`.
+    assert_eq!(alpha.references().count(), 1);
+    let export = plumb_core::export::export(&corpus);
+    let edges: Vec<(String, String, String, String, u32)> = export
+        .result
+        .edges
+        .iter()
+        .map(|e| {
+            (
+                e.from.to_string(),
+                e.to.to_string(),
+                e.ref_type.clone(),
+                e.path.to_string(),
+                e.line,
+            )
+        })
+        .collect();
+    assert_eq!(
+        edges,
+        [(
+            "rule-alpha#terms".to_string(),
+            "rule-beta#limits".to_string(),
+            "requires".to_string(),
+            "rules/alpha.md".to_string(),
+            13
+        )]
+    );
+}
