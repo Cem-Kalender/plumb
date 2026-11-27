@@ -209,13 +209,13 @@ touched files, finish its turn, and leave lock and CI failing (FR-001–FR-013, 
 
 ### Tests first
 
-- [ ] T044 [P] [US3] Write hand-written fixtures:
+- [X] T044 [P] [US3] Write hand-written fixtures:
   - `tests/fixtures/passed-on-chain/` (A → B → C → D hard, with acks at each step);
   - `passed-on-scope/` (dependents of I, of I's enclosing section and of I's file);
   - `passed-on-cycle/` (allowed cycle);
   - `passed-on-origins/` (I acknowledged against two origins);
   - `passed-on-s1/` (invoicing: standard term 30 → 45, `rule-reminders#first-reminder` acknowledged).
-- [ ] T045 [P] [US3] Write core tests in `crates/plumb-core/tests/passed_on.rs` for US3 scenarios 1–6, with hand-written `StaleEntry` lists:
+- [X] T045 [P] [US3] Write core tests in `crates/plumb-core/tests/passed_on.rs` for US3 scenarios 1–6, with hand-written `StaleEntry` lists:
   - `dependency` is the declared address and `passed_on.reviewed` = I;
   - one pair per origin, each reported once in cycles;
   - an updated or escalated intermediate passes nothing on;
@@ -224,14 +224,14 @@ touched files, finish its turn, and leave lock and CI failing (FR-001–FR-013, 
   - `ack --prune` uses `origin_fp`.
 
   Covers data-model.md `PassedOn.reviewed`, `PassedOn.origin`, `PassedOn.origin_fp`.
-- [ ] T046 [P] [US3] Write a linearity work-count test in `crates/plumb-core/tests/passed_on.rs`: 4× chain length costs < 6× the counted work (FR-023; pattern of 001 R14 `hint_resolution_work_is_linear`).
+- [X] T046 [P] [US3] Write a linearity work-count test in `crates/plumb-core/tests/passed_on.rs`: 4× chain length costs < 6× the counted work (FR-023; pattern of 001 R14 `hint_resolution_work_is_linear`).
 
 ### Implementation
 
-- [ ] T047 [US3] Implement the passed-on worklist in `crates/plumb-core/src/passed_on.rs` (research R5; data-model.md "Computation"), called from `crates/plumb-core/src/stale.rs` after direct statuses. Skip a passed-on pair when the same (dependent, dependency) is already directly stale. Covers data-model.md `PassedOn.reviewed`, `PassedOn.origin`, `PassedOn.origin_fp`.
-- [ ] T048 [US3] Support passed-on pairs in `ack` and `escalate` (`--origin`, `ambiguous-origin`, recording `origin`/`origin_fp`) in `crates/plumb-core/src/acks.rs`, `crates/plumb-core/src/escalations.rs` and `crates/plumb/src/commands/ack.rs` (FR-022).
-- [ ] T049 [US3] Render passed-on entries ("reviewed because <origin> changed", with the origin's old → new text when US2 is present) in `crates/plumb/src/render.rs` and `crates/plumb/src/hook.rs`. Add JSON goldens in `crates/plumb/tests/cli_stale.rs`.
-- [ ] T050 [US3] Add passed-on fixtures to `crates/plumb/tests/determinism.rs`; regenerate `schemas/`.
+- [X] T047 [US3] Implement the passed-on worklist in `crates/plumb-core/src/passed_on.rs` (research R5; data-model.md "Computation"), called from `crates/plumb-core/src/stale.rs` after direct statuses. Skip a passed-on pair when the same (dependent, dependency) is already directly stale. Covers data-model.md `PassedOn.reviewed`, `PassedOn.origin`, `PassedOn.origin_fp`.
+- [X] T048 [US3] Support passed-on pairs in `ack` and `escalate` (`--origin`, `ambiguous-origin`, recording `origin`/`origin_fp`) in `crates/plumb-core/src/acks.rs`, `crates/plumb-core/src/escalations.rs` and `crates/plumb/src/commands/ack.rs` (FR-022).
+- [X] T049 [US3] Render passed-on entries ("reviewed because <origin> changed", with the origin's old → new text when US2 is present) in `crates/plumb/src/render.rs` and `crates/plumb/src/hook.rs`. Add JSON goldens in `crates/plumb/tests/cli_stale.rs`.
+- [X] T050 [US3] Add passed-on fixtures to `crates/plumb/tests/determinism.rs`; regenerate `schemas/`.
 
 **Checkpoint**: US3 independently testable (without US2, texts are `no-snapshot`); gate passes.
 
