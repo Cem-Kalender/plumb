@@ -78,7 +78,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 12] = [
+const SPECS: [Spec; 13] = [
     Spec {
         name: "status",
         command: "status",
@@ -261,6 +261,20 @@ const SPECS: [Spec; 12] = [
             list("untouched", TextMap::Always),
         ],
         narrow: "run the command below",
+        filter_text: false,
+    },
+    // 003 US3: whole reference types (with their pairs) and whole suggestions are cut; the
+    // text lists both as blocks ([`toml_line`]).
+    Spec {
+        name: "ref_profile",
+        command: "ref-profile",
+        params: &[("ref_type", Kind::Str, false)],
+        write: false,
+        lists: &[
+            list("ref_types", TextMap::Always),
+            list("suggestions", TextMap::Always),
+        ],
+        narrow: "call ref_profile with `ref_type`",
         filter_text: false,
     },
 ];
@@ -467,6 +481,15 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             vec!["validate".into()],
         ),
         "lock" => (vec!["lock".into()], vec!["lock".into(), "--check".into()]),
+        "ref_profile" => {
+            let mut argv = vec!["ref-profile".to_string()];
+            let mut words = argv.clone();
+            if let Some(t) = a.str("ref_type") {
+                argv.push(format!("--ref-type={t}"));
+                words.extend(["--ref-type".to_string(), shell_word(t)]);
+            }
+            (argv, words)
+        }
         other => unreachable!("no tool `{other}`"),
     };
     (argv, format!("plumb {}", words.join(" ")))
@@ -846,6 +869,21 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "Locked: plumb.lock records the reviewed baseline.".into(),
                 None,
             ),
+            "ref_profile" if code == 1 => (
+                "fix-error",
+                "The reference type was refused: correct it as `result.refused.fix` says, then call ref_profile again.".into(),
+                None,
+            ),
+            "ref_profile" if len("suggestions") == 0 => (
+                "none",
+                "No constraints to suggest. plumb never changes plumb.toml.".into(),
+                None,
+            ),
+            "ref_profile" => (
+                "none",
+                "The suggestions are text to propose to the user for plumb.toml; plumb never applies them.".into(),
+                None,
+            ),
             other => unreachable!("no tool `{other}`"),
         },
     }
@@ -1105,6 +1143,22 @@ fn occurs(data: &str, name: &str) -> bool {
     })
 }
 
+/// Whether `line` continues a `ref-profile` suggestion block `b` (render.rs
+/// `ref_profile_lines`): a block is `[[constraints]]` and its `key = value` lines; the first
+/// one also carries the "Suggested constraints" line before it.
+fn toml_line(b: &[String], line: &str) -> bool {
+    let header = b[0].starts_with("Suggested constraints (");
+    if !(header || b[0] == "[[constraints]]") {
+        return false;
+    }
+    if line == "[[constraints]]" {
+        return header && b.len() == 1;
+    }
+    line.split_once(" = ").is_some_and(|(k, _)| {
+        !k.is_empty() && k.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+    })
+}
+
 fn clip(line: &str) -> String {
     if line.chars().count() <= MAX_LINE {
         line.to_string()
@@ -1178,7 +1232,7 @@ fn text_rendering(
     while blocks.len() < n && at < lines.len() {
         let mut b = vec![lines[at].to_string()];
         at += 1;
-        while at < lines.len() && lines[at].starts_with("  ") {
+        while at < lines.len() && (lines[at].starts_with("  ") || toml_line(&b, lines[at])) {
             b.push(lines[at].to_string());
             at += 1;
         }

@@ -128,7 +128,7 @@ pub struct ImpactResult {
 /// Problems that leave the graph as it is (fields, types, constraints, cycles, a malformed
 /// marker that declares nothing, an extra anchor marker, a duplicate key outside `refs`) count
 /// nothing. Linear in the parsed corpus (plus ordered lookups).
-fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
+pub(crate) fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
     let graph = &parsed.graph;
     // Reference edges as a multiset keyed by (location, type, target): several references can
     // share a line (a flow-style `refs` list), so a location alone does not identify one.

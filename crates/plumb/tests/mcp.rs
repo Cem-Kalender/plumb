@@ -193,9 +193,12 @@ fn tree(dir: &Path) -> BTreeMap<String, Vec<u8>> {
 /// Tokens of a text line that carry data: anything with a digit, `#`, `/`, `.` or `-`.
 fn facts(text: &str) -> Vec<String> {
     text.split(|c: char| c.is_whitespace() || "`'\"(),:;[]".contains(c))
+        // `<min>..<max>` (ref-profile) is two numbers.
+        .flat_map(|t| t.split(".."))
         .map(|t| t.trim_end_matches(['.', '…']))
         .filter(|t| t.chars().any(|c| c.is_ascii_digit() || "#/.-".contains(c)))
-        .filter(|t| !t.is_empty() && *t != "-" && *t != "—")
+        // `->` is notation (an arrow between source and target), not data.
+        .filter(|t| !t.is_empty() && *t != "-" && *t != "—" && *t != "->")
         // plumb's own file names and option words are fixed text, not data.
         .filter(|t| !t.starts_with("plumb.") && !t.starts_with("--"))
         .map(str::to_string)
@@ -1008,4 +1011,118 @@ fn narrowed_status_text_drops_lines_the_guidance_names() {
         "{text}"
     );
     assert!(text.contains("Changed since the last lock (2):\nNeeds review: nothing.\n"));
+}
+
+// --- 003 US3 (T055): ref_profile ------------------------------------------------------------------
+
+/// A recorded session on the NIST-like slice with the two wrong links (hand-written golden
+/// `tests/fixtures/mcp/session-ref-profile.jsonl`): the profile of `enhances`, an unknown type
+/// (refused with the closest name, exit 1) and an argument of the wrong type (exit 2).
+#[test]
+fn session_ref_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    mcp_session::copy_dir(
+        &mcp_session::fixture_dir("nist-slice-wrong-enhances"),
+        &dir.path().join("kb"),
+    );
+    let before = tree(dir.path());
+    assert_session("session-ref-profile", &["--root", "kb"], dir.path(), &[]);
+    // Never writes (FR-024).
+    assert_eq!(tree(dir.path()), before);
+}
+
+/// MCP equals CLI (SC-017 for the new tool) on invoicing: all types, one type, a refusal.
+#[test]
+fn ref_profile_equals_the_cli() {
+    let r = equivalent(no_change, "ref_profile", json!({}), &["ref-profile"]);
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    assert_eq!(
+        r["structuredContent"]["result"]["suggestions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        22
+    );
+    equivalent(
+        no_change,
+        "ref_profile",
+        json!({"ref_type": "uses-term"}),
+        &["ref-profile", "--ref-type", "uses-term"],
+    );
+    let r = equivalent(
+        no_change,
+        "ref_profile",
+        json!({"ref_type": "require"}),
+        &["ref-profile", "--ref-type", "require"],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    assert_eq!(r["structuredContent"]["guidance"]["kind"], "fix-error");
+}
+
+/// A corpus whose profile is larger than the 40,000-character cap: 14 document types `t00` …
+/// `t13`, each with one document linking to the next type, so every type is a source and a
+/// target of `links`: 14·14 − 14 = 182 forbid suggestions, plus `min = 1` and `max = 1` for
+/// each of the 14 occurring pairs (one document per type), 210 in all. The tool cuts whole
+/// suggestions; the text keeps exactly the kept TOML blocks (each `[[constraints]]` block is
+/// one entry, the "Suggested constraints" line stays with the first).
+#[test]
+fn ref_profile_cuts_whole_suggestions() {
+    let dir = tempfile::tempdir().unwrap();
+    let kb = dir.path().join("kb");
+    let mut toml = String::from(
+        "schema_version = 1\n\n[corpus]\ninclude = [\"**/*.md\"]\n\n[ref_types.links]\ndescription = \"A link.\"\nclass = \"soft\"\n",
+    );
+    for i in 0..14 {
+        toml.push_str(&format!(
+            "\n[doc_types.t{i:02}]\ndescription = \"Type {i}.\"\nid_prefix = \"t{i:02}\"\ndir = \"t{i:02}\"\n"
+        ));
+        let next = (i + 1) % 14;
+        let p = kb.join(format!("t{i:02}/d.md"));
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(
+            p,
+            format!(
+                "---\nid: t{i:02}-d\ntype: t{i:02}\nrefs:\n  links: [t{next:02}-d]\n---\n\n# D\n"
+            ),
+        )
+        .unwrap();
+    }
+    std::fs::write(kb.join("plumb.toml"), toml).unwrap();
+    let (code, json_out) = cli(dir.path(), "json", &["ref-profile"]);
+    assert_eq!(code, 0, "{json_out}");
+    let all: Value = serde_json::from_str(&json_out).unwrap();
+    let all_suggestions = all["result"]["suggestions"].as_array().unwrap();
+    assert_eq!(all_suggestions.len(), 210);
+    assert_eq!(all["errors"], json!([]));
+    let r = mcp_call(dir.path(), "ref_profile", json!({}));
+    let sc = &r["structuredContent"];
+    assert!(sc.to_string().chars().count() <= 40_000);
+    let kept = sc["result"]["suggestions"].as_array().unwrap();
+    assert!(!kept.is_empty() && kept.len() < 210, "{}", kept.len());
+    assert_eq!(
+        sc["result"]["omitted"]["suggestions"],
+        json!(210 - kept.len())
+    );
+    assert_eq!(kept[..], all_suggestions[..kept.len()]);
+    assert_eq!(sc["truncation"]["full_command"], "plumb ref-profile");
+    let text = r["content"][0]["text"].as_str().unwrap();
+    assert!(text.chars().count() <= 9_000);
+    // Every TOML block in the text is a kept suggestion, in order; nothing cut is shown.
+    let blocks: Vec<&str> = text.split("[[constraints]]\n").skip(1).collect();
+    assert!(!blocks.is_empty() && blocks.len() <= kept.len(), "{text}");
+    for (b, s) in blocks.iter().zip(kept) {
+        let toml = s["toml"].as_str().unwrap();
+        assert!(b.starts_with(&toml["[[constraints]]\n".len()..]), "{b}");
+    }
+    assert!(text.contains(
+        "Suggested constraints (copy into plumb.toml if they state your intent; never applied by plumb):\n[[constraints]]\n"
+    ));
+    for s in &all_suggestions[kept.len()..] {
+        assert!(
+            !text.contains(s["description"].as_str().unwrap()),
+            "{}",
+            s["description"]
+        );
+    }
+    assert!(text.contains("plumb: list truncated,"), "{text}");
 }
