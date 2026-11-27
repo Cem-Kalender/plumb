@@ -87,7 +87,7 @@
           "minimum": 0
         },
         "graph_findings": {
-          "description": "002 (additive, FR-038): the validation findings that remove a document, section or\nreference from the graph and can therefore hide dependents (decided per finding, see `removes_from_graph`).\nOnly these drive the text output's warning.",
+          "description": "002 (additive, FR-038): the number of declared documents, sections and references that\nare missing from the graph (so dependents may be missing), counted from what parsing\ndeclared and the graph holds, not from findings. Only this drives the text warning.",
           "type": "integer",
           "format": "uint",
           "minimum": 0

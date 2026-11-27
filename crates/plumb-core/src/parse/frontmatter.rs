@@ -26,6 +26,10 @@ pub enum YamlNode {
     Map {
         entries: Vec<YamlEntry>,
         line: u32,
+        /// Later entries whose key was already present (`frontmatter.duplicate-key`): not part
+        /// of the mapping, kept only so that declarations they held can be counted as dropped
+        /// (002 FR-038).
+        dropped: Vec<YamlEntry>,
     },
 }
 
@@ -267,6 +271,7 @@ where
                     self.unsupported(line, "tag");
                 }
                 let mut entries: Vec<YamlEntry> = Vec::new();
+                let mut dropped: Vec<YamlEntry> = Vec::new();
                 loop {
                     let (ev, key_line) = self.next()?;
                     if matches!(ev, Event::MappingEnd) {
@@ -310,6 +315,11 @@ where
                             format!("key `{key}` appears more than once"),
                             format!("keep one `{key}` entry and delete the other"),
                         ));
+                        dropped.push(YamlEntry {
+                            key,
+                            key_line,
+                            value,
+                        });
                         continue;
                     }
                     entries.push(YamlEntry {
@@ -318,7 +328,11 @@ where
                         value,
                     });
                 }
-                Some(YamlNode::Map { entries, line })
+                Some(YamlNode::Map {
+                    entries,
+                    line,
+                    dropped,
+                })
             }
             Event::SequenceEnd | Event::MappingEnd => None,
             _ => None,

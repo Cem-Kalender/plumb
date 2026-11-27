@@ -143,6 +143,13 @@ pub struct Document {
     pub unsourced_refs: Vec<UnsourcedRef>,
     /// Anchor markers that cannot form an address; reported as `anchor.format` (US1).
     pub rejected_anchors: Vec<RejectedAnchor>,
+    /// 002 FR-038: the file starts a frontmatter block (parsable or not), so it declares a
+    /// document.
+    pub frontmatter_block: bool,
+    /// 002 FR-038: lines of anchor and reference declarations the parser ignored, so they never
+    /// reach the graph: misplaced and level-1 markers, frontmatter `refs` entries of the wrong
+    /// shape, and references inside a duplicate key that YAML parsing dropped. In line order.
+    pub ignored_declarations: Vec<u32>,
     /// Syntax-level findings from parsing; semantic rules come from validation.
     pub findings: Vec<Finding>,
     /// False when part of the file could not be processed (malformed or unsupported frontmatter).
@@ -197,6 +204,8 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         ),
         sections,
         rejected_anchors,
+        frontmatter_block: false,
+        ignored_declarations: md.ignored_markers.iter().map(|(_, line)| *line).collect(),
         findings: Vec::new(),
         complete: true,
         fingerprint: String::new(),
@@ -207,6 +216,7 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         None => match unrecognized_frontmatter(content) {
             Some(issue) => {
                 doc.complete = false;
+                doc.frontmatter_block = true;
                 issues.push(issue);
             }
             None => issues.push(Issue::new(
@@ -218,6 +228,7 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
             )),
         },
         Some(block) => {
+            doc.frontmatter_block = true;
             let (root, fm_issues) = parse_frontmatter(&block.text, block.first_line);
             if fm_issues.iter().any(|i| {
                 matches!(i.rule, RuleCode::FrontmatterMalformed | RuleCode::FrontmatterUnsupported)
@@ -266,10 +277,22 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         }
     }
 
+    let mut ignored = Vec::new();
     let fm_refs = match doc.frontmatter.as_ref().and_then(|r| r.get("refs")) {
-        Some(entry) => frontmatter_refs(&entry.value, &mut issues),
+        Some(entry) => frontmatter_refs(&entry.value, &mut issues, &mut ignored),
         None => Vec::new(),
     };
+    // A duplicate `refs` key was dropped by YAML parsing (`frontmatter.duplicate-key`): every
+    // reference it declared is ignored (002 FR-038). Its shape problems are not reported again.
+    if let Some(YamlNode::Map { dropped, .. }) = &doc.frontmatter {
+        for entry in dropped.iter().filter(|e| e.key == "refs") {
+            let mut scratch = Vec::new();
+            let refs = frontmatter_refs(&entry.value, &mut scratch, &mut ignored);
+            ignored.extend(refs.into_iter().map(|(_, _, line)| line));
+        }
+    }
+    doc.ignored_declarations.extend(ignored);
+    doc.ignored_declarations.sort_unstable();
     let loc = |line: u32| Location {
         path: path.clone(),
         line,
@@ -409,7 +432,14 @@ fn unrecognized_frontmatter(content: &str) -> Option<Issue> {
 
 /// The `(ref_type, target, line)` items of `refs`, reporting shape problems. Independent of the
 /// document's ID, so references of documents without a valid ID are checked too.
-fn frontmatter_refs(node: &YamlNode, issues: &mut Vec<Issue>) -> Vec<(String, String, u32)> {
+/// `ignored` receives the lines of declared references that are not returned (002 FR-038): a
+/// `refs` value or a reference-type value of the wrong shape, an item that is not a target, and
+/// the items of a duplicate reference-type key dropped by YAML parsing.
+fn frontmatter_refs(
+    node: &YamlNode,
+    issues: &mut Vec<Issue>,
+    ignored: &mut Vec<u32>,
+) -> Vec<(String, String, u32)> {
     let mut out = Vec::new();
     let shape = |line: u32, value: &str, what: &str| {
         Issue::new(
@@ -420,8 +450,12 @@ fn frontmatter_refs(node: &YamlNode, issues: &mut Vec<Issue>) -> Vec<(String, St
             "write `refs:` with one `<ref-type>:` key per type, each followed by `- <id>[#<anchor>]` items",
         )
     };
-    let YamlNode::Map { entries, .. } = node else {
+    let YamlNode::Map {
+        entries, dropped, ..
+    } = node
+    else {
         if !matches!(node, YamlNode::Null { .. }) {
+            ignored.push(node.line());
             issues.push(shape(
                 node.line(),
                 "refs",
@@ -435,6 +469,7 @@ fn frontmatter_refs(node: &YamlNode, issues: &mut Vec<Issue>) -> Vec<(String, St
             YamlNode::Seq { items, .. } => items.iter().collect(),
             YamlNode::Null { .. } => Vec::new(),
             YamlNode::Scalar { value, line, .. } => {
+                ignored.push(*line);
                 issues.push(shape(
                     *line,
                     value,
@@ -443,6 +478,7 @@ fn frontmatter_refs(node: &YamlNode, issues: &mut Vec<Issue>) -> Vec<(String, St
                 continue;
             }
             other => {
+                ignored.push(other.line());
                 issues.push(shape(
                     other.line(),
                     &entry.key,
@@ -456,12 +492,23 @@ fn frontmatter_refs(node: &YamlNode, issues: &mut Vec<Issue>) -> Vec<(String, St
                 YamlNode::Scalar { value, line, .. } => {
                     out.push((entry.key.clone(), value.clone(), *line))
                 }
-                other => issues.push(shape(
-                    other.line(),
-                    &entry.key,
-                    &format!("an item of `{}` is {}", entry.key, other.kind_name()),
-                )),
+                other => {
+                    ignored.push(other.line());
+                    issues.push(shape(
+                        other.line(),
+                        &entry.key,
+                        &format!("an item of `{}` is {}", entry.key, other.kind_name()),
+                    ))
+                }
             }
+        }
+    }
+    // A duplicate reference-type key inside `refs`: its items never became references.
+    for entry in dropped {
+        match &entry.value {
+            YamlNode::Seq { items, .. } => ignored.extend(items.iter().map(YamlNode::line)),
+            YamlNode::Null { .. } => {}
+            other => ignored.push(other.line()),
         }
     }
     out

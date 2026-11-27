@@ -453,7 +453,7 @@ fn leading_ws(s: &str) -> String {
 fn max_line(n: &YamlNode) -> u32 {
     match n {
         YamlNode::Seq { items, line } => items.iter().map(max_line).fold(*line, u32::max),
-        YamlNode::Map { entries, line } => entries
+        YamlNode::Map { entries, line, .. } => entries
             .iter()
             .map(|e| e.key_line.max(max_line(&e.value)))
             .fold(*line, u32::max),
@@ -566,7 +566,7 @@ pub(crate) fn write_refs_list(
         out.insert(end, format!("refs:\n  {ref_type}:\n{}", render("    ")));
         return Ok(());
     };
-    let YamlNode::Map { entries, line } = &refs.value else {
+    let YamlNode::Map { entries, line, .. } = &refs.value else {
         // `refs:` with nothing under it.
         if matches!(refs.value, YamlNode::Null { .. }) {
             out.insert(

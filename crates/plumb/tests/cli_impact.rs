@@ -183,7 +183,7 @@ fn dropped_reference_still_warns() {
          direct 1 rule-discounts (hard) via rules/discounts.md:7\n\
          transitive 2 proc-collections (hard) via procedures/collections.md:7\n\
          plumb impact: review if `rule-payment-terms#limits` changes: 2 direct dependents, 1 transitive dependent; \
-         the corpus has 1 finding that removes a document, section or reference from the graph, \
+         1 declared document, section or reference is missing from the graph, \
          so dependents may be missing: run `plumb validate`\n"
     );
     let out = plumb(
@@ -211,7 +211,7 @@ fn limits_plain(refunds_line: u32) -> String {
     )
 }
 
-const ONE_GRAPH_FINDING: &str = "; the corpus has 1 finding that removes a document, section or reference from the graph, so dependents may be missing: run `plumb validate`";
+const ONE_DROPPED: &str = "; 1 declared document, section or reference is missing from the graph, so dependents may be missing: run `plumb validate`";
 
 /// A copy of impact-graph with one mutation, the single finding it causes (rule, value), and
 /// whether that finding removes something from the graph.
@@ -258,6 +258,40 @@ fn mutated(mutation: &str) -> tempfile::TempDir {
             "A request for payment.\n",
             "A request for payment.\n\n## Notes\n<!-- plumb:anchor notes-on-the-meaning-of-an-invoice-in-this-handbook -->\n\nNotes.\n",
         ),
+        // A malformed anchor marker after / before the valid one: it declares nothing.
+        "malformed-after" => replace(
+            d,
+            "procedures/refunds.md",
+            "<!-- plumb:anchor step-1 -->\n",
+            "<!-- plumb:anchor step-1 -->\n<!-- plumb:anchor a b -->\n",
+        ),
+        "malformed-before" => replace(
+            d,
+            "procedures/refunds.md",
+            "<!-- plumb:anchor step-1 -->\n",
+            "<!-- plumb:anchor a b -->\n<!-- plumb:anchor step-1 -->\n",
+        ),
+        // A duplicate key named like a reference type, but outside `refs`.
+        "nested-duplicate" => replace(
+            d,
+            "procedures/refunds.md",
+            "title: Issue a refund\n",
+            "title: Issue a refund\nnotes:\n  requires: 1\n  requires: 2\n",
+        ),
+        // A duplicate, empty `refs`: it declared no reference.
+        "empty-refs-duplicate" => replace(
+            d,
+            "procedures/refunds.md",
+            "    - rule-late-fees\n",
+            "    - rule-late-fees\nrefs: {}\n",
+        ),
+        // A duplicate reference type inside `refs`: its item is dropped.
+        "ref-type-duplicate" => replace(
+            d,
+            "procedures/refunds.md",
+            "    - rule-late-fees\n",
+            "    - rule-late-fees\n  see-also:\n    - def-invoice\n",
+        ),
         // An anchor that is not a slug: rejected, the section is not a node.
         "anchor-rejected" => replace(
             d,
@@ -270,39 +304,86 @@ fn mutated(mutation: &str) -> tempfile::TempDir {
     dir
 }
 
-/// FR-038 per finding, not per rule code: a finding counts only when its document, section or
-/// reference is really missing from the graph. None of these mutations touches a dependent of
+/// FR-038 by construction: the warning counts declared documents, sections and references that
+/// are missing from the graph, whatever findings fired. None of these mutations touches a dependent of
 /// `#limits`, so the lines are those of the clean fixture (with the refunds marker moved down
 /// by the lines a mutation inserts above it); only the warning differs.
 #[test]
 fn warning_depends_on_what_the_finding_dropped() {
-    for (mutation, rule, value, refunds_line, removes) in [
-        ("id-wrong-prefix", "id.format", "defn-credit", 13, false),
-        ("anchor-multiple", "anchor.multiple", "step-one", 14, false),
+    const MALFORMED: &str = "<!-- plumb:anchor a b -->";
+    /// (mutation, expected findings as (rule, value), line of the refunds marker, warns)
+    type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], u32, bool);
+    let cases: [Case; 12] = [
+        (
+            "id-wrong-prefix",
+            &[("id.format", "defn-credit")],
+            13,
+            false,
+        ),
+        (
+            "anchor-multiple",
+            &[("anchor.multiple", "step-one")],
+            14,
+            false,
+        ),
         (
             "duplicate-title",
-            "frontmatter.duplicate-key",
-            "title",
+            &[("frontmatter.duplicate-key", "title")],
             14,
             false,
         ),
         (
             "anchor-too-long",
-            "anchor.format",
-            "notes-on-the-meaning-of-an-invoice-in-this-handbook",
+            &[(
+                "anchor.format",
+                "notes-on-the-meaning-of-an-invoice-in-this-handbook",
+            )],
             13,
             false,
         ),
-        ("id-not-scalar", "id.format", "a list", 13, true),
+        (
+            "malformed-after",
+            &[("marker.malformed", MALFORMED)],
+            14,
+            false,
+        ),
+        (
+            "malformed-before",
+            &[("marker.malformed", MALFORMED)],
+            14,
+            false,
+        ),
+        (
+            "nested-duplicate",
+            &[
+                ("field.unknown", "notes"),
+                ("frontmatter.duplicate-key", "requires"),
+            ],
+            16,
+            false,
+        ),
+        (
+            "empty-refs-duplicate",
+            &[("frontmatter.duplicate-key", "refs")],
+            14,
+            false,
+        ),
+        ("id-not-scalar", &[("id.format", "a list")], 13, true),
         (
             "duplicate-refs",
-            "frontmatter.duplicate-key",
-            "refs",
+            &[("frontmatter.duplicate-key", "refs")],
             16,
             true,
         ),
-        ("anchor-rejected", "anchor.format", "Notes_X", 13, true),
-    ] {
+        (
+            "ref-type-duplicate",
+            &[("frontmatter.duplicate-key", "see-also")],
+            15,
+            true,
+        ),
+        ("anchor-rejected", &[("anchor.format", "Notes_X")], 13, true),
+    ];
+    for (mutation, findings, refunds_line, removes) in cases {
         let dir = mutated(mutation);
         let out = plumb(&["--format", "json", "validate"], dir.path());
         let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
@@ -312,12 +393,12 @@ fn warning_depends_on_what_the_finding_dropped() {
             .iter()
             .map(|f| (f["rule"].as_str().unwrap(), f["value"].as_str().unwrap()))
             .collect();
-        assert_eq!(found, [(rule, value)], "{mutation}");
+        assert_eq!(found, findings, "{mutation}");
 
         let out = assert_deterministic(&["impact", "rule-payment-terms#limits"], dir.path());
         assert_eq!(out.code, 0, "{mutation}: {}", out.stdout);
         let want = if removes {
-            format!("{}{ONE_GRAPH_FINDING}\n", limits_plain(refunds_line))
+            format!("{}{ONE_DROPPED}\n", limits_plain(refunds_line))
         } else {
             format!("{}\n", limits_plain(refunds_line))
         };
@@ -327,7 +408,11 @@ fn warning_depends_on_what_the_finding_dropped() {
             dir.path(),
         );
         let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
-        assert_eq!(v["result"]["validation_findings"], 1, "{mutation}");
+        assert_eq!(
+            v["result"]["validation_findings"],
+            findings.len(),
+            "{mutation}"
+        );
         assert_eq!(
             v["result"]["graph_findings"],
             usize::from(removes),

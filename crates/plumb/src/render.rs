@@ -208,14 +208,14 @@ pub fn impact_summary(i: &Impact) -> String {
             plural(r.soft.len(), "soft referrer", "soft referrers")
         ));
     }
-    // FR-038: only findings that remove something from the graph can hide dependents.
+    // FR-038: only declarations missing from the graph can hide dependents.
     if r.graph_findings > 0 {
         s.push_str(&format!(
-            "; the corpus has {} from the graph, so dependents may be missing: run `plumb validate`",
+            "; {} missing from the graph, so dependents may be missing: run `plumb validate`",
             plural(
                 r.graph_findings,
-                "finding that removes a document, section or reference",
-                "findings that remove a document, section or reference"
+                "declared document, section or reference is",
+                "declared documents, sections or references are"
             )
         ));
     }

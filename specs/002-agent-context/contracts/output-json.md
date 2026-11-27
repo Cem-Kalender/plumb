@@ -30,7 +30,7 @@ path-related `input` errors (FR-030, research R9). Field order: `kind`, `path`, 
 | `stale` | `StaleEntry`: `status` may be `escalated`; `passed_on` (`{ "reviewed", "origin", "origin_fp" }` \| null), `question` \| null, `caveat` \| null, `change` (`TextChange`), `requirements` ([RequirementEntry], direct only, with text). `counts.escalated`. `snapshot`: `"committed"` \| `"explicit"` \| `"none"`. |
 | `lock` | `refused_by.escalated` ([StaleEntry]); `refused_by.escalated_findings`; `snapshot_written: bool`; with `--check`, `snapshot_check`: `"match"` \| `"mismatch"`. |
 | `ack` | `Ack` gains `origin`?, `origin_fp`?, `caveat`?; `removed_escalations` ([Escalation]). |
-| `impact` | `graph_findings` (findings that remove a node or reference, FR-038); `queried` (bool, true without `--changed`, FR-037). |
+| `impact` | `graph_findings` (FR-038): despite its name, the number of declared documents, sections and references missing from the graph, counted from what parsing declared and the graph holds, not from findings (a document: a file with a frontmatter block but no node, or an unreadable file; a section: a heading's anchor that is not a section node; a reference: a frontmatter `refs` item or reference marker that is not an edge, including ignored ones such as misplaced markers or items under a dropped duplicate key); it drives the text warning. `queried` (bool, true without `--changed`, FR-037). |
 | `validate` | `Finding` gains `escalation_question` (string \| null). Counts unchanged. |
 | `hook claude stop` (`--format json`) | `result.outcome` (as `check`). |
 | `new`, `link`, `rename-id` | `edits` may list `plumb.escalations` and `plumb.snapshot`. |

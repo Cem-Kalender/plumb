@@ -40,7 +40,7 @@ untouched file), `already-escalated`, `no-lock`, `conflict`, `malformed`.
 | `ack --prune` | Also compares `origin_fp`. | FR-024 |
 | `stale [--baseline <lock>] [--baseline-snapshot <file>]` | Reports `escalated`, passed-on pairs, old/new text and requirements. Old text comes from `--baseline-snapshot`, else `plumb.snapshot` next to the baseline lock (`--baseline`'s directory), else the committed one. Exit: 1 if any unresolved; else 6 if any escalated; else 0 (4 as before). | FR-008, FR-016, FR-017 |
 | `lock [--check]` | Also refuses on escalated pairs and lists questions. Writes `plumb.snapshot` with `plumb.lock`; `--check` compares both. | FR-009, FR-014, FR-015 |
-| `impact <target> …` | Text output without `--changed` uses "Queried" and "Review if this changes"; the findings warning counts only graph-affecting findings (`validation_findings` keeps its meaning, new `graph_findings` drives the warning). Post-edit output adds requirements. | FR-037, FR-038 |
+| `impact <target> …` | Text output without `--changed` uses "Queried" and "Review if this changes"; the warning counts declared documents, sections and references missing from the graph (`validation_findings` keeps its meaning, new `graph_findings` holds that count and drives the warning). Post-edit output adds requirements. | FR-037, FR-038 |
 | `validate` | Shows the question of escalated findings; reports `escalations.*` file rules. Exit unchanged. | FR-004b, FR-013 |
 | `rename-id` | Also rewrites `plumb.escalations` and re-keys `plumb.snapshot`. | FR-055 |
 | `guide` | Adds the corpus root (relative to the project directory, i.e. the parent of the guide's `.claude` directory, else the guide file's directory) and the decision rules. | FR-031, FR-048–FR-051 |
