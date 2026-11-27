@@ -3,6 +3,7 @@
 //! discovery + parsing (`debug-parse`); each story adds its commands here, sorted by fixture.
 
 mod common;
+mod mcp_session;
 
 use common::{assert_deterministic, fixture_dir, generated_corpus};
 
@@ -639,6 +640,71 @@ fn escalation_commands() {
                 );
             }
         }
+    }
+}
+
+/// US6a (T070): the recorded MCP sessions of the 001-command tools (with their tool lists) and
+/// MCP calls on a generated broken corpus, with shuffled listings
+/// and 1/8 threads: byte-identical protocol output (`session-truncated` covers the
+/// 40,000-character cut).
+#[test]
+fn mcp_sessions() {
+    use mcp_session::{Step, golden, project, serve};
+    use plumb::fs::{Lister, WalkdirLister};
+    static SHUFFLED_A: common::ShuffledLister = common::ShuffledLister { seed: 0x9e37_79b9 };
+    static SHUFFLED_B: common::ShuffledLister = common::ShuffledLister { seed: 42 };
+    let variants: [(&'static (dyn Lister + Send + Sync), usize); 4] = [
+        (&WalkdirLister, 1),
+        (&SHUFFLED_A, 8),
+        (&SHUFFLED_B, 1),
+        (&WalkdirLister, 8),
+    ];
+    let run = |dir: &std::path::Path, args: &[&str], steps: Vec<Step>, v: usize| {
+        let (lister, threads) = variants[v];
+        let s = serve(args, dir, steps, Some(threads), lister);
+        assert_eq!(s.code, 0, "{}", s.stderr);
+        s.stdout.replace(dir.to_str().unwrap(), "<DIR>")
+    };
+    for (name, root) in [
+        ("session-initialize", "kb"),
+        ("session-validate", "kb"),
+        ("session-errors", "missing"),
+        ("session-list-changed", "kb"),
+        ("session-truncated", "kb"),
+    ] {
+        let outputs: Vec<String> = (0..variants.len())
+            .map(|v| {
+                let dir = project();
+                run(dir.path(), &["--root", root], golden(name, &[]).0, v)
+            })
+            .collect();
+        for o in &outputs[1..] {
+            assert_eq!(&outputs[0], o, "{name}");
+        }
+    }
+    let call = |id: u32, tool: &str, args: serde_json::Value| {
+        Step::Send(
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "method": "tools/call",
+                               "params": {"name": tool, "arguments": args}})
+            .to_string(),
+        )
+    };
+    let dir = common::generated_broken_corpus(5, 1000);
+    let outputs: Vec<String> = (0..variants.len())
+        .map(|v| {
+            let steps = vec![
+                Step::Send(r#"{"jsonrpc":"2.0","id":0,"method":"tools/list"}"#.into()),
+                call(1, "validate", serde_json::json!({})),
+                call(2, "validate", serde_json::json!({"limit": 3})),
+                call(3, "stale", serde_json::json!({})),
+            ];
+            run(dir.path(), &[], steps, v)
+        })
+        .collect();
+    let full: serde_json::Value = serde_json::from_str(outputs[0].lines().nth(1).unwrap()).unwrap();
+    assert_eq!(full["result"]["structuredContent"]["exit_code"], 1);
+    for o in &outputs[1..] {
+        assert_eq!(&outputs[0], o, "generated corpus");
     }
 }
 

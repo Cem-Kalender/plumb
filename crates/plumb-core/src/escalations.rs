@@ -503,13 +503,18 @@ pub fn pair_key(entry: &StaleEntry) -> EscalationKey<'_> {
     )
 }
 
-/// The valid finding escalations, keyed (path, rule, value) → question (first in file order).
+/// The valid finding escalations, keyed (path, rule, value) → question. Conflicting entries
+/// (same key, different questions; `escalations.conflict`) keep the smallest question, as
+/// [`PairIndex`] does, so the result never depends on file order.
 pub fn finding_index(escalations: &[Escalation]) -> BTreeMap<&FindingKey, &str> {
-    let mut index = BTreeMap::new();
+    let mut index: BTreeMap<&FindingKey, &str> = BTreeMap::new();
     for e in escalations {
         if let Escalation::Finding(f) = e {
             crate::work::lookup(index.len());
-            index.entry(&f.finding).or_insert(f.question.as_str());
+            let q = index.entry(&f.finding).or_insert(f.question.as_str());
+            if f.question.as_str() < *q {
+                *q = f.question.as_str();
+            }
         }
     }
     index

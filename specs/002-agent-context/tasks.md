@@ -301,17 +301,17 @@ CLI's JSON for the same input.
 
 ### Tests first
 
-- [ ] T063 [P] [US6] Write hand-written MCP session goldens in `tests/fixtures/mcp/`: `session-initialize.jsonl` (protocol version, capabilities, instructions), `session-validate.jsonl`, `session-errors.jsonl` (unknown method `-32601`, including the `server/discover` probe Claude Code sends before `initialize`, bad JSON `-32700`, bad params `-32602`, root error inside a tool result), `session-list-changed.jsonl` (`plumb.toml` changed between calls) and `session-truncated.jsonl` (serialized `structuredContent` over 40,000 characters: cut at whole entries with the `truncation` object). The test runner is `crates/plumb/tests/mcp.rs` (contracts/mcp.md).
-- [ ] T064 [P] [US6] Write tool-definition goldens in `crates/plumb-core/tests/mcp_tools.rs`: the expected `tools/list` JSON for the 001-command tools (`validate`, `impact`, `stale`, `ack`, `new`, `link`, `rename_id`, `lock`) on the example schema, written by hand (descriptions, `oneOf` enums for `doc_type`/`ref_type` with class, output schemas). Covers data-model.md `ToolDef.input_schema`, `ToolDef.description`.
-- [ ] T065 [P] [US6] Write equivalence tests in `crates/plumb/tests/mcp.rs`: for every 001-command tool on `tests/fixtures/invoicing`, `structuredContent` minus `exit_code`, `guidance` and `truncation` equals the CLI's `--format json` envelope, every fact in the text block is also in `structuredContent`, and write tools produce the same files (SC-017).
+- [X] T063 [P] [US6] Write hand-written MCP session goldens in `tests/fixtures/mcp/`: `session-initialize.jsonl` (protocol version, capabilities, instructions), `session-validate.jsonl`, `session-errors.jsonl` (unknown method `-32601`, including the `server/discover` probe Claude Code sends before `initialize`, bad JSON `-32700`, bad params `-32602`, root error inside a tool result), `session-list-changed.jsonl` (`plumb.toml` changed between calls) and `session-truncated.jsonl` (serialized `structuredContent` over 40,000 characters: cut at whole entries with the `truncation` object). The test runner is `crates/plumb/tests/mcp.rs` (contracts/mcp.md).
+- [X] T064 [P] [US6] Write tool-definition goldens in `crates/plumb-core/tests/mcp_tools.rs`: the expected `tools/list` JSON for the 001-command tools (`validate`, `impact`, `stale`, `ack`, `new`, `link`, `rename_id`, `lock`) on the example schema, written by hand (descriptions, `oneOf` enums for `doc_type`/`ref_type` with class, output schemas). Covers data-model.md `ToolDef.input_schema`, `ToolDef.description`.
+- [X] T065 [P] [US6] Write equivalence tests in `crates/plumb/tests/mcp.rs`: for every 001-command tool on `tests/fixtures/invoicing`, `structuredContent` minus `exit_code`, `guidance` and `truncation` equals the CLI's `--format json` envelope, every fact in the text block is also in `structuredContent`, and write tools produce the same files (SC-017).
 
 ### Implementation
 
-- [ ] T066 [US6] Implement `crates/plumb-core/src/mcp_tools.rs`: tool definitions for the 001-command tools from fixed text and the schema, output schemas from `schemas/`, and the schema hash (research R12; data-model.md `ToolDef.*`).
-- [ ] T067 [US6] Implement JSON-RPC framing and errors in `crates/plumb/src/mcp/jsonrpc.rs`, and the lifecycle (initialize with the pinned version, ping, tools/list, `list_changed`, shutdown on EOF) in `crates/plumb/src/mcp/server.rs` (research R1).
-- [ ] T068 [US6] Implement tool dispatch for the 001-command tools in `crates/plumb/src/mcp/tools.rs`. It maps to the same command functions as the CLI, builds results (`structuredContent` = envelope + `exit_code` + `guidance` + `truncation` when capped, with the 40,000-character cap and whole-entry cutting on its serialized size; text block capped at 9,000 characters saying the same; second text block = serialized `structuredContent`; `isError` only for 2/3/5; contracts/mcp.md "Results"), and supports the `address`/`limit` narrowing (FR-042, FR-042a; research R11).
-- [ ] T069 [US6] Add the `plumb mcp` command in `crates/plumb/src/cli.rs`.
-- [ ] T070 [US6] Add the 001-command MCP sessions and their tool list to `crates/plumb/tests/determinism.rs`.
+- [X] T066 [US6] Implement `crates/plumb-core/src/mcp_tools.rs`: tool definitions for the 001-command tools from fixed text and the schema, output schemas from `schemas/`, and the schema hash (research R12; data-model.md `ToolDef.*`).
+- [X] T067 [US6] Implement JSON-RPC framing and errors in `crates/plumb/src/mcp/jsonrpc.rs`, and the lifecycle (initialize with the pinned version, ping, tools/list, `list_changed`, shutdown on EOF) in `crates/plumb/src/mcp/server.rs` (research R1).
+- [X] T068 [US6] Implement tool dispatch for the 001-command tools in `crates/plumb/src/mcp/tools.rs`. It maps to the same command functions as the CLI, builds results (`structuredContent` = envelope + `exit_code` + `guidance` + `truncation` when capped, with the 40,000-character cap and whole-entry cutting on its serialized size; text block capped at 9,000 characters saying the same; second text block = serialized `structuredContent`; `isError` only for 2/3/5; contracts/mcp.md "Results"), and supports the `address`/`limit` narrowing (FR-042, FR-042a; research R11).
+- [X] T069 [US6] Add the `plumb mcp` command in `crates/plumb/src/cli.rs`.
+- [X] T070 [US6] Add the 001-command MCP sessions and their tool list to `crates/plumb/tests/determinism.rs`.
 
 **Checkpoint**: US6a independently testable; gate passes.
 
@@ -368,12 +368,12 @@ next-step rule (FR-034–FR-036, FR-039 display).
 
 ### Tests first
 
-- [ ] T080 [P] [US7] Write the hand-written expected guide `tests/fixtures/guide/decision-rules/.claude/skills/plumb/SKILL.md` for the example schema. Include a variant schema without hard types (rules present, no type names) and a variant with MCP configured. Tests go in `crates/plumb-core/tests/guide.rs`; `guide --check` detects drift.
+- [X] T080 [P] [US7] Write the hand-written expected guide `tests/fixtures/guide/decision-rules/.claude/skills/plumb/SKILL.md` for the example schema. Include a variant schema without hard types (rules present, no type names) and a variant with MCP configured. Tests go in `crates/plumb-core/tests/guide.rs`; `guide --check` detects drift.
 
 ### Implementation
 
-- [ ] T081 [US7] Add the workflow and decision rules 1–6 (with hard/soft types listed from the schema) and the MCP-or-CLI section to `crates/plumb-core/src/guide.rs` (FR-048–FR-051).
-- [ ] T082 [US7] Update the committed guide examples and `docs/` references; check `guide --check` in `examples/github-actions/plumb.yml`.
+- [X] T081 [US7] Add the workflow and decision rules 1–6 (with hard/soft types listed from the schema) and the MCP-or-CLI section to `crates/plumb-core/src/guide.rs` (FR-048–FR-051).
+- [X] T082 [US7] Update the committed guide examples and `docs/` references; check `guide --check` in `examples/github-actions/plumb.yml`.
 
 **Checkpoint**: US7 independently testable; gate passes.
 

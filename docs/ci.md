@@ -18,7 +18,10 @@ It runs, in order:
 3. **`plumb lock --check`** — the committed `plumb.lock` must be exactly what `plumb lock` writes
    for the corpus (after line-ending normalization). This also guards lock merge conflicts:
    take either side and run `plumb lock` (FR-025c).
-4. **`plumb ack --prune`** on pushes to `main` only — removes acknowledgements whose dependency
+4. **`plumb guide --check`** — the committed agent guide (`.claude/skills/plumb/SKILL.md` below
+   the corpus root, or the path given with `--out`) must be exactly what `plumb guide` writes
+   for the current `plumb.toml`, including the workflow and decision rules (002 FR-051).
+5. **`plumb ack --prune`** on pushes to `main` only — removes acknowledgements whose dependency
    fingerprint differs from the lock, and commits the result. Pull requests keep their
    acknowledgements, because CI compares them against the target branch's lock (FR-030).
    Pruning never changes a staleness result; it refuses if the lock is out of date.

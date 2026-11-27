@@ -56,7 +56,7 @@ fn example_schema_matches_contract() {
 /// Fixture schemas (relative to `tests/fixtures`) that deliberately do not extend the example
 /// schema, with the reason. Each must exist and must really deviate (checked below), so this
 /// list cannot hide drift or go stale.
-const DELIBERATE_DEVIATIONS: [(&str, &str); 3] = [
+const DELIBERATE_DEVIATIONS: [(&str, &str); 4] = [
     (
         "hooks/changes/invalid-schema/files/plumb.toml",
         "a plumb.toml that does not parse, for the hook adapters' error paths (US5)",
@@ -69,6 +69,11 @@ const DELIBERATE_DEVIATIONS: [(&str, &str); 3] = [
         "guide/kinds/plumb.toml",
         "a minimal schema covering every guide rendering branch (field kinds, no terms, \
          allow_cycles, class selector, max) that the example schema lacks (US8)",
+    ),
+    (
+        "guide/decision-rules/no-hard/plumb.toml",
+        "a schema without hard reference types, for the guide's decision rules naming no type \
+         (002 US7 scenario 2)",
     ),
 ];
 

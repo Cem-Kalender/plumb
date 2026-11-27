@@ -952,3 +952,52 @@ fn stop_block_passed_on() {
     .join("\n");
     assert_eq!(r, want);
 }
+
+/// Review note (US1): an escalated passed-on pair is named on the "Already escalated" line with
+/// its `--origin`. passed-on-origins: proc-x#step-1 has a passed-on pair on rule-i#s per origin;
+/// the one from rule-o2#s is escalated, the one from rule-o1#s stays unresolved.
+#[test]
+fn stop_blocked_names_escalated_passed_on_pair_with_origin() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("passed-on-origins/base"), dir.path());
+    std::fs::remove_file(dir.path().join("README.md")).ok();
+    let cli = |args: &[&str]| {
+        let out = run(args, dir.path(), "", &WalkdirLister, None);
+        assert_eq!(out.code, 0, "{args:?}: {}", out.stdout);
+    };
+    cli(&["lock"]);
+    copy_dir(
+        &fixture_dir("passed-on-origins/changes/v2/files"),
+        dir.path(),
+    );
+    for o in ["rule-o1#s", "rule-o2#s"] {
+        cli(&["ack", "rule-i#s", "--on", o, "--reason", "Holds."]);
+    }
+    cli(&[
+        "escalate",
+        "proc-x#step-1",
+        "--on",
+        "rule-i#s",
+        "--origin",
+        "rule-o2#s",
+        "--question",
+        "Does the reminder state the new rate?",
+    ]);
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    assert!(
+        r.ends_with(
+            "\nAlready escalated, waiting on the user (not for you to resolve): proc-x#step-1 on rule-i#s --origin rule-o2#s."
+        ),
+        "{r}"
+    );
+    assert!(
+        r.contains(
+            "- proc-x#step-1 depends on rule-i#s (reviewed because its dependency rule-o1#s changed): plumb ack proc-x#step-1 --on rule-i#s --origin rule-o1#s --reason \"…\" | plumb escalate proc-x#step-1 --on rule-i#s --origin rule-o1#s --question \"…\""
+        ),
+        "{r}"
+    );
+}

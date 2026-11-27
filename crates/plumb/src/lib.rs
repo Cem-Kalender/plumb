@@ -8,6 +8,7 @@ pub mod context;
 pub mod exit;
 pub mod fs;
 pub mod hook;
+pub mod mcp;
 pub mod render;
 
 use std::ffi::OsString;
@@ -86,6 +87,10 @@ where
     let input = &input;
     // `--cwd` applies here, once, for every command (002 R9).
     let env = &context::effective_env(&cli, env);
+    if matches!(cli.command, Command::Mcp) {
+        // The server reads stdin line by line and runs each tool call in the pool itself.
+        return mcp::server::run(&cli, env, stdin, out, err);
+    }
     match env.threads {
         Some(n) => match rayon::ThreadPoolBuilder::new().num_threads(n).build() {
             Ok(pool) => {
@@ -108,7 +113,7 @@ where
     }
 }
 
-fn dispatch(
+pub(crate) fn dispatch(
     cli: &Cli,
     env: &Env<'_>,
     input: &Result<String, String>,
@@ -203,6 +208,8 @@ fn dispatch(
             check,
         } => commands::guide::run(cli, env, out_arg.as_deref(), *check, out),
         Command::DebugParse => debug_parse(cli, env, out),
+        // Handled in `run_io` (it needs stdin as a stream); here only with an empty stdin.
+        Command::Mcp => mcp::server::run(cli, env, &mut std::io::empty(), out, err),
     }
 }
 
@@ -212,21 +219,44 @@ pub(crate) fn resolve_root(cli: &Cli, env: &Env<'_>) -> Result<PathBuf, Box<Outp
     context::InvocationContext::new(cli, env).resolve_root()
 }
 
-/// Output for failures before any result exists (no corpus, schema errors): exit 3.
-fn emit_errors(cli: &Cli, out: &mut dyn Write, errors: Vec<OutputError>) -> i32 {
+/// Write a command's output in `cli.format`: `json()` or `text(out)`. With `cli.text_copy` (set
+/// by the MCP server only), a JSON run also renders the text output into that buffer, so one run
+/// yields both renderings of the same result.
+pub(crate) fn emit(
+    cli: &Cli,
+    out: &mut dyn Write,
+    json: impl FnOnce() -> String,
+    text: impl FnOnce(&mut dyn Write),
+) {
     match cli.format {
         Format::Json => {
-            let env = Envelope::new(cli.command.name(), false, serde_json::Value::Null, errors);
-            let _ = write!(out, "{}", env.to_json());
-        }
-        Format::Text => {
-            let mut errors = errors;
-            errors.sort();
-            for e in &errors {
-                let _ = writeln!(out, "{}", render::error_line(e));
+            let _ = write!(out, "{}", json());
+            if let Some(copy) = &cli.text_copy {
+                let mut buf = Vec::new();
+                text(&mut buf);
+                if let Ok(mut c) = copy.lock() {
+                    c.extend_from_slice(&buf);
+                }
             }
         }
+        Format::Text => text(out),
     }
+}
+
+/// Output for failures before any result exists (no corpus, schema errors): exit 3.
+pub(crate) fn emit_errors(cli: &Cli, out: &mut dyn Write, errors: Vec<OutputError>) -> i32 {
+    let mut sorted = errors.clone();
+    sorted.sort();
+    emit(
+        cli,
+        out,
+        || Envelope::new(cli.command.name(), false, serde_json::Value::Null, errors).to_json(),
+        |out| {
+            for e in &sorted {
+                let _ = writeln!(out, "{}", render::error_line(e));
+            }
+        },
+    );
     Exit::Schema.code()
 }
 

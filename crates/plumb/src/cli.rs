@@ -34,6 +34,11 @@ pub struct Cli {
     pub format: Format,
     #[command(subcommand)]
     pub command: Command,
+    /// Set by the MCP server only (002 US6), never from the command line: a command run with
+    /// `--format json` also renders its text output into this buffer, so a write tool writes
+    /// once and still gets both renderings (`crate::emit`).
+    #[arg(skip)]
+    pub text_copy: Option<std::sync::Mutex<Vec<u8>>>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -124,6 +129,8 @@ pub enum Command {
     },
     /// Export the full graph.
     Graph,
+    /// MCP server over stdio for agent clients (002 contracts/mcp.md).
+    Mcp,
     /// Agent hook adapters.
     Hook {
         #[command(subcommand)]
@@ -164,6 +171,7 @@ impl Command {
             Command::RenameId { .. } => "rename-id",
             Command::Guide { .. } => "guide",
             Command::Graph => "graph",
+            Command::Mcp => "mcp",
             Command::Hook {
                 agent:
                     HookAgent::Claude {

@@ -558,6 +558,33 @@ fn escalated_finding_stays_a_finding() {
     assert_eq!(without.result.findings[0].escalation_question, None);
 }
 
+/// Conflicting finding escalations (same key, different questions) resolve like pairs: the
+/// smallest question, whatever the file order.
+#[test]
+fn finding_conflict_takes_the_smallest_question() {
+    let line = |q: &str| {
+        format!(
+            "{{\"finding\":{{\"path\":\"procedures/disputes.md\",\"rule\":\"constraint.min\",\"value\":\"0\"}},\"question\":\"{q}\"}}\n"
+        )
+    };
+    for text in [
+        format!("{HEADER}{}{}", line("B?"), line("A?")),
+        format!("{HEADER}{}{}", line("A?"), line("B?")),
+    ] {
+        let mut f = files(Some("finding-escalated"));
+        f.insert("plumb.escalations".into(), text);
+        let v = plumb_core::validate::validate(&corpus_from_files(&f));
+        let q: Vec<Option<&str>> = v
+            .result
+            .findings
+            .iter()
+            .filter(|f| f.rule.as_str() == "constraint.min")
+            .map(|f| f.escalation_question.as_deref())
+            .collect();
+        assert_eq!(q, [Some("A?")]);
+    }
+}
+
 /// Scenario 10: the escalation expires when its finding is gone, and a finding with a different
 /// value is not covered.
 #[test]

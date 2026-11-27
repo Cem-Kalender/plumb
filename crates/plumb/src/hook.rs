@@ -625,7 +625,7 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                 .refused_by
                 .escalated
                 .iter()
-                .map(|e| format!("{} on {}", e.dependent, e.dependency))
+                .map(|e| format!("{} on {}{}", e.dependent, e.dependency, origin_arg(e)))
                 .chain(r.refused_by.escalated_findings.iter().map(|f| {
                     format!(
                         "{} {} [{}]",
