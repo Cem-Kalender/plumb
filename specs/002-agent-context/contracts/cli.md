@@ -9,6 +9,8 @@ mentioned here is unchanged. Requirement IDs refer to [spec.md](../spec.md).
 |--------|---------|---------|
 | `--root <dir>` | as 001 | Relative values resolve against `--cwd`, except in `hook` and `mcp`, where they resolve against `CLAUDE_PROJECT_DIR` when set (FR-029, research R7). |
 | `--cwd <dir>` | process working directory | New. The working directory for resolving relative paths and for path errors (FR-030, R9). |
+| `--project-dir <dir>` | `CLAUDE_PROJECT_DIR` (hook and mcp only) | New. Explicit project directory for root resolution; pinned in tests (FR-029, R9). |
+| `--expect-version <version>` | none | New. Written by `plumb plugin` into every hook and MCP command. If it differs from the binary's version, every hook output (post-edit `additionalContext`, stop `reason` or `systemMessage`) and every MCP tool result starts with `plumb: version mismatch — plugin generated for <v1>, running <v2>; install <v1> or run plumb plugin again.` The command otherwise runs normally (FR-046). |
 | `--format json\|text` | `text` | Unchanged. |
 
 ## New commands

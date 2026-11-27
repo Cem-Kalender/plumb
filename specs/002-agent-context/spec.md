@@ -120,6 +120,18 @@ CI pipelines.
   file, only plumb's keys, everything else preserved byte for byte where possible; invalid JSON and
   symbolic links are refused; atomic write; `--check` reports drift without writing (FR-045c).
 
+### Session 2026-11-27 (analyze remediation, product lead)
+
+- Q: How does a plugin user learn that the plumb binary is missing or does not match? → A: A missing
+  binary shows the agent environment's command error and the docs name the install step; generated
+  hook and MCP commands pass the expected plumb version, and plumb reports a mismatch in hook output
+  and tool results, never silently (FR-046).
+- Q: Is the project directory an explicit input? → A: Yes; a `--project-dir` option overrides the
+  agent environment's project directory and is pinned in tests (FR-029).
+- Q: What are the MCP size thresholds? → A: Text rendering capped at 9,000 characters (as the
+  hooks); the serialized JSON is replaced by an explicit notice above 40,000 characters, below
+  Claude Code's 50,000-character file threshold (FR-042a).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Escalate a decision to the user (Priority: P1)
@@ -605,7 +617,8 @@ rule.
 - **FR-023**: Each passed-on pair (dependent, intermediate, origin) MUST be reported once, also when
   reached along several paths or around an allowed cycle; the computation MUST terminate and take
   time linear in the size of the graph per origin. A dependent with several origins gets one pair
-  per origin.
+  per origin. No passed-on pair is created for a (dependent, dependency) that is already directly
+  stale, because the direct pair already requires review.
 - **FR-024**: Passed-on pairs exist only relative to the baseline lock: once `plumb lock` succeeds,
   none remain. `ack --prune` and `escalate --prune` treat origin fields like the dependency
   fingerprint.
@@ -631,7 +644,8 @@ rule.
 - **FR-029**: The hook entry points MUST resolve a relative corpus root against the project
   directory reported by the agent environment, not against the process working directory, so the
   same configuration works whatever directory the agent's shell is in. If no project directory is
-  reported, they use the working directory and say so in any error.
+  reported, they use the working directory and say so in any error. A `--project-dir` option
+  overrides the reported project directory (explicit input, pinned in tests; Principle I).
 - **FR-030**: Every error that involves locating the corpus or a path (no `plumb.toml` found, a root
   that does not exist, a file outside the corpus root, a path that cannot be read) MUST state the
   working directory, the path as given, the path as resolved, and a concrete fix. This applies to
@@ -690,6 +704,7 @@ rule.
   the client per session, in the same single binary, with no network access and no process that
   outlives the client session. It MUST expose these tools: status, check, validate, impact (with
   `changed` and `soft` options), requirements, stale, ack, escalate, new, link, rename-id and lock.
+  MCP tool names use underscores (`rename_id`).
   Maintenance operations (`ack --prune`, `ack --normalize`, `escalate --prune`, `escalate
   --normalize`), `guide`, `graph` and the hook adapters stay CLI-only.
 - **FR-041**: Each tool MUST have an input schema and a description that says what the tool does
@@ -704,9 +719,11 @@ rule.
 - **FR-042a**: MCP tool results MUST never be truncated silently. The text rendering uses the same
   cap and truncation notice as the hooks (001 hook contract). Tools that can return long lists or
   texts (status, check, validate, impact, requirements, stale) MUST accept a parameter that narrows
-  the result (for example a single address). The structured JSON result is complete unless it would
-  exceed the client's documented result-size limit; then the result says explicitly that it was
-  cut, how much was omitted and how to narrow the call.
+  the result (for example a single address) and a maximum number of entries. The text rendering is
+  capped at 9,000 characters. The structured JSON result is complete unless its serialized form
+  exceeds 40,000 characters (below Claude Code's 50,000-character threshold, above which it moves
+  results to a file); then the result says explicitly that it was cut, how much was omitted and how
+  to narrow the call.
 - **FR-043**: Every tool call MUST read the current schema and corpus (any cache is an optimization
   only, per the constitution). When the schema has changed since the tool list was produced, the
   server MUST regenerate the tool list and notify the client that it changed.
@@ -737,10 +754,15 @@ rule.
   a file that is not valid JSON and a path that is or passes through a symbolic link (as 001's
   writers), and writes atomically. `--check` reports drift in these keys without writing.
 - **FR-046**: The plugin MUST require the plumb binary to be installed separately (one binary per
-  platform, 001) and MUST report a clear error naming the missing binary and the expected version
-  when it is absent or too old.
+  platform, 001). A missing binary is reported by the agent environment's own command error, and
+  the documentation names the install step and the expected version. Every generated hook and MCP
+  command MUST pass the plumb version it was generated with (`--expect-version <version>`); when the
+  running binary's version differs, plumb MUST report the mismatch (both versions and the fix:
+  install that version or regenerate with `plumb plugin`) in every hook output and every tool
+  result, never silently, and otherwise behave normally.
 - **FR-047**: The plain CLI, the documented hook configuration of 001 (as amended by FR-029) and CI
-  usage MUST keep working without the plugin or the MCP server.
+  usage MUST keep working without the plugin or the MCP server (the CLI test suite runs without
+  either).
 
 **Guide decision rules (gap 6)**
 

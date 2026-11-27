@@ -43,6 +43,7 @@ path-related `input` errors (FR-030, research R9). Field order: `kind`, `path`, 
 
 - escalations: pair entries by (dependent, dependency, fp, origin, origin_fp), then finding
   entries by (path, rule, value)
-- stale entries: (dependent, dependency, origin) — direct pairs (no origin) first
+- stale entries: (dependent, dependency, origin) — direct pairs (no origin) first; for direct pairs
+  this is exactly 001's order (dependent, dependency)
 - requirement entries: (distance, address)
 - status `changed`: address

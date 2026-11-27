@@ -157,12 +157,13 @@ Ordered like impact: (`distance`, `address`). Cycles are reported as `CycleCompo
 
 ## Path resolution (FR-029–FR-033)
 
-### Invocation context
+### InvocationContext
 
 | Field | Type | Notes |
 |-------|------|-------|
 | `cwd` | absolute path | The process working directory, or `--cwd` (R9). The only source of absolute paths in output. |
-| `project_dir` | `Option<path>` | Hooks: `CLAUDE_PROJECT_DIR` (R7); MCP: the server's start directory. |
+| `project_dir` | `Option<path>` | `--project-dir`, else (hook and mcp only) `CLAUDE_PROJECT_DIR` (R7, R9); MCP without either: the server's start directory. |
+| `expect_version` | `Option<String>` | `--expect-version`; a difference from the binary's version adds a mismatch notice to every hook output and tool result (FR-046). |
 | `root_arg` | `Option<String>` | `--root` as given. |
 | `root` | resolved absolute path | Relative `root_arg` → against `project_dir` in hooks and MCP, against `cwd` otherwise. |
 

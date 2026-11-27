@@ -142,6 +142,8 @@ and get a verification task. Local Claude Code: 2.1.332.
 
 ## R9. Working directory as an explicit input (FR-030)
 
+- **Project directory**: a global `--project-dir <dir>` option overrides `CLAUDE_PROJECT_DIR`
+  (used only by `hook` and `mcp`), so tests pin it like `--cwd`.
 - **Decision**: a global `--cwd <dir>` option (default: the process working directory) defines
   the directory against which relative paths are resolved and which path errors display. Tests
   pin it. JSON `errors` entries gain `cwd` and `resolved` (absolute, only for kind `no-corpus` and

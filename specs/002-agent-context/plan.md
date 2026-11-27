@@ -70,7 +70,7 @@ the seed-1 2,000-file corpus is ≈ 1.1 MB with 2,547 entries (research R2).
 - 12 MCP tools;
 - 3 new committed or generated file kinds;
 - 3 new finding rule codes (`escalations.*`);
-- 56 FRs + 3 lettered.
+- 56 FRs + 6 lettered (FR-004a/b, FR-042a, FR-045a/b/c).
 
 ## Constitution Check
 
@@ -82,8 +82,9 @@ Pre-design check (2026-11-27):
   - Results (staleness incl. passed-on pairs, completion outcome, requirements) are pure functions
     of files, schema, lock, acks, escalations and arguments.
   - The line diff is advisory rendering only.
-  - The working directory enters only through `--cwd`/process cwd, and `CLAUDE_PROJECT_DIR` through
-    the environment the hook defines; both are explicit inputs, pinned in tests (R9).
+  - The working directory enters only through `--cwd` (default: process cwd), and the project
+    directory through `--project-dir` (default: `CLAUDE_PROJECT_DIR` in hook and mcp); both are
+    explicit, overridable inputs pinned in tests (R9).
   - MCP output is golden-tested as a byte stream; no IDs or timestamps are generated (request IDs
     are echoed).
 - [x] **II. Schema single source**: guide rules, MCP tool descriptions and the plugin are generated
@@ -202,7 +203,8 @@ clarification). SC-001 to SC-009 are graded on this run.
 3. Core: acks v2 and escalations file → statuses (`escalated`) → snapshot write/read → TextChange
    → passed-on review → requirements → completion → status. Each step comes with fixtures and goldens.
 4. CLI: context and path errors → new commands → stop and post-edit adapters → guide rules.
-5. MCP server → plugin generation → docs and examples.
+5. MCP server: framing and 001-command tools (US6a, can start after the foundation), then the
+   new-command tools, `--expect-version`, plugin generation, docs and examples (US6b).
 6. Benchmarks and snapshot size → determinism sweep → eval harness variant and re-run.
 
 ## Decisions on the plan's open questions (product lead, 2026-11-27)
