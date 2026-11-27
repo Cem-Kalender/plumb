@@ -62,6 +62,9 @@ pub fn run(cli: &Cli, env: &Env<'_>, baseline: Option<&Path>, out: &mut dyn Writ
         Format::Text => {
             for e in &s.result.entries {
                 let _ = writeln!(out, "{}", render::stale_line(e));
+                for line in render::passed_on_text_lines(e) {
+                    let _ = writeln!(out, "{line}");
+                }
             }
             errors.sort();
             // The summary line already says "no baseline"; print it once.

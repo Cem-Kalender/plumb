@@ -1,5 +1,6 @@
-//! `plumb ack <dependent> --on <dependency> --reason <text>`, `ack --prune` and
-//! `ack --normalize` (US4, T082). Writes `plumb.acks` atomically and never through a link.
+//! `plumb ack <dependent> --on <dependency> [--origin <address>] --reason <text>`,
+//! `ack --prune` and `ack --normalize` (US4, T082; `--origin`: 002 FR-022). Writes
+//! `plumb.acks` atomically and never through a link.
 
 use std::io::Write;
 
@@ -13,6 +14,7 @@ use crate::{Env, load, located_input_errors, render, resolve_root};
 pub struct Args<'a> {
     pub dependent: Option<&'a str>,
     pub on: Option<&'a str>,
+    pub origin: Option<&'a str>,
     pub reason: Option<&'a str>,
     pub prune: bool,
     pub normalize: bool,
@@ -30,16 +32,17 @@ fn op<'a>(a: &Args<'a>) -> Result<Op<'a>, &'static str> {
             Ok(Op::Ack(AckRequest {
                 dependent,
                 dependency,
+                origin: a.origin,
                 reason,
             }))
         }
-        (None, None, None, true, false) => Ok(Op::Prune),
-        (None, None, None, false, true) => Ok(Op::Normalize),
+        (None, None, None, true, false) if a.origin.is_none() => Ok(Op::Prune),
+        (None, None, None, false, true) if a.origin.is_none() => Ok(Op::Normalize),
         (Some(_), _, _, false, false) => {
             Err("ack needs <dependent>, --on <dependency> and --reason <text>")
         }
         _ => Err(
-            "use one of: ack <dependent> --on <dependency> --reason <text> | ack --prune | ack --normalize",
+            "use one of: ack <dependent> --on <dependency> [--origin <address>] --reason <text> | ack --prune | ack --normalize",
         ),
     }
 }
