@@ -1,0 +1,447 @@
+//! MCP tool definitions (002 FR-040, FR-041, FR-043; research R12; data-model.md `ToolDef`;
+//! contracts/mcp.md "Tools"). Fixed text per tool plus the schema-derived parts: `new.doc_type`
+//! and `link.ref_type` are `oneOf` lists of `{const, description}` built from the schema's
+//! document and reference types (reference types add their class). Output schemas are the
+//! committed `schemas/<command>.schema.json` extended by `exit_code`, `guidance` and
+//! `truncation` (contracts/mcp.md "Results"). Byte-identical for the same schema and plumb
+//! version; IO-free (the committed schemas are compiled in).
+
+use serde_json::{Map, Value, json};
+
+use crate::schema::{RefClass, Schema};
+
+/// Every tool, in the contract's order (contracts/mcp.md "Tools").
+pub const TOOL_NAMES: [&str; 12] = [
+    "status",
+    "check",
+    "validate",
+    "impact",
+    "requirements",
+    "stale",
+    "ack",
+    "escalate",
+    "new",
+    "link",
+    "rename_id",
+    "lock",
+];
+
+/// data-model.md `ToolDef`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ToolDef {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub input_schema: Value,
+    pub output_schema: Value,
+}
+
+impl ToolDef {
+    /// The MCP `Tool` object: `name`, `description`, `inputSchema`, `outputSchema`.
+    pub fn to_json(&self) -> Value {
+        json!({
+            "name": self.name,
+            "description": self.description,
+            "inputSchema": self.input_schema,
+            "outputSchema": self.output_schema,
+        })
+    }
+}
+
+/// The hash the tool list is cached with (FR-043): BLAKE3 over `plumb.toml`'s normalized
+/// content (`\r\n` → `\n`, leading BOM removed), as 64 hex characters. Never written to output.
+pub fn schema_hash(toml_text: &str) -> String {
+    blake3::hash(crate::normalize(toml_text).as_bytes())
+        .to_hex()
+        .to_string()
+}
+
+const LIMIT: &str = "At most this many entries per list; the entries left out are counted in `omitted`, and `truncation` says so.";
+
+fn limit() -> Value {
+    json!({"type": "integer", "minimum": 1, "description": LIMIT})
+}
+
+fn address() -> Value {
+    string(
+        "Only entries whose dependent, dependency or address is this address or lies inside it (a file ID includes its sections); entries without an address are kept.",
+    )
+}
+
+fn string(description: &str) -> Value {
+    json!({"type": "string", "description": description})
+}
+
+fn boolean(description: &str) -> Value {
+    json!({"type": "boolean", "description": description})
+}
+
+/// An input schema: an object with exactly these properties.
+fn object(properties: Vec<(&str, Value)>, required: &[&str]) -> Value {
+    let mut props = Map::new();
+    for (k, v) in properties {
+        props.insert(k.to_string(), v);
+    }
+    let mut o = Map::new();
+    o.insert("type".into(), json!("object"));
+    o.insert("properties".into(), Value::Object(props));
+    if !required.is_empty() {
+        o.insert("required".into(), json!(required));
+    }
+    o.insert("additionalProperties".into(), json!(false));
+    Value::Object(o)
+}
+
+/// `doc_type`: restricted to the schema's document types, each with its description. Without a
+/// usable schema (it has errors) the parameter is a plain string and the tool reports the
+/// schema errors.
+fn doc_type(schema: Option<&Schema>) -> Value {
+    let mut v = string("The document type (from the schema).");
+    if let Some(s) = schema {
+        let one_of: Vec<Value> = s
+            .doc_types
+            .values()
+            .map(|d| json!({"const": d.name, "description": d.description}))
+            .collect();
+        v["oneOf"] = Value::Array(one_of);
+    }
+    v
+}
+
+/// `ref_type`: restricted to the schema's reference types, each with its description and class.
+fn ref_type(schema: Option<&Schema>) -> Value {
+    let mut v = string("The reference type (from the schema).");
+    if let Some(s) = schema {
+        let one_of: Vec<Value> = s
+            .ref_types
+            .values()
+            .map(|r| {
+                let class = match r.class {
+                    RefClass::Hard => " Hard: changes to the target must be reviewed.",
+                    RefClass::Soft => " Soft: informational.",
+                };
+                json!({"const": r.name, "description": format!("{}{class}", r.description)})
+            })
+            .collect();
+        v["oneOf"] = Value::Array(one_of);
+    }
+    v
+}
+
+/// The committed output schema of a command (`schemas/<command>.schema.json`).
+fn committed(command: &str) -> &'static str {
+    match command {
+        "status" => include_str!("../../../schemas/status.schema.json"),
+        "check" => include_str!("../../../schemas/check.schema.json"),
+        "requirements" => include_str!("../../../schemas/requirements.schema.json"),
+        "escalate" => include_str!("../../../schemas/escalate.schema.json"),
+        "validate" => include_str!("../../../schemas/validate.schema.json"),
+        "impact" => include_str!("../../../schemas/impact.schema.json"),
+        "stale" => include_str!("../../../schemas/stale.schema.json"),
+        "ack" => include_str!("../../../schemas/ack.schema.json"),
+        "new" => include_str!("../../../schemas/new.schema.json"),
+        "link" => include_str!("../../../schemas/link.schema.json"),
+        "rename-id" => include_str!("../../../schemas/rename-id.schema.json"),
+        "lock" => include_str!("../../../schemas/lock.schema.json"),
+        other => unreachable!("no committed schema for `{other}`"),
+    }
+}
+
+/// The MCP-only fields of `structuredContent` (contracts/mcp.md "Results"), as JSON
+/// Schema properties.
+pub fn result_extension() -> Value {
+    json!({
+        "exit_code": {
+            "description": "The exit code the equivalent CLI command returns.",
+            "type": "integer",
+            "minimum": 0
+        },
+        "guidance": {
+            "description": "The next step: what to do with this result.",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "lock", "none"]
+                },
+                "message": {"type": "string"},
+                "command": {"type": ["string", "null"]}
+            },
+            "required": ["kind", "message", "command"]
+        },
+        "truncation": {
+            "description": "Present only when lists were cut (by `limit` or the 40,000-character cap): the number of entries left out (per list in an `omitted` object next to the list) and the command that returns everything.",
+            "type": "object",
+            "properties": {
+                "truncated": {"type": "boolean"},
+                "omitted": {"type": "integer", "minimum": 0},
+                "full_command": {"type": "string"}
+            },
+            "required": ["truncated", "omitted", "full_command"]
+        },
+        "version_mismatch": {
+            "description": "Present only when the running plumb differs from the version the plugin was generated for (`--expect-version`): the notice, and both versions.",
+            "type": "object",
+            "properties": {
+                "message": {"type": "string"},
+                "expected": {"type": "string"},
+                "running": {"type": "string"}
+            },
+            "required": ["message", "expected", "running"]
+        }
+    })
+}
+
+/// The output schema: the committed envelope schema; `result` may also be `null` (a run that
+/// produced no result, exit 3: `schemas/error.schema.json`); plus [`result_extension`], with
+/// `exit_code` and `guidance` required.
+pub fn output_schema(command: &str) -> Value {
+    let mut s: Value = serde_json::from_str(committed(command)).expect("committed schemas parse");
+    let props = s["properties"]
+        .as_object_mut()
+        .expect("envelope schemas have properties");
+    let result = props.get("result").cloned().unwrap_or(Value::Null);
+    props.insert(
+        "result".into(),
+        json!({"anyOf": [result, {"type": "null"}]}),
+    );
+    if let Value::Object(ext) = result_extension() {
+        for (k, v) in ext {
+            props.insert(k, v);
+        }
+    }
+    if let Some(Value::Array(req)) = s.get_mut("required") {
+        req.push(json!("exit_code"));
+        req.push(json!("guidance"));
+    }
+    s
+}
+
+/// The tool definitions of [`TOOL_NAMES`], in that order. `schema` is the corpus schema, or
+/// `None` when it cannot be read or has errors.
+pub fn tools(schema: Option<&Schema>) -> Vec<ToolDef> {
+    TOOL_NAMES.iter().map(|n| tool(n, schema)).collect()
+}
+
+/// The `tools/list` result: `{"tools": [...]}`.
+pub fn tools_list(schema: Option<&Schema>) -> Value {
+    json!({"tools": tools(schema).iter().map(ToolDef::to_json).collect::<Vec<_>>()})
+}
+
+fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
+    let (description, input_schema, command) = match name {
+        "status" => (
+            "The overview at any time: what changed since the last lock, what needs review, what waits on the user, the caveats, and the next step (in `guidance`). Call when you start and whenever you are unsure what to do next. `address` narrows the lists to one item.",
+            object(vec![("address", address()), ("limit", limit())], &[]),
+            "status",
+        ),
+        "check" => (
+            "The completion check, read-only: complete, waiting on the user, or blocked with the items to resolve. Call before you finish. Blocked: update each listed dependent, acknowledge it only when it still holds as written, or escalate it when the decision belongs to the user; fix the listed findings. Waiting on the user: finish and tell the user the questions; do not lock. Complete: call lock.",
+            object(vec![("address", address()), ("limit", limit())], &[]),
+            "check",
+        ),
+        "requirements" => (
+            "Call before changing a section: lists what it must stay consistent with, with the text of each direct requirement. If the intended change contradicts one of them, do not edit: ask the user first.",
+            object(
+                vec![
+                    (
+                        "target",
+                        string(
+                            "A file ID, a section address (`<id>#<anchor>`) or a corpus-relative file path.",
+                        ),
+                    ),
+                    (
+                        "soft",
+                        boolean("Also list the direct soft (informational) targets."),
+                    ),
+                    ("limit", limit()),
+                ],
+                &["target"],
+            ),
+            "requirements",
+        ),
+        "validate" => (
+            "Report every finding in the corpus: schema fields, IDs, anchors, references, cycles and constraints, each with its fix. Call after editing to check your changes. `path` narrows the findings to a file or directory.",
+            object(
+                vec![
+                    (
+                        "path",
+                        string(
+                            "Only findings in this corpus-relative file, or in the files below this directory.",
+                        ),
+                    ),
+                    ("limit", limit()),
+                ],
+                &[],
+            ),
+            "validate",
+        ),
+        "impact" => (
+            "List what depends on a file ID, section address or file: the items to review if it changes. Call before changing an item to see what the change affects. With `changed`, compares the file with the baseline lock and reports only the items whose content changed.",
+            object(
+                vec![
+                    (
+                        "target",
+                        string(
+                            "A file ID, a section address (`<id>#<anchor>`) or a corpus-relative file path.",
+                        ),
+                    ),
+                    (
+                        "changed",
+                        boolean(
+                            "Compare the target file with the baseline lock; only the items whose content changed count as changed.",
+                        ),
+                    ),
+                    (
+                        "soft",
+                        boolean("Also list the direct soft (informational) referrers."),
+                    ),
+                    ("limit", limit()),
+                ],
+                &["target"],
+            ),
+            "impact",
+        ),
+        "stale" => (
+            "List the dependents whose dependencies changed since the baseline lock, with their status (unresolved, updated, acknowledged, escalated). Call after editing to see what must be reviewed. `address` narrows the list to one item.",
+            object(
+                vec![
+                    (
+                        "address",
+                        string(
+                            "Only entries whose dependent or dependency is this address or lies inside it (a file ID includes its sections).",
+                        ),
+                    ),
+                    ("limit", limit()),
+                ],
+                &[],
+            ),
+            "stale",
+        ),
+        "ack" => (
+            "Acknowledge that a stale dependent still holds after its dependency changed, with the reason; written to plumb.acks. Only when the dependent still holds as written. Never to get past `check`.",
+            object(
+                vec![
+                    ("dependent", string("The stale dependent's address.")),
+                    (
+                        "dependency",
+                        string("The changed dependency's address (CLI `--on`)."),
+                    ),
+                    (
+                        "origin",
+                        string(
+                            "For a passed-on pair: its origin (`passed_on.origin` in stale), needed when several origins passed it on (CLI `--origin`).",
+                        ),
+                    ),
+                    (
+                        "reason",
+                        string("Why the dependent still holds as written."),
+                    ),
+                    (
+                        "caveat",
+                        string(
+                            "Something the user should know although no change is needed; shown to the user until the acknowledgement is pruned. Non-empty when given (CLI `--caveat`).",
+                        ),
+                    ),
+                ],
+                &["dependent", "dependency", "reason"],
+            ),
+            "ack",
+        ),
+        "escalate" => (
+            "Record a question for the user in plumb.escalations, about a stale pair (`dependent`, `dependency`, `origin` for a passed-on pair) or a validation finding (`finding`). When the decision belongs to the user: a change contradicts a requirement, a dependency change looks wrong, or it would revert someone else's change. Escalated items do not block you, but nothing is locked until the user decides.",
+            object(
+                vec![
+                    (
+                        "dependent",
+                        string(
+                            "The stale dependent's address (with `dependency`; not with `finding`).",
+                        ),
+                    ),
+                    (
+                        "dependency",
+                        string("The changed dependency's address (CLI `--on`)."),
+                    ),
+                    (
+                        "origin",
+                        string(
+                            "For a passed-on pair: its origin (`passed_on.origin` in stale), needed when several origins passed it on (CLI `--origin`).",
+                        ),
+                    ),
+                    (
+                        "finding",
+                        json!({
+                            "type": "object",
+                            "description": "A validation finding in a file you changed, as `validate` reports it (not with `dependent`).",
+                            "properties": {
+                                "path": {"type": "string", "description": "The finding's corpus-relative path."},
+                                "rule": {"type": "string", "description": "The finding's rule code."},
+                                "value": {"type": "string", "description": "The finding's value."}
+                            },
+                            "required": ["path", "rule", "value"],
+                            "additionalProperties": false
+                        }),
+                    ),
+                    ("question", string("The question for the user (non-empty).")),
+                ],
+                &["question"],
+            ),
+            "escalate",
+        ),
+        "new" => (
+            "Create a document of a schema document type, with a valid ID and frontmatter, in the type's directory. Call instead of writing a new file by hand; then fill in what the result lists.",
+            object(
+                vec![
+                    ("doc_type", doc_type(schema)),
+                    ("title", string("The document's title.")),
+                    (
+                        "id",
+                        string("The ID to use (default: derived from the type and title)."),
+                    ),
+                ],
+                &["doc_type", "title"],
+            ),
+            "new",
+        ),
+        "link" => (
+            "Insert a typed reference from a file or section to a target. Call instead of writing the reference by hand. The reference type decides whether changes to the target must be reviewed.",
+            object(
+                vec![
+                    (
+                        "source",
+                        string("The file ID or section address that gets the reference."),
+                    ),
+                    ("ref_type", ref_type(schema)),
+                    (
+                        "target",
+                        string("The referenced file ID or section address."),
+                    ),
+                ],
+                &["source", "ref_type", "target"],
+            ),
+            "link",
+        ),
+        "rename_id" => (
+            "Rename a file ID or section address and update every reference to it. Call instead of renaming by hand.",
+            object(
+                vec![
+                    ("old", string("The current file ID or section address.")),
+                    ("new", string("The new file ID or section address.")),
+                ],
+                &["old", "new"],
+            ),
+            "rename-id",
+        ),
+        "lock" => (
+            "Write plumb.lock: record the current state as the reviewed baseline. Refused while dependents are unresolved or touched files have findings. Call when the change is reviewed and complete.",
+            object(vec![], &[]),
+            "lock",
+        ),
+        other => unreachable!("unknown tool `{other}`"),
+    };
+    ToolDef {
+        name,
+        description,
+        input_schema,
+        output_schema: output_schema(command),
+    }
+}

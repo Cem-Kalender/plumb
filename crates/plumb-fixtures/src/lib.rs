@@ -6,11 +6,13 @@
 
 pub mod generate;
 pub mod mutate;
+pub mod scenario;
 
 pub use generate::{
     GenDoc, GenRef, Generated, Kind, cycle_heavy, cycle_heavy_components, generate,
 };
 pub use mutate::{Broken, Expected, broken, compare};
+pub use scenario::{Scenario, scenario};
 
 /// The example schema the generated corpora use (examples/schema/plumb.toml).
 pub const EXAMPLE_SCHEMA: &str = include_str!("../../../examples/schema/plumb.toml");

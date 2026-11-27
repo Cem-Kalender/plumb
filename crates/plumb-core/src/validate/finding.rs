@@ -42,10 +42,13 @@ pub enum RuleCode {
     AcksNotCanonical,
     AcksConflict,
     AcksMalformed,
+    EscalationsNotCanonical,
+    EscalationsConflict,
+    EscalationsMalformed,
 }
 
 impl RuleCode {
-    pub const ALL: [RuleCode; 35] = [
+    pub const ALL: [RuleCode; 38] = [
         RuleCode::FileEncoding,
         RuleCode::FrontmatterMissing,
         RuleCode::FrontmatterMalformed,
@@ -81,6 +84,9 @@ impl RuleCode {
         RuleCode::AcksNotCanonical,
         RuleCode::AcksConflict,
         RuleCode::AcksMalformed,
+        RuleCode::EscalationsNotCanonical,
+        RuleCode::EscalationsConflict,
+        RuleCode::EscalationsMalformed,
     ];
 
     /// The code as written in output, e.g. `ref.unknown-target`.
@@ -121,6 +127,9 @@ impl RuleCode {
             RuleCode::AcksNotCanonical => "acks.not-canonical",
             RuleCode::AcksConflict => "acks.conflict",
             RuleCode::AcksMalformed => "acks.malformed",
+            RuleCode::EscalationsNotCanonical => "escalations.not-canonical",
+            RuleCode::EscalationsConflict => "escalations.conflict",
+            RuleCode::EscalationsMalformed => "escalations.malformed",
         }
     }
 
@@ -186,6 +195,7 @@ impl Issue {
             fix: self.fix,
             suggestion: None,
             related: Vec::new(),
+            escalation_question: None,
         }
     }
 }
@@ -206,6 +216,9 @@ pub struct Finding {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub suggestion: Option<String>,
     pub related: Vec<Location>,
+    /// 002 (FR-004b): the question of the escalation for this finding's (path, rule, value), or
+    /// `null`. An escalated finding is still a finding: counts and exit codes are unchanged.
+    pub escalation_question: Option<String>,
 }
 
 impl Finding {

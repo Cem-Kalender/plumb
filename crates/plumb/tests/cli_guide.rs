@@ -29,6 +29,16 @@ fn expected(fixture: &str) -> String {
     fs::read_to_string(fixture_dir(&format!("guide/{fixture}")).join("expected-SKILL.md")).unwrap()
 }
 
+/// The root paragraph of the expected guides (default location), written by hand.
+const DEFAULT_ROOT: &str = "The corpus root is `.`, relative to the project directory (the directory that contains `.claude/`). Run plumb commands from the corpus root or a directory below it: plumb finds the corpus root by searching the working directory and its parents for `plumb.toml`. From any other directory, pass the corpus root with `--root` (relative to the working directory, or absolute).\n";
+
+/// The expected guide with its root paragraph replaced (002 FR-031).
+fn expected_with_root(fixture: &str, root_paragraph: &str) -> String {
+    let text = expected(fixture);
+    assert!(text.contains(DEFAULT_ROOT));
+    text.replace(DEFAULT_ROOT, root_paragraph)
+}
+
 fn json(args: &[&str], cwd: &Path) -> (i32, serde_json::Value) {
     let mut full = vec!["--format", "json", "guide"];
     full.extend_from_slice(args);
@@ -134,9 +144,13 @@ fn explicit_out_inside_the_corpus() {
     let (code, v) = json(&["--out", "agents/plumb.md"], &root.join("rules"));
     assert_eq!(code, 0, "{v}");
     assert_eq!(v["result"]["path"], "rules/agents/plumb.md");
+    // Outside any `.claude` directory: the root relative to the guide file's directory.
     assert_eq!(
         fs::read_to_string(root.join("rules/agents/plumb.md")).unwrap(),
-        expected("example")
+        expected_with_root(
+            "example",
+            "The corpus root is `../..`, relative to the directory that contains this file. Run plumb commands from the corpus root or a directory below it: plumb finds the corpus root by searching the working directory and its parents for `plumb.toml`. From any other directory, pass the corpus root with `--root` (relative to the working directory, or absolute); from this file's directory, that is `plumb --root ../.. <command>`.\n"
+        )
     );
     assert!(!root.join(".claude").exists());
     let out = run_cli(
@@ -170,9 +184,42 @@ fn explicit_out_outside_the_corpus() {
     assert_eq!(v["result"]["path"], "../.claude/skills/plumb/SKILL.md");
     assert_eq!(
         fs::read_to_string(top.path().join(DEFAULT)).unwrap(),
-        expected("example")
+        expected_with_root("example", KB_ROOT)
     );
     assert!(!root.join(".claude").exists());
+}
+
+/// The guide names the corpus root `kb` relative to the project directory (FR-031).
+const KB_ROOT: &str = "The corpus root is `kb`, relative to the project directory (the directory that contains `.claude/`). Run plumb commands from the corpus root or a directory below it: plumb finds the corpus root by searching the working directory and its parents for `plumb.toml`. From any other directory, pass the corpus root with `--root` (relative to the working directory, or absolute); from the project directory, that is `plumb --root kb <command>`.\n";
+
+/// 002 US5 scenario 4 (T059): from a project directory above `kb/`,
+/// `plumb --root kb guide --out .claude/skills/plumb/SKILL.md` writes the project's skill and
+/// names `kb` as the corpus root; `--check` from there matches it, and from the corpus root the
+/// default guide (root `.`) is a different file.
+#[test]
+fn guide_for_the_project_directory_names_the_corpus_root() {
+    let (top, _root) = corpus("example");
+    let project = top.path();
+    let out = run_cli(
+        &["--root", "kb", "guide", "--out", DEFAULT],
+        project,
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    assert_eq!(out.stdout, format!("wrote ../{DEFAULT}\n"));
+    assert_eq!(
+        fs::read_to_string(project.join(DEFAULT)).unwrap(),
+        expected_with_root("example", KB_ROOT)
+    );
+    let out = run_cli(
+        &["--root", "kb", "guide", "--check", "--out", DEFAULT],
+        project,
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    assert_eq!(out.stdout, format!("../{DEFAULT} is up to date\n"));
 }
 
 /// The default path is not named by the user: if it leads out of the corpus root through a
@@ -304,4 +351,27 @@ fn dangling_link_at_the_default_path_is_refused() {
     let (code, v) = json(&[], &root);
     assert_eq!(code, 5, "{v}");
     assert!(!target.exists());
+}
+
+/// 002 US7 (T080, FR-051): the committed guide with the decision rules passes `guide --check`;
+/// an edited rule fails it (exit 1) and is left as it is.
+#[test]
+fn check_covers_the_decision_rules() {
+    let (_top, root) = corpus("decision-rules");
+    let committed = fs::read_to_string(fixture_dir("guide/decision-rules").join(DEFAULT)).unwrap();
+    fs::create_dir_all(root.join(".claude/skills/plumb")).unwrap();
+    fs::write(root.join(DEFAULT), &committed).unwrap();
+    let (code, v) = json(&["--check"], &root);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["result"]["check"], "match");
+    let edited = committed.replace(
+        "3. Do not revert someone else's change without the user's decision, even if it looks wrong: escalate the affected pairs instead.\n",
+        "",
+    );
+    assert_ne!(edited, committed);
+    fs::write(root.join(DEFAULT), &edited).unwrap();
+    let (code, v) = json(&["--check"], &root);
+    assert_eq!(code, 1, "{v}");
+    assert_eq!(v["result"]["check"], "mismatch");
+    assert_eq!(fs::read_to_string(root.join(DEFAULT)).unwrap(), edited);
 }

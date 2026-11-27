@@ -1,0 +1,284 @@
+//! `plumb plugin [--layout plugin|project] [--project] [--out <dir>] [--check]` (002 US6b,
+//! T091; FR-045–FR-047; contracts/plugin.md). The core generates the bundle; this module
+//! locates the project directory, refuses what must not be written, and reads, compares and
+//! writes (`crate::settings`).
+//!
+//! Exit codes: 0 written, unchanged or (`--check`) matching; 1 refused or (`--check`) out of
+//! date; 2 wrong combination of options; 3 schema errors; 5 a file that cannot be read,
+//! parsed or written (nothing is written then).
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use plumb_core::guide::relative_path;
+use plumb_core::output::{Envelope, OutputError};
+use plumb_core::plugin::{
+    DEFAULT_OUT, Layout, MARKETPLACE, PluginPath, PluginRefusal, PluginRequest, PluginResult,
+    bundle,
+};
+
+use crate::cli::Cli;
+use crate::context::lexical;
+use crate::exit::Exit;
+use crate::fs::{LoadError, load_schema};
+use crate::{Env, emit, emit_errors, render, resolve_root};
+
+pub struct Args<'a> {
+    pub layout: Layout,
+    pub project: bool,
+    pub out: Option<&'a str>,
+    pub check: bool,
+}
+
+/// The project directory: `--project-dir` (relative to the working directory), else
+/// `CLAUDE_PROJECT_DIR`, else the working directory.
+fn project_dir(cli: &Cli, env: &Env<'_>) -> PathBuf {
+    match (&cli.project_dir, &env.claude_project_dir) {
+        (Some(p), _) => lexical(&env.cwd.join(p)),
+        (None, Some(p)) => lexical(p),
+        (None, None) => env.cwd.clone(),
+    }
+}
+
+fn canonical(p: &Path) -> PathBuf {
+    p.canonicalize().unwrap_or_else(|_| p.to_path_buf())
+}
+
+fn input_error(path: Option<&str>, message: String) -> OutputError {
+    let mut e = OutputError::new("input", message);
+    e.path = path.map(str::to_string);
+    e
+}
+
+fn refusal(code: &str, message: String, fix: String) -> PluginRefusal {
+    PluginRefusal {
+        code: code.into(),
+        message,
+        fix,
+    }
+}
+
+/// The first generated path that would be a corpus file (`plugin-in-corpus`): below the corpus
+/// root, included and not excluded by the schema.
+fn in_corpus<'p>(
+    schema: &plumb_core::schema::Schema,
+    root_rel: &str,
+    paths: impl Iterator<Item = &'p str>,
+) -> Option<&'p str> {
+    let set = |patterns: &[String]| {
+        let mut b = globset::GlobSetBuilder::new();
+        for p in patterns {
+            if let Ok(g) = globset::GlobBuilder::new(p).literal_separator(true).build() {
+                b.add(g);
+            }
+        }
+        b.build().ok()
+    };
+    let (include, exclude) = (set(&schema.corpus.include)?, set(&schema.corpus.exclude)?);
+    paths.into_iter().find(|p| {
+        let rel = if root_rel == "." {
+            Some(*p)
+        } else {
+            p.strip_prefix(root_rel).and_then(|r| r.strip_prefix('/'))
+        };
+        rel.is_some_and(|r| include.is_match(r) && !exclude.is_match(r))
+    })
+}
+
+pub fn run(
+    cli: &Cli,
+    env: &Env<'_>,
+    args: Args<'_>,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> i32 {
+    if args.layout == Layout::Project && (args.project || args.out.is_some()) {
+        let _ = writeln!(
+            err,
+            "plumb plugin: --project and --out apply to --layout plugin only (--layout project always writes the project files)"
+        );
+        return Exit::Usage.code();
+    }
+    let root = match resolve_root(cli, env) {
+        Ok(r) => r,
+        Err(e) => return emit_errors(cli, out, vec![*e]),
+    };
+    let schema = match load_schema(&root) {
+        Ok(s) => s,
+        Err(LoadError::Schema(errors)) => return emit_errors(cli, out, errors),
+    };
+    let project = project_dir(cli, env);
+    let (croot, cproject) = (canonical(&root), canonical(&project));
+    let mut result = PluginResult {
+        layout: args.layout.as_str().into(),
+        check: None,
+        paths: Vec::new(),
+        refused: None,
+    };
+    let mut errors = Vec::new();
+    let out_dir = args
+        .out
+        .unwrap_or(DEFAULT_OUT)
+        .trim_end_matches('/')
+        .to_string();
+    if !croot.starts_with(&cproject) {
+        result.refused = Some(refusal(
+            "root-outside-project",
+            format!(
+                "the corpus root `{}` is not inside the project directory `{}`",
+                croot.display(),
+                cproject.display()
+            ),
+            "run plumb plugin from the project directory (or pass --project-dir) with a corpus root at or below it".into(),
+        ));
+    } else if out_dir.is_empty()
+        || Path::new(&out_dir).is_absolute()
+        || out_dir
+            .split('/')
+            .any(|s| s == ".." || s == "." || s.is_empty())
+    {
+        result.refused = Some(refusal(
+            "root-outside-project",
+            format!("--out `{out_dir}` is not a directory below the project directory"),
+            "pass --out a relative path inside the project directory, such as .claude/plumb".into(),
+        ));
+    }
+    let root_rel = relative_path(&croot, &cproject);
+    let version = crate::context::RUNNING_VERSION;
+    let b = bundle(&PluginRequest {
+        schema: &schema,
+        root: &root_rel,
+        version,
+        layout: args.layout,
+        out: &out_dir,
+        project: args.project,
+    });
+    if result.refused.is_none() {
+        let paths = b
+            .files
+            .iter()
+            .map(|f| f.path.as_str())
+            .chain(b.edits.iter().map(|e| e.path.as_str()));
+        if let Some(p) = in_corpus(&schema, &root_rel, paths) {
+            result.refused = Some(refusal(
+                "plugin-in-corpus",
+                format!("`{p}` would be a corpus file: the schema includes it"),
+                "exclude the generated files in plumb.toml, for example with \"**/.*/**\" in [corpus] exclude, or generate them outside the corpus root".into(),
+            ));
+        }
+    }
+    // Everything is read and computed before anything is written.
+    let mut planned: Vec<(PluginPath, Option<String>, String)> = Vec::new();
+    if result.refused.is_none() {
+        for f in &b.files {
+            match crate::settings::read(&cproject, &f.path) {
+                Ok(current) => planned.push((
+                    PluginPath {
+                        path: f.path.clone(),
+                        kind: "file".into(),
+                        state: String::new(),
+                    },
+                    current,
+                    f.content.clone(),
+                )),
+                Err(m) => errors.push(input_error(Some(&f.path), m)),
+            }
+        }
+        for e in &b.edits {
+            match crate::settings::edit(&cproject, e) {
+                Ok((current, new)) => {
+                    if e.path == plumb_core::plugin::MARKETPLACE_FILE
+                        && let Ok(v) = serde_json::from_str::<serde_json::Value>(&new)
+                        && v["name"] != serde_json::json!(MARKETPLACE)
+                    {
+                        result.refused = Some(refusal(
+                            "marketplace-name",
+                            format!(
+                                "`{}` names the marketplace `{}`; the generated settings enable plumb from `{MARKETPLACE}`",
+                                e.path,
+                                v["name"].as_str().unwrap_or_default()
+                            ),
+                            "use --layout project, or rename the marketplace to plumb-local".into(),
+                        ));
+                    }
+                    planned.push((
+                        PluginPath {
+                            path: e.path.clone(),
+                            kind: "keys".into(),
+                            state: String::new(),
+                        },
+                        current,
+                        new,
+                    ))
+                }
+                Err(m) => errors.push(input_error(Some(&e.path), m)),
+            }
+        }
+    }
+    if result.refused.is_none() && errors.is_empty() {
+        let mut mismatch = false;
+        for (p, current, new) in &mut planned {
+            let same = if p.kind == "file" {
+                current.as_deref() == Some(new.as_str())
+            } else {
+                crate::settings::keys_match(current.as_deref(), new)
+            };
+            p.state = match (args.check, same, current.is_some()) {
+                (true, true, _) => "match",
+                (true, false, false) => "missing",
+                (true, false, true) => "differs",
+                (false, true, _) => "unchanged",
+                (false, false, _) => "written",
+            }
+            .into();
+            mismatch |= args.check && !same;
+        }
+        if args.check {
+            result.check = Some(if mismatch { "mismatch" } else { "match" }.into());
+        } else {
+            let mut failed = false;
+            for (p, _, new) in &mut planned {
+                if p.state != "written" {
+                    continue;
+                }
+                if failed {
+                    p.state = "not-written".into();
+                } else if let Err(m) = crate::settings::write(&cproject, &p.path, new) {
+                    errors.push(input_error(Some(&p.path), m));
+                    p.state = "not-written".into();
+                    failed = true;
+                }
+            }
+        }
+        result.paths = planned.into_iter().map(|(p, _, _)| p).collect();
+    }
+    let code = Exit::most_severe([
+        Exit::when(!errors.is_empty(), Exit::Input),
+        Exit::when(
+            result.refused.is_some() || result.check.as_deref() == Some("mismatch"),
+            Exit::Negative,
+        ),
+    ]);
+    let complete = errors.is_empty();
+    let mut sorted = errors.clone();
+    sorted.sort();
+    emit(
+        cli,
+        out,
+        || Envelope::new("plugin", complete, &result, errors).to_json(),
+        |out| {
+            for line in render::plugin_lines(&result) {
+                let _ = writeln!(out, "{line}");
+            }
+            for e in &sorted {
+                let _ = writeln!(out, "{}", render::error_line(e));
+            }
+            let _ = writeln!(
+                out,
+                "{}",
+                render::plugin_summary(&result, !sorted.is_empty())
+            );
+        },
+    );
+    code.code()
+}

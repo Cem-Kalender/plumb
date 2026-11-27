@@ -6,7 +6,7 @@ use plumb_core::output::Envelope;
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render};
+use crate::{Env, load, located_input_errors, render};
 
 /// `plumb validate` (US1): every finding. Exit 0 without findings, 1 with findings, 5 when
 /// any input could not be read (contracts/cli.md).
@@ -16,14 +16,11 @@ pub fn run(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
         Err(code) => return code,
     };
     let v = plumb_core::validate::validate(&corpus);
-    let errors = input_output_errors(&v.errors);
-    let code = if !corpus.input_errors.is_empty() {
-        Exit::Input
-    } else if v.result.findings.is_empty() {
-        Exit::Ok
-    } else {
-        Exit::Negative
-    };
+    let errors = located_input_errors(cli, env, &v.errors, None);
+    let code = Exit::most_severe([
+        Exit::when(!corpus.input_errors.is_empty(), Exit::Input),
+        Exit::when(!v.result.findings.is_empty(), Exit::Negative),
+    ]);
     match cli.format {
         Format::Json => {
             let _ = write!(

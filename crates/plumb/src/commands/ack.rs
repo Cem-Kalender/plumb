@@ -1,19 +1,22 @@
-//! `plumb ack <dependent> --on <dependency> --reason <text>`, `ack --prune` and
-//! `ack --normalize` (US4, T082). Writes `plumb.acks` atomically and never through a link.
+//! `plumb ack <dependent> --on <dependency> [--origin <address>] --reason <text>
+//! [--caveat <text>]`, `ack --prune` and `ack --normalize` (US4, T082; `--origin`: 002 FR-022;
+//! `--caveat`: 002 FR-039). Writes `plumb.acks` atomically and never through a link.
 
 use std::io::Write;
 
 use plumb_core::acks::AckRequest;
 use plumb_core::output::{Envelope, OutputError};
 
-use crate::cli::{Cli, Format};
+use crate::cli::Cli;
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render, resolve_root};
+use crate::{Env, load, located_input_errors, render, resolve_root};
 
 pub struct Args<'a> {
     pub dependent: Option<&'a str>,
     pub on: Option<&'a str>,
+    pub origin: Option<&'a str>,
     pub reason: Option<&'a str>,
+    pub caveat: Option<&'a str>,
     pub prune: bool,
     pub normalize: bool,
 }
@@ -30,16 +33,22 @@ fn op<'a>(a: &Args<'a>) -> Result<Op<'a>, &'static str> {
             Ok(Op::Ack(AckRequest {
                 dependent,
                 dependency,
+                origin: a.origin,
                 reason,
+                caveat: a.caveat,
             }))
         }
-        (None, None, None, true, false) => Ok(Op::Prune),
-        (None, None, None, false, true) => Ok(Op::Normalize),
+        (None, None, None, true, false) if a.origin.is_none() && a.caveat.is_none() => {
+            Ok(Op::Prune)
+        }
+        (None, None, None, false, true) if a.origin.is_none() && a.caveat.is_none() => {
+            Ok(Op::Normalize)
+        }
         (Some(_), _, _, false, false) => {
             Err("ack needs <dependent>, --on <dependency> and --reason <text>")
         }
         _ => Err(
-            "use one of: ack <dependent> --on <dependency> --reason <text> | ack --prune | ack --normalize",
+            "use one of: ack <dependent> --on <dependency> [--origin <address>] --reason <text> [--caveat <text>] | ack --prune | ack --normalize",
         ),
     }
 }
@@ -69,49 +78,47 @@ pub fn run(
         Op::Prune => plumb_core::acks::prune(&corpus),
         Op::Normalize => plumb_core::acks::normalize(&corpus),
     };
-    let mut errors = input_output_errors(&run.errors);
-    if let Some(text) = run.text.take() {
-        let written = resolve_root(cli, &env.cwd)
-            .map(|root| root.join(crate::fs::ACKS_FILE))
-            .map_err(|e| e.message)
-            .and_then(|p| crate::fs::write_atomic(&p, &text));
-        if let Err(message) = written {
+    let mut errors = located_input_errors(cli, env, &run.errors, None);
+    // `plumb.acks` and, when an escalation is removed (002 FR-007), `plumb.escalations`: one
+    // plan, written with the shared atomic writer (temporary files, then renames).
+    let plan = run.plan();
+    if !plan.is_empty() {
+        let written = resolve_root(cli, env)
+            .map_err(|e| vec![(crate::fs::ACKS_FILE.to_string(), e.message)])
+            .and_then(|root| crate::fs::apply_plan(&root, &plan).map_err(|f| f.errors));
+        if let Err(failures) = written {
             run.result = Default::default();
             run.complete = false;
-            errors.push(OutputError {
+            errors.extend(failures.into_iter().map(|(path, message)| OutputError {
                 kind: "input".into(),
-                path: Some(crate::fs::ACKS_FILE.into()),
+                path: Some(path),
                 line: None,
                 key: None,
                 code: None,
                 message,
-            });
+                cwd: None,
+                resolved: None,
+            }));
         }
     }
-    let code = if !errors.is_empty() {
-        Exit::Input
-    } else if run.result.refused.is_some() {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
-    match cli.format {
-        Format::Json => {
-            let _ = write!(
-                out,
-                "{}",
-                Envelope::new("ack", run.complete, &run.result, errors).to_json()
-            );
-        }
-        Format::Text => {
+    let code = Exit::most_severe([
+        Exit::when(!errors.is_empty(), Exit::Input),
+        Exit::when(run.result.refused.is_some(), Exit::Negative),
+    ]);
+    let mut sorted = errors.clone();
+    sorted.sort();
+    crate::emit(
+        cli,
+        out,
+        || Envelope::new("ack", run.complete, &run.result, errors).to_json(),
+        |out| {
             for line in render::ack_lines(&run.result) {
                 let _ = writeln!(out, "{line}");
             }
-            errors.sort();
-            for e in &errors {
+            for e in &sorted {
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
-        }
-    }
+        },
+    );
     code.code()
 }

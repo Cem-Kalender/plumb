@@ -1,0 +1,400 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/RequirementsResult"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "RequirementsResult": {
+      "description": "The `result` object of `requirements` (002 contracts/output-json.md).",
+      "type": "object",
+      "properties": {
+        "target": {
+          "description": "The target as given.",
+          "type": "string"
+        },
+        "items": {
+          "description": "The target, its subsections, its enclosing sections and its file (for a file target:\nthe file and all its sections), in byte order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
+        },
+        "direct": {
+          "description": "Requirements at distance 1, sorted by address, with their current text.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementEntry"
+          }
+        },
+        "transitive": {
+          "description": "Requirements at distance ≥ 2, sorted by (distance, address), without text.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementEntry"
+          }
+        },
+        "soft": {
+          "description": "Direct soft targets of the items (only with `--soft`), sorted by address.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementEntry"
+          }
+        },
+        "cycles": {
+          "description": "Cycle components containing a reached address, sorted by smallest member.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CycleComponent"
+          }
+        },
+        "soft_requested": {
+          "description": "Whether soft targets were requested (an empty `soft` list is then meaningful).",
+          "type": "boolean"
+        },
+        "refused": {
+          "description": "Set when the target was refused; the lists are then empty.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TargetError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "target",
+        "items",
+        "direct",
+        "transitive",
+        "soft",
+        "cycles",
+        "soft_requested"
+      ]
+    },
+    "Address": {
+      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "type": "string"
+    },
+    "RequirementEntry": {
+      "description": "002 data-model.md `RequirementEntry` (FR-025–FR-028).",
+      "type": "object",
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "distance": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "class": {
+          "$ref": "#/$defs/RefClass"
+        },
+        "via": {
+          "description": "The references that reached it at its shortest distance.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefSite"
+          }
+        },
+        "text": {
+          "description": "Current normalized source text, for distance-1 entries only.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "address",
+        "distance",
+        "class",
+        "via"
+      ]
+    },
+    "RefClass": {
+      "description": "data-model.md `RefType.class`.",
+      "type": "string",
+      "enum": [
+        "hard",
+        "soft"
+      ]
+    },
+    "RefSite": {
+      "description": "A reference that reached a requirement entry.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Address"
+        },
+        "type": {
+          "type": "string"
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "type",
+        "path",
+        "line"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "CycleComponent": {
+      "description": "A strongly connected component of the propagation graph with more than one member\n(FR-018a/b). `allowed` is true when every hard reference inside it has a reference type with\n`allow_cycles = true`; such components are reported in results but are not findings.",
+      "type": "object",
+      "properties": {
+        "members": {
+          "description": "Member addresses in byte order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
+        },
+        "example": {
+          "description": "The shortest cycle through `members[0]`, starting there; ties broken by the byte order\nof the address sequence.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CycleStep"
+          }
+        },
+        "allowed": {
+          "type": "boolean"
+        },
+        "disallowed": {
+          "description": "The hard references inside the component whose type does not allow cycles (empty when\n`allowed`), sorted by (from, to, type, location). These are what make it an error.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CycleStep"
+          }
+        }
+      },
+      "required": [
+        "members",
+        "example",
+        "allowed",
+        "disallowed"
+      ]
+    },
+    "CycleStep": {
+      "description": "One step of an example cycle (data-model.md `CycleComponent`): a reference with its source\nlocation, or a containment step (a file or section containing a section).",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Address"
+        },
+        "to": {
+          "$ref": "#/$defs/Address"
+        },
+        "kind": {
+          "description": "`ref` or `contains`.",
+          "type": "string"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "kind"
+      ]
+    },
+    "TargetError": {
+      "description": "Why a target was refused: unknown, ambiguous, deleted, malformed, or a file without a usable\nID. Shaped like a finding without a location (the target is not in a file).",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/RuleCode"
+        },
+        "value": {
+          "description": "The target as given.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "suggestion": {
+          "description": "A target that would be accepted (R14, local rule): omitted when there is none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "value",
+        "message",
+        "fix"
+      ]
+    },
+    "RuleCode": {
+      "type": "string",
+      "enum": [
+        "file.encoding",
+        "frontmatter.missing",
+        "frontmatter.malformed",
+        "frontmatter.unsupported",
+        "frontmatter.duplicate-key",
+        "field.missing",
+        "field.invalid",
+        "field.unknown",
+        "id.missing",
+        "id.format",
+        "id.duplicate",
+        "type.missing",
+        "type.unknown",
+        "ref.unknown-target",
+        "ref.ambiguous-target",
+        "ref.deleted-target",
+        "ref.unknown-anchor",
+        "ref.unknown-type",
+        "ref.malformed",
+        "ref.self",
+        "marker.malformed",
+        "marker.misplaced",
+        "marker.level1",
+        "anchor.format",
+        "anchor.multiple",
+        "anchor.required",
+        "anchor.duplicate",
+        "constraint.min",
+        "constraint.max",
+        "constraint.forbid",
+        "cycle",
+        "term.duplicate",
+        "acks.not-canonical",
+        "acks.conflict",
+        "acks.malformed",
+        "escalations.not-canonical",
+        "escalations.conflict",
+        "escalations.malformed"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

@@ -1,10 +1,12 @@
-# `plumb.lock` and `plumb.acks`
+# Corpus files: `plumb.lock`, `plumb.snapshot`, `plumb.acks`, `plumb.escalations`
 
-Both files live at the corpus root and are committed. This page is the user-facing copy of the
-file-format contract (`specs/001-plumb-consistency-cli/contracts/lock-format.md`), which is
-authoritative. Fingerprints are defined in [canonicalization.md](canonicalization.md).
+All four files live at the corpus root and are committed. This page is the user-facing copy of
+the file-format contracts, which are authoritative: 001's
+`specs/001-plumb-consistency-cli/contracts/lock-format.md` (`plumb.lock`, `plumb.acks` version 1)
+and 002's `specs/002-agent-context/contracts/files.md` (`plumb.snapshot`, `plumb.escalations`,
+`plumb.acks` version 2). Fingerprints are defined in [canonicalization.md](canonicalization.md).
 
-Covers FR-019, FR-025–FR-030. Both files live at the corpus root and are committed.
+Covers 001 FR-019, FR-025–FR-030 and 002 FR-005, FR-014–FR-018, FR-022, FR-039, FR-053.
 
 ## Common rules
 
@@ -51,6 +53,54 @@ Strings are JSON-escaped; nothing else varies, so the same corpus always gives t
   BOM removed), so a CRLF checkout of the lock still matches.
 - Merge conflicts: take either side, run `plumb lock` (FR-025c).
 
+## `plumb.snapshot`
+
+The text of every hard-reference target as of the last lock (002 FR-014–FR-019; contract:
+`specs/002-agent-context/contracts/files.md`). plumb shows it as the old text of each stale
+pair, next to the current text, so an agent sees what changed without git.
+
+```text
+plumb-snapshot 1
+@ rule-late-interest#rate 999c83c85581c7833157c72429cfea21
+| ## Rate
+| <!-- plumb:anchor rate -->
+|
+| Overdue amounts bear interest at 8% per year.
+| Interest is calculated daily.
+|
+```
+
+| Element | Rule |
+|---------|------|
+| Header | Exactly `plumb-snapshot 1` on line 1. |
+| Entry header | `@ <address> <fp>`, one space each; `fp` is the lock's fingerprint for the address. |
+| Text lines | Every line of the text, prefixed `| `; an empty line is `|`. |
+| Order | Entries sorted by address, byte order. |
+| Content | One entry per address that is the target of at least one hard reference: a section's text runs from its heading to the end of the section (subsections included); a file target holds the whole file. |
+
+- The text is the normalized source (`\r\n` → `\n`, a leading BOM removed), markers included,
+  with a final `\n` added when the file has none. Nested targets and file targets overlap; that
+  is accepted.
+- Written by `plumb lock` together with `plumb.lock` (and by the stop hook when it locks), and
+  re-keyed by `plumb rename-id`. Both files are written to temporary files first; the snapshot
+  is renamed into place before the lock, so a failure in between leaves a snapshot whose entries
+  no longer match the lock (shown as unavailable), never wrong text. Never written through a
+  symbolic link.
+- `plumb lock --check` also regenerates the snapshot and fails unless it is byte-identical to the
+  committed one (missing counts as different).
+- Old text is shown only when the entry's fingerprint equals the baseline lock's fingerprint for
+  that address. Otherwise it is reported as unavailable with the reason and the fix:
+  `no-snapshot` (no file, e.g. a corpus locked before snapshots existed), `no-entry` (the
+  address had no hard dependents at the lock, e.g. a reference added since), `fingerprint-mismatch`
+  (the snapshot belongs to another lock) or `malformed`. None of these changes a staleness
+  result or an exit code, except that a malformed snapshot is an input error for `stale`
+  (exit 5). `plumb lock` is never refused by a malformed snapshot; it rewrites it.
+- With `--baseline <lock>`, the snapshot is `--baseline-snapshot <file>` if given, else the
+  `plumb.snapshot` next to the baseline lock, else the committed one ([ci.md](ci.md)).
+- Merge conflicts: take either side, run `plumb lock` (like the lock). No `merge=union`.
+- Size: on the generated 2,000-file corpus (seed 1), 1,038,826 bytes with 2,547 entries, about
+  40% of the corpus's 2,623,644 bytes of markdown ([benchmarks.md](benchmarks.md)).
+
 ## `plumb.acks`
 
 ```jsonl
@@ -60,7 +110,17 @@ Strings are JSON-escaped; nothing else varies, so the same corpus always gives t
 
 | Keys (in order) | Sort |
 |-----------------|------|
-| `dependent`, `dependency`, `fp`, `reason` | by (dependent, dependency, fp) |
+| `dependent`, `dependency`, `fp`, `origin`?, `origin_fp`?, `reason`, `caveat`? (absent keys omitted) | by (dependent, dependency, fp, origin, origin_fp); an absent origin first |
+
+- **Header version (002 FR-053):** the header is `{"plumb_acks":2}` exactly when at least one
+  entry has `origin`, `origin_fp` or `caveat`, otherwise `{"plumb_acks":1}`. A file with only
+  001-style entries stays byte-identical to 001's format; plumb reads both versions.
+- `origin` and `origin_fp` (002 FR-022) mark the acknowledgement of a passed-on pair: the address
+  whose change started the review chain and its fingerprint when acknowledged (both present or
+  both absent; written by `plumb ack … --origin <origin>`). Such an entry applies to passed-on
+  pairs only, while `fp` and `origin_fp` are both current.
+- `caveat` (002 FR-039, `plumb ack … --caveat <text>`): a doubt shown to the user by `plumb
+  status` until the acknowledgement is pruned; it never changes a status.
 
 - `reason` is a JSON string; newlines are escaped, so each acknowledgement stays on one line.
 - Recommended `.gitattributes`: `plumb.acks merge=union`. Because each entry is one line, concurrent
@@ -89,8 +149,9 @@ simulate union-merged files for each row.
 
 ## Day-to-day rules
 
-- Never edit `plumb.lock` by hand. It is written by `plumb lock` (and by the Claude Code stop hook
-  when the completion check passes) and rewritten by `plumb rename-id`.
+- Never edit `plumb.lock` or `plumb.snapshot` by hand. Both are written by `plumb lock` (and by
+  the Claude Code stop hook when the completion check passes) and rewritten by
+  `plumb rename-id`. Commit `plumb.snapshot` together with `plumb.lock`.
 - After a merge conflict in `plumb.lock`, take either side and run `plumb lock`; CI's
   `plumb lock --check` confirms the result.
 - `plumb.acks` is written by `plumb ack` (and `--prune`, `--normalize`) and `plumb rename-id`.
@@ -98,3 +159,33 @@ simulate union-merged files for each row.
   `plumb ack --normalize`.
 - `plumb ack --prune` belongs on the main branch after `plumb lock`: pull requests need their
   acknowledgements for CI's comparison with the target branch's lock.
+
+## `plumb.escalations`
+
+Escalations (questions that wait on the user, written by `plumb escalate`) live in
+`plumb.escalations` next to `plumb.lock` and `plumb.acks`. The format, its canonical form and the
+`escalations.*` rules are specified in the 002 contract
+[`specs/002-agent-context/contracts/files.md`](../specs/002-agent-context/contracts/files.md)
+(section "`plumb.escalations`"); it follows the rules of `plumb.acks` above (one JSON line per
+entry, sorted, union-mergeable, never written through a symbolic link).
+
+```jsonl
+{"plumb_escalations":1}
+{"dependent":"proc-archiving#step-1","dependency":"rule-retention#period","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5","question":"rule-retention#period now says 5 years but reg-record-retention#article-2 requires 7. Keep the colleague's change or revert it?"}
+{"finding":{"path":"procedures/disputes.md","rule":"constraint.min","value":"0"},"question":"Which rule does the disputed-invoice procedure carry out? None exists yet."}
+```
+
+| Kind | Keys (in order) | Sort |
+|------|-----------------|------|
+| pair | `dependent`, `dependency`, `fp`, `origin`?, `origin_fp`?, `question` | first, by (dependent, dependency, fp, origin, origin_fp) |
+| finding | `finding` (`path`, `rule`, `value`), `question` | after the pairs, by (path, rule, value) |
+
+An escalated pair or finding does not block the agent's stop hook (the agent finishes "waiting on
+the user", exit 6 from `check` and `stale`), but `plumb lock` refuses and CI keeps failing until
+the user decides. A finding escalation applies only to a finding in a file changed since the
+last lock. The file is written by `plumb escalate` (`--prune`, `--normalize`), `plumb ack`
+(acknowledging an escalated pair removes its escalation in the same write) and
+`plumb rename-id` (re-keys entries); never by `plumb lock`. Add
+`plumb.escalations merge=union` to `.gitattributes` and run `plumb escalate --normalize` after a
+union merge. Acknowledging an escalated pair removes its escalation in the same write;
+`plumb escalate --prune` removes escalations that no longer apply.

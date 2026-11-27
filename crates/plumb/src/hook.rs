@@ -9,6 +9,8 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use crate::context::lexical;
+
 use plumb_core::Corpus;
 use plumb_core::output::OutputError;
 use serde_json::{Value, json};
@@ -28,6 +30,8 @@ pub struct Reply {
     pub omitted: usize,
     pub complete: bool,
     pub errors: Vec<OutputError>,
+    /// Stop only: the completion outcome (`None` on errors).
+    pub outcome: Option<plumb_core::completion::Outcome>,
 }
 
 /// The longest line the adapters print; a longer line (a huge path or message) is clipped with
@@ -42,6 +46,43 @@ fn clip(line: &str) -> String {
         s.push('…');
         s
     }
+}
+
+/// Every line of a multi-line entry (a pair with its diff) clipped to [`MAX_LINE`].
+fn clip_lines(entry: &str) -> String {
+    entry.split('\n').map(clip).collect::<Vec<_>>().join("\n")
+}
+
+/// The most characters of one change's diff lines in hook output (002 research R6); a longer
+/// diff is cut at whole lines and ends with a notice naming `plumb stale --format json`. Keeps
+/// one large section from filling the whole [`CAP`].
+pub const DIFF_CHARS: usize = 1_500;
+
+/// `first` followed by the old → new lines of `c`, each indented by two spaces, cut at
+/// [`DIFF_CHARS`].
+fn with_change(first: String, c: &plumb_core::output::TextChange) -> String {
+    with_lines(first, &render::change_lines(c))
+}
+
+/// `first` followed by `lines`, each indented by two spaces, cut at [`DIFF_CHARS`].
+fn with_lines(first: String, lines: &[String]) -> String {
+    let mut out = first;
+    let mut used = 0;
+    for (i, l) in lines.iter().enumerate() {
+        let l = clip(&format!("  {l}"));
+        let n = l.chars().count() + 1;
+        if used + n > DIFF_CHARS {
+            out.push_str(&format!(
+                "\n  plumb: diff cut, {} omitted. Full text: plumb stale --format json",
+                render::plural(lines.len() - i, "more line", "more lines")
+            ));
+            break;
+        }
+        used += n;
+        out.push('\n');
+        out.push_str(&l);
+    }
+    out
 }
 
 /// A variable-length list: an optional short heading (always kept), its entries (kept whole, in
@@ -67,7 +108,7 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
         .map(|b| {
             (
                 b.head.as_deref().map(clip),
-                b.entries.iter().map(|e| clip(e)).collect(),
+                b.entries.iter().map(|e| clip_lines(e)).collect(),
                 clip(&b.command),
             )
         })
@@ -93,7 +134,7 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
             commands.join("; ")
         )
     };
-    let every: Vec<&str> = blocks.iter().map(|b| b.2.as_str()).collect();
+    let every: Vec<&str> = once(blocks.iter().map(|b| b.2.as_str()).collect());
     let reserve = len(&notice(total, &every)) + 1;
     let none = vec![0; blocks.len()];
     let mut used = len(&render(&none));
@@ -108,12 +149,14 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
         }
     }
     let omitted = total - kept.iter().sum::<usize>();
-    let commands: Vec<&str> = blocks
-        .iter()
-        .zip(&kept)
-        .filter(|(b, k)| **k < b.1.len())
-        .map(|(b, _)| b.2.as_str())
-        .collect();
+    let commands: Vec<&str> = once(
+        blocks
+            .iter()
+            .zip(&kept)
+            .filter(|(b, k)| **k < b.1.len())
+            .map(|(b, _)| b.2.as_str())
+            .collect(),
+    );
     let mut text = render(&kept);
     if !text.is_empty() {
         text.push('\n');
@@ -126,21 +169,13 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
     (text, omitted)
 }
 
-/// Lexically resolve `.` and `..` (the file may not exist any more).
-fn lexical(p: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for c in p.components() {
-        match c {
-            Component::ParentDir => {
-                out.pop();
-            }
-            Component::CurDir => {}
-            other => out.push(other),
-        }
-    }
-    out
+/// The commands in order, each named once even when several blocks share it.
+fn once(v: Vec<&str>) -> Vec<&str> {
+    let mut seen = std::collections::BTreeSet::new();
+    v.into_iter().filter(|c| seen.insert(*c)).collect()
 }
 
+/// Lexically resolve `.` and `..` (the file may not exist any more).
 /// The corpus-relative path of the edited file, if it lies under `root`. Backslashes are
 /// accepted as separators (Windows); a relative path is relative to the working directory.
 pub fn corpus_path(file_path: &str, cwd: &Path, root: &Path) -> Option<String> {
@@ -180,11 +215,10 @@ pub fn corpus_path(file_path: &str, cwd: &Path, root: &Path) -> Option<String> {
 /// Load the corpus without printing anything; any failure is one line of text.
 pub fn load(
     cli: &crate::cli::Cli,
-    cwd: &Path,
-    lister: &dyn crate::fs::Lister,
+    env: &crate::Env<'_>,
 ) -> Result<(PathBuf, Corpus), Vec<OutputError>> {
-    let root = crate::resolve_root(cli, cwd).map_err(|e| vec![*e])?;
-    let corpus = crate::fs::load_corpus(&root, lister)
+    let root = crate::resolve_root(cli, env).map_err(|e| vec![*e])?;
+    let corpus = crate::fs::load_corpus(&root, env.lister)
         .map_err(|crate::fs::LoadError::Schema(errors)| errors)?;
     Ok((root, corpus))
 }
@@ -242,14 +276,14 @@ fn post_error(lines: Vec<String>, errors: Vec<OutputError>) -> Reply {
         omitted,
         complete: false,
         errors,
+        outcome: None,
     }
 }
 
 /// `plumb hook claude post-edit`.
 pub fn post_edit(
     cli: &crate::cli::Cli,
-    cwd: &Path,
-    lister: &dyn crate::fs::Lister,
+    env: &crate::Env<'_>,
     input: &Result<String, String>,
 ) -> Reply {
     let file_path = match input.as_ref().map_err(Clone::clone).and_then(|t| {
@@ -266,11 +300,11 @@ pub fn post_edit(
         },
         Err(e) => return post_error(vec![e], vec![]),
     };
-    let (root, corpus) = match load(cli, cwd, lister) {
+    let (root, corpus) = match load(cli, env) {
         Ok(x) => x,
         Err(errors) => return post_error(error_lines(&errors), errors),
     };
-    let Some(rel) = corpus_path(&file_path, cwd, &root) else {
+    let Some(rel) = corpus_path(&file_path, &env.cwd, &root) else {
         return Reply {
             complete: true,
             ..Reply::default()
@@ -278,7 +312,7 @@ pub fn post_edit(
     };
     let is_file =
         plumb_core::model::RelPath::new(&rel).is_ok_and(|p| corpus.files().contains_key(&p));
-    let input_errors = crate::input_output_errors(&corpus.input_errors);
+    let input_errors = crate::located_input_errors(cli, env, &corpus.input_errors, None);
     if !input_errors.is_empty() {
         return post_error(error_lines(&input_errors), input_errors);
     }
@@ -289,8 +323,10 @@ pub fn post_edit(
             ..Reply::default()
         };
     }
-    let run = plumb_core::impact::impact_changed(
+    let parsed = corpus.parse();
+    let run = plumb_core::impact::impact_changed_parsed(
         &corpus,
+        &parsed,
         &plumb_core::impact::ChangedRequest {
             target: &rel,
             soft: false,
@@ -345,6 +381,29 @@ pub fn post_edit(
             )
         )
     };
+    // 002 FR-016: old → new text of what the edit changed, for every changed address of this
+    // file that a stale pair reports (against the committed lock). Before the dependents: a
+    // long dependent list must not push the diffs out of the cap.
+    let changes = plumb_core::text_change::changes_in_file(
+        &corpus,
+        &parsed,
+        &plumb_core::model::RelPath::new(&rel).expect("a corpus file path"),
+    );
+    if !changes.is_empty() {
+        blocks.push(Block {
+            head: Some(format!(
+                "plumb: what changed in {rel} since the last lock (old → new):"
+            )),
+            entries: changes
+                .iter()
+                .map(|c| {
+                    let lines = render::change_lines(c);
+                    with_lines(format!("- {}", lines[0]), &lines[1..])
+                })
+                .collect(),
+            command: "plumb stale --format json".into(),
+        });
+    }
     blocks.push(Block {
         head: Some(impact_head),
         entries: r
@@ -359,6 +418,25 @@ pub fn post_edit(
             .collect(),
         command: format!("plumb impact --changed {rel}"),
     });
+    if !run.requirements.is_empty() {
+        // FR-028: what the changed content must stay consistent with, after the dependents.
+        blocks.push(Block {
+            head: Some(format!(
+                "plumb: what changed has {} (current text); if the edit contradicts one, ask the user:",
+                render::plural(
+                    run.requirements.len(),
+                    "direct requirement",
+                    "direct requirements"
+                )
+            )),
+            entries: run
+                .requirements
+                .iter()
+                .map(|e| render::requirement_line("requirement", e))
+                .collect(),
+            command: format!("plumb requirements {rel}"),
+        });
+    }
     let (text, omitted) = cap(&head, &blocks);
     Reply {
         claude: Some(post_context(text)),
@@ -366,6 +444,7 @@ pub fn post_edit(
         omitted,
         complete: run.complete,
         errors: vec![],
+        outcome: None,
     }
 }
 
@@ -376,8 +455,8 @@ fn block(reason: String) -> Value {
 fn stop_error(lines: Vec<String>, errors: Vec<OutputError>) -> Reply {
     let (text, omitted) = error_text(
         "plumb could not check completion: ",
-        ". Fix the error or report it to the user.",
-        " (below). Fix the error or report it to the user:",
+        ". Fix the error; the stop stays blocked until plumb can check completion.",
+        " (below). Fix the errors; the stop stays blocked until plumb can check completion:",
         lines,
     );
     Reply {
@@ -386,17 +465,109 @@ fn stop_error(lines: Vec<String>, errors: Vec<OutputError>) -> Reply {
         omitted,
         complete: false,
         errors,
+        outcome: None,
     }
 }
 
-/// `plumb hook claude stop`: the completion check is `plumb lock`'s rule (core); passing writes
-/// the lock (atomically) and prints nothing.
-pub fn stop(
-    cli: &crate::cli::Cli,
-    cwd: &Path,
-    lister: &dyn crate::fs::Lister,
-    input: &Result<String, String>,
-) -> Reply {
+/// A command argument as the agent can paste it into a POSIX shell: as is when it has only
+/// safe characters, otherwise in single quotes.
+pub fn sh(arg: &str) -> String {
+    let safe = !arg.is_empty()
+        && arg
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._/#:@+=,-".contains(c));
+    if safe {
+        arg.to_string()
+    } else {
+        format!("'{}'", arg.replace('\'', "'\\''"))
+    }
+}
+
+fn origin_arg(e: &plumb_core::stale::StaleEntry) -> String {
+    e.passed_on
+        .as_ref()
+        .map(|p| format!(" --origin {}", p.origin))
+        .unwrap_or_default()
+}
+
+/// Why the pair is stale, short: `changed` / `deleted`, or for a passed-on pair (002 FR-020)
+/// the review reason ([`render::stale_why`]).
+fn change_word(e: &plumb_core::stale::StaleEntry) -> String {
+    match &e.passed_on {
+        Some(_) => render::stale_why(e),
+        None if e.current_fp == plumb_core::stale::DELETED => "deleted".into(),
+        None => "changed".into(),
+    }
+}
+
+fn finding_escalate_command(f: &plumb_core::validate::finding::Finding) -> String {
+    format!(
+        "plumb escalate --finding {} --rule {} --value {} --question \"…\"",
+        sh(f.path.as_str()),
+        f.rule.as_str(),
+        sh(&f.value)
+    )
+}
+
+/// The user-facing list of caveats of acknowledgements added since the last lock (FR-012,
+/// FR-039, research R8), as a capped block.
+fn caveat_block(caveats: &[plumb_core::acks::Ack]) -> Option<Block> {
+    (!caveats.is_empty()).then(|| Block {
+        head: Some("plumb: caveats of acknowledgements added since the last lock:".to_string()),
+        entries: caveats
+            .iter()
+            .map(|a| {
+                format!(
+                    "- {} on {}: {}",
+                    a.dependent,
+                    a.dependency,
+                    render::esc(a.caveat.as_deref().unwrap_or_default())
+                )
+            })
+            .collect(),
+        command: "the caveat fields in plumb.acks".into(),
+    })
+}
+
+/// FR-027: the direct requirements, with text, of each changed address of the unresolved pairs
+/// (the dependency, or the origin of a passed-on pair), once per address, in entry order.
+fn requirements_block(unresolved: &[plumb_core::stale::StaleEntry]) -> Option<Block> {
+    let mut seen = std::collections::BTreeSet::new();
+    let entries: Vec<String> = unresolved
+        .iter()
+        .map(|e| (e.passed_on.as_ref().map_or(&e.dependency, |p| &p.origin), e))
+        .filter(|(changed, _)| seen.insert(*changed))
+        .flat_map(|(changed, e)| {
+            e.requirements
+                .iter()
+                .map(move |q| format!("- {changed} requires {}", render::requirement_body(q)))
+        })
+        .collect();
+    (!entries.is_empty()).then(|| Block {
+        head: Some(
+            "The changed dependencies must stay consistent with their direct requirements (current text):"
+                .to_string(),
+        ),
+        entries,
+        command: "plumb stale".into(),
+    })
+}
+
+fn system_message(text: String) -> Value {
+    json!({ "systemMessage": text })
+}
+
+/// `plumb hook claude stop` (002 FR-010–FR-012; contracts/cli.md; research R7): translation of
+/// the completion check, which is `plumb lock`'s rule (core).
+/// - complete: the lock is written (atomically); prints nothing, or a `systemMessage` listing
+///   the caveats of acknowledgements added since the last lock.
+/// - waiting on the user: no lock; a `systemMessage` with every escalated item and its question
+///   (and the new caveats), and no `decision`, so the stop proceeds and the agent's own final
+///   message is kept.
+/// - blocked: `decision: block` with the options in FR-011 order, the unresolved pairs, the
+///   findings, and one line naming the escalated items as waiting on the user.
+pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, String>) -> Reply {
+    use plumb_core::completion::Outcome;
     if let Err(e) = input.as_ref().map_err(Clone::clone).and_then(|t| {
         serde_json::from_str::<Value>(t)
             .ok()
@@ -406,98 +577,269 @@ pub fn stop(
     }) {
         return stop_error(vec![e], vec![]);
     }
-    let (root, corpus) = match load(cli, cwd, lister) {
+    let (root, corpus) = match load(cli, env) {
         Ok(x) => x,
         Err(errors) => return stop_error(error_lines(&errors), errors),
     };
-    let input_errors = crate::input_output_errors(&corpus.input_errors);
+    let input_errors = crate::located_input_errors(cli, env, &corpus.input_errors, None);
     if !input_errors.is_empty() {
         return stop_error(error_lines(&input_errors), input_errors);
     }
     let run = plumb_core::lockfile::lock(&corpus);
-    if let Some(text) = &run.text {
-        return match crate::fs::write_atomic(&root.join(crate::fs::LOCK_FILE), text) {
-            Ok(()) => Reply {
-                complete: run.complete,
-                ..Reply::default()
-            },
-            Err(m) => stop_error(vec![m], vec![]),
-        };
-    }
     let r = &run.result;
-    let head = vec![
-        "plumb: you cannot finish yet.".to_string(),
-        "For each unresolved stale dependent below, either (1) update the dependent, (2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason \"…\", or (3) report the unresolved dependents to the user.".to_string(),
-    ];
-    let mut blocks = Vec::new();
-    if !r.refused_by.unresolved.is_empty() {
-        blocks.push(Block {
-            head: Some({
-                let n = r.refused_by.unresolved.len();
-                format!(
-                    "{}: {} hard dependency changed since the last lock.",
-                    render::plural(
-                        n,
-                        "unresolved stale dependent",
-                        "unresolved stale dependents"
-                    ),
-                    if n == 1 { "its" } else { "their" }
-                )
-            }),
-            entries: r
-                .refused_by
-                .unresolved
-                .iter()
-                .map(|e| {
-                    format!(
-                        "- {} depends on {} ({}): plumb ack {} --on {} --reason \"…\"",
-                        e.dependent,
-                        e.dependency,
-                        if e.current_fp == plumb_core::stale::DELETED {
-                            "deleted"
-                        } else {
-                            "changed"
-                        },
-                        e.dependent,
-                        e.dependency
-                    )
-                })
-                .collect(),
-            command: "plumb stale".into(),
-        });
+    let outcome = r.outcome();
+    let caveats = plumb_core::completion::new_caveats(&corpus);
+    if outcome == Outcome::Complete {
+        let Some(text) = &run.text else {
+            return stop_error(vec!["the lock text is missing".into()], vec![]);
+        };
+        // 002 US2: the snapshot is written together with the lock.
+        let snapshot = run.snapshot.as_deref().unwrap_or_default();
+        if let Err((_, m)) = crate::fs::write_lock_files(&root, text, snapshot) {
+            return stop_error(vec![m], vec![]);
+        }
     }
-    if !r.refused_by.findings.is_empty() {
-        blocks.push(Block {
-            head: Some(format!(
-                "Fix the {} in files you changed:",
-                render::plural(
-                    r.refused_by.findings.len(),
-                    "validation finding",
-                    "validation findings"
-                )
-            )),
-            entries: r
-                .refused_by
-                .findings
-                .iter()
-                .map(|f| format!("- fix: {}", render::finding_line(f)))
-                .collect(),
-            command: "plumb validate".into(),
-        });
-    }
-    let (text, omitted) = cap(&head, &blocks);
+    let message = completion_message(&Items {
+        outcome,
+        unresolved: &r.refused_by.unresolved,
+        findings: &r.refused_by.findings,
+        escalated: &r.refused_by.escalated,
+        escalated_findings: &r.refused_by.escalated_findings,
+        caveats: &caveats,
+    });
+    let (claude, omitted) = match message {
+        None => (None, 0),
+        Some(m) if m.block => (Some(block(m.text)), m.omitted),
+        Some(m) => (Some(system_message(m.text)), m.omitted),
+    };
     Reply {
-        claude: Some(block(text)),
+        claude,
         truncated: omitted > 0,
         omitted,
         complete: run.complete,
         errors: vec![],
+        outcome: Some(outcome),
+    }
+}
+
+/// The items of a completion check (002 FR-010): what the stop hook shows and `plumb check`
+/// prints (FR-034, SC-011).
+pub struct Items<'a> {
+    pub outcome: plumb_core::completion::Outcome,
+    pub unresolved: &'a [plumb_core::stale::StaleEntry],
+    pub findings: &'a [plumb_core::validate::finding::Finding],
+    pub escalated: &'a [plumb_core::stale::StaleEntry],
+    pub escalated_findings: &'a [plumb_core::validate::finding::Finding],
+    /// Caveats of acknowledgements added since the last lock (research R8).
+    pub caveats: &'a [plumb_core::acks::Ack],
+}
+
+impl<'a> Items<'a> {
+    pub fn of(c: &'a plumb_core::completion::Completion) -> Items<'a> {
+        Items {
+            outcome: c.outcome,
+            unresolved: &c.unresolved,
+            findings: &c.findings,
+            escalated: &c.escalated_pairs,
+            escalated_findings: &c.escalated_findings,
+            caveats: &c.new_caveats,
+        }
+    }
+}
+
+/// The completion message, capped at [`CAP`]: for `blocked` the block reason for the agent,
+/// otherwise the message for the user (`None`: nothing to say, i.e. complete without new
+/// caveats).
+pub struct Message {
+    pub block: bool,
+    pub text: String,
+    pub omitted: usize,
+}
+
+/// The completion message of `items` (FR-010–FR-012): shared by the stop hook and `plumb check`.
+pub fn completion_message(items: &Items<'_>) -> Option<Message> {
+    use plumb_core::completion::Outcome;
+    let message = |block: bool, (text, omitted): (String, usize)| {
+        Some(Message {
+            block,
+            text,
+            omitted,
+        })
+    };
+    match items.outcome {
+        Outcome::Complete => {
+            caveat_block(items.caveats).and_then(|b| message(false, cap(&[], &[b])))
+        }
+        Outcome::WaitingOnUser => {
+            let n = items.escalated.len() + items.escalated_findings.len();
+            let head = vec![format!(
+                "plumb: waiting on your decision — the agent escalated {} to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:",
+                render::plural(n, "item", "items")
+            )];
+            let mut blocks = vec![];
+            if !items.escalated.is_empty() {
+                blocks.push(Block {
+                    head: None,
+                    entries: items
+                        .escalated
+                        .iter()
+                        .map(|e| {
+                            with_change(
+                                format!(
+                                    "- {} depends on {} ({}): {}",
+                                    e.dependent,
+                                    e.dependency,
+                                    change_word(e),
+                                    render::esc(e.question.as_deref().unwrap_or_default())
+                                ),
+                                &e.change,
+                            )
+                        })
+                        .collect(),
+                    command: "plumb stale".into(),
+                });
+            }
+            if !items.escalated_findings.is_empty() {
+                blocks.push(Block {
+                    head: None,
+                    entries: items
+                        .escalated_findings
+                        .iter()
+                        .map(|f| {
+                            format!(
+                                "- {}:{}: {} [{}]: {}",
+                                render::esc(f.path.as_str()),
+                                f.line,
+                                f.rule.as_str(),
+                                render::esc(&f.value),
+                                render::esc(f.escalation_question.as_deref().unwrap_or_default())
+                            )
+                        })
+                        .collect(),
+                    command: "plumb validate".into(),
+                });
+            }
+            blocks.extend(caveat_block(items.caveats));
+            message(false, cap(&head, &blocks))
+        }
+        Outcome::Blocked => {
+            let mut head = vec!["plumb: you cannot finish yet.".to_string()];
+            if !items.unresolved.is_empty() {
+                head.push("For each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".".to_string());
+            }
+            if !items.findings.is_empty() {
+                head.push("For each validation finding below: (1) fix it; or (2) if only the user can decide, escalate it with the question for the user: plumb escalate --finding <path> --rule <rule> --value <value> --question \"…\".".to_string());
+            }
+            let mut blocks = Vec::new();
+            if !items.unresolved.is_empty() {
+                let n = items.unresolved.len();
+                blocks.push(Block {
+                    head: Some(format!(
+                        "{}: {} hard dependency changed since the last lock.",
+                        render::plural(
+                            n,
+                            "unresolved stale dependent",
+                            "unresolved stale dependents"
+                        ),
+                        if n == 1 { "its" } else { "their" }
+                    )),
+                    entries: items.unresolved
+                        .iter()
+                        .map(|e| {
+                            with_change(
+                                format!(
+                                    "- {d} depends on {on} ({c}): {ack} | plumb escalate {d} --on {on}{o} --question \"…\"",
+                                    d = e.dependent,
+                                    on = e.dependency,
+                                    c = change_word(e),
+                                    ack = render::ack_command(e),
+                                    o = origin_arg(e),
+                                ),
+                                &e.change,
+                            )
+                        })
+                        .collect(),
+                    command: "plumb stale".into(),
+                });
+            }
+            blocks.extend(requirements_block(items.unresolved));
+            if !items.findings.is_empty() {
+                blocks.push(Block {
+                    head: Some(format!(
+                        "Fix the {} in files you changed:",
+                        render::plural(
+                            items.findings.len(),
+                            "validation finding",
+                            "validation findings"
+                        )
+                    )),
+                    entries: items
+                        .findings
+                        .iter()
+                        .map(|f| {
+                            format!(
+                                "- fix: {} | {}",
+                                render::finding_line(f),
+                                finding_escalate_command(f)
+                            )
+                        })
+                        .collect(),
+                    command: "plumb validate".into(),
+                });
+            }
+            let waiting: Vec<String> = items
+                .escalated
+                .iter()
+                .map(|e| format!("{} on {}{}", e.dependent, e.dependency, origin_arg(e)))
+                .chain(items.escalated_findings.iter().map(|f| {
+                    format!(
+                        "{} {} [{}]",
+                        render::esc(f.path.as_str()),
+                        f.rule.as_str(),
+                        render::esc(&f.value)
+                    )
+                }))
+                .collect();
+            if !waiting.is_empty() {
+                blocks.push(Block {
+                    head: Some(format!(
+                        "Already escalated, waiting on the user (not for you to resolve): {}.",
+                        waiting.join("; ")
+                    )),
+                    entries: vec![],
+                    command: "plumb stale".into(),
+                });
+            }
+            message(true, cap(&head, &blocks))
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two truncated blocks with the same full-list command name it once in the notice.
+    #[test]
+    fn shared_command_is_named_once() {
+        let block = |c: &str| Block {
+            head: None,
+            entries: (0..400)
+                .map(|i| format!("entry {i:04} {}", "x".repeat(40)))
+                .collect(),
+            command: c.into(),
+        };
+        let (text, omitted) = cap(&[], &[block("plumb stale"), block("plumb stale")]);
+        assert!(omitted > 0);
+        assert!(
+            text.lines()
+                .last()
+                .unwrap()
+                .ends_with(" omitted. Full list: plumb stale"),
+            "{}",
+            text.lines().last().unwrap()
+        );
+    }
 
     /// One error that is too long for the one-line form: "1 error", not "1 errors".
     #[test]

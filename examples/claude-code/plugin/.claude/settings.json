@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "plumb-local": {
+      "source": {
+        "source": "directory",
+        "path": "."
+      }
+    }
+  },
+  "enabledPlugins": {
+    "plumb@plumb-local": true
+  }
+}

@@ -17,7 +17,8 @@ expression: "Envelope::new(\"validate\", v.complete, &v.result, vec![]).to_json(
         "message": "plumb.acks is not in canonical form (header first and once, entries sorted by dependent, dependency and fp, no duplicate lines), e.g. after a union merge",
         "fix": "rewrite plumb.acks in canonical form (sorted, deduplicated, header first)",
         "suggestion": "plumb ack --normalize",
-        "related": []
+        "related": [],
+        "escalation_question": null
       }
     ],
     "cycles": [],

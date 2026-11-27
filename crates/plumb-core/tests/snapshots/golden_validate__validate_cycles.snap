@@ -24,7 +24,8 @@ expression: env.to_json()
             "path": "rules/b.md",
             "line": 7
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "cycle",
@@ -46,7 +47,8 @@ expression: env.to_json()
             "path": "rules/m2.md",
             "line": 9
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "cycle",
@@ -72,7 +74,8 @@ expression: env.to_json()
             "path": "rules/r.md",
             "line": 7
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "cycle",
@@ -90,7 +93,8 @@ expression: env.to_json()
             "path": "rules/v.md",
             "line": 7
           }
-        ]
+        ],
+        "escalation_question": null
       }
     ],
     "cycles": [

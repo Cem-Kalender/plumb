@@ -4,14 +4,17 @@
 
 pub mod cli;
 pub mod commands;
+pub mod context;
 pub mod exit;
 pub mod fs;
 pub mod hook;
+pub mod mcp;
 pub mod render;
+pub mod settings;
 
 use std::ffi::OsString;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use clap::Parser;
 use plumb_core::output::{Envelope, OutputError};
@@ -20,7 +23,7 @@ use serde::Serialize;
 
 use crate::cli::{Cli, Command, Format, HookAgent};
 use crate::exit::Exit;
-use crate::fs::{Lister, LoadError, find_root, load_corpus};
+use crate::fs::{Lister, LoadError, load_corpus};
 
 /// The process environment, injectable for tests.
 pub struct Env<'a> {
@@ -28,6 +31,9 @@ pub struct Env<'a> {
     pub lister: &'a dyn Lister,
     /// Size of the rayon pool; `None` uses rayon's default.
     pub threads: Option<usize>,
+    /// `CLAUDE_PROJECT_DIR` as set by the agent environment (read by `hook` only; 002 FR-029).
+    /// `--project-dir` overrides it.
+    pub claude_project_dir: Option<PathBuf>,
 }
 
 /// Run plumb with `args` (including the program name) and an empty stdin. Returns the exit
@@ -80,6 +86,12 @@ where
         Ok(String::new())
     };
     let input = &input;
+    // `--cwd` applies here, once, for every command (002 R9).
+    let env = &context::effective_env(&cli, env);
+    if matches!(cli.command, Command::Mcp) {
+        // The server reads stdin line by line and runs each tool call in the pool itself.
+        return mcp::server::run(&cli, env, stdin, out, err);
+    }
     match env.threads {
         Some(n) => match rayon::ThreadPoolBuilder::new().num_threads(n).build() {
             Ok(pool) => {
@@ -102,7 +114,7 @@ where
     }
 }
 
-fn dispatch(
+pub(crate) fn dispatch(
     cli: &Cli,
     env: &Env<'_>,
     input: &Result<String, String>,
@@ -130,12 +142,28 @@ fn dispatch(
         Command::Hook {
             agent: HookAgent::Claude { event },
         } => commands::hook::run(cli, env, event, input, out),
-        Command::Stale { baseline } => commands::stale::run(cli, env, baseline.as_deref(), out),
+        Command::Requirements { target, soft } => {
+            commands::requirements::run(cli, env, target, *soft, out)
+        }
+        Command::Stale {
+            baseline,
+            baseline_snapshot,
+        } => commands::stale::run(
+            cli,
+            env,
+            baseline.as_deref(),
+            baseline_snapshot.as_deref(),
+            out,
+        ),
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
+        Command::Check => commands::check::run(cli, env, out),
+        Command::Status => commands::status::run(cli, env, out),
         Command::Ack {
             dependent,
             on,
+            origin,
             reason,
+            caveat,
             prune,
             normalize,
         } => commands::ack::run(
@@ -144,7 +172,36 @@ fn dispatch(
             commands::ack::Args {
                 dependent: dependent.as_deref(),
                 on: on.as_deref(),
+                origin: origin.as_deref(),
                 reason: reason.as_deref(),
+                caveat: caveat.as_deref(),
+                prune: *prune,
+                normalize: *normalize,
+            },
+            out,
+            err,
+        ),
+        Command::Escalate {
+            dependent,
+            on,
+            origin,
+            question,
+            finding,
+            rule,
+            value,
+            prune,
+            normalize,
+        } => commands::escalate::run(
+            cli,
+            env,
+            commands::escalate::Args {
+                dependent: dependent.as_deref(),
+                on: on.as_deref(),
+                origin: origin.as_deref(),
+                question: question.as_deref(),
+                finding: finding.as_deref(),
+                rule: rule.as_deref(),
+                value: value.as_deref(),
                 prune: *prune,
                 normalize: *normalize,
             },
@@ -152,6 +209,26 @@ fn dispatch(
             err,
         ),
         Command::Graph => commands::graph::run(cli, env, out),
+        Command::Plugin {
+            layout,
+            project,
+            out: out_arg,
+            check,
+        } => commands::plugin::run(
+            cli,
+            env,
+            commands::plugin::Args {
+                layout: match layout {
+                    crate::cli::PluginLayout::Plugin => plumb_core::plugin::Layout::Plugin,
+                    crate::cli::PluginLayout::Project => plumb_core::plugin::Layout::Project,
+                },
+                project: *project,
+                out: out_arg.as_deref(),
+                check: *check,
+            },
+            out,
+            err,
+        ),
         Command::New {
             doc_type,
             title,
@@ -168,63 +245,61 @@ fn dispatch(
             check,
         } => commands::guide::run(cli, env, out_arg.as_deref(), *check, out),
         Command::DebugParse => debug_parse(cli, env, out),
+        // Handled in `run_io` (it needs stdin as a stream); here only with an empty stdin.
+        Command::Mcp => mcp::server::run(cli, env, &mut std::io::empty(), out, err),
     }
 }
 
-/// Resolve the corpus root: `--root` (relative to the working directory) or the nearest
-/// ancestor containing `plumb.toml`.
-pub(crate) fn resolve_root(cli: &Cli, cwd: &Path) -> Result<PathBuf, Box<OutputError>> {
-    let no_corpus = |message: String| {
-        Box::new(OutputError {
-            code: None,
-            kind: "no-corpus".into(),
-            path: None,
-            line: None,
-            key: None,
-            message,
-        })
-    };
-    match &cli.root {
-        Some(r) => {
-            let root = cwd.join(r);
-            if root.join(fs::SCHEMA_FILE).is_file() {
-                Ok(root)
-            } else {
-                Err(no_corpus(format!(
-                    "no plumb.toml in --root `{}`",
-                    r.display()
-                )))
+/// Resolve the corpus root through the invocation context (`--root`, `--cwd`, and in hooks the
+/// project directory): see [`context::InvocationContext::resolve_root`].
+pub(crate) fn resolve_root(cli: &Cli, env: &Env<'_>) -> Result<PathBuf, Box<OutputError>> {
+    context::InvocationContext::new(cli, env).resolve_root()
+}
+
+/// Write a command's output in `cli.format`: `json()` or `text(out)`. With `cli.text_copy` (set
+/// by the MCP server only), a JSON run also renders the text output into that buffer, so one run
+/// yields both renderings of the same result.
+pub(crate) fn emit(
+    cli: &Cli,
+    out: &mut dyn Write,
+    json: impl FnOnce() -> String,
+    text: impl FnOnce(&mut dyn Write),
+) {
+    match cli.format {
+        Format::Json => {
+            let _ = write!(out, "{}", json());
+            if let Some(copy) = &cli.text_copy {
+                let mut buf = Vec::new();
+                text(&mut buf);
+                if let Ok(mut c) = copy.lock() {
+                    c.extend_from_slice(&buf);
+                }
             }
         }
-        None => find_root(cwd).ok_or_else(|| {
-            no_corpus(
-                "no plumb.toml found in the working directory or any parent; pass --root".into(),
-            )
-        }),
+        Format::Text => text(out),
     }
 }
 
 /// Output for failures before any result exists (no corpus, schema errors): exit 3.
-fn emit_errors(cli: &Cli, out: &mut dyn Write, errors: Vec<OutputError>) -> i32 {
-    match cli.format {
-        Format::Json => {
-            let env = Envelope::new(cli.command.name(), false, serde_json::Value::Null, errors);
-            let _ = write!(out, "{}", env.to_json());
-        }
-        Format::Text => {
-            let mut errors = errors;
-            errors.sort();
-            for e in &errors {
+pub(crate) fn emit_errors(cli: &Cli, out: &mut dyn Write, errors: Vec<OutputError>) -> i32 {
+    let mut sorted = errors.clone();
+    sorted.sort();
+    emit(
+        cli,
+        out,
+        || Envelope::new(cli.command.name(), false, serde_json::Value::Null, errors).to_json(),
+        |out| {
+            for e in &sorted {
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
-        }
-    }
+        },
+    );
     Exit::Schema.code()
 }
 
 /// Load the corpus or produce the exit-3 output.
 pub(crate) fn load(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> Result<Corpus, i32> {
-    let root = resolve_root(cli, &env.cwd).map_err(|e| emit_errors(cli, out, vec![*e]))?;
+    let root = resolve_root(cli, env).map_err(|e| emit_errors(cli, out, vec![*e]))?;
     load_corpus(&root, env.lister)
         .map_err(|LoadError::Schema(errors)| emit_errors(cli, out, errors))
 }
@@ -237,15 +312,78 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
             kind: match e.kind {
                 InputErrorKind::Encoding
                 | InputErrorKind::Unreadable
-                | InputErrorKind::InvalidPath => "input".into(),
+                | InputErrorKind::InvalidPath
+                | InputErrorKind::Snapshot => "input".into(),
                 InputErrorKind::Lock => "lock".into(),
                 InputErrorKind::Acks => "acks".into(),
+                InputErrorKind::Escalations => "escalations".into(),
             },
             path: Some(e.path.clone()),
             line: e.line,
             key: None,
             code: None,
             message: e.message.clone(),
+            cwd: None,
+            resolved: None,
+        })
+        .collect()
+}
+
+/// Input errors as output errors, with the working directory and the resolved path on every
+/// path error (002 FR-030, research R9): a corpus file or directory, `plumb.acks`,
+/// `plumb.escalations`, `plumb.lock` or `plumb.snapshot` that cannot be read (resolved below the corpus root), and
+/// an explicit `--baseline` that cannot be found or read (resolved against the working
+/// directory). JSON carries both in `cwd` and `resolved`, text appends them
+/// ([`render::error_line`]); the message itself stays relative and gains the fix. Every other
+/// error is as [`input_output_errors`] makes it (no absolute paths).
+pub(crate) fn located_input_errors(
+    cli: &Cli,
+    env: &Env<'_>,
+    errors: &[InputError],
+    baseline: Option<&std::path::Path>,
+) -> Vec<OutputError> {
+    let root = resolve_root(cli, env).ok();
+    errors
+        .iter()
+        .zip(input_output_errors(errors))
+        .map(|(e, mut out)| {
+            let located = match (e.kind, e.line) {
+                (InputErrorKind::Lock, None) => match baseline {
+                    Some(given) if e.message.starts_with(fs::BASELINE_ERROR) => Some((
+                        context::lexical(&env.cwd.join(given)),
+                        "pass --baseline an existing lock file (relative to the working directory, or absolute)",
+                    )),
+                    _ => root.as_ref().map(|r| {
+                        (r.join(&e.path), "make it a readable regular file")
+                    }),
+                },
+                (InputErrorKind::Unreadable, _) => root.as_ref().map(|r| {
+                    let path = if e.path == "." { r.clone() } else { r.join(&e.path) };
+                    let fix = if [fs::ACKS_FILE, fs::ESCALATIONS_FILE].contains(&e.path.as_str()) {
+                        "make it a readable regular file"
+                    } else {
+                        "make it a readable file or directory, or exclude it in plumb.toml"
+                    };
+                    (path, fix)
+                }),
+                // 002 US2: the committed snapshot cannot be read (a malformed one has lines and
+                // is a content error; the baseline's snapshot is located by `stale`).
+                (InputErrorKind::Snapshot, None) if e.path == fs::SNAPSHOT_FILE => root
+                    .as_ref()
+                    .map(|r| (r.join(&e.path), "make it a readable regular file")),
+                (InputErrorKind::InvalidPath, _) => root.as_ref().map(|r| {
+                    (r.join(&e.path), "rename it, or exclude it in plumb.toml")
+                }),
+                _ => None,
+            };
+            if let Some((resolved, fix)) = located {
+                let cwd = env.cwd.display().to_string();
+                let resolved = resolved.display().to_string();
+                out.message = format!("{}; {fix}", out.message);
+                out.cwd = Some(cwd);
+                out.resolved = Some(resolved);
+            }
+            out
         })
         .collect()
 }
@@ -315,7 +453,7 @@ fn debug_parse(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
         })
         .collect();
     let complete = corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete);
-    let errors = input_output_errors(&corpus.input_errors);
+    let errors = located_input_errors(cli, env, &corpus.input_errors, None);
     let code = if errors.is_empty() {
         Exit::Ok
     } else {

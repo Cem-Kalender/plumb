@@ -11,10 +11,10 @@ use plumb_core::Corpus;
 use plumb_core::edit::{Edit, link, new_doc, rename_id};
 use plumb_core::output::{Envelope, OutputError};
 
-use crate::cli::{Cli, Format};
+use crate::cli::Cli;
 use crate::exit::Exit;
 use crate::fs::apply_plan;
-use crate::{Env, input_output_errors, load, render, resolve_root};
+use crate::{Env, load, located_input_errors, render, resolve_root};
 
 pub fn run_new(
     cli: &Cli,
@@ -53,12 +53,12 @@ fn run(
         Ok(c) => c,
         Err(code) => return code,
     };
-    let root = match resolve_root(cli, &env.cwd) {
+    let root = match resolve_root(cli, env) {
         Ok(r) => r,
         Err(_) => unreachable!("load resolved the root"),
     };
     let e = plan(&corpus);
-    let mut errors = input_output_errors(&e.errors);
+    let mut errors = located_input_errors(cli, env, &e.errors, None);
     let mut complete = e.complete;
     let mut output = e.output();
     if errors.is_empty()
@@ -81,28 +81,26 @@ fn run(
                 key: None,
                 code: None,
                 message,
+                cwd: None,
+                resolved: None,
             })
             .collect();
     }
-    let code = if !errors.is_empty() {
-        Exit::Input
-    } else if e.result.refused.is_some() {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
-    match cli.format {
-        Format::Json => {
-            let _ = write!(
-                out,
-                "{}",
-                Envelope::new(command, complete, &output, errors).to_json()
-            );
-        }
-        Format::Text => {
+    let code = Exit::most_severe([
+        Exit::when(!errors.is_empty(), Exit::Input),
+        Exit::when(e.result.refused.is_some(), Exit::Negative),
+    ]);
+    let mut sorted = errors.clone();
+    sorted.sort();
+    let no_errors = errors.is_empty();
+    crate::emit(
+        cli,
+        out,
+        || Envelope::new(command, complete, &output, errors).to_json(),
+        |out| {
             if let Some(r) = &e.result.refused {
                 let _ = writeln!(out, "plumb {command}: refused: {}", render::refusal_line(r));
-            } else if errors.is_empty() {
+            } else if no_errors {
                 if output.edits.is_empty() {
                     let _ = writeln!(out, "plumb {command}: nothing to change");
                 }
@@ -123,12 +121,10 @@ fn run(
                     }
                 }
             }
-            let mut errors = errors;
-            errors.sort();
-            for err in &errors {
+            for err in &sorted {
                 let _ = writeln!(out, "{}", render::error_line(err));
             }
-        }
-    }
+        },
+    );
     code.code()
 }

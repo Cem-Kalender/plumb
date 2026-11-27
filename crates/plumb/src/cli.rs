@@ -18,13 +18,32 @@ pub enum Format {
 )]
 pub struct Cli {
     /// Corpus root (default: nearest ancestor of the working directory containing plumb.toml).
+    /// Relative to the working directory; in hooks, relative to the project directory.
     #[arg(long, global = true)]
     pub root: Option<PathBuf>,
+    /// Working directory for relative paths and path errors (default: the process working
+    /// directory).
+    #[arg(long, global = true)]
+    pub cwd: Option<PathBuf>,
+    /// Project directory for hooks (default: CLAUDE_PROJECT_DIR); relative to the working
+    /// directory.
+    #[arg(long, global = true)]
+    pub project_dir: Option<PathBuf>,
+    /// The plumb version the calling configuration was generated for (`plumb plugin` writes it
+    /// into every hook and MCP command). A different running version is reported in every hook
+    /// output and MCP tool result; the command otherwise runs normally (002 FR-046).
+    #[arg(long, global = true, value_name = "VERSION")]
+    pub expect_version: Option<String>,
     /// Output format.
     #[arg(long, global = true, value_enum, default_value = "text")]
     pub format: Format,
     #[command(subcommand)]
     pub command: Command,
+    /// Set by the MCP server only (002 US6), never from the command line: a command run with
+    /// `--format json` also renders its text output into this buffer, so a write tool writes
+    /// once and still gets both renderings (`crate::emit`).
+    #[arg(skip)]
+    pub text_copy: Option<std::sync::Mutex<Vec<u8>>>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -41,11 +60,27 @@ pub enum Command {
         #[arg(long)]
         baseline: Option<PathBuf>,
     },
+    /// What a file ID, file path or section address requires (upstream), with the text of each
+    /// direct requirement.
+    Requirements {
+        target: String,
+        #[arg(long)]
+        soft: bool,
+    },
     /// Stale dependents and their status.
     Stale {
         #[arg(long)]
         baseline: Option<PathBuf>,
+        /// The snapshot belonging to --baseline (default: plumb.snapshot next to it).
+        #[arg(long, requires = "baseline")]
+        baseline_snapshot: Option<PathBuf>,
     },
+    /// The completion check of the stop hook, by hand; read-only. Exit 0 complete, 6 waiting on
+    /// the user, 1 blocked.
+    Check,
+    /// Plain-language overview: what changed since the lock, what needs review, what waits on
+    /// the user, caveats, and the next step.
+    Status,
     /// Write plumb.lock (or compare with --check).
     Lock {
         #[arg(long)]
@@ -56,8 +91,38 @@ pub enum Command {
         dependent: Option<String>,
         #[arg(long)]
         on: Option<String>,
+        /// Select a passed-on pair by its origin (needed when there are several).
+        #[arg(long)]
+        origin: Option<String>,
         #[arg(long)]
         reason: Option<String>,
+        /// Something the user should know although no change is needed (002 FR-039).
+        #[arg(long)]
+        caveat: Option<String>,
+        #[arg(long)]
+        prune: bool,
+        #[arg(long)]
+        normalize: bool,
+    },
+    /// Escalate a stale pair or a finding to the user; prune or normalize plumb.escalations.
+    Escalate {
+        dependent: Option<String>,
+        #[arg(long)]
+        on: Option<String>,
+        /// Select a passed-on pair by its origin (needed when there are several).
+        #[arg(long)]
+        origin: Option<String>,
+        /// The question for the user (non-empty).
+        #[arg(long)]
+        question: Option<String>,
+        /// Escalate the finding in this file (corpus-relative or relative to the working
+        /// directory); needs --rule and --value.
+        #[arg(long)]
+        finding: Option<PathBuf>,
+        #[arg(long)]
+        rule: Option<String>,
+        #[arg(long)]
+        value: Option<String>,
         #[arg(long)]
         prune: bool,
         #[arg(long)]
@@ -86,8 +151,27 @@ pub enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Generate the Claude Code integration: a plugin (default) or the project files.
+    Plugin {
+        /// `plugin`: a plugin directory (--out); `project`: hooks in .claude/settings.json, the
+        /// MCP server in .mcp.json and the guide in .claude/skills/plumb/SKILL.md.
+        #[arg(long, value_enum, default_value = "plugin")]
+        layout: PluginLayout,
+        /// Also write the repository marketplace and the project settings keys that enable the
+        /// plugin for everyone (--layout plugin).
+        #[arg(long)]
+        project: bool,
+        /// The plugin directory, relative to the project directory (default .claude/plumb).
+        #[arg(long)]
+        out: Option<String>,
+        /// Write nothing; exit 1 when a generated file or plumb's settings keys differ.
+        #[arg(long)]
+        check: bool,
+    },
     /// Export the full graph.
     Graph,
+    /// MCP server over stdio for agent clients (002 contracts/mcp.md).
+    Mcp,
     /// Agent hook adapters.
     Hook {
         #[command(subcommand)]
@@ -96,6 +180,12 @@ pub enum Command {
     /// Internal: dump the parsed corpus (testing aid, not part of the output contract).
     #[command(name = "debug-parse", hide = true)]
     DebugParse,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum PluginLayout {
+    Plugin,
+    Project,
 }
 
 #[derive(Debug, Subcommand)]
@@ -119,14 +209,20 @@ impl Command {
         match self {
             Command::Validate => "validate",
             Command::Impact { .. } => "impact",
+            Command::Requirements { .. } => "requirements",
             Command::Stale { .. } => "stale",
+            Command::Check => "check",
+            Command::Status => "status",
             Command::Lock { .. } => "lock",
             Command::Ack { .. } => "ack",
+            Command::Escalate { .. } => "escalate",
             Command::New { .. } => "new",
             Command::Link { .. } => "link",
             Command::RenameId { .. } => "rename-id",
             Command::Guide { .. } => "guide",
             Command::Graph => "graph",
+            Command::Mcp => "mcp",
+            Command::Plugin { .. } => "plugin",
             Command::Hook {
                 agent:
                     HookAgent::Claude {

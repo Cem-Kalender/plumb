@@ -41,6 +41,7 @@ pub fn run_cli(args: &[&str], cwd: &Path, lister: &dyn Lister, threads: Option<u
         cwd: cwd.to_path_buf(),
         lister,
         threads,
+        claude_project_dir: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];
@@ -102,6 +103,7 @@ pub fn generated_corpus(seed: u64, files: usize) -> tempfile::TempDir {
     }
     write("plumb.toml", &g.schema);
     write("plumb.lock", &g.lock);
+    write("plumb.snapshot", &g.snapshot);
     dir
 }
 
@@ -119,6 +121,7 @@ pub fn generated_broken_corpus(seed: u64, files: usize) -> tempfile::TempDir {
     }
     write("plumb.toml", &b.generated.schema);
     write("plumb.lock", &b.generated.lock);
+    write("plumb.snapshot", &b.generated.snapshot);
     let mut m = serde_json::to_string_pretty(&b.manifest).unwrap();
     m.push('\n');
     write("manifest.json", &m);

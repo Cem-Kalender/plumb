@@ -1,0 +1,8 @@
+plumb-snapshot 1
+@ rule-late-interest#rate 999c83c85581c7833157c72429cfea21
+| ## Rate
+| <!-- plumb:anchor rate -->
+|
+| Overdue amounts bear interest at 8% per year.
+| Interest is calculated daily.
+|

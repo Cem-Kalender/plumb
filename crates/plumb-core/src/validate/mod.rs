@@ -4,6 +4,7 @@
 pub mod acks;
 pub mod constraints;
 pub mod cycles;
+pub mod escalations;
 pub mod fields;
 pub mod finding;
 pub mod markers;
@@ -128,8 +129,9 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
                 )
                 .at(&path),
             )),
-            // Reported as `acks.malformed` findings below (still exit 5: an input error).
-            (InputErrorKind::Acks, _) => {}
+            // Reported as `acks.malformed` / `escalations.malformed` findings below (still
+            // exit 5: an input error).
+            (InputErrorKind::Acks | InputErrorKind::Escalations, _) => {}
             _ => errors.push(e.clone()),
         }
     }
@@ -147,6 +149,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     );
     constraints::check(docs, schema, &parsed.graph, &mut pending);
     acks::check(corpus.acks.as_deref(), &mut pending);
+    escalations::check(corpus.escalations.as_deref(), &mut pending);
     let cycles = parsed.graph.cycle_components(schema);
     cycles::check(docs, &cycles, &mut pending);
     terms::check(docs, &mut pending);
@@ -193,6 +196,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
         })
         .collect();
     sort_findings(&mut findings);
+    crate::escalations::annotate_findings(&mut findings, &crate::escalations::entries(corpus));
     let mut counts = BTreeMap::new();
     for f in &findings {
         *counts.entry(f.rule.as_str().to_string()).or_insert(0) += 1;

@@ -4,25 +4,25 @@
   "description": "The envelope shared by all commands.",
   "type": "object",
   "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
     "command": {
       "type": "string"
     },
     "complete": {
       "type": "boolean"
     },
+    "result": {
+      "$ref": "#/$defs/AckResult"
+    },
     "errors": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/OutputError"
       }
-    },
-    "plumb_format": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
-    },
-    "result": {
-      "$ref": "#/$defs/AckResult"
     }
   },
   "required": [
@@ -33,23 +33,93 @@
     "errors"
   ],
   "$defs": {
-    "Ack": {
-      "description": "data-model.md `Acknowledgement`.",
+    "AckResult": {
+      "description": "The `result` object of `ack` (contracts/output-json.md); `refused` is additive.",
       "type": "object",
       "properties": {
-        "dependency": {
+        "added": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ack"
+          }
+        },
+        "pruned": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ack"
+          }
+        },
+        "normalized": {
+          "description": "`plumb.acks` was rewritten into canonical form (`--normalize`).",
+          "type": "boolean"
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AckRefusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "removed_escalations": {
+          "description": "002 (FR-007): escalation entries removed in the same write (the acknowledged pair's).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Escalation"
+          }
+        }
+      },
+      "required": [
+        "added",
+        "pruned",
+        "normalized",
+        "removed_escalations"
+      ]
+    },
+    "Ack": {
+      "description": "data-model.md `Acknowledgement`. Field order is the key order of the file and of JSON output;\nthe derived order is the canonical sort (key first, then content).",
+      "type": "object",
+      "properties": {
+        "dependent": {
           "$ref": "#/$defs/Address"
         },
-        "dependent": {
+        "dependency": {
           "$ref": "#/$defs/Address"
         },
         "fp": {
           "description": "The dependency's fingerprint when acknowledged (32 lowercase hex chars).",
           "type": "string"
         },
+        "origin": {
+          "description": "Passed-on pairs only: the address whose change started the review chain (002 FR-022).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin_fp": {
+          "description": "The origin's fingerprint when acknowledged; present exactly when `origin` is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "reason": {
           "description": "Non-empty text.",
           "type": "string"
+        },
+        "caveat": {
+          "description": "Shown to the user (002 FR-039); never changes a status. Non-empty when present.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -58,6 +128,10 @@
         "fp",
         "reason"
       ]
+    },
+    "Address": {
+      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "type": "string"
     },
     "AckRefusal": {
       "description": "Why an `ack` operation was refused. `code` is stable: `reason`, `address`, `not-stale`,\n`deleted-dependency`, `already-acknowledged`, `no-lock`, `active-entry`, `conflict`,\n`malformed`.",
@@ -75,68 +149,116 @@
         "message"
       ]
     },
-    "AckResult": {
-      "description": "The `result` object of `ack` (contracts/output-json.md); `refused` is additive.",
+    "Escalation": {
+      "description": "data-model.md `Escalation`. Pairs sort before findings. Serialized as the file line's object.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PairEscalation"
+        },
+        {
+          "$ref": "#/$defs/FindingEscalation"
+        }
+      ]
+    },
+    "PairEscalation": {
+      "description": "A pair escalation (data-model.md `Escalation`, kind `Pair`). Field order is the key order of\nthe file and of JSON output; the derived order is the canonical sort.",
       "type": "object",
       "properties": {
-        "added": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Ack"
-          }
+        "dependent": {
+          "$ref": "#/$defs/Address"
         },
-        "normalized": {
-          "description": "`plumb.acks` was rewritten into canonical form (`--normalize`).",
-          "type": "boolean"
+        "dependency": {
+          "$ref": "#/$defs/Address"
         },
-        "pruned": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Ack"
-          }
+        "fp": {
+          "description": "The dependency's fingerprint when escalated (32 lowercase hex chars).",
+          "type": "string"
         },
-        "refused": {
+        "origin": {
+          "description": "Passed-on pairs only: the address whose change started the review chain.",
           "anyOf": [
             {
-              "$ref": "#/$defs/AckRefusal"
+              "$ref": "#/$defs/Address"
             },
             {
               "type": "null"
             }
           ]
+        },
+        "origin_fp": {
+          "description": "The origin's fingerprint when escalated; present exactly when `origin` is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "question": {
+          "description": "Non-empty after trimming; stored as written.",
+          "type": "string"
         }
       },
       "required": [
-        "added",
-        "pruned",
-        "normalized"
+        "dependent",
+        "dependency",
+        "fp",
+        "question"
       ]
     },
-    "Address": {
-      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+    "FindingEscalation": {
+      "description": "A finding escalation (data-model.md `Escalation`, kind `Finding`).",
+      "type": "object",
+      "properties": {
+        "finding": {
+          "$ref": "#/$defs/FindingKey"
+        },
+        "question": {
+          "description": "Non-empty after trimming; stored as written.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding",
+        "question"
+      ]
+    },
+    "FindingKey": {
+      "description": "The finding an escalation names: (path, rule, value).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "rule": {
+          "description": "A finding rule code (contracts/findings.md).",
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "rule",
+        "value"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
       "type": "string"
     },
     "OutputError": {
       "description": "An input or schema error that is not a finding (exit codes 3–5).",
       "type": "object",
       "properties": {
-        "code": {
-          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "key": {
-          "description": "Dotted key in `plumb.toml`, for schema errors.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "kind": {
           "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
           "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "line": {
           "type": [
@@ -146,10 +268,32 @@
           "format": "uint32",
           "minimum": 0
         },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "message": {
           "type": "string"
         },
-        "path": {
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
           "type": [
             "string",
             "null"

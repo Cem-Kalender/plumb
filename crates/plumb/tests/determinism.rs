@@ -3,6 +3,7 @@
 //! discovery + parsing (`debug-parse`); each story adds its commands here, sorted by fixture.
 
 mod common;
+mod mcp_session;
 
 use common::{assert_deterministic, fixture_dir, generated_corpus};
 
@@ -170,6 +171,102 @@ fn impact_fixture_cases() {
     }
 }
 
+/// 002 US4 (T057): `requirements` on every case of every fixture with an
+/// `expected-requirements/` directory, in both formats; a refused target exits 1, otherwise 0.
+#[test]
+fn requirements_fixture_cases() {
+    let mut cases: Vec<(String, String, bool, bool)> = Vec::new();
+    for e in std::fs::read_dir(fixture_dir("")).unwrap() {
+        let dir = e.unwrap().path();
+        let Ok(list) = std::fs::read_dir(dir.join("expected-requirements")) else {
+            continue;
+        };
+        let fixture = dir.file_name().unwrap().to_str().unwrap().to_string();
+        for c in list {
+            let text = std::fs::read_to_string(c.unwrap().path()).unwrap();
+            let exp: serde_json::Value = serde_json::from_str(&text).unwrap();
+            cases.push((
+                fixture.clone(),
+                exp["target"].as_str().unwrap().to_string(),
+                exp["soft"].as_bool().unwrap(),
+                exp.get("refused").is_some(),
+            ));
+        }
+    }
+    cases.sort();
+    assert!(cases.len() >= 8, "{cases:?}");
+    // The eval's invoicing corpus (S3, S5).
+    for target in [
+        "rule-payment-terms#standard-term",
+        "rule-retention#period",
+        "rules/payment-terms.md",
+    ] {
+        cases.push(("invoicing".into(), target.into(), true, false));
+    }
+    for (fixture, target, soft, refused) in cases {
+        for fmt in ["json", "text"] {
+            let mut args = vec!["--format", fmt, "requirements", target.as_str()];
+            if soft {
+                args.push("--soft");
+            }
+            let out = assert_deterministic(&args, &fixture_dir(&fixture));
+            let want = if refused { 1 } else { 0 };
+            assert_eq!(
+                out.code, want,
+                "{fixture} {target} {fmt}: {}{}",
+                out.stdout, out.stderr
+            );
+        }
+    }
+}
+
+/// 002 US4 (T057): `requirements` on a generated corpus of 1,000 files, for the source of the
+/// first `requires` edge in sorted order (an address with requirements) and its file.
+#[test]
+fn requirements_generated_1000() {
+    let dir = generated_corpus(3, 1000);
+    let out = assert_deterministic(&["--format", "json", "debug-parse"], dir.path());
+    let dump: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let edge = dump["result"]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e.as_str().unwrap())
+        .find(|e| e.contains(" -requires-> "))
+        .unwrap();
+    let source = edge.split(' ').next().unwrap().to_string();
+    let file = source.split('#').next().unwrap().to_string();
+    for target in [&source, &file] {
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(
+                &["--format", fmt, "requirements", target, "--soft"],
+                dir.path(),
+            );
+            assert_eq!(out.code, 0, "{target}: {}", out.stderr);
+            if fmt == "json" {
+                let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+                let direct = v["result"]["direct"].as_array().unwrap();
+                assert!(!direct.is_empty(), "{target}: no requirements");
+            }
+        }
+    }
+}
+
+/// 002 US4 (T057): stale entries with requirements (eval S5) are deterministic.
+#[test]
+fn stale_with_requirements() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("invoicing"), dir.path());
+    let p = dir.path().join("rules/retention.md");
+    let text = std::fs::read_to_string(&p).unwrap();
+    std::fs::write(&p, text.replace("for 7 years", "for 5 years")).unwrap();
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "stale"], dir.path());
+        assert_eq!(out.code, 1, "{}", out.stdout);
+        assert!(out.stdout.contains("reg-record-retention#article-2"));
+    }
+}
+
 /// US2 (T052): `impact` on a generated corpus of 1,000 files, on a heavily referenced address.
 #[test]
 fn impact_generated_1000() {
@@ -229,7 +326,7 @@ fn stale_and_lock_fixture_overlays() {
             assert_deterministic(&["--format", fmt, "lock", "--check"], dir.path());
         }
         // `lock` writes: run it on identical copies under every lister/thread variant.
-        let mut written: Vec<(i32, String, Option<String>)> = Vec::new();
+        let mut written: Vec<(i32, String, Option<String>, Option<String>)> = Vec::new();
         for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
             let copy = tempfile::tempdir().unwrap();
             copy_dir(dir.path(), copy.path());
@@ -252,6 +349,8 @@ fn stale_and_lock_fixture_overlays() {
                 out.code,
                 out.stdout,
                 std::fs::read_to_string(copy.path().join("plumb.lock")).ok(),
+                // 002 US2: the snapshot is written with the lock.
+                std::fs::read_to_string(copy.path().join("plumb.snapshot")).ok(),
             ));
         }
         assert!(
@@ -259,6 +358,107 @@ fn stale_and_lock_fixture_overlays() {
             "{name}: lock differs"
         );
     }
+}
+
+/// 002 US2 (T043): `stale` with old → new texts on every snapshot fixture (text and JSON),
+/// `--baseline` with the snapshot next to it and `--baseline-snapshot`, and on a generated
+/// 1,000-file corpus with changed rules; `lock` writes the same snapshot bytes under every
+/// lister/thread variant, equal to the generator's.
+#[test]
+fn snapshot_and_stale_with_text() {
+    // (fixture, overlay, exit code): `new-ref` only has an `updated` pair.
+    let cases = [
+        ("snapshot-basic", Some("rate-10"), 1),
+        ("snapshot-basic", Some("new-ref"), 0),
+        ("snapshot-missing", Some("rate-10"), 1),
+        ("snapshot-mismatch", Some("rate-10"), 1),
+        ("snapshot-deleted-dependency", Some("delete-rate"), 1),
+        ("snapshot-file-target", Some("waivers-50"), 1),
+    ];
+    for (fixture, change, code) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&fixture_dir(fixture).join("base"), dir.path());
+        if let Some(c) = change {
+            copy_dir(
+                &fixture_dir(fixture).join("changes").join(c).join("files"),
+                dir.path(),
+            );
+        }
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(&["--format", fmt, "stale"], dir.path());
+            assert_eq!(out.code, code, "{fixture}: {}", out.stdout);
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("snapshot-baseline"), dir.path());
+    let pr = dir.path().join("pr");
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(
+            &[
+                "--format",
+                fmt,
+                "stale",
+                "--baseline",
+                "../baseline/plumb.lock",
+            ],
+            &pr,
+        );
+        assert_eq!(out.code, 1, "{}", out.stdout);
+        assert_deterministic(
+            &[
+                "--format",
+                fmt,
+                "stale",
+                "--baseline",
+                "../locks/target.lock",
+                "--baseline-snapshot",
+                "../snapshots/target.snapshot",
+            ],
+            &pr,
+        );
+    }
+
+    let g = plumb_fixtures::generate(5, 1000);
+    let dir = common::generated_corpus(5, 1000);
+    // Every rule's last section (and file) changes.
+    for (p, c) in g.files.iter().filter(|(p, _)| p.starts_with("rules/")) {
+        std::fs::write(dir.path().join(p), format!("{c}\nChanged.\n")).unwrap();
+    }
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "stale"], dir.path());
+        assert_eq!(out.code, 1, "some generated rule has hard dependents");
+        if fmt == "json" {
+            assert!(out.stdout.contains("\"old\": {\n"), "texts are shown");
+        }
+    }
+    let fresh = common::generated_corpus(5, 1000);
+    std::fs::remove_file(fresh.path().join("plumb.snapshot")).unwrap();
+    let mut written = Vec::new();
+    for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
+        let copy = tempfile::tempdir().unwrap();
+        copy_dir(fresh.path(), copy.path());
+        let out = if seed == 0 {
+            common::run_cli(
+                &["lock"],
+                copy.path(),
+                &plumb::fs::WalkdirLister,
+                Some(threads),
+            )
+        } else {
+            common::run_cli(
+                &["lock"],
+                copy.path(),
+                &common::ShuffledLister { seed },
+                Some(threads),
+            )
+        };
+        assert_eq!(out.code, 0, "{}", out.stdout);
+        written.push(std::fs::read_to_string(copy.path().join("plumb.snapshot")).unwrap());
+    }
+    assert!(
+        written.iter().all(|w| *w == g.snapshot),
+        "snapshot bytes differ"
+    );
 }
 
 /// US3 (T065): `stale` and `lock --check` on generated corpora with their generated locks.
@@ -279,6 +479,35 @@ fn stale_and_lock_check_generated() {
     for fmt in ["json", "text"] {
         assert_deterministic(&["--format", fmt, "stale"], broken.path());
         assert_deterministic(&["--format", fmt, "lock", "--check"], broken.path());
+    }
+}
+
+/// US8 (T075): `check` and `status` on a generated corpus with its lock (complete, nothing to
+/// do), on the same corpus after a generated edit, and on a generated broken corpus.
+#[test]
+fn check_and_status_generated() {
+    let dir = generated_corpus(3, 1000);
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "check"], dir.path());
+        assert_eq!(out.code, 0, "{}", out.stdout);
+        let out = assert_deterministic(&["--format", fmt, "status"], dir.path());
+        assert_eq!(out.code, 0, "{}", out.stdout);
+    }
+    let g = plumb_fixtures::generate(3, 1000);
+    let (path, content) = g
+        .files
+        .iter()
+        .find(|(_, c)| c.contains("plumb:anchor"))
+        .unwrap();
+    std::fs::write(dir.path().join(path), format!("{content}\nChanged.\n")).unwrap();
+    for fmt in ["json", "text"] {
+        assert_deterministic(&["--format", fmt, "check"], dir.path());
+        assert_deterministic(&["--format", fmt, "status"], dir.path());
+    }
+    let broken = common::generated_broken_corpus(2, 1000);
+    for fmt in ["json", "text"] {
+        assert_deterministic(&["--format", fmt, "check"], broken.path());
+        assert_deterministic(&["--format", fmt, "status"], broken.path());
     }
 }
 
@@ -470,5 +699,517 @@ fn edit_commands() {
                 );
             }
         }
+    }
+}
+
+/// 002 T015: `plumb.escalations` is loaded with the corpus; `validate` reports its findings
+/// identically under shuffled listings and 1/8 threads. The invoicing corpus with an unsorted
+/// (findings, exit 1), a malformed (exit 5) and a canonical (exit 0) escalations file.
+#[test]
+fn validate_with_escalations_files() {
+    fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap() {
+            let p = e.unwrap().path();
+            let t = to.join(p.file_name().unwrap());
+            if p.is_dir() {
+                copy_dir(&p, &t);
+            } else {
+                std::fs::copy(&p, &t).unwrap();
+            }
+        }
+    }
+    for (file, code) in [
+        ("escalations-union-merge/unsorted.escalations", 1),
+        ("escalations-malformed/malformed.escalations", 5),
+        ("escalations-union-merge/canonical.escalations", 0),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&fixture_dir("invoicing"), dir.path());
+        std::fs::copy(fixture_dir(file), dir.path().join("plumb.escalations")).unwrap();
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(&["--format", fmt, "validate"], dir.path());
+            assert_eq!(out.code, code, "{file} {fmt}: {}", out.stdout);
+            if code != 0 {
+                assert!(
+                    out.stdout.contains("escalations."),
+                    "{file}: {}",
+                    out.stdout
+                );
+            }
+        }
+    }
+}
+
+/// 002 T031 (US1): `escalate` (pair, finding, prune, normalize), `ack` removing an escalation,
+/// `rename-id` rewriting escalations, `stale`, `lock`, `validate` and the stop hook on the
+/// `escalate-s5` variants: byte-identical output, exit code and written files under shuffled
+/// listings and 1 and 8 threads.
+#[test]
+fn escalation_commands() {
+    use common::{ShuffledLister, run_cli};
+    use plumb::fs::{Lister, WalkdirLister};
+    let q = "Keep 5 or revert to 7?";
+    let union = "{\"finding\":{\"path\":\"procedures/disputes.md\",\"rule\":\"constraint.min\",\"value\":\"0\"},\"question\":\"Q?\"}\n{\"plumb_escalations\":1}\n";
+    let cases: Vec<(Option<&str>, Option<&str>, Vec<&str>)> = vec![
+        (
+            None,
+            None,
+            vec![
+                "escalate",
+                "proc-archiving#step-1",
+                "--on",
+                "rule-retention#period",
+                "--question",
+                q,
+            ],
+        ),
+        (
+            Some("blocked-mixed"),
+            None,
+            vec![
+                "escalate",
+                "--finding",
+                "procedures/refunds.md",
+                "--rule",
+                "constraint.min",
+                "--value",
+                "0",
+                "--question",
+                q,
+            ],
+        ),
+        (
+            Some("dependency-changed-again"),
+            None,
+            vec!["escalate", "--prune"],
+        ),
+        (
+            Some("finding-escalated"),
+            Some(union),
+            vec!["escalate", "--normalize"],
+        ),
+        (
+            Some("escalated"),
+            None,
+            vec![
+                "ack",
+                "proc-archiving#step-1",
+                "--on",
+                "rule-retention#period",
+                "--reason",
+                "Decided.",
+            ],
+        ),
+        (
+            Some("finding-escalated"),
+            None,
+            vec!["rename-id", "rule-retention", "rule-records"],
+        ),
+        (Some("escalated"), None, vec!["stale"]),
+        (Some("finding-escalated"), None, vec!["lock"]),
+        (Some("finding-escalated"), None, vec!["validate"]),
+        (
+            Some("finding-escalated"),
+            None,
+            vec!["hook", "claude", "stop"],
+        ),
+        (Some("blocked-mixed"), None, vec!["hook", "claude", "stop"]),
+        (
+            Some("complete-caveat"),
+            None,
+            vec!["hook", "claude", "stop"],
+        ),
+        // US8 (T075): check and status in every state.
+        (None, None, vec!["check"]),
+        (None, None, vec!["status"]),
+        (Some("escalated"), None, vec!["check"]),
+        (Some("finding-escalated"), None, vec!["check"]),
+        (Some("finding-escalated"), None, vec!["status"]),
+        (Some("blocked-mixed"), None, vec!["check"]),
+        (Some("blocked-mixed"), None, vec!["status"]),
+        (Some("dependency-changed-again"), None, vec!["status"]),
+        (Some("complete-caveat"), None, vec!["check"]),
+        (Some("complete-caveat"), None, vec!["status"]),
+    ];
+    for (variant, escalations, args) in cases {
+        for fmt in ["json", "text"] {
+            let mut all = vec!["--format", fmt];
+            all.extend(args.iter().copied());
+            let run = |lister: &dyn Lister, threads: usize| {
+                let dir = tempfile::tempdir().unwrap();
+                copy_dir(&fixture_dir("escalate-s5/base"), dir.path());
+                if let Some(v) = variant {
+                    copy_dir(&fixture_dir("escalate-s5").join(v), dir.path());
+                }
+                if let Some(text) = escalations {
+                    std::fs::write(dir.path().join("plumb.escalations"), text).unwrap();
+                }
+                let out = if args[0] == "hook" {
+                    let env = plumb::Env {
+                        cwd: dir.path().to_path_buf(),
+                        lister,
+                        threads: Some(threads),
+                        claude_project_dir: None,
+                    };
+                    let (mut o, mut e) = (Vec::new(), Vec::new());
+                    let mut full = vec!["plumb"];
+                    full.extend(all.iter().copied());
+                    let code = plumb::run_io(full, &env, &mut "{}".as_bytes(), &mut o, &mut e);
+                    common::Output {
+                        code,
+                        stdout: String::from_utf8(o).unwrap(),
+                        stderr: String::from_utf8(e).unwrap(),
+                    }
+                } else {
+                    run_cli(&all, dir.path(), lister, Some(threads))
+                };
+                (out.code, out.stdout, out.stderr, tree(dir.path()))
+            };
+            let base = run(&WalkdirLister, 1);
+            for (lister, threads) in [
+                (&ShuffledLister { seed: 0x9e37_79b9 } as &dyn Lister, 8),
+                (&ShuffledLister { seed: 42 }, 1),
+                (&WalkdirLister, 8),
+            ] {
+                assert_eq!(
+                    run(lister, threads),
+                    base,
+                    "{variant:?} {all:?} ({threads} threads)"
+                );
+            }
+        }
+    }
+}
+
+/// US6a (T070): the recorded MCP sessions of the 001-command tools (with their tool lists) and
+/// MCP calls on a generated broken corpus, with shuffled listings
+/// and 1/8 threads: byte-identical protocol output (`session-truncated` covers the
+/// 40,000-character cut).
+#[test]
+fn mcp_sessions() {
+    use mcp_session::{Step, golden, project, serve};
+    use plumb::fs::{Lister, WalkdirLister};
+    static SHUFFLED_A: common::ShuffledLister = common::ShuffledLister { seed: 0x9e37_79b9 };
+    static SHUFFLED_B: common::ShuffledLister = common::ShuffledLister { seed: 42 };
+    let variants: [(&'static (dyn Lister + Send + Sync), usize); 4] = [
+        (&WalkdirLister, 1),
+        (&SHUFFLED_A, 8),
+        (&SHUFFLED_B, 1),
+        (&WalkdirLister, 8),
+    ];
+    let run = |dir: &std::path::Path, args: &[&str], steps: Vec<Step>, v: usize| {
+        let (lister, threads) = variants[v];
+        let s = serve(args, dir, steps, Some(threads), lister);
+        assert_eq!(s.code, 0, "{}", s.stderr);
+        s.stdout.replace(dir.to_str().unwrap(), "<DIR>")
+    };
+    for (name, root) in [
+        ("session-initialize", "kb"),
+        ("session-validate", "kb"),
+        ("session-errors", "missing"),
+        ("session-list-changed", "kb"),
+        ("session-truncated", "kb"),
+        ("session-status", "kb"),
+        ("session-check", "kb"),
+        ("session-escalate", "kb"),
+        ("session-requirements", "kb"),
+    ] {
+        let outputs: Vec<String> = (0..variants.len())
+            .map(|v| {
+                let dir = project();
+                run(dir.path(), &["--root", root], golden(name, &[]).0, v)
+            })
+            .collect();
+        for o in &outputs[1..] {
+            assert_eq!(&outputs[0], o, "{name}");
+        }
+    }
+    let call = |id: u32, tool: &str, args: serde_json::Value| {
+        Step::Send(
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "method": "tools/call",
+                               "params": {"name": tool, "arguments": args}})
+            .to_string(),
+        )
+    };
+    let dir = common::generated_broken_corpus(5, 1000);
+    let outputs: Vec<String> = (0..variants.len())
+        .map(|v| {
+            let steps = vec![
+                Step::Send(r#"{"jsonrpc":"2.0","id":0,"method":"tools/list"}"#.into()),
+                call(1, "validate", serde_json::json!({})),
+                call(2, "validate", serde_json::json!({"limit": 3})),
+                call(3, "stale", serde_json::json!({})),
+                call(4, "status", serde_json::json!({})),
+                call(5, "check", serde_json::json!({"limit": 2})),
+                call(
+                    6,
+                    "requirements",
+                    serde_json::json!({"target": "proc-p000001"}),
+                ),
+            ];
+            run(dir.path(), &[], steps, v)
+        })
+        .collect();
+    let full: serde_json::Value = serde_json::from_str(outputs[0].lines().nth(1).unwrap()).unwrap();
+    assert_eq!(full["result"]["structuredContent"]["exit_code"], 1);
+    for o in &outputs[1..] {
+        assert_eq!(&outputs[0], o, "generated corpus");
+    }
+}
+
+/// 002 US3 (T050): `stale` (both formats) on every passed-on fixture after the intermediates
+/// are acknowledged, and the passed-on `ack` itself (output and written `plumb.acks` under every
+/// lister/thread variant).
+#[test]
+fn passed_on_fixtures() {
+    let run = |args: &[&str], dir: &std::path::Path| {
+        let out = common::run_cli(args, dir, &plumb::fs::WalkdirLister, None);
+        assert_eq!(out.code, 0, "{args:?}: {}", out.stdout);
+    };
+    // (fixture, overlay, acknowledgements made first, the passed-on ack measured)
+    type Ack<'a> = (&'a str, &'a str, Option<&'a str>);
+    let cases: [(&str, &str, Vec<Ack>, Ack); 5] = [
+        (
+            "passed-on-chain",
+            "v2",
+            vec![("rule-b#reminder", "rule-a#term", None)],
+            ("rule-c#escalate", "rule-b#reminder", None),
+        ),
+        (
+            "passed-on-scope",
+            "file-also-changed",
+            vec![("rule-i#inner", "rule-o#s", None)],
+            ("proc-x#b", "rule-i#outer", None),
+        ),
+        (
+            "passed-on-cycle",
+            "v2",
+            vec![
+                ("rule-b#reminder", "rule-a#term", None),
+                ("rule-c#interest", "rule-b#reminder", None),
+            ],
+            ("rule-b#reminder", "rule-c#interest", None),
+        ),
+        (
+            "passed-on-origins",
+            "v2",
+            vec![
+                ("rule-i#s", "rule-o1#s", None),
+                ("rule-i#s", "rule-o2#s", None),
+            ],
+            ("proc-x#step-1", "rule-i#s", Some("rule-o2#s")),
+        ),
+        (
+            "invoicing",
+            "../passed-on-s1/changes/standard-term-45",
+            vec![(
+                "rule-reminders#first-reminder",
+                "rule-payment-terms#standard-term",
+                None,
+            )],
+            ("proc-dunning#step-1", "rule-reminders#first-reminder", None),
+        ),
+    ];
+    let ack_args = |(dependent, on, origin): Ack<'_>| {
+        let mut v = vec!["ack", dependent, "--on", on, "--reason", "Holds."];
+        if let Some(o) = origin {
+            v.extend(["--origin", o]);
+        }
+        v.into_iter().map(String::from).collect::<Vec<_>>()
+    };
+    for (fixture, overlay, before, measured) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fixture_dir(fixture);
+        if root.join("base").is_dir() {
+            copy_dir(&root.join("base"), dir.path());
+            run(&["lock"], dir.path());
+            copy_dir(
+                &root.join("changes").join(overlay).join("files"),
+                dir.path(),
+            );
+        } else {
+            copy_dir(&root, dir.path());
+            copy_dir(&root.join(overlay).join("files"), dir.path());
+        }
+        for a in before {
+            let args = ack_args(a);
+            run(
+                &args.iter().map(String::as_str).collect::<Vec<_>>(),
+                dir.path(),
+            );
+        }
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(&["--format", fmt, "stale"], dir.path());
+            assert_eq!(out.code, 1, "{fixture} {fmt}: {}", out.stdout);
+        }
+        let args = ack_args(measured);
+        for fmt in ["json", "text"] {
+            let mut full = vec!["--format", fmt];
+            full.extend(args.iter().map(String::as_str));
+            let mut seen: Vec<(i32, String, Option<String>)> = Vec::new();
+            for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
+                let copy = tempfile::tempdir().unwrap();
+                copy_dir(dir.path(), copy.path());
+                let out = if seed == 0 {
+                    common::run_cli(&full, copy.path(), &plumb::fs::WalkdirLister, Some(threads))
+                } else {
+                    common::run_cli(
+                        &full,
+                        copy.path(),
+                        &common::ShuffledLister { seed },
+                        Some(threads),
+                    )
+                };
+                assert_eq!(out.code, 0, "{fixture} {fmt}: {}", out.stdout);
+                seen.push((
+                    out.code,
+                    out.stdout,
+                    std::fs::read_to_string(copy.path().join("plumb.acks")).ok(),
+                ));
+            }
+            assert!(seen.windows(2).all(|w| w[0] == w[1]), "{fixture} {fmt}");
+        }
+    }
+}
+
+/// US6b (T094): the plugin bundle of both layouts is byte-identical across listings and thread
+/// counts (it reads only plumb.toml; the listing must not leak in).
+#[test]
+fn plugin_bundle() {
+    use plumb::fs::WalkdirLister;
+    for args in [
+        &["plugin", "--project"][..],
+        &["plugin", "--layout", "project"][..],
+    ] {
+        let trees: Vec<std::collections::BTreeMap<String, String>> = [
+            (0usize, Some(1usize)),
+            (1, Some(8)),
+            (2, Some(1)),
+            (0, Some(8)),
+        ]
+        .iter()
+        .map(|&(l, threads)| {
+            let dir = tempfile::tempdir().unwrap();
+            std::fs::create_dir_all(dir.path().join("kb")).unwrap();
+            copy_dir(&fixture_dir("invoicing"), &dir.path().join("kb"));
+            let listers: [&dyn plumb::fs::Lister; 3] = [
+                &WalkdirLister,
+                &common::ShuffledLister { seed: 0x9e37_79b9 },
+                &common::ShuffledLister { seed: 42 },
+            ];
+            let mut full = vec!["--root", "kb"];
+            full.extend_from_slice(args);
+            let out = common::run_cli(&full, dir.path(), listers[l], threads);
+            assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+            let mut t = tree(dir.path());
+            t.retain(|k, _| !k.starts_with("kb/"));
+            t.insert("stdout".into(), out.stdout);
+            t
+        })
+        .collect();
+        for t in &trees[1..] {
+            assert_eq!(&trees[0], t, "{args:?}");
+        }
+    }
+}
+
+/// 002 T098 (SC-013): the sweep over the 002 commands on one scenario that has everything at
+/// once — committed lock and snapshot, an acknowledgement whose review is passed on, an edited
+/// regulation section (`plumb_fixtures::scenario`, 300 files): `status`, `check`, `stale`,
+/// `stale --baseline` with the baseline's snapshot, `lock --check`, `impact --changed`,
+/// `requirements` of a changed address, `guide --check` and the post-edit hook. Byte-identical
+/// output and exit code under shuffled listings and 1/8 threads. (MCP sessions, the stop hook,
+/// the plugin and the write commands have their own sweeps above and in `hooks.rs`.)
+#[test]
+fn scenario_sweep_002() {
+    use plumb::fs::{Lister, WalkdirLister};
+    let s = plumb_fixtures::scenario(1, 300);
+    let dir = tempfile::tempdir().unwrap();
+    for (rel, text) in s.disk_files() {
+        let p = dir.path().join(&rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+    // A baseline elsewhere (as CI copies the target branch's lock and snapshot).
+    let base = tempfile::tempdir().unwrap();
+    std::fs::write(base.path().join("plumb.lock"), &s.lock).unwrap();
+    std::fs::write(base.path().join("plumb.snapshot"), &s.snapshot).unwrap();
+    let baseline = base.path().join("plumb.lock");
+    let baseline = baseline.to_str().unwrap();
+    assert_eq!(
+        common::run_cli(&["guide"], dir.path(), &WalkdirLister, None).code,
+        0
+    );
+    let stale = assert_deterministic(&["--format", "json", "stale"], dir.path());
+    let v: serde_json::Value = serde_json::from_str(&stale.stdout).unwrap();
+    let entries = v["result"]["entries"].as_array().unwrap();
+    assert!(entries.iter().any(|e| e["passed_on"].is_object()));
+    assert!(
+        entries
+            .iter()
+            .any(|e| e["change"]["old"]["text"].is_string())
+    );
+    let changed = entries
+        .iter()
+        .find(|e| e["passed_on"].is_null())
+        .and_then(|e| e["dependency"].as_str())
+        .unwrap()
+        .to_string();
+    for fmt in ["text", "json"] {
+        for args in [
+            &["status"][..],
+            &["check"],
+            &["stale"],
+            &["stale", "--baseline", baseline],
+            &["lock", "--check"],
+            &["impact", "--changed", &s.edited],
+            &["requirements", &changed],
+            &["guide", "--check"],
+        ] {
+            let mut full = vec!["--format", fmt];
+            full.extend_from_slice(args);
+            assert_deterministic(&full, dir.path());
+        }
+        // The post-edit hook (stdin: the Edit tool's hook input).
+        let input = serde_json::json!({
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Edit",
+            "cwd": dir.path(),
+            "tool_input": {"file_path": dir.path().join(&s.edited)}
+        })
+        .to_string();
+        let shuffled = [
+            common::ShuffledLister { seed: 0x9e37_79b9 },
+            common::ShuffledLister { seed: 42 },
+        ];
+        let listers: [(&dyn Lister, usize); 4] = [
+            (&WalkdirLister, 1),
+            (&shuffled[0], 8),
+            (&shuffled[1], 1),
+            (&WalkdirLister, 8),
+        ];
+        let outs: Vec<(i32, Vec<u8>)> = listers
+            .iter()
+            .map(|&(lister, threads)| {
+                let env = plumb::Env {
+                    cwd: dir.path().to_path_buf(),
+                    lister,
+                    threads: Some(threads),
+                    claude_project_dir: None,
+                };
+                let (mut out, mut err) = (Vec::new(), Vec::new());
+                let code = plumb::run_io(
+                    ["plumb", "--format", fmt, "hook", "claude", "post-edit"],
+                    &env,
+                    &mut input.as_bytes(),
+                    &mut out,
+                    &mut err,
+                );
+                (code, out)
+            })
+            .collect();
+        assert!(!outs[0].1.is_empty());
+        assert!(outs.windows(2).all(|w| w[0] == w[1]), "post-edit {fmt}");
     }
 }

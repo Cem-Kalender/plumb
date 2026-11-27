@@ -1,0 +1,17 @@
+{"plumb_escalations":1}
+{"dependent":"proc-archiving#step-1","dependency":"rule-retention#period","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5","question":"rule-retention#period now says 5 years but reg-record-retention#article-2 requires 7. Keep the colleague's change or revert it?"}
+{"dependent":"proc-a"
+{"dependent":"proc-a#s","dependency":"rule-a#s","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5","origin":"rule-z#t","question":"Origin without origin_fp?"}
+{"dependent":"proc-a#s","dependency":"rule-a#s","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5","question":"   "}
+{"dependent":"proc-a#s","dependency":"rule-a#s","fp":"xyz","question":"Bad fp?"}
+{"dependent":"proc-a#s","dependency":"rule-a#s","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5","reason":"An ack key.","question":"Unknown key?"}
+{"finding":{"path":"procedures/a.md","rule":"constraint.min"},"question":"No value?"}
+{"finding":{"path":"procedures/a.md","rule":"no.such-rule","value":"x"},"question":"Unknown rule?"}
+{"finding":{"path":"../a.md","rule":"constraint.min","value":"0"},"question":"Bad path?"}
+{"plumb_escalations":2}
+{"finding":{"path":"procedures/disputes.md","rule":"constraint.min","value":"0"},"question":"Which rule does the disputed-invoice procedure carry out? None exists yet."}
+{"dependent":"proc-a#s","dependency":"rule-a#s","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5"}
+{"dependent":"proc-a#s","dependency":"rule-a#s","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5","origin":"rule-z#t","origin_fp":"abc","question":"Bad origin_fp?"}
+{"dependent":"not an address","dependency":"rule-a#s","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5","question":"Bad dependent?"}
+{"finding":{"path":"procedures/a.md","rule":"constraint.min","value":"0"},"question":"Extra key?","x":1}
+{"finding":{"path":"procedures/a.md","rule":"constraint.min","value":"0"},"question":""}

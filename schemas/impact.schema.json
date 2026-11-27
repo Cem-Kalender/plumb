@@ -4,25 +4,25 @@
   "description": "The envelope shared by all commands.",
   "type": "object",
   "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
     "command": {
       "type": "string"
     },
     "complete": {
       "type": "boolean"
     },
+    "result": {
+      "$ref": "#/$defs/ImpactResult"
+    },
     "errors": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/OutputError"
       }
-    },
-    "plumb_format": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
-    },
-    "result": {
-      "$ref": "#/$defs/ImpactResult"
     }
   },
   "required": [
@@ -33,22 +33,168 @@
     "errors"
   ],
   "$defs": {
+    "ImpactResult": {
+      "description": "The `result` object of `impact` (contracts/output-json.md). The first five fields are the\nformat-1 contract; the rest are additive.",
+      "type": "object",
+      "properties": {
+        "changed": {
+          "description": "The changed items: the target, its enclosing sections and its file (and, for a file\ntarget, all its sections), in byte order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
+        },
+        "direct": {
+          "description": "Dependents at distance 1, sorted by address.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImpactEntry"
+          }
+        },
+        "transitive": {
+          "description": "Dependents at distance ≥ 2, sorted by (distance, address).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImpactEntry"
+          }
+        },
+        "soft": {
+          "description": "Direct soft referrers of the changed items (only with `--soft`), sorted by address.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ImpactEntry"
+          }
+        },
+        "cycles": {
+          "description": "Cycle components containing an affected address, sorted by smallest member.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CycleComponent"
+          }
+        },
+        "target": {
+          "description": "The target as given.",
+          "type": "string"
+        },
+        "soft_requested": {
+          "description": "Whether soft referrers were requested (an empty `soft` list is then meaningful).",
+          "type": "boolean"
+        },
+        "validation_findings": {
+          "description": "Validation findings in the corpus. References with findings are not in the graph, so a\nnon-zero count means dependents may be missing: run `plumb validate`.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "graph_findings": {
+          "description": "002 (additive, FR-038): the number of declared documents, sections and references that\nare missing from the graph (so dependents may be missing), counted from what parsing\ndeclared and the graph holds, not from findings. Only this drives the text warning.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "refused": {
+          "description": "Set when the target was refused; the lists are then empty.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TargetError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changed_against": {
+          "description": "`impact --changed` only (additive): what the changed items were compared with —\n`committed` or `explicit` lock, or `none` for the post-edit adapter's no-lock fallback\n(every section of the file counts as changed). Absent for a plain `impact`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "queried": {
+          "description": "002 (additive, FR-037): `true` for a plain `impact`, whose `changed` list holds the\nqueried items (the target and its containers), not items known to have changed; `false`\nwith `--changed`.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "changed",
+        "direct",
+        "transitive",
+        "soft",
+        "cycles",
+        "target",
+        "soft_requested",
+        "validation_findings",
+        "graph_findings",
+        "queried"
+      ]
+    },
     "Address": {
       "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "type": "string"
+    },
+    "ImpactEntry": {
+      "description": "One dependent (data-model.md `ImpactEntry`).",
+      "type": "object",
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "distance": {
+          "description": "Number of hard references on the shortest path from the changed items (≥ 1).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "class": {
+          "description": "`hard` or `soft`.",
+          "type": "string"
+        },
+        "via": {
+          "description": "The references through which the entry was reached, sorted by (path, line).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Location"
+          }
+        }
+      },
+      "required": [
+        "address",
+        "distance",
+        "class",
+        "via"
+      ]
+    },
+    "Location": {
+      "description": "A position in the corpus: corpus-relative path and 1-based line.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "line"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
       "type": "string"
     },
     "CycleComponent": {
       "description": "A strongly connected component of the propagation graph with more than one member\n(FR-018a/b). `allowed` is true when every hard reference inside it has a reference type with\n`allow_cycles = true`; such components are reported in results but are not findings.",
       "type": "object",
       "properties": {
-        "allowed": {
-          "type": "boolean"
-        },
-        "disallowed": {
-          "description": "The hard references inside the component whose type does not allow cycles (empty when\n`allowed`), sorted by (from, to, type, location). These are what make it an error.",
+        "members": {
+          "description": "Member addresses in byte order.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/CycleStep"
+            "$ref": "#/$defs/Address"
           }
         },
         "example": {
@@ -58,11 +204,14 @@
             "$ref": "#/$defs/CycleStep"
           }
         },
-        "members": {
-          "description": "Member addresses in byte order.",
+        "allowed": {
+          "type": "boolean"
+        },
+        "disallowed": {
+          "description": "The hard references inside the component whose type does not allow cycles (empty when\n`allowed`), sorted by (from, to, type, location). These are what make it an error.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Address"
+            "$ref": "#/$defs/CycleStep"
           }
         }
       },
@@ -80,17 +229,18 @@
         "from": {
           "$ref": "#/$defs/Address"
         },
+        "to": {
+          "$ref": "#/$defs/Address"
+        },
         "kind": {
           "description": "`ref` or `contains`.",
           "type": "string"
         },
-        "line": {
+        "type": {
           "type": [
-            "integer",
+            "string",
             "null"
-          ],
-          "format": "uint32",
-          "minimum": 0
+          ]
         },
         "path": {
           "anyOf": [
@@ -102,14 +252,13 @@
             }
           ]
         },
-        "to": {
-          "$ref": "#/$defs/Address"
-        },
-        "type": {
+        "line": {
           "type": [
-            "string",
+            "integer",
             "null"
-          ]
+          ],
+          "format": "uint32",
+          "minimum": 0
         }
       },
       "required": [
@@ -118,173 +267,25 @@
         "kind"
       ]
     },
-    "ImpactEntry": {
-      "description": "One dependent (data-model.md `ImpactEntry`).",
+    "TargetError": {
+      "description": "Why a target was refused: unknown, ambiguous, deleted, malformed, or a file without a usable\nID. Shaped like a finding without a location (the target is not in a file).",
       "type": "object",
       "properties": {
-        "address": {
-          "$ref": "#/$defs/Address"
+        "rule": {
+          "$ref": "#/$defs/RuleCode"
         },
-        "class": {
-          "description": "`hard` or `soft`.",
-          "type": "string"
-        },
-        "distance": {
-          "description": "Number of hard references on the shortest path from the changed items (≥ 1).",
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        "via": {
-          "description": "The references through which the entry was reached, sorted by (path, line).",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Location"
-          }
-        }
-      },
-      "required": [
-        "address",
-        "distance",
-        "class",
-        "via"
-      ]
-    },
-    "ImpactResult": {
-      "description": "The `result` object of `impact` (contracts/output-json.md). The first five fields are the\nformat-1 contract; the rest are additive.",
-      "type": "object",
-      "properties": {
-        "changed": {
-          "description": "The changed items: the target, its enclosing sections and its file (and, for a file\ntarget, all its sections), in byte order.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Address"
-          }
-        },
-        "changed_against": {
-          "description": "`impact --changed` only (additive): what the changed items were compared with —\n`committed` or `explicit` lock, or `none` for the post-edit adapter's no-lock fallback\n(every section of the file counts as changed). Absent for a plain `impact`.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "cycles": {
-          "description": "Cycle components containing an affected address, sorted by smallest member.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/CycleComponent"
-          }
-        },
-        "direct": {
-          "description": "Dependents at distance 1, sorted by address.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ImpactEntry"
-          }
-        },
-        "refused": {
-          "description": "Set when the target was refused; the lists are then empty.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/TargetError"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "soft": {
-          "description": "Direct soft referrers of the changed items (only with `--soft`), sorted by address.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ImpactEntry"
-          }
-        },
-        "soft_requested": {
-          "description": "Whether soft referrers were requested (an empty `soft` list is then meaningful).",
-          "type": "boolean"
-        },
-        "target": {
+        "value": {
           "description": "The target as given.",
           "type": "string"
-        },
-        "transitive": {
-          "description": "Dependents at distance ≥ 2, sorted by (distance, address).",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ImpactEntry"
-          }
-        },
-        "validation_findings": {
-          "description": "Validation findings in the corpus. References with findings are not in the graph, so a\nnon-zero count means dependents may be missing: run `plumb validate`.",
-          "type": "integer",
-          "format": "uint",
-          "minimum": 0
-        }
-      },
-      "required": [
-        "changed",
-        "direct",
-        "transitive",
-        "soft",
-        "cycles",
-        "target",
-        "soft_requested",
-        "validation_findings"
-      ]
-    },
-    "Location": {
-      "description": "A position in the corpus: corpus-relative path and 1-based line.",
-      "type": "object",
-      "properties": {
-        "line": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        "path": {
-          "$ref": "#/$defs/RelPath"
-        }
-      },
-      "required": [
-        "path",
-        "line"
-      ]
-    },
-    "OutputError": {
-      "description": "An input or schema error that is not a finding (exit codes 3–5).",
-      "type": "object",
-      "properties": {
-        "code": {
-          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "key": {
-          "description": "Dotted key in `plumb.toml`, for schema errors.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "kind": {
-          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
-          "type": "string"
-        },
-        "line": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint32",
-          "minimum": 0
         },
         "message": {
           "type": "string"
         },
-        "path": {
+        "fix": {
+          "type": "string"
+        },
+        "suggestion": {
+          "description": "A target that would be accepted (R14, local rule): omitted when there is none.",
           "type": [
             "string",
             "null"
@@ -292,13 +293,11 @@
         }
       },
       "required": [
-        "kind",
-        "message"
+        "rule",
+        "value",
+        "message",
+        "fix"
       ]
-    },
-    "RelPath": {
-      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
-      "type": "string"
     },
     "RuleCode": {
       "type": "string",
@@ -337,39 +336,69 @@
         "term.duplicate",
         "acks.not-canonical",
         "acks.conflict",
-        "acks.malformed"
+        "acks.malformed",
+        "escalations.not-canonical",
+        "escalations.conflict",
+        "escalations.malformed"
       ]
     },
-    "TargetError": {
-      "description": "Why a target was refused: unknown, ambiguous, deleted, malformed, or a file without a usable\nID. Shaped like a finding without a location (the target is not in a file).",
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
       "type": "object",
       "properties": {
-        "fix": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
           "type": "string"
         },
-        "message": {
-          "type": "string"
-        },
-        "rule": {
-          "$ref": "#/$defs/RuleCode"
-        },
-        "suggestion": {
-          "description": "A target that would be accepted (R14, local rule): omitted when there is none.",
+        "path": {
           "type": [
             "string",
             "null"
           ]
         },
-        "value": {
-          "description": "The target as given.",
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
           "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
-        "rule",
-        "value",
-        "message",
-        "fix"
+        "kind",
+        "message"
       ]
     }
   }

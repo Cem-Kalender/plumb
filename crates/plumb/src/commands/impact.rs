@@ -8,13 +8,13 @@ use plumb_core::output::Envelope;
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render, resolve_root};
+use crate::{Env, load, located_input_errors, render, resolve_root};
 
 /// A target that names an existing file relative to the working directory (or absolute) is
 /// turned into its corpus-relative path, so `plumb impact payment-terms.md` works from inside
 /// `rules/`. Anything else is passed on unchanged (an ID, an address, or a corpus-relative
 /// path given from the root).
-fn corpus_relative(target: &str, cwd: &Path, root: &Path) -> String {
+pub(crate) fn corpus_relative(target: &str, cwd: &Path, root: &Path) -> String {
     let candidate = cwd.join(target);
     if !candidate.is_file() {
         return target.to_string();
@@ -35,6 +35,45 @@ fn corpus_relative(target: &str, cwd: &Path, root: &Path) -> String {
     parts.map_or_else(|| target.to_string(), |p| p.join("/"))
 }
 
+/// FR-030: when `target` names an existing file outside the corpus root (relative to the
+/// working directory, or absolute), the corpus root relative to the working directory.
+fn outside_root(target: &str, cwd: &Path, root: &Path) -> Option<String> {
+    let candidate = cwd.join(target);
+    if !candidate.is_file() {
+        return None;
+    }
+    let (file, root, cwd) = (
+        candidate.canonicalize().ok()?,
+        root.canonicalize().ok()?,
+        cwd.canonicalize().ok()?,
+    );
+    (!file.starts_with(&root)).then(|| plumb_core::guide::relative_path(&root, &cwd))
+}
+
+/// The refusal of a target that is a file outside the corpus root states that, with the corpus
+/// root relative to the working directory and a concrete fix (FR-030), instead of "no knowledge
+/// file in the corpus". A result, not a path-resolution error: no absolute paths (Principle I).
+pub(crate) fn explain_outside(
+    refused: &mut Option<plumb_core::impact::TargetError>,
+    target: &str,
+    cwd: &Path,
+    root: Option<&Path>,
+) {
+    let Some(r) = refused.as_mut().filter(|r| r.value == target) else {
+        return;
+    };
+    let Some(root_rel) = root.and_then(|root| outside_root(target, cwd, root)) else {
+        return;
+    };
+    r.message = format!(
+        "`{target}` is a file outside the corpus root `{root_rel}` (both relative to the working directory)"
+    );
+    r.fix = format!(
+        "pass a knowledge file below `{root_rel}`, a document ID or `<id>#<anchor>`; for a file of another corpus, pass --root <dir>"
+    );
+    r.suggestion = None;
+}
+
 /// Exit 0 when the impact was computed, 1 when the target was refused, 5 when any input could
 /// not be read (contracts/cli.md).
 pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Write) -> i32 {
@@ -42,25 +81,25 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
         Ok(c) => c,
         Err(code) => return code,
     };
-    let target = match resolve_root(cli, &env.cwd) {
-        Ok(root) => corpus_relative(target, &env.cwd, &root),
-        Err(_) => target.to_string(),
+    let root = resolve_root(cli, env).ok();
+    let given = target;
+    let target = match &root {
+        Some(root) => corpus_relative(target, &env.cwd, root),
+        None => target.to_string(),
     };
-    let i = impact(
+    let mut i = impact(
         &corpus,
         &ImpactRequest {
             target: &target,
             soft,
         },
     );
-    let errors = input_output_errors(&i.errors);
-    let code = if !corpus.input_errors.is_empty() {
-        Exit::Input
-    } else if i.result.refused.is_some() {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
+    explain_outside(&mut i.result.refused, given, &env.cwd, root.as_deref());
+    let errors = located_input_errors(cli, env, &i.errors, None);
+    let code = Exit::most_severe([
+        Exit::when(!corpus.input_errors.is_empty(), Exit::Input),
+        Exit::when(i.result.refused.is_some(), Exit::Negative),
+    ]);
     match cli.format {
         Format::Json => {
             let _ = write!(
@@ -105,9 +144,11 @@ pub fn run_changed(
             Err(errors) => corpus.input_errors.extend(errors),
         }
     }
-    let target = match resolve_root(cli, &env.cwd) {
-        Ok(root) => corpus_relative(target, &env.cwd, &root),
-        Err(_) => target.to_string(),
+    let root = resolve_root(cli, env).ok();
+    let given = target;
+    let target = match &root {
+        Some(root) => corpus_relative(target, &env.cwd, root),
+        None => target.to_string(),
     };
     let explicit_failed = baseline.is_some() && corpus.baseline.is_none();
     let mut i = plumb_core::impact::impact_changed(
@@ -118,6 +159,7 @@ pub fn run_changed(
             fallback: false,
         },
     );
+    explain_outside(&mut i.result.refused, given, &env.cwd, root.as_deref());
     if explicit_failed {
         // An unreadable explicit baseline is never replaced by the committed lock.
         i.result.changed.clear();
@@ -129,26 +171,19 @@ pub fn run_changed(
         i.no_baseline = false;
         i.complete = false;
     }
-    let mut errors = input_output_errors(&i.errors);
+    let mut errors = located_input_errors(cli, env, &i.errors, baseline);
     if i.no_baseline {
-        errors.push(plumb_core::output::OutputError {
-            kind: "no-baseline".into(),
-            path: None,
-            line: None,
-            key: None,
-            code: None,
-            message: "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one".into(),
-        });
+        errors.push(plumb_core::output::OutputError::new(
+            "no-baseline",
+            "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one"
+                .into(),
+        ));
     }
-    let code = if !corpus.input_errors.is_empty() {
-        Exit::Input
-    } else if i.no_baseline {
-        Exit::NoBaseline
-    } else if i.result.refused.is_some() {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
+    let code = Exit::most_severe([
+        Exit::when(!corpus.input_errors.is_empty(), Exit::Input),
+        Exit::when(i.no_baseline, Exit::NoBaseline),
+        Exit::when(i.result.refused.is_some(), Exit::Negative),
+    ]);
     match cli.format {
         Format::Json => {
             let _ = write!(

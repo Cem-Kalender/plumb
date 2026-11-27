@@ -9,7 +9,9 @@
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 
-use plumb_core::guide::{CheckStatus, DEFAULT_PATH, GuideResult, check, generate, shell_word};
+use plumb_core::guide::{
+    CheckStatus, CorpusRoot, DEFAULT_PATH, GuideResult, check, generate, relative_path, shell_word,
+};
 use plumb_core::output::{Envelope, OutputError};
 
 use crate::cli::{Cli, Format};
@@ -39,22 +41,6 @@ fn resolve(path: &Path) -> Option<PathBuf> {
     None
 }
 
-/// `path` relative to `base` (both resolved), `/`-separated, with `..` when outside it.
-fn relative(path: &Path, base: &Path) -> String {
-    let (p, b): (Vec<_>, Vec<_>) = (path.components().collect(), base.components().collect());
-    let common = p.iter().zip(&b).take_while(|(x, y)| x == y).count();
-    let ups = std::iter::repeat_n("..".to_string(), b.len() - common);
-    let downs = p[common..]
-        .iter()
-        .map(|c| c.as_os_str().to_string_lossy().into_owned());
-    let parts: Vec<String> = ups.chain(downs).collect();
-    if parts.is_empty() {
-        ".".to_string()
-    } else {
-        parts.join("/")
-    }
-}
-
 fn input_error(path: &str, message: String) -> OutputError {
     OutputError {
         kind: "input".into(),
@@ -63,6 +49,8 @@ fn input_error(path: &str, message: String) -> OutputError {
         key: None,
         code: None,
         message,
+        cwd: None,
+        resolved: None,
     }
 }
 
@@ -109,7 +97,7 @@ pub fn run(
     check_only: bool,
     out: &mut dyn Write,
 ) -> i32 {
-    let root = match resolve_root(cli, &env.cwd) {
+    let root = match resolve_root(cli, env) {
         Ok(r) => r,
         Err(e) => return emit_errors(cli, out, vec![*e]),
     };
@@ -124,7 +112,7 @@ pub fn run(
     let canonical_root = root.canonicalize().unwrap_or_else(|_| root.clone());
     let resolved = resolve(&target);
     let path = match &resolved {
-        Some(r) => relative(r, &canonical_root),
+        Some(r) => relative_path(r, &canonical_root),
         None => out_arg.map_or_else(
             || DEFAULT_PATH.to_string(),
             |p| p.to_string_lossy().into_owned(),
@@ -138,6 +126,11 @@ pub fn run(
     } else {
         None
     };
+    // The corpus root as the guide names it (FR-031), seen from where the guide is written.
+    let corpus_root = match (out_arg, &resolved) {
+        (Some(_), Some(r)) => CorpusRoot::locate(r, &canonical_root),
+        _ => CorpusRoot::default_location(),
+    };
     let mut errors = Vec::new();
     let mut status = None;
     if let Some(why) = link_in_default {
@@ -147,20 +140,19 @@ pub fn run(
         ));
     } else if check_only {
         match read_optional(&target) {
-            Ok(existing) => status = Some(check(&schema, existing.as_deref())),
+            Ok(existing) => status = Some(check(&schema, &corpus_root, existing.as_deref())),
             Err(message) => errors.push(input_error(&path, message)),
         }
-    } else if let Err(message) = write_guide(&target, &generate(&schema), out_arg.is_some()) {
+    } else if let Err(message) =
+        write_guide(&target, &generate(&schema, &corpus_root), out_arg.is_some())
+    {
         errors.push(input_error(&path, message));
     }
 
-    let code = if !errors.is_empty() {
-        Exit::Input
-    } else if status == Some(CheckStatus::Mismatch) {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
+    let code = Exit::most_severe([
+        Exit::when(!errors.is_empty(), Exit::Input),
+        Exit::when(status == Some(CheckStatus::Mismatch), Exit::Negative),
+    ]);
     match cli.format {
         Format::Json => {
             let result = GuideResult {
@@ -193,18 +185,4 @@ pub fn run(
         }
     }
     code.code()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn relative_paths() {
-        let r = |p: &str, b: &str| relative(Path::new(p), Path::new(b));
-        assert_eq!(r("/a/b/c.md", "/a"), "b/c.md");
-        assert_eq!(r("/a/.claude/x.md", "/a/kb"), "../.claude/x.md");
-        assert_eq!(r("/x/y.md", "/a/b"), "../../x/y.md");
-        assert_eq!(r("/a", "/a"), ".");
-    }
 }

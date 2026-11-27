@@ -207,3 +207,87 @@ detection touches on the cycle-heavy corpus (10 components at 1,000 files, 20 at
 rules with overlapping cycles) and requires at most 2.5× the work for 2× the files. Measured:
 2,569 → 4,731 items (1.84×). This check runs in `cargo test` on every platform; the instruction
 counts above complement it on Linux.
+
+## 002 T095–T097 — snapshot, status, check, passed-on review and MCP (2026-11-27)
+
+Reference machine as above: Apple M5 Pro, macOS 26.7.3, rustc 1.100.0, release profile (thin
+LTO, `codegen-units = 1`).
+
+### Scenario
+
+`plumb_fixtures::scenario(1, 2000)` (also `plumb-fixtures generate --seed 1 --files 2000
+--scenario --out <dir>`): the generated 2,000-file corpus (seed 1) with `plumb.lock` and
+`plumb.snapshot` committed, a paragraph appended to the section of
+`regulations/incident-supplier-0027.md` with the most dependents (the T088 edit), and
+`plumb.acks` holding one acknowledgement of a direct dependent of that section that has hard
+dependents of its own. `plumb stale` then reports 10 pairs, 2 of them passed on, with old texts
+from the snapshot; the post-edit hook reports 2 changed items, 8 direct and 31 transitive
+dependents and 1 old → new text.
+
+### Snapshot size (FR-019, research R2)
+
+| Corpus | `plumb.snapshot` | Entries | Corpus markdown |
+|--------|------------------|---------|-----------------|
+| generated, seed 1, 2,000 files | 1,038,826 bytes | 2,547 | 2,623,644 bytes |
+
+Measured on the file `plumb-fixtures generate` writes (the same text `plumb lock` writes) and
+printed by the wall-clock benchmark (`T097 snapshot …`). Research R2 estimated ≈1.1 MB.
+
+### Wall clock, in-memory corpus
+
+`cargo bench -p plumb-core --bench wallclock -- t095` (criterion, 20 samples; median of the
+estimate). Each includes parsing and the graph build:
+
+| Benchmark | Median | Budget |
+|-----------|--------|--------|
+| (g) post-edit hook core work: `impact --changed` (with the no-lock fallback) + old → new texts of the edited file from the snapshot | 34.96 ms | < 200 ms |
+| (h) `status` (completion check, changed addresses, lock and snapshot regenerated for the "lock current" test) | 38.16 ms | < 2 s |
+| (i) `check` (completion check) | 30.94 ms | < 2 s |
+| (j) `stale` with passed-on pairs, old → new texts and requirements | 21.75 ms | < 2 s |
+| (k) `lock`, writing lock and snapshot (unedited corpus) | 38.94 ms | < 2 s |
+
+The same run re-measured the 001 benchmarks: (a) 13.64 ms, (b) 10.73 ms, (c) 0.004 ms,
+(d) 29.94 ms, (e) 22.47 ms, (f) 39.89 ms — all within budget.
+
+### MCP round trip (SC-016)
+
+`cargo bench -p plumb --bench mcp` (criterion, 20 samples) against the scenario written to a
+temporary directory; the server is the release-profile `plumb mcp` process:
+
+| Benchmark | Median | Budget |
+|-----------|--------|--------|
+| (l) `tools/call status` → response on a running server | 175.99 ms | < 2 s |
+| (m) cold: process start, `initialize`, `tools/call status`, end of input | 195.00 ms | < 2 s |
+
+Before criterion runs, the benchmark itself checks the median of 5 warm round trips (here
+177.0 ms) against the 2 s budget and fails above it; CI runs it in the `bench-gate` job. A
+read-only tool runs its command twice (JSON, then text; `crates/plumb/src/mcp/tools.rs`), which
+is why a round trip costs about twice the CLI's `status`.
+
+### End to end, release binary
+
+The scenario on disk, warm page cache, 21 runs each (`plumb` from `cargo build --release`):
+
+| Command | Median | Min | Max | Exit |
+|---------|--------|-----|-----|------|
+| `plumb hook claude post-edit` (stdin: the Edit's hook input for the edited file) | 96.3 ms | 92.8 ms | 480.2 ms | 0 |
+| `plumb hook claude stop` (blocks: unresolved dependents) | 90.8 ms | 87.4 ms | 95.9 ms | 0 |
+| `plumb status` | 98.6 ms | 95.9 ms | 104.1 ms | 0 |
+| `plumb check` | 89.6 ms | 87.7 ms | 94.5 ms | 1 |
+| `plumb stale` | 80.9 ms | 77.0 ms | 95.5 ms | 1 |
+| `plumb stale --format json` | 80.2 ms | 77.2 ms | 83.6 ms | 1 |
+| `plumb lock --check` (unedited corpus, lock and snapshot match) | 83.2 ms | 81.0 ms | 142.2 ms | 0 |
+| `plumb mcp`: `initialize`, `tools/call status`, end of input | 194.6 ms | 189.5 ms | 299.9 ms | 0 |
+
+Result: **pass** — the post-edit hook with the snapshot stays under 200 ms (96 ms median; the
+single 480 ms run is the first run after the build), `status`, `check` and `stale` far under
+2 s, and the MCP round trip under 2 s. No cache is needed (the R10 decision of 001 stands).
+
+### Instruction counts: not measured here
+
+`crates/plumb-core/benches/instructions.rs` gained the gungraun benchmarks
+`post_edit_with_snapshot`, `status`, `check`, `stale_passed_on_and_texts` and
+`lock_with_snapshot` on the same scenario. The reference machine has no Valgrind, so **no
+instruction counts were measured**: `cargo bench --workspace --no-run` only confirms that they
+build. Their baselines are recorded by the first `bench-gate` run on Linux CI, which then
+compares every pull request against the merge base (threshold 3% `ir`, as above).

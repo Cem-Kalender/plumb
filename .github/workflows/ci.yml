@@ -1,5 +1,6 @@
-# CI for the plumb repository: the test gate on every push and pull request, and the
-# instruction-count benchmark gate (Linux, Valgrind) on pull requests (T116, research R10).
+# CI for the plumb repository: the test gate on Linux, macOS and Windows on every push and pull
+# request (the phase exit gate, 002 T101), and the instruction-count benchmark gate (Linux,
+# Valgrind) plus the MCP round-trip budget on pull requests (T116, research R10; 002 T096).
 # Actions are pinned to release versions; the Rust toolchain to the version the project is
 # developed with.
 name: ci
@@ -69,3 +70,9 @@ jobs:
         run: |
           cargo bench -p plumb-core --bench instructions -- \
             --baseline=base --callgrind-limits="$THRESHOLD"
+      # 002 SC-016: `tools/call status` against a running `plumb mcp` on the 2,000-file corpus.
+      # The benchmark fails before measuring when the median of 5 round trips exceeds 2 s
+      # (crates/plumb/benches/mcp.rs); the criterion run itself is kept short.
+      - name: MCP round-trip budget
+        run: |
+          cargo bench -p plumb --bench mcp -- --warm-up-time 1 --measurement-time 3

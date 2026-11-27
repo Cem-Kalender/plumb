@@ -21,7 +21,8 @@ expression: "Envelope::new(\"validate\", v.complete, &v.result, vec![]).to_json(
             "path": "plumb.acks",
             "line": 3
           }
-        ]
+        ],
+        "escalation_question": null
       }
     ],
     "cycles": [],

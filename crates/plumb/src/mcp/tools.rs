@@ -1,0 +1,1250 @@
+//! Tool calls (002 FR-042, FR-042a; research R11; contracts/mcp.md "Results"). Each tool runs
+//! the CLI command it stands for, through the same argument parser and command functions, with
+//! `--format json` (and the text rendering of the same run for write tools, `Cli::text_copy`;
+//! read-only tools render text in a second run). The result:
+//!
+//! - `structuredContent`: the CLI's JSON envelope plus `exit_code`, `guidance` and, when lists
+//!   were cut, `truncation`. Lists are narrowed by `path`/`address`, capped by `limit`, and cut
+//!   at whole entries, in order, until the compact serialization has at most [`JSON_CAP`]
+//!   characters; every cut list gets its count in an `omitted` object next to it.
+//! - `content[0]`: the CLI's text rendering of the same entries, then the truncation notice and
+//!   the guidance, capped at [`crate::hook::CAP`] characters with 001's truncation notice. It
+//!   never says anything `structuredContent` lacks.
+//! - `content[1]`: `structuredContent`, serialized (compact).
+//! - `isError`: exit codes 2, 3 and 5 only.
+
+use std::ffi::OsString;
+use std::sync::Mutex;
+
+use clap::Parser;
+use serde_json::{Map, Value, json};
+
+use super::jsonrpc::RpcError;
+use super::server::Ctx;
+use crate::cli::Cli;
+use crate::hook::{CAP as TEXT_CAP, MAX_LINE};
+use crate::render;
+
+/// The cap on the serialized `structuredContent` (FR-042a): below Claude Code's 50,000-character
+/// threshold above which it moves results to a file.
+pub const JSON_CAP: usize = 40_000;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Str,
+    Bool,
+    Limit,
+    /// `{path, rule, value}`, all strings (escalate's `finding`).
+    Finding,
+}
+
+/// Whether a list's entries are the first blocks of the text output: one line per entry plus
+/// its continuation lines, which start with two spaces.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TextMap {
+    Always,
+    /// Edit commands print their edits only when there are no errors.
+    WhenNoErrors,
+    /// Not in the text output (`validate`'s cycles).
+    Never,
+}
+
+/// A list inside `result` that may be narrowed and cut: `result.<parent…>.<key>`.
+struct ListRef {
+    parent: &'static [&'static str],
+    key: &'static str,
+    text: TextMap,
+}
+
+const fn list(key: &'static str, text: TextMap) -> ListRef {
+    ListRef {
+        parent: &[],
+        key,
+        text,
+    }
+}
+
+struct Spec {
+    name: &'static str,
+    /// The CLI command name (envelope `command`).
+    command: &'static str,
+    params: &'static [(&'static str, Kind, bool)],
+    write: bool,
+    lists: &'static [ListRef],
+    /// How to narrow the call, for the guidance when lists were cut.
+    narrow: &'static str,
+    /// The text output is not entries first (status, check): when lists were narrowed or cut,
+    /// the text drops every entry line naming an address or path that the cut result lacks.
+    filter_text: bool,
+}
+
+const SPECS: [Spec; 12] = [
+    Spec {
+        name: "status",
+        command: "status",
+        params: &[("address", Kind::Str, false), ("limit", Kind::Limit, false)],
+        write: false,
+        lists: &[
+            list("changed", TextMap::Never),
+            list("review", TextMap::Never),
+            list("escalated_pairs", TextMap::Never),
+            list("escalated_findings", TextMap::Never),
+            list("caveats", TextMap::Never),
+            list("inert_escalations", TextMap::Never),
+            list("touched_findings", TextMap::Never),
+        ],
+        narrow: "call status with `address` or `limit`",
+        filter_text: true,
+    },
+    Spec {
+        name: "check",
+        command: "check",
+        params: &[("address", Kind::Str, false), ("limit", Kind::Limit, false)],
+        write: false,
+        lists: &[
+            list("unresolved", TextMap::Never),
+            list("findings", TextMap::Never),
+            list("escalated_pairs", TextMap::Never),
+            list("escalated_findings", TextMap::Never),
+            list("new_caveats", TextMap::Never),
+        ],
+        narrow: "call check with `address` or `limit`",
+        filter_text: true,
+    },
+    Spec {
+        name: "requirements",
+        command: "requirements",
+        params: &[
+            ("target", Kind::Str, true),
+            ("soft", Kind::Bool, false),
+            ("limit", Kind::Limit, false),
+        ],
+        write: false,
+        lists: &[
+            list("items", TextMap::Always),
+            list("direct", TextMap::Always),
+            list("transitive", TextMap::Always),
+            list("soft", TextMap::Always),
+            list("cycles", TextMap::Always),
+        ],
+        narrow: "call requirements with a narrower `target` or with `limit`",
+        filter_text: false,
+    },
+    Spec {
+        name: "escalate",
+        command: "escalate",
+        params: &[
+            ("dependent", Kind::Str, false),
+            ("dependency", Kind::Str, false),
+            ("origin", Kind::Str, false),
+            ("finding", Kind::Finding, false),
+            ("question", Kind::Str, true),
+        ],
+        write: true,
+        lists: &[
+            list("added", TextMap::Always),
+            list("pruned", TextMap::Always),
+        ],
+        narrow: "run the command below",
+        filter_text: false,
+    },
+    Spec {
+        name: "validate",
+        command: "validate",
+        params: &[("path", Kind::Str, false), ("limit", Kind::Limit, false)],
+        write: false,
+        lists: &[
+            list("findings", TextMap::Always),
+            list("cycles", TextMap::Never),
+        ],
+        narrow: "call validate with `path` or `limit`",
+        filter_text: false,
+    },
+    Spec {
+        name: "impact",
+        command: "impact",
+        params: &[
+            ("target", Kind::Str, true),
+            ("changed", Kind::Bool, false),
+            ("soft", Kind::Bool, false),
+            ("limit", Kind::Limit, false),
+        ],
+        write: false,
+        lists: &[
+            list("changed", TextMap::Always),
+            list("direct", TextMap::Always),
+            list("transitive", TextMap::Always),
+            list("soft", TextMap::Always),
+            list("cycles", TextMap::Always),
+        ],
+        narrow: "call impact with a narrower `target` or with `limit`",
+        filter_text: false,
+    },
+    Spec {
+        name: "stale",
+        command: "stale",
+        params: &[("address", Kind::Str, false), ("limit", Kind::Limit, false)],
+        write: false,
+        lists: &[list("entries", TextMap::Always)],
+        narrow: "call stale with `address` or `limit`",
+        filter_text: false,
+    },
+    Spec {
+        name: "ack",
+        command: "ack",
+        params: &[
+            ("dependent", Kind::Str, true),
+            ("dependency", Kind::Str, true),
+            ("origin", Kind::Str, false),
+            ("reason", Kind::Str, true),
+            ("caveat", Kind::Str, false),
+        ],
+        write: true,
+        lists: &[
+            list("added", TextMap::Always),
+            list("pruned", TextMap::Always),
+        ],
+        narrow: "run the command below",
+        filter_text: false,
+    },
+    Spec {
+        name: "new",
+        command: "new",
+        params: &[
+            ("doc_type", Kind::Str, true),
+            ("title", Kind::Str, true),
+            ("id", Kind::Str, false),
+        ],
+        write: true,
+        lists: &[list("edits", TextMap::WhenNoErrors)],
+        narrow: "run the command below",
+        filter_text: false,
+    },
+    Spec {
+        name: "link",
+        command: "link",
+        params: &[
+            ("source", Kind::Str, true),
+            ("ref_type", Kind::Str, true),
+            ("target", Kind::Str, true),
+        ],
+        write: true,
+        lists: &[list("edits", TextMap::WhenNoErrors)],
+        narrow: "run the command below",
+        filter_text: false,
+    },
+    Spec {
+        name: "rename_id",
+        command: "rename-id",
+        params: &[("old", Kind::Str, true), ("new", Kind::Str, true)],
+        write: true,
+        lists: &[list("edits", TextMap::WhenNoErrors)],
+        narrow: "run the command below",
+        filter_text: false,
+    },
+    Spec {
+        name: "lock",
+        command: "lock",
+        params: &[],
+        write: true,
+        lists: &[
+            ListRef {
+                parent: &["refused_by"],
+                key: "unresolved",
+                text: TextMap::Always,
+            },
+            ListRef {
+                parent: &["refused_by"],
+                key: "findings",
+                text: TextMap::Always,
+            },
+            list("untouched", TextMap::Always),
+        ],
+        narrow: "run the command below",
+        filter_text: false,
+    },
+];
+
+/// Checked arguments of one call.
+struct Args<'a>(&'a Map<String, Value>);
+
+impl Args<'_> {
+    fn str(&self, k: &str) -> Option<&str> {
+        self.0.get(k).and_then(Value::as_str)
+    }
+    fn flag(&self, k: &str) -> bool {
+        self.0.get(k).and_then(Value::as_bool).unwrap_or(false)
+    }
+    fn limit(&self) -> Option<usize> {
+        self.0
+            .get("limit")
+            .and_then(Value::as_u64)
+            .map(|n| usize::try_from(n).unwrap_or(usize::MAX))
+    }
+}
+
+/// An argument problem: the argument and what is wrong. Reported as a tool result with
+/// `isError: true` (MCP 2025-11-25: input validation errors are tool execution errors, so the
+/// model sees them), never as a JSON-RPC error.
+struct BadArgument {
+    /// Names the argument.
+    message: String,
+}
+
+fn bad(_argument: &str, message: String) -> BadArgument {
+    BadArgument { message }
+}
+
+/// Unknown arguments, wrong types, missing required arguments and (escalate) a wrong
+/// combination are [`BadArgument`]s. Values are not checked against the schema's enums here:
+/// the command refuses an unknown document or reference type itself, with a suggestion, and
+/// runs with the current schema (FR-043).
+fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadArgument> {
+    for (k, v) in args {
+        let Some((_, kind, _)) = spec.params.iter().find(|(n, _, _)| n == k) else {
+            return Err(bad(
+                k,
+                format!("tool `{}` has no argument `{k}`", spec.name),
+            ));
+        };
+        let ok = match kind {
+            Kind::Str => v.is_string(),
+            Kind::Bool => v.is_boolean(),
+            Kind::Limit => v.as_u64().is_some_and(|n| n >= 1),
+            Kind::Finding => v.as_object().is_some_and(|o| {
+                o.len() == 3
+                    && ["path", "rule", "value"]
+                        .iter()
+                        .all(|f| o.get(*f).is_some_and(Value::is_string))
+            }),
+        };
+        if !ok {
+            let want = match kind {
+                Kind::Str => "a string",
+                Kind::Bool => "a boolean",
+                Kind::Limit => "an integer of at least 1",
+                Kind::Finding => "an object with exactly the strings `path`, `rule` and `value`",
+            };
+            return Err(bad(k, format!("argument `{k}` must be {want}")));
+        }
+    }
+    for (k, _, required) in spec.params {
+        if *required && !args.contains_key(*k) {
+            return Err(bad(k, format!("missing required argument `{k}`")));
+        }
+    }
+    if spec.name == "escalate" {
+        let has = |k: &str| args.contains_key(k);
+        let pair = has("dependent") || has("dependency") || has("origin");
+        if pair && has("finding") {
+            return Err(bad(
+                "finding",
+                "give either `dependent` and `dependency` (a stale pair) or `finding`, not both"
+                    .into(),
+            ));
+        }
+        if !has("finding") {
+            for k in ["dependent", "dependency"] {
+                if !has(k) {
+                    return Err(bad(
+                        k,
+                        format!(
+                            "missing argument `{k}`: give `dependent` and `dependency` (a stale pair) or `finding`"
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+    Ok(Args(args))
+}
+
+/// A word of a shell command line, single-quoted when it contains anything but
+/// `[A-Za-z0-9#/._:=@+-]`.
+fn shell_word(s: &str) -> String {
+    let plain = !s.is_empty()
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "#/._:=@+-".contains(c));
+    if plain {
+        s.to_string()
+    } else {
+        format!("'{}'", s.replace('\'', "'\\''"))
+    }
+}
+
+/// The CLI arguments after the global options, and the CLI command that returns everything.
+fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
+    let s = |k: &str| a.str(k).unwrap_or_default().to_string();
+    let (argv, words): (Vec<String>, Vec<String>) = match spec.name {
+        "validate" => (vec!["validate".into()], vec!["validate".into()]),
+        "impact" => {
+            let mut argv = vec!["impact".to_string()];
+            let mut words = argv.clone();
+            for flag in ["changed", "soft"] {
+                if a.flag(flag) {
+                    argv.push(format!("--{flag}"));
+                    words.push(format!("--{flag}"));
+                }
+            }
+            argv.extend(["--".to_string(), s("target")]);
+            words.push(shell_word(&s("target")));
+            (argv, words)
+        }
+        "stale" => (vec!["stale".into()], vec!["stale".into()]),
+        "status" => (vec!["status".into()], vec!["status".into()]),
+        "check" => (vec!["check".into()], vec!["check".into()]),
+        "requirements" => {
+            let mut argv = vec!["requirements".to_string()];
+            let mut words = argv.clone();
+            if a.flag("soft") {
+                argv.push("--soft".into());
+                words.push("--soft".into());
+            }
+            argv.extend(["--".to_string(), s("target")]);
+            words.push(shell_word(&s("target")));
+            (argv, words)
+        }
+        "escalate" => {
+            let mut argv = vec!["escalate".to_string()];
+            match a.0.get("finding") {
+                Some(f) => {
+                    let f = |k: &str| f[k].as_str().unwrap_or_default().to_string();
+                    argv.extend([
+                        format!("--finding={}", f("path")),
+                        format!("--rule={}", f("rule")),
+                        format!("--value={}", f("value")),
+                        format!("--question={}", s("question")),
+                    ]);
+                }
+                None => {
+                    argv.push(format!("--on={}", s("dependency")));
+                    if let Some(origin) = a.str("origin") {
+                        argv.push(format!("--origin={origin}"));
+                    }
+                    argv.extend([
+                        format!("--question={}", s("question")),
+                        "--".to_string(),
+                        s("dependent"),
+                    ]);
+                }
+            }
+            // Lists the escalations with their questions.
+            (argv, vec!["status".into()])
+        }
+        "ack" => {
+            let mut argv = vec!["ack".to_string(), format!("--on={}", s("dependency"))];
+            if let Some(origin) = a.str("origin") {
+                argv.push(format!("--origin={origin}"));
+            }
+            argv.push(format!("--reason={}", s("reason")));
+            if let Some(caveat) = a.str("caveat") {
+                argv.push(format!("--caveat={caveat}"));
+            }
+            argv.extend(["--".to_string(), s("dependent")]);
+            // Lists the acknowledgements: what `ack` reports.
+            (argv, vec!["stale".into()])
+        }
+        "new" => {
+            let mut argv = vec!["new".to_string(), format!("--title={}", s("title"))];
+            if let Some(id) = a.str("id") {
+                argv.push(format!("--id={id}"));
+            }
+            argv.extend(["--".to_string(), s("doc_type")]);
+            (argv, vec!["validate".into()])
+        }
+        "link" => (
+            vec![
+                "link".into(),
+                "--".into(),
+                s("source"),
+                s("ref_type"),
+                s("target"),
+            ],
+            vec!["validate".into()],
+        ),
+        "rename_id" => (
+            vec!["rename-id".into(), "--".into(), s("old"), s("new")],
+            vec!["validate".into()],
+        ),
+        "lock" => (vec!["lock".into()], vec!["lock".into(), "--check".into()]),
+        other => unreachable!("no tool `{other}`"),
+    };
+    (argv, format!("plumb {}", words.join(" ")))
+}
+
+/// One command run: exit code, stdout, stderr, and the text copy (write tools).
+struct Run {
+    code: i32,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+    text: Option<Vec<u8>>,
+}
+
+fn run(ctx: &Ctx<'_, '_>, argv: Vec<OsString>, text_copy: bool) -> Run {
+    let mut cli = match Cli::try_parse_from(argv) {
+        Ok(c) => c,
+        Err(e) => {
+            return Run {
+                code: crate::exit::Exit::Usage.code(),
+                stdout: Vec::new(),
+                stderr: e.render().to_string().into_bytes(),
+                text: None,
+            };
+        }
+    };
+    if text_copy {
+        cli.text_copy = Some(Mutex::new(Vec::new()));
+    }
+    let env = ctx.env;
+    let go = |cli: &Cli| {
+        let (mut o, mut e) = (Vec::new(), Vec::new());
+        let code = crate::dispatch(cli, env, &Ok(String::new()), &mut o, &mut e);
+        (code, o, e)
+    };
+    let (code, stdout, stderr) = match &ctx.pool {
+        Some(pool) => pool.install(|| go(&cli)),
+        None => go(&cli),
+    };
+    let text = cli
+        .text_copy
+        .take()
+        .map(|m| m.into_inner().unwrap_or_else(|p| p.into_inner()));
+    Run {
+        code,
+        stdout,
+        stderr,
+        text,
+    }
+}
+
+/// Run a tool. An unknown tool is `-32602`; everything else, including bad arguments and a
+/// corpus root that cannot be resolved (FR-044), is a tool result.
+pub fn call(ctx: &Ctx<'_, '_>, name: &str, args: &Map<String, Value>) -> Result<Value, RpcError> {
+    let Some(spec) = SPECS.iter().find(|s| s.name == name) else {
+        return Err(RpcError::invalid_params(
+            "name",
+            format!("Invalid params: unknown tool `{name}`"),
+        ));
+    };
+    let mismatch = crate::context::version_mismatch(ctx.cli);
+    let a = match check(spec, args) {
+        Ok(a) => a,
+        Err(b) => return Ok(bad_argument(spec, &b, mismatch.as_ref())),
+    };
+    let (tail, full_command) = command_line(spec, &a);
+    let argv = |root: Option<&std::path::Path>, format: &str| {
+        let mut v: Vec<OsString> = vec!["plumb".into()];
+        if let Some(r) = root {
+            let mut o = OsString::from("--root=");
+            o.push(r.as_os_str());
+            v.push(o);
+        }
+        v.push(format!("--format={format}").into());
+        v.extend(tail.iter().map(OsString::from));
+        v
+    };
+    let (code, json, text) = match ctx.root() {
+        // The root error, rendered by the command's own exit-3 path (`emit_errors`).
+        Err(e) => match Cli::try_parse_from(argv(None, "json")) {
+            Ok(mut cli) => {
+                cli.text_copy = Some(Mutex::new(Vec::new()));
+                let mut o = Vec::new();
+                let code = crate::emit_errors(&cli, &mut o, vec![*e]);
+                let t = cli
+                    .text_copy
+                    .take()
+                    .map(|m| m.into_inner().unwrap_or_else(|p| p.into_inner()))
+                    .unwrap_or_default();
+                (code, o, t)
+            }
+            Err(clap) => (2, Vec::new(), clap.render().to_string().into_bytes()),
+        },
+        Ok(root) => {
+            let r = run(ctx, argv(Some(&root), "json"), spec.write);
+            let text = match r.text {
+                Some(t) => t,
+                None if spec.write => Vec::new(),
+                None if r.stdout.is_empty() => r.stderr.clone(),
+                None => {
+                    let t = run(ctx, argv(Some(&root), "text"), false);
+                    if t.stdout.is_empty() {
+                        t.stderr
+                    } else {
+                        t.stdout
+                    }
+                }
+            };
+            let text = if text.is_empty() {
+                r.stderr.clone()
+            } else {
+                text
+            };
+            (r.code, r.stdout, text)
+        }
+    };
+    let envelope = match serde_json::from_slice::<Value>(&json) {
+        Ok(v @ Value::Object(_)) => v,
+        // No JSON (a usage error): the error as an envelope, like exit 3's.
+        _ => usage_envelope(spec.command, &String::from_utf8_lossy(&text)),
+    };
+    Ok(result(
+        spec,
+        &a,
+        code,
+        envelope,
+        &String::from_utf8_lossy(&text),
+        &full_command,
+        mismatch.as_ref(),
+    ))
+}
+
+/// A [`BadArgument`] as a tool result: the envelope of a usage error (exit 2, `result: null`,
+/// one error of kind `usage` with code `invalid-argument`), `isError: true`.
+fn bad_argument(
+    spec: &Spec,
+    b: &BadArgument,
+    mismatch: Option<&crate::context::VersionMismatch>,
+) -> Value {
+    let mut e = plumb_core::output::OutputError::new("usage", b.message.clone());
+    e.code = Some("invalid-argument".into());
+    let text = render::error_line(&e);
+    let env = plumb_core::output::Envelope::new(spec.command, false, Value::Null, vec![e]);
+    let envelope = serde_json::to_value(&env).expect("envelopes serialize");
+    let no_args = Map::new();
+    let args = Args(&no_args);
+    result(spec, &args, 2, envelope, &text, "", mismatch)
+}
+
+fn usage_envelope(command: &str, message: &str) -> Value {
+    let mut e = plumb_core::output::OutputError::new("usage", message.trim_end().to_string());
+    e.path = None;
+    let env = plumb_core::output::Envelope::new(command, false, Value::Null, vec![e]);
+    serde_json::to_value(&env).expect("envelopes serialize")
+}
+
+fn chars(v: &Value) -> usize {
+    v.to_string().chars().count()
+}
+
+/// The parent object of a list, if `result` has it.
+fn parent_mut<'v>(result: &'v mut Value, path: &[&str]) -> Option<&'v mut Map<String, Value>> {
+    let mut cur = result;
+    for p in path {
+        cur = cur.get_mut(*p)?;
+    }
+    cur.as_object_mut()
+}
+
+fn parent<'v>(result: &'v Value, path: &[&str]) -> Option<&'v Map<String, Value>> {
+    let mut cur = result;
+    for p in path {
+        cur = cur.get(*p)?;
+    }
+    cur.as_object()
+}
+
+/// Whether `entry` stays under the narrowing arguments.
+fn keep(spec: &Spec, a: &Args<'_>, list: &ListRef, entry: &Value) -> bool {
+    match (spec.name, list.key) {
+        ("validate", "findings") => match a.str("path") {
+            None => true,
+            Some(p) => {
+                let p = p.trim_start_matches("./").trim_end_matches('/');
+                let path = entry["path"].as_str().unwrap_or_default();
+                p.is_empty() || path == p || path.starts_with(&format!("{p}/"))
+            }
+        },
+        ("stale" | "status" | "check", _) => match a.str("address") {
+            None => true,
+            Some(addr) => {
+                let inside = |x: &str| x == addr || x.starts_with(&format!("{addr}#"));
+                // The addresses of an entry: its own fields, or those of the one object it
+                // wraps (an inert pair escalation).
+                let fields = |o: &Map<String, Value>| -> Vec<String> {
+                    ["dependent", "dependency", "address"]
+                        .iter()
+                        .filter_map(|k| o.get(*k).and_then(Value::as_str).map(str::to_string))
+                        .collect()
+                };
+                let mut found = entry.as_object().map(fields).unwrap_or_default();
+                if found.is_empty()
+                    && let Some(o) = entry.as_object()
+                {
+                    for v in o.values() {
+                        if let Some(inner) = v.as_object() {
+                            found.extend(fields(inner));
+                        }
+                    }
+                }
+                // Entries without an address (findings) are kept.
+                found.is_empty() || found.iter().any(|x| inside(x))
+            }
+        },
+        _ => true,
+    }
+}
+
+/// data-model.md `NextStep` for the 001-command tools: a fixed rule from the exit code and the
+/// result (contracts/mcp.md: `guidance` on every tool result).
+fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, Option<String>) {
+    let r = &envelope["result"];
+    let len = |k: &str| r[k].as_array().map_or(0, Vec::len);
+    let tool = spec.name;
+    match code {
+        2 => (
+            "fix-error",
+            format!(
+                "The {tool} call could not run: correct the arguments as `errors` says, then call {tool} again."
+            ),
+            None,
+        ),
+        3 => (
+            "fix-error",
+            format!(
+                "Fix the schema or corpus-root error in `errors` (each says how), then call {tool} again."
+            ),
+            None,
+        ),
+        5 => (
+            "fix-error",
+            format!(
+                "Some input could not be read or written: fix the errors in `errors`, then call {tool} again."
+            ),
+            None,
+        ),
+        4 => (
+            "lock",
+            "There is no baseline: no plumb.lock exists yet. Call lock to create one.".into(),
+            Some("plumb lock".into()),
+        ),
+        _ if spec.name == "status" && r["next_step"].is_object() => (
+            match r["next_step"]["kind"].as_str().unwrap_or("none") {
+                "fix-error" => "fix-error",
+                "fix-findings" => "fix-findings",
+                "review" => "review",
+                "wait-on-user" => "wait-on-user",
+                "lock" => "lock",
+                _ => "none",
+            },
+            r["next_step"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            r["next_step"]["command"].as_str().map(str::to_string),
+        ),
+        _ => match spec.name {
+            "status" => ("none", "Nothing to do.".into(), None),
+            "check" if code == 6 => (
+                "wait-on-user",
+                "Waiting on the user: every open item is escalated. Finish and tell the user the questions; do not lock.".into(),
+                None,
+            ),
+            "check" if code == 1 => (
+                "review",
+                "Blocked: resolve each listed item (update the dependent, acknowledge it only when it still holds as written, or escalate it when the decision belongs to the user; fix the listed findings), then call check again.".into(),
+                Some("plumb check".into()),
+            ),
+            "check" => (
+                "lock",
+                "Complete: nothing is open. Call lock to record the reviewed state.".into(),
+                Some("plumb lock".into()),
+            ),
+            "requirements" if code == 1 => (
+                "fix-error",
+                "The target was refused: correct it as `result.refused.fix` says, then call requirements again.".into(),
+                None,
+            ),
+            "requirements" if len("direct") + len("transitive") + len("soft") == 0 => (
+                "none",
+                "The target has no requirements.".into(),
+                None,
+            ),
+            "requirements" => (
+                "review",
+                "Keep the change consistent with each listed requirement. If the intended change contradicts one of them, do not edit: ask the user first.".into(),
+                None,
+            ),
+            "escalate" if code == 1 => (
+                "fix-error",
+                "The escalation was refused: see `result.refused`.".into(),
+                None,
+            ),
+            "escalate" => (
+                "wait-on-user",
+                "Escalated in plumb.escalations. It does not block you; when you finish, tell the user the question. Nothing is locked until the user decides.".into(),
+                None,
+            ),
+            "validate" if code == 1 => (
+                "fix-findings",
+                "Fix each finding as its `fix` says, then call validate again.".into(),
+                Some("plumb validate".into()),
+            ),
+            "validate" => ("none", "No findings.".into(), None),
+            "impact" if code == 1 => (
+                "fix-error",
+                "The target was refused: correct it as `result.refused.fix` says, then call impact again.".into(),
+                None,
+            ),
+            "impact" if len("direct") + len("transitive") + len("soft") == 0 => (
+                "none",
+                "Nothing depends on the target.".into(),
+                None,
+            ),
+            "impact" => (
+                "review",
+                "After changing the target, review each listed dependent: update it, or acknowledge it with ack when it still holds as written.".into(),
+                None,
+            ),
+            "stale" if code == 1 => (
+                "review",
+                "Review each unresolved dependent: update it, or acknowledge it with ack when it still holds as written.".into(),
+                Some("plumb stale".into()),
+            ),
+            "stale" => ("none", "Nothing is unresolved.".into(), None),
+            "ack" if code == 1 => (
+                "fix-error",
+                "The acknowledgement was refused: see `result.refused`.".into(),
+                None,
+            ),
+            "ack" => ("none", "Acknowledged in plumb.acks.".into(), None),
+            "new" | "link" | "rename_id" if code == 1 => (
+                "fix-error",
+                format!(
+                    "The {tool} call was refused: correct it as `result.refused.fix` says, then call {tool} again."
+                ),
+                None,
+            ),
+            "new" if len("fill_in") + len("constraints") > 0 => (
+                "fix-findings",
+                "Fill in what `fill_in` lists and meet what `constraints` lists in the new file, then call validate.".into(),
+                Some("plumb validate".into()),
+            ),
+            "new" | "link" | "rename_id" if len("edits") == 0 => {
+                ("none", "Nothing to change.".into(), None)
+            }
+            "new" | "link" | "rename_id" => ("none", "Written: see `result.edits`.".into(), None),
+            "lock" if code == 1 => (
+                "review",
+                "The lock was refused: review the unresolved dependents (update them, or ack them when they still hold) and fix the findings in touched files, then call lock again.".into(),
+                Some("plumb stale".into()),
+            ),
+            "lock" => (
+                "none",
+                "Locked: plumb.lock records the reviewed baseline.".into(),
+                None,
+            ),
+            other => unreachable!("no tool `{other}`"),
+        },
+    }
+}
+
+/// Build the tool result from the CLI's envelope and text.
+fn result(
+    spec: &Spec,
+    a: &Args<'_>,
+    code: i32,
+    envelope: Value,
+    cli_text: &str,
+    full_command: &str,
+    mismatch: Option<&crate::context::VersionMismatch>,
+) -> Value {
+    let (kind, message, command) = guidance(spec, code, &envelope);
+    let lists: Vec<Vec<Value>> = spec
+        .lists
+        .iter()
+        .map(|l| {
+            parent(&envelope["result"], l.parent)
+                .and_then(|p| p.get(l.key))
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+        })
+        .collect();
+    let mut kept: Vec<Vec<usize>> = spec
+        .lists
+        .iter()
+        .zip(&lists)
+        .map(|(l, entries)| {
+            (0..entries.len())
+                .filter(|&i| keep(spec, a, l, &entries[i]))
+                .collect()
+        })
+        .collect();
+    let narrowed = kept.iter().zip(&lists).any(|(k, l)| k.len() != l.len());
+    let mut omitted = vec![0usize; lists.len()];
+    if let Some(limit) = a.limit() {
+        for (k, o) in kept.iter_mut().zip(&mut omitted) {
+            if k.len() > limit {
+                *o += k.len() - limit;
+                k.truncate(limit);
+            }
+        }
+    }
+    let assemble = |kept: &[Vec<usize>], omitted: &[usize]| -> Value {
+        let mut sc = envelope.clone();
+        let total: usize = omitted.iter().sum();
+        if let Some(result) = sc.get_mut("result") {
+            for ((l, entries), (k, o)) in
+                spec.lists.iter().zip(&lists).zip(kept.iter().zip(omitted))
+            {
+                if let Some(p) = parent_mut(result, l.parent)
+                    && p.contains_key(l.key)
+                {
+                    p.insert(
+                        l.key.to_string(),
+                        Value::Array(k.iter().map(|&i| entries[i].clone()).collect()),
+                    );
+                    if *o > 0 {
+                        let om = p
+                            .entry("omitted")
+                            .or_insert_with(|| Value::Object(Map::new()));
+                        if let Value::Object(om) = om {
+                            om.insert(l.key.to_string(), json!(o));
+                        }
+                    }
+                }
+            }
+        }
+        let mut msg = message.clone();
+        if total > 0 {
+            msg.push_str(&format!(
+                " Lists were cut ({}, see `truncation`): {} to narrow the result, or run `{full_command}` for everything.",
+                render::plural(total, "more entry", "more entries"),
+                spec.narrow
+            ));
+        }
+        sc["exit_code"] = json!(code);
+        sc["guidance"] = json!({"kind": kind, "message": msg, "command": command});
+        if total > 0 {
+            sc["truncation"] =
+                json!({"truncated": true, "omitted": total, "full_command": full_command});
+        }
+        if let Some(m) = mismatch
+            && let Value::Object(rest) = sc
+        {
+            // FR-046: the first field, so the model reads it before the result.
+            let mut first = Map::new();
+            first.insert(
+                "version_mismatch".into(),
+                json!({"message": m.message, "expected": m.expected, "running": m.running}),
+            );
+            first.extend(rest);
+            return Value::Object(first);
+        }
+        sc
+    };
+    let mut sc = assemble(&kept, &omitted);
+    if chars(&sc) > JSON_CAP {
+        // Size every kept entry once; fill the lists in order against the worst-case skeleton
+        // (all lists empty, every count at its maximum), so the result fits by construction.
+        let worst: Vec<usize> = kept
+            .iter()
+            .zip(&omitted)
+            .map(|(k, o)| k.len() + o)
+            .collect();
+        let none = vec![Vec::new(); lists.len()];
+        let mut used = chars(&assemble(&none, &worst));
+        let mut fitted: Vec<Vec<usize>> = none;
+        'fill: for (li, k) in kept.iter().enumerate() {
+            for &i in k {
+                let cost =
+                    lists[li][i].to_string().chars().count() + usize::from(!fitted[li].is_empty());
+                if used + cost > JSON_CAP {
+                    break 'fill;
+                }
+                used += cost;
+                fitted[li].push(i);
+            }
+        }
+        for ((o, k), f) in omitted.iter_mut().zip(&kept).zip(&fitted) {
+            *o += k.len() - f.len();
+        }
+        kept = fitted;
+        sc = assemble(&kept, &omitted);
+    }
+    let total: usize = omitted.iter().sum();
+    let serialized = sc.to_string();
+    let mut text = text_rendering(
+        spec,
+        &envelope,
+        &lists,
+        &kept,
+        narrowed || total > 0,
+        total,
+        cli_text,
+        full_command,
+        &sc["guidance"],
+        mismatch.map_or(0, |m| m.message.chars().count() + 1),
+    );
+    if let Some(m) = mismatch {
+        // FR-046: the mismatch line first; the text cap leaves room for it.
+        text = format!("{}\n{text}", m.message);
+    }
+    json!({
+        "content": [
+            {"type": "text", "text": text},
+            {"type": "text", "text": serialized},
+        ],
+        "structuredContent": sc,
+        "isError": matches!(code, 2 | 3 | 5),
+    })
+}
+
+/// The data a text line names: addresses, IDs, paths and rule codes (tokens with `#` or `/`,
+/// or lowercase words joined by hyphens or dots).
+fn named(line: &str) -> Vec<&str> {
+    line.split(|c: char| c.is_whitespace() || "`'\"(),;[]".contains(c))
+        .map(|t| t.trim_end_matches(['.', ':', '…']))
+        // `path:line` names the path.
+        .map(|t| match t.rsplit_once(':') {
+            Some((p, n)) if !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()) => p,
+            _ => t,
+        })
+        .filter(|t| {
+            t.contains('#')
+                || t.contains('/')
+                || (t.len() > 2
+                    && (t.contains('-') || t.contains('.'))
+                    && t.chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-.".contains(c))
+                    && t.chars().next().is_some_and(|c| c.is_ascii_lowercase()))
+        })
+        .collect()
+}
+
+/// The CLI text without the entries the cut result lacks: an entry is a line starting with
+/// `- ` or two spaces, with the lines below it indented further (status and check text). An
+/// entry is kept only when one kept list entry accounts for it: the first thing the line names
+/// (see [`named`]) is that entry's own address or path ([`identity`]) and everything else it
+/// names occurs in that entry. Guidance and other entries do not count, so a line about an
+/// address outside the narrowing is dropped even when the guidance or a kept entry mentions it.
+/// Lines naming nothing (counts, commands) are kept.
+fn filter_entry_lines(cli_text: &str, kept: &[&Value]) -> Vec<String> {
+    let kept: Vec<(Option<String>, String)> = kept
+        .iter()
+        .map(|e| (identity(e).map(str::to_string), e.to_string()))
+        .collect();
+    let lines: Vec<&str> = cli_text.lines().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let l = lines[i];
+        let indent = if l.starts_with("- ") {
+            0
+        } else if l.starts_with("  ") {
+            l.len() - l.trim_start().len()
+        } else {
+            out.push(l.to_string());
+            i += 1;
+            continue;
+        };
+        let mut j = i + 1;
+        while j < lines.len()
+            && lines[j].starts_with("  ")
+            && lines[j].len() - lines[j].trim_start().len() > indent
+        {
+            j += 1;
+        }
+        let names: Vec<&str> = named(lines[i]);
+        let accounted = match names.split_first() {
+            None => true,
+            Some((first, rest)) => kept.iter().any(|(id, data)| {
+                id.as_deref() == Some(*first) && rest.iter().all(|n| occurs(data, n))
+            }),
+        };
+        if accounted {
+            out.extend(lines[i..j].iter().map(|s| s.to_string()));
+        }
+        i = j;
+    }
+    out
+}
+
+/// The address or path a list entry is about: its `dependent`, `address` or `path`, or that of
+/// the object it wraps (an inert escalation), searched level by level.
+fn identity(entry: &Value) -> Option<&str> {
+    let mut level = vec![entry];
+    while !level.is_empty() {
+        for o in level.iter().filter_map(|v| v.as_object()) {
+            for k in ["dependent", "address", "path"] {
+                if let Some(s) = o.get(k).and_then(Value::as_str) {
+                    return Some(s);
+                }
+            }
+        }
+        level = level
+            .iter()
+            .filter_map(|v| v.as_object())
+            .flat_map(|o| o.values().filter(|v| v.is_object()))
+            .collect();
+    }
+    None
+}
+
+/// Whether `name` occurs in `data` as a whole name (not as part of a longer address or path).
+fn occurs(data: &str, name: &str) -> bool {
+    // A name may end a sentence (`.` after it), never continue with another part.
+    let before = |c: char| c.is_ascii_alphanumeric() || "#-./_".contains(c);
+    let after = |c: char| c.is_ascii_alphanumeric() || "#-/_".contains(c);
+    data.match_indices(name).any(|(at, _)| {
+        !data[..at].chars().next_back().is_some_and(before)
+            && !data[at + name.len()..].chars().next().is_some_and(after)
+    })
+}
+
+fn clip(line: &str) -> String {
+    if line.chars().count() <= MAX_LINE {
+        line.to_string()
+    } else {
+        let mut s: String = line.chars().take(MAX_LINE - 1).collect();
+        s.push('…');
+        s
+    }
+}
+
+/// 001's truncation notice (hook contract; `crate::hook::cap`).
+fn notice(omitted: usize, full_command: &str) -> String {
+    format!(
+        "plumb: list truncated, {} omitted. Full list: {full_command}",
+        render::plural(omitted, "more entry", "more entries")
+    )
+}
+
+/// `content[0]`: the CLI text of the kept entries (each entry a block: one line plus its
+/// continuation lines indented by two spaces, first in the text output), the rest of the CLI
+/// text, the truncation notice and the guidance; capped at 9,000 characters by dropping whole
+/// entries from the end (counted in the notice).
+#[allow(clippy::too_many_arguments)]
+fn text_rendering(
+    spec: &Spec,
+    envelope: &Value,
+    lists: &[Vec<Value>],
+    kept: &[Vec<usize>],
+    cut: bool,
+    omitted: usize,
+    cli_text: &str,
+    full_command: &str,
+    guidance: &Value,
+    head: usize,
+) -> String {
+    // `head` characters go in front (the version-mismatch line).
+    let cap = TEXT_CAP - head;
+    let filtered;
+    let lines: Vec<&str> = if spec.filter_text && cut {
+        let entries: Vec<&Value> = lists
+            .iter()
+            .zip(kept)
+            .flat_map(|(l, k)| k.iter().map(|&i| &l[i]))
+            .collect();
+        filtered = filter_entry_lines(cli_text, &entries);
+        filtered.iter().map(String::as_str).collect()
+    } else {
+        cli_text.lines().collect()
+    };
+    let no_errors = envelope["errors"].as_array().is_none_or(Vec::is_empty);
+    let mapped: Vec<bool> = spec
+        .lists
+        .iter()
+        .map(|l| match l.text {
+            TextMap::Always => true,
+            TextMap::WhenNoErrors => no_errors,
+            TextMap::Never => false,
+        })
+        .collect();
+    let n: usize = lists
+        .iter()
+        .zip(&mapped)
+        .filter(|(_, m)| **m)
+        .map(|(l, _)| l.len())
+        .sum();
+    // The text lists each entry as a block: its line, then its continuation lines, which start
+    // with two spaces (e.g. a passed-on pair's old-text line, render.rs). The first `n` blocks
+    // are the entries of the mapped lists, in list order.
+    let mut blocks: Vec<Vec<String>> = Vec::new();
+    let mut at = 0;
+    while blocks.len() < n && at < lines.len() {
+        let mut b = vec![lines[at].to_string()];
+        at += 1;
+        while at < lines.len() && lines[at].starts_with("  ") {
+            b.push(lines[at].to_string());
+            at += 1;
+        }
+        blocks.push(b);
+    }
+    let (mut entries, tail): (Vec<Vec<String>>, Vec<String>) = if blocks.len() == n {
+        let mut entries = Vec::new();
+        let mut first = 0;
+        for ((l, k), m) in lists.iter().zip(kept).zip(&mapped) {
+            if !m {
+                continue;
+            }
+            if cut {
+                entries.extend(k.iter().map(|&i| blocks[first + i].clone()));
+            } else {
+                entries.extend(blocks[first..first + l.len()].iter().cloned());
+            }
+            first += l.len();
+        }
+        (entries, lines[at..].iter().map(|s| s.to_string()).collect())
+    } else if cut {
+        // The text does not list the entries as blocks (never expected): keep none of them,
+        // so the text cannot say more than `structuredContent`.
+        (Vec::new(), Vec::new())
+    } else {
+        (
+            lines.iter().map(|s| vec![s.to_string()]).collect(),
+            Vec::new(),
+        )
+    };
+    let mut next = format!(
+        "plumb: next step ({}): {}",
+        guidance["kind"].as_str().unwrap_or_default(),
+        guidance["message"].as_str().unwrap_or_default()
+    );
+    if let Some(c) = guidance["command"].as_str() {
+        next.push_str(&format!(" (`{c}`)"));
+    }
+    let compose = |entries: &[Vec<String>], omitted: usize| {
+        let mut all: Vec<String> = entries.concat();
+        all.extend(tail.iter().cloned());
+        if omitted > 0 {
+            all.push(notice(omitted, full_command));
+        }
+        all.push(next.clone());
+        all.join("\n")
+    };
+    let whole = compose(&entries, omitted);
+    if whole.chars().count() <= cap {
+        return whole;
+    }
+    // Over the cap: every line clipped, whole entries (blocks) kept in order while they fit.
+    let fixed: Vec<String> = tail.iter().map(|t| clip(t)).collect();
+    let next = clip(&next);
+    let total = omitted + entries.len();
+    let reserve = notice(total, full_command).chars().count() + 1;
+    let mut used: usize =
+        fixed.iter().map(|l| l.chars().count() + 1).sum::<usize>() + next.chars().count() + reserve;
+    let mut kept_lines = Vec::new();
+    let mut kept_entries = 0;
+    for e in entries.drain(..) {
+        let e: Vec<String> = e.iter().map(|l| clip(l)).collect();
+        let cost: usize = e.iter().map(|l| l.chars().count() + 1).sum();
+        if used + cost > cap {
+            break;
+        }
+        used += cost;
+        kept_lines.extend(e);
+        kept_entries += 1;
+    }
+    let dropped = total - omitted - kept_entries;
+    let mut all = kept_lines;
+    all.extend(fixed);
+    all.push(notice(omitted + dropped, full_command));
+    all.push(next);
+    let text = all.join("\n");
+    if text.chars().count() > cap {
+        text.chars().take(cap).collect()
+    } else {
+        text
+    }
+}

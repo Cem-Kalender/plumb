@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/PluginResult"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "PluginResult": {
+      "description": "The `result` of `plumb plugin` (contracts/plugin.md).",
+      "type": "object",
+      "properties": {
+        "layout": {
+          "description": "`plugin` or `project`.",
+          "type": "string"
+        },
+        "check": {
+          "description": "`match` / `mismatch` with `--check`, otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "paths": {
+          "description": "Every generated file and edited JSON file, in the order written.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginPath"
+          }
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PluginRefusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "layout",
+        "paths"
+      ]
+    },
+    "PluginPath": {
+      "description": "One generated or edited path and what happened to it.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Relative to the project directory.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "`file` (owned by plumb) or `keys` (plumb's keys in a shared JSON file).",
+          "type": "string"
+        },
+        "state": {
+          "description": "Writing: `written` or `unchanged`. `--check`: `match`, `missing` or `differs`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "state"
+      ]
+    },
+    "PluginRefusal": {
+      "description": "Why nothing was generated.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "`root-outside-project`, `plugin-in-corpus` or `marketplace-name`.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "fix"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

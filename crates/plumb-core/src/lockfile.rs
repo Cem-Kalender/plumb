@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 
 use crate::graph::EdgeKind;
 use crate::model::{Address, RelPath};
-use crate::stale::{StaleEntry, StaleStatus, stale_against};
+use crate::stale::StaleEntry;
 use crate::validate::finding::Finding;
 use crate::{Corpus, InputError, InputErrorKind, Parsed};
 
@@ -257,89 +257,17 @@ pub fn render_lock(lock: &Lock) -> String {
     out
 }
 
-/// What blocks `lock` and the stop hook (FR-024, FR-032), against the committed lock.
-#[derive(Clone, Debug, Default)]
-pub struct Completion {
-    /// Unresolved stale entries against the committed lock (none without a lock).
-    pub unresolved: Vec<StaleEntry>,
-    /// Findings in touched files: absent from the committed lock, or with a different `src`.
-    pub touched_findings: Vec<Finding>,
-    /// Findings in untouched files: listed, never blocking.
-    pub untouched_findings: Vec<Finding>,
-}
-
-impl Completion {
-    pub fn passes(&self) -> bool {
-        self.unresolved.is_empty() && self.touched_findings.is_empty()
-    }
-}
-
-/// The completion check (FR-024): unresolved stale dependents against the committed lock, and
-/// validation findings split by whether their file is touched. A file with a usable ID (valid,
-/// unambiguous) is matched to the lock by its ID's file node, so a moved file whose `src` is
-/// unchanged is untouched; a file without a usable ID is matched by path. A finding whose path is
-/// not a parsed corpus file is always touched.
-pub fn completion_check(corpus: &Corpus) -> Completion {
-    completion_parsed(corpus, &corpus.parse())
-}
-
-fn completion_parsed(corpus: &Corpus, parsed: &Parsed) -> Completion {
-    let validation = crate::validate::validate_parsed(corpus, parsed);
-    let unresolved = corpus.lock.as_ref().map_or_else(Vec::new, |l| {
-        stale_against(parsed, &corpus.schema, l, &crate::acks::entries(corpus))
-            .into_iter()
-            .filter(|e| e.status == StaleStatus::Unresolved)
-            .collect()
-    });
-    // Touched files (FR-024, FR-025d). Lock entries are keyed by ID, so a file with a usable ID
-    // (valid and unambiguous) is matched by its file node: moving it changes only the path and
-    // does not touch it. Files without a usable ID fall back to the file node with their path.
-    let lock_nodes = corpus.lock.as_ref().map(|l| &l.nodes);
-    let by_path: BTreeMap<&RelPath, &str> = lock_nodes
-        .into_iter()
-        .flat_map(|n| n.values())
-        .filter_map(|n| Some((&n.path, n.src.as_deref()?)))
-        .collect();
-    let untouched: BTreeMap<&RelPath, bool> = parsed
-        .documents
-        .iter()
-        .map(|d| {
-            crate::work::lookup(by_path.len());
-            let file =
-                d.id.as_ref()
-                    .map(Address::file)
-                    .filter(|a| parsed.graph.node(a).is_some());
-            let locked = match file {
-                Some(a) => lock_nodes
-                    .and_then(|n| n.get(&a))
-                    .and_then(|n| n.src.as_deref()),
-                None => by_path.get(&d.path).copied(),
-            };
-            (&d.path, locked == Some(d.src.as_str()))
-        })
-        .collect();
-    let mut c = Completion {
-        unresolved,
-        ..Completion::default()
-    };
-    for f in validation.result.findings {
-        crate::work::lookup(untouched.len());
-        if untouched.get(&f.path).copied().unwrap_or(false) {
-            c.untouched_findings.push(f);
-        } else {
-            c.touched_findings.push(f);
-        }
-    }
-    c
-}
-
 /// Why `lock` was refused (contracts/output-json.md).
 #[derive(Clone, Debug, Default, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct RefusedBy {
-    /// Findings in touched files.
+    /// Findings in touched files without an escalation.
     pub findings: Vec<Finding>,
     pub unresolved: Vec<StaleEntry>,
+    /// 002 (FR-009): escalated stale pairs, with their questions.
+    pub escalated: Vec<StaleEntry>,
+    /// 002 (FR-004b, FR-009): escalated findings in touched files, with their questions.
+    pub escalated_findings: Vec<Finding>,
 }
 
 /// The `result` object of `lock` (contracts/output-json.md). `untouched` is additive: the
@@ -353,6 +281,11 @@ pub struct LockResult {
     pub refused_by: RefusedBy,
     pub untouched_findings: usize,
     pub untouched: Vec<Finding>,
+    /// 002 (additive): `plumb.snapshot` was written together with `plumb.lock` (FR-014).
+    pub snapshot_written: bool,
+    /// 002 (additive): with `--check`, `match` / `mismatch` for `plumb.snapshot` (FR-015);
+    /// otherwise `null`.
+    pub snapshot_check: Option<&'static str>,
 }
 
 /// A lock run: the result, the lock text to write (only when `written`), completeness and the
@@ -361,6 +294,8 @@ pub struct LockResult {
 pub struct LockRun {
     pub result: LockResult,
     pub text: Option<String>,
+    /// The `plumb.snapshot` text to write with the lock (only when `written`; 002 FR-014).
+    pub snapshot: Option<String>,
     pub complete: bool,
     pub errors: Vec<InputError>,
 }
@@ -379,8 +314,9 @@ fn sorted_errors(corpus: &Corpus) -> Vec<InputError> {
     errors
 }
 
-/// `plumb lock` (FR-024): refuse while unresolved stale dependents or findings in touched
-/// files exist, listing them; otherwise return the lock text to write. Any input error (an
+/// `plumb lock` (FR-024; 002 FR-009): refuse unless the completion check is `complete` (no
+/// unresolved or escalated pair, no finding in a touched file, escalated or not), listing what
+/// refused it; otherwise return the lock text to write. Any input error (an
 /// unreadable corpus file or a committed lock that cannot be read, including an empty or
 /// header-less one) refuses as well: a lock written from partial input would drop entries, and
 /// a partially read committed lock would hide staleness and touches (exit 5).
@@ -392,42 +328,54 @@ pub fn lock(corpus: &Corpus) -> LockRun {
         return LockRun {
             result: LockResult::default(),
             text: None,
+            snapshot: None,
             complete: false,
             errors,
         };
     }
-    let c = completion_parsed(corpus, &parsed);
-    let written = c.passes();
+    let c = crate::completion::completion_parsed(corpus, &parsed);
+    let written = c.outcome == crate::completion::Outcome::Complete;
     let text = written.then(|| render_parsed(&parsed));
+    let snapshot = written.then(|| crate::snapshot::render_corpus(corpus, &parsed));
     LockRun {
         result: LockResult {
             written,
+            snapshot_written: written,
+            snapshot_check: None,
             check: None,
-            untouched_findings: c.untouched_findings.len(),
-            untouched: c.untouched_findings,
+            untouched_findings: c.untouched_findings,
+            untouched: c.untouched,
             refused_by: RefusedBy {
-                findings: c.touched_findings,
+                findings: c.findings,
                 unresolved: c.unresolved,
+                escalated: c.escalated_pairs,
+                escalated_findings: c.escalated_findings,
             },
         },
         text,
+        snapshot,
         complete,
         errors,
     }
 }
 
-/// `plumb lock --check` (FR-025b): regenerate in memory and compare with the committed lock
-/// text; `mismatch` when it differs or there is no committed lock. Never writes.
+/// `plumb lock --check` (FR-025b, 002 FR-015): regenerate lock and snapshot in memory and
+/// compare each with the committed text; `mismatch` when it differs or is absent. Never writes.
 pub fn check(corpus: &Corpus) -> LockRun {
     let parsed = corpus.parse();
     let text = render_parsed(&parsed);
     let same = corpus.lock_text.as_deref() == Some(text.as_str());
+    let snapshot = crate::snapshot::render_corpus(corpus, &parsed);
+    let same_snapshot = corpus.snapshot.as_deref() == Some(snapshot.as_str());
+    let verdict = |same: bool| if same { "match" } else { "mismatch" };
     LockRun {
         result: LockResult {
-            check: Some(if same { "match" } else { "mismatch" }),
+            check: Some(verdict(same)),
+            snapshot_check: Some(verdict(same_snapshot)),
             ..LockResult::default()
         },
         text: None,
+        snapshot: None,
         complete: corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
         errors: sorted_errors(corpus),
     }

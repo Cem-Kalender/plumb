@@ -1,4 +1,4 @@
-# Example CI workflow for a repository that holds a plumb corpus (T118, research R9).
+# Example CI workflow for a repository that holds a plumb corpus (T118, research R9; 002 T099).
 # Copy to .github/workflows/plumb.yml. Set PLUMB_ROOT if the corpus is not the repository root,
 # and install plumb from a release (adjust the version and target).
 name: plumb
@@ -11,6 +11,9 @@ on:
 env:
   PLUMB_VERSION: "v0.1.0"
   PLUMB_ROOT: "."
+  # The options `plumb plugin` was run with (e.g. "--project" or "--layout project"), or "skip"
+  # if the repository does not commit a generated Claude Code integration.
+  PLUMB_PLUGIN_ARGS: "--project"
 
 jobs:
   plumb:
@@ -36,21 +39,39 @@ jobs:
         run: plumb --root "$PLUMB_ROOT" validate
 
       # Staleness against the target branch's lock, so a pull request cannot hide unresolved
-      # dependents by committing its own lock (FR-025b).
+      # dependents by committing its own lock (FR-025b). The target branch's plumb.snapshot is
+      # copied next to that lock, so the old texts shown are the target branch's (002 FR-017);
+      # without it the old texts are reported as unavailable and the result is the same.
       - name: Stale against the target branch
         if: github.event_name == 'pull_request'
         run: |
-          lock_path="$PLUMB_ROOT/plumb.lock"
-          lock_path="${lock_path#./}"
-          if git show "origin/${{ github.base_ref }}:$lock_path" > "$RUNNER_TEMP/base.lock" 2>/dev/null; then
-            plumb --root "$PLUMB_ROOT" stale --baseline "$RUNNER_TEMP/base.lock"
+          root="${PLUMB_ROOT%/}/"
+          root="${root#./}"
+          mkdir -p "$RUNNER_TEMP/base"
+          if git show "origin/${{ github.base_ref }}:${root}plumb.lock" > "$RUNNER_TEMP/base/plumb.lock" 2>/dev/null; then
+            git show "origin/${{ github.base_ref }}:${root}plumb.snapshot" > "$RUNNER_TEMP/base/plumb.snapshot" 2>/dev/null \
+              || rm -f "$RUNNER_TEMP/base/plumb.snapshot"
+            plumb --root "$PLUMB_ROOT" stale --baseline "$RUNNER_TEMP/base/plumb.lock"
           else
             echo "::notice::the target branch has no plumb.lock yet; skipping the stale check"
           fi
 
-      # The committed lock is exactly what plumb lock writes for this corpus.
+      # The committed lock and snapshot are exactly what plumb lock writes for this corpus.
       - name: Lock check
         run: plumb --root "$PLUMB_ROOT" lock --check
+
+      # The committed agent guide (workflow, decision rules, schema) is what plumb guide writes
+      # for the current plumb.toml. Add --out <path> if the guide lives elsewhere.
+      - name: Guide check
+        run: plumb --root "$PLUMB_ROOT" guide --check
+
+      # The committed Claude Code integration (hooks, guide, MCP server) is what plumb plugin
+      # writes for this plumb.toml, corpus root and plumb version (run from the project
+      # directory, the repository root). With the plugin layout the guide lives in the plugin
+      # directory; drop the guide check above if no other guide is committed.
+      - name: Plugin check
+        if: env.PLUMB_PLUGIN_ARGS != 'skip'
+        run: plumb --root "$PLUMB_ROOT" plugin $PLUMB_PLUGIN_ARGS --check
 
       # Main only: drop acknowledgements of dependency versions older than the lock. Pull
       # requests keep theirs for the comparison against the target branch's lock (FR-030).

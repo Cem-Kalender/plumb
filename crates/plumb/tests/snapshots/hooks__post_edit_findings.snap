@@ -1,10 +1,33 @@
 ---
 source: crates/plumb/tests/hooks.rs
-assertion_line: 287
+assertion_line: 295
 expression: ctx
 ---
 plumb: 1 validation finding in rules/payment-terms.md — fix it:
 rules/payment-terms.md:13: ref.unknown-target: no document has the ID `rule-nope` [rule-nope] — fix: fix the ID, or create the target document (plumb new)
+plumb: what changed in rules/payment-terms.md since the last lock (old → new):
+- rule-payment-terms: old → new text:
+  @@ -11,6 +11,7 @@
+   ## Limits
+   <!-- plumb:anchor limits -->
+  +<!-- plumb:requires rule-nope -->
+   
+  -Invoices are paid within 30 days
+  +Invoices are paid within 45 days
+   of receipt.
+   
+- rule-payment-terms#limits: old → new text:
+  @@ -1,6 +1,7 @@
+   ## Limits
+   <!-- plumb:anchor limits -->
+  +<!-- plumb:requires rule-nope -->
+   
+  -Invoices are paid within 30 days
+  +Invoices are paid within 45 days
+   of receipt.
+   
 plumb: the edit to rules/payment-terms.md changed rule-payment-terms, rule-payment-terms#limits. 2 direct dependents and 0 transitive dependents to review; update each one that depends on what changed:
 direct 1 proc-approval#step-1 (hard) via procedures/approval.md:10
 direct 1 proc-archive (hard) via procedures/archive.md:7
+plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:
+requirement 1 reg-late-payment#article-4 (hard) via rules/payment-terms.md:7 (rule-payment-terms requires) — text: ## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n

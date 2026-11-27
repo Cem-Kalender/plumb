@@ -3,6 +3,9 @@
 
 use serde::Serialize;
 
+use crate::model::{Address, RelPath};
+use crate::schema::RefClass;
+
 /// Major output format version. Changes within a version are additive only.
 pub const PLUMB_FORMAT: u32 = 1;
 
@@ -19,6 +22,96 @@ pub struct OutputError {
     /// Stable machine-readable category, for schema errors (e.g. `missing-description`).
     pub code: Option<String>,
     pub message: String,
+    /// 002 (FR-030, research R9): the working directory, absolute, on every path error — kind
+    /// `no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a
+    /// corpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,
+    /// `plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.
+    pub cwd: Option<String>,
+    /// 002: the path as resolved (absolute) for the same errors, when a path was given or derived.
+    pub resolved: Option<String>,
+}
+
+impl OutputError {
+    /// An error without location, key, code or resolved paths.
+    pub fn new(kind: &str, message: String) -> OutputError {
+        OutputError {
+            kind: kind.to_string(),
+            path: None,
+            line: None,
+            key: None,
+            code: None,
+            message,
+            cwd: None,
+            resolved: None,
+        }
+    }
+}
+
+/// 002 data-model.md `TextChange` (FR-016, FR-018): old and new text of a changed address.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct TextChange {
+    pub address: Address,
+    pub old: OldText,
+    pub new: NewText,
+}
+
+/// `{ "text": … }` or `{ "unavailable": <reason>, "fix": … }`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum OldText {
+    Text {
+        text: String,
+    },
+    Unavailable {
+        unavailable: Unavailable,
+        fix: String,
+    },
+}
+
+/// Why the old text is unavailable (FR-018).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum Unavailable {
+    NoSnapshot,
+    NoEntry,
+    FingerprintMismatch,
+    Malformed,
+}
+
+/// `{ "text": … }` or `{ "deleted": true }`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum NewText {
+    Text { text: String },
+    Deleted { deleted: bool },
+}
+
+/// 002 data-model.md `RequirementEntry` (FR-025–FR-028).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct RequirementEntry {
+    pub address: Address,
+    pub distance: u32,
+    pub class: RefClass,
+    /// The references that reached it at its shortest distance.
+    pub via: Vec<RefSite>,
+    /// Current normalized source text, for distance-1 entries only.
+    pub text: Option<String>,
+}
+
+/// A reference that reached a requirement entry.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct RefSite {
+    pub from: Address,
+    #[serde(rename = "type")]
+    pub ref_type: String,
+    pub path: RelPath,
+    pub line: u32,
 }
 
 /// The `result` of `hook claude post-edit` / `hook claude stop` with `--format json`
@@ -30,6 +123,10 @@ pub struct HookResult {
     pub claude: Option<serde_json::Value>,
     pub truncated: bool,
     pub omitted: usize,
+    /// 002: `hook claude stop` only: the completion outcome (as `check`); absent for post-edit
+    /// and when the check could not run (errors).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<crate::completion::Outcome>,
 }
 
 /// The envelope shared by all commands.
@@ -113,6 +210,13 @@ mod tests {
             .unwrap();
         for needle in ["AckRefusal", "normalized", "\"Ack\""] {
             assert!(ack.contains(needle), "ack schema lacks {needle}");
+        }
+        let req = serde_json::to_string(&schemars::schema_for!(
+            Envelope<crate::requirements::RequirementsResult>
+        ))
+        .unwrap();
+        for needle in ["RequirementEntry", "RefSite", "CycleComponent", "items"] {
+            assert!(req.contains(needle), "requirements schema lacks {needle}");
         }
         let schema = schemars::schema_for!(Envelope<Vec<Finding>>);
         let json = serde_json::to_string(&schema).unwrap();

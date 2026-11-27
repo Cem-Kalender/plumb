@@ -11,6 +11,7 @@
 //! otherwise the command is refused and nothing is written.
 
 pub mod acks;
+pub mod escalate;
 mod link;
 mod new;
 mod rename;
@@ -61,11 +62,19 @@ pub struct EditPlan {
     pub files: Vec<FileEdit>,
     pub lock: Option<String>,
     pub acks: Option<String>,
+    /// 002: the new `plumb.escalations` content (escalate, ack, rename-id).
+    pub escalations: Option<String>,
+    /// 002 (FR-055): the re-keyed `plumb.snapshot` (`rename-id` only).
+    pub snapshot: Option<String>,
 }
 
 impl EditPlan {
     pub fn is_empty(&self) -> bool {
-        self.files.is_empty() && self.lock.is_none() && self.acks.is_none()
+        self.files.is_empty()
+            && self.lock.is_none()
+            && self.acks.is_none()
+            && self.escalations.is_none()
+            && self.snapshot.is_none()
     }
 
     /// The paths written, sorted, with their kind (`plumb.lock` and `plumb.acks` included).
@@ -81,6 +90,8 @@ impl EditPlan {
         for (present, name) in [
             (self.lock.is_some(), crate::LOCK_FILE),
             (self.acks.is_some(), crate::ACKS_FILE),
+            (self.escalations.is_some(), crate::ESCALATIONS_FILE),
+            (self.snapshot.is_some(), crate::SNAPSHOT_FILE),
         ] {
             if present {
                 out.push(EditEntry {
@@ -104,6 +115,12 @@ impl EditPlan {
         }
         if let Some(text) = &self.acks {
             out.acks = Some(text.clone());
+        }
+        if let Some(text) = &self.escalations {
+            out.set_escalations(text);
+        }
+        if let Some(text) = &self.snapshot {
+            out.snapshot = Some(text.clone());
         }
         out
     }
@@ -453,7 +470,7 @@ fn leading_ws(s: &str) -> String {
 fn max_line(n: &YamlNode) -> u32 {
     match n {
         YamlNode::Seq { items, line } => items.iter().map(max_line).fold(*line, u32::max),
-        YamlNode::Map { entries, line } => entries
+        YamlNode::Map { entries, line, .. } => entries
             .iter()
             .map(|e| e.key_line.max(max_line(&e.value)))
             .fold(*line, u32::max),
@@ -566,7 +583,7 @@ pub(crate) fn write_refs_list(
         out.insert(end, format!("refs:\n  {ref_type}:\n{}", render("    ")));
         return Ok(());
     };
-    let YamlNode::Map { entries, line } = &refs.value else {
+    let YamlNode::Map { entries, line, .. } = &refs.value else {
         // `refs:` with nothing under it.
         if matches!(refs.value, YamlNode::Null { .. }) {
             out.insert(

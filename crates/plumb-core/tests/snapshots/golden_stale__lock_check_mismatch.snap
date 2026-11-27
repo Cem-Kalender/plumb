@@ -1,6 +1,6 @@
 ---
 source: crates/plumb-core/tests/golden_stale.rs
-assertion_line: 94
+assertion_line: 102
 expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
 ---
 {
@@ -12,10 +12,14 @@ expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
     "check": "mismatch",
     "refused_by": {
       "findings": [],
-      "unresolved": []
+      "unresolved": [],
+      "escalated": [],
+      "escalated_findings": []
     },
     "untouched_findings": 0,
-    "untouched": []
+    "untouched": [],
+    "snapshot_written": false,
+    "snapshot_check": "mismatch"
   },
   "errors": []
 }

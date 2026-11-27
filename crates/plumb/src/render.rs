@@ -2,9 +2,11 @@
 //! information the JSON lacks (Principle IV).
 
 use plumb_core::edit::Refusal;
-use plumb_core::impact::{Impact, ImpactEntry, ImpactResult};
+use plumb_core::graph::CycleComponent;
+use plumb_core::impact::{Impact, ImpactEntry, ImpactResult, TargetError};
 use plumb_core::lockfile::LockResult;
-use plumb_core::output::OutputError;
+use plumb_core::output::{OutputError, RequirementEntry};
+use plumb_core::requirements::{Requirements, RequirementsResult};
 use plumb_core::stale::{StaleEntry, Staleness};
 use plumb_core::validate::Validation;
 use plumb_core::validate::finding::Finding;
@@ -43,7 +45,19 @@ pub fn error_line(e: &OutputError) -> String {
     if let Some(k) = &e.key {
         loc.push_str(&format!("[{}] ", esc(k)));
     }
-    format!("error ({}): {loc}{}", e.kind, esc(&e.message))
+    let mut line = format!("error ({}): {loc}{}", e.kind, esc(&e.message));
+    // 002 FR-030: a path error names the working directory and the resolved path (a `no-corpus`
+    // message already does).
+    if let (Some(cwd), Some(resolved)) = (&e.cwd, &e.resolved)
+        && !e.message.contains(resolved.as_str())
+    {
+        line.push_str(&format!(
+            " (working directory `{}`, resolved to `{}`)",
+            esc(cwd),
+            esc(resolved)
+        ));
+    }
+    line
 }
 
 /// `<path>:<line>: <rule>: <message> [<value>] — fix: <fix>` plus suggestion and related.
@@ -69,6 +83,9 @@ pub fn finding_line(f: &Finding) -> String {
             .map(|r| format!("{}:{}", esc(r.path.as_str()), r.line))
             .collect();
         s.push_str(&format!("; see {}", related.join(", ")));
+    }
+    if let Some(q) = &f.escalation_question {
+        s.push_str(&format!(" — escalated, question: {}", esc(q)));
     }
     s
 }
@@ -113,21 +130,13 @@ pub fn entry_line(list: &str, e: &ImpactEntry) -> String {
 pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(e) = &r.refused {
-        let mut s = format!(
-            "error: {}: {} [{}] — fix: {}",
-            e.rule.as_str(),
-            esc(&e.message),
-            esc(&e.value),
-            esc(&e.fix)
-        );
-        if let Some(sug) = &e.suggestion {
-            s.push_str(&format!(" (did you mean `{}`?)", esc(sug)));
-        }
-        lines.push(s);
+        lines.push(target_error_line(e));
         return lines;
     }
+    // FR-037: without `--changed` the target and its containers are only queried.
+    let label = if r.queried { "queried" } else { "changed" };
     for c in &r.changed {
-        lines.push(format!("changed {c}"));
+        lines.push(format!("{label} {c}"));
     }
     for e in &r.direct {
         lines.push(entry_line("direct", e));
@@ -139,28 +148,128 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
         lines.push(entry_line("soft", e));
     }
     for c in &r.cycles {
-        let mut chain = c
-            .example
-            .first()
-            .map(|s| s.from.to_string())
-            .unwrap_or_default();
-        for s in &c.example {
-            chain.push_str(if s.kind == "contains" {
-                " =contains=> "
-            } else {
-                " -> "
-            });
-            chain.push_str(s.to.as_str());
-        }
-        let members: Vec<&str> = c.members.iter().map(|m| m.as_str()).collect();
-        lines.push(format!(
-            "cycle {} ({}): {chain}{}",
-            members.len(),
-            members.join(", "),
-            if c.allowed { " (allowed)" } else { "" }
-        ));
+        lines.push(cycle_line(c));
     }
     lines
+}
+
+/// `error: <rule>: <message> [<value>] — fix: <fix>` for a refused target.
+fn target_error_line(e: &TargetError) -> String {
+    let mut s = format!(
+        "error: {}: {} [{}] — fix: {}",
+        e.rule.as_str(),
+        esc(&e.message),
+        esc(&e.value),
+        esc(&e.fix)
+    );
+    if let Some(sug) = &e.suggestion {
+        s.push_str(&format!(" (did you mean `{}`?)", esc(sug)));
+    }
+    s
+}
+
+/// `cycle <n> (<members>): <example chain>[ (allowed)]`.
+fn cycle_line(c: &CycleComponent) -> String {
+    let mut chain = c
+        .example
+        .first()
+        .map(|s| s.from.to_string())
+        .unwrap_or_default();
+    for s in &c.example {
+        chain.push_str(if s.kind == "contains" {
+            " =contains=> "
+        } else {
+            " -> "
+        });
+        chain.push_str(s.to.as_str());
+    }
+    let members: Vec<&str> = c.members.iter().map(|m| m.as_str()).collect();
+    format!(
+        "cycle {} ({}): {chain}{}",
+        members.len(),
+        members.join(", "),
+        if c.allowed { " (allowed)" } else { "" }
+    )
+}
+
+/// `<list> <distance> ` followed by [`requirement_body`].
+pub fn requirement_line(list: &str, e: &RequirementEntry) -> String {
+    format!("{list} {} {}", e.distance, requirement_body(e))
+}
+
+/// `<address> (<class>) via <path>:<line> (<from> <type>), …` and, for a direct entry,
+/// ` — text: <text>` (escaped onto the line).
+pub fn requirement_body(e: &RequirementEntry) -> String {
+    let via: Vec<String> = e
+        .via
+        .iter()
+        .map(|v| {
+            format!(
+                "{}:{} ({} {})",
+                esc(v.path.as_str()),
+                v.line,
+                v.from,
+                esc(&v.ref_type)
+            )
+        })
+        .collect();
+    let mut s = format!(
+        "{} ({}) via {}",
+        e.address,
+        e.class.as_str(),
+        via.join(", ")
+    );
+    if let Some(t) = &e.text {
+        s.push_str(&format!(" — text: {}", esc(t)));
+    }
+    s
+}
+
+/// The `requirements` result, one line per item: the refusal, or the items, the direct,
+/// transitive and soft entries (already sorted), and each reached cycle component.
+pub fn requirements_lines(r: &RequirementsResult) -> Vec<String> {
+    if let Some(e) = &r.refused {
+        return vec![target_error_line(e)];
+    }
+    let mut lines: Vec<String> = r.items.iter().map(|a| format!("item {a}")).collect();
+    lines.extend(r.direct.iter().map(|e| requirement_line("direct", e)));
+    lines.extend(
+        r.transitive
+            .iter()
+            .map(|e| requirement_line("transitive", e)),
+    );
+    lines.extend(r.soft.iter().map(|e| requirement_line("soft", e)));
+    lines.extend(r.cycles.iter().map(cycle_line));
+    lines
+}
+
+/// The last line of `requirements` text output.
+pub fn requirements_summary(q: &Requirements) -> String {
+    let r = &q.result;
+    let mut s = if r.refused.is_some() {
+        format!("plumb requirements: target `{}` refused", esc(&r.target))
+    } else {
+        format!(
+            "plumb requirements: {}, {} of `{}`",
+            plural(r.direct.len(), "direct requirement", "direct requirements"),
+            plural(
+                r.transitive.len(),
+                "transitive requirement",
+                "transitive requirements"
+            ),
+            esc(&r.target)
+        )
+    };
+    if r.soft_requested && r.refused.is_none() {
+        s.push_str(&format!(
+            ", {}",
+            plural(r.soft.len(), "soft target", "soft targets")
+        ));
+    }
+    if !q.complete {
+        s.push_str(" (incomplete: some input could not be processed)");
+    }
+    s
 }
 
 /// The last line of `impact` text output.
@@ -181,16 +290,24 @@ pub fn impact_summary(i: &Impact) -> String {
             esc(&r.target)
         )
     } else {
-        format!(
-            "plumb impact: {}, {} of `{}`",
-            plural(r.direct.len(), "direct dependent", "direct dependents"),
-            plural(
-                r.transitive.len(),
-                "transitive dependent",
-                "transitive dependents"
-            ),
-            esc(&r.target)
-        )
+        let direct = plural(r.direct.len(), "direct dependent", "direct dependents");
+        let transitive = plural(
+            r.transitive.len(),
+            "transitive dependent",
+            "transitive dependents",
+        );
+        if r.queried {
+            // FR-037: what to review if the target changes, not what changed.
+            format!(
+                "plumb impact: review if `{}` changes: {direct}, {transitive}",
+                esc(&r.target)
+            )
+        } else {
+            format!(
+                "plumb impact: {direct}, {transitive} of `{}`",
+                esc(&r.target)
+            )
+        }
     };
     if r.soft_requested && r.refused.is_none() {
         s.push_str(&format!(
@@ -198,13 +315,14 @@ pub fn impact_summary(i: &Impact) -> String {
             plural(r.soft.len(), "soft referrer", "soft referrers")
         ));
     }
-    if r.validation_findings > 0 {
+    // FR-038: only declarations missing from the graph can hide dependents.
+    if r.graph_findings > 0 {
         s.push_str(&format!(
-            "; the corpus has {}, dependents may be missing: run `plumb validate`",
+            "; {} missing from the graph, so dependents may be missing: run `plumb validate`",
             plural(
-                r.validation_findings,
-                "validation finding",
-                "validation findings"
+                r.graph_findings,
+                "declared document, section or reference is",
+                "declared documents, sections or references are"
             )
         ));
     }
@@ -214,19 +332,100 @@ pub fn impact_summary(i: &Impact) -> String {
     s
 }
 
-/// `<status>: <dependent> depends on <dependency> (changed|deleted)`.
+/// ` — caveat: <text>` for an acknowledgement's caveat (002 FR-039), else nothing.
+fn caveat_suffix(caveat: Option<&str>) -> String {
+    caveat.map_or_else(String::new, |c| format!(" — caveat: {}", esc(c)))
+}
+
+/// `<status>: <dependent> depends on <dependency> (<why>)`, see [`stale_why`], plus
+/// ` — question: <q>` for an escalated pair (002 FR-008) and ` — caveat: <c>` for an
+/// acknowledged pair (002 FR-039).
 pub fn stale_line(e: &StaleEntry) -> String {
-    format!(
+    let mut s = format!(
         "{}: {} depends on {} ({})",
         e.status.as_str(),
         e.dependent,
         e.dependency,
-        if e.current_fp == plumb_core::stale::DELETED {
-            "deleted since the baseline"
-        } else {
-            "changed since the baseline"
+        stale_why(e)
+    );
+    if let Some(q) = &e.question {
+        s.push_str(&format!(" — question: {}", esc(q)));
+    }
+    s.push_str(&caveat_suffix(e.caveat.as_deref()));
+    s
+}
+
+/// The reason code of an unavailable old text, as in the JSON (`no-snapshot`, …).
+pub fn unavailable_code(u: plumb_core::output::Unavailable) -> &'static str {
+    use plumb_core::output::Unavailable::*;
+    match u {
+        NoSnapshot => "no-snapshot",
+        NoEntry => "no-entry",
+        FingerprintMismatch => "fingerprint-mismatch",
+        Malformed => "malformed",
+    }
+}
+
+/// The old → new comparison of a stale entry's changed address (002 FR-016, research R6), one
+/// line per item, unindented: the line diff (`@@ -a,b +c,d @@` hunks with two lines of context,
+/// `-` removed, `+` added, ` ` unchanged), or why the old text is unavailable. A deleted
+/// address shows its old text as removed. Lines are escaped (control characters).
+pub fn change_lines(c: &plumb_core::output::TextChange) -> Vec<String> {
+    use plumb_core::output::{NewText, OldText};
+    let new = match &c.new {
+        NewText::Text { text } => Some(text.as_str()),
+        NewText::Deleted { .. } => None,
+    };
+    match &c.old {
+        OldText::Unavailable { unavailable, fix } => vec![format!(
+            "old text of {} unavailable ({}) — fix: {}; the new text is in `plumb stale --format json`",
+            c.address,
+            unavailable_code(*unavailable),
+            esc(fix)
+        )],
+        OldText::Text { text } => {
+            let diff = plumb_core::textdiff::unified(text, new.unwrap_or(""));
+            let mut lines = vec![match new {
+                Some(_) if diff.is_empty() => {
+                    format!("{}: old and new text are identical", c.address)
+                }
+                Some(_) => format!("{}: old → new text:", c.address),
+                None => format!("{}: deleted; its old text:", c.address),
+            }];
+            lines.extend(diff.iter().map(|l| esc(l)));
+            lines
         }
-    )
+    }
+}
+
+/// Why a pair is stale: its dependency changed or was deleted since the baseline, or, for a
+/// passed-on pair (002 FR-020), "reviewed because its dependency <origin> changed".
+pub fn stale_why(e: &StaleEntry) -> String {
+    match &e.passed_on {
+        Some(p) if p.reviewed == e.dependency => {
+            format!("reviewed because its dependency {} changed", p.origin)
+        }
+        Some(p) => format!(
+            "{} was reviewed because its dependency {} changed",
+            p.reviewed, p.origin
+        ),
+        None if e.current_fp == plumb_core::stale::DELETED => "deleted since the baseline".into(),
+        None => "changed since the baseline".into(),
+    }
+}
+
+/// The `ack` command for a stale pair; a passed-on pair names its origin (002 FR-022).
+pub fn ack_command(e: &StaleEntry) -> String {
+    match &e.passed_on {
+        Some(p) => format!(
+            "plumb ack {} --on {} --origin {} --reason \"…\"",
+            e.dependent, e.dependency, p.origin
+        ),
+        None => format!(
+            "plumb ack {} --on {} --reason \"…\"",
+            e.dependent, e.dependency
+        ),
+    }
 }
 
 /// The last line of `stale` text output.
@@ -235,8 +434,8 @@ pub fn stale_summary(s: &Staleness) -> String {
     let mut line = match r.baseline {
         None => "plumb stale: no baseline (no plumb.lock and no --baseline); run `plumb lock` to create one".to_string(),
         Some(b) => format!(
-            "plumb stale: {} unresolved, {} updated, {} acknowledged (baseline: {b} lock)",
-            r.counts.unresolved, r.counts.updated, r.counts.acknowledged
+            "plumb stale: {} unresolved, {} escalated, {} updated, {} acknowledged (baseline: {b} lock)",
+            r.counts.unresolved, r.counts.escalated, r.counts.updated, r.counts.acknowledged
         ),
     };
     if !s.complete {
@@ -257,6 +456,15 @@ pub fn lock_lines(r: &LockResult) -> Vec<String> {
             finding_line(f)
         ));
     }
+    for e in &r.refused_by.escalated {
+        lines.push(format!("refused by {}", stale_line(e)));
+    }
+    for f in &r.refused_by.escalated_findings {
+        lines.push(format!(
+            "refused by escalated finding in a touched file: {}",
+            finding_line(f)
+        ));
+    }
     for f in &r.untouched {
         lines.push(format!("untouched (not blocking): {}", finding_line(f)));
     }
@@ -266,21 +474,37 @@ pub fn lock_lines(r: &LockResult) -> Vec<String> {
 /// The last line of `lock` text output.
 pub fn lock_summary(r: &LockResult, errors: bool) -> String {
     match r.check {
-        Some(c) => format!("plumb lock --check: {c}"),
+        Some(c) => match r.snapshot_check {
+            Some(s) if s != c || s != "match" => format!(
+                "plumb lock --check: mismatch (plumb.lock: {c}, plumb.snapshot: {s}); run plumb lock"
+            ),
+            _ => format!("plumb lock --check: {c}"),
+        },
         None if r.written => format!(
             "plumb lock: written ({} in untouched files listed, not blocking)",
             plural(r.untouched_findings, "finding", "findings")
         ),
         None if errors => "plumb lock: not written (input errors above)".to_string(),
-        None => format!(
-            "plumb lock: refused ({}, {} in touched files)",
-            plural(
-                r.refused_by.unresolved.len(),
-                "unresolved stale dependent",
-                "unresolved stale dependents"
-            ),
-            plural(r.refused_by.findings.len(), "finding", "findings")
-        ),
+        None => {
+            let mut s = format!(
+                "plumb lock: refused ({}, {} in touched files",
+                plural(
+                    r.refused_by.unresolved.len(),
+                    "unresolved stale dependent",
+                    "unresolved stale dependents"
+                ),
+                plural(r.refused_by.findings.len(), "finding", "findings")
+            );
+            let waiting = r.refused_by.escalated.len() + r.refused_by.escalated_findings.len();
+            if waiting > 0 {
+                s.push_str(&format!(
+                    "; {} waiting on the user",
+                    plural(waiting, "escalated item", "escalated items")
+                ));
+            }
+            s.push(')');
+            s
+        }
     }
 }
 
@@ -313,23 +537,30 @@ pub fn ack_lines(r: &plumb_core::acks::AckResult) -> Vec<String> {
         ));
         return lines;
     }
-    for a in &r.added {
-        lines.push(format!(
-            "acknowledged: {} on {} at {} — {}",
+    // A passed-on entry also names its origin and the origin's fingerprint (002 FR-022).
+    let origin = |a: &plumb_core::acks::Ack| match (&a.origin, &a.origin_fp) {
+        (Some(o), Some(ofp)) => format!(" (passed on from {o} at {ofp})"),
+        _ => String::new(),
+    };
+    let entry = |a: &plumb_core::acks::Ack| {
+        format!(
+            "{} on {} at {}{} — {}{}",
             a.dependent,
             a.dependency,
             a.fp,
-            esc(&a.reason)
-        ));
+            origin(a),
+            esc(&a.reason),
+            caveat_suffix(a.caveat.as_deref())
+        )
+    };
+    for a in &r.added {
+        lines.push(format!("acknowledged: {}", entry(a)));
+    }
+    for e in &r.removed_escalations {
+        lines.push(format!("escalation removed: {}", escalation_line(e)));
     }
     for a in &r.pruned {
-        lines.push(format!(
-            "pruned: {} on {} at {} — {}",
-            a.dependent,
-            a.dependency,
-            a.fp,
-            esc(&a.reason)
-        ));
+        lines.push(format!("pruned: {}", entry(a)));
     }
     lines.push(format!(
         "plumb ack: {} added, {} pruned{}",
@@ -342,6 +573,298 @@ pub fn ack_lines(r: &plumb_core::acks::AckResult) -> Vec<String> {
         }
     ));
     lines
+}
+
+/// One escalation as a line: `<dependent> on <dependency> at <fp>[ (origin <o> at <fp>)]` or
+/// `finding <path> <rule> [<value>]`, then ` — question: <q>`.
+pub fn escalation_line(e: &plumb_core::escalations::Escalation) -> String {
+    use plumb_core::escalations::Escalation;
+    match e {
+        Escalation::Pair(p) => {
+            let mut s = format!("{} on {} at {}", p.dependent, p.dependency, p.fp);
+            if let (Some(o), Some(ofp)) = (&p.origin, &p.origin_fp) {
+                s.push_str(&format!(" (origin {o} at {ofp})"));
+            }
+            format!("{s} — question: {}", esc(&p.question))
+        }
+        Escalation::Finding(f) => format!(
+            "finding {} {} [{}] — question: {}",
+            esc(f.finding.path.as_str()),
+            esc(&f.finding.rule),
+            esc(&f.finding.value),
+            esc(&f.question)
+        ),
+    }
+}
+
+/// `escalate` text output: one line per added or pruned entry, the refusal, and a summary line.
+pub fn escalate_lines(r: &plumb_core::edit::escalate::EscalateResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(x) = &r.refused {
+        lines.push(format!(
+            "plumb escalate: refused ({}): {}",
+            x.code,
+            esc(&x.message)
+        ));
+        return lines;
+    }
+    for e in &r.added {
+        lines.push(format!("escalated: {}", escalation_line(e)));
+    }
+    for e in &r.pruned {
+        lines.push(format!("pruned: {}", escalation_line(e)));
+    }
+    lines.push(format!(
+        "plumb escalate: {} added, {} pruned{}",
+        r.added.len(),
+        r.pruned.len(),
+        if r.normalized {
+            ", plumb.escalations normalized"
+        } else {
+            ""
+        }
+    ));
+    lines
+}
+
+/// The last line of `plumb check` (002 FR-034): the outcome in plain words (`None`: input
+/// errors, no outcome).
+pub fn check_summary(c: Option<&plumb_core::completion::Completion>, has_lock: bool) -> String {
+    use plumb_core::completion::Outcome;
+    let Some(c) = c else {
+        return "plumb check: could not check completion (input errors above); fix them and run plumb check again".into();
+    };
+    let waiting = c.escalated_pairs.len() + c.escalated_findings.len();
+    match c.outcome {
+        Outcome::Complete => "plumb check: complete — nothing is open".into(),
+        Outcome::WaitingOnUser => format!(
+            "plumb check: waiting on the user — {} the user must decide, nothing else is open",
+            plural(waiting, "escalated item", "escalated items")
+        ),
+        Outcome::Blocked => {
+            // Without a lock every file counts as changed (as in `plumb status`).
+            let place = if has_lock {
+                " in files changed since the last lock"
+            } else {
+                ""
+            };
+            let mut s = format!(
+                "plumb check: blocked — {}, {}{place}",
+                plural(
+                    c.unresolved.len(),
+                    "unresolved dependent",
+                    "unresolved dependents"
+                ),
+                plural(
+                    c.findings.len(),
+                    "validation finding",
+                    "validation findings"
+                )
+            );
+            if waiting > 0 {
+                s.push_str(&format!(
+                    "; {} waiting on the user",
+                    plural(waiting, "escalated item", "escalated items")
+                ));
+            }
+            s
+        }
+    }
+}
+
+/// How many changed addresses `plumb status` text lists; the rest are counted, with the command
+/// that lists all of them.
+pub const STATUS_CHANGED_SHOWN: usize = 20;
+
+/// `plumb status` text (002 FR-035): the overview lines, then (after any error lines, printed
+/// by the command) the next-step lines. Short and in plain words: addresses, questions,
+/// caveats, counts, the next step and the commands that show details; never section texts.
+pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<String>) {
+    use plumb_core::escalations::Escalation;
+    let mut lines = Vec::new();
+    let has_lock = r.baseline.is_some();
+    if has_lock {
+        lines.push("Last lock: plumb.lock (everything below is compared with it).".to_string());
+        if r.changed.is_empty() {
+            lines.push("Changed since the last lock: nothing.".into());
+        } else {
+            lines.push(format!(
+                "Changed since the last lock ({}):",
+                r.changed.len()
+            ));
+            for c in r.changed.iter().take(STATUS_CHANGED_SHOWN) {
+                let deleted = if c.deleted { " (deleted)" } else { "" };
+                lines.push(format!("  {}{deleted}", c.address));
+            }
+            if r.changed.len() > STATUS_CHANGED_SHOWN {
+                lines.push(format!(
+                    "  … and {} more: plumb status --format json",
+                    r.changed.len() - STATUS_CHANGED_SHOWN
+                ));
+            }
+        }
+    } else {
+        lines.push(
+            "No lock yet: there is no plumb.lock, so there is nothing to compare changes with."
+                .into(),
+        );
+    }
+    if r.review.is_empty() {
+        lines.push("Needs review: nothing.".into());
+    } else {
+        lines.push(format!(
+            "Needs review ({}), because something they depend on changed:",
+            r.review.len()
+        ));
+        for e in &r.review {
+            let why = match &e.passed_on {
+                Some(p) => format!(
+                    "; passed on: {} was acknowledged after {} changed",
+                    p.reviewed, p.origin
+                ),
+                None if e.current_fp == plumb_core::stale::DELETED => ", which was deleted".into(),
+                None => ", which changed".into(),
+            };
+            lines.push(format!(
+                "  {} depends on {}{why}",
+                e.dependent, e.dependency
+            ));
+        }
+    }
+    let waiting = r.escalated_pairs.len() + r.escalated_findings.len();
+    if waiting == 0 {
+        lines.push("Waiting on the user: nothing.".into());
+    } else {
+        lines.push(format!("Waiting on the user ({waiting}):"));
+        for e in &r.escalated_pairs {
+            lines.push(format!(
+                "  {} depends on {}: {}",
+                e.dependent,
+                e.dependency,
+                esc(e.question.as_deref().unwrap_or_default())
+            ));
+        }
+        for f in &r.escalated_findings {
+            lines.push(format!(
+                "  {}:{}: {} (finding {} [{}])",
+                esc(f.path.as_str()),
+                f.line,
+                esc(f.escalation_question.as_deref().unwrap_or_default()),
+                f.rule.as_str(),
+                esc(&f.value)
+            ));
+        }
+    }
+    if !r.caveats.is_empty() {
+        lines.push(format!(
+            "Caveats noted when acknowledging ({}), shown until plumb ack --prune removes them:",
+            r.caveats.len()
+        ));
+        for a in &r.caveats {
+            lines.push(format!(
+                "  {} on {}: {}",
+                a.dependent,
+                a.dependency,
+                esc(a.caveat.as_deref().unwrap_or_default())
+            ));
+        }
+    }
+    if !r.touched_findings.is_empty() {
+        let place = if has_lock {
+            " in files changed since the last lock"
+        } else {
+            ""
+        };
+        lines.push(format!(
+            "Validation findings{place}: {}. List them: plumb validate",
+            r.touched_findings.len()
+        ));
+    }
+    if !r.inert_escalations.is_empty() {
+        lines.push(format!(
+            "Escalations that no longer apply ({}); remove them with plumb escalate --prune:",
+            r.inert_escalations.len()
+        ));
+        for e in &r.inert_escalations {
+            lines.push(match e {
+                Escalation::Pair(p) => format!("  {} on {}", p.dependent, p.dependency),
+                Escalation::Finding(f) => format!(
+                    "  {} {} [{}]",
+                    esc(f.finding.path.as_str()),
+                    esc(&f.finding.rule),
+                    esc(&f.finding.value)
+                ),
+            });
+        }
+    }
+    if !r.review.is_empty() || !r.escalated_pairs.is_empty() {
+        lines.push("Old and new text of what changed: plumb stale".into());
+    }
+    let mut next = vec![format!("Next step: {}", esc(&r.next_step.message))];
+    if let Some(c) = &r.next_step.command {
+        next.push(format!("Run: {c}"));
+    }
+    (lines, next)
+}
+
+/// `plumb plugin` text: the refusal, or one line per path with its state.
+pub fn plugin_lines(r: &plumb_core::plugin::PluginResult) -> Vec<String> {
+    if let Some(x) = &r.refused {
+        return vec![format!(
+            "plumb plugin: refused ({}): {} — fix: {}",
+            x.code,
+            esc(&x.message),
+            esc(&x.fix)
+        )];
+    }
+    r.paths
+        .iter()
+        .map(|p| {
+            let what = if p.kind == "keys" {
+                " (plumb's keys)"
+            } else {
+                ""
+            };
+            format!("{} {}{what}", p.state, esc(&p.path))
+        })
+        .collect()
+}
+
+/// The last line of `plumb plugin`.
+pub fn plugin_summary(r: &plumb_core::plugin::PluginResult, errors: bool) -> String {
+    let count = |state: &str| r.paths.iter().filter(|p| p.state == state).count();
+    if r.refused.is_some() {
+        return "plumb plugin: refused, nothing written".into();
+    }
+    match r.check.as_deref() {
+        Some("match") => format!("plumb plugin --check: match (layout {})", r.layout),
+        Some(_) => format!(
+            "plumb plugin --check: mismatch — {} out of date (layout {}); run plumb plugin to regenerate",
+            plural(
+                r.paths.iter().filter(|p| p.state != "match").count(),
+                "path",
+                "paths"
+            ),
+            r.layout
+        ),
+        None if errors && count("written") == 0 => {
+            format!(
+                "plumb plugin: nothing written (errors above; layout {})",
+                r.layout
+            )
+        }
+        None if errors => format!(
+            "plumb plugin: {} written before the error above (layout {})",
+            plural(count("written"), "path", "paths"),
+            r.layout
+        ),
+        None => format!(
+            "plumb plugin: {}, {} unchanged (layout {})",
+            plural(count("written"), "path written", "paths written"),
+            count("unchanged"),
+            r.layout
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -380,6 +903,8 @@ mod tests {
             refused_by: RefusedBy {
                 findings: vec![one],
                 unresolved: vec![],
+                escalated: vec![],
+                escalated_findings: vec![],
             },
             ..LockResult::default()
         };
@@ -420,6 +945,8 @@ mod tests {
             key: Some("doc_types".into()),
             code: None,
             message: "m".into(),
+            cwd: None,
+            resolved: None,
         };
         assert_eq!(error_line(&e), "error (schema): plumb.toml: [doc_types] m");
     }

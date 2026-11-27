@@ -1,38 +1,46 @@
 # Exit codes
 
 Every plumb command uses the same exit codes. This page is the user-facing copy of the table in
-the CLI contract (`specs/001-plumb-consistency-cli/contracts/cli.md`), which is authoritative.
+the CLI contracts (`specs/001-plumb-consistency-cli/contracts/cli.md`, and for code 6
+`specs/002-agent-context/contracts/cli.md`), which are authoritative.
 
 | Code | Meaning | Examples |
 |------|---------|----------|
 | 0 | Success; nothing to report. | Valid corpus; no unresolved stale dependents; lock written; check matches. |
-| 1 | Negative result. Output lists why. | Findings; unresolved stale dependents; lock or guide check mismatch; `ack`/`link`/`new`/`rename-id` refused; `impact` target refused (unknown, ambiguous, deleted, malformed). `impact` on a valid target exits 0 even when the corpus has findings; it reports their number (`validation_findings`). `graph` exits 1 when findings make the export incomplete (`complete: false`, FR-039); the export is still written. |
+| 1 | Negative result. Output lists why. | Findings; unresolved stale dependents; `check` blocked; lock or guide check mismatch; `ack`/`link`/`new`/`rename-id` refused; `impact` target refused (unknown, ambiguous, deleted, malformed). `impact` on a valid target exits 0 even when the corpus has findings; it reports their number (`validation_findings`). `graph` exits 1 when findings make the export incomplete (`complete: false`, FR-039); the export is still written. |
 | 2 | Usage error. | Unknown flag, missing argument (clap). |
 | 3 | Schema error. | `plumb.toml` missing, unparsable, inconsistent, or missing a description. |
 | 4 | No baseline. | `stale` or `impact --changed` with no lock and no `--baseline` (FR-023). |
 | 5 | Input error; result incomplete. | Unreadable file, non-UTF-8 path, write failure, malformed lock or acks file. |
+| 6 | Waiting on the user: nothing is unresolved, and at least one open item is escalated. | `stale` with escalated pairs and no unresolved ones; `check` with every open item escalated. |
 
 Precedence when several apply: 3 (schema) before anything else; then 5 whenever any input could
 not be read (non-UTF-8 content or path, unreadable file, malformed lock or acks file) — such
 content is also reported as `file.encoding` findings where it has a path; otherwise 1 whenever
 findings exist, even if `complete` is false because malformed or unsupported frontmatter left
-references unprocessed (that is a finding, not an input error); otherwise 0.
+references unprocessed (that is a finding, not an input error); otherwise 6 when the only open
+items are escalated (waiting on the user); otherwise 0. In short: 3, then 5, then 1, then 6,
+then 0. Exit 4 (no baseline) comes after 5 and before 1. `lock` refusals stay 1, also when the
+refusal is caused by escalated items.
 
 Any other code (for example 101 on panic) is a bug. JSON output, when requested, is written for
-codes 0, 1, 3, 4 and 5, with `complete: false` whenever input could not be fully processed.
+codes 0, 1, 3, 4, 5 and 6, with `complete: false` whenever input could not be fully processed.
 
 ## Per command
 
 **Corpus input errors** (exit 5 for every command that reads the corpus, i.e. all except `guide`
 and the hooks): a corpus file or path that is not UTF-8 or cannot be read, a directory that
-cannot be listed, a `plumb.lock` that is malformed or cannot be read, a `plumb.acks` line that is
-malformed (also reported by `validate` as `acks.malformed`) or a `plumb.acks` that cannot be
-read. They are collected while loading the corpus (`crates/plumb/src/fs.rs`), and each command
+cannot be listed, a `plumb.lock` that is malformed or cannot be read, a `plumb.acks` or
+`plumb.escalations` line that is malformed (also reported by `validate` as `acks.malformed` /
+`escalations.malformed`), a `plumb.acks`, `plumb.escalations` or `plumb.snapshot` that cannot be
+read. A malformed `plumb.snapshot` is an input error for `stale` only (exit 5); every other
+command keeps its exit code and shows the old texts as unavailable. Path errors carry the
+working directory and the resolved path (`cwd`, `resolved` in JSON). They are collected while loading the corpus (`crates/plumb/src/fs.rs`), and each command
 exits 5 when any exists.
 
 **Write failures** (exit 5, nothing or not everything written): the target is a symbolic link
 (refused, never written through), is not a regular file, or the temporary file or the rename
-fails. `lock` and `ack` use the atomic writer; `new`, `link` and `rename-id` also refuse a target
+fails. `lock`, `ack` and `escalate` use the atomic writer; `new`, `link` and `rename-id` also refuse a target
 whose path contains a symbolic link below the corpus root, or a file that changed since it was
 read, and report which files were replaced if a rename fails partway.
 
@@ -40,16 +48,23 @@ read, and report which files were replaced if a rename fails partway.
 |---------|---|---|---|---|
 | `validate` | no findings | findings | — | corpus input errors |
 | `impact <target>` | computed (even with findings in the corpus) | target refused | — | corpus input errors |
+| `requirements <target>` | computed | target refused (also a file outside the corpus root) | — | corpus input errors |
 | `impact --changed <file>` | computed | target refused | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
-| `stale` | no unresolved dependents | unresolved dependents | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
-| `lock` | written | refused (unresolved dependents, findings in touched files) | — | corpus input errors (a malformed or empty `plumb.lock` included: nothing is written); write failures |
+| `stale` | no unresolved or escalated dependents | unresolved dependents (exit 6 instead when the only open pairs are escalated) | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
+| `lock` | written | refused (unresolved or escalated dependents, findings in touched files, escalated or not) | — | corpus input errors (a malformed or empty `plumb.lock` included: nothing is written); write failures |
 | `lock --check` | match | mismatch (or no lock) | — | corpus input errors |
 | `ack`, `ack --prune`, `ack --normalize` | done | refused (also for conflicting `plumb.acks` entries) | — | corpus input errors (a malformed `plumb.acks` line included); write failures |
+| `escalate`, `escalate --finding`, `escalate --prune`, `escalate --normalize` | done | refused (codes in the 002 CLI contract) | — | corpus input errors (nothing is written); write failures |
 | `new`, `link`, `rename-id` | done | refused | — | corpus input errors (a malformed `plumb.acks` or `plumb.lock` included); write failures |
 | `guide`, `guide --check` | written / match | mismatch | — | the guide file cannot be read (`--check`) or written, or the default target is a symbolic link |
 | `graph` | complete export | export incomplete (findings left references out) | — | corpus input errors |
+| `check` | complete: nothing is open (exit 6 instead when every open item is escalated: waiting on the user) | blocked: unresolved dependents or non-escalated findings in changed files | — | corpus input errors (no outcome is computed; `result` is `null`) |
+| `status` | the overview was computed, whatever the state (no lock included) | — | — | corpus input errors (the overview is still printed, with the next step "fix the error") |
+| `plugin`, `plugin --check` | written or unchanged / match | refused (`root-outside-project`, `plugin-in-corpus`, `marketplace-name`) / mismatch | — | a generated or shared file cannot be read, parsed (invalid JSON) or written, or a path contains a symbolic link (nothing is written) |
+| `mcp` | end of input (stdin closed); tool results carry the command's exit code in `structuredContent.exit_code` | — | — | stdin or stdout fails |
 | `hook claude post-edit`, `hook claude stop` | always (errors are reported in the output) | — | — | — |
 
-Exit 2 is a usage error (unknown flag, missing or conflicting arguments) and exit 3 a schema
-error (no `plumb.toml` found, or one that is invalid) for every command except the hooks, which
-always exit 0. With `--format json`, the output is written for codes 0, 1, 3, 4 and 5.
+Exit 2 is a usage error (unknown flag, missing or conflicting arguments, e.g. `plugin --layout
+project --project`) and exit 3 a schema error (no `plumb.toml` found, or one that is invalid) for
+every command except the hooks, which always exit 0. Exit 6 is listed in the rows of `stale` and
+`check`; no other command returns it. With `--format json`, the output is written for codes 0, 1, 3, 4, 5 and 6.

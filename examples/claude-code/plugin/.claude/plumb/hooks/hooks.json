@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "plumb --expect-version 0.1.0 --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude post-edit",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "plumb --expect-version 0.1.0 --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude stop",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 ---
 source: crates/plumb-core/tests/golden_stale.rs
-assertion_line: 85
+assertion_line: 93
 expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
 ---
 {
@@ -18,19 +18,79 @@ expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
           "dependency": "rule-payment-terms#limits",
           "baseline_fp": "efb5c270a12d222375f1f303edab113f",
           "current_fp": "792bb51c7a029d4d15faa44ad787fd61",
-          "status": "unresolved"
+          "status": "unresolved",
+          "passed_on": null,
+          "question": null,
+          "caveat": null,
+          "change": {
+            "address": "rule-payment-terms#limits",
+            "old": {
+              "text": "## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 30 days\nof receipt.\n\n| Supplier class | Days |\n|----------------|------|\n| Standard       | 30   |\n| Small business | 14   |\n\n"
+            },
+            "new": {
+              "text": "## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 45 days\nof receipt.\n\n| Supplier class | Days |\n|----------------|------|\n| Standard       | 30   |\n| Small business | 14   |\n\n"
+            }
+          },
+          "requirements": [
+            {
+              "address": "reg-late-payment#article-4",
+              "distance": 1,
+              "class": "hard",
+              "via": [
+                {
+                  "from": "rule-payment-terms",
+                  "type": "requires",
+                  "path": "rules/payment-terms.md",
+                  "line": 7
+                }
+              ],
+              "text": "## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n"
+            }
+          ]
         },
         {
           "dependent": "proc-archive",
           "dependency": "rule-payment-terms",
           "baseline_fp": "bbffd0a6d676dd64a230a88b992f165f",
           "current_fp": "f2471c5ee839c7fca7ad1a0b2b05ee59",
-          "status": "unresolved"
+          "status": "unresolved",
+          "passed_on": null,
+          "question": null,
+          "caveat": null,
+          "change": {
+            "address": "rule-payment-terms",
+            "old": {
+              "text": "---\nid: rule-payment-terms\ntype: rule\ntitle: Payment terms\nrefs:\n  requires:\n    - reg-late-payment#article-4\n---\n# Payment terms\n\n## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 30 days\nof receipt.\n\n| Supplier class | Days |\n|----------------|------|\n| Standard       | 30   |\n| Small business | 14   |\n\n## Scope\n<!-- plumb:anchor scope -->\n\nThese terms apply to *all* suppliers:\n\n- domestic suppliers\n- foreign suppliers\n"
+            },
+            "new": {
+              "text": "---\nid: rule-payment-terms\ntype: rule\ntitle: Payment terms\nrefs:\n  requires:\n    - reg-late-payment#article-4\n---\n# Payment terms\n\n## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 45 days\nof receipt.\n\n| Supplier class | Days |\n|----------------|------|\n| Standard       | 30   |\n| Small business | 14   |\n\n## Scope\n<!-- plumb:anchor scope -->\n\nThese terms apply to *all* suppliers:\n\n- domestic suppliers\n- foreign suppliers\n"
+            }
+          },
+          "requirements": [
+            {
+              "address": "reg-late-payment#article-4",
+              "distance": 1,
+              "class": "hard",
+              "via": [
+                {
+                  "from": "rule-payment-terms",
+                  "type": "requires",
+                  "path": "rules/payment-terms.md",
+                  "line": 7
+                }
+              ],
+              "text": "## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n"
+            }
+          ]
         }
-      ]
+      ],
+      "escalated": [],
+      "escalated_findings": []
     },
     "untouched_findings": 0,
-    "untouched": []
+    "untouched": [],
+    "snapshot_written": false,
+    "snapshot_check": null
   },
   "errors": []
 }

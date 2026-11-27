@@ -1,6 +1,6 @@
 ---
 name: plumb
-description: Rules for the markdown knowledge base checked by plumb in this repository - document types, frontmatter fields, typed references, section markers, and the plumb commands to run after editing. Use whenever you create, edit, move, rename or delete knowledge base files.
+description: Rules for the markdown knowledge base checked by plumb in this repository - document types, frontmatter fields, typed references, section markers, the review workflow and when to ask the user. Use whenever you create, edit, move, rename or delete knowledge base files.
 ---
 
 # plumb knowledge base
@@ -12,21 +12,55 @@ The knowledge base (corpus) is every file below the directory containing `plumb.
 - Include: `**/*.md`
 - Exclude: `README.md`, `drafts/**`, `**/.*/**`
 
-## After editing
+## How to reach plumb
 
-Run these from the corpus root or a directory below it, in this order, until they pass:
+The corpus root is `.`, relative to the project directory (the directory that contains `.claude/`). Run plumb commands from the corpus root or a directory below it: plumb finds the corpus root by searching the working directory and its parents for `plumb.toml`. From any other directory, pass the corpus root with `--root` (relative to the working directory, or absolute).
 
-1. `plumb validate`: fix every finding. Each finding names the file, line, rule and a fix.
-2. `plumb stale`: review every unresolved stale dependent against the change it depends on. Update it, or, if it is still correct, acknowledge it with `plumb ack <dependent> --on <dependency> --reason "<why it still holds>"`.
-3. `plumb lock`: record the reviewed state in `plumb.lock`.
+Run the `plumb` commands below in a shell. `plumb status` shows at any time what changed, what is open and the next step; `--format json` gives any command's full result.
 
-Before changing a document or section, run `plumb impact <id or address>` to see what depends on it.
+## Workflow
+
+A dependent is a file or section with a hard reference; the target is its dependency. When a dependency changes after `plumb.lock` was written, the pair (dependent, dependency) is stale and has one of these states:
+
+- `unresolved`: not reviewed yet. It blocks completion.
+- `updated`: the dependent was changed too; plumb counts it as reviewed.
+- `acknowledged`: reviewed and still correct as written, recorded in `plumb.acks` with a reason.
+- `escalated`: the decision belongs to the user, recorded in `plumb.escalations` with a question. It does not block you, but nothing is locked until the user decides.
+- passed-on: acknowledging a dependent passes the review on to its own hard dependents. `plumb stale` reports each as a pair "reviewed because its dependency <origin> changed", with the origin's old and new text. It takes the same states.
+
+Steps:
+
+1. Before changing a document or section, run `plumb requirements <id or address>` (what it must stay consistent with, with their text) and `plumb impact <id or address>` (what depends on it). Apply decision rule 1.
+2. After editing, run `plumb validate` and fix every finding. Each finding names the file, line, rule and a fix. If only the user can decide a finding (in a file you touched), escalate it: `plumb escalate --finding <path> --rule <rule> --value <value> --question "<question>"`.
+3. Run `plumb stale`. For every unresolved pair, compare the dependency's old and new text and its requirements with the dependent, then do one of:
+   - update the dependent;
+   - acknowledge it, only if it still holds as written (rule 4): `plumb ack <dependent> --on <dependency> --reason "<why it still holds>"`, adding `--caveat "<doubt>"` when it is unaffected by this change but questionable anyway;
+   - escalate it, when the decision belongs to the user (rules 2 and 3): `plumb escalate <dependent> --on <dependency> --question "<question>"`.
+
+   For a passed-on pair, name its origin: add `--origin <origin>` to `plumb ack` or `plumb escalate`, as in the command `plumb stale` shows. Review the passed-on pairs that your acknowledgements create in the same way.
+4. Run `plumb check`, the completion check:
+   - complete (exit 0): run `plumb lock` to record the reviewed state in `plumb.lock` and `plumb.snapshot`.
+   - waiting on the user (exit 6): every open item is escalated. Finish and tell the user the questions; do not lock.
+   - blocked (exit 1): go back to step 2 or 3 for the items it lists.
+   - input or schema errors (exit 5 or 3): fix what the errors name, then run `plumb check` again.
 
 Prefer these commands over editing by hand:
 
 - `plumb new <type> --title "<title>"` creates a file of a document type in its directory, with an ID generated from the title.
 - `plumb link <source> <reference type> <target>` adds a reference.
 - `plumb rename-id <old> <new>` renames an ID or section address everywhere.
+
+## Decision rules
+
+1. Before changing a document or section, read its requirements (`plumb requirements <id or address>`). If the intended change contradicts one of them, do not edit: ask the user first.
+2. If a changed dependency itself looks wrong (for example, it now contradicts its own requirements, which `plumb stale` shows with the pair), do not carry the change into the dependent and do not acknowledge: escalate the pair with a question that names the contradiction.
+3. Do not revert someone else's change without the user's decision, even if it looks wrong: escalate the affected pairs instead.
+4. Acknowledge only when the dependent still holds as written, with a reason that says why: what changed and why the dependent is unaffected. Never acknowledge to get past `plumb check`. If the dependent is unaffected but you doubt it for another reason, acknowledge with `--caveat "<doubt>"`; if you cannot tell whether it still holds, escalate.
+5. Choose a hard reference type when the source's content derives from the target (a number, a condition, a step order), so a change in the target must be reviewed; choose a soft type when the source only mentions or points to the target. Add it with `plumb link <source> <reference type> <target>`.
+   - `requires` (hard): The source is only correct if the target stays as it is. Use when a change in the target may require changing the source.
+   - `see-also` (soft): Related reading. Informational.
+   - `uses-term` (soft): The source uses a term defined by the target. Informational.
+6. When a section states a value derived from another section (a number, a date, a condition computed from it), declare a hard reference from that section to the section it derives from (`plumb link <id>#<anchor> requires <id>#<anchor>`), so a change to the source is flagged for review.
 
 ## Frontmatter
 

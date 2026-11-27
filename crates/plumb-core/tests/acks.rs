@@ -103,7 +103,9 @@ fn ack(c: &Corpus, dependent: &str, dependency: &str, reason: &str) -> AckRun {
         &AckRequest {
             dependent,
             dependency,
+            origin: None,
             reason,
+            caveat: None,
         },
     )
 }
