@@ -14,8 +14,11 @@ comes from the same code as `plumb impact --changed` and `plumb lock`. They alwa
 report errors inside their output, because Claude Code treats any other exit code (except 2) as
 "let the agent continue".
 
-**Minimum Claude Code version: 2.1.143**, the first version with the Stop-hook block cap that
-the stop adapter relies on.
+**Minimum versions**: Claude Code 2.1.143, the first version with the Stop-hook block cap that
+the stop adapter relies on (`CLAUDE_PROJECT_DIR` and its behavior after `cd` were verified with
+Claude Code 2.1.332). The example configuration below, with an absolute `--root`, also works with
+older plumb versions; a relative `--root` that resolves against the project directory needs a
+plumb version that has the `--project-dir` option (`plumb --help` lists it).
 
 ## Setup
 
@@ -30,23 +33,22 @@ Example (also in `examples/claude-code/settings.json`):
   "hooks": {
     "PostToolUse": [
       { "matcher": "Edit|Write|MultiEdit",
-        "hooks": [ { "type": "command", "command": "plumb --root kb hook claude post-edit", "timeout": 30 } ] }
+        "hooks": [ { "type": "command", "command": "plumb --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude post-edit", "timeout": 30 } ] }
     ],
     "Stop": [
-      { "hooks": [ { "type": "command", "command": "plumb --root kb hook claude stop", "timeout": 60 } ] }
+      { "hooks": [ { "type": "command", "command": "plumb --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude stop", "timeout": 60 } ] }
     ]
   }
 }
 ```
 
-- **`--root`**: If the corpus (the directory with `plumb.toml`) is not the project root, pass
-  `--root` relative to the project directory (`kb` is an example). In the hook adapters a
-  relative `--root` resolves against the project directory: `--project-dir` if given, else
-  `CLAUDE_PROJECT_DIR`, which Claude Code sets to the project root and which does not follow the
-  agent's `cd`. Only when neither is set does it resolve against the working directory, and an
-  error then says so. If the corpus is the project root, drop `--root kb`. Without `--root`,
-  plumb searches upward from the working directory; finding no `plumb.toml` is reported as an
-  error naming the working directory, the searched directories and the fix, never ignored.
+- **`--root`**: the corpus root, the directory with `plumb.toml` (`kb` is an example). Claude
+  Code sets `CLAUDE_PROJECT_DIR` to the project directory (where the session started) in the
+  hook's environment, and the shell that runs the hook command expands it, so
+  `--root "${CLAUDE_PROJECT_DIR}/kb"` is an absolute path that does not depend on where the
+  agent's shell is. If the corpus is the project directory,
+  use `--root "${CLAUDE_PROJECT_DIR}"`.
+
 - **Matcher**: the tools that write files. `MultiEdit` is kept for older Claude Code versions; a
   tool name that does not exist simply never matches.
 - **`plumb` on the PATH**: the command must find the plumb binary; use an absolute path to it
@@ -54,6 +56,41 @@ Example (also in `examples/claude-code/settings.json`):
 - **`.gitattributes`**: add `plumb.acks merge=union`, so acknowledgements added on different
   branches merge without conflicts. After a union merge, run `plumb ack --normalize`
   (`plumb validate` reports `acks.not-canonical` until then).
+
+## Root resolution and the working directory
+
+The agent's shell can be anywhere: after `cd kb` or `cd kb/rules`, Claude Code runs the hooks
+with that directory as their working directory (and as `cwd` in the hook input), while
+`CLAUDE_PROJECT_DIR` stays the project directory. The hooks therefore never depend on the
+working directory for finding the corpus:
+
+- An absolute `--root` (the example above) is used as is.
+- A relative `--root` resolves against the project directory: `--project-dir <dir>` if given,
+  else `CLAUDE_PROJECT_DIR`. `plumb --root kb hook claude stop` works from the project
+  directory, `kb/` and `kb/rules/` alike.
+- Only when neither is set does a relative `--root` resolve against the working directory; the
+  error then says so and suggests an absolute root, because that resolution changes with every
+  `cd`.
+- Without `--root`, plumb searches the working directory and its parents for `plumb.toml`, so it
+  works from the corpus root or below it only. Generated and example configurations always pass
+  `--root`.
+- An edited file given as a relative `file_path` is relative to the working directory.
+
+Every error about locating the corpus or reading a path names the working directory, the path
+as given, the path as resolved and the fix, for example:
+
+```text
+plumb could not check completion: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `/work/project/kb/rules` (CLAUDE_PROJECT_DIR) to `/work/project/kb/rules/kb` (working directory `/work/project/kb`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute). Fix the error or report it to the user.
+```
+
+With `--format json`, such errors also carry the working directory and the resolved path in
+`cwd` and `resolved`. The stop hook blocks only for an unresolved dependent, a finding in a file
+the agent changed, or such an error; when the check passes it prints nothing, so the agent's
+final message stays as it is.
+
+The commands themselves (`plumb validate`, `plumb stale`, …) resolve a relative `--root`
+against the working directory; the generated guide names the corpus root relative to the
+project directory and says to run plumb from the corpus root or below it, or to pass `--root`.
 
 ## What the agent sees
 

@@ -43,7 +43,19 @@ pub fn error_line(e: &OutputError) -> String {
     if let Some(k) = &e.key {
         loc.push_str(&format!("[{}] ", esc(k)));
     }
-    format!("error ({}): {loc}{}", e.kind, esc(&e.message))
+    let mut line = format!("error ({}): {loc}{}", e.kind, esc(&e.message));
+    // 002 FR-030: a path error names the working directory and the resolved path (a `no-corpus`
+    // message already does).
+    if let (Some(cwd), Some(resolved)) = (&e.cwd, &e.resolved)
+        && !e.message.contains(resolved.as_str())
+    {
+        line.push_str(&format!(
+            " (working directory `{}`, resolved to `{}`)",
+            esc(cwd),
+            esc(resolved)
+        ));
+    }
+    line
 }
 
 /// `<path>:<line>: <rule>: <message> [<value>] — fix: <fix>` plus suggestion and related.
