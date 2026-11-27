@@ -53,7 +53,7 @@ fn run(
         Ok(c) => c,
         Err(code) => return code,
     };
-    let root = match resolve_root(cli, &env.cwd) {
+    let root = match resolve_root(cli, env) {
         Ok(r) => r,
         Err(_) => unreachable!("load resolved the root"),
     };
@@ -81,6 +81,8 @@ fn run(
                 key: None,
                 code: None,
                 message,
+                cwd: None,
+                resolved: None,
             })
             .collect();
     }

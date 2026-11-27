@@ -1,7 +1,8 @@
 # Exit codes
 
 Every plumb command uses the same exit codes. This page is the user-facing copy of the table in
-the CLI contract (`specs/001-plumb-consistency-cli/contracts/cli.md`), which is authoritative.
+the CLI contracts (`specs/001-plumb-consistency-cli/contracts/cli.md`, and for code 6
+`specs/002-agent-context/contracts/cli.md`), which are authoritative.
 
 | Code | Meaning | Examples |
 |------|---------|----------|
@@ -11,15 +12,19 @@ the CLI contract (`specs/001-plumb-consistency-cli/contracts/cli.md`), which is 
 | 3 | Schema error. | `plumb.toml` missing, unparsable, inconsistent, or missing a description. |
 | 4 | No baseline. | `stale` or `impact --changed` with no lock and no `--baseline` (FR-023). |
 | 5 | Input error; result incomplete. | Unreadable file, non-UTF-8 path, write failure, malformed lock or acks file. |
+| 6 | Waiting on the user: nothing is unresolved, and at least one open item is escalated. | `stale` with escalated pairs and no unresolved ones; `check` with every open item escalated. |
 
 Precedence when several apply: 3 (schema) before anything else; then 5 whenever any input could
 not be read (non-UTF-8 content or path, unreadable file, malformed lock or acks file) — such
 content is also reported as `file.encoding` findings where it has a path; otherwise 1 whenever
 findings exist, even if `complete` is false because malformed or unsupported frontmatter left
-references unprocessed (that is a finding, not an input error); otherwise 0.
+references unprocessed (that is a finding, not an input error); otherwise 6 when the only open
+items are escalated (waiting on the user); otherwise 0. In short: 3, then 5, then 1, then 6,
+then 0. Exit 4 (no baseline) comes after 5 and before 1. `lock` refusals stay 1, also when the
+refusal is caused by escalated items.
 
 Any other code (for example 101 on panic) is a bug. JSON output, when requested, is written for
-codes 0, 1, 3, 4 and 5, with `complete: false` whenever input could not be fully processed.
+codes 0, 1, 3, 4, 5 and 6, with `complete: false` whenever input could not be fully processed.
 
 ## Per command
 
@@ -52,4 +57,4 @@ read, and report which files were replaced if a rename fails partway.
 
 Exit 2 is a usage error (unknown flag, missing or conflicting arguments) and exit 3 a schema
 error (no `plumb.toml` found, or one that is invalid) for every command except the hooks, which
-always exit 0. With `--format json`, the output is written for codes 0, 1, 3, 4 and 5.
+always exit 0. With `--format json`, the output is written for codes 0, 1, 3, 4, 5 and 6.

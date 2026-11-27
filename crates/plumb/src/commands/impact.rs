@@ -42,7 +42,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
         Ok(c) => c,
         Err(code) => return code,
     };
-    let target = match resolve_root(cli, &env.cwd) {
+    let target = match resolve_root(cli, env) {
         Ok(root) => corpus_relative(target, &env.cwd, &root),
         Err(_) => target.to_string(),
     };
@@ -105,7 +105,7 @@ pub fn run_changed(
             Err(errors) => corpus.input_errors.extend(errors),
         }
     }
-    let target = match resolve_root(cli, &env.cwd) {
+    let target = match resolve_root(cli, env) {
         Ok(root) => corpus_relative(target, &env.cwd, &root),
         Err(_) => target.to_string(),
     };
@@ -138,7 +138,9 @@ pub fn run_changed(
             key: None,
             code: None,
             message: "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one".into(),
-        });
+        cwd: None,
+resolved: None,
+});
     }
     let code = if !corpus.input_errors.is_empty() {
         Exit::Input

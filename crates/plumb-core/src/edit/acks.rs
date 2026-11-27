@@ -1,5 +1,5 @@
-//! Rewriting addresses in `plumb.acks` for `rename-id` (FR-005a/b), with the acknowledgements
-//! reader and canonical writer of `crate::acks` (US4).
+//! Rewriting addresses in `plumb.acks` for `rename-id` (FR-005a/b; 002: `origin` too), with
+//! the acknowledgements reader and canonical writer of `crate::acks` (US4).
 //!
 //! A file that cannot be rewritten canonically without loss — malformed lines, or entries that
 //! share a key but differ (`acks.conflict`) — is an error, and so is a rename that would make
@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::acks::{Ack, check_acks, read_acks, render_acks};
+use crate::acks::{Ack, AckKey, check_acks, read_acks, render_acks};
 use crate::model::Address;
 
 /// `text` with every `dependent` and `dependency` that `map` renames rewritten, in canonical
@@ -31,7 +31,10 @@ pub fn rename_in_acks(
     let renamed: Vec<Ack> = entries
         .into_iter()
         .map(|(_, mut a)| {
-            for x in [&mut a.dependent, &mut a.dependency] {
+            for x in [&mut a.dependent, &mut a.dependency]
+                .into_iter()
+                .chain(a.origin.as_mut())
+            {
                 if let Some(new) = map(x) {
                     *x = new;
                     changed = true;
@@ -43,10 +46,11 @@ pub fn rename_in_acks(
     if !changed {
         return Ok(None);
     }
-    let mut by_key: BTreeMap<(&Address, &Address, &str), &str> = BTreeMap::new();
+    let mut by_key: BTreeMap<AckKey<'_>, (&str, Option<&str>)> = BTreeMap::new();
     for a in &renamed {
-        match by_key.insert(a.key(), &a.reason) {
-            Some(other) if other != a.reason => {
+        let content = (a.reason.as_str(), a.caveat.as_deref());
+        match by_key.insert(a.key(), content) {
+            Some(other) if other != content => {
                 return Err(format!(
                     "the rename would leave two different acknowledgements of {} on {} (acks.conflict)",
                     a.dependent, a.dependency
@@ -96,5 +100,21 @@ mod tests {
             line("rule-c", "reg-x", "other")
         );
         assert!(rename_in_acks(&clash, &map).is_err());
+    }
+
+    /// 002: a version 2 entry keeps its keys, and its `origin` is renamed too.
+    #[test]
+    fn renames_origin_and_keeps_v2_keys() {
+        let map = |a: &Address| (a.as_str() == "rule-b").then(|| Address::parse("rule-c").unwrap());
+        let z = "11111111111111111111111111111111";
+        let text = format!(
+            "{{\"plumb_acks\":2}}\n{{\"dependent\":\"proc-a\",\"dependency\":\"rule-x\",\"fp\":\"{FP}\",\"origin\":\"rule-b\",\"origin_fp\":\"{z}\",\"reason\":\"r\",\"caveat\":\"c\"}}\n"
+        );
+        assert_eq!(
+            rename_in_acks(&text, &map).unwrap().unwrap(),
+            format!(
+                "{{\"plumb_acks\":2}}\n{{\"dependent\":\"proc-a\",\"dependency\":\"rule-x\",\"fp\":\"{FP}\",\"origin\":\"rule-c\",\"origin_fp\":\"{z}\",\"reason\":\"r\",\"caveat\":\"c\"}}\n"
+            )
+        );
     }
 }

@@ -37,7 +37,7 @@ fn root_from_nested_working_directory() {
 }
 
 #[test]
-fn no_corpus_is_exit_3_with_relative_message() {
+fn no_corpus_is_exit_3_and_names_the_working_directory() {
     let dir = tempfile::tempdir().unwrap();
     let out = run_cli(
         &["--format", "json", "debug-parse"],
@@ -49,9 +49,12 @@ fn no_corpus_is_exit_3_with_relative_message() {
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     assert_eq!(v["complete"], false);
     assert_eq!(v["errors"][0]["kind"], "no-corpus");
-    assert!(
-        !out.stdout.contains(dir.path().to_str().unwrap()),
-        "no absolute paths in output"
+    // 002 FR-030 amends 001's "no absolute paths" rule for path-resolution errors only: the
+    // working directory is named (`cwd`), so the fix can be stated. Pinned in cli_paths.rs.
+    assert_eq!(
+        v["errors"][0]["cwd"].as_str(),
+        dir.path().to_str(),
+        "the working directory as given"
     );
     let out = run_cli(
         &["--root", "nope", "debug-parse"],

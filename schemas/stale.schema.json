@@ -78,6 +78,49 @@
         },
         "status": {
           "$ref": "#/$defs/StaleStatus"
+        },
+        "passed_on": {
+          "description": "002: set for passed-on pairs (FR-020).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PassedOn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "question": {
+          "description": "002: the escalation's question when `escalated` (FR-008).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "caveat": {
+          "description": "002: the acknowledgement's caveat when `acknowledged` (FR-039).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "change": {
+          "description": "002: old and new text of the changed address (FR-016); `null` until filled in.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextChange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requirements": {
+          "description": "002: direct requirements of the changed address, with text (FR-027).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementEntry"
+          }
         }
       },
       "required": [
@@ -85,7 +128,8 @@
         "dependency",
         "baseline_fp",
         "current_fp",
-        "status"
+        "status",
+        "requirements"
       ]
     },
     "Address": {
@@ -93,13 +137,200 @@
       "type": "string"
     },
     "StaleStatus": {
-      "description": "data-model.md `StaleEntry.status`.",
+      "description": "data-model.md `StaleEntry.status`; `escalated` is new in 002 (additive, contracts/output-json.md).",
       "type": "string",
       "enum": [
         "unresolved",
         "updated",
-        "acknowledged"
+        "acknowledged",
+        "escalated"
       ]
+    },
+    "PassedOn": {
+      "description": "data-model.md `PassedOn`: set for a passed-on pair (002 FR-020).",
+      "type": "object",
+      "properties": {
+        "reviewed": {
+          "description": "The acknowledged intermediate; `dependency` is what the dependent references (it, an\nenclosing section of it, or its file).",
+          "$ref": "#/$defs/Address"
+        },
+        "origin": {
+          "description": "The address whose change started the review chain.",
+          "$ref": "#/$defs/Address"
+        },
+        "origin_fp": {
+          "description": "The origin's current fingerprint.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reviewed",
+        "origin",
+        "origin_fp"
+      ]
+    },
+    "TextChange": {
+      "description": "002 data-model.md `TextChange` (FR-016, FR-018): old and new text of a changed address.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "old": {
+          "$ref": "#/$defs/OldText"
+        },
+        "new": {
+          "$ref": "#/$defs/NewText"
+        }
+      },
+      "required": [
+        "address",
+        "old",
+        "new"
+      ]
+    },
+    "OldText": {
+      "description": "`{ \"text\": … }` or `{ \"unavailable\": <reason>, \"fix\": … }`.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "$ref": "#/$defs/Unavailable"
+            },
+            "fix": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable",
+            "fix"
+          ]
+        }
+      ]
+    },
+    "Unavailable": {
+      "description": "Why the old text is unavailable (FR-018).",
+      "type": "string",
+      "enum": [
+        "no-snapshot",
+        "no-entry",
+        "fingerprint-mismatch",
+        "malformed"
+      ]
+    },
+    "NewText": {
+      "description": "`{ \"text\": … }` or `{ \"deleted\": true }`.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "deleted"
+          ]
+        }
+      ]
+    },
+    "RequirementEntry": {
+      "description": "002 data-model.md `RequirementEntry` (FR-025–FR-028).",
+      "type": "object",
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "distance": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "class": {
+          "$ref": "#/$defs/RefClass"
+        },
+        "via": {
+          "description": "The references that reached it at its shortest distance.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefSite"
+          }
+        },
+        "text": {
+          "description": "Current normalized source text, for distance-1 entries only.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "address",
+        "distance",
+        "class",
+        "via"
+      ]
+    },
+    "RefClass": {
+      "description": "data-model.md `RefType.class`.",
+      "type": "string",
+      "enum": [
+        "hard",
+        "soft"
+      ]
+    },
+    "RefSite": {
+      "description": "A reference that reached a requirement entry.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Address"
+        },
+        "type": {
+          "type": "string"
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "type",
+        "path",
+        "line"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
     },
     "StaleCounts": {
       "type": "object",
@@ -118,12 +349,19 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0
+        },
+        "escalated": {
+          "description": "002 (additive).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
         }
       },
       "required": [
         "unresolved",
         "updated",
-        "acknowledged"
+        "acknowledged",
+        "escalated"
       ]
     },
     "OutputError": {
@@ -164,6 +402,20 @@
         },
         "message": {
           "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, for kind `no-corpus` and\npath-related `input` errors only; otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

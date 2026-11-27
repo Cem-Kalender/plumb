@@ -1,0 +1,11 @@
+{"plumb_acks":2}
+{"dependent":"proc-a#step-1","dependency":"rule-a#s","fp":"0123456789abcdef0123456789abcdef","origin":"rule-z#t","origin_fp":"11111111111111111111111111111111","reason":"Valid."}
+{"dependent":"proc-b","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","origin":"rule-z#t","reason":"Origin without origin_fp."}
+{"dependent":"proc-c","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","origin_fp":"11111111111111111111111111111111","reason":"origin_fp without origin."}
+{"dependent":"proc-d","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","reason":"Empty caveat.","caveat":""}
+{"dependent":"proc-e","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","reason":"Blank caveat.","caveat":"  \t "}
+{"dependent":"proc-f","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","origin":"not an address!","origin_fp":"11111111111111111111111111111111","reason":"Bad origin."}
+{"dependent":"proc-g","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","origin":"rule-z#t","origin_fp":"xyz","reason":"Bad origin_fp."}
+{"dependent":"proc-h","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","reason":"Unknown key.","note":"x"}
+{"dependent":"proc-i","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","reason":"Caveat not text.","caveat":5}
+{"plumb_acks":3}

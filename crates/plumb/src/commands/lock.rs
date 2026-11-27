@@ -23,7 +23,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, check: bool, out: &mut dyn Write) -> i32 {
     };
     let mut errors = input_output_errors(&run.errors);
     if let Some(text) = run.text.take() {
-        let path = resolve_root(cli, &env.cwd)
+        let path = resolve_root(cli, env)
             .map(|root| root.join(crate::fs::LOCK_FILE))
             .map_err(|e| e.message);
         if let Err(message) = path.and_then(|p| crate::fs::write_atomic(&p, &text)) {
@@ -36,6 +36,8 @@ pub fn run(cli: &Cli, env: &Env<'_>, check: bool, out: &mut dyn Write) -> i32 {
                 key: None,
                 code: None,
                 message,
+                cwd: None,
+                resolved: None,
             });
         }
     }

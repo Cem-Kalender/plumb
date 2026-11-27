@@ -71,7 +71,7 @@ pub fn run(
     };
     let mut errors = input_output_errors(&run.errors);
     if let Some(text) = run.text.take() {
-        let written = resolve_root(cli, &env.cwd)
+        let written = resolve_root(cli, env)
             .map(|root| root.join(crate::fs::ACKS_FILE))
             .map_err(|e| e.message)
             .and_then(|p| crate::fs::write_atomic(&p, &text));
@@ -85,6 +85,8 @@ pub fn run(
                 key: None,
                 code: None,
                 message,
+                cwd: None,
+                resolved: None,
             });
         }
     }

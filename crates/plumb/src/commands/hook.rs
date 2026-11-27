@@ -17,8 +17,8 @@ pub fn run(
     out: &mut dyn Write,
 ) -> i32 {
     let reply: Reply = match event {
-        ClaudeEvent::PostEdit => post_edit(cli, &env.cwd, env.lister, input),
-        ClaudeEvent::Stop => stop(cli, &env.cwd, env.lister, input),
+        ClaudeEvent::PostEdit => post_edit(cli, env, input),
+        ClaudeEvent::Stop => stop(cli, env, input),
     };
     match cli.format {
         Format::Json => {

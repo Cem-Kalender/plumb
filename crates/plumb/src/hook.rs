@@ -9,6 +9,8 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use crate::context::lexical;
+
 use plumb_core::Corpus;
 use plumb_core::output::OutputError;
 use serde_json::{Value, json};
@@ -127,20 +129,6 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
 }
 
 /// Lexically resolve `.` and `..` (the file may not exist any more).
-fn lexical(p: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for c in p.components() {
-        match c {
-            Component::ParentDir => {
-                out.pop();
-            }
-            Component::CurDir => {}
-            other => out.push(other),
-        }
-    }
-    out
-}
-
 /// The corpus-relative path of the edited file, if it lies under `root`. Backslashes are
 /// accepted as separators (Windows); a relative path is relative to the working directory.
 pub fn corpus_path(file_path: &str, cwd: &Path, root: &Path) -> Option<String> {
@@ -180,11 +168,10 @@ pub fn corpus_path(file_path: &str, cwd: &Path, root: &Path) -> Option<String> {
 /// Load the corpus without printing anything; any failure is one line of text.
 pub fn load(
     cli: &crate::cli::Cli,
-    cwd: &Path,
-    lister: &dyn crate::fs::Lister,
+    env: &crate::Env<'_>,
 ) -> Result<(PathBuf, Corpus), Vec<OutputError>> {
-    let root = crate::resolve_root(cli, cwd).map_err(|e| vec![*e])?;
-    let corpus = crate::fs::load_corpus(&root, lister)
+    let root = crate::resolve_root(cli, env).map_err(|e| vec![*e])?;
+    let corpus = crate::fs::load_corpus(&root, env.lister)
         .map_err(|crate::fs::LoadError::Schema(errors)| errors)?;
     Ok((root, corpus))
 }
@@ -248,8 +235,7 @@ fn post_error(lines: Vec<String>, errors: Vec<OutputError>) -> Reply {
 /// `plumb hook claude post-edit`.
 pub fn post_edit(
     cli: &crate::cli::Cli,
-    cwd: &Path,
-    lister: &dyn crate::fs::Lister,
+    env: &crate::Env<'_>,
     input: &Result<String, String>,
 ) -> Reply {
     let file_path = match input.as_ref().map_err(Clone::clone).and_then(|t| {
@@ -266,11 +252,11 @@ pub fn post_edit(
         },
         Err(e) => return post_error(vec![e], vec![]),
     };
-    let (root, corpus) = match load(cli, cwd, lister) {
+    let (root, corpus) = match load(cli, env) {
         Ok(x) => x,
         Err(errors) => return post_error(error_lines(&errors), errors),
     };
-    let Some(rel) = corpus_path(&file_path, cwd, &root) else {
+    let Some(rel) = corpus_path(&file_path, &env.cwd, &root) else {
         return Reply {
             complete: true,
             ..Reply::default()
@@ -391,12 +377,7 @@ fn stop_error(lines: Vec<String>, errors: Vec<OutputError>) -> Reply {
 
 /// `plumb hook claude stop`: the completion check is `plumb lock`'s rule (core); passing writes
 /// the lock (atomically) and prints nothing.
-pub fn stop(
-    cli: &crate::cli::Cli,
-    cwd: &Path,
-    lister: &dyn crate::fs::Lister,
-    input: &Result<String, String>,
-) -> Reply {
+pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, String>) -> Reply {
     if let Err(e) = input.as_ref().map_err(Clone::clone).and_then(|t| {
         serde_json::from_str::<Value>(t)
             .ok()
@@ -406,7 +387,7 @@ pub fn stop(
     }) {
         return stop_error(vec![e], vec![]);
     }
-    let (root, corpus) = match load(cli, cwd, lister) {
+    let (root, corpus) = match load(cli, env) {
         Ok(x) => x,
         Err(errors) => return stop_error(error_lines(&errors), errors),
     };

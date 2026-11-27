@@ -63,6 +63,8 @@ fn input_error(path: &str, message: String) -> OutputError {
         key: None,
         code: None,
         message,
+        cwd: None,
+        resolved: None,
     }
 }
 
@@ -109,7 +111,7 @@ pub fn run(
     check_only: bool,
     out: &mut dyn Write,
 ) -> i32 {
-    let root = match resolve_root(cli, &env.cwd) {
+    let root = match resolve_root(cli, env) {
         Ok(r) => r,
         Err(e) => return emit_errors(cli, out, vec![*e]),
     };

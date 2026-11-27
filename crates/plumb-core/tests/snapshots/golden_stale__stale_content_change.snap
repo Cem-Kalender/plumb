@@ -1,6 +1,6 @@
 ---
 source: crates/plumb-core/tests/golden_stale.rs
-assertion_line: 58
+assertion_line: 63
 expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
 ---
 {
@@ -15,20 +15,31 @@ expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
         "dependency": "rule-payment-terms#limits",
         "baseline_fp": "efb5c270a12d222375f1f303edab113f",
         "current_fp": "792bb51c7a029d4d15faa44ad787fd61",
-        "status": "unresolved"
+        "status": "unresolved",
+        "passed_on": null,
+        "question": null,
+        "caveat": null,
+        "change": null,
+        "requirements": []
       },
       {
         "dependent": "proc-archive",
         "dependency": "rule-payment-terms",
         "baseline_fp": "bbffd0a6d676dd64a230a88b992f165f",
         "current_fp": "f2471c5ee839c7fca7ad1a0b2b05ee59",
-        "status": "unresolved"
+        "status": "unresolved",
+        "passed_on": null,
+        "question": null,
+        "caveat": null,
+        "change": null,
+        "requirements": []
       }
     ],
     "counts": {
       "unresolved": 2,
       "updated": 0,
-      "acknowledged": 0
+      "acknowledged": 0,
+      "escalated": 0
     }
   },
   "errors": []

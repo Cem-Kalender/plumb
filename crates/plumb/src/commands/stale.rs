@@ -43,7 +43,9 @@ pub fn run(cli: &Cli, env: &Env<'_>, baseline: Option<&Path>, out: &mut dyn Writ
             key: None,
             code: None,
             message: "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one".into(),
-        });
+        cwd: None,
+resolved: None,
+});
     }
     let code = if !s.errors.is_empty() {
         Exit::Input

@@ -1,0 +1,3 @@
+{"plumb_acks":2}
+{"dependent":"proc-a#step-1","dependency":"rule-a#s","fp":"0123456789abcdef0123456789abcdef","reason":"Step 1 states no number."}
+{"dependent":"proc-b","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","reason":"Unaffected.","caveat":"Recheck in Q3."}

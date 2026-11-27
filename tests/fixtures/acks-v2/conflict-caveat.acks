@@ -1,0 +1,5 @@
+{"plumb_acks":2}
+{"dependent":"proc-a#step-1","dependency":"rule-a#s","fp":"0123456789abcdef0123456789abcdef","reason":"Same.","caveat":"One."}
+{"dependent":"proc-a#step-1","dependency":"rule-a#s","fp":"0123456789abcdef0123456789abcdef","reason":"Same.","caveat":"Two."}
+{"dependent":"proc-b","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","reason":"Direct."}
+{"dependent":"proc-b","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","origin":"rule-z#t","origin_fp":"11111111111111111111111111111111","reason":"Passed on, other key."}

@@ -18,8 +18,17 @@ pub enum Format {
 )]
 pub struct Cli {
     /// Corpus root (default: nearest ancestor of the working directory containing plumb.toml).
+    /// Relative to the working directory; in hooks, relative to the project directory.
     #[arg(long, global = true)]
     pub root: Option<PathBuf>,
+    /// Working directory for relative paths and path errors (default: the process working
+    /// directory).
+    #[arg(long, global = true)]
+    pub cwd: Option<PathBuf>,
+    /// Project directory for hooks (default: CLAUDE_PROJECT_DIR); relative to the working
+    /// directory.
+    #[arg(long, global = true)]
+    pub project_dir: Option<PathBuf>,
     /// Output format.
     #[arg(long, global = true, value_enum, default_value = "text")]
     pub format: Format,

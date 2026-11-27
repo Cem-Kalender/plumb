@@ -15,6 +15,11 @@ fn main() {
         cwd,
         lister: &WalkdirLister,
         threads: None,
+        // Read for `hook` only (002 FR-029); `--project-dir` overrides it. An empty value counts
+        // as unset.
+        claude_project_dir: std::env::var_os("CLAUDE_PROJECT_DIR")
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from),
     };
     let mut out = io::stdout().lock();
     let mut err = io::stderr().lock();

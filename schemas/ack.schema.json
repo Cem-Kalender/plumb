@@ -71,7 +71,7 @@
       ]
     },
     "Ack": {
-      "description": "data-model.md `Acknowledgement`.",
+      "description": "data-model.md `Acknowledgement`. Field order is the key order of the file and of JSON output;\nthe derived order is the canonical sort (key first, then content).",
       "type": "object",
       "properties": {
         "dependent": {
@@ -84,9 +84,34 @@
           "description": "The dependency's fingerprint when acknowledged (32 lowercase hex chars).",
           "type": "string"
         },
+        "origin": {
+          "description": "Passed-on pairs only: the address whose change started the review chain (002 FR-022).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin_fp": {
+          "description": "The origin's fingerprint when acknowledged; present exactly when `origin` is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "reason": {
           "description": "Non-empty text.",
           "type": "string"
+        },
+        "caveat": {
+          "description": "Shown to the user (002 FR-039); never changes a status. Non-empty when present.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -154,6 +179,20 @@
         },
         "message": {
           "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, for kind `no-corpus` and\npath-related `input` errors only; otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

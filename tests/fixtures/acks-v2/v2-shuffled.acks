@@ -1,0 +1,5 @@
+{"plumb_acks":2}
+{"dependent":"proc-b","dependency":"rule-a","fp":"fedcba9876543210fedcba9876543210","reason":"Unaffected."}
+{"origin_fp":"22222222222222222222222222222222","caveat":"Fee of 40 € not covered.","dependent":"proc-a#step-1","origin":"rule-z#t","dependency":"rule-a#s","reason":"Still relative to the due date.","fp":"0123456789abcdef0123456789abcdef"}
+{"dependent":"proc-a#step-1","dependency":"rule-a#s","fp":"0123456789abcdef0123456789abcdef","reason":"Step 1 states no number.","caveat":"The 7-day reminder is shorter than reg-x#article-5 suggests; worth a review."}
+{"dependent":"proc-a#step-1","dependency":"rule-a#s","fp":"0123456789abcdef0123456789abcdef","origin":"rule-z#t","origin_fp":"11111111111111111111111111111111","reason":"Says \"as the rule defines\"; no number."}

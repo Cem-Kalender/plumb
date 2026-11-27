@@ -420,6 +420,8 @@ mod tests {
             key: Some("doc_types".into()),
             code: None,
             message: "m".into(),
+            cwd: None,
+            resolved: None,
         };
         assert_eq!(error_line(&e), "error (schema): plumb.toml: [doc_types] m");
     }

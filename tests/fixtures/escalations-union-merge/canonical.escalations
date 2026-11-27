@@ -1,0 +1,6 @@
+{"plumb_escalations":1}
+{"dependent":"proc-archiving#step-1","dependency":"rule-retention#period","fp":"0b44e1d2c3a5f6e7d8c9b0a1f2e3d4c5","question":"rule-retention#period now says 5 years but reg-record-retention#article-2 requires 7. Keep the colleague's change or revert it?"}
+{"dependent":"proc-dunning#step-1","dependency":"rule-reminders#first-reminder","fp":"9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b","question":"Does step 1 still hold? "}
+{"dependent":"proc-dunning#step-1","dependency":"rule-reminders#first-reminder","fp":"9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b","origin":"rule-payment-terms#standard-term","origin_fp":"1f2e3d4c5b6a79880716253443526170","question":"The payment term changed; is the \"first reminder\" day still right?"}
+{"finding":{"path":"procedures/disputes.md","rule":"constraint.min","value":"0"},"question":"Which rule does the disputed-invoice procedure carry out? None exists yet."}
+{"finding":{"path":"procedures/disputes.md","rule":"ref.unknown-target","value":"rule-disputes"},"question":"Should a rule-disputes rule be written (€ amounts)?"}
