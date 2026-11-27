@@ -304,8 +304,8 @@ file; confirm `guide --check` and `plugin --check` detect the outdated guide.
   every unlinked one (capped in hooks and MCP like other lists, never silently).
 - **Coverage with an empty Y set**: every X item is uncovered; the result states that Y matched no
   node. An empty X set gives an empty result, stated as such.
-- **Coverage where X and Y overlap**: an item is never covered by itself or by its own enclosing or
-  contained items (the item set of requirements/impact).
+- **Coverage where X and Y overlap**: an item is never covered by a node of its own document
+  (itself, its enclosing or contained sections, sibling sections or its file).
 - **Coverage cycles** (allowed `related` cycles): traversal terminates; each node is visited once.
 - **Profile on a corpus with untyped documents**: their edges appear under the source or target type
   `(none)` and produce no suggestions.
@@ -423,8 +423,9 @@ otherwise.
 - **FR-016**: Node X is **covered** when some node Y of the Y set is reached from X by the traversal
   that `plumb requirements` (upstream) or `plumb impact` (downstream) performs for X, restricted to
   the reference types R (followed transitively, soft types included when selected), and within
-  `--max-depth` steps when given (depth 1 = direct). X's own item set (itself, its enclosing
-  sections and file, its subsections) never covers X.
+  `--max-depth` steps when given (depth 1 = direct). A Y node in X's own document (its file or
+  any of its sections) never covers X, so "named by another document" questions need no extra
+  filter and X's own item set never covers X.
 - **FR-017**: The result MUST list the uncovered X nodes (address, kind, document type, path,
   line), sorted by address, with the totals: X size, Y size, covered, uncovered. With
   `--covered`, it also lists covered X nodes, each with one witness: the reached Y node at the
