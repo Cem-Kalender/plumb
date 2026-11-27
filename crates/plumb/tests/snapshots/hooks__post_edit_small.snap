@@ -24,4 +24,4 @@ plumb: the edit to rules/payment-terms.md changed rule-payment-terms, rule-payme
 direct 1 proc-approval#step-1 (hard) via procedures/approval.md:10
 direct 1 proc-archive (hard) via procedures/archive.md:7
 plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:
-requirement 1 reg-late-payment#article-4 (hard) via rules/payment-terms.md:7 (rule-payment-terms requires) — text: ## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n
+direct 1 reg-late-payment#article-4 (hard) via rules/payment-terms.md:7 (rule-payment-terms requires) — text: ## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n

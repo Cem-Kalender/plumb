@@ -333,7 +333,7 @@ fn stale_reports_escalated_with_exit_6() {
     assert_eq!(
         out.stdout,
         format!(
-            "escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\n{PERIOD_DIFF}  requirement 1 {REQUIREMENT_LINE}\nplumb stale: 0 unresolved, 1 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
+            "escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\n{PERIOD_DIFF}  direct 1 {REQUIREMENT_LINE}\nplumb stale: 0 unresolved, 1 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
         )
     );
     // Unresolved wins over escalated: exit 1 (the escalation is inert after another change).
@@ -391,7 +391,7 @@ fn lock_refuses_with_escalated_items() {
     assert_eq!(
         out.stdout,
         format!(
-            "refused by escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\nrefused by escalated finding in a touched file: procedures/disputes.md:1: constraint.min: {MIN_MESSAGE} [0] — fix: {MIN_FIX} — escalated, question: {Q_FINDING}\nplumb lock: refused (0 unresolved stale dependents, 0 findings in touched files; 2 escalated items waiting on the user)\n"
+            "refused by escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\nrefused by escalated finding in a touched file: procedures/disputes.md:1: constraint.min: {MIN_MESSAGE} [0] — fix: {MIN_FIX} — escalated, question: {Q_FINDING}\nplumb lock: refused (0 unresolved, 1 escalated, 0 findings in touched files, 1 escalated finding)\n"
         )
     );
 }

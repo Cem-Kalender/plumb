@@ -64,3 +64,15 @@ Formats: [docs/lock-format.md](docs/lock-format.md).
 Add `plumb plugin --check` (when the integration is committed) and copy the target branch's
 `plumb.snapshot` next to its lock for `plumb stale --baseline` ([docs/ci.md](docs/ci.md),
 [examples/github-actions/plumb.yml](examples/github-actions/plumb.yml)).
+
+### Agent eval follow-ups
+
+- Requirement lines in `stale` text and in the post-edit hook use the label `direct <distance>`
+  (as `plumb requirements` and the dependents block), not `requirement 1`.
+- A whole-document requirement's `text` (JSON and text) is the document without its
+  frontmatter; the snapshot still holds the whole file.
+- `plumb lock`'s refusal summary uses the counts and words of `stale`
+  (`n unresolved, m escalated, …`); the MCP `lock` tool's guidance for a refusal caused only by
+  escalated items is `wait-on-user`.
+- The guide and docs/claude-code.md say that `plumb.snapshot` is plumb's record of old texts,
+  not live content.

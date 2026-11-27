@@ -129,7 +129,7 @@
           }
         },
         "text": {
-          "description": "Current normalized source text, for distance-1 entries only.",
+          "description": "Current normalized source text, for distance-1 entries only: a section from its heading,\na file without its frontmatter (from the first non-blank line after it).",
           "type": [
             "string",
             "null"

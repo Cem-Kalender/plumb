@@ -432,7 +432,7 @@ pub fn post_edit(
             entries: run
                 .requirements
                 .iter()
-                .map(|e| render::requirement_line("requirement", e))
+                .map(|e| render::requirement_line("direct", e))
                 .collect(),
             command: format!("plumb requirements {rel}"),
         });

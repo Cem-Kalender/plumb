@@ -158,7 +158,7 @@ Nothing may exist only in `content`.
 | `escalate` done | `wait-on-user` | tell the user the question when finishing; nothing is locked until the user decides | — |
 | `new` with `fill_in`/`constraints` | `fix-findings` | fill in, then validate | `plumb validate` |
 | `new`, `link`, `rename_id` done | `none` | written / nothing to change | — |
-| `lock` refused / written | `review` / `none` | review the unresolved dependents, fix the findings / locked | `plumb stale` / — |
+| `lock` refused / refused only by escalated items / written | `review` / `wait-on-user` / `none` | review the unresolved dependents, fix the findings / every open item is escalated: finish and tell the user the questions, do not lock / locked | `plumb stale` / — / — |
 
 When lists were cut, the message adds how to narrow the call (`address`, `path`, `limit`) and
 the command that returns everything. The exact texts are in `crates/plumb/src/mcp/tools.rs`
