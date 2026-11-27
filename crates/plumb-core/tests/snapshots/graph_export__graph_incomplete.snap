@@ -478,7 +478,8 @@ expression: env.to_json()
             "path": "definitions/grace-b.md",
             "line": 6
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "type.unknown",
@@ -488,7 +489,8 @@ expression: env.to_json()
         "message": "unknown document type `definiton`",
         "fix": "use one of the types in plumb.toml: definition, procedure, regulation, rule",
         "suggestion": "definition",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "frontmatter.duplicate-key",
@@ -497,7 +499,8 @@ expression: env.to_json()
         "value": "title",
         "message": "key `title` appears more than once",
         "fix": "keep one `title` entry and delete the other",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "frontmatter.malformed",
@@ -506,7 +509,8 @@ expression: env.to_json()
         "value": "title: a: b",
         "message": "frontmatter is not valid YAML: mapping values are not allowed in this context",
         "fix": "fix the YAML syntax on this line",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "frontmatter.missing",
@@ -515,7 +519,8 @@ expression: env.to_json()
         "value": "",
         "message": "file has no frontmatter block",
         "fix": "start the file with a `---` block containing at least `id` and `type`, or exclude it from the corpus in plumb.toml",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "id.missing",
@@ -524,7 +529,8 @@ expression: env.to_json()
         "value": "",
         "message": "the frontmatter has no `id`",
         "fix": "add `id: <prefix>-<slug>` with the prefix of the document type",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "type.missing",
@@ -533,7 +539,8 @@ expression: env.to_json()
         "value": "",
         "message": "the frontmatter has no `type`",
         "fix": "add `type: <doc-type>`; known types: definition, procedure, regulation, rule",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "frontmatter.unsupported",
@@ -542,7 +549,8 @@ expression: env.to_json()
         "value": "anchor",
         "message": "YAML anchors are not supported in frontmatter",
         "fix": "remove the anchor and write the value out in full",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "id.format",
@@ -552,7 +560,8 @@ expression: env.to_json()
         "message": "ID `proc_bad` must start with `proc-` (the prefix of type `procedure`)",
         "fix": "use `proc-<slug>` with a slug of lowercase letters, digits and single hyphens, at most 60 characters",
         "suggestion": "proc-bad",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "id.duplicate",
@@ -566,7 +575,8 @@ expression: env.to_json()
             "path": "procedures/dup-b.md",
             "line": 2
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "id.duplicate",
@@ -580,7 +590,8 @@ expression: env.to_json()
             "path": "procedures/dup-a.md",
             "line": 2
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "constraint.min",
@@ -589,7 +600,8 @@ expression: env.to_json()
         "value": "0",
         "message": "constraint \"Every procedure carries out at least one rule.\": a procedure needs at least 1 `requires` reference to a rule, found 0",
         "fix": "add `requires` references to a rule (plumb link)",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "ref.unknown-target",
@@ -599,7 +611,8 @@ expression: env.to_json()
         "message": "no document has the ID `rule-bsae`",
         "fix": "fix the ID, or create the target document (plumb new)",
         "suggestion": "rule-base",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "ref.unknown-anchor",
@@ -608,7 +621,8 @@ expression: env.to_json()
         "value": "rule-base#s9",
         "message": "`rule-base` has no section with the anchor `s9`",
         "fix": "fix the anchor, or add `<!-- plumb:anchor <anchor> -->` under the target heading",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "ref.unknown-type",
@@ -618,7 +632,8 @@ expression: env.to_json()
         "message": "unknown reference type `requries`",
         "fix": "use a reference type declared in plumb.toml",
         "suggestion": "requires",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "ref.malformed",
@@ -627,7 +642,8 @@ expression: env.to_json()
         "value": "Rule-Base",
         "message": "`Rule-Base` is not a valid target `<id>[#<anchor>]`",
         "fix": "write the target as an ID, optionally followed by `#<anchor>`, in lowercase letters, digits and hyphens",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "ref.self",
@@ -636,7 +652,8 @@ expression: env.to_json()
         "value": "proc-refs#step-6",
         "message": "`proc-refs#step-6` refers to itself or to a section or file that contains it",
         "fix": "remove the reference; a section already depends on its own content",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "ref.deleted-target",
@@ -645,7 +662,8 @@ expression: env.to_json()
         "value": "reg-gone",
         "message": "target `reg-gone` was deleted since the last lock (was at `regulations/gone.md`)",
         "fix": "point the reference at the target's new ID or anchor, or remove it; for a moved section use plumb rename-id",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "ref.ambiguous-target",
@@ -654,7 +672,8 @@ expression: env.to_json()
         "value": "proc-dup",
         "message": "target `proc-dup` is declared more than once, so this reference is not used",
         "fix": "make the target unique (see the id.duplicate or anchor.duplicate finding), then keep this reference",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "ref.ambiguous-target",
@@ -663,7 +682,8 @@ expression: env.to_json()
         "value": "rule-markers#dup",
         "message": "target `rule-markers#dup` is declared more than once, so this reference is not used",
         "fix": "make the target unique (see the id.duplicate or anchor.duplicate finding), then keep this reference",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "field.invalid",
@@ -673,7 +693,8 @@ expression: env.to_json()
         "message": "field `status`: `aproved` is not one of: draft, approved",
         "fix": "give `status` a valid value (one of: draft, approved)",
         "suggestion": "approved",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "cycle",
@@ -691,7 +712,8 @@ expression: env.to_json()
             "path": "rules/cyc.md",
             "line": 10
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "constraint.forbid",
@@ -700,7 +722,8 @@ expression: env.to_json()
         "value": "proc-status",
         "message": "constraint \"Regulations never depend on internal procedures.\": a regulation must not have hard references to a procedure",
         "fix": "remove this reference, or change its type to one the constraint allows",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "field.invalid",
@@ -709,7 +732,8 @@ expression: env.to_json()
         "value": "2024-13-01",
         "message": "field `effective`: `2024-13-01` is not a valid date YYYY-MM-DD",
         "fix": "give `effective` a valid value (a date YYYY-MM-DD)",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "field.unknown",
@@ -718,7 +742,8 @@ expression: env.to_json()
         "value": "tittle",
         "message": "field `tittle` is not declared for type `rule`",
         "fix": "remove it, or declare it under [doc_types.rule.fields] in plumb.toml",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "constraint.max",
@@ -727,7 +752,8 @@ expression: env.to_json()
         "value": "3",
         "message": "constraint \"A rule implements at most two regulation passages.\": a rule may have at most 2 `requires` references to a regulation, found 3",
         "fix": "remove `requires` references to a regulation until at most 2 remain",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "marker.level1",
@@ -736,7 +762,8 @@ expression: env.to_json()
         "value": "<!-- plumb:anchor top -->",
         "message": "markers are not allowed under a level-1 (`#`) heading",
         "fix": "declare file-level references in the frontmatter `refs` map instead",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "marker.malformed",
@@ -745,7 +772,8 @@ expression: env.to_json()
         "value": "<!-- plumb:requires -->",
         "message": "malformed plumb marker: a marker needs a keyword and one argument",
         "fix": "write the marker as `<!-- plumb:<keyword> <argument> -->` on its own line",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "marker.misplaced",
@@ -754,7 +782,8 @@ expression: env.to_json()
         "value": "<!-- plumb:see-also def-invoice -->",
         "message": "marker is not in a heading's marker block, so it is ignored",
         "fix": "move the marker directly under the heading of the section it belongs to",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "anchor.multiple",
@@ -763,7 +792,8 @@ expression: env.to_json()
         "value": "b2",
         "message": "heading already has the anchor `b`",
         "fix": "remove the extra anchor marker; a heading has exactly one anchor",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "anchor.required",
@@ -772,7 +802,8 @@ expression: env.to_json()
         "value": "C",
         "message": "this heading declares references but has no anchor, so they are ignored",
         "fix": "add `<!-- plumb:anchor <anchor-id> -->` as the first line under the heading",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "anchor.format",
@@ -782,7 +813,8 @@ expression: env.to_json()
         "message": "anchor `Bad_Anchor` must be lowercase letters, digits and single hyphens, at most 40 characters; it cannot be referenced",
         "fix": "edit the anchor marker to the slug form; until then nothing can reference this section",
         "suggestion": "bad-anchor",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "anchor.duplicate",
@@ -796,7 +828,8 @@ expression: env.to_json()
             "path": "rules/markers.md",
             "line": 31
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "anchor.duplicate",
@@ -810,7 +843,8 @@ expression: env.to_json()
             "path": "rules/markers.md",
             "line": 28
           }
-        ]
+        ],
+        "escalation_question": null
       },
       {
         "rule": "field.missing",
@@ -819,7 +853,8 @@ expression: env.to_json()
         "value": "title",
         "message": "required field `title` of type `rule` is missing",
         "fix": "add `title: …` (a single value)",
-        "related": []
+        "related": [],
+        "escalation_question": null
       },
       {
         "rule": "field.unknown",
@@ -829,7 +864,8 @@ expression: env.to_json()
         "message": "field `tittle` is not declared for type `rule`",
         "fix": "remove it, or declare it under [doc_types.rule.fields] in plumb.toml",
         "suggestion": "title",
-        "related": []
+        "related": [],
+        "escalation_question": null
       }
     ]
   },

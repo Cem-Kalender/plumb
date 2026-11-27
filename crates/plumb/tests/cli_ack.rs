@@ -281,7 +281,7 @@ fn caveat_is_stored_and_shown_until_pruned() {
         out.stdout,
         format!(
             "acknowledged: proc-approval#step-1 depends on rule-payment-terms#limits (changed since the baseline) — caveat: {CAVEAT}\n\
-             plumb stale: 0 unresolved, 0 updated, 1 acknowledged (baseline: committed lock)\n"
+             plumb stale: 0 unresolved, 0 escalated, 0 updated, 1 acknowledged (baseline: committed lock)\n"
         )
     );
     let out = common::assert_deterministic(&["--format", "json", "stale"], dir.path());

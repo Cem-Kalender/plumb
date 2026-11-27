@@ -1,0 +1,24 @@
+schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["**/.*/**"]
+
+[id]
+slug_max_len = 60
+
+[anchor]
+max_len = 40
+
+[doc_types.note]
+description = "A short note."
+id_prefix = "note"
+dir = "notes"
+
+[ref_types.mentions]
+description = "The source mentions the target.\nNo dependency."
+class = "soft"
+
+[ref_types.see-also]
+description = "Related reading."
+class = "soft"

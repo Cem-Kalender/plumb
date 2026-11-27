@@ -82,6 +82,9 @@ pub fn finding_line(f: &Finding) -> String {
             .collect();
         s.push_str(&format!("; see {}", related.join(", ")));
     }
+    if let Some(q) = &f.escalation_question {
+        s.push_str(&format!(" — escalated, question: {}", esc(q)));
+    }
     s
 }
 
@@ -242,17 +245,22 @@ fn caveat_suffix(caveat: Option<&str>) -> String {
     caveat.map_or_else(String::new, |c| format!(" — caveat: {}", esc(c)))
 }
 
-/// `<status>: <dependent> depends on <dependency> (<why>)`, see [`stale_why`], plus the caveat
-/// of an acknowledged pair (002 FR-039).
+/// `<status>: <dependent> depends on <dependency> (<why>)`, see [`stale_why`], plus
+/// ` — question: <q>` for an escalated pair (002 FR-008) and ` — caveat: <c>` for an
+/// acknowledged pair (002 FR-039).
 pub fn stale_line(e: &StaleEntry) -> String {
-    format!(
-        "{}: {} depends on {} ({}){}",
+    let mut s = format!(
+        "{}: {} depends on {} ({})",
         e.status.as_str(),
         e.dependent,
         e.dependency,
-        stale_why(e),
-        caveat_suffix(e.caveat.as_deref())
-    )
+        stale_why(e)
+    );
+    if let Some(q) = &e.question {
+        s.push_str(&format!(" — question: {}", esc(q)));
+    }
+    s.push_str(&caveat_suffix(e.caveat.as_deref()));
+    s
 }
 
 /// Why a pair is stale: its dependency changed or was deleted since the baseline, or, for a
@@ -303,8 +311,8 @@ pub fn stale_summary(s: &Staleness) -> String {
     let mut line = match r.baseline {
         None => "plumb stale: no baseline (no plumb.lock and no --baseline); run `plumb lock` to create one".to_string(),
         Some(b) => format!(
-            "plumb stale: {} unresolved, {} updated, {} acknowledged (baseline: {b} lock)",
-            r.counts.unresolved, r.counts.updated, r.counts.acknowledged
+            "plumb stale: {} unresolved, {} escalated, {} updated, {} acknowledged (baseline: {b} lock)",
+            r.counts.unresolved, r.counts.escalated, r.counts.updated, r.counts.acknowledged
         ),
     };
     if !s.complete {
@@ -325,6 +333,15 @@ pub fn lock_lines(r: &LockResult) -> Vec<String> {
             finding_line(f)
         ));
     }
+    for e in &r.refused_by.escalated {
+        lines.push(format!("refused by {}", stale_line(e)));
+    }
+    for f in &r.refused_by.escalated_findings {
+        lines.push(format!(
+            "refused by escalated finding in a touched file: {}",
+            finding_line(f)
+        ));
+    }
     for f in &r.untouched {
         lines.push(format!("untouched (not blocking): {}", finding_line(f)));
     }
@@ -340,15 +357,26 @@ pub fn lock_summary(r: &LockResult, errors: bool) -> String {
             plural(r.untouched_findings, "finding", "findings")
         ),
         None if errors => "plumb lock: not written (input errors above)".to_string(),
-        None => format!(
-            "plumb lock: refused ({}, {} in touched files)",
-            plural(
-                r.refused_by.unresolved.len(),
-                "unresolved stale dependent",
-                "unresolved stale dependents"
-            ),
-            plural(r.refused_by.findings.len(), "finding", "findings")
-        ),
+        None => {
+            let mut s = format!(
+                "plumb lock: refused ({}, {} in touched files",
+                plural(
+                    r.refused_by.unresolved.len(),
+                    "unresolved stale dependent",
+                    "unresolved stale dependents"
+                ),
+                plural(r.refused_by.findings.len(), "finding", "findings")
+            );
+            let waiting = r.refused_by.escalated.len() + r.refused_by.escalated_findings.len();
+            if waiting > 0 {
+                s.push_str(&format!(
+                    "; {} waiting on the user",
+                    plural(waiting, "escalated item", "escalated items")
+                ));
+            }
+            s.push(')');
+            s
+        }
     }
 }
 
@@ -400,6 +428,9 @@ pub fn ack_lines(r: &plumb_core::acks::AckResult) -> Vec<String> {
     for a in &r.added {
         lines.push(format!("acknowledged: {}", entry(a)));
     }
+    for e in &r.removed_escalations {
+        lines.push(format!("escalation removed: {}", escalation_line(e)));
+    }
     for a in &r.pruned {
         lines.push(format!("pruned: {}", entry(a)));
     }
@@ -409,6 +440,58 @@ pub fn ack_lines(r: &plumb_core::acks::AckResult) -> Vec<String> {
         r.pruned.len(),
         if r.normalized {
             ", plumb.acks normalized"
+        } else {
+            ""
+        }
+    ));
+    lines
+}
+
+/// One escalation as a line: `<dependent> on <dependency> at <fp>[ (origin <o> at <fp>)]` or
+/// `finding <path> <rule> [<value>]`, then ` — question: <q>`.
+pub fn escalation_line(e: &plumb_core::escalations::Escalation) -> String {
+    use plumb_core::escalations::Escalation;
+    match e {
+        Escalation::Pair(p) => {
+            let mut s = format!("{} on {} at {}", p.dependent, p.dependency, p.fp);
+            if let (Some(o), Some(ofp)) = (&p.origin, &p.origin_fp) {
+                s.push_str(&format!(" (origin {o} at {ofp})"));
+            }
+            format!("{s} — question: {}", esc(&p.question))
+        }
+        Escalation::Finding(f) => format!(
+            "finding {} {} [{}] — question: {}",
+            esc(f.finding.path.as_str()),
+            esc(&f.finding.rule),
+            esc(&f.finding.value),
+            esc(&f.question)
+        ),
+    }
+}
+
+/// `escalate` text output: one line per added or pruned entry, the refusal, and a summary line.
+pub fn escalate_lines(r: &plumb_core::edit::escalate::EscalateResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(x) = &r.refused {
+        lines.push(format!(
+            "plumb escalate: refused ({}): {}",
+            x.code,
+            esc(&x.message)
+        ));
+        return lines;
+    }
+    for e in &r.added {
+        lines.push(format!("escalated: {}", escalation_line(e)));
+    }
+    for e in &r.pruned {
+        lines.push(format!("pruned: {}", escalation_line(e)));
+    }
+    lines.push(format!(
+        "plumb escalate: {} added, {} pruned{}",
+        r.added.len(),
+        r.pruned.len(),
+        if r.normalized {
+            ", plumb.escalations normalized"
         } else {
             ""
         }
@@ -452,6 +535,8 @@ mod tests {
             refused_by: RefusedBy {
                 findings: vec![one],
                 unresolved: vec![],
+                escalated: vec![],
+                escalated_findings: vec![],
             },
             ..LockResult::default()
         };

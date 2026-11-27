@@ -4,4 +4,4 @@ unresolved: proc-dunning#step-1 depends on rule-reminders#first-reminder (review
 unresolved: proc-invoice-approval#step-1 depends on rule-payment-terms#standard-term (changed since the baseline)
 unresolved: proc-invoice-approval#step-2 depends on rule-payment-terms#standard-term (changed since the baseline)
 acknowledged: rule-reminders#first-reminder depends on rule-payment-terms#standard-term (changed since the baseline)
-plumb stale: 4 unresolved, 0 updated, 1 acknowledged (baseline: committed lock)
+plumb stale: 4 unresolved, 0 escalated, 0 updated, 1 acknowledged (baseline: committed lock)

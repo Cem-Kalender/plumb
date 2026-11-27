@@ -28,7 +28,7 @@ use petgraph::graph::NodeIndex;
 
 use crate::Parsed;
 use crate::acks::Ack;
-use crate::escalations::Escalation;
+use crate::escalations::PairIndex;
 use crate::graph::EdgeKind;
 use crate::lockfile::Lock;
 use crate::model::Address;
@@ -46,11 +46,11 @@ pub(crate) fn passed_on(
     current: &BTreeMap<Address, &str>,
     direct: &BTreeMap<(Address, Address), StaleEntry>,
     acks: &[Ack],
-    escalations: &[Escalation],
+    escalated: &PairIndex<'_>,
 ) -> Vec<StaleEntry> {
-    // Passed-on acknowledgements and escalations: (dependent, dependency, origin) →
-    // (fp, origin_fp) recorded, with an acknowledgement's caveat (FR-039). Entries without an
-    // origin never apply to a passed-on pair.
+    // Passed-on acknowledgements: (dependent, dependency, origin) → (fp, origin_fp) recorded,
+    // with an acknowledgement's caveat (FR-039). Entries without an origin never apply to a
+    // passed-on pair. Escalations are matched by the shared index (`stale_against`).
     type Acked<'a> = Vec<(&'a str, &'a str, Option<&'a str>)>;
     let mut acked: BTreeMap<OriginKey<'_>, Acked<'_>> = BTreeMap::new();
     for a in acks {
@@ -60,18 +60,6 @@ pub(crate) fn passed_on(
                 .entry((&a.dependent, &a.dependency, o))
                 .or_default()
                 .push((&a.fp, ofp, a.caveat.as_deref()));
-        }
-    }
-    let mut escalated: BTreeMap<OriginKey<'_>, Vec<(&str, &str, &str)>> = BTreeMap::new();
-    for e in escalations {
-        if let Escalation::Pair(p) = e
-            && let (Some(o), Some(ofp)) = (&p.origin, &p.origin_fp)
-        {
-            crate::work::lookup(escalated.len());
-            escalated
-                .entry((&p.dependent, &p.dependency, o))
-                .or_default()
-                .push((&p.fp, ofp, &p.question));
         }
     }
 
@@ -135,16 +123,12 @@ pub(crate) fn passed_on(
                                 .find(|(fp, ofp, _)| *fp == now && *ofp == origin_fp)
                         });
                         let is_acked = applying.is_some();
-                        crate::work::lookup(escalated.len());
-                        let question =
-                            escalated
-                                .get(&(dependent, dependency, &origin))
-                                .and_then(|v| {
-                                    v.iter()
-                                        .filter(|(fp, ofp, _)| *fp == now && *ofp == origin_fp)
-                                        .map(|(_, _, q)| *q)
-                                        .min()
-                                });
+                        let question = escalated.question(
+                            dependent,
+                            dependency,
+                            now,
+                            Some((&origin, origin_fp)),
+                        );
                         let status = pair_status(updated, is_acked, question.is_some());
                         if status == StaleStatus::Acknowledged {
                             let next = (dependent.clone(), origin.clone());
