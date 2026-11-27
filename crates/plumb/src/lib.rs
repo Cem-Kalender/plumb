@@ -155,6 +155,8 @@ pub(crate) fn dispatch(
             out,
         ),
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
+        Command::Check => commands::check::run(cli, env, out),
+        Command::Status => commands::status::run(cli, env, out),
         Command::Ack {
             dependent,
             on,

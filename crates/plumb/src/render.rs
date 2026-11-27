@@ -627,6 +627,186 @@ pub fn escalate_lines(r: &plumb_core::edit::escalate::EscalateResult) -> Vec<Str
     lines
 }
 
+/// The last line of `plumb check` (002 FR-034): the outcome in plain words (`None`: input
+/// errors, no outcome).
+pub fn check_summary(c: Option<&plumb_core::completion::Completion>, has_lock: bool) -> String {
+    use plumb_core::completion::Outcome;
+    let Some(c) = c else {
+        return "plumb check: could not check completion (input errors above); fix them and run plumb check again".into();
+    };
+    let waiting = c.escalated_pairs.len() + c.escalated_findings.len();
+    match c.outcome {
+        Outcome::Complete => "plumb check: complete — nothing is open".into(),
+        Outcome::WaitingOnUser => format!(
+            "plumb check: waiting on the user — {} the user must decide, nothing else is open",
+            plural(waiting, "escalated item", "escalated items")
+        ),
+        Outcome::Blocked => {
+            // Without a lock every file counts as changed (as in `plumb status`).
+            let place = if has_lock {
+                " in files changed since the last lock"
+            } else {
+                ""
+            };
+            let mut s = format!(
+                "plumb check: blocked — {}, {}{place}",
+                plural(
+                    c.unresolved.len(),
+                    "unresolved dependent",
+                    "unresolved dependents"
+                ),
+                plural(
+                    c.findings.len(),
+                    "validation finding",
+                    "validation findings"
+                )
+            );
+            if waiting > 0 {
+                s.push_str(&format!(
+                    "; {} waiting on the user",
+                    plural(waiting, "escalated item", "escalated items")
+                ));
+            }
+            s
+        }
+    }
+}
+
+/// How many changed addresses `plumb status` text lists; the rest are counted, with the command
+/// that lists all of them.
+pub const STATUS_CHANGED_SHOWN: usize = 20;
+
+/// `plumb status` text (002 FR-035): the overview lines, then (after any error lines, printed
+/// by the command) the next-step lines. Short and in plain words: addresses, questions,
+/// caveats, counts, the next step and the commands that show details; never section texts.
+pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<String>) {
+    use plumb_core::escalations::Escalation;
+    let mut lines = Vec::new();
+    let has_lock = r.baseline.is_some();
+    if has_lock {
+        lines.push("Last lock: plumb.lock (everything below is compared with it).".to_string());
+        if r.changed.is_empty() {
+            lines.push("Changed since the last lock: nothing.".into());
+        } else {
+            lines.push(format!(
+                "Changed since the last lock ({}):",
+                r.changed.len()
+            ));
+            for c in r.changed.iter().take(STATUS_CHANGED_SHOWN) {
+                let deleted = if c.deleted { " (deleted)" } else { "" };
+                lines.push(format!("  {}{deleted}", c.address));
+            }
+            if r.changed.len() > STATUS_CHANGED_SHOWN {
+                lines.push(format!(
+                    "  … and {} more: plumb status --format json",
+                    r.changed.len() - STATUS_CHANGED_SHOWN
+                ));
+            }
+        }
+    } else {
+        lines.push(
+            "No lock yet: there is no plumb.lock, so there is nothing to compare changes with."
+                .into(),
+        );
+    }
+    if r.review.is_empty() {
+        lines.push("Needs review: nothing.".into());
+    } else {
+        lines.push(format!(
+            "Needs review ({}), because something they depend on changed:",
+            r.review.len()
+        ));
+        for e in &r.review {
+            let why = match &e.passed_on {
+                Some(p) => format!(
+                    "; passed on: {} was acknowledged after {} changed",
+                    p.reviewed, p.origin
+                ),
+                None if e.current_fp == plumb_core::stale::DELETED => ", which was deleted".into(),
+                None => ", which changed".into(),
+            };
+            lines.push(format!(
+                "  {} depends on {}{why}",
+                e.dependent, e.dependency
+            ));
+        }
+    }
+    let waiting = r.escalated_pairs.len() + r.escalated_findings.len();
+    if waiting == 0 {
+        lines.push("Waiting on the user: nothing.".into());
+    } else {
+        lines.push(format!("Waiting on the user ({waiting}):"));
+        for e in &r.escalated_pairs {
+            lines.push(format!(
+                "  {} depends on {}: {}",
+                e.dependent,
+                e.dependency,
+                esc(e.question.as_deref().unwrap_or_default())
+            ));
+        }
+        for f in &r.escalated_findings {
+            lines.push(format!(
+                "  {}:{}: {} (finding {} [{}])",
+                esc(f.path.as_str()),
+                f.line,
+                esc(f.escalation_question.as_deref().unwrap_or_default()),
+                f.rule.as_str(),
+                esc(&f.value)
+            ));
+        }
+    }
+    if !r.caveats.is_empty() {
+        lines.push(format!(
+            "Caveats noted when acknowledging ({}), shown until plumb ack --prune removes them:",
+            r.caveats.len()
+        ));
+        for a in &r.caveats {
+            lines.push(format!(
+                "  {} on {}: {}",
+                a.dependent,
+                a.dependency,
+                esc(a.caveat.as_deref().unwrap_or_default())
+            ));
+        }
+    }
+    if !r.touched_findings.is_empty() {
+        let place = if has_lock {
+            " in files changed since the last lock"
+        } else {
+            ""
+        };
+        lines.push(format!(
+            "Validation findings{place}: {}. List them: plumb validate",
+            r.touched_findings.len()
+        ));
+    }
+    if !r.inert_escalations.is_empty() {
+        lines.push(format!(
+            "Escalations that no longer apply ({}); remove them with plumb escalate --prune:",
+            r.inert_escalations.len()
+        ));
+        for e in &r.inert_escalations {
+            lines.push(match e {
+                Escalation::Pair(p) => format!("  {} on {}", p.dependent, p.dependency),
+                Escalation::Finding(f) => format!(
+                    "  {} {} [{}]",
+                    esc(f.finding.path.as_str()),
+                    esc(&f.finding.rule),
+                    esc(&f.finding.value)
+                ),
+            });
+        }
+    }
+    if !r.review.is_empty() || !r.escalated_pairs.is_empty() {
+        lines.push("Old and new text of what changed: plumb stale".into());
+    }
+    let mut next = vec![format!("Next step: {}", esc(&r.next_step.message))];
+    if let Some(c) = &r.next_step.command {
+        next.push(format!("Run: {c}"));
+    }
+    (lines, next)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

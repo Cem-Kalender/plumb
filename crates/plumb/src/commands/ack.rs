@@ -101,13 +101,10 @@ pub fn run(
             }));
         }
     }
-    let code = if !errors.is_empty() {
-        Exit::Input
-    } else if run.result.refused.is_some() {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
+    let code = Exit::most_severe([
+        Exit::when(!errors.is_empty(), Exit::Input),
+        Exit::when(run.result.refused.is_some(), Exit::Negative),
+    ]);
     let mut sorted = errors.clone();
     sorted.sort();
     crate::emit(

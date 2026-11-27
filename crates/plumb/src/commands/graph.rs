@@ -20,13 +20,10 @@ pub fn run(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
     };
     let e = export(&corpus);
     let errors = located_input_errors(cli, env, &e.errors, None);
-    let code = if !corpus.input_errors.is_empty() {
-        Exit::Input
-    } else if !e.complete {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
+    let code = Exit::most_severe([
+        Exit::when(!corpus.input_errors.is_empty(), Exit::Input),
+        Exit::when(!e.complete, Exit::Negative),
+    ]);
     match cli.format {
         Format::Json => {
             let _ = write!(

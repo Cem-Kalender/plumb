@@ -520,6 +520,46 @@ pub fn finding_index(escalations: &[Escalation]) -> BTreeMap<&FindingKey, &str> 
     index
 }
 
+/// Which escalations still apply (FR-006, FR-013): a pair entry while it escalates a pair
+/// against the committed lock (`escalated_pairs` of the completion check: its fingerprints are
+/// current and the pair is neither updated nor acknowledged); a finding entry while a finding
+/// with its key exists anywhere (touched or not). Every other entry is inert: `plumb status`
+/// lists it and `plumb escalate --prune` removes it, both through this one rule.
+#[derive(Debug, Default)]
+pub struct Applying<'a> {
+    pairs: BTreeSet<EscalationKey<'a>>,
+    findings: BTreeSet<FindingKey>,
+}
+
+impl<'a> Applying<'a> {
+    /// `escalated_pairs`: the pairs whose status is `escalated`; `findings`: every finding of
+    /// the corpus.
+    pub fn new<'f>(
+        escalated_pairs: &'a [StaleEntry],
+        findings: impl IntoIterator<Item = &'f Finding>,
+    ) -> Applying<'a> {
+        let mut out = Applying::default();
+        for e in escalated_pairs {
+            crate::work::lookup(out.pairs.len());
+            out.pairs.insert(pair_key(e));
+        }
+        for f in findings {
+            crate::work::lookup(out.findings.len());
+            out.findings.insert(finding_key(f));
+        }
+        out
+    }
+
+    /// Whether `e` still applies.
+    pub fn applies(&self, e: &Escalation) -> bool {
+        crate::work::lookup(self.pairs.len() + self.findings.len());
+        match e {
+            Escalation::Pair(_) => self.pairs.contains(&e.key()),
+            Escalation::Finding(f) => self.findings.contains(&f.finding),
+        }
+    }
+}
+
 /// The key of a finding: (path, rule code, value) (FR-004a).
 pub fn finding_key(f: &Finding) -> FindingKey {
     FindingKey {

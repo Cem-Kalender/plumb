@@ -21,6 +21,7 @@ pub mod requirements;
 pub mod schema;
 pub mod snapshot;
 pub mod stale;
+pub mod status;
 pub mod text_change;
 pub mod textdiff;
 pub mod validate;

@@ -1,0 +1,363 @@
+//! `plumb status` (002 FR-035, FR-036, FR-039, FR-013; data-model.md `StatusReport`): a
+//! plain-language overview of the knowledge base against its committed lock, and the one next
+//! step chosen by a fixed rule from plumb's own states.
+//!
+//! Every list comes from the completion check ([`crate::completion`]), so status, `check`, the
+//! stop hook and `lock` never disagree about what is open. Status adds what changed since the
+//! lock, every caveat in `plumb.acks` (until `ack --prune` removes its acknowledgement), the
+//! escalations that no longer apply (the ones `escalate --prune` removes), whether the lock is
+//! out of date, and the next step.
+//!
+//! The next step (FR-036), the first that applies:
+//! 1. `fix-error`: some input could not be read (a schema error has no overview at all; the CLI
+//!    exits 3 before one exists);
+//! 2. `fix-findings`: findings in files changed since the lock that are not escalated;
+//! 3. `review`: unresolved stale pairs;
+//! 4. `wait-on-user`: escalated pairs or findings, repeating the questions;
+//! 5. `lock`: nothing open, but `plumb.lock` or `plumb.snapshot` is missing or differs from what
+//!    `plumb lock` would write (what `plumb lock --check` compares);
+//! 6. `none`.
+
+use serde::Serialize;
+
+use crate::acks::Ack;
+use crate::completion::Completion;
+use crate::escalations::{Applying, Escalation};
+use crate::model::Address;
+use crate::stale::StaleEntry;
+use crate::validate::finding::Finding;
+use crate::{Corpus, InputError, Parsed};
+
+/// An address that changed since the lock (data-model.md `StatusReport.changed`): its
+/// fingerprint differs from the lock's, or the lock lacks it (new), or the lock has it and the
+/// corpus no longer does (`deleted`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct ChangedAddress {
+    pub address: Address,
+    pub deleted: bool,
+}
+
+/// data-model.md `NextStep.kind`, in the order of the rule (FR-036).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum NextStepKind {
+    FixError,
+    FixFindings,
+    Review,
+    WaitOnUser,
+    Lock,
+    None,
+}
+
+/// data-model.md `NextStep`: what to do next, in plain words, and the command that does it or
+/// shows the details (`null` when there is none: the user decides, or nothing is to do).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct NextStep {
+    pub kind: NextStepKind,
+    pub message: String,
+    pub command: Option<String>,
+}
+
+/// data-model.md `StatusReport` (the `result` of `plumb status`; contracts/output-json.md).
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct StatusReport {
+    /// `committed` when `plumb.lock` exists, `null` when there is no lock yet.
+    pub baseline: Option<&'static str>,
+    /// Addresses changed since the lock, sorted by address; empty without a lock.
+    pub changed: Vec<ChangedAddress>,
+    /// Unresolved stale pairs (passed-on pairs have `passed_on` set), with full texts.
+    pub review: Vec<StaleEntry>,
+    /// Escalated stale pairs, with their questions.
+    pub escalated_pairs: Vec<StaleEntry>,
+    /// Escalated findings in files changed since the lock, with their questions.
+    pub escalated_findings: Vec<Finding>,
+    /// Every acknowledgement in `plumb.acks` with a caveat, until `ack --prune` removes it
+    /// (FR-039).
+    pub caveats: Vec<Ack>,
+    /// Escalations that no longer apply (FR-013); `escalate --prune` removes exactly these.
+    /// Empty without a lock (prune needs one).
+    pub inert_escalations: Vec<Escalation>,
+    /// Findings in files changed since the lock that are not escalated (they block).
+    pub touched_findings: Vec<Finding>,
+    pub next_step: NextStep,
+}
+
+/// A status run.
+#[derive(Clone, Debug)]
+pub struct StatusRun {
+    pub result: StatusReport,
+    pub complete: bool,
+    pub errors: Vec<InputError>,
+}
+
+/// The status of the corpus against its committed lock.
+pub fn status(corpus: &Corpus) -> StatusRun {
+    let parsed = corpus.parse();
+    let c = crate::completion::completion_parsed(corpus, &parsed);
+    let changed = changed(corpus, &parsed);
+    // What `plumb lock --check` compares: the lock and (002 US2) the snapshot.
+    let lock_current = corpus.lock.is_some()
+        && corpus.lock_text.as_deref() == Some(crate::lockfile::render_parsed(&parsed).as_str())
+        && corpus.snapshot.as_deref()
+            == Some(crate::snapshot::render_corpus(corpus, &parsed).as_str());
+    let inert_escalations = inert(corpus, &c);
+    let mut caveats: Vec<Ack> = crate::acks::entries(corpus)
+        .into_iter()
+        .filter(|a| a.caveat.is_some())
+        .collect();
+    caveats.sort();
+    caveats.dedup();
+    let mut errors = corpus.input_errors.clone();
+    errors.sort();
+    let next_step = next_step(&c, corpus.lock.is_some(), lock_current, !errors.is_empty());
+    StatusRun {
+        result: StatusReport {
+            baseline: corpus.lock.as_ref().map(|_| "committed"),
+            changed,
+            review: c.unresolved,
+            escalated_pairs: c.escalated_pairs,
+            escalated_findings: c.escalated_findings,
+            caveats,
+            inert_escalations,
+            touched_findings: c.findings,
+            next_step,
+        },
+        complete: corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
+        errors,
+    }
+}
+
+/// Merge of the lock's nodes and the current fingerprints, both sorted by address: linear.
+fn changed(corpus: &Corpus, parsed: &Parsed) -> Vec<ChangedAddress> {
+    let Some(lock) = &corpus.lock else {
+        return Vec::new();
+    };
+    let current = crate::stale::current_fingerprints(parsed);
+    let mut out = Vec::new();
+    let (mut old, mut new) = (lock.nodes.iter().peekable(), current.iter().peekable());
+    loop {
+        crate::work::step(1);
+        let (in_lock, in_corpus) = (
+            old.peek().map(|(a, n)| (*a, n.fp.as_str())),
+            new.peek().map(|(a, fp)| (*a, **fp)),
+        );
+        match (in_lock, in_corpus) {
+            (None, None) => break,
+            (Some((a, _)), b) if b.is_none_or(|(b, _)| a < b) => {
+                out.push(ChangedAddress {
+                    address: a.clone(),
+                    deleted: true,
+                });
+                old.next();
+            }
+            (a, Some((b, _))) if a.is_none_or(|(a, _)| b < a) => {
+                out.push(ChangedAddress {
+                    address: b.clone(),
+                    deleted: false,
+                });
+                new.next();
+            }
+            (Some((a, fp_then)), Some((_, fp_now))) => {
+                if fp_then != fp_now {
+                    out.push(ChangedAddress {
+                        address: a.clone(),
+                        deleted: false,
+                    });
+                }
+                old.next();
+                new.next();
+            }
+            // Unreachable: equal addresses are the arm above.
+            _ => break,
+        }
+    }
+    out
+}
+
+/// The escalations in `plumb.escalations` that no longer apply ([`Applying`]), sorted; empty
+/// without a lock.
+pub fn inert(corpus: &Corpus, c: &Completion) -> Vec<Escalation> {
+    if corpus.lock.is_none() {
+        return Vec::new();
+    }
+    let applying = Applying::new(
+        &c.escalated_pairs,
+        c.findings
+            .iter()
+            .chain(&c.escalated_findings)
+            .chain(&c.untouched),
+    );
+    let mut out: Vec<Escalation> = crate::escalations::entries(corpus)
+        .into_iter()
+        .filter(|e| !applying.applies(e))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// The next step (FR-036), from plumb's states only.
+pub fn next_step(c: &Completion, has_lock: bool, lock_current: bool, errors: bool) -> NextStep {
+    let step = |kind, message: String, command: Option<&str>| NextStep {
+        kind,
+        message,
+        command: command.map(str::to_string),
+    };
+    if errors {
+        return step(
+            NextStepKind::FixError,
+            "Fix the input errors listed with this overview: plumb could not read part of the knowledge base, so the overview may be incomplete.".into(),
+            None,
+        );
+    }
+    if !c.findings.is_empty() {
+        let n = c.findings.len();
+        let them = if n == 1 { "it" } else { "one" };
+        let place = if has_lock {
+            "in files changed since the last lock"
+        } else {
+            "(there is no lock yet, so every file counts as changed)"
+        };
+        return step(
+            NextStepKind::FixFindings,
+            format!(
+                "Fix the {} {place}, or escalate {them} to the user if only the user can decide.",
+                plural(n, "validation finding", "validation findings")
+            ),
+            Some("plumb validate"),
+        );
+    }
+    if !c.unresolved.is_empty() {
+        let n = c.unresolved.len();
+        return step(
+            NextStepKind::Review,
+            format!(
+                "Review the {}: {}update it, acknowledge it if it still holds, or escalate it to the user if only the user can decide.",
+                plural(n, "unresolved dependent", "unresolved dependents"),
+                if n == 1 { "" } else { "for each one, " }
+            ),
+            Some("plumb stale"),
+        );
+    }
+    let questions: Vec<String> = c
+        .escalated_pairs
+        .iter()
+        .map(|e| {
+            format!(
+                "{} on {}: {}",
+                e.dependent,
+                e.dependency,
+                e.question.as_deref().unwrap_or_default()
+            )
+        })
+        .chain(c.escalated_findings.iter().map(|f| {
+            format!(
+                "{}: {} (finding {} [{}])",
+                f.path,
+                f.escalation_question.as_deref().unwrap_or_default(),
+                f.rule.as_str(),
+                f.value
+            )
+        }))
+        .enumerate()
+        .map(|(i, q)| format!("({}) {q}", i + 1))
+        .collect();
+    if !questions.is_empty() {
+        return step(
+            NextStepKind::WaitOnUser,
+            format!(
+                "The knowledge base is waiting on the user's decision on {}: {} Answer {}; the agent then updates, acknowledges or fixes {}.",
+                plural(questions.len(), "escalated item", "escalated items"),
+                questions.join(" "),
+                if questions.len() == 1 {
+                    "the question"
+                } else {
+                    "each question"
+                },
+                if questions.len() == 1 {
+                    "the item"
+                } else {
+                    "each item"
+                }
+            ),
+            None,
+        );
+    }
+    if !has_lock {
+        return step(
+            NextStepKind::Lock,
+            "Nothing is open, but there is no lock yet. Record the current state, so later changes can be checked against it.".into(),
+            Some("plumb lock"),
+        );
+    }
+    if !lock_current {
+        return step(
+            NextStepKind::Lock,
+            "Nothing is open, but the lock (plumb.lock and plumb.snapshot) is out of date. Record the current state.".into(),
+            Some("plumb lock"),
+        );
+    }
+    step(
+        NextStepKind::None,
+        "Nothing to do: nothing is open and the lock matches the knowledge base.".into(),
+        None,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Corpus;
+    use crate::model::RelPath;
+    use crate::schema::parse_schema;
+
+    /// Rules `0..n`; rule `i` has the section text `text(i)`, or is absent when it is `None`.
+    fn rules(n: usize, text: impl Fn(usize) -> Option<&'static str>) -> Corpus {
+        let mut c =
+            Corpus::new(parse_schema(include_str!("../../../examples/schema/plumb.toml")).unwrap());
+        for i in 0..n {
+            let Some(body) = text(i) else { continue };
+            c.insert_file(
+                RelPath::new(&format!("rules/r{i:06}.md")).unwrap(),
+                &format!(
+                    "---\nid: rule-r{i:06}\ntype: rule\ntitle: R\n---\n# R\n\n## S\n<!-- plumb:anchor s -->\n\n{body}\n"
+                ),
+            );
+        }
+        c
+    }
+
+    /// What changed since the lock is one merge of two sorted lists: with every other rule
+    /// changed, every third deleted and a quarter more added, 4× the rules cost less than 6×
+    /// the counted work.
+    #[test]
+    fn changed_work_is_linear() {
+        let measure = |n: usize| {
+            let old = rules(n, |_| Some("Old."));
+            let mut now = rules(n + n / 4, |i| match i {
+                i if i % 3 == 0 && i < n => None,
+                i if i % 2 == 0 => Some("New."),
+                _ => Some("Old."),
+            });
+            let (lock, errors) = crate::lockfile::read_lock(&crate::lockfile::render(&old));
+            assert!(errors.is_empty());
+            now.lock = Some(lock);
+            let parsed = now.parse();
+            crate::work::take();
+            let changed = super::changed(&now, &parsed);
+            let w = crate::work::take();
+            assert!(changed.iter().any(|c| c.deleted));
+            assert!(changed.len() > n / 2);
+            w
+        };
+        let (small, large) = (measure(500), measure(2000));
+        assert!(small > 0 && large < small * 6, "{small} → {large}");
+    }
+}

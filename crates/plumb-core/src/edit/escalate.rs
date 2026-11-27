@@ -12,8 +12,8 @@ use serde::Serialize;
 
 use super::EditPlan;
 use crate::escalations::{
-    Escalation, EscalationKey, FindingEscalation, FindingKey, PairEscalation, entries, finding_key,
-    normalized, read_escalations, render_escalations, writable,
+    Applying, Escalation, EscalationKey, FindingEscalation, FindingKey, PairEscalation, entries,
+    finding_key, normalized, read_escalations, render_escalations, writable,
 };
 use crate::model::{Address, RelPath};
 use crate::stale::{DELETED, StaleStatus};
@@ -276,43 +276,32 @@ pub fn escalate_finding(corpus: &Corpus, req: &FindingRequest<'_>) -> EscalateRu
 /// `plumb escalate --prune` (FR-006): remove exactly the entries that no longer apply. A pair
 /// entry applies while it escalates a pair against the committed lock (its fingerprints are
 /// current and the pair is neither updated nor acknowledged); a finding entry applies while a
-/// finding with its key exists (anywhere, so validation output never changes). Removing an
+/// finding with its key exists (anywhere, so validation output never changes). The rule is
+/// [`Applying`], shared with `plumb status` (inert escalations, FR-013). Removing an
 /// entry that does not apply never changes a staleness or validation result. Refused without a
 /// lock (`no-lock`).
 pub fn prune(corpus: &Corpus) -> EscalateRun {
     if let Err(r) = check_writable(corpus) {
         return *r;
     }
-    let Some(lock) = &corpus.lock else {
+    if corpus.lock.is_none() {
         return refuse(
             corpus,
             "no-lock",
             "there is no plumb.lock to compare escalations with; run plumb lock first".into(),
         );
-    };
-    let parsed = corpus.parse();
-    let pairs = crate::stale::pairs(corpus, &parsed, lock);
-    let mut applying: BTreeMap<EscalationKey<'_>, ()> = BTreeMap::new();
-    for e in pairs.iter().filter(|e| e.status == StaleStatus::Escalated) {
-        crate::work::lookup(applying.len());
-        applying.insert(crate::escalations::pair_key(e), ());
     }
-    let findings = crate::validate::validate_parsed(corpus, &parsed)
-        .result
-        .findings;
-    let mut existing: BTreeMap<FindingKey, ()> = BTreeMap::new();
-    for f in &findings {
-        crate::work::lookup(existing.len());
-        existing.insert(finding_key(f), ());
-    }
+    let c = crate::completion::completion(corpus);
+    let applying = Applying::new(
+        &c.escalated_pairs,
+        c.findings
+            .iter()
+            .chain(&c.escalated_findings)
+            .chain(&c.untouched),
+    );
     let (mut kept, mut pruned) = (Vec::new(), Vec::new());
     for e in entries(corpus) {
-        crate::work::lookup(applying.len() + existing.len());
-        let applies = match &e {
-            Escalation::Pair(_) => applying.contains_key(&e.key()),
-            Escalation::Finding(f) => existing.contains_key(&f.finding),
-        };
-        if applies {
+        if applying.applies(&e) {
             kept.push(e);
         } else {
             pruned.push(e);

@@ -157,7 +157,7 @@ Ordered like impact: (`distance`, `address`). Cycles are reported as `CycleCompo
 | `changed` | `Vec<Address>` | Addresses whose fp differs from the baseline or that it lacks; deleted ones marked. |
 | `review` | `Vec<StaleEntry>` | Unresolved, passed-on marked. |
 | `escalated` | as in Completion | |
-| `caveats` | `Vec<Ack>` | Every acknowledgement with a caveat in `plumb.acks` (until pruned, FR-039). |
+| `caveats` | `Vec<Ack>` | Every acknowledgement with a caveat in `plumb.acks` (FR-039). A caveat stays listed while its acknowledgement is in `plumb.acks`; `ack --prune` keeps an acknowledgement while the lock records its fingerprint, so it is removed only after the dependency changed again and was locked. |
 | `inert_escalations` | `Vec<Escalation>` | FR-013. |
 | `touched_findings` | `n` plus the list in JSON | |
 | `next_step` | `NextStep` | `{ kind, message, command? }`; `kind` ∈ `fix-error`, `fix-findings`, `review`, `wait-on-user`, `lock`, `none` (FR-036 order). |

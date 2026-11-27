@@ -54,13 +54,10 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
         },
     );
     let errors = located_input_errors(cli, env, &i.errors, None);
-    let code = if !corpus.input_errors.is_empty() {
-        Exit::Input
-    } else if i.result.refused.is_some() {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
+    let code = Exit::most_severe([
+        Exit::when(!corpus.input_errors.is_empty(), Exit::Input),
+        Exit::when(i.result.refused.is_some(), Exit::Negative),
+    ]);
     match cli.format {
         Format::Json => {
             let _ = write!(
@@ -137,15 +134,11 @@ pub fn run_changed(
                 .into(),
         ));
     }
-    let code = if !corpus.input_errors.is_empty() {
-        Exit::Input
-    } else if i.no_baseline {
-        Exit::NoBaseline
-    } else if i.result.refused.is_some() {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
+    let code = Exit::most_severe([
+        Exit::when(!corpus.input_errors.is_empty(), Exit::Input),
+        Exit::when(i.no_baseline, Exit::NoBaseline),
+        Exit::when(i.result.refused.is_some(), Exit::Negative),
+    ]);
     match cli.format {
         Format::Json => {
             let _ = write!(

@@ -185,13 +185,10 @@ pub fn run(
             }));
         }
     }
-    let code = if !errors.is_empty() {
-        Exit::Input
-    } else if run.result.refused.is_some() {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
+    let code = Exit::most_severe([
+        Exit::when(!errors.is_empty(), Exit::Input),
+        Exit::when(run.result.refused.is_some(), Exit::Negative),
+    ]);
     match cli.format {
         Format::Json => {
             let _ = write!(

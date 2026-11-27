@@ -30,16 +30,8 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
     );
     let mut errors = located_input_errors(cli, env, &r.errors, None);
     let code = Exit::most_severe([
-        if corpus.input_errors.is_empty() {
-            Exit::Ok
-        } else {
-            Exit::Input
-        },
-        if r.result.refused.is_some() {
-            Exit::Negative
-        } else {
-            Exit::Ok
-        },
+        Exit::when(!corpus.input_errors.is_empty(), Exit::Input),
+        Exit::when(r.result.refused.is_some(), Exit::Negative),
     ]);
     match cli.format {
         Format::Json => {

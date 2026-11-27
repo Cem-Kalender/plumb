@@ -41,6 +41,11 @@ impl Exit {
         }
     }
 
+    /// `code` when `cond` holds, else `Ok`: one candidate for [`Exit::most_severe`].
+    pub fn when(cond: bool, code: Exit) -> Exit {
+        if cond { code } else { Exit::Ok }
+    }
+
     /// The code that wins when several apply.
     pub fn most_severe(codes: impl IntoIterator<Item = Exit>) -> Exit {
         codes
@@ -74,5 +79,15 @@ mod tests {
         assert_eq!(Exit::most_severe([]), Ok);
         assert_eq!(Exit::most_severe([NoBaseline, Negative]), NoBaseline);
         assert_eq!(Exit::most_severe([NoBaseline, Input]), Input);
+    }
+
+    #[test]
+    fn when_is_ok_unless_the_condition_holds() {
+        assert_eq!(Exit::when(true, Negative), Negative);
+        assert_eq!(Exit::when(false, Negative), Ok);
+        assert_eq!(
+            Exit::most_severe([Exit::when(false, Input), Exit::when(true, WaitingOnUser)]),
+            WaitingOnUser
+        );
     }
 }
