@@ -82,6 +82,9 @@ pub enum Command {
         origin: Option<String>,
         #[arg(long)]
         reason: Option<String>,
+        /// Something the user should know although no change is needed (002 FR-039).
+        #[arg(long)]
+        caveat: Option<String>,
         #[arg(long)]
         prune: bool,
         #[arg(long)]

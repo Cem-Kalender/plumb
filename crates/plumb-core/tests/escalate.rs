@@ -288,6 +288,7 @@ fn two_origins() -> Corpus {
                 dependency: origin,
                 origin: None,
                 reason: "Its own text still holds.",
+                caveat: None,
             },
         );
         assert_eq!(run.result.refused, None);
@@ -391,6 +392,7 @@ fn escalating_a_passed_on_pair() {
             dependency: "rule-i#s",
             origin: Some("rule-o2#s"),
             reason: "The user decided: the reminder states no rate.",
+            caveat: None,
         },
     );
     assert_eq!(run.result.refused, None);
@@ -416,6 +418,7 @@ fn ack_removes_the_matching_escalation() {
             dependency: DEPENDENCY,
             origin: None,
             reason,
+            caveat: None,
         },
     );
     assert_eq!(run.result.refused, None);
@@ -435,6 +438,7 @@ fn ack_removes_the_matching_escalation() {
             dependency: DEPENDENCY,
             origin: None,
             reason,
+            caveat: None,
         },
     );
     assert!(run.result.removed_escalations.is_empty());

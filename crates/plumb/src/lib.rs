@@ -151,6 +151,7 @@ pub(crate) fn dispatch(
             on,
             origin,
             reason,
+            caveat,
             prune,
             normalize,
         } => commands::ack::run(
@@ -161,6 +162,7 @@ pub(crate) fn dispatch(
                 on: on.as_deref(),
                 origin: origin.as_deref(),
                 reason: reason.as_deref(),
+                caveat: caveat.as_deref(),
                 prune: *prune,
                 normalize: *normalize,
             },

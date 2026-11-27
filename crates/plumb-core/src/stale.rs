@@ -247,15 +247,17 @@ pub fn stale_against(
     acks: &[Ack],
     escalations: &[Escalation],
 ) -> Vec<StaleEntry> {
-    // Active direct acknowledgements: (dependent, dependency) → acknowledged fingerprints.
-    // Passed-on acknowledgements (with an origin) never apply to a direct pair.
-    let mut acked: BTreeMap<(&Address, &Address), Vec<&str>> = BTreeMap::new();
+    // Active direct acknowledgements: (dependent, dependency) → acknowledged fingerprints, with
+    // each entry's caveat (002 FR-039). Passed-on acknowledgements (with an origin) never apply
+    // to a direct pair.
+    type Acked<'a> = Vec<(&'a str, Option<&'a str>)>;
+    let mut acked: BTreeMap<(&Address, &Address), Acked<'_>> = BTreeMap::new();
     for a in acks.iter().filter(|a| a.origin.is_none()) {
         crate::work::lookup(acked.len());
         acked
             .entry((&a.dependent, &a.dependency))
             .or_default()
-            .push(a.fp.as_str());
+            .push((a.fp.as_str(), a.caveat.as_deref()));
     }
     let escalated = PairIndex::new(escalations);
     let current = current_fingerprints(parsed);
@@ -269,9 +271,10 @@ pub fn stale_against(
         }
         let dependent_now = current.get(dependent).copied();
         crate::work::lookup(acked.len());
-        let is_acked = acked
+        let applying = acked
             .get(&(dependent, dependency))
-            .is_some_and(|fps| fps.contains(&now));
+            .and_then(|fps| fps.iter().find(|(fp, _)| *fp == now));
+        let is_acked = applying.is_some();
         let updated = !matches!(
             baseline.nodes.get(dependent),
             Some(b) if Some(b.fp.as_str()) == dependent_now
@@ -287,6 +290,9 @@ pub fn stale_against(
                     now.to_string(),
                     status,
                 );
+                if status == StaleStatus::Acknowledged {
+                    e.caveat = applying.and_then(|(_, c)| c.map(str::to_string));
+                }
                 if status == StaleStatus::Escalated {
                     e.question = question.map(str::to_string);
                 }
