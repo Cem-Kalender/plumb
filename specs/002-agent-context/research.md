@@ -242,8 +242,15 @@ and get a verification task. Local Claude Code: 2.1.332.
   `outputSchema` = the command's committed JSON Schema extended by the three fields. `isError` is
   true only for exit codes 2, 3 and 5; negative results (1, 4, 6) are normal results with
   `exit_code`. Contract: [contracts/mcp.md](contracts/mcp.md) "Results".
-- **Narrowing parameters**: `address` (status, check, stale, impact, requirements, validate by
-  path) and `limit` (maximum entries per list).
+- **Narrowing parameters**: `address` (status, check, stale), `path` (validate), the target
+  itself (impact, requirements) and `limit` (maximum entries per list).
+- **Argument errors** (US6b, lead decision): MCP `2025-11-25` recommends input validation
+  errors as tool execution errors, which the model sees, rather than JSON-RPC errors, which it
+  does not. Unknown or mistyped arguments, missing required ones and a wrong `escalate`
+  combination are therefore tool results with `isError: true` and a usage-error envelope
+  (`exit_code` 2, error code `invalid-argument`, the argument named in the message). An unknown
+  tool name and malformed `tools/call` params stay `-32602`; unknown methods `-32601`, bad JSON
+  `-32700`, non-requests `-32600` (contracts/mcp.md).
 - **Rationale**: Principle III (never silent), stays below every documented Claude Code threshold.
 - **Spike T004 outcome (2026-11-27, Claude Code 2.1.332, headless)**: when a `tools/call` result
   has both `content` (a text block) and `structuredContent`, the model receives **only

@@ -14,7 +14,7 @@ use plumb_core::edit::escalate::{
 };
 use plumb_core::output::{Envelope, OutputError};
 
-use crate::cli::{Cli, Format};
+use crate::cli::Cli;
 use crate::exit::Exit;
 use crate::{Env, load, located_input_errors, render, resolve_root};
 
@@ -189,23 +189,20 @@ pub fn run(
         Exit::when(!errors.is_empty(), Exit::Input),
         Exit::when(run.result.refused.is_some(), Exit::Negative),
     ]);
-    match cli.format {
-        Format::Json => {
-            let _ = write!(
-                out,
-                "{}",
-                Envelope::new("escalate", run.complete, &run.result, errors).to_json()
-            );
-        }
-        Format::Text => {
+    let mut sorted = errors.clone();
+    sorted.sort();
+    crate::emit(
+        cli,
+        out,
+        || Envelope::new("escalate", run.complete, &run.result, errors).to_json(),
+        |out| {
             for line in render::escalate_lines(&run.result) {
                 let _ = writeln!(out, "{line}");
             }
-            errors.sort();
-            for e in &errors {
+            for e in &sorted {
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
-        }
-    }
+        },
+    );
     code.code()
 }

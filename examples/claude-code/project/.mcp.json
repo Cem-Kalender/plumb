@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "plumb": {
+      "command": "plumb",
+      "args": [
+        "--expect-version",
+        "0.1.0",
+        "--root",
+        "${CLAUDE_PROJECT_DIR}/kb",
+        "mcp"
+      ]
+    }
+  }
+}

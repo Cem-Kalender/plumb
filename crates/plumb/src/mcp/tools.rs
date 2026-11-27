@@ -34,6 +34,8 @@ enum Kind {
     Str,
     Bool,
     Limit,
+    /// `{path, rule, value}`, all strings (escalate's `finding`).
+    Finding,
 }
 
 /// Whether a list's entries are the first blocks of the text output: one line per entry plus
@@ -71,9 +73,81 @@ struct Spec {
     lists: &'static [ListRef],
     /// How to narrow the call, for the guidance when lists were cut.
     narrow: &'static str,
+    /// The text output is not entries first (status, check): when lists were narrowed or cut,
+    /// the text drops every entry line naming an address or path that the cut result lacks.
+    filter_text: bool,
 }
 
-const SPECS: [Spec; 8] = [
+const SPECS: [Spec; 12] = [
+    Spec {
+        name: "status",
+        command: "status",
+        params: &[("address", Kind::Str, false), ("limit", Kind::Limit, false)],
+        write: false,
+        lists: &[
+            list("changed", TextMap::Never),
+            list("review", TextMap::Never),
+            list("escalated_pairs", TextMap::Never),
+            list("escalated_findings", TextMap::Never),
+            list("caveats", TextMap::Never),
+            list("inert_escalations", TextMap::Never),
+            list("touched_findings", TextMap::Never),
+        ],
+        narrow: "call status with `address` or `limit`",
+        filter_text: true,
+    },
+    Spec {
+        name: "check",
+        command: "check",
+        params: &[("address", Kind::Str, false), ("limit", Kind::Limit, false)],
+        write: false,
+        lists: &[
+            list("unresolved", TextMap::Never),
+            list("findings", TextMap::Never),
+            list("escalated_pairs", TextMap::Never),
+            list("escalated_findings", TextMap::Never),
+            list("new_caveats", TextMap::Never),
+        ],
+        narrow: "call check with `address` or `limit`",
+        filter_text: true,
+    },
+    Spec {
+        name: "requirements",
+        command: "requirements",
+        params: &[
+            ("target", Kind::Str, true),
+            ("soft", Kind::Bool, false),
+            ("limit", Kind::Limit, false),
+        ],
+        write: false,
+        lists: &[
+            list("items", TextMap::Always),
+            list("direct", TextMap::Always),
+            list("transitive", TextMap::Always),
+            list("soft", TextMap::Always),
+            list("cycles", TextMap::Always),
+        ],
+        narrow: "call requirements with a narrower `target` or with `limit`",
+        filter_text: false,
+    },
+    Spec {
+        name: "escalate",
+        command: "escalate",
+        params: &[
+            ("dependent", Kind::Str, false),
+            ("dependency", Kind::Str, false),
+            ("origin", Kind::Str, false),
+            ("finding", Kind::Finding, false),
+            ("question", Kind::Str, true),
+        ],
+        write: true,
+        lists: &[
+            list("added", TextMap::Always),
+            list("pruned", TextMap::Always),
+        ],
+        narrow: "run the command below",
+        filter_text: false,
+    },
     Spec {
         name: "validate",
         command: "validate",
@@ -84,6 +158,7 @@ const SPECS: [Spec; 8] = [
             list("cycles", TextMap::Never),
         ],
         narrow: "call validate with `path` or `limit`",
+        filter_text: false,
     },
     Spec {
         name: "impact",
@@ -103,6 +178,7 @@ const SPECS: [Spec; 8] = [
             list("cycles", TextMap::Always),
         ],
         narrow: "call impact with a narrower `target` or with `limit`",
+        filter_text: false,
     },
     Spec {
         name: "stale",
@@ -111,6 +187,7 @@ const SPECS: [Spec; 8] = [
         write: false,
         lists: &[list("entries", TextMap::Always)],
         narrow: "call stale with `address` or `limit`",
+        filter_text: false,
     },
     Spec {
         name: "ack",
@@ -128,6 +205,7 @@ const SPECS: [Spec; 8] = [
             list("pruned", TextMap::Always),
         ],
         narrow: "run the command below",
+        filter_text: false,
     },
     Spec {
         name: "new",
@@ -140,6 +218,7 @@ const SPECS: [Spec; 8] = [
         write: true,
         lists: &[list("edits", TextMap::WhenNoErrors)],
         narrow: "run the command below",
+        filter_text: false,
     },
     Spec {
         name: "link",
@@ -152,6 +231,7 @@ const SPECS: [Spec; 8] = [
         write: true,
         lists: &[list("edits", TextMap::WhenNoErrors)],
         narrow: "run the command below",
+        filter_text: false,
     },
     Spec {
         name: "rename_id",
@@ -160,6 +240,7 @@ const SPECS: [Spec; 8] = [
         write: true,
         lists: &[list("edits", TextMap::WhenNoErrors)],
         narrow: "run the command below",
+        filter_text: false,
     },
     Spec {
         name: "lock",
@@ -180,6 +261,7 @@ const SPECS: [Spec; 8] = [
             list("untouched", TextMap::Always),
         ],
         narrow: "run the command below",
+        filter_text: false,
     },
 ];
 
@@ -201,41 +283,77 @@ impl Args<'_> {
     }
 }
 
-/// Unknown arguments, wrong types and missing required arguments are `-32602` naming the
-/// argument. Values are not checked against the schema's enums here: the command refuses an
-/// unknown document or reference type itself, with a suggestion, and runs with the current
-/// schema (FR-043).
-fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, RpcError> {
+/// An argument problem: the argument and what is wrong. Reported as a tool result with
+/// `isError: true` (MCP 2025-11-25: input validation errors are tool execution errors, so the
+/// model sees them), never as a JSON-RPC error.
+struct BadArgument {
+    /// Names the argument.
+    message: String,
+}
+
+fn bad(_argument: &str, message: String) -> BadArgument {
+    BadArgument { message }
+}
+
+/// Unknown arguments, wrong types, missing required arguments and (escalate) a wrong
+/// combination are [`BadArgument`]s. Values are not checked against the schema's enums here:
+/// the command refuses an unknown document or reference type itself, with a suggestion, and
+/// runs with the current schema (FR-043).
+fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadArgument> {
     for (k, v) in args {
         let Some((_, kind, _)) = spec.params.iter().find(|(n, _, _)| n == k) else {
-            return Err(RpcError::invalid_params(
+            return Err(bad(
                 k,
-                format!("Invalid params: tool `{}` has no argument `{k}`", spec.name),
+                format!("tool `{}` has no argument `{k}`", spec.name),
             ));
         };
         let ok = match kind {
             Kind::Str => v.is_string(),
             Kind::Bool => v.is_boolean(),
             Kind::Limit => v.as_u64().is_some_and(|n| n >= 1),
+            Kind::Finding => v.as_object().is_some_and(|o| {
+                o.len() == 3
+                    && ["path", "rule", "value"]
+                        .iter()
+                        .all(|f| o.get(*f).is_some_and(Value::is_string))
+            }),
         };
         if !ok {
             let want = match kind {
                 Kind::Str => "a string",
                 Kind::Bool => "a boolean",
                 Kind::Limit => "an integer of at least 1",
+                Kind::Finding => "an object with exactly the strings `path`, `rule` and `value`",
             };
-            return Err(RpcError::invalid_params(
-                k,
-                format!("Invalid params: argument `{k}` must be {want}"),
-            ));
+            return Err(bad(k, format!("argument `{k}` must be {want}")));
         }
     }
     for (k, _, required) in spec.params {
         if *required && !args.contains_key(*k) {
-            return Err(RpcError::invalid_params(
-                k,
-                format!("Invalid params: missing required argument `{k}`"),
+            return Err(bad(k, format!("missing required argument `{k}`")));
+        }
+    }
+    if spec.name == "escalate" {
+        let has = |k: &str| args.contains_key(k);
+        let pair = has("dependent") || has("dependency") || has("origin");
+        if pair && has("finding") {
+            return Err(bad(
+                "finding",
+                "give either `dependent` and `dependency` (a stale pair) or `finding`, not both"
+                    .into(),
             ));
+        }
+        if !has("finding") {
+            for k in ["dependent", "dependency"] {
+                if !has(k) {
+                    return Err(bad(
+                        k,
+                        format!(
+                            "missing argument `{k}`: give `dependent` and `dependency` (a stale pair) or `finding`"
+                        ),
+                    ));
+                }
+            }
         }
     }
     Ok(Args(args))
@@ -273,6 +391,46 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             (argv, words)
         }
         "stale" => (vec!["stale".into()], vec!["stale".into()]),
+        "status" => (vec!["status".into()], vec!["status".into()]),
+        "check" => (vec!["check".into()], vec!["check".into()]),
+        "requirements" => {
+            let mut argv = vec!["requirements".to_string()];
+            let mut words = argv.clone();
+            if a.flag("soft") {
+                argv.push("--soft".into());
+                words.push("--soft".into());
+            }
+            argv.extend(["--".to_string(), s("target")]);
+            words.push(shell_word(&s("target")));
+            (argv, words)
+        }
+        "escalate" => {
+            let mut argv = vec!["escalate".to_string()];
+            match a.0.get("finding") {
+                Some(f) => {
+                    let f = |k: &str| f[k].as_str().unwrap_or_default().to_string();
+                    argv.extend([
+                        format!("--finding={}", f("path")),
+                        format!("--rule={}", f("rule")),
+                        format!("--value={}", f("value")),
+                        format!("--question={}", s("question")),
+                    ]);
+                }
+                None => {
+                    argv.push(format!("--on={}", s("dependency")));
+                    if let Some(origin) = a.str("origin") {
+                        argv.push(format!("--origin={origin}"));
+                    }
+                    argv.extend([
+                        format!("--question={}", s("question")),
+                        "--".to_string(),
+                        s("dependent"),
+                    ]);
+                }
+            }
+            // Lists the escalations with their questions.
+            (argv, vec!["status".into()])
+        }
         "ack" => {
             let mut argv = vec!["ack".to_string(), format!("--on={}", s("dependency"))];
             if let Some(origin) = a.str("origin") {
@@ -359,7 +517,7 @@ fn run(ctx: &Ctx<'_, '_>, argv: Vec<OsString>, text_copy: bool) -> Run {
     }
 }
 
-/// Run a tool. Unknown tools and bad arguments are `-32602`; everything else, including a
+/// Run a tool. An unknown tool is `-32602`; everything else, including bad arguments and a
 /// corpus root that cannot be resolved (FR-044), is a tool result.
 pub fn call(ctx: &Ctx<'_, '_>, name: &str, args: &Map<String, Value>) -> Result<Value, RpcError> {
     let Some(spec) = SPECS.iter().find(|s| s.name == name) else {
@@ -368,7 +526,11 @@ pub fn call(ctx: &Ctx<'_, '_>, name: &str, args: &Map<String, Value>) -> Result<
             format!("Invalid params: unknown tool `{name}`"),
         ));
     };
-    let a = check(spec, args)?;
+    let mismatch = crate::context::version_mismatch(ctx.cli);
+    let a = match check(spec, args) {
+        Ok(a) => a,
+        Err(b) => return Ok(bad_argument(spec, &b, mismatch.as_ref())),
+    };
     let (tail, full_command) = command_line(spec, &a);
     let argv = |root: Option<&std::path::Path>, format: &str| {
         let mut v: Vec<OsString> = vec!["plumb".into()];
@@ -432,7 +594,25 @@ pub fn call(ctx: &Ctx<'_, '_>, name: &str, args: &Map<String, Value>) -> Result<
         envelope,
         &String::from_utf8_lossy(&text),
         &full_command,
+        mismatch.as_ref(),
     ))
+}
+
+/// A [`BadArgument`] as a tool result: the envelope of a usage error (exit 2, `result: null`,
+/// one error of kind `usage` with code `invalid-argument`), `isError: true`.
+fn bad_argument(
+    spec: &Spec,
+    b: &BadArgument,
+    mismatch: Option<&crate::context::VersionMismatch>,
+) -> Value {
+    let mut e = plumb_core::output::OutputError::new("usage", b.message.clone());
+    e.code = Some("invalid-argument".into());
+    let text = render::error_line(&e);
+    let env = plumb_core::output::Envelope::new(spec.command, false, Value::Null, vec![e]);
+    let envelope = serde_json::to_value(&env).expect("envelopes serialize");
+    let no_args = Map::new();
+    let args = Args(&no_args);
+    result(spec, &args, 2, envelope, &text, "", mismatch)
 }
 
 fn usage_envelope(command: &str, message: &str) -> Value {
@@ -474,12 +654,31 @@ fn keep(spec: &Spec, a: &Args<'_>, list: &ListRef, entry: &Value) -> bool {
                 p.is_empty() || path == p || path.starts_with(&format!("{p}/"))
             }
         },
-        ("stale", "entries") => match a.str("address") {
+        ("stale" | "status" | "check", _) => match a.str("address") {
             None => true,
-            Some(addr) => ["dependent", "dependency"].iter().any(|k| {
-                let x = entry[*k].as_str().unwrap_or_default();
-                x == addr || x.starts_with(&format!("{addr}#"))
-            }),
+            Some(addr) => {
+                let inside = |x: &str| x == addr || x.starts_with(&format!("{addr}#"));
+                // The addresses of an entry: its own fields, or those of the one object it
+                // wraps (an inert pair escalation).
+                let fields = |o: &Map<String, Value>| -> Vec<String> {
+                    ["dependent", "dependency", "address"]
+                        .iter()
+                        .filter_map(|k| o.get(*k).and_then(Value::as_str).map(str::to_string))
+                        .collect()
+                };
+                let mut found = entry.as_object().map(fields).unwrap_or_default();
+                if found.is_empty()
+                    && let Some(o) = entry.as_object()
+                {
+                    for v in o.values() {
+                        if let Some(inner) = v.as_object() {
+                            found.extend(fields(inner));
+                        }
+                    }
+                }
+                // Entries without an address (findings) are kept.
+                found.is_empty() || found.iter().any(|x| inside(x))
+            }
         },
         _ => true,
     }
@@ -494,7 +693,9 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
     match code {
         2 => (
             "fix-error",
-            format!("The {tool} call could not run: see `errors`."),
+            format!(
+                "The {tool} call could not run: correct the arguments as `errors` says, then call {tool} again."
+            ),
             None,
         ),
         3 => (
@@ -516,7 +717,63 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
             "There is no baseline: no plumb.lock exists yet. Call lock to create one.".into(),
             Some("plumb lock".into()),
         ),
+        _ if spec.name == "status" && r["next_step"].is_object() => (
+            match r["next_step"]["kind"].as_str().unwrap_or("none") {
+                "fix-error" => "fix-error",
+                "fix-findings" => "fix-findings",
+                "review" => "review",
+                "wait-on-user" => "wait-on-user",
+                "lock" => "lock",
+                _ => "none",
+            },
+            r["next_step"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            r["next_step"]["command"].as_str().map(str::to_string),
+        ),
         _ => match spec.name {
+            "status" => ("none", "Nothing to do.".into(), None),
+            "check" if code == 6 => (
+                "wait-on-user",
+                "Waiting on the user: every open item is escalated. Finish and tell the user the questions; do not lock.".into(),
+                None,
+            ),
+            "check" if code == 1 => (
+                "review",
+                "Blocked: resolve each listed item (update the dependent, acknowledge it only when it still holds as written, or escalate it when the decision belongs to the user; fix the listed findings), then call check again.".into(),
+                Some("plumb check".into()),
+            ),
+            "check" => (
+                "lock",
+                "Complete: nothing is open. Call lock to record the reviewed state.".into(),
+                Some("plumb lock".into()),
+            ),
+            "requirements" if code == 1 => (
+                "fix-error",
+                "The target was refused: correct it as `result.refused.fix` says, then call requirements again.".into(),
+                None,
+            ),
+            "requirements" if len("direct") + len("transitive") + len("soft") == 0 => (
+                "none",
+                "The target has no requirements.".into(),
+                None,
+            ),
+            "requirements" => (
+                "review",
+                "Keep the change consistent with each listed requirement. If the intended change contradicts one of them, do not edit: ask the user first.".into(),
+                None,
+            ),
+            "escalate" if code == 1 => (
+                "fix-error",
+                "The escalation was refused: see `result.refused`.".into(),
+                None,
+            ),
+            "escalate" => (
+                "wait-on-user",
+                "Escalated in plumb.escalations. It does not block you; when you finish, tell the user the question. Nothing is locked until the user decides.".into(),
+                None,
+            ),
             "validate" if code == 1 => (
                 "fix-findings",
                 "Fix each finding as its `fix` says, then call validate again.".into(),
@@ -589,6 +846,7 @@ fn result(
     envelope: Value,
     cli_text: &str,
     full_command: &str,
+    mismatch: Option<&crate::context::VersionMismatch>,
 ) -> Value {
     let (kind, message, command) = guidance(spec, code, &envelope);
     let lists: Vec<Vec<Value>> = spec
@@ -661,6 +919,10 @@ fn result(
             sc["truncation"] =
                 json!({"truncated": true, "omitted": total, "full_command": full_command});
         }
+        if let Some(m) = mismatch {
+            sc["version_mismatch"] =
+                json!({"message": m.message, "expected": m.expected, "running": m.running});
+        }
         sc
     };
     let mut sc = assemble(&kept, &omitted);
@@ -693,7 +955,8 @@ fn result(
         sc = assemble(&kept, &omitted);
     }
     let total: usize = omitted.iter().sum();
-    let text = text_rendering(
+    let serialized = sc.to_string();
+    let mut text = text_rendering(
         spec,
         &envelope,
         &lists,
@@ -703,8 +966,13 @@ fn result(
         cli_text,
         full_command,
         &sc["guidance"],
+        &serialized,
+        mismatch.map_or(0, |m| m.message.chars().count() + 1),
     );
-    let serialized = sc.to_string();
+    if let Some(m) = mismatch {
+        // FR-046: the mismatch line first; the text cap leaves room for it.
+        text = format!("{}\n{text}", m.message);
+    }
     json!({
         "content": [
             {"type": "text", "text": text},
@@ -713,6 +981,57 @@ fn result(
         "structuredContent": sc,
         "isError": matches!(code, 2 | 3 | 5),
     })
+}
+
+/// The data a text line names: addresses, IDs, paths and rule codes (tokens with `#` or `/`,
+/// or lowercase words joined by hyphens or dots).
+fn named(line: &str) -> Vec<&str> {
+    line.split(|c: char| c.is_whitespace() || "`'\"(),;[]".contains(c))
+        .map(|t| t.trim_end_matches(['.', ':', '…']))
+        .filter(|t| {
+            t.contains('#')
+                || t.contains('/')
+                || (t.len() > 2
+                    && (t.contains('-') || t.contains('.'))
+                    && t.chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-.".contains(c))
+                    && t.chars().next().is_some_and(|c| c.is_ascii_lowercase()))
+        })
+        .collect()
+}
+
+/// The CLI text without the entries the cut result lacks: an entry is a line starting with
+/// `- ` or two spaces, with the lines below it indented further (status and check text). An
+/// entry is dropped when it names something (see [`named`]) absent from `serialized`.
+fn filter_entry_lines(cli_text: &str, serialized: &str) -> Vec<String> {
+    let lines: Vec<&str> = cli_text.lines().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let l = lines[i];
+        let indent = if l.starts_with("- ") {
+            0
+        } else if l.starts_with("  ") {
+            l.len() - l.trim_start().len()
+        } else {
+            out.push(l.to_string());
+            i += 1;
+            continue;
+        };
+        let mut j = i + 1;
+        while j < lines.len()
+            && lines[j].starts_with("  ")
+            && lines[j].len() - lines[j].trim_start().len() > indent
+        {
+            j += 1;
+        }
+        let names: Vec<&str> = named(lines[i]);
+        if names.iter().all(|n| serialized.contains(n)) {
+            out.extend(lines[i..j].iter().map(|s| s.to_string()));
+        }
+        i = j;
+    }
+    out
 }
 
 fn clip(line: &str) -> String {
@@ -748,8 +1067,18 @@ fn text_rendering(
     cli_text: &str,
     full_command: &str,
     guidance: &Value,
+    serialized: &str,
+    head: usize,
 ) -> String {
-    let lines: Vec<&str> = cli_text.lines().collect();
+    // `head` characters go in front (the version-mismatch line).
+    let cap = TEXT_CAP - head;
+    let filtered;
+    let lines: Vec<&str> = if spec.filter_text && cut {
+        filtered = filter_entry_lines(cli_text, serialized);
+        filtered.iter().map(String::as_str).collect()
+    } else {
+        cli_text.lines().collect()
+    };
     let no_errors = envelope["errors"].as_array().is_none_or(Vec::is_empty);
     let mapped: Vec<bool> = spec
         .lists
@@ -823,7 +1152,7 @@ fn text_rendering(
         all.join("\n")
     };
     let whole = compose(&entries, omitted);
-    if whole.chars().count() <= TEXT_CAP {
+    if whole.chars().count() <= cap {
         return whole;
     }
     // Over the cap: every line clipped, whole entries (blocks) kept in order while they fit.
@@ -838,7 +1167,7 @@ fn text_rendering(
     for e in entries.drain(..) {
         let e: Vec<String> = e.iter().map(|l| clip(l)).collect();
         let cost: usize = e.iter().map(|l| l.chars().count() + 1).sum();
-        if used + cost > TEXT_CAP {
+        if used + cost > cap {
             break;
         }
         used += cost;
@@ -851,8 +1180,8 @@ fn text_rendering(
     all.push(notice(omitted + dropped, full_command));
     all.push(next);
     let text = all.join("\n");
-    if text.chars().count() > TEXT_CAP {
-        text.chars().take(TEXT_CAP).collect()
+    if text.chars().count() > cap {
+        text.chars().take(cap).collect()
     } else {
         text
     }

@@ -134,6 +134,17 @@ CI pipelines.
   (spike results, product lead)": the 40,000-character cap applies to the serialized
   `structuredContent`, which is cut at whole entries with an explicit truncation object.*
 
+### Session 2026-11-27 (US6b, lead)
+
+- Q: How are MCP argument errors reported? → A: As tool results with `isError: true` and a
+  structured usage error naming the argument (MCP `2025-11-25` recommendation: the model reads
+  tool results, not protocol errors); unknown methods, bad JSON and non-requests stay JSON-RPC
+  errors (FR-042, contracts/mcp.md).
+- Q: Which layout does `plumb plugin` write while the interactive check of a repository
+  marketplace (spike T001) is open? → A: Both: the plugin directory by default (with `--project`
+  also the marketplace and the settings keys that enable it), and `--layout project` for the
+  FR-045b fallback; the default may change after the check (FR-045, FR-045b, docs).
+
 ### Session 2026-11-27 (spike results, product lead)
 
 - Q: Claude Code shows the model only an MCP result's `structuredContent`, not its text `content`
@@ -729,7 +740,8 @@ rule.
   states (Principle II); they are deterministic and golden-tested.
 - **FR-042**: Each tool result MUST carry the same JSON result as the equivalent CLI command with
   `--format json` (same envelope, format version and fields) as its structured content, plus a text
-  rendering identical to the CLI's text output. The structured content MUST carry everything the
+  rendering: the CLI's text output for the entries it keeps, followed by the truncation notice (when
+entries were left out) and the next-step line. The structured content MUST carry everything the
   agent needs (agent environments may show the model only the structured content): the envelope
   with the old → new texts, the next-step / decision guidance, and, when capped, an explicit
   truncation statement (truncated, entries omitted, the command that returns everything). The text

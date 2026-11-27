@@ -59,6 +59,32 @@ fn session_errors() {
 }
 
 #[test]
+fn session_status() {
+    let dir = project();
+    assert_session("session-status", &["--root", "kb"], dir.path(), &[]);
+}
+
+#[test]
+fn session_check() {
+    let dir = project();
+    assert_session("session-check", &["--root", "kb"], dir.path(), &[]);
+}
+
+#[test]
+fn session_escalate() {
+    let dir = project();
+    assert_session("session-escalate", &["--root", "kb"], dir.path(), &[]);
+    // Written exactly once, through the CLI's writer.
+    assert!(dir.path().join("kb/plumb.escalations").is_file());
+}
+
+#[test]
+fn session_requirements() {
+    let dir = project();
+    assert_session("session-requirements", &["--root", "kb"], dir.path(), &[]);
+}
+
+#[test]
 fn session_list_changed() {
     let dir = project();
     let memo = "\n[doc_types.memo]\ndescription = \"An internal memo.\"\nid_prefix = \"memo\"\ndir = \"memos\"\n";
@@ -170,6 +196,8 @@ fn facts(text: &str) -> Vec<String> {
         .map(|t| t.trim_end_matches(['.', '…']))
         .filter(|t| t.chars().any(|c| c.is_ascii_digit() || "#/.-".contains(c)))
         .filter(|t| !t.is_empty() && *t != "-" && *t != "—")
+        // plumb's own file names and option words are fixed text, not data.
+        .filter(|t| !t.starts_with("plumb.") && !t.starts_with("--"))
         .map(str::to_string)
         .collect()
 }
@@ -585,6 +613,180 @@ fn ack_round(d: &Path) -> usize {
         n += 1;
     }
     n
+}
+
+/// tests/fixtures/passed-on-origins in `kb/`: locked, both origins changed (v2), and rule-i#s
+/// acknowledged on each, so proc-x#step-1 has two passed-on pairs on rule-i#s.
+fn two_origins(d: &Path) {
+    let kb = d.join("kb");
+    std::fs::remove_dir_all(&kb).unwrap();
+    mcp_session::copy_dir(&common_fixture("passed-on-origins/base"), &kb);
+    assert_eq!(cli(d, "json", &["lock"]).0, 0);
+    mcp_session::copy_dir(&common_fixture("passed-on-origins/changes/v2/files"), &kb);
+    for o in ["rule-o1#s", "rule-o2#s"] {
+        let (code, _) = cli(
+            d,
+            "json",
+            &["ack", "rule-i#s", "--on", o, "--reason", "still holds"],
+        );
+        assert_eq!(code, 0);
+    }
+}
+
+fn common_fixture(name: &str) -> std::path::PathBuf {
+    mcp_session::fixture_dir(name)
+}
+
+/// SC-017 for the 002 tools: status, check, requirements and escalate (pair, passed-on pair
+/// with origin, finding) equal the CLI.
+#[test]
+fn new_tools_equal_the_cli() {
+    let r = equivalent(no_change, "status", json!({}), &["status"]);
+    assert_eq!(
+        r["structuredContent"]["guidance"],
+        r["structuredContent"]["result"]["next_step"]
+    );
+    let r = equivalent(change_standard_term, "status", json!({}), &["status"]);
+    assert_eq!(
+        r["structuredContent"]["guidance"],
+        r["structuredContent"]["result"]["next_step"]
+    );
+    equivalent(no_change, "check", json!({}), &["check"]);
+    let r = equivalent(change_standard_term, "check", json!({}), &["check"]);
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    equivalent(
+        no_change,
+        "requirements",
+        json!({"target": "proc-dunning#step-2"}),
+        &["requirements", "proc-dunning#step-2"],
+    );
+    equivalent(
+        no_change,
+        "requirements",
+        json!({"target": "procedures/dunning.md", "soft": true}),
+        &["requirements", "--soft", "procedures/dunning.md"],
+    );
+    let r = equivalent(
+        no_change,
+        "requirements",
+        json!({"target": "rule-nope"}),
+        &["requirements", "rule-nope"],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    let r = equivalent(
+        change_standard_term,
+        "escalate",
+        json!({"dependent": "proc-customer-onboarding#terms", "dependency": "rule-payment-terms#standard-term", "question": "Is 14 days intended?"}),
+        &[
+            "escalate",
+            "proc-customer-onboarding#terms",
+            "--on",
+            "rule-payment-terms#standard-term",
+            "--question",
+            "Is 14 days intended?",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    // Waiting on the user after escalating every open item.
+    let escalate_all = |d: &Path| {
+        change_standard_term(d);
+        let (_, out) = cli(d, "json", &["stale"]);
+        let v: Value = serde_json::from_str(&out).unwrap();
+        for e in v["result"]["entries"].as_array().unwrap() {
+            let (code, _) = cli(
+                d,
+                "json",
+                &[
+                    "escalate",
+                    e["dependent"].as_str().unwrap(),
+                    "--on",
+                    e["dependency"].as_str().unwrap(),
+                    "--question",
+                    "Is 14 days intended?",
+                ],
+            );
+            assert_eq!(code, 0);
+        }
+    };
+    let r = equivalent(escalate_all, "check", json!({}), &["check"]);
+    assert_eq!(r["structuredContent"]["exit_code"], 6);
+    assert_eq!(r["isError"], false);
+    let broken = |d: &Path| {
+        std::fs::write(
+            d.join("kb/rules/broken.md"),
+            "---\nid: rule-broken\ntype: rule\ntitle: Broken\nrefs:\n  requires:\n    - rule-nope\n---\n\n# Broken\n",
+        )
+        .unwrap();
+    };
+    let r = equivalent(
+        broken,
+        "escalate",
+        json!({"finding": {"path": "rules/broken.md", "rule": "ref.unknown-target", "value": "rule-nope"}, "question": "Create rule-nope?"}),
+        &[
+            "escalate",
+            "--finding",
+            "rules/broken.md",
+            "--rule",
+            "ref.unknown-target",
+            "--value",
+            "rule-nope",
+            "--question",
+            "Create rule-nope?",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    // A passed-on pair: escalated with its origin.
+    let r = equivalent(
+        two_origins,
+        "escalate",
+        json!({"dependent": "proc-x#step-1", "dependency": "rule-i#s", "origin": "rule-o2#s", "question": "Which interest applies?"}),
+        &[
+            "escalate",
+            "proc-x#step-1",
+            "--on",
+            "rule-i#s",
+            "--origin",
+            "rule-o2#s",
+            "--question",
+            "Which interest applies?",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+}
+
+/// `ack`'s `origin` reaches the command (lead decision 4): with two origins, `origin` selects
+/// the pair (CLI: exit 0), a bogus origin and a missing origin are refused like the CLI. A
+/// tool that dropped `origin` would get `ambiguous-origin` for the first call.
+#[test]
+fn ack_origin_reaches_the_command() {
+    let ack = |origin: Option<&str>| {
+        let mut args = json!({"dependent": "proc-x#step-1", "dependency": "rule-i#s", "reason": "checked", "caveat": "the 7 days are tight"});
+        let mut cli_args = vec!["ack", "proc-x#step-1", "--on", "rule-i#s"];
+        if let Some(o) = origin {
+            args["origin"] = json!(o);
+            cli_args.extend(["--origin", o]);
+        }
+        cli_args.extend(["--reason", "checked", "--caveat", "the 7 days are tight"]);
+        equivalent(two_origins, "ack", args, &cli_args)
+    };
+    let r = ack(Some("rule-o1#s"));
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    assert_eq!(
+        r["structuredContent"]["result"]["added"][0]["origin"], "rule-o1#s",
+        "{r}"
+    );
+    let r = ack(Some("rule-bogus#s"));
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    assert_eq!(
+        r["structuredContent"]["result"]["refused"]["code"],
+        "not-stale"
+    );
+    let r = ack(None);
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    assert_eq!(
+        r["structuredContent"]["result"]["refused"]["code"],
+        "ambiguous-origin"
+    );
 }
 
 /// Arguments that start with `-` are values, not options (the tool passes them after `--`).

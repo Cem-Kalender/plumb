@@ -1,0 +1,111 @@
+# plumb in Claude Code: plugin, MCP tools and guide
+
+`plumb plugin` generates everything an agent in Claude Code needs to work with a plumb corpus:
+the post-edit and stop hooks ([hooks.md](hooks.md)), the schema guide as a skill, and the
+`plumb` MCP server with one tool per command (`status`, `check`, `validate`, `impact`,
+`requirements`, `stale`, `ack`, `escalate`, `new`, `link`, `rename_id`, `lock`). The files are
+generated from `plumb.toml`, the corpus root and the plumb version only, committed with the
+repository, and checked in CI with `--check` (spec FR-045–FR-047, contracts/plugin.md).
+
+## Install the plumb binary first
+
+The plugin does not contain plumb. Install the binary separately on every machine that runs
+Claude Code for this repository (one binary per platform; see the README), at the version the
+plugin was generated with. Every generated command passes `--expect-version <version>`:
+
+- if `plumb` is not installed, Claude Code shows its own command error for the hook or the MCP
+  server ("command not found");
+- if another version is installed, every hook output and every MCP tool result starts with
+  `plumb: version mismatch — plugin generated for <v1>, running <v2>; install <v1> or run plumb
+  plugin again.`, and plumb otherwise works normally.
+
+Minimum versions: Claude Code 2.1.332 (the version the plugin layout, the MCP protocol version
+`2025-11-25` and the hooks were checked with; the stop hook needs at least 2.1.143) and the plumb
+version that wrote the plugin.
+
+## One step: generate and commit
+
+Two layouts. Which one Claude Code accepts for everyone who opens the repository depends on
+whether it honors a repository-local marketplace after the folder is trusted; that interactive
+check is still open (spike T001), so plumb writes both, and **the default may change** once the
+check is done.
+
+### Plugin (default)
+
+From the project directory (the directory Claude Code is started in), with the corpus at `kb/`:
+
+```sh
+plumb --root kb plugin --project
+git add .claude .claude-plugin && git commit -m "Add the plumb plugin"
+```
+
+This writes the plugin directory `.claude/plumb/` (`.claude-plugin/plugin.json`,
+`hooks/hooks.json`, `.mcp.json`, `skills/plumb/SKILL.md`), the repository marketplace
+`.claude-plugin/marketplace.json` (`plumb-local`) and two keys in the project
+`.claude/settings.json`: `extraKnownMarketplaces.plumb-local` and
+`enabledPlugins["plumb@plumb-local"]`. Without `--project`, only the plugin directory is written.
+Example output: `examples/claude-code/plugin/`.
+
+### Project files (fallback, `--layout project`)
+
+```sh
+plumb --root kb plugin --layout project
+git add .claude .mcp.json && git commit -m "Add plumb for Claude Code"
+```
+
+This writes the same hooks into the project `.claude/settings.json`, the MCP server into the
+project `.mcp.json` and the guide into `.claude/skills/plumb/SKILL.md`, without a plugin
+wrapper. Example output: `examples/claude-code/project/`.
+
+### What plumb changes in your files
+
+`plumb plugin` writes only below the project directory and never user-level settings. In the
+shared files (`.claude/settings.json`, `.mcp.json`, `.claude-plugin/marketplace.json`) it sets
+only its own keys (in `hooks`, only its own matcher groups) and keeps everything else, in its
+order. It refuses a file that is not valid JSON and any path that is or passes through a
+symbolic link, writes atomically, and refuses to generate files that would become corpus files
+(`plugin-in-corpus`: exclude them, for example with `**/.*/**`).
+
+### Keep it current
+
+After changing `plumb.toml`, moving the corpus or upgrading plumb, run the same command again.
+In CI, `--check` writes nothing and fails when a generated file or one of plumb's keys differs:
+
+```sh
+plumb --root kb plugin --project --check
+```
+
+## Trust and approval prompts
+
+Claude Code asks each developer to trust the folder before repository settings (and the
+repository marketplace) apply, and asks before it starts project MCP servers (the project
+`.mcp.json` of the fallback layout). Accept both for plumb to run. Until then the hooks, the
+skill and the tools are simply not active; the CLI and CI are unaffected (FR-045a, FR-047).
+
+## Headless runs
+
+`claude -p` does not load repository marketplaces. Load the plugin directory directly:
+
+```sh
+claude --plugin-dir .claude/plumb -p "…"
+```
+
+The hooks and the MCP server find the corpus through `${CLAUDE_PROJECT_DIR}`, so they work from
+any working directory and also when Claude Code runs the plugin from a copy.
+
+## The MCP tools
+
+Each tool runs the command of the same name and returns its `--format json` result as
+`structuredContent`, plus `exit_code`, `guidance` (the next step) and, when a list was cut,
+`truncation` ([contracts/mcp.md](../specs/002-agent-context/contracts/mcp.md)). Claude Code shows
+the model only `structuredContent`, so everything is there. Large results are cut at whole
+entries at 40,000 characters, never silently; `address`, `path` and `limit` narrow a call. A
+wrong argument comes back as a tool result with `isError: true` that names the argument.
+
+## Validation
+
+`claude plugin validate .claude/plumb` and `claude plugin validate .` (the marketplace) pass with
+Claude Code 2.1.332 for the generated example; the only notes are the plugin-directory
+submission checks (README, LICENSE, icon) and the marketplace's missing author information,
+which do not matter for a repository-local plugin. The interactive check (trust the folder, then
+see the hooks, the skill and the tools active) is recorded here when it has been done (T093).
