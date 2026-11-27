@@ -51,6 +51,52 @@ Strings are JSON-escaped; nothing else varies, so the same corpus always gives t
   BOM removed), so a CRLF checkout of the lock still matches.
 - Merge conflicts: take either side, run `plumb lock` (FR-025c).
 
+## `plumb.snapshot`
+
+The text of every hard-reference target as of the last lock (002 FR-014–FR-019; contract:
+`specs/002-agent-context/contracts/files.md`). plumb shows it as the old text of each stale
+pair, next to the current text, so an agent sees what changed without git.
+
+```text
+plumb-snapshot 1
+@ rule-late-interest#rate 999c83c85581c7833157c72429cfea21
+| ## Rate
+| <!-- plumb:anchor rate -->
+|
+| Overdue amounts bear interest at 8% per year.
+| Interest is calculated daily.
+|
+```
+
+| Element | Rule |
+|---------|------|
+| Header | Exactly `plumb-snapshot 1` on line 1. |
+| Entry header | `@ <address> <fp>`, one space each; `fp` is the lock's fingerprint for the address. |
+| Text lines | Every line of the text, prefixed `| `; an empty line is `|`. |
+| Order | Entries sorted by address, byte order. |
+| Content | One entry per address that is the target of at least one hard reference: a section's text runs from its heading to the end of the section (subsections included); a file target holds the whole file. |
+
+- The text is the normalized source (`\r\n` → `\n`, a leading BOM removed), markers included,
+  with a final `\n` added when the file has none. Nested targets and file targets overlap; that
+  is accepted.
+- Written by `plumb lock` together with `plumb.lock` (and by the stop hook when it locks), and
+  re-keyed by `plumb rename-id`. Both files are written to temporary files first; the snapshot
+  is renamed into place before the lock, so a failure in between leaves a snapshot whose entries
+  no longer match the lock (shown as unavailable), never wrong text. Never written through a
+  symbolic link.
+- `plumb lock --check` also regenerates the snapshot and fails unless it is byte-identical to the
+  committed one (missing counts as different).
+- Old text is shown only when the entry's fingerprint equals the baseline lock's fingerprint for
+  that address. Otherwise it is reported as unavailable with the reason and the fix:
+  `no-snapshot` (no file, e.g. a corpus locked before snapshots existed), `no-entry` (the
+  address had no hard dependents at the lock, e.g. a reference added since), `fingerprint-mismatch`
+  (the snapshot belongs to another lock) or `malformed`. None of these changes a staleness
+  result or an exit code, except that a malformed snapshot is an input error for `stale`
+  (exit 5). `plumb lock` is never refused by a malformed snapshot; it rewrites it.
+- With `--baseline <lock>`, the snapshot is `--baseline-snapshot <file>` if given, else the
+  `plumb.snapshot` next to the baseline lock, else the committed one ([ci.md](ci.md)).
+- Merge conflicts: take either side, run `plumb lock` (like the lock). No `merge=union`.
+
 ## `plumb.acks`
 
 ```jsonl
@@ -89,8 +135,9 @@ simulate union-merged files for each row.
 
 ## Day-to-day rules
 
-- Never edit `plumb.lock` by hand. It is written by `plumb lock` (and by the Claude Code stop hook
-  when the completion check passes) and rewritten by `plumb rename-id`.
+- Never edit `plumb.lock` or `plumb.snapshot` by hand. Both are written by `plumb lock` (and by
+  the Claude Code stop hook when the completion check passes) and rewritten by
+  `plumb rename-id`. Commit `plumb.snapshot` together with `plumb.lock`.
 - After a merge conflict in `plumb.lock`, take either side and run `plumb lock`; CI's
   `plumb lock --check` confirms the result.
 - `plumb.acks` is written by `plumb ack` (and `--prune`, `--normalize`) and `plumb rename-id`.

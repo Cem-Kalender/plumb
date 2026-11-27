@@ -1,6 +1,6 @@
 ---
 source: crates/plumb-core/tests/golden_stale.rs
-assertion_line: 63
+assertion_line: 66
 expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
 ---
 {
@@ -19,7 +19,15 @@ expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
         "passed_on": null,
         "question": null,
         "caveat": null,
-        "change": null,
+        "change": {
+          "address": "rule-payment-terms#limits",
+          "old": {
+            "text": "## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 30 days\nof receipt.\n\n| Supplier class | Days |\n|----------------|------|\n| Standard       | 30   |\n| Small business | 14   |\n\n"
+          },
+          "new": {
+            "text": "## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 45 days\nof receipt.\n\n| Supplier class | Days |\n|----------------|------|\n| Standard       | 30   |\n| Small business | 14   |\n\n"
+          }
+        },
         "requirements": []
       },
       {
@@ -31,7 +39,15 @@ expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
         "passed_on": null,
         "question": null,
         "caveat": null,
-        "change": null,
+        "change": {
+          "address": "rule-payment-terms",
+          "old": {
+            "text": "---\nid: rule-payment-terms\ntype: rule\ntitle: Payment terms\nrefs:\n  requires:\n    - reg-late-payment#article-4\n---\n# Payment terms\n\n## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 30 days\nof receipt.\n\n| Supplier class | Days |\n|----------------|------|\n| Standard       | 30   |\n| Small business | 14   |\n\n## Scope\n<!-- plumb:anchor scope -->\n\nThese terms apply to *all* suppliers:\n\n- domestic suppliers\n- foreign suppliers\n"
+          },
+          "new": {
+            "text": "---\nid: rule-payment-terms\ntype: rule\ntitle: Payment terms\nrefs:\n  requires:\n    - reg-late-payment#article-4\n---\n# Payment terms\n\n## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 45 days\nof receipt.\n\n| Supplier class | Days |\n|----------------|------|\n| Standard       | 30   |\n| Small business | 14   |\n\n## Scope\n<!-- plumb:anchor scope -->\n\nThese terms apply to *all* suppliers:\n\n- domestic suppliers\n- foreign suppliers\n"
+          }
+        },
         "requirements": []
       }
     ],
@@ -40,7 +56,8 @@ expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
       "updated": 0,
       "acknowledged": 0,
       "escalated": 0
-    }
+    },
+    "snapshot": "committed"
   },
   "errors": []
 }

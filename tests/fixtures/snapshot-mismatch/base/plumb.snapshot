@@ -1,0 +1,7 @@
+plumb-snapshot 1
+@ rule-late-interest#rate 0123456789abcdef0123456789abcdef
+| ## Rate
+| <!-- plumb:anchor rate -->
+|
+| Overdue amounts bear interest at 7% per year (another branch).
+|

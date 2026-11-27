@@ -23,11 +23,13 @@ pub fn run(cli: &Cli, env: &Env<'_>, check: bool, out: &mut dyn Write) -> i32 {
     };
     let mut errors = input_output_errors(&run.errors);
     if let Some(text) = run.text.take() {
-        let path = resolve_root(cli, env)
-            .map(|root| root.join(crate::fs::LOCK_FILE))
-            .map_err(|e| e.message);
-        if let Err(message) = path.and_then(|p| crate::fs::write_atomic(&p, &text)) {
+        let snapshot = run.snapshot.take().unwrap_or_default();
+        let written = resolve_root(cli, env)
+            .map_err(|e| e.message)
+            .and_then(|root| crate::fs::write_lock_files(&root, &text, &snapshot));
+        if let Err(message) = written {
             run.result.written = false;
+            run.result.snapshot_written = false;
             run.complete = false;
             errors.push(OutputError {
                 kind: "input".into(),
@@ -44,7 +46,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, check: bool, out: &mut dyn Write) -> i32 {
     let code = if !errors.is_empty() {
         Exit::Input
     } else if check {
-        if run.result.check == Some("match") {
+        if run.result.check == Some("match") && run.result.snapshot_check == Some("match") {
             Exit::Ok
         } else {
             Exit::Negative

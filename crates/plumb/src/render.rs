@@ -229,6 +229,49 @@ pub fn stale_line(e: &StaleEntry) -> String {
     )
 }
 
+/// The reason code of an unavailable old text, as in the JSON (`no-snapshot`, …).
+pub fn unavailable_code(u: plumb_core::output::Unavailable) -> &'static str {
+    use plumb_core::output::Unavailable::*;
+    match u {
+        NoSnapshot => "no-snapshot",
+        NoEntry => "no-entry",
+        FingerprintMismatch => "fingerprint-mismatch",
+        Malformed => "malformed",
+    }
+}
+
+/// The old → new comparison of a stale entry's changed address (002 FR-016, research R6), one
+/// line per item, unindented: the line diff (`@@ -a,b +c,d @@` hunks with two lines of context,
+/// `-` removed, `+` added, ` ` unchanged), or why the old text is unavailable. A deleted
+/// address shows its old text as removed. Lines are escaped (control characters).
+pub fn change_lines(c: &plumb_core::output::TextChange) -> Vec<String> {
+    use plumb_core::output::{NewText, OldText};
+    let new = match &c.new {
+        NewText::Text { text } => Some(text.as_str()),
+        NewText::Deleted { .. } => None,
+    };
+    match &c.old {
+        OldText::Unavailable { unavailable, fix } => vec![format!(
+            "old text of {} unavailable ({}) — fix: {}; the new text is in `plumb stale --format json`",
+            c.address,
+            unavailable_code(*unavailable),
+            esc(fix)
+        )],
+        OldText::Text { text } => {
+            let diff = plumb_core::textdiff::unified(text, new.unwrap_or(""));
+            let mut lines = vec![match new {
+                Some(_) if diff.is_empty() => {
+                    format!("{}: old and new text are identical", c.address)
+                }
+                Some(_) => format!("{}: old → new text:", c.address),
+                None => format!("{}: deleted; its old text:", c.address),
+            }];
+            lines.extend(diff.iter().map(|l| esc(l)));
+            lines
+        }
+    }
+}
+
 /// The last line of `stale` text output.
 pub fn stale_summary(s: &Staleness) -> String {
     let r = &s.result;
@@ -266,7 +309,12 @@ pub fn lock_lines(r: &LockResult) -> Vec<String> {
 /// The last line of `lock` text output.
 pub fn lock_summary(r: &LockResult, errors: bool) -> String {
     match r.check {
-        Some(c) => format!("plumb lock --check: {c}"),
+        Some(c) => match r.snapshot_check {
+            Some(s) if s != c || s != "match" => format!(
+                "plumb lock --check: mismatch (plumb.lock: {c}, plumb.snapshot: {s}); run plumb lock"
+            ),
+            _ => format!("plumb lock --check: {c}"),
+        },
         None if r.written => format!(
             "plumb lock: written ({} in untouched files listed, not blocking)",
             plural(r.untouched_findings, "finding", "findings")

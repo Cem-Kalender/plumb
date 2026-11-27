@@ -1,4 +1,4 @@
-//! `plumb stale [--baseline <lock>]` (US3, T072).
+//! `plumb stale [--baseline <lock>] [--baseline-snapshot <file>]` (US3, T072; 002 US2).
 
 use std::io::Write;
 use std::path::Path;
@@ -11,7 +11,13 @@ use crate::{Env, input_output_errors, load, render};
 
 /// Exit 5 when any input could not be read (including the baseline), 4 without a baseline,
 /// 1 with unresolved entries, otherwise 0 (contracts/cli.md).
-pub fn run(cli: &Cli, env: &Env<'_>, baseline: Option<&Path>, out: &mut dyn Write) -> i32 {
+pub fn run(
+    cli: &Cli,
+    env: &Env<'_>,
+    baseline: Option<&Path>,
+    baseline_snapshot: Option<&Path>,
+    out: &mut dyn Write,
+) -> i32 {
     let mut corpus = match load(cli, env, out) {
         Ok(c) => c,
         Err(code) => return code,
@@ -19,6 +25,11 @@ pub fn run(cli: &Cli, env: &Env<'_>, baseline: Option<&Path>, out: &mut dyn Writ
     if let Some(given) = baseline {
         match crate::fs::read_baseline(&env.cwd, given) {
             Ok(lock) => corpus.baseline = Some(lock),
+            Err(errors) => corpus.input_errors.extend(errors),
+        }
+        // 002 FR-017: the old texts come from the snapshot supplied with the baseline.
+        match crate::fs::read_baseline_snapshot(&env.cwd, given, baseline_snapshot) {
+            Ok(s) => corpus.baseline_snapshot = s,
             Err(errors) => corpus.input_errors.extend(errors),
         }
     }
@@ -30,6 +41,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, baseline: Option<&Path>, out: &mut dyn Writ
             baseline: Some("explicit"),
             entries: Vec::new(),
             counts: Default::default(),
+            snapshot: s.result.snapshot,
         };
         s.no_baseline = false;
         s.complete = false;
@@ -67,6 +79,9 @@ resolved: None,
         Format::Text => {
             for e in &s.result.entries {
                 let _ = writeln!(out, "{}", render::stale_line(e));
+                for line in render::change_lines(&e.change) {
+                    let _ = writeln!(out, "  {line}");
+                }
             }
             errors.sort();
             // The summary line already says "no baseline"; print it once.

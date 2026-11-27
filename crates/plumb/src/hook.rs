@@ -46,6 +46,43 @@ fn clip(line: &str) -> String {
     }
 }
 
+/// Every line of a multi-line entry (a pair with its diff) clipped to [`MAX_LINE`].
+fn clip_lines(entry: &str) -> String {
+    entry.split('\n').map(clip).collect::<Vec<_>>().join("\n")
+}
+
+/// The most characters of one change's diff lines in hook output (002 research R6); a longer
+/// diff is cut at whole lines and ends with a notice naming `plumb stale --format json`. Keeps
+/// one large section from filling the whole [`CAP`].
+pub const DIFF_CHARS: usize = 1_500;
+
+/// `first` followed by the old → new lines of `c`, each indented by two spaces, cut at
+/// [`DIFF_CHARS`].
+fn with_change(first: String, c: &plumb_core::output::TextChange) -> String {
+    with_lines(first, &render::change_lines(c))
+}
+
+/// `first` followed by `lines`, each indented by two spaces, cut at [`DIFF_CHARS`].
+fn with_lines(first: String, lines: &[String]) -> String {
+    let mut out = first;
+    let mut used = 0;
+    for (i, l) in lines.iter().enumerate() {
+        let l = clip(&format!("  {l}"));
+        let n = l.chars().count() + 1;
+        if used + n > DIFF_CHARS {
+            out.push_str(&format!(
+                "\n  plumb: diff cut, {} omitted. Full text: plumb stale --format json",
+                render::plural(lines.len() - i, "more line", "more lines")
+            ));
+            break;
+        }
+        used += n;
+        out.push('\n');
+        out.push_str(&l);
+    }
+    out
+}
+
 /// A variable-length list: an optional short heading (always kept), its entries (kept whole, in
 /// order, while they fit) and the command that lists all of them.
 #[derive(Clone, Debug)]
@@ -69,7 +106,7 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
         .map(|b| {
             (
                 b.head.as_deref().map(clip),
-                b.entries.iter().map(|e| clip(e)).collect(),
+                b.entries.iter().map(|e| clip_lines(e)).collect(),
                 clip(&b.command),
             )
         })
@@ -275,8 +312,10 @@ pub fn post_edit(
             ..Reply::default()
         };
     }
-    let run = plumb_core::impact::impact_changed(
+    let parsed = corpus.parse();
+    let run = plumb_core::impact::impact_changed_parsed(
         &corpus,
+        &parsed,
         &plumb_core::impact::ChangedRequest {
             target: &rel,
             soft: false,
@@ -331,6 +370,29 @@ pub fn post_edit(
             )
         )
     };
+    // 002 FR-016: old → new text of what the edit changed, for every changed address of this
+    // file that a stale pair reports (against the committed lock). Before the dependents: a
+    // long dependent list must not push the diffs out of the cap.
+    let changes = plumb_core::text_change::changes_in_file(
+        &corpus,
+        &parsed,
+        &plumb_core::model::RelPath::new(&rel).expect("a corpus file path"),
+    );
+    if !changes.is_empty() {
+        blocks.push(Block {
+            head: Some(format!(
+                "plumb: what changed in {rel} since the last lock (old → new):"
+            )),
+            entries: changes
+                .iter()
+                .map(|c| {
+                    let lines = render::change_lines(c);
+                    with_lines(format!("- {}", lines[0]), &lines[1..])
+                })
+                .collect(),
+            command: "plumb stale --format json".into(),
+        });
+    }
     blocks.push(Block {
         head: Some(impact_head),
         entries: r
@@ -397,7 +459,8 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
     }
     let run = plumb_core::lockfile::lock(&corpus);
     if let Some(text) = &run.text {
-        return match crate::fs::write_atomic(&root.join(crate::fs::LOCK_FILE), text) {
+        let snapshot = run.snapshot.as_deref().unwrap_or_default();
+        return match crate::fs::write_lock_files(&root, text, snapshot) {
             Ok(()) => Reply {
                 complete: run.complete,
                 ..Reply::default()
@@ -430,17 +493,20 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                 .unresolved
                 .iter()
                 .map(|e| {
-                    format!(
-                        "- {} depends on {} ({}): plumb ack {} --on {} --reason \"…\"",
-                        e.dependent,
-                        e.dependency,
-                        if e.current_fp == plumb_core::stale::DELETED {
-                            "deleted"
-                        } else {
-                            "changed"
-                        },
-                        e.dependent,
-                        e.dependency
+                    with_change(
+                        format!(
+                            "- {} depends on {} ({}): plumb ack {} --on {} --reason \"…\"",
+                            e.dependent,
+                            e.dependency,
+                            if e.current_fp == plumb_core::stale::DELETED {
+                                "deleted"
+                            } else {
+                                "changed"
+                            },
+                            e.dependent,
+                            e.dependency
+                        ),
+                        &e.change,
                     )
                 })
                 .collect(),

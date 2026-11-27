@@ -103,6 +103,7 @@ pub fn generated_corpus(seed: u64, files: usize) -> tempfile::TempDir {
     }
     write("plumb.toml", &g.schema);
     write("plumb.lock", &g.lock);
+    write("plumb.snapshot", &g.snapshot);
     dir
 }
 
@@ -120,6 +121,7 @@ pub fn generated_broken_corpus(seed: u64, files: usize) -> tempfile::TempDir {
     }
     write("plumb.toml", &b.generated.schema);
     write("plumb.lock", &b.generated.lock);
+    write("plumb.snapshot", &b.generated.snapshot);
     let mut m = serde_json::to_string_pretty(&b.manifest).unwrap();
     m.push('\n');
     write("manifest.json", &m);

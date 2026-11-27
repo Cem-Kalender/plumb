@@ -10,12 +10,19 @@ It runs, in order:
    files nobody touched (the agent hooks only block on touched files; CI catches the rest).
 2. **`plumb stale --baseline <the target branch's lock>`** on pull requests — the target
    branch's `plumb.lock` is read with `git show origin/<base>:plumb.lock` into
-   `$RUNNER_TEMP/base.lock`. Comparing against the target branch, not the pull request's own
-   lock, means a pull request cannot hide unresolved dependents by committing an updated lock
-   (FR-025b). When the target branch has no lock yet, the step is skipped with a notice.
-3. **`plumb lock --check`** — the committed `plumb.lock` must be exactly what `plumb lock` writes
-   for the corpus (after line-ending normalization). This also guards lock merge conflicts:
-   take either side and run `plumb lock` (FR-025c).
+   `$RUNNER_TEMP/base/plumb.lock`, and its `plumb.snapshot` with
+   `git show origin/<base>:plumb.snapshot` into `$RUNNER_TEMP/base/plumb.snapshot`, next to it.
+   Comparing against the target branch, not the pull request's own lock, means a pull request
+   cannot hide unresolved dependents by committing an updated lock (FR-025b). The snapshot next
+   to the baseline lock supplies the old texts each stale pair shows (002 FR-017); an explicit
+   path can be given with `--baseline-snapshot <file>`. Without it, plumb falls back to the
+   committed snapshot and shows only entries whose fingerprints match the target branch's lock;
+   the others are reported as unavailable, and the result and exit code are the same. plumb
+   never calls git itself. When the target branch has no lock yet, the step is skipped with a
+   notice.
+3. **`plumb lock --check`** — the committed `plumb.lock` and `plumb.snapshot` must be exactly
+   what `plumb lock` writes for the corpus (after line-ending normalization). This also guards
+   merge conflicts in either file: take either side and run `plumb lock` (FR-025c, 002 FR-015).
 4. **`plumb ack --prune`** on pushes to `main` only — removes acknowledgements whose dependency
    fingerprint differs from the lock, and commits the result. Pull requests keep their
    acknowledgements, because CI compares them against the target branch's lock (FR-030).

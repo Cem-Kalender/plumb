@@ -15,8 +15,10 @@
 //!
 //! 002: the status order is [`pair_status`] (FR-004): `updated`, then `acknowledged`, then
 //! `escalated`, then `unresolved`. Only direct acknowledgements (without `origin`) apply to the
-//! direct pairs computed here. The entry fields `passed_on`, `question`, `caveat`, `change` and
-//! `requirements` are filled in by the 002 stories; until then they are `null`/empty.
+//! direct pairs computed here. The entry fields `passed_on`, `question`, `caveat` and
+//! `requirements` are filled in by the 002 stories; until then they are `null`/empty. `change`
+//! (US2) is always present: every entry that leaves the core passes through
+//! [`crate::text_change::fill`].
 
 use std::collections::BTreeMap;
 
@@ -26,8 +28,9 @@ use crate::acks::Ack;
 use crate::graph::EdgeKind;
 use crate::lockfile::Lock;
 use crate::model::Address;
-use crate::output::{RequirementEntry, TextChange};
+use crate::output::{NewText, OldText, RequirementEntry, TextChange, Unavailable};
 use crate::schema::{RefClass, Schema};
+use crate::text_change::{OldTexts, SnapshotSource};
 use crate::{Corpus, InputError, Parsed};
 
 /// data-model.md `StaleEntry.status`; `escalated` is new in 002 (additive, contracts/output-json.md).
@@ -100,8 +103,8 @@ pub struct StaleEntry {
     pub question: Option<String>,
     /// 002: the acknowledgement's caveat when `acknowledged` (FR-039).
     pub caveat: Option<String>,
-    /// 002: old and new text of the changed address (FR-016); `null` until filled in.
-    pub change: Option<TextChange>,
+    /// 002: old and new text of the changed address (FR-016); always present.
+    pub change: TextChange,
     /// 002: direct requirements of the changed address, with text (FR-027).
     pub requirements: Vec<RequirementEntry>,
 }
@@ -117,14 +120,22 @@ impl StaleEntry {
     ) -> StaleEntry {
         StaleEntry {
             dependent,
-            dependency,
+            dependency: dependency.clone(),
             baseline_fp,
             current_fp,
             status,
             passed_on: None,
             question: None,
             caveat: None,
-            change: None,
+            // Replaced by `text_change::fill` before the entry leaves the core.
+            change: TextChange {
+                address: dependency,
+                old: OldText::Unavailable {
+                    unavailable: Unavailable::NoSnapshot,
+                    fix: String::new(),
+                },
+                new: NewText::Deleted { deleted: true },
+            },
             requirements: Vec::new(),
         }
     }
@@ -148,6 +159,8 @@ pub struct StaleResult {
     pub baseline: Option<&'static str>,
     pub entries: Vec<StaleEntry>,
     pub counts: StaleCounts,
+    /// 002 (additive): where the old texts come from (FR-017).
+    pub snapshot: SnapshotSource,
 }
 
 /// A staleness run.
@@ -168,8 +181,11 @@ pub fn stale(corpus: &Corpus) -> Staleness {
         (None, Some(l)) => (Some(l), Some("committed")),
         (None, None) => (None, None),
     };
+    let old = OldTexts::new(corpus, corpus.baseline.is_some());
     let entries = baseline.map_or_else(Vec::new, |b| {
-        stale_against(&parsed, &corpus.schema, b, &crate::acks::entries(corpus))
+        let mut entries = stale_against(&parsed, &corpus.schema, b, &crate::acks::entries(corpus));
+        crate::text_change::fill(&mut entries, corpus, &parsed, b, &old);
+        entries
     });
     let mut counts = StaleCounts::default();
     for e in &entries {
@@ -181,15 +197,19 @@ pub fn stale(corpus: &Corpus) -> Staleness {
         }
     }
     let mut errors = corpus.input_errors.clone();
+    if baseline.is_some() {
+        errors.extend(old.errors.iter().cloned());
+    }
     errors.sort();
     Staleness {
         result: StaleResult {
             baseline: name,
             entries,
             counts,
+            snapshot: old.source,
         },
         no_baseline: baseline.is_none(),
-        complete: corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
+        complete: errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
         errors,
     }
 }

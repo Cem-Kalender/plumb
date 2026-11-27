@@ -60,13 +60,25 @@
           "items": {
             "$ref": "#/$defs/Finding"
           }
+        },
+        "snapshot_written": {
+          "description": "002 (additive): `plumb.snapshot` was written together with `plumb.lock` (FR-014).",
+          "type": "boolean"
+        },
+        "snapshot_check": {
+          "description": "002 (additive): with `--check`, `match` / `mismatch` for `plumb.snapshot` (FR-015);\notherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
         "written",
         "refused_by",
         "untouched_findings",
-        "untouched"
+        "untouched",
+        "snapshot_written"
       ]
     },
     "RefusedBy": {
@@ -252,15 +264,8 @@
           ]
         },
         "change": {
-          "description": "002: old and new text of the changed address (FR-016); `null` until filled in.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/TextChange"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "description": "002: old and new text of the changed address (FR-016); always present.",
+          "$ref": "#/$defs/TextChange"
         },
         "requirements": {
           "description": "002: direct requirements of the changed address, with text (FR-027).",
@@ -276,6 +281,7 @@
         "baseline_fp",
         "current_fp",
         "status",
+        "change",
         "requirements"
       ]
     },

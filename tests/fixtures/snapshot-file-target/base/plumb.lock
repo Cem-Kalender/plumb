@@ -1,0 +1,6 @@
+{"plumb_lock":1}
+{"node":"proc-archive","path":"procedures/archive.md","fp":"9568ccd37cf029b1177bae1a5ad9b982","src":"cd501a24f24ff762b3d9b40f63221836"}
+{"node":"rule-late-interest","path":"rules/late-interest.md","fp":"0f5ea900c9e21c8040868a72ce63a07e","src":"89a02c4408b5d7f505915adf9044bec0"}
+{"node":"rule-late-interest#rate","path":"rules/late-interest.md","fp":"999c83c85581c7833157c72429cfea21"}
+{"node":"rule-late-interest#waivers","path":"rules/late-interest.md","fp":"35bbd23e8b8ada4cf0f5acb04fa091fa"}
+{"edge":"proc-archive","type":"requires","to":"rule-late-interest"}

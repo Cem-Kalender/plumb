@@ -229,7 +229,7 @@ fn stale_and_lock_fixture_overlays() {
             assert_deterministic(&["--format", fmt, "lock", "--check"], dir.path());
         }
         // `lock` writes: run it on identical copies under every lister/thread variant.
-        let mut written: Vec<(i32, String, Option<String>)> = Vec::new();
+        let mut written: Vec<(i32, String, Option<String>, Option<String>)> = Vec::new();
         for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
             let copy = tempfile::tempdir().unwrap();
             copy_dir(dir.path(), copy.path());
@@ -252,6 +252,8 @@ fn stale_and_lock_fixture_overlays() {
                 out.code,
                 out.stdout,
                 std::fs::read_to_string(copy.path().join("plumb.lock")).ok(),
+                // 002 US2: the snapshot is written with the lock.
+                std::fs::read_to_string(copy.path().join("plumb.snapshot")).ok(),
             ));
         }
         assert!(
@@ -259,6 +261,107 @@ fn stale_and_lock_fixture_overlays() {
             "{name}: lock differs"
         );
     }
+}
+
+/// 002 US2 (T043): `stale` with old → new texts on every snapshot fixture (text and JSON),
+/// `--baseline` with the snapshot next to it and `--baseline-snapshot`, and on a generated
+/// 1,000-file corpus with changed rules; `lock` writes the same snapshot bytes under every
+/// lister/thread variant, equal to the generator's.
+#[test]
+fn snapshot_and_stale_with_text() {
+    // (fixture, overlay, exit code): `new-ref` only has an `updated` pair.
+    let cases = [
+        ("snapshot-basic", Some("rate-10"), 1),
+        ("snapshot-basic", Some("new-ref"), 0),
+        ("snapshot-missing", Some("rate-10"), 1),
+        ("snapshot-mismatch", Some("rate-10"), 1),
+        ("snapshot-deleted-dependency", Some("delete-rate"), 1),
+        ("snapshot-file-target", Some("waivers-50"), 1),
+    ];
+    for (fixture, change, code) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&fixture_dir(fixture).join("base"), dir.path());
+        if let Some(c) = change {
+            copy_dir(
+                &fixture_dir(fixture).join("changes").join(c).join("files"),
+                dir.path(),
+            );
+        }
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(&["--format", fmt, "stale"], dir.path());
+            assert_eq!(out.code, code, "{fixture}: {}", out.stdout);
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("snapshot-baseline"), dir.path());
+    let pr = dir.path().join("pr");
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(
+            &[
+                "--format",
+                fmt,
+                "stale",
+                "--baseline",
+                "../baseline/plumb.lock",
+            ],
+            &pr,
+        );
+        assert_eq!(out.code, 1, "{}", out.stdout);
+        assert_deterministic(
+            &[
+                "--format",
+                fmt,
+                "stale",
+                "--baseline",
+                "../locks/target.lock",
+                "--baseline-snapshot",
+                "../snapshots/target.snapshot",
+            ],
+            &pr,
+        );
+    }
+
+    let g = plumb_fixtures::generate(5, 1000);
+    let dir = common::generated_corpus(5, 1000);
+    // Every rule's last section (and file) changes.
+    for (p, c) in g.files.iter().filter(|(p, _)| p.starts_with("rules/")) {
+        std::fs::write(dir.path().join(p), format!("{c}\nChanged.\n")).unwrap();
+    }
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "stale"], dir.path());
+        assert_eq!(out.code, 1, "some generated rule has hard dependents");
+        if fmt == "json" {
+            assert!(out.stdout.contains("\"old\": {\n"), "texts are shown");
+        }
+    }
+    let fresh = common::generated_corpus(5, 1000);
+    std::fs::remove_file(fresh.path().join("plumb.snapshot")).unwrap();
+    let mut written = Vec::new();
+    for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
+        let copy = tempfile::tempdir().unwrap();
+        copy_dir(fresh.path(), copy.path());
+        let out = if seed == 0 {
+            common::run_cli(
+                &["lock"],
+                copy.path(),
+                &plumb::fs::WalkdirLister,
+                Some(threads),
+            )
+        } else {
+            common::run_cli(
+                &["lock"],
+                copy.path(),
+                &common::ShuffledLister { seed },
+                Some(threads),
+            )
+        };
+        assert_eq!(out.code, 0, "{}", out.stdout);
+        written.push(std::fs::read_to_string(copy.path().join("plumb.snapshot")).unwrap());
+    }
+    assert!(
+        written.iter().all(|w| *w == g.snapshot),
+        "snapshot bytes differ"
+    );
 }
 
 /// US3 (T065): `stale` and `lock --check` on generated corpora with their generated locks.

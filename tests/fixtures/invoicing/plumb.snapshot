@@ -1,0 +1,123 @@
+plumb-snapshot 1
+@ reg-late-payment-act#article-3 9753b001e7cd4f43b5eeb15bf410f24f
+| ## Article 3 — Maximum payment term
+| <!-- plumb:anchor article-3 -->
+|
+| A payment term agreed between businesses shall not exceed 60 calendar days from the invoice
+| date. A longer term in a contract or in general terms and conditions is void.
+|
+@ reg-late-payment-act#article-4 ff16a026c8edab9dfea1ec556190b542
+| ## Article 4 — Interest on late payment
+| <!-- plumb:anchor article-4 -->
+|
+| A creditor may charge interest on an unpaid amount only after the due date has passed and any
+| grace period the parties agreed has expired. Interest runs from the first day after that period.
+|
+@ reg-late-payment-act#article-5 09b14b95ccdd8901605ac9ce5e360b2b
+| ## Article 5 — Reminder before interest
+| <!-- plumb:anchor article-5 -->
+|
+| Before interest is charged, the creditor shall send the debtor at least one written reminder
+| stating the amount due and the due date.
+@ reg-record-retention#article-2 e5430c56ea761998ad66df37fdce6964
+| ## Article 2 — Retention period for invoices
+| <!-- plumb:anchor article-2 -->
+|
+| Every business shall keep copies of the invoices it issues and receives for 7 years from the end
+| of the financial year in which they were issued.
+|
+@ reg-record-retention#article-3 dfdb76c17c19e71955f94edc11b1b953
+| ## Article 3 — Form of records
+| <!-- plumb:anchor article-3 -->
+|
+| Records may be kept electronically, provided they remain complete, unaltered and readable for the
+| whole retention period.
+@ reg-vat-invoicing#article-1 0c81037fdf1ef8b774c144d887c76663
+| ## Article 1 — Content of an invoice
+| <!-- plumb:anchor article-1 -->
+|
+| An invoice shall state the issue date, a unique sequential number, the VAT identification numbers
+| of the supplier and the customer, a description of the goods or services, the amount excluding
+| VAT, the VAT rate and the VAT amount.
+|
+@ reg-vat-invoicing#article-2 9b48aa5a09c38babf12ef61f5a88e84f
+| ## Article 2 — Corrections
+| <!-- plumb:anchor article-2 -->
+|
+| An issued invoice shall not be altered. Any correction is made by issuing a credit note that
+| refers to the original invoice.
+@ rule-credit-notes#corrections e5424d9562e4d7fe546060cf21a6db4a
+| ## Corrections
+| <!-- plumb:anchor corrections -->
+| <!-- plumb:requires reg-vat-invoicing#article-2 -->
+|
+| An issued invoice is never edited or deleted. To correct it, issue a credit note for the full
+| amount that refers to the original invoice number, then issue a new invoice if one is needed.
+@ rule-invoice-content#language db1f1aae13b3ad609a2deae6246a6b7e
+| ## Language
+| <!-- plumb:anchor language -->
+|
+| Invoices are issued in the language of the customer contract; if the contract names none, in
+| English.
+@ rule-invoice-content#required-fields 186b581a2e84dbccd316906326ffd59d
+| ## Required fields
+| <!-- plumb:anchor required-fields -->
+| <!-- plumb:requires reg-vat-invoicing#article-1 -->
+|
+| Every invoice shows the issue date, the next number from the invoice sequence, our VAT number and
+| the customer's, a line per product or service, the net amount, the VAT rate and the VAT amount.
+|
+@ rule-late-interest#rate 4d8a8385dcc656490df72714554be7b1
+| ## Rate
+| <!-- plumb:anchor rate -->
+| <!-- plumb:requires reg-late-payment-act#article-4 -->
+| <!-- plumb:requires rule-payment-terms#grace-period -->
+|
+| Overdue amounts bear interest at 8% per year, calculated daily on the unpaid amount. Interest
+| starts on the first day after the grace period has ended and stops on the day payment is
+| received.
+|
+@ rule-payment-terms#grace-period f4594390fd0aa3d30e43a5852852ce13
+| ## Grace period
+| <!-- plumb:anchor grace-period -->
+| <!-- plumb:uses-term def-grace-period -->
+|
+| Notwithstanding the due date determined in accordance with the standard term above, and without
+| prejudice to the customer's obligation to pay by that date, no late-payment interest shall accrue
+| in respect of any amount that remains unpaid after the due date until a period of 14 days, counted
+| from the day following the due date, has elapsed, which period is, for the purposes of this
+| policy, referred to as the grace period and shall not be construed as an extension of the
+| payment term.
+|
+@ rule-payment-terms#standard-term 597da7db3454e238f3417e089ea11572
+| ## Standard term
+| <!-- plumb:anchor standard-term -->
+| <!-- plumb:requires reg-late-payment-act#article-3 -->
+|
+| Customers pay each invoice within 30 days of the invoice date. The due date is printed on the
+| invoice.
+|
+@ rule-reminders#first-reminder 75f351c63a6542e398b3f98a37099e7b
+| ## First reminder
+| <!-- plumb:anchor first-reminder -->
+| <!-- plumb:requires rule-payment-terms#standard-term -->
+| <!-- plumb:requires reg-late-payment-act#article-5 -->
+|
+| If an invoice is unpaid, send the first written reminder 7 days after the due date. The reminder
+| states the invoice number, the amount due and the original due date.
+|
+@ rule-retention#period 80523bdfeee83914e13edfbcf96ed2ae
+| ## Period
+| <!-- plumb:anchor period -->
+| <!-- plumb:requires reg-record-retention#article-2 -->
+|
+| We keep every issued and received invoice, with its credit notes and payment records, for 7 years
+| from the end of the financial year in which it was issued.
+|
+@ rule-retention#storage af8f8a2f7d608eaa9ed65bebff4c2fba
+| ## Storage
+| <!-- plumb:anchor storage -->
+| <!-- plumb:requires reg-record-retention#article-3 -->
+|
+| Invoice records are stored as PDF/A files in the document archive, which is read-only for
+| everyone except the archive administrator.

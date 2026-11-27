@@ -45,10 +45,13 @@ fn corpus(overlay: Option<&str>) -> Corpus {
     c
 }
 
+/// `c` with the base corpus's lock and (002 US2) the snapshot `plumb lock` writes with it.
 fn with_base_lock(mut c: Corpus) -> Corpus {
-    let text = lockfile::render(&corpus(None));
+    let base = corpus(None);
+    let text = lockfile::render(&base);
     c.lock = Some(read_lock(&text).0);
     c.lock_text = Some(text);
+    c.snapshot = Some(plumb_core::snapshot::render_corpus(&base, &base.parse()));
     c
 }
 

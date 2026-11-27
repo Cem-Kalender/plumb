@@ -104,19 +104,26 @@ fn reason(out: &Out) -> String {
     v["reason"].as_str().unwrap().to_string()
 }
 
-/// The committed fixture locks are exactly what plumb writes for `base/`; set
-/// `PLUMB_REGENERATE_FIXTURE_LOCKS=1` to rewrite them after a deliberate change.
+/// The committed fixture locks and snapshots (002 US2) are exactly what plumb writes for
+/// `base/`; set `PLUMB_REGENERATE_FIXTURE_LOCKS=1` to rewrite them after a deliberate change.
 #[test]
 fn fixture_locks_are_current() {
     for fixture in ["hooks", "hooks-broken"] {
         let base = fixture_dir(fixture).join("base");
         let corpus = plumb::fs::load_corpus(&base, &WalkdirLister).unwrap();
         let want = plumb_core::lockfile::render(&corpus);
+        let want_snapshot = plumb_core::snapshot::render_corpus(&corpus, &corpus.parse());
         if std::env::var_os("PLUMB_REGENERATE_FIXTURE_LOCKS").is_some() {
             std::fs::write(base.join("plumb.lock"), &want).unwrap();
+            std::fs::write(base.join("plumb.snapshot"), &want_snapshot).unwrap();
         }
         let have = std::fs::read_to_string(base.join("plumb.lock")).unwrap();
         assert_eq!(have, want, "{fixture}/base/plumb.lock is out of date");
+        let have = std::fs::read_to_string(base.join("plumb.snapshot")).unwrap();
+        assert_eq!(
+            have, want_snapshot,
+            "{fixture}/base/plumb.snapshot is out of date"
+        );
     }
 }
 
@@ -682,4 +689,146 @@ fn error_paths_with_many_input_errors_stay_under_the_cap() {
     let shown = r.lines().filter(|l| l.contains("procedures/bulk/")).count();
     let (omitted, _) = notice(&r).expect("truncation notice");
     assert_eq!(omitted, 150 - shown);
+}
+
+// ---- 002 US2: old → new text in both hooks (T036) ----
+
+const RATE_DIFF: &str = "  @@ -2,5 +2,5 @@
+   <!-- plumb:anchor rate -->
+   
+  -Overdue amounts bear interest at 8% per year.
+  +Overdue amounts bear interest at 10% per year.
+   Interest is calculated daily.
+   ";
+
+/// Story 2 scenario 2: the post-edit hook shows what the edit changed, old → new.
+#[test]
+fn post_edit_shows_old_and_new_text() {
+    let dir = corpus("snapshot-basic", Some("rate-10"));
+    let file = abs(dir.path(), "rules/late-interest.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert_eq!(
+        ctx,
+        format!(
+            "plumb: what changed in rules/late-interest.md since the last lock (old → new):
+- rule-late-interest#rate: old → new text:
+{RATE_DIFF}
+plumb: the edit to rules/late-interest.md changed rule-late-interest, rule-late-interest#rate. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:
+direct 1 proc-dunning#step-2 (hard) via procedures/dunning.md:10"
+        )
+    );
+}
+
+/// Story 2 scenario 2: the stop hook shows the same old → new text per unresolved pair.
+#[test]
+fn stop_shows_old_and_new_text() {
+    let dir = corpus("snapshot-basic", Some("rate-10"));
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    assert_eq!(
+        r,
+        format!(
+            "plumb: you cannot finish yet.
+For each unresolved stale dependent below, either (1) update the dependent, (2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason \"…\", or (3) report the unresolved dependents to the user.
+1 unresolved stale dependent: its hard dependency changed since the last lock.
+- proc-dunning#step-2 depends on rule-late-interest#rate (changed): plumb ack proc-dunning#step-2 --on rule-late-interest#rate --reason \"…\"
+  rule-late-interest#rate: old → new text:
+{RATE_DIFF}"
+        )
+    );
+}
+
+/// The stop hook writes the snapshot together with the lock when it passes.
+#[test]
+fn stop_writes_lock_and_snapshot() {
+    let dir = corpus("snapshot-missing", None);
+    assert!(!dir.path().join("plumb.snapshot").exists());
+    let out = hook("stop", dir.path(), &stdin("stop.json", dir.path(), ""));
+    assert_eq!(out.stdout, "");
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("plumb.snapshot")).unwrap(),
+        std::fs::read_to_string(fixture_dir("snapshot-basic/base/plumb.snapshot")).unwrap()
+    );
+}
+
+/// A diff longer than the per-change budget is cut at whole lines and says where the full text
+/// is (research R6); the kept lines are the start of `plumb stale`'s full diff.
+#[test]
+fn long_diffs_are_cut_with_a_notice() {
+    let dir = corpus("snapshot-basic", None);
+    let section =
+        |word: &str| -> String { (0..100).map(|i| format!("{word} line {i:03}.\n")).collect() };
+    let path = dir.path().join("rules/late-interest.md");
+    let base = std::fs::read_to_string(&path).unwrap();
+    let old_body = "Overdue amounts bear interest at 8% per year.\nInterest is calculated daily.\n";
+    std::fs::write(&path, base.replace(old_body, &section("Old"))).unwrap();
+    std::fs::remove_file(dir.path().join("plumb.lock")).unwrap();
+    let lock = run(&["lock"], dir.path(), "", &WalkdirLister, None);
+    assert_eq!(lock.code, 0, "{}", lock.stdout);
+    std::fs::write(&path, base.replace(old_body, &section("New"))).unwrap();
+    let full = run(&["stale"], dir.path(), "", &WalkdirLister, None).stdout;
+    // `stale` shows the whole diff: title, hunk header, 2 + 1 context lines, 100 + 100 lines.
+    let full: Vec<&str> = full
+        .lines()
+        .skip(1)
+        .filter(|l| l.starts_with("  "))
+        .collect();
+    assert_eq!(full.len(), 205);
+    assert_eq!(full[1], "  @@ -2,103 +2,103 @@");
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    let lines: Vec<&str> = r.lines().skip(4).collect();
+    let (notice, kept) = lines.split_last().unwrap();
+    assert!(kept.len() > 3 && kept.len() < 205, "{}", kept.len());
+    assert_eq!(kept, &full[..kept.len()]);
+    let kept_chars: usize = kept.iter().map(|l| l.chars().count() + 1).sum();
+    assert!(kept_chars <= plumb::hook::DIFF_CHARS, "{kept_chars}");
+    assert_eq!(
+        *notice,
+        format!(
+            "  plumb: diff cut, {} more lines omitted. Full text: plumb stale --format json",
+            205 - kept.len()
+        )
+    );
+    assert!(r.chars().count() <= CAP);
+}
+
+/// Truncation at the 9,000-character cap keeps whole pairs (each with its diff) and names the
+/// command that lists them all.
+#[test]
+fn stop_truncation_keeps_whole_pairs_with_diffs() {
+    let dir = corpus("hooks", Some("large-impact"));
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    assert!(r.chars().count() <= CAP, "{}", r.chars().count());
+    let pairs = r
+        .lines()
+        .filter(|l| l.starts_with("- proc-fee-check-"))
+        .count();
+    let diffs = r
+        .lines()
+        .filter(|l| *l == "  rule-fees#rate: old → new text:")
+        .count();
+    assert!(pairs > 0 && pairs < 150, "{pairs}");
+    assert_eq!(pairs, diffs, "every kept pair has its whole diff");
+    assert_eq!(
+        r.lines().last().unwrap(),
+        format!(
+            "plumb: list truncated, {} more entries omitted. Full list: plumb stale",
+            150 - pairs
+        )
+    );
 }

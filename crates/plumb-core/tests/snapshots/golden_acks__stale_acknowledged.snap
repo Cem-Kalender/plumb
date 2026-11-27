@@ -19,7 +19,16 @@ expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
         "passed_on": null,
         "question": null,
         "caveat": null,
-        "change": null,
+        "change": {
+          "address": "rule-payment-terms#limits",
+          "old": {
+            "unavailable": "no-snapshot",
+            "fix": "no plumb.snapshot exists; run `plumb lock` once the current changes are resolved (it writes plumb.snapshot with plumb.lock)"
+          },
+          "new": {
+            "text": "## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 45 days.\n\n"
+          }
+        },
         "requirements": []
       }
     ],
@@ -28,7 +37,8 @@ expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
       "updated": 0,
       "acknowledged": 1,
       "escalated": 0
-    }
+    },
+    "snapshot": "none"
   },
   "errors": []
 }

@@ -1,0 +1,7 @@
+{"plumb_lock":1}
+{"node":"proc-dunning","path":"procedures/dunning.md","fp":"1bde871197f0993c07673e0d30f0279e","src":"d7ec0e9c6609136f3dcda2562f41cc96"}
+{"node":"proc-dunning#step-2","path":"procedures/dunning.md","fp":"f281b1059387dd780e3cebf768825035"}
+{"node":"rule-late-interest","path":"rules/late-interest.md","fp":"ea8fbfca4723a862e5fe8b646a3612e1","src":"bdaaa29ddef689f8263440d723a0c681"}
+{"node":"rule-late-interest#rate","path":"rules/late-interest.md","fp":"25dec6c645d812751d86d4329cd188df"}
+{"node":"rule-late-interest#waivers","path":"rules/late-interest.md","fp":"35bbd23e8b8ada4cf0f5acb04fa091fa"}
+{"edge":"proc-dunning#step-2","type":"requires","to":"rule-late-interest#rate"}

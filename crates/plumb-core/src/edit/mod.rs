@@ -61,11 +61,16 @@ pub struct EditPlan {
     pub files: Vec<FileEdit>,
     pub lock: Option<String>,
     pub acks: Option<String>,
+    /// 002 (FR-055): the re-keyed `plumb.snapshot` (`rename-id` only).
+    pub snapshot: Option<String>,
 }
 
 impl EditPlan {
     pub fn is_empty(&self) -> bool {
-        self.files.is_empty() && self.lock.is_none() && self.acks.is_none()
+        self.files.is_empty()
+            && self.lock.is_none()
+            && self.acks.is_none()
+            && self.snapshot.is_none()
     }
 
     /// The paths written, sorted, with their kind (`plumb.lock` and `plumb.acks` included).
@@ -81,6 +86,7 @@ impl EditPlan {
         for (present, name) in [
             (self.lock.is_some(), crate::LOCK_FILE),
             (self.acks.is_some(), crate::ACKS_FILE),
+            (self.snapshot.is_some(), crate::SNAPSHOT_FILE),
         ] {
             if present {
                 out.push(EditEntry {
@@ -104,6 +110,9 @@ impl EditPlan {
         }
         if let Some(text) = &self.acks {
             out.acks = Some(text.clone());
+        }
+        if let Some(text) = &self.snapshot {
+            out.snapshot = Some(text.clone());
         }
         out
     }

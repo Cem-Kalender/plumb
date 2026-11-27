@@ -136,7 +136,16 @@ fn dispatch(
         Command::Hook {
             agent: HookAgent::Claude { event },
         } => commands::hook::run(cli, env, event, input, out),
-        Command::Stale { baseline } => commands::stale::run(cli, env, baseline.as_deref(), out),
+        Command::Stale {
+            baseline,
+            baseline_snapshot,
+        } => commands::stale::run(
+            cli,
+            env,
+            baseline.as_deref(),
+            baseline_snapshot.as_deref(),
+            out,
+        ),
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
         Command::Ack {
             dependent,
@@ -216,7 +225,8 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
             kind: match e.kind {
                 InputErrorKind::Encoding
                 | InputErrorKind::Unreadable
-                | InputErrorKind::InvalidPath => "input".into(),
+                | InputErrorKind::InvalidPath
+                | InputErrorKind::Snapshot => "input".into(),
                 InputErrorKind::Lock => "lock".into(),
                 InputErrorKind::Acks => "acks".into(),
                 InputErrorKind::Escalations => "escalations".into(),

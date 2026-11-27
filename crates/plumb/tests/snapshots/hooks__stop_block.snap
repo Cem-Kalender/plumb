@@ -1,10 +1,25 @@
 ---
 source: crates/plumb/tests/hooks.rs
-assertion_line: 315
+assertion_line: 323
 expression: r
 ---
 plumb: you cannot finish yet.
 For each unresolved stale dependent below, either (1) update the dependent, (2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason "…", or (3) report the unresolved dependents to the user.
 2 unresolved stale dependents: their hard dependency changed since the last lock.
 - proc-approval#step-1 depends on rule-payment-terms#limits (changed): plumb ack proc-approval#step-1 --on rule-payment-terms#limits --reason "…"
+  rule-payment-terms#limits: old → new text:
+  @@ -2,5 +2,5 @@
+   <!-- plumb:anchor limits -->
+   
+  -Invoices are paid within 30 days
+  +Invoices are paid within 45 days
+   of receipt.
+   
 - proc-archive depends on rule-payment-terms (changed): plumb ack proc-archive --on rule-payment-terms --reason "…"
+  rule-payment-terms: old → new text:
+  @@ -12,5 +12,5 @@
+   <!-- plumb:anchor limits -->
+   
+  -Invoices are paid within 30 days
+  +Invoices are paid within 45 days
+   of receipt.

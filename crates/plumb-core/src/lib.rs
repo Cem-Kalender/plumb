@@ -15,7 +15,10 @@ pub mod model;
 pub mod output;
 pub mod parse;
 pub mod schema;
+pub mod snapshot;
 pub mod stale;
+pub mod text_change;
+pub mod textdiff;
 pub mod validate;
 mod work;
 
@@ -26,7 +29,7 @@ pub const ACKS_FILE: &str = "plumb.acks";
 /// The escalations file at the corpus root (002 contracts/files.md).
 pub const ESCALATIONS_FILE: &str = escalations::ESCALATIONS_FILE;
 /// The snapshot file at the corpus root (002 contracts/files.md).
-pub const SNAPSHOT_FILE: &str = "plumb.snapshot";
+pub const SNAPSHOT_FILE: &str = snapshot::SNAPSHOT_FILE;
 
 use std::collections::BTreeMap;
 
@@ -59,6 +62,9 @@ pub enum InputErrorKind {
     Acks,
     /// A line of `plumb.escalations` is malformed (also reported as `escalations.malformed`).
     Escalations,
+    /// The snapshot belonging to the baseline is malformed (002 contracts/files.md); reported
+    /// by the commands that need old text, never by `lock`, which rewrites it.
+    Snapshot,
 }
 
 /// The in-memory input to every core operation (data-model.md `Corpus`).
@@ -81,10 +87,15 @@ pub struct Corpus {
     /// `plumb.escalations` text (normalized, 002); set with [`Corpus::set_escalations`] so
     /// malformed lines become input errors. `None` when the file is absent (no escalations).
     pub escalations: Option<String>,
-    /// The snapshot belonging to the baseline (002 data-model.md `Corpus.snapshot`, FR-017):
-    /// `plumb.snapshot` text, parsed lazily by its readers (research R13). `None` = old text
-    /// unavailable. Not loaded yet: the snapshot is written and read from 002 US2 on.
+    /// The committed `plumb.snapshot` text (normalized; 002 data-model.md `Corpus.snapshot`),
+    /// parsed lazily by its readers (research R13). It belongs to the committed lock; `lock
+    /// --check` compares the regenerated snapshot with it. `None` when the file is absent.
     pub snapshot: Option<String>,
+    /// The snapshot supplied with an explicit baseline (`--baseline-snapshot`, or the
+    /// `plumb.snapshot` next to `--baseline`; FR-017). With an explicit baseline and no
+    /// supplied snapshot, the committed one is used (its entries are shown only where their
+    /// fingerprints match the baseline).
+    pub baseline_snapshot: Option<text_change::SuppliedSnapshot>,
     pub input_errors: Vec<InputError>,
 }
 
@@ -99,6 +110,7 @@ impl Corpus {
             acks: None,
             escalations: None,
             snapshot: None,
+            baseline_snapshot: None,
             input_errors: Vec::new(),
         }
     }

@@ -1,12 +1,32 @@
 ---
 source: crates/plumb/tests/hooks.rs
-assertion_line: 406
+assertion_line: 414
 expression: r
 ---
 plumb: you cannot finish yet.
 For each unresolved stale dependent below, either (1) update the dependent, (2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason "…", or (3) report the unresolved dependents to the user.
 2 unresolved stale dependents: their hard dependency changed since the last lock.
 - proc-approval#step-1 depends on rule-payment-terms#limits (changed): plumb ack proc-approval#step-1 --on rule-payment-terms#limits --reason "…"
+  rule-payment-terms#limits: old → new text:
+  @@ -1,6 +1,7 @@
+   ## Limits
+   <!-- plumb:anchor limits -->
+  +<!-- plumb:requires rule-nope -->
+   
+  -Invoices are paid within 30 days
+  +Invoices are paid within 45 days
+   of receipt.
+   
 - proc-archive depends on rule-payment-terms (changed): plumb ack proc-archive --on rule-payment-terms --reason "…"
+  rule-payment-terms: old → new text:
+  @@ -11,6 +11,7 @@
+   ## Limits
+   <!-- plumb:anchor limits -->
+  +<!-- plumb:requires rule-nope -->
+   
+  -Invoices are paid within 30 days
+  +Invoices are paid within 45 days
+   of receipt.
+   
 Fix the 1 validation finding in files you changed:
 - fix: rules/payment-terms.md:13: ref.unknown-target: no document has the ID `rule-nope` [rule-nope] — fix: fix the ID, or create the target document (plumb new)
