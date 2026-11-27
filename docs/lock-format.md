@@ -98,3 +98,15 @@ simulate union-merged files for each row.
   `plumb ack --normalize`.
 - `plumb ack --prune` belongs on the main branch after `plumb lock`: pull requests need their
   acknowledgements for CI's comparison with the target branch's lock.
+
+## `plumb.escalations`
+
+Escalations (questions that wait on the user, written by `plumb escalate`) live in
+`plumb.escalations` next to `plumb.lock` and `plumb.acks`. The format, its canonical form and the
+`escalations.*` rules are specified in the 002 contract
+[`specs/002-agent-context/contracts/files.md`](../specs/002-agent-context/contracts/files.md)
+(section "`plumb.escalations`"); it follows the rules of `plumb.acks` above (one JSON line per
+entry, sorted, union-mergeable, never written through a symbolic link). Add
+`plumb.escalations merge=union` to `.gitattributes` and run `plumb escalate --normalize` after a
+union merge. Acknowledging an escalated pair removes its escalation in the same write;
+`plumb escalate --prune` removes escalations that no longer apply.

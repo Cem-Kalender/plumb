@@ -884,3 +884,74 @@ fn rename_id_refuses_an_id_line_it_cannot_rewrite() {
     assert!(r.message.contains("cannot rewrite"), "{}", r.message);
     assert!(e.plan.is_empty());
 }
+
+/// 002 T025 (FR-055): rename-id rewrites `plumb.escalations` in the same plan: a pair entry's
+/// dependency (and, below, a dependent) under the new ID, a finding entry's path when the file
+/// moved with its ID. Afterwards the pair is still escalated with the same question.
+#[test]
+fn rename_id_rewrites_escalations() {
+    const H: &str = "{\"plumb_escalations\":1}\n";
+    const Q: &str = "rule-retention#period now says 5 years but reg-record-retention#article-2 requires 7. Keep the colleague's change or revert it?";
+    let files = common::layered_files("escalate-s5/base", Some("escalate-s5/escalated"));
+    let c = common::corpus_from_files(&files);
+    let e = rename_id(&c, "rule-retention", "rule-records");
+    assert_eq!(e.result.refused, None);
+    let written: Vec<String> = e.result.edits.iter().map(|x| x.path.to_string()).collect();
+    assert_eq!(
+        written,
+        [
+            "plumb.escalations",
+            "plumb.lock",
+            "procedures/archiving.md",
+            "rules/retention.md"
+        ]
+    );
+    assert_eq!(
+        e.plan.escalations.as_deref(),
+        Some(format!("{H}{{\"dependent\":\"proc-archiving#step-1\",\"dependency\":\"rule-records#period\",\"fp\":\"26106feedd8686021f00a3d291494085\",\"question\":{}}}\n", serde_json::to_string(Q).unwrap()).as_str())
+    );
+    let after = e.plan.apply(&c);
+    let s = stale(&after);
+    assert_eq!(s.result.entries.len(), 1);
+    assert_eq!(
+        s.result.entries[0].dependency.as_str(),
+        "rule-records#period"
+    );
+    assert_eq!(s.result.entries[0].question.as_deref(), Some(Q));
+
+    // The dependent's ID renamed: the pair entry follows; the finding entry (its file did not
+    // move) is unchanged.
+    let mut files =
+        common::layered_files("escalate-s5/base", Some("escalate-s5/finding-escalated"));
+    let c = common::corpus_from_files(&files);
+    let e = rename_id(&c, "proc-archiving", "proc-archive");
+    assert_eq!(
+        e.plan.escalations.as_deref(),
+        Some(format!("{H}{{\"dependent\":\"proc-archive#step-1\",\"dependency\":\"rule-retention#period\",\"fp\":\"26106feedd8686021f00a3d291494085\",\"question\":{}}}\n{{\"finding\":{{\"path\":\"procedures/disputes.md\",\"rule\":\"constraint.min\",\"value\":\"0\"}},\"question\":\"Which rule does the disputed-invoice procedure carry out? None exists yet.\"}}\n", serde_json::to_string(Q).unwrap()).as_str())
+    );
+    // The disputes file (with an escalated finding) locked at `procedures/disputes.md`, then
+    // moved by hand to `procedures/disputes-handling.md` with a new ID: rename-id rewrites the
+    // finding's path along with the lock.
+    let mut lock_files = files.clone();
+    lock_files.insert("plumb.acks".into(), "{\"plumb_acks\":1}\n{\"dependent\":\"proc-archiving#step-1\",\"dependency\":\"rule-retention#period\",\"fp\":\"26106feedd8686021f00a3d291494085\",\"reason\":\"r\"}\n".into());
+    lock_files.insert("plumb.escalations".into(), H.into());
+    let lock_text = plumb_core::lockfile::render(&common::corpus_from_files(&lock_files));
+    files.insert("plumb.lock".into(), lock_text);
+    let moved = files
+        .remove("procedures/disputes.md")
+        .unwrap()
+        .replace("id: proc-disputes", "id: proc-dispute-handling");
+    files.insert("procedures/disputes-handling.md".into(), moved);
+    let c = common::corpus_from_files(&files);
+    let e = rename_id(&c, "proc-disputes", "proc-dispute-handling");
+    assert_eq!(e.result.refused, None);
+    let out = e.plan.escalations.expect("escalations rewritten");
+    assert!(
+        out.contains("{\"finding\":{\"path\":\"procedures/disputes-handling.md\",\"rule\":\"constraint.min\",\"value\":\"0\"}"),
+        "{out}"
+    );
+    assert!(
+        !out.contains("\"path\":\"procedures/disputes.md\""),
+        "{out}"
+    );
+}

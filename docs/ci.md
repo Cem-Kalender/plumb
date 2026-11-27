@@ -13,6 +13,8 @@ It runs, in order:
    `$RUNNER_TEMP/base.lock`. Comparing against the target branch, not the pull request's own
    lock, means a pull request cannot hide unresolved dependents by committing an updated lock
    (FR-025b). When the target branch has no lock yet, the step is skipped with a notice.
+   Escalated pairs (questions waiting on the user, `plumb.escalations`) fail it too, with exit 6
+   instead of 1, until the user decides and the pair is updated or acknowledged.
 3. **`plumb lock --check`** — the committed `plumb.lock` must be exactly what `plumb lock` writes
    for the corpus (after line-ending normalization). This also guards lock merge conflicts:
    take either side and run `plumb lock` (FR-025c).
@@ -25,6 +27,18 @@ It runs, in order:
    Pruning never changes a staleness result; it refuses if the lock is out of date.
 
 Exit codes are listed in [exit-codes.md](exit-codes.md); exit 4 from `stale` means no baseline.
+
+## Recommended `.gitattributes`
+
+```text
+plumb.acks merge=union
+plumb.escalations merge=union
+```
+
+Both files hold one entry per line, so entries added on different branches merge without
+conflicts. After a union merge, run `plumb ack --normalize` and `plumb escalate --normalize`
+(`plumb validate` reports `acks.not-canonical` / `escalations.not-canonical` until then).
+`plumb.lock` is not union-merged: after a conflict take either side and run `plumb lock`.
 
 ## plumb's own CI
 

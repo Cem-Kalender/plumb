@@ -414,7 +414,7 @@ fn absolute_root_error_names_the_working_directory() {
     assert_eq!(
         v["reason"],
         format!(
-            "plumb could not check completion: error (no-corpus): no plumb.toml in --root `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute). Fix the error or report it to the user.",
+            "plumb could not check completion: error (no-corpus): no plumb.toml in --root `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute). Fix the error; the stop stays blocked until plumb can check completion.",
             s(&given),
             s(&cwd)
         )

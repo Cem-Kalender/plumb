@@ -115,17 +115,17 @@ touched files, finish its turn, and leave lock and CI failing (FR-001–FR-013, 
 
 ### Tests first (hand-written expectations)
 
-- [ ] T017 [P] [US1] Write the fixture `tests/fixtures/escalate-s5/`: the invoicing corpus locked, then `rule-retention#period` changed 7 → 5 years. Add the variants `escalated/` (an escalation entry for the archiving pair), `acked-after-escalation/`, `dependency-changed-again/`, and `finding-escalated/` (a new procedure with `constraint.min` plus a finding escalation).
-- [ ] T018 [P] [US1] Write core tests in `crates/plumb-core/tests/escalate.rs` for US1 acceptance scenarios 1–10 with hand-written expected results:
+- [X] T017 [P] [US1] Write the fixture `tests/fixtures/escalate-s5/`: the invoicing corpus locked, then `rule-retention#period` changed 7 → 5 years. Add the variants `escalated/` (an escalation entry for the archiving pair), `acked-after-escalation/`, `dependency-changed-again/`, and `finding-escalated/` (a new procedure with `constraint.min` plus a finding escalation).
+- [X] T018 [P] [US1] Write core tests in `crates/plumb-core/tests/escalate.rs` for US1 acceptance scenarios 1–10 with hand-written expected results:
   - status precedence;
   - refusal codes `question`, `not-stale`, `not-unresolved`, `deleted-dependency`, `ambiguous-origin`, `no-finding`, `untouched`, `already-escalated`;
   - an ack removes the matching escalation;
   - a dependency change makes the escalation inert;
   - a finding escalation expires when the finding is gone;
   - prune and normalize.
-- [ ] T019 [P] [US1] Write completion tests in `crates/plumb-core/tests/completion.rs`: the three outcomes (FR-010) on each fixture variant, with hand-written `Completion` JSON (data-model.md `Completion.*`).
-- [ ] T020 [P] [US1] Write hand-written JSON goldens for `plumb escalate`, `plumb stale` (`escalated` status, `counts.escalated`, exit 6) and `plumb lock` (`refused_by.escalated`, `refused_by.escalated_findings`) in `crates/plumb/tests/cli_escalate.rs`.
-- [ ] T021 [P] [US1] Write stop-hook goldens in `crates/plumb/tests/hooks.rs` with recorded inputs `tests/fixtures/hooks/stop-waiting.json`, `stop-blocked-mixed.json` and `stop-complete-caveat.json`:
+- [X] T019 [P] [US1] Write completion tests in `crates/plumb-core/tests/completion.rs`: the three outcomes (FR-010) on each fixture variant, with hand-written `Completion` JSON (data-model.md `Completion.*`).
+- [X] T020 [P] [US1] Write hand-written JSON goldens for `plumb escalate`, `plumb stale` (`escalated` status, `counts.escalated`, exit 6) and `plumb lock` (`refused_by.escalated`, `refused_by.escalated_findings`) in `crates/plumb/tests/cli_escalate.rs`.
+- [X] T021 [P] [US1] Write stop-hook goldens in `crates/plumb/tests/hooks.rs` with recorded inputs `tests/fixtures/hooks/stop-waiting.json`, `stop-blocked-mixed.json` and `stop-complete-caveat.json`:
   - waiting → `{"systemMessage":…}` with the questions, no `decision`, no lock written;
   - blocked → options in FR-011 order (pairs and findings);
   - the 9,000-character cap with truncation.
@@ -134,16 +134,16 @@ touched files, finish its turn, and leave lock and CI failing (FR-001–FR-013, 
 
 ### Implementation
 
-- [ ] T022 [US1] Implement pair escalation and status computation in `crates/plumb-core/src/escalations.rs`, wired into `crates/plumb-core/src/stale.rs` through the precedence function: applies-while rules, inert detection (data-model.md `Escalation.fp`, `Escalation.origin_fp`; FR-002, FR-003).
-- [ ] T023 [US1] Implement finding escalation in `crates/plumb-core/src/escalations.rs`. The key is (path, rule, value); refuse for untouched files. Wire `Finding.escalation_question` into `crates/plumb-core/src/validate/` without changing counts or exit codes (FR-004a, FR-004b; data-model.md `Escalation.Finding`).
-- [ ] T024 [US1] Implement the edit plans for `escalate` (add, prune, normalize) and the ack→escalation removal in `crates/plumb-core/src/edit/` and `crates/plumb-core/src/acks.rs` (FR-006, FR-007).
-- [ ] T025 [US1] Make `rename-id` rewrite `plumb.escalations` entries (dependent, dependency, origin and finding paths when the file moves with the ID) in the same single step, in `crates/plumb-core/src/edit/`, with hand-written expectations in `crates/plumb-core/tests/edit.rs` (FR-055; data-model.md `Escalation.dependent`, `Escalation.origin`).
-- [ ] T026 [US1] Implement `crates/plumb-core/src/completion.rs`: the three outcomes with open-item rules (FR-010), and new caveats per research R8 (data-model.md `Completion.new_caveats`). Make `lock`'s refusal in `crates/plumb-core/src/lockfile.rs` use the same rule (FR-009).
-- [ ] T027 [US1] Add the `plumb escalate` command (pair and `--finding` forms, `--prune`, `--normalize`, `--origin`) and `ack --origin` in `crates/plumb/src/cli.rs`, `crates/plumb/src/commands/escalate.rs` (new) and `crates/plumb/src/commands/ack.rs`. Refusal codes follow contracts/cli.md. Covers data-model.md `Escalation.question` (non-empty after trim; refusal `question`).
-- [ ] T028 [US1] Update `plumb stale` exit codes (1, then 6) and `plumb lock` refusals in `crates/plumb/src/commands/stale.rs` and `crates/plumb/src/commands/lock.rs`. Render escalated items and questions in `crates/plumb/src/render.rs`.
-- [ ] T029 [US1] Rewrite the stop adapter in `crates/plumb/src/hook.rs` for the three outcomes. Translation only, from `Completion`: `systemMessage` for waiting and for new caveats; the block reason with the FR-011 options; "report to the user" removed (FR-011, FR-012; research R7 and the T003 outcome).
-- [ ] T030 [US1] Update `docs/hooks.md` (the three outcomes, escalation instead of "report to the user") and `docs/lock-format.md` (point to `plumb.escalations` in contracts/files.md). Add `plumb.escalations merge=union` to the recommended `.gitattributes` in `docs/ci.md`.
-- [ ] T031 [US1] Add US1 commands and fixtures to `crates/plumb/tests/determinism.rs`; regenerate `schemas/` for `escalate`.
+- [X] T022 [US1] Implement pair escalation and status computation in `crates/plumb-core/src/escalations.rs`, wired into `crates/plumb-core/src/stale.rs` through the precedence function: applies-while rules, inert detection (data-model.md `Escalation.fp`, `Escalation.origin_fp`; FR-002, FR-003).
+- [X] T023 [US1] Implement finding escalation in `crates/plumb-core/src/escalations.rs`. The key is (path, rule, value); refuse for untouched files. Wire `Finding.escalation_question` into `crates/plumb-core/src/validate/` without changing counts or exit codes (FR-004a, FR-004b; data-model.md `Escalation.Finding`).
+- [X] T024 [US1] Implement the edit plans for `escalate` (add, prune, normalize) and the ack→escalation removal in `crates/plumb-core/src/edit/` and `crates/plumb-core/src/acks.rs` (FR-006, FR-007).
+- [X] T025 [US1] Make `rename-id` rewrite `plumb.escalations` entries (dependent, dependency, origin and finding paths when the file moves with the ID) in the same single step, in `crates/plumb-core/src/edit/`, with hand-written expectations in `crates/plumb-core/tests/edit.rs` (FR-055; data-model.md `Escalation.dependent`, `Escalation.origin`).
+- [X] T026 [US1] Implement `crates/plumb-core/src/completion.rs`: the three outcomes with open-item rules (FR-010), and new caveats per research R8 (data-model.md `Completion.new_caveats`). Make `lock`'s refusal in `crates/plumb-core/src/lockfile.rs` use the same rule (FR-009).
+- [X] T027 [US1] Add the `plumb escalate` command (pair and `--finding` forms, `--prune`, `--normalize`, `--origin`) and `ack --origin` in `crates/plumb/src/cli.rs`, `crates/plumb/src/commands/escalate.rs` (new) and `crates/plumb/src/commands/ack.rs`. Refusal codes follow contracts/cli.md. Covers data-model.md `Escalation.question` (non-empty after trim; refusal `question`).
+- [X] T028 [US1] Update `plumb stale` exit codes (1, then 6) and `plumb lock` refusals in `crates/plumb/src/commands/stale.rs` and `crates/plumb/src/commands/lock.rs`. Render escalated items and questions in `crates/plumb/src/render.rs`.
+- [X] T029 [US1] Rewrite the stop adapter in `crates/plumb/src/hook.rs` for the three outcomes. Translation only, from `Completion`: `systemMessage` for waiting and for new caveats; the block reason with the FR-011 options; "report to the user" removed (FR-011, FR-012; research R7 and the T003 outcome).
+- [X] T030 [US1] Update `docs/hooks.md` (the three outcomes, escalation instead of "report to the user") and `docs/lock-format.md` (point to `plumb.escalations` in contracts/files.md). Add `plumb.escalations merge=union` to the recommended `.gitattributes` in `docs/ci.md`.
+- [X] T031 [US1] Add US1 commands and fixtures to `crates/plumb/tests/determinism.rs`; regenerate `schemas/` for `escalate`.
 
 **Checkpoint**: US1 independently testable; phase exit gate passes; mergeable on its own.
 

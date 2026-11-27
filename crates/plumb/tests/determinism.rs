@@ -513,6 +513,136 @@ fn validate_with_escalations_files() {
     }
 }
 
+/// 002 T031 (US1): `escalate` (pair, finding, prune, normalize), `ack` removing an escalation,
+/// `rename-id` rewriting escalations, `stale`, `lock`, `validate` and the stop hook on the
+/// `escalate-s5` variants: byte-identical output, exit code and written files under shuffled
+/// listings and 1 and 8 threads.
+#[test]
+fn escalation_commands() {
+    use common::{ShuffledLister, run_cli};
+    use plumb::fs::{Lister, WalkdirLister};
+    let q = "Keep 5 or revert to 7?";
+    let union = "{\"finding\":{\"path\":\"procedures/disputes.md\",\"rule\":\"constraint.min\",\"value\":\"0\"},\"question\":\"Q?\"}\n{\"plumb_escalations\":1}\n";
+    let cases: Vec<(Option<&str>, Option<&str>, Vec<&str>)> = vec![
+        (
+            None,
+            None,
+            vec![
+                "escalate",
+                "proc-archiving#step-1",
+                "--on",
+                "rule-retention#period",
+                "--question",
+                q,
+            ],
+        ),
+        (
+            Some("blocked-mixed"),
+            None,
+            vec![
+                "escalate",
+                "--finding",
+                "procedures/refunds.md",
+                "--rule",
+                "constraint.min",
+                "--value",
+                "0",
+                "--question",
+                q,
+            ],
+        ),
+        (
+            Some("dependency-changed-again"),
+            None,
+            vec!["escalate", "--prune"],
+        ),
+        (
+            Some("finding-escalated"),
+            Some(union),
+            vec!["escalate", "--normalize"],
+        ),
+        (
+            Some("escalated"),
+            None,
+            vec![
+                "ack",
+                "proc-archiving#step-1",
+                "--on",
+                "rule-retention#period",
+                "--reason",
+                "Decided.",
+            ],
+        ),
+        (
+            Some("finding-escalated"),
+            None,
+            vec!["rename-id", "rule-retention", "rule-records"],
+        ),
+        (Some("escalated"), None, vec!["stale"]),
+        (Some("finding-escalated"), None, vec!["lock"]),
+        (Some("finding-escalated"), None, vec!["validate"]),
+        (
+            Some("finding-escalated"),
+            None,
+            vec!["hook", "claude", "stop"],
+        ),
+        (Some("blocked-mixed"), None, vec!["hook", "claude", "stop"]),
+        (
+            Some("complete-caveat"),
+            None,
+            vec!["hook", "claude", "stop"],
+        ),
+    ];
+    for (variant, escalations, args) in cases {
+        for fmt in ["json", "text"] {
+            let mut all = vec!["--format", fmt];
+            all.extend(args.iter().copied());
+            let run = |lister: &dyn Lister, threads: usize| {
+                let dir = tempfile::tempdir().unwrap();
+                copy_dir(&fixture_dir("escalate-s5/base"), dir.path());
+                if let Some(v) = variant {
+                    copy_dir(&fixture_dir("escalate-s5").join(v), dir.path());
+                }
+                if let Some(text) = escalations {
+                    std::fs::write(dir.path().join("plumb.escalations"), text).unwrap();
+                }
+                let out = if args[0] == "hook" {
+                    let env = plumb::Env {
+                        cwd: dir.path().to_path_buf(),
+                        lister,
+                        threads: Some(threads),
+                        claude_project_dir: None,
+                    };
+                    let (mut o, mut e) = (Vec::new(), Vec::new());
+                    let mut full = vec!["plumb"];
+                    full.extend(all.iter().copied());
+                    let code = plumb::run_io(full, &env, &mut "{}".as_bytes(), &mut o, &mut e);
+                    common::Output {
+                        code,
+                        stdout: String::from_utf8(o).unwrap(),
+                        stderr: String::from_utf8(e).unwrap(),
+                    }
+                } else {
+                    run_cli(&all, dir.path(), lister, Some(threads))
+                };
+                (out.code, out.stdout, out.stderr, tree(dir.path()))
+            };
+            let base = run(&WalkdirLister, 1);
+            for (lister, threads) in [
+                (&ShuffledLister { seed: 0x9e37_79b9 } as &dyn Lister, 8),
+                (&ShuffledLister { seed: 42 }, 1),
+                (&WalkdirLister, 8),
+            ] {
+                assert_eq!(
+                    run(lister, threads),
+                    base,
+                    "{variant:?} {all:?} ({threads} threads)"
+                );
+            }
+        }
+    }
+}
+
 /// US6a (T070): the recorded MCP sessions of the 001-command tools (with their tool lists) and
 /// MCP calls on a generated broken corpus, with shuffled listings
 /// and 1/8 threads: byte-identical protocol output (`session-truncated` covers the

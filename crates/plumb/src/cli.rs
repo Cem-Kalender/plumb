@@ -80,6 +80,30 @@ pub enum Command {
         #[arg(long)]
         normalize: bool,
     },
+    /// Escalate a stale pair or a finding to the user; prune or normalize plumb.escalations.
+    Escalate {
+        dependent: Option<String>,
+        #[arg(long)]
+        on: Option<String>,
+        /// Select a passed-on pair by its origin (needed when there are several).
+        #[arg(long)]
+        origin: Option<String>,
+        /// The question for the user (non-empty).
+        #[arg(long)]
+        question: Option<String>,
+        /// Escalate the finding in this file (corpus-relative or relative to the working
+        /// directory); needs --rule and --value.
+        #[arg(long)]
+        finding: Option<PathBuf>,
+        #[arg(long)]
+        rule: Option<String>,
+        #[arg(long)]
+        value: Option<String>,
+        #[arg(long)]
+        prune: bool,
+        #[arg(long)]
+        normalize: bool,
+    },
     /// Create a file of a document type.
     New {
         doc_type: String,
@@ -141,6 +165,7 @@ impl Command {
             Command::Stale { .. } => "stale",
             Command::Lock { .. } => "lock",
             Command::Ack { .. } => "ack",
+            Command::Escalate { .. } => "escalate",
             Command::New { .. } => "new",
             Command::Link { .. } => "link",
             Command::RenameId { .. } => "rename-id",

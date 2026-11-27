@@ -37,7 +37,7 @@ exits 5 when any exists.
 
 **Write failures** (exit 5, nothing or not everything written): the target is a symbolic link
 (refused, never written through), is not a regular file, or the temporary file or the rename
-fails. `lock` and `ack` use the atomic writer; `new`, `link` and `rename-id` also refuse a target
+fails. `lock`, `ack` and `escalate` use the atomic writer; `new`, `link` and `rename-id` also refuse a target
 whose path contains a symbolic link below the corpus root, or a file that changed since it was
 read, and report which files were replaced if a rename fails partway.
 
@@ -46,10 +46,11 @@ read, and report which files were replaced if a rename fails partway.
 | `validate` | no findings | findings | — | corpus input errors |
 | `impact <target>` | computed (even with findings in the corpus) | target refused | — | corpus input errors |
 | `impact --changed <file>` | computed | target refused | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
-| `stale` | no unresolved dependents | unresolved dependents | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
-| `lock` | written | refused (unresolved dependents, findings in touched files) | — | corpus input errors (a malformed or empty `plumb.lock` included: nothing is written); write failures |
+| `stale` | no unresolved or escalated dependents | unresolved dependents (exit 6 instead when the only open pairs are escalated) | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
+| `lock` | written | refused (unresolved or escalated dependents, findings in touched files, escalated or not) | — | corpus input errors (a malformed or empty `plumb.lock` included: nothing is written); write failures |
 | `lock --check` | match | mismatch (or no lock) | — | corpus input errors |
 | `ack`, `ack --prune`, `ack --normalize` | done | refused (also for conflicting `plumb.acks` entries) | — | corpus input errors (a malformed `plumb.acks` line included); write failures |
+| `escalate`, `escalate --finding`, `escalate --prune`, `escalate --normalize` | done | refused (codes in the 002 CLI contract) | — | corpus input errors (nothing is written); write failures |
 | `new`, `link`, `rename-id` | done | refused | — | corpus input errors (a malformed `plumb.acks` or `plumb.lock` included); write failures |
 | `guide`, `guide --check` | written / match | mismatch | — | the guide file cannot be read (`--check`) or written, or the default target is a symbolic link |
 | `graph` | complete export | export incomplete (findings left references out) | — | corpus input errors |

@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::acks::Ack;
-use crate::escalations::Escalation;
+use crate::escalations::{Escalation, PairIndex};
 use crate::graph::EdgeKind;
 use crate::lockfile::Lock;
 use crate::model::Address;
@@ -170,15 +170,7 @@ pub fn stale(corpus: &Corpus) -> Staleness {
         (None, Some(l)) => (Some(l), Some("committed")),
         (None, None) => (None, None),
     };
-    let entries = baseline.map_or_else(Vec::new, |b| {
-        stale_against(
-            &parsed,
-            &corpus.schema,
-            b,
-            &crate::acks::entries(corpus),
-            &crate::escalations::entries(corpus),
-        )
-    });
+    let entries = baseline.map_or_else(Vec::new, |b| pairs(corpus, &parsed, b));
     let mut counts = StaleCounts::default();
     for e in &entries {
         match e.status {
@@ -200,6 +192,20 @@ pub fn stale(corpus: &Corpus) -> Staleness {
         complete: corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
         errors,
     }
+}
+
+/// Every stale pair of the corpus against `baseline` with its final status (direct and
+/// passed-on, acknowledgements and escalations applied): [`stale_against`] with the corpus's
+/// `plumb.acks` and `plumb.escalations`. What `stale`, the completion check, `lock`, `ack` and
+/// `escalate` use.
+pub fn pairs(corpus: &Corpus, parsed: &Parsed, baseline: &Lock) -> Vec<StaleEntry> {
+    stale_against(
+        parsed,
+        &corpus.schema,
+        baseline,
+        &crate::acks::entries(corpus),
+        &crate::escalations::entries(corpus),
+    )
 }
 
 /// Current fingerprints of every graph node (unambiguous file and section addresses).
@@ -226,7 +232,8 @@ pub(crate) fn current_fingerprints(parsed: &Parsed) -> BTreeMap<Address, &str> {
 /// Stale entries of the parsed corpus against `baseline`: the direct pairs, then the passed-on
 /// pairs (002 FR-020), sorted by (dependent, dependency, origin) with direct pairs first
 /// (contracts/output-json.md). Linear in references (plus ordered lookups), and linear per
-/// origin for the passed-on pairs (FR-023). `escalations` apply to passed-on pairs here.
+/// origin for the passed-on pairs (FR-023). Every status comes from [`pair_status`]; escalations
+/// of direct and passed-on pairs are matched by one [`PairIndex`].
 pub fn stale_against(
     parsed: &Parsed,
     schema: &Schema,
@@ -244,6 +251,7 @@ pub fn stale_against(
             .or_default()
             .push(a.fp.as_str());
     }
+    let escalated = PairIndex::new(escalations);
     let current = current_fingerprints(parsed);
     let mut out: BTreeMap<(Address, Address), StaleEntry> = BTreeMap::new();
     let mut add = |dependent: &Address, dependency: &Address, now: &str| {
@@ -262,16 +270,21 @@ pub fn stale_against(
             baseline.nodes.get(dependent),
             Some(b) if Some(b.fp.as_str()) == dependent_now
         );
-        let status = pair_status(updated, is_acked, false);
+        let question = escalated.question(dependent, dependency, now, None);
+        let status = pair_status(updated, is_acked, question.is_some());
         out.entry((dependent.clone(), dependency.clone()))
             .or_insert_with(|| {
-                StaleEntry::new(
+                let mut e = StaleEntry::new(
                     dependent.clone(),
                     dependency.clone(),
                     base.fp.clone(),
                     now.to_string(),
                     status,
-                )
+                );
+                if status == StaleStatus::Escalated {
+                    e.question = question.map(str::to_string);
+                }
+                e
             });
     };
     // Existing dependencies: the graph's hard reference edges.
@@ -307,7 +320,7 @@ pub fn stale_against(
             add(&r.source, &target, DELETED);
         }
     }
-    let passed = crate::passed_on::passed_on(parsed, baseline, &current, &out, acks, escalations);
+    let passed = crate::passed_on::passed_on(parsed, baseline, &current, &out, acks, &escalated);
     let mut entries: Vec<StaleEntry> = out.into_values().chain(passed).collect();
     fn key(e: &StaleEntry) -> (&Address, &Address, Option<&Address>) {
         (

@@ -1,0 +1,2 @@
+{"plumb_escalations":1}
+{"dependent":"proc-archiving#step-1","dependency":"rule-retention#period","fp":"26106feedd8686021f00a3d291494085","question":"rule-retention#period now says 5 years but reg-record-retention#article-2 requires 7. Keep the colleague's change or revert it?"}
