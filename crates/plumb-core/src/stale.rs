@@ -168,9 +168,7 @@ pub fn stale(corpus: &Corpus) -> Staleness {
         (None, Some(l)) => (Some(l), Some("committed")),
         (None, None) => (None, None),
     };
-    let entries = baseline.map_or_else(Vec::new, |b| {
-        stale_against(&parsed, &corpus.schema, b, &crate::acks::entries(corpus))
-    });
+    let entries = baseline.map_or_else(Vec::new, |b| pairs(corpus, &parsed, b));
     let mut counts = StaleCounts::default();
     for e in &entries {
         match e.status {
@@ -191,6 +189,59 @@ pub fn stale(corpus: &Corpus) -> Staleness {
         no_baseline: baseline.is_none(),
         complete: corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
         errors,
+    }
+}
+
+/// Every stale pair of the corpus against `baseline` with its final status: 001's direct pairs
+/// with acknowledgements, then escalations applied (002 FR-004). The one place `stale`, the
+/// completion check, `lock`, `ack` and `escalate` get their pairs from.
+pub fn pairs(corpus: &Corpus, parsed: &Parsed, baseline: &Lock) -> Vec<StaleEntry> {
+    let mut entries = stale_against(
+        parsed,
+        &corpus.schema,
+        baseline,
+        &crate::acks::entries(corpus),
+    );
+    crate::escalations::apply(&mut entries, &crate::escalations::entries(corpus));
+    entries
+}
+
+/// Which stale pair a command (`ack`, `escalate`) names.
+#[derive(Debug, PartialEq, Eq)]
+pub enum PairChoice<'a> {
+    Found(&'a StaleEntry),
+    /// No stale pair (dependent, dependency), or none with the given origin.
+    NotStale,
+    /// Several passed-on pairs (one per origin) and no origin given: the origins, sorted.
+    AmbiguousOrigin(Vec<&'a Address>),
+}
+
+/// The stale pair (`dependent`, `dependency`) among `entries`; with `origin`, the passed-on
+/// pair with that origin (002 FR-022, research R5: `--origin` is needed only when the dependent
+/// has more than one origin on that dependency).
+pub fn select_pair<'a>(
+    entries: &'a [StaleEntry],
+    dependent: &Address,
+    dependency: &Address,
+    origin: Option<&Address>,
+) -> PairChoice<'a> {
+    let matching: Vec<&StaleEntry> = entries
+        .iter()
+        .filter(|e| &e.dependent == dependent && &e.dependency == dependency)
+        .filter(|e| origin.is_none_or(|o| e.passed_on.as_ref().map(|p| &p.origin) == Some(o)))
+        .collect();
+    match matching.as_slice() {
+        [] => PairChoice::NotStale,
+        [one] => PairChoice::Found(one),
+        many => {
+            let mut origins: Vec<&Address> = many
+                .iter()
+                .filter_map(|e| e.passed_on.as_ref().map(|p| &p.origin))
+                .collect();
+            origins.sort();
+            origins.dedup();
+            PairChoice::AmbiguousOrigin(origins)
+        }
     }
 }
 

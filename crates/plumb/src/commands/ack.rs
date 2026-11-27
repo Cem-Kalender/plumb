@@ -1,5 +1,7 @@
-//! `plumb ack <dependent> --on <dependency> --reason <text>`, `ack --prune` and
-//! `ack --normalize` (US4, T082). Writes `plumb.acks` atomically and never through a link.
+//! `plumb ack <dependent> --on <dependency> [--origin <address>] --reason <text>`, `ack --prune`
+//! and `ack --normalize` (US4, T082; 002 FR-007, FR-022). Writes `plumb.acks` (and
+//! `plumb.escalations` when the acknowledged pair was escalated) atomically and never through a
+//! link.
 
 use std::io::Write;
 
@@ -14,6 +16,7 @@ pub struct Args<'a> {
     pub dependent: Option<&'a str>,
     pub on: Option<&'a str>,
     pub reason: Option<&'a str>,
+    pub origin: Option<&'a str>,
     pub prune: bool,
     pub normalize: bool,
 }
@@ -30,8 +33,12 @@ fn op<'a>(a: &Args<'a>) -> Result<Op<'a>, &'static str> {
             Ok(Op::Ack(AckRequest {
                 dependent,
                 dependency,
+                origin: a.origin,
                 reason,
             }))
+        }
+        _ if a.origin.is_some() && a.dependent.is_none() => {
+            Err("--origin applies only to ack <dependent> --on <dependency> --reason <text>")
         }
         (None, None, None, true, false) => Ok(Op::Prune),
         (None, None, None, false, true) => Ok(Op::Normalize),
@@ -70,24 +77,26 @@ pub fn run(
         Op::Normalize => plumb_core::acks::normalize(&corpus),
     };
     let mut errors = input_output_errors(&run.errors);
-    if let Some(text) = run.text.take() {
+    // `plumb.acks` and, when an escalation is removed (002 FR-007), `plumb.escalations`: one
+    // plan, written with the shared atomic writer (temporary files, then renames).
+    let plan = run.plan();
+    if !plan.is_empty() {
         let written = resolve_root(cli, env)
-            .map(|root| root.join(crate::fs::ACKS_FILE))
-            .map_err(|e| e.message)
-            .and_then(|p| crate::fs::write_atomic(&p, &text));
-        if let Err(message) = written {
+            .map_err(|e| vec![(crate::fs::ACKS_FILE.to_string(), e.message)])
+            .and_then(|root| crate::fs::apply_plan(&root, &plan).map_err(|f| f.errors));
+        if let Err(failures) = written {
             run.result = Default::default();
             run.complete = false;
-            errors.push(OutputError {
+            errors.extend(failures.into_iter().map(|(path, message)| OutputError {
                 kind: "input".into(),
-                path: Some(crate::fs::ACKS_FILE.into()),
+                path: Some(path),
                 line: None,
                 key: None,
                 code: None,
                 message,
                 cwd: None,
                 resolved: None,
-            });
+            }));
         }
     }
     let code = if !errors.is_empty() {

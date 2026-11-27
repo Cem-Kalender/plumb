@@ -538,7 +538,11 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
             Err(m) => errors.push((rel, m)),
         }
     }
-    for (name, text) in [(LOCK_FILE, &plan.lock), (ACKS_FILE, &plan.acks)] {
+    for (name, text) in [
+        (LOCK_FILE, &plan.lock),
+        (ACKS_FILE, &plan.acks),
+        (ESCALATIONS_FILE, &plan.escalations),
+    ] {
         if let Some(t) = text {
             match check_no_symlinks(root, name) {
                 Ok(()) => targets.push((name.to_string(), t.clone())),

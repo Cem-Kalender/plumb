@@ -17,7 +17,8 @@ use serde_json::{Map, Value};
 
 use crate::acks::{Malformed, is_hash};
 use crate::model::{Address, RelPath};
-use crate::validate::finding::RuleCode;
+use crate::stale::{StaleEntry, StaleStatus, pair_status};
+use crate::validate::finding::{Finding, RuleCode};
 use crate::{Corpus, InputError, InputErrorKind};
 
 /// The escalations file name (relative to the corpus root).
@@ -419,4 +420,173 @@ pub fn entries(corpus: &Corpus) -> Vec<Escalation> {
         .as_deref()
         .map(|t| read_escalations(t).0.into_iter().map(|(_, e)| e).collect())
         .unwrap_or_default()
+}
+
+/// The valid pair escalations, keyed (dependent, dependency, fp, origin, origin_fp) → question.
+/// A conflicting key keeps the first question in file order (the conflict is reported as
+/// `escalations.conflict`; the pair is escalated either way).
+fn pair_index(escalations: &[Escalation]) -> BTreeMap<EscalationKey<'_>, &str> {
+    let mut index = BTreeMap::new();
+    for e in escalations {
+        if let Escalation::Pair(p) = e {
+            crate::work::lookup(index.len());
+            index.entry(e.key()).or_insert(p.question.as_str());
+        }
+    }
+    index
+}
+
+/// The key an escalation of `entry` has: its dependency's current fingerprint and, for a
+/// passed-on pair, the origin and the origin's current fingerprint (FR-003, FR-022).
+pub fn pair_key(entry: &StaleEntry) -> EscalationKey<'_> {
+    EscalationKey::Pair(
+        &entry.dependent,
+        &entry.dependency,
+        &entry.current_fp,
+        entry.passed_on.as_ref().map(|p| &p.origin),
+        entry.passed_on.as_ref().map(|p| p.origin_fp.as_str()),
+    )
+}
+
+/// Apply pair escalations to stale entries whose status is final otherwise (002 FR-002–FR-004):
+/// an `unresolved` pair with an escalation for exactly its key becomes `escalated` and carries
+/// the question. `updated` and `acknowledged` take precedence ([`pair_status`]); a deleted
+/// dependency (`current_fp` = `deleted`) never matches a recorded fingerprint. Escalations that
+/// match no pair are inert. Linear in entries plus escalations (ordered lookups).
+pub fn apply(entries: &mut [StaleEntry], escalations: &[Escalation]) {
+    let index = pair_index(escalations);
+    if index.is_empty() {
+        return;
+    }
+    for e in entries.iter_mut() {
+        crate::work::lookup(index.len());
+        if e.status != StaleStatus::Unresolved {
+            continue;
+        }
+        if let Some(q) = index.get(&pair_key(e)).map(|q| (*q).to_string()) {
+            e.status = pair_status(false, false, true);
+            e.question = Some(q);
+        }
+    }
+}
+
+/// The valid finding escalations, keyed (path, rule, value) → question (first in file order).
+pub fn finding_index(escalations: &[Escalation]) -> BTreeMap<&FindingKey, &str> {
+    let mut index = BTreeMap::new();
+    for e in escalations {
+        if let Escalation::Finding(f) = e {
+            crate::work::lookup(index.len());
+            index.entry(&f.finding).or_insert(f.question.as_str());
+        }
+    }
+    index
+}
+
+/// The key of a finding: (path, rule code, value) (FR-004a).
+pub fn finding_key(f: &Finding) -> FindingKey {
+    FindingKey {
+        path: f.path.clone(),
+        rule: f.rule.as_str().to_string(),
+        value: f.value.clone(),
+    }
+}
+
+/// Set `escalation_question` on every finding with an escalation for its key (FR-004b). The
+/// findings themselves, their order and their counts never change.
+pub fn annotate_findings(findings: &mut [Finding], escalations: &[Escalation]) {
+    let index = finding_index(escalations);
+    if index.is_empty() {
+        return;
+    }
+    for f in findings.iter_mut() {
+        crate::work::lookup(index.len());
+        f.escalation_question = index.get(&finding_key(f)).map(|q| (*q).to_string());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FP: &str = "26106feedd8686021f00a3d291494085";
+
+    fn addr(s: &str) -> Address {
+        Address::parse(s).unwrap()
+    }
+
+    /// Applying escalations (index build plus one lookup per entry) is linear: 4× the entries
+    /// and escalations cost at most 6× the counted work. Annotating findings likewise.
+    #[test]
+    fn apply_work_is_linear() {
+        let measure = |n: usize| {
+            let mut entries: Vec<StaleEntry> = (0..n)
+                .map(|i| {
+                    StaleEntry::new(
+                        addr(&format!("proc-{i:06}")),
+                        addr("rule-b"),
+                        "0".repeat(32),
+                        FP.into(),
+                        StaleStatus::Unresolved,
+                    )
+                })
+                .collect();
+            let escalations: Vec<Escalation> = (0..n)
+                .map(|i| {
+                    Escalation::Pair(PairEscalation {
+                        dependent: addr(&format!("proc-{i:06}")),
+                        dependency: addr("rule-b"),
+                        fp: FP.into(),
+                        origin: None,
+                        origin_fp: None,
+                        question: "Q?".into(),
+                    })
+                })
+                .collect();
+            crate::work::take();
+            apply(&mut entries, &escalations);
+            let w = crate::work::take();
+            assert!(entries.iter().all(|e| e.status == StaleStatus::Escalated));
+            w
+        };
+        let (small, large) = (measure(500), measure(2000));
+        assert!(small > 0 && large <= small * 6, "{small} → {large}");
+    }
+
+    #[test]
+    fn annotate_work_is_linear() {
+        let measure = |n: usize| {
+            let path = RelPath::new("a.md").unwrap();
+            let mut findings: Vec<Finding> = (0..n)
+                .map(|i| {
+                    crate::validate::finding::Issue::new(
+                        RuleCode::RefUnknownTarget,
+                        1,
+                        format!("rule-{i:06}"),
+                        "m",
+                        "f",
+                    )
+                    .at(&path)
+                })
+                .collect();
+            let escalations: Vec<Escalation> = (0..n)
+                .map(|i| {
+                    Escalation::Finding(FindingEscalation {
+                        finding: FindingKey {
+                            path: path.clone(),
+                            rule: "ref.unknown-target".into(),
+                            value: format!("rule-{i:06}"),
+                        },
+                        question: "Q?".into(),
+                    })
+                })
+                .collect();
+            crate::work::take();
+            annotate_findings(&mut findings, &escalations);
+            let w = crate::work::take();
+            assert!(findings.iter().all(|f| f.escalation_question.is_some()));
+            w
+        };
+        let (small, large) = (measure(500), measure(2000));
+        assert!(small > 0 && large <= small * 6, "{small} → {large}");
+    }
 }

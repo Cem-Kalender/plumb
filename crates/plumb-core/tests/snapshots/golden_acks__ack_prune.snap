@@ -18,7 +18,8 @@ expression: "Envelope::new(\"ack\", run.complete, &run.result, vec![]).to_json()
       }
     ],
     "normalized": false,
-    "refused": null
+    "refused": null,
+    "removed_escalations": []
   },
   "errors": []
 }

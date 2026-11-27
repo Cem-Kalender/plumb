@@ -62,12 +62,20 @@
               "type": "null"
             }
           ]
+        },
+        "removed_escalations": {
+          "description": "002 (FR-007): escalation entries removed in the same write (the acknowledged pair's).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Escalation"
+          }
         }
       },
       "required": [
         "added",
         "pruned",
-        "normalized"
+        "normalized",
+        "removed_escalations"
       ]
     },
     "Ack": {
@@ -140,6 +148,103 @@
         "code",
         "message"
       ]
+    },
+    "Escalation": {
+      "description": "data-model.md `Escalation`. Pairs sort before findings. Serialized as the file line's object.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PairEscalation"
+        },
+        {
+          "$ref": "#/$defs/FindingEscalation"
+        }
+      ]
+    },
+    "PairEscalation": {
+      "description": "A pair escalation (data-model.md `Escalation`, kind `Pair`). Field order is the key order of\nthe file and of JSON output; the derived order is the canonical sort.",
+      "type": "object",
+      "properties": {
+        "dependent": {
+          "$ref": "#/$defs/Address"
+        },
+        "dependency": {
+          "$ref": "#/$defs/Address"
+        },
+        "fp": {
+          "description": "The dependency's fingerprint when escalated (32 lowercase hex chars).",
+          "type": "string"
+        },
+        "origin": {
+          "description": "Passed-on pairs only: the address whose change started the review chain.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin_fp": {
+          "description": "The origin's fingerprint when escalated; present exactly when `origin` is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "question": {
+          "description": "Non-empty after trimming; stored as written.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dependent",
+        "dependency",
+        "fp",
+        "question"
+      ]
+    },
+    "FindingEscalation": {
+      "description": "A finding escalation (data-model.md `Escalation`, kind `Finding`).",
+      "type": "object",
+      "properties": {
+        "finding": {
+          "$ref": "#/$defs/FindingKey"
+        },
+        "question": {
+          "description": "Non-empty after trimming; stored as written.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding",
+        "question"
+      ]
+    },
+    "FindingKey": {
+      "description": "The finding an escalation names: (path, rule, value).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "rule": {
+          "description": "A finding rule code (contracts/findings.md).",
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "rule",
+        "value"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
     },
     "OutputError": {
       "description": "An input or schema error that is not a finding (exit codes 3–5).",

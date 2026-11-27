@@ -290,10 +290,11 @@ fn post_edit_findings_come_first() {
 
 // ---- stop ----
 
+/// The pair options in FR-011 order (002: escalation replaces 001's "report to the user").
 const OPTIONS: [&str; 3] = [
     "(1) update the dependent",
-    "(2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason \"…\"",
-    "(3) report the unresolved dependents to the user",
+    "(2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"",
+    "(3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\"",
 ];
 
 #[test]
@@ -308,6 +309,7 @@ fn stop_blocks_with_three_options() {
     for o in OPTIONS {
         assert!(r.contains(o), "missing option {o:?}: {r}");
     }
+    assert!(!r.contains("report"), "{r}");
     assert!(r.contains("proc-approval#step-1") && r.contains("proc-archive"));
     assert!(
         !r.contains("rules/legacy.md"),
@@ -682,4 +684,226 @@ fn error_paths_with_many_input_errors_stay_under_the_cap() {
     let shown = r.lines().filter(|l| l.contains("procedures/bulk/")).count();
     let (omitted, _) = notice(&r).expect("truncation notice");
     assert_eq!(omitted, 150 - shown);
+}
+
+// ---- stop: the three completion outcomes (002 US1, T021) ----
+
+const S5_FP: &str = "26106feedd8686021f00a3d291494085";
+const S5_Q_PAIR: &str = "rule-retention#period now says 5 years but reg-record-retention#article-2 requires 7. Keep the colleague's change or revert it?";
+const S5_Q_FINDING: &str =
+    "Which rule does the disputed-invoice procedure carry out? None exists yet.";
+const S5_MIN_MESSAGE: &str = "constraint \"Every procedure carries out at least one rule.\": a procedure needs at least 1 `requires` reference to a rule, found 0";
+const S5_MIN_FIX: &str = "add `requires` references to a rule (plumb link)";
+
+/// A temporary copy of `escalate-s5/base` with the variant laid over it.
+fn s5(variant: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("escalate-s5/base"), dir.path());
+    copy_dir(&fixture_dir("escalate-s5").join(variant), dir.path());
+    dir
+}
+
+/// A recorded Stop input from `tests/fixtures/hooks/<name>` with its placeholders filled in.
+fn stop_input(name: &str, cwd: &Path) -> String {
+    let text = std::fs::read_to_string(fixture_dir("hooks").join(name)).unwrap();
+    let cwd = serde_json::to_string(&cwd.to_string_lossy()).unwrap();
+    text.replace("{CWD}", &cwd[1..cwd.len() - 1])
+        .replace("{TRANSCRIPT}", "transcript.jsonl")
+        .trim_end()
+        .to_string()
+}
+
+fn payload(out: &Out) -> serde_json::Value {
+    serde_json::from_str(&out.stdout).unwrap_or_else(|e| panic!("{e}: {}", out.stdout))
+}
+
+/// Waiting on the user (FR-010, FR-012; research R7, spike T003): no `decision`, so the stop
+/// proceeds and the agent's final message stays; the questions go to the user in
+/// `systemMessage`; no lock is written.
+#[test]
+fn stop_waiting_on_the_user() {
+    let dir = s5("finding-escalated");
+    let lock = std::fs::read(dir.path().join("plumb.lock")).unwrap();
+    let out = hook(
+        "stop",
+        dir.path(),
+        &stop_input("stop-waiting.json", dir.path()),
+    );
+    let want = format!(
+        "plumb: waiting on your decision — the agent escalated 2 items to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:\n- proc-archiving#step-1 depends on rule-retention#period (changed): {S5_Q_PAIR}\n- procedures/disputes.md:1: constraint.min [0]: {S5_Q_FINDING}"
+    );
+    assert_eq!(payload(&out), serde_json::json!({ "systemMessage": want }));
+    assert_eq!(
+        out.stdout,
+        format!(
+            "{}\n",
+            serde_json::to_string(&serde_json::json!({ "systemMessage": want })).unwrap()
+        )
+    );
+    assert_eq!(
+        std::fs::read(dir.path().join("plumb.lock")).unwrap(),
+        lock,
+        "waiting on the user never writes the lock"
+    );
+    // `--format json`: the outcome, as `check`.
+    let out = run(
+        &["--format", "json", "hook", "claude", "stop"],
+        dir.path(),
+        &stop_input("stop-waiting.json", dir.path()),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 0);
+    let v = payload(&out);
+    assert_eq!(v["result"]["outcome"], "waiting-on-user");
+    assert_eq!(v["result"]["claude"]["systemMessage"], want);
+    assert_eq!(v["result"]["claude"].get("decision"), None);
+}
+
+/// Blocked with a mix (FR-010, FR-011): the options for pairs and for findings in FR-011
+/// order, the unresolved pair and the unescalated finding with their exact commands, and one
+/// line naming the escalated finding as waiting on the user. No lock is written.
+#[test]
+fn stop_blocked_mixed() {
+    let dir = s5("blocked-mixed");
+    let lock = std::fs::read(dir.path().join("plumb.lock")).unwrap();
+    let out = hook(
+        "stop",
+        dir.path(),
+        &stop_input("stop-blocked-mixed.json", dir.path()),
+    );
+    let want = format!(
+        "plumb: you cannot finish yet.
+For each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".
+For each validation finding below: (1) fix it; or (2) if only the user can decide, escalate it with the question for the user: plumb escalate --finding <path> --rule <rule> --value <value> --question \"…\".
+1 unresolved stale dependent: its hard dependency changed since the last lock.
+- proc-archiving#step-1 depends on rule-retention#period (changed): plumb ack proc-archiving#step-1 --on rule-retention#period --reason \"…\" | plumb escalate proc-archiving#step-1 --on rule-retention#period --question \"…\"
+Fix the 1 validation finding in files you changed:
+- fix: procedures/refunds.md:1: constraint.min: {S5_MIN_MESSAGE} [0] — fix: {S5_MIN_FIX} | plumb escalate --finding procedures/refunds.md --rule constraint.min --value 0 --question \"…\"
+Already escalated, waiting on the user (not for you to resolve): procedures/disputes.md constraint.min [0]."
+    );
+    assert_eq!(reason(&out), want);
+    assert!(
+        !want.contains("report"),
+        "no option the hook cannot recognize"
+    );
+    assert_eq!(std::fs::read(dir.path().join("plumb.lock")).unwrap(), lock);
+    // An escalated pair is listed on the waiting line, not as work.
+    let dir = s5("escalated");
+    std::fs::copy(
+        fixture_dir("escalate-s5/blocked-mixed/procedures/refunds.md"),
+        dir.path().join("procedures/refunds.md"),
+    )
+    .unwrap();
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stop_input("stop-blocked-mixed.json", dir.path()),
+    ));
+    assert!(!r.contains("For each unresolved stale dependent"), "{r}");
+    assert!(
+        r.ends_with(
+            "\nAlready escalated, waiting on the user (not for you to resolve): proc-archiving#step-1 on rule-retention#period."
+        ),
+        "{r}"
+    );
+}
+
+/// Complete with a new caveat (FR-012, FR-039, research R8): the lock is written and the caveat
+/// is shown to the user; without caveats a complete stop prints nothing.
+#[test]
+fn stop_complete_with_caveat() {
+    let dir = s5("complete-caveat");
+    let out = hook(
+        "stop",
+        dir.path(),
+        &stop_input("stop-complete-caveat.json", dir.path()),
+    );
+    assert_eq!(
+        out.stdout,
+        "{\"systemMessage\":\"plumb: caveats of acknowledgements added since the last lock:\\n- proc-archiving#step-1 on rule-retention#period: reg-record-retention#article-2 still requires 7 years; rule-retention#period (5 years) needs a legal review.\"}\n"
+    );
+    let lock = std::fs::read_to_string(dir.path().join("plumb.lock")).unwrap();
+    assert!(lock.contains(&format!(
+        "{{\"node\":\"rule-retention#period\",\"path\":\"rules/retention.md\",\"fp\":\"{S5_FP}\"}}"
+    )));
+    // Locked now: the caveat is no longer new, and the next stop prints nothing.
+    let out = hook(
+        "stop",
+        dir.path(),
+        &stop_input("stop-complete-caveat.json", dir.path()),
+    );
+    assert_eq!(out.stdout, "");
+    let dir = s5("acked-after-escalation");
+    assert_eq!(
+        hook(
+            "stop",
+            dir.path(),
+            &stop_input("stop-waiting.json", dir.path())
+        )
+        .stdout,
+        ""
+    );
+}
+
+/// The 9,000-character cap on the waiting message: whole entries in order, then the announced
+/// truncation line naming the command that lists everything.
+#[test]
+fn stop_waiting_truncated() {
+    let dir = s5("escalated");
+    let question = format!("Which rule applies here? {}", "x".repeat(300));
+    let mut escalations = format!(
+        "{{\"plumb_escalations\":1}}\n{{\"dependent\":\"proc-archiving#step-1\",\"dependency\":\"rule-retention#period\",\"fp\":\"{S5_FP}\",\"question\":\"{S5_Q_PAIR}\"}}\n"
+    );
+    for i in 0..40 {
+        let path = format!("procedures/extra-{i:02}.md");
+        std::fs::write(
+            dir.path().join(&path),
+            format!(
+                "---\nid: proc-extra-{i:02}\ntype: procedure\ntitle: Extra {i}\n---\n\n# Extra\n"
+            ),
+        )
+        .unwrap();
+        escalations.push_str(&format!(
+            "{{\"finding\":{{\"path\":\"{path}\",\"rule\":\"constraint.min\",\"value\":\"0\"}},\"question\":\"{question}\"}}\n"
+        ));
+    }
+    std::fs::write(dir.path().join("plumb.escalations"), escalations).unwrap();
+    let out = hook(
+        "stop",
+        dir.path(),
+        &stop_input("stop-waiting.json", dir.path()),
+    );
+    let msg = payload(&out)["systemMessage"].as_str().unwrap().to_string();
+    assert!(msg.chars().count() <= CAP, "{}", msg.chars().count());
+    let lines: Vec<&str> = msg.lines().collect();
+    assert_eq!(
+        lines[0],
+        "plumb: waiting on your decision — the agent escalated 41 items to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:"
+    );
+    assert_eq!(
+        lines[1],
+        format!("- proc-archiving#step-1 depends on rule-retention#period (changed): {S5_Q_PAIR}")
+    );
+    // Each finding line is 48 + 325 = 373 characters plus its newline.
+    let kept: Vec<&&str> = lines[2..lines.len() - 1].iter().collect();
+    for (i, l) in kept.iter().enumerate() {
+        assert_eq!(
+            **l,
+            format!("- procedures/extra-{i:02}.md:1: constraint.min [0]: {question}")
+        );
+    }
+    let omitted = 40 - kept.len();
+    assert_eq!(
+        *lines.last().unwrap(),
+        format!("plumb: list truncated, {omitted} more entries omitted. Full list: plumb validate")
+    );
+    let len = |s: &str| s.chars().count();
+    let fixed = len(lines[0]) + 1 + len(lines[1]) + 1 + len(lines.last().unwrap());
+    assert_eq!(fixed + kept.len() * 374, len(&msg));
+    assert!(
+        fixed + (kept.len() + 1) * 374 > CAP,
+        "one more entry would not fit"
+    );
+    assert!(omitted > 0);
 }

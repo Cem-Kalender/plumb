@@ -67,6 +67,33 @@ pub enum Command {
         on: Option<String>,
         #[arg(long)]
         reason: Option<String>,
+        /// Select a passed-on pair by its origin.
+        #[arg(long)]
+        origin: Option<String>,
+        #[arg(long)]
+        prune: bool,
+        #[arg(long)]
+        normalize: bool,
+    },
+    /// Escalate a stale pair or a finding to the user; prune or normalize plumb.escalations.
+    Escalate {
+        dependent: Option<String>,
+        #[arg(long)]
+        on: Option<String>,
+        /// Select a passed-on pair by its origin.
+        #[arg(long)]
+        origin: Option<String>,
+        /// The question for the user (non-empty).
+        #[arg(long)]
+        question: Option<String>,
+        /// Escalate the finding in this file (corpus-relative or relative to the working
+        /// directory); needs --rule and --value.
+        #[arg(long)]
+        finding: Option<PathBuf>,
+        #[arg(long)]
+        rule: Option<String>,
+        #[arg(long)]
+        value: Option<String>,
         #[arg(long)]
         prune: bool,
         #[arg(long)]
@@ -131,6 +158,7 @@ impl Command {
             Command::Stale { .. } => "stale",
             Command::Lock { .. } => "lock",
             Command::Ack { .. } => "ack",
+            Command::Escalate { .. } => "escalate",
             Command::New { .. } => "new",
             Command::Link { .. } => "link",
             Command::RenameId { .. } => "rename-id",

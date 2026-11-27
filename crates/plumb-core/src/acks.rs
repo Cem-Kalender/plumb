@@ -16,8 +16,9 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::escalations::Escalation;
 use crate::model::Address;
-use crate::stale::{DELETED, StaleStatus, stale_against};
+use crate::stale::{DELETED, PairChoice, StaleStatus, select_pair};
 use crate::{Corpus, InputError, InputErrorKind};
 
 /// The acknowledgements file name (relative to the corpus root).
@@ -369,6 +370,8 @@ pub struct AckResult {
     /// `plumb.acks` was rewritten into canonical form (`--normalize`).
     pub normalized: bool,
     pub refused: Option<AckRefusal>,
+    /// 002 (FR-007): escalation entries removed in the same write (the acknowledged pair's).
+    pub removed_escalations: Vec<Escalation>,
 }
 
 /// An `ack` run: the result, the new `plumb.acks` text to write (only when it changes), and the
@@ -377,8 +380,22 @@ pub struct AckResult {
 pub struct AckRun {
     pub result: AckResult,
     pub text: Option<String>,
+    /// 002 (FR-007): the new `plumb.escalations` text, written together with `text`.
+    pub escalations: Option<String>,
     pub complete: bool,
     pub errors: Vec<InputError>,
+}
+
+impl AckRun {
+    /// What the run writes: `plumb.acks` and, when an escalation is removed, `plumb.escalations`
+    /// (one plan, applied atomically by the CLI).
+    pub fn plan(&self) -> crate::edit::EditPlan {
+        crate::edit::EditPlan {
+            acks: self.text.clone(),
+            escalations: self.escalations.clone(),
+            ..crate::edit::EditPlan::default()
+        }
+    }
 }
 
 fn run(corpus: &Corpus, result: AckResult, text: Option<String>) -> AckRun {
@@ -388,6 +405,7 @@ fn run(corpus: &Corpus, result: AckResult, text: Option<String>) -> AckRun {
         complete: corpus.input_errors.is_empty(),
         result,
         text,
+        escalations: None,
         errors,
     }
 }
@@ -438,6 +456,8 @@ fn writable(corpus: &Corpus) -> Result<(), Box<AckRun>> {
 pub struct AckRequest<'a> {
     pub dependent: &'a str,
     pub dependency: &'a str,
+    /// 002: selects a passed-on pair by its origin (FR-022).
+    pub origin: Option<&'a str>,
     pub reason: &'a str,
 }
 
@@ -466,6 +486,17 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
     if let Err(r) = writable(corpus) {
         return *r;
     }
+    let origin = match req.origin.map(Address::parse) {
+        None => None,
+        Some(Some(o)) => Some(o),
+        Some(None) => {
+            return refuse(
+                corpus,
+                "address",
+                "--origin must be an address `<id>[#<anchor>]`".into(),
+            );
+        }
+    };
     let Some(lock) = &corpus.lock else {
         return refuse(
             corpus,
@@ -475,17 +506,29 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
     };
     let parsed = corpus.parse();
     let existing = entries(corpus);
-    let entry = stale_against(&parsed, &corpus.schema, lock, &existing)
-        .into_iter()
-        .find(|e| e.dependent == dependent && e.dependency == dependency);
-    let Some(entry) = entry else {
-        return refuse(
-            corpus,
-            "not-stale",
-            format!(
-                "`{dependent}` is not stale against `{dependency}`: either it does not hard-depend on it, or `{dependency}` has not changed since the last lock"
-            ),
-        );
+    let pairs = crate::stale::pairs(corpus, &parsed, lock);
+    let entry = match select_pair(&pairs, &dependent, &dependency, origin.as_ref()) {
+        PairChoice::Found(e) => e.clone(),
+        PairChoice::NotStale => {
+            return refuse(
+                corpus,
+                "not-stale",
+                format!(
+                    "`{dependent}` is not stale against `{dependency}`: either it does not hard-depend on it, or `{dependency}` has not changed since the last lock"
+                ),
+            );
+        }
+        PairChoice::AmbiguousOrigin(origins) => {
+            let list: Vec<&str> = origins.iter().map(|o| o.as_str()).collect();
+            return refuse(
+                corpus,
+                "ambiguous-origin",
+                format!(
+                    "`{dependent}` is stale on `{dependency}` for several origins ({}); name one with --origin",
+                    list.join(", ")
+                ),
+            );
+        }
     };
     match entry.status {
         StaleStatus::Unresolved if entry.current_fp == DELETED => refuse(
@@ -495,27 +538,50 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
                 "`{dependency}` was deleted; update or remove the reference in `{dependent}` instead of acknowledging"
             ),
         ),
-        // An escalated pair may be acknowledged (002 FR-007; removing the escalation entry in the
-        // same write comes with the escalate command).
+        // An escalated pair may be acknowledged; the escalation entry for the same pair and
+        // version is removed in the same write (002 FR-007).
         StaleStatus::Unresolved | StaleStatus::Escalated => {
+            let key = crate::escalations::pair_key(&entry);
+            let (removed, kept): (Vec<Escalation>, Vec<Escalation>) =
+                crate::escalations::entries(corpus)
+                    .into_iter()
+                    .partition(|e| e.key() == key);
+            let escalations = if removed.is_empty() {
+                None
+            } else {
+                if let Some(Err(e)) = corpus
+                    .escalations
+                    .as_deref()
+                    .map(crate::escalations::writable)
+                {
+                    return refuse(corpus, e.code, e.message);
+                }
+                Some(crate::escalations::render_escalations(&kept))
+            };
+            let mut removed = removed;
+            removed.sort();
+            removed.dedup();
             let new = Ack {
                 dependent,
                 dependency,
-                fp: entry.current_fp,
-                origin: None,
-                origin_fp: None,
+                fp: entry.current_fp.clone(),
+                origin: entry.passed_on.as_ref().map(|p| p.origin.clone()),
+                origin_fp: entry.passed_on.as_ref().map(|p| p.origin_fp.clone()),
                 reason: req.reason.to_string(),
                 caveat: None,
             };
             let text = render_acks(existing.iter().chain(std::iter::once(&new)));
-            run(
+            let mut r = run(
                 corpus,
                 AckResult {
                     added: vec![new],
+                    removed_escalations: removed,
                     ..AckResult::default()
                 },
                 Some(text),
-            )
+            );
+            r.escalations = escalations;
+            r
         }
         StaleStatus::Acknowledged => refuse(
             corpus,

@@ -11,6 +11,7 @@
 //! otherwise the command is refused and nothing is written.
 
 pub mod acks;
+pub mod escalate;
 mod link;
 mod new;
 mod rename;
@@ -61,11 +62,16 @@ pub struct EditPlan {
     pub files: Vec<FileEdit>,
     pub lock: Option<String>,
     pub acks: Option<String>,
+    /// 002: the new `plumb.escalations` content (escalate, ack, rename-id).
+    pub escalations: Option<String>,
 }
 
 impl EditPlan {
     pub fn is_empty(&self) -> bool {
-        self.files.is_empty() && self.lock.is_none() && self.acks.is_none()
+        self.files.is_empty()
+            && self.lock.is_none()
+            && self.acks.is_none()
+            && self.escalations.is_none()
     }
 
     /// The paths written, sorted, with their kind (`plumb.lock` and `plumb.acks` included).
@@ -81,6 +87,7 @@ impl EditPlan {
         for (present, name) in [
             (self.lock.is_some(), crate::LOCK_FILE),
             (self.acks.is_some(), crate::ACKS_FILE),
+            (self.escalations.is_some(), crate::ESCALATIONS_FILE),
         ] {
             if present {
                 out.push(EditEntry {
@@ -104,6 +111,9 @@ impl EditPlan {
         }
         if let Some(text) = &self.acks {
             out.acks = Some(text.clone());
+        }
+        if let Some(text) = &self.escalations {
+            out.set_escalations(text);
         }
         out
     }

@@ -37,7 +37,9 @@ expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
           "change": null,
           "requirements": []
         }
-      ]
+      ],
+      "escalated": [],
+      "escalated_findings": []
     },
     "untouched_findings": 0,
     "untouched": []

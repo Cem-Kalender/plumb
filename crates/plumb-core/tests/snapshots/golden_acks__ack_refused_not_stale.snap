@@ -14,7 +14,8 @@ expression: "Envelope::new(\"ack\", run.complete, &run.result, vec![]).to_json()
     "refused": {
       "code": "not-stale",
       "message": "`proc-approval#step-2` is not stale against `rule-payment-terms#scope`: either it does not hard-depend on it, or `rule-payment-terms#scope` has not changed since the last lock"
-    }
+    },
+    "removed_escalations": []
   },
   "errors": []
 }
