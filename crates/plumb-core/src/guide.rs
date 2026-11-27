@@ -189,7 +189,8 @@ The `plumb` MCP server is configured for this project: use its tools rather than
 command below has a tool of the same name: `status`, `check`, `validate`, `impact`, \
 `requirements`, `stale`, `ack`, `escalate`, `new`, `link`, `rename_id` (for `rename-id`) and \
 `lock`. A tool takes the command's arguments as named parameters (`ack` and `escalate` take \
-`dependent` and `dependency` for `<dependent> --on <dependency>`) and returns the command's JSON \
+`dependent` and `dependency` for `<dependent> --on <dependency>`; `escalate` takes a `finding` \
+object with `path`, `rule` and `value` for `--finding`) and returns the command's JSON \
 result with the next step in `guidance`. The `status` tool shows at any time what changed, what \
 is open and the next step. If the tools are not available, run the `plumb` commands in a shell \
 instead.
@@ -219,7 +220,7 @@ Steps:
 must stay consistent with, with their text) and `plumb impact <id or address>` (what depends on \
 it). Apply decision rule 1.
 2. After editing, run `plumb validate` and fix every finding. Each finding names the file, line, \
-rule and a fix. If only the user can decide a finding, escalate it: \
+rule and a fix. If only the user can decide a finding (in a file you touched), escalate it: \
 `plumb escalate --finding <path> --rule <rule> --value <value> --question \"<question>\"`.
 3. Run `plumb stale`. For every unresolved pair, compare the dependency's old and new text and \
 its requirements with the dependent, then do one of:
@@ -239,6 +240,7 @@ acknowledgements create in the same way.
    - waiting on the user (exit 6): every open item is escalated. Finish and tell the user the \
 questions; do not lock.
    - blocked (exit 1): go back to step 2 or 3 for the items it lists.
+   - input or schema errors (exit 5 or 3): fix what the errors name, then run `plumb check` again.
 
 Prefer these commands over editing by hand:
 

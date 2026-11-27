@@ -34,7 +34,8 @@ plumb-snapshot 1
 | Errors | A malformed snapshot (bad header, line without prefix, duplicate address, bad fp) makes every old text `Unavailable { malformed }`. Only `plumb stale` reports it as an input error (in `errors`, exit 5); every other command (`check`, `status`, hooks, MCP) keeps its exit code; `lock` is not refused and overwrites it. A snapshot that cannot be read at all is an input error like `plumb.acks`. |
 | Merge | Never by hand: take either side, run `plumb lock` (as the lock). |
 
-Size on the seed-1, 2,000-file generated corpus: ≈1.1 MB, 2,547 entries (research R2).
+Size on the seed-1, 2,000-file generated corpus: 1,038,826 bytes, 2,547 entries (measured in
+T097, docs/benchmarks.md; the research R2 estimate was ≈1.1 MB).
 
 ## `plumb.escalations`
 

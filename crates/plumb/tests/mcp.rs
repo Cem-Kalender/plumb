@@ -951,3 +951,52 @@ fn answers_while_stdin_is_open() {
     };
     assert_eq!(status.code(), Some(0));
 }
+
+/// A narrowed `status` text keeps only the entry lines of the kept entries: the guidance names
+/// every escalated pair (and the review entries name the changed addresses), yet lines about
+/// addresses outside the narrowing are dropped (contracts/mcp.md: the text never says more
+/// than `structuredContent`).
+#[test]
+fn narrowed_status_text_drops_lines_the_guidance_names() {
+    let dir = project();
+    change_standard_term(dir.path());
+    let dependents = [
+        "proc-customer-onboarding#terms",
+        "proc-invoice-approval#step-1",
+        "proc-invoice-approval#step-2",
+        "rule-reminders#first-reminder",
+    ];
+    for d in dependents {
+        let (code, _) = cli(
+            dir.path(),
+            "json",
+            &[
+                "escalate",
+                d,
+                "--on",
+                "rule-payment-terms#standard-term",
+                "--question",
+                "Is 14 days intended?",
+            ],
+        );
+        assert_eq!(code, 0);
+    }
+    let r = mcp_call(dir.path(), "status", json!({"address": "rule-reminders"}));
+    let sc = &r["structuredContent"];
+    let message = sc["guidance"]["message"].as_str().unwrap();
+    for d in dependents {
+        assert!(message.contains(d), "the guidance names {d}: {message}");
+    }
+    assert_eq!(sc["result"]["changed"], json!([]));
+    assert_eq!(sc["result"]["escalated_pairs"].as_array().unwrap().len(), 1);
+    let text = r["content"][0]["text"].as_str().unwrap();
+    let entry_lines: Vec<&str> = text.lines().filter(|l| l.starts_with("  ")).collect();
+    assert_eq!(
+        entry_lines,
+        [
+            "  rule-reminders#first-reminder depends on rule-payment-terms#standard-term: Is 14 days intended?"
+        ],
+        "{text}"
+    );
+    assert!(text.contains("Changed since the last lock (2):\nNeeds review: nothing.\n"));
+}

@@ -188,7 +188,7 @@ fn stop_system_message_starts_with_the_mismatch() {
 }
 
 /// Every tool result: the text starts with the notice; `structuredContent` gains
-/// `version_mismatch` and is otherwise unchanged (also for an argument error).
+/// `version_mismatch` as its first field and is otherwise unchanged (also for an argument error).
 #[test]
 fn mcp_results_carry_the_mismatch() {
     let calls = [
@@ -223,13 +223,29 @@ fn mcp_results_carry_the_mismatch() {
     assert_eq!(plain.stdout.lines().count(), calls.len());
     for (p, w) in plain.stdout.lines().zip(with.stdout.lines()) {
         let (p, w) = (parse(p)["result"].clone(), parse(w)["result"].clone());
-        let mut sc = p["structuredContent"].clone();
-        sc["version_mismatch"] = json!({
-            "message": NOTICE_999,
-            "expected": "9.9.9",
-            "running": "0.1.0"
-        });
+        // `version_mismatch` is the first field (the model reads `structuredContent`), then the
+        // plain result's fields in their order.
+        let mut sc = serde_json::Map::new();
+        sc.insert(
+            "version_mismatch".into(),
+            json!({
+                "message": NOTICE_999,
+                "expected": "9.9.9",
+                "running": "0.1.0"
+            }),
+        );
+        sc.extend(p["structuredContent"].as_object().unwrap().clone());
+        let sc = Value::Object(sc);
         assert_eq!(w["structuredContent"], sc);
+        assert_eq!(
+            w["structuredContent"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .next()
+                .map(String::as_str),
+            Some("version_mismatch")
+        );
         assert_eq!(
             w["content"][0]["text"],
             json!(format!(

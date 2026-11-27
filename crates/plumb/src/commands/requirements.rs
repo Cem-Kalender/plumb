@@ -6,7 +6,7 @@ use plumb_core::output::Envelope;
 use plumb_core::requirements::{RequirementsRequest, requirements};
 
 use crate::cli::{Cli, Format};
-use crate::commands::impact::corpus_relative;
+use crate::commands::impact::{corpus_relative, explain_outside};
 use crate::exit::Exit;
 use crate::{Env, load, located_input_errors, render, resolve_root};
 
@@ -17,17 +17,20 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
         Ok(c) => c,
         Err(code) => return code,
     };
-    let target = match resolve_root(cli, env) {
-        Ok(root) => corpus_relative(target, &env.cwd, &root),
-        Err(_) => target.to_string(),
+    let root = resolve_root(cli, env).ok();
+    let given = target;
+    let target = match &root {
+        Some(root) => corpus_relative(target, &env.cwd, root),
+        None => target.to_string(),
     };
-    let r = requirements(
+    let mut r = requirements(
         &corpus,
         &RequirementsRequest {
             target: &target,
             soft,
         },
     );
+    explain_outside(&mut r.result.refused, given, &env.cwd, root.as_deref());
     let mut errors = located_input_errors(cli, env, &r.errors, None);
     let code = Exit::most_severe([
         Exit::when(!corpus.input_errors.is_empty(), Exit::Input),

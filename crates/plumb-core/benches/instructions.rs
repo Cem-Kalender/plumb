@@ -7,6 +7,11 @@
 //! Corpora are generated (seed 1) in the benchmark arguments, so building them is not counted.
 //! The cycle-heavy corpus at 1,000 and 2,000 files checks that cycle detection grows linearly
 //! (SC-015): the 2,000-file count should be about twice the 1,000-file count.
+//!
+//! 002 (T095, SC-016, research R13): the post-edit hook's core work with the snapshot, `status`,
+//! `check`, `stale` with passed-on pairs and old → new texts, and `lock` writing the snapshot,
+//! on the 2,000-file scenario of `plumb_fixtures::scenario` (lock, snapshot and one
+//! acknowledgement committed; one regulation section edited).
 
 use std::hint::black_box;
 
@@ -55,6 +60,22 @@ fn edited(files: usize) -> (Corpus, String) {
         ),
     );
     (c, path.to_string())
+}
+
+/// 002: the scenario corpus and its edited file.
+fn scenario(files: usize) -> (Corpus, String) {
+    let s = plumb_fixtures::scenario(1, files);
+    (s.corpus(), s.edited)
+}
+
+/// 002: the unedited corpus with lock and snapshot committed (`lock` writes both).
+fn locked_with_snapshot(files: usize) -> Corpus {
+    let g = plumb_fixtures::generate(1, files);
+    let mut c = corpus(&g);
+    c.lock = Some(read_lock(&g.lock).0);
+    c.lock_text = Some(g.lock);
+    c.snapshot = Some(g.snapshot);
+    c
 }
 
 fn cyclic(files: usize) -> Corpus {
@@ -106,6 +127,66 @@ fn cycle_detection(c: Corpus) -> usize {
     black_box(parsed.graph.cycle_components(&c.schema).len())
 }
 
+// The post-edit hook's core work (crates/plumb/src/hook.rs): parse, `impact --changed` with
+// the no-lock fallback, and the old → new texts of the edited file from the snapshot.
+#[library_benchmark]
+#[bench::files_2000(scenario(2000))]
+fn post_edit_with_snapshot((c, path): (Corpus, String)) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    let r = plumb_core::impact::impact_changed_parsed(
+        c,
+        &parsed,
+        &plumb_core::impact::ChangedRequest {
+            target: &path,
+            soft: false,
+            fallback: true,
+        },
+    );
+    let changes = plumb_core::text_change::changes_in_file(
+        c,
+        &parsed,
+        &RelPath::new(&path).expect("generated path"),
+    );
+    black_box(r.result.direct.len() + changes.len())
+}
+
+#[library_benchmark]
+#[bench::files_2000(scenario(2000).0)]
+fn status(c: Corpus) -> usize {
+    black_box(
+        plumb_core::status::status(black_box(&c))
+            .result
+            .review
+            .len(),
+    )
+}
+
+#[library_benchmark]
+#[bench::files_2000(scenario(2000).0)]
+fn check(c: Corpus) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    black_box(
+        plumb_core::completion::completion_parsed(c, &parsed)
+            .unresolved
+            .len(),
+    )
+}
+
+#[library_benchmark]
+#[bench::files_2000(scenario(2000).0)]
+fn stale_passed_on_and_texts(c: Corpus) -> usize {
+    black_box(plumb_core::stale::stale(black_box(&c)).result.entries.len())
+}
+
+#[library_benchmark]
+#[bench::files_2000(locked_with_snapshot(2000))]
+fn lock_with_snapshot(c: Corpus) -> usize {
+    let r = plumb_core::lockfile::lock(black_box(&c));
+    black_box(r.snapshot.map_or(0, |s| s.len()))
+}
+
 library_benchmark_group!(
     name = plumb,
     benchmarks = [
@@ -113,7 +194,12 @@ library_benchmark_group!(
         parse_and_graph,
         impact_changed_single_file,
         stale,
-        cycle_detection
+        cycle_detection,
+        post_edit_with_snapshot,
+        status,
+        check,
+        stale_passed_on_and_texts,
+        lock_with_snapshot
     ]
 );
 

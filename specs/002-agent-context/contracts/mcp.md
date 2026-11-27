@@ -114,7 +114,8 @@ Nothing may exist only in `content`.
   they reach the model; the text rendering may shorten them, `structuredContent` does not (except
   by whole-entry truncation below).
   - `version_mismatch` (only with `--expect-version` differing from the running binary, FR-046):
-    `{message, expected, running}`; the rest of `structuredContent` is unchanged.
+    `{message, expected, running}`, the **first** field of `structuredContent` (the model reads
+    it before the result); the rest of `structuredContent` is unchanged.
 - `outputSchema` in `tools/list` is the command's committed JSON Schema extended by `exit_code`,
   `guidance`, `truncation` and `version_mismatch`; its `result` also admits `null` (a run that
   produced no result: exit 2 or 3).

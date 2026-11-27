@@ -401,9 +401,14 @@ pub fn apply_ops(doc: &mut serde_json::Map<String, Value>, ops: &[JsonOp]) -> Re
     Ok(())
 }
 
-/// The new text of a shared JSON file: `existing` (`None`: absent) with `ops` applied, as
-/// 2-space pretty JSON with a final newline (key order kept, research R10/R14). Errors: not
-/// valid JSON, not an object, or a key of an unexpected type.
+/// The new text of a shared JSON file: `existing` (`None`: absent) with `ops` applied. Only
+/// plumb's keys are inserted or replaced in the text; every other byte is kept (FR-045c: the
+/// user's formatting, key order, numbers and non-ASCII text). New entries follow the layout of
+/// their neighbours (one line or several, the file's indentation unit and line break); an
+/// absent file becomes 2-space pretty JSON with a final newline. Should the textual edit ever
+/// disagree with the value-level edit (`apply_ops`), the file is pretty-printed instead (key
+/// order kept, research R10). Errors: not valid JSON, not an object, or a key of an unexpected
+/// type.
 pub fn edit_json(existing: Option<&str>, ops: &[JsonOp]) -> Result<String, String> {
     let mut doc = match existing {
         None => serde_json::Map::new(),
@@ -414,5 +419,182 @@ pub fn edit_json(existing: Option<&str>, ops: &[JsonOp]) -> Result<String, Strin
         },
     };
     apply_ops(&mut doc, ops)?;
-    Ok(pretty(&Value::Object(doc)))
+    let expected = Value::Object(doc);
+    let textual = ops
+        .iter()
+        .try_fold(existing.unwrap_or("{}\n").to_string(), |t, op| {
+            edit_text(&t, op)
+        });
+    match textual {
+        Some(t) if serde_json::from_str::<Value>(&t).ok().as_ref() == Some(&expected) => Ok(t),
+        _ => Ok(pretty(&expected)),
+    }
+}
+
+/// One op applied to the text (`None`: the text edit is not possible).
+fn edit_text(text: &str, op: &JsonOp) -> Option<String> {
+    use crate::json_text::{Style, append, items, member, parse, remove, replace, source};
+    let style = Style::of(text);
+    let (keys, value, missing): (Vec<String>, &Value, Value) = match op {
+        JsonOp::Set { keys, value } | JsonOp::Default { keys, value } => {
+            (keys.clone(), value, value.clone())
+        }
+        JsonOp::UpsertNamed { keys, value, .. } => (keys.clone(), value, json!([value])),
+        JsonOp::UpsertHook { event, value, .. } => (
+            vec!["hooks".to_string(), event.clone()],
+            value,
+            json!([value]),
+        ),
+    };
+    let root = parse(text)?;
+    let mut node = &root;
+    let mut entry = (0, 0);
+    for (i, k) in keys.iter().enumerate() {
+        if !crate::json_text::is_object(node) {
+            return None;
+        }
+        match member(node, k) {
+            Some(m) => {
+                entry = (m.lead(), m.key_start());
+                node = m.value();
+            }
+            None => {
+                let nested = keys[i + 1..]
+                    .iter()
+                    .rev()
+                    .fold(missing, |v, k| json!({ k.clone(): v }));
+                return Some(append(text, &style, node, Some(k), &nested).apply(text));
+            }
+        }
+    }
+    let parsed = |n| serde_json::from_str::<Value>(source(text, n)).ok();
+    match op {
+        JsonOp::Set { .. } => Some(replace(text, &style, entry, node, value).apply(text)),
+        JsonOp::Default { .. } => Some(text.to_string()),
+        JsonOp::UpsertNamed { name, .. } => {
+            if !crate::json_text::is_array(node) {
+                return None;
+            }
+            let found = items(node)
+                .iter()
+                .find(|it| parsed(it.value()).is_some_and(|v| v["name"] == json!(name)));
+            Some(
+                match found {
+                    Some(it) => replace(
+                        text,
+                        &style,
+                        (it.lead(), it.value().start()),
+                        it.value(),
+                        value,
+                    ),
+                    None => append(text, &style, node, None, value),
+                }
+                .apply(text),
+            )
+        }
+        JsonOp::UpsertHook { marker, .. } => {
+            if !crate::json_text::is_array(node) {
+                return None;
+            }
+            match items(node)
+                .iter()
+                .position(|it| parsed(it.value()).is_some_and(|g| is_plumb_group(&g, marker)))
+            {
+                // Drop one plumb group and look again on the new text.
+                Some(i) => edit_text(&remove(node, i).apply(text), op),
+                None => Some(append(text, &style, node, None, value).apply(text)),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(keys: &[&str], value: Value) -> JsonOp {
+        JsonOp::Set {
+            keys: super::keys(keys),
+            value,
+        }
+    }
+
+    /// FR-045c: only plumb's keys change; the user's formatting, key order, number spelling,
+    /// non-ASCII text and missing final newline are kept byte for byte.
+    #[test]
+    fn edits_keep_every_other_byte() {
+        let user = "{\n    \"théma\": \"Ölbaum — ✓\",  \"n\": 1.50, \"big\": 1e3,\n    \"enabledPlugins\": {\"other@m\": true}\n}";
+        let out = edit_json(
+            Some(user),
+            &[
+                set(&["enabledPlugins", "plumb@plumb-local"], json!(true)),
+                set(
+                    &["extraKnownMarketplaces", "plumb-local"],
+                    json!({"source": {"source": "directory", "path": "."}}),
+                ),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            out,
+            "{\n    \"théma\": \"Ölbaum — ✓\",  \"n\": 1.50, \"big\": 1e3,\n    \"enabledPlugins\": {\"other@m\": true, \"plumb@plumb-local\": true},\n    \"extraKnownMarketplaces\": {\n        \"plumb-local\": {\n            \"source\": {\n                \"source\": \"directory\",\n                \"path\": \".\"\n            }\n        }\n    }\n}"
+        );
+    }
+
+    /// An existing plumb value is replaced in place; a value that already matches leaves the
+    /// text identical; `Default` never touches an existing key.
+    #[test]
+    fn replace_in_place_and_defaults() {
+        let user = "{\r\n\t\"enabledPlugins\": { \"plumb@plumb-local\": false },\r\n\t\"name\": \"mine\"\r\n}\r\n";
+        let ops = [
+            set(&["enabledPlugins", "plumb@plumb-local"], json!(true)),
+            JsonOp::Default {
+                keys: super::keys(&["name"]),
+                value: json!("plumb-local"),
+            },
+        ];
+        let out = edit_json(Some(user), &ops).unwrap();
+        assert_eq!(
+            out,
+            "{\r\n\t\"enabledPlugins\": { \"plumb@plumb-local\": true },\r\n\t\"name\": \"mine\"\r\n}\r\n"
+        );
+        assert_eq!(edit_json(Some(&out), &ops).unwrap(), out);
+    }
+
+    /// A new entry in an empty object or array follows the file's indentation (tabs here, CRLF
+    /// line breaks); a named array element is replaced where it stands.
+    #[test]
+    fn empty_containers_and_named_elements() {
+        let user = "{\r\n\t\"plugins\": [\r\n\t\t{\"name\": \"plumb\", \"source\": \"./old\"},\r\n\t\t{\"name\": \"other\"}\r\n\t],\r\n\t\"owner\": {}\r\n}\r\n";
+        let out = edit_json(
+            Some(user),
+            &[
+                JsonOp::UpsertNamed {
+                    keys: super::keys(&["plugins"]),
+                    name: "plumb".into(),
+                    value: json!({"name": "plumb", "source": "./new"}),
+                },
+                set(&["owner", "name"], json!("plumb")),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            out,
+            "{\r\n\t\"plugins\": [\r\n\t\t{\r\n\t\t\t\"name\": \"plumb\",\r\n\t\t\t\"source\": \"./new\"\r\n\t\t},\r\n\t\t{\"name\": \"other\"}\r\n\t],\r\n\t\"owner\": {\r\n\t\t\"name\": \"plumb\"\r\n\t}\r\n}\r\n"
+        );
+    }
+
+    /// An absent file becomes 2-space pretty JSON with a final newline.
+    #[test]
+    fn absent_file_is_pretty() {
+        let out = edit_json(
+            None,
+            &[set(&["mcpServers", "plumb"], json!({"command": "plumb"}))],
+        )
+        .unwrap();
+        assert_eq!(
+            out,
+            "{\n  \"mcpServers\": {\n    \"plumb\": {\n      \"command\": \"plumb\"\n    }\n  }\n}\n"
+        );
+    }
 }

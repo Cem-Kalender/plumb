@@ -15,6 +15,12 @@
 //! parsing the corpus (every file is fingerprinted while parsing), comparing the edited file's
 //! fingerprints with the lock, and computing impact — after one section of the regulation file
 //! with the most dependents was edited.
+//!
+//! 002 T095, on the scenario of `plumb_fixtures::scenario` (seed 1, 2,000 files; lock, snapshot
+//! and one acknowledgement committed; one regulation section edited): (g) the post-edit hook's
+//! core work with the snapshot (budget < 200 ms), (h) `status`, (i) `check`, (j) `stale` with
+//! passed-on pairs and old → new texts, (k) `lock` writing lock and snapshot (each < 2 s). The
+//! sizes of the committed snapshot are printed (FR-019, research R2).
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use plumb_core::Corpus;
@@ -188,5 +194,81 @@ fn t088(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, t027, t088);
+fn t095(c: &mut Criterion) {
+    let s = plumb_fixtures::scenario(1, 2000);
+    let corpus = s.corpus();
+    let path = s.edited.clone();
+    let snapshot = plumb_core::snapshot::read(&s.snapshot).expect("generated snapshot");
+    eprintln!(
+        "T097 snapshot (seed 1, 2,000 files): {} bytes, {} entries",
+        s.snapshot.len(),
+        snapshot.entries.len()
+    );
+    let post_edit = |c: &Corpus| {
+        let parsed = c.parse();
+        let r = plumb_core::impact::impact_changed_parsed(
+            c,
+            &parsed,
+            &plumb_core::impact::ChangedRequest {
+                target: &path,
+                soft: false,
+                fallback: true,
+            },
+        );
+        let changes =
+            plumb_core::text_change::changes_in_file(c, &parsed, &RelPath::new(&path).unwrap());
+        (r, changes)
+    };
+    let (r, changes) = post_edit(&corpus);
+    let st = plumb_core::stale::stale(&corpus);
+    let passed_on = st
+        .result
+        .entries
+        .iter()
+        .filter(|e| e.passed_on.is_some())
+        .count();
+    eprintln!(
+        "T095 post-edit {path}: {} changed, {} direct, {} transitive, {} text changes; stale: {} pairs ({passed_on} passed on)",
+        r.result.changed.len(),
+        r.result.direct.len(),
+        r.result.transitive.len(),
+        changes.len(),
+        st.result.entries.len()
+    );
+    assert!(!changes.is_empty() && passed_on > 0);
+    let g = plumb_fixtures::generate(1, 2000);
+    let mut unedited = Corpus::new(parse_schema(&g.schema).unwrap());
+    for (p, content) in &g.files {
+        unedited.insert_file(RelPath::new(p).unwrap(), content);
+    }
+    unedited.lock = Some(read_lock(&g.lock).0);
+    unedited.lock_text = Some(g.lock.clone());
+    unedited.snapshot = Some(g.snapshot.clone());
+    let l = plumb_core::lockfile::lock(&unedited);
+    assert_eq!(l.snapshot.as_deref(), Some(g.snapshot.as_str()));
+
+    let mut group = c.benchmark_group("t095");
+    group.sample_size(20);
+    group.bench_function("g_post_edit_with_snapshot_2000", |b| {
+        b.iter(|| std::hint::black_box(post_edit(&corpus)))
+    });
+    group.bench_function("h_status_2000", |b| {
+        b.iter(|| std::hint::black_box(plumb_core::status::status(&corpus)))
+    });
+    group.bench_function("i_check_2000", |b| {
+        b.iter(|| {
+            let parsed = corpus.parse();
+            std::hint::black_box(plumb_core::completion::completion_parsed(&corpus, &parsed))
+        })
+    });
+    group.bench_function("j_stale_passed_on_texts_2000", |b| {
+        b.iter(|| std::hint::black_box(plumb_core::stale::stale(&corpus)))
+    });
+    group.bench_function("k_lock_with_snapshot_2000", |b| {
+        b.iter(|| std::hint::black_box(plumb_core::lockfile::lock(&unedited)))
+    });
+    group.finish();
+}
+
+criterion_group!(benches, t027, t088, t095);
 criterion_main!(benches);

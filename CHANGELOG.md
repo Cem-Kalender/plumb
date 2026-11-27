@@ -1,0 +1,66 @@
+# Changelog
+
+## Unreleased — spec 002: agent context
+
+Everything below is additive within JSON output format 1 (`plumb_format: 1`); 001's outputs,
+files and exit codes keep their meaning. Specification: `specs/002-agent-context/spec.md`;
+contracts: `specs/002-agent-context/contracts/`.
+
+### Format 1: additive changes consumers must know about
+
+- **New stale status `escalated`.** A `StaleEntry.status` can now be `escalated` (the decision
+  was handed to the user and is recorded in `plumb.escalations`). Consumers that switch
+  exhaustively on `status` must handle it.
+- **New exit code 6: waiting on the user.** `stale` and `check` exit 6 when nothing is
+  unresolved and at least one open item is escalated. Precedence: 3, then 5, then 4, then 1,
+  then 6, then 0 ([docs/exit-codes.md](docs/exit-codes.md)).
+- **New fields** (`specs/002-agent-context/contracts/output-json.md`):
+  - every `errors[]` entry: `cwd` and `resolved` (absolute; set on path errors only, otherwise
+    `null`);
+  - `stale`: `StaleEntry.passed_on`, `question`, `caveat`, `change` (old and new text),
+    `requirements`; `counts.escalated`; `result.snapshot`;
+  - `lock`: `refused_by.escalated`, `refused_by.escalated_findings`, `snapshot_written`,
+    `snapshot_check`;
+  - `ack`: `origin`, `origin_fp`, `caveat` on acknowledgements; `removed_escalations`;
+  - `impact`: `graph_findings`, `queried`;
+  - `validate`: `Finding.escalation_question`;
+  - `hook claude stop --format json`: `result.outcome`;
+  - `new`, `link`, `rename-id`: `edits` may list `plumb.escalations` and `plumb.snapshot`.
+- **New results:** `escalate`, `requirements`, `check`, `status`, `plugin`. JSON Schemas for all
+  of them are in `schemas/`.
+
+### `plumb.acks` version 2 header rule
+
+The header is `{"plumb_acks":2}` exactly when at least one entry has `origin`, `origin_fp` (the
+acknowledgement of a passed-on pair) or `caveat`; otherwise it stays `{"plumb_acks":1}`, so a
+file with only 001-style entries is byte-identical to before. plumb reads both versions.
+
+### New files at the corpus root (all committed)
+
+- `plumb.snapshot`: the text of every hard-reference target at the last lock, written with
+  `plumb.lock` by `plumb lock` and checked by `plumb lock --check`. It supplies the old text of
+  each stale pair (no git needed). On the generated 2,000-file corpus: 1,038,826 bytes, 2,547
+  entries ([docs/benchmarks.md](docs/benchmarks.md)).
+- `plumb.escalations`: questions waiting on the user (pairs and validation findings), one JSON
+  line per entry, union-mergeable like `plumb.acks` (add `plumb.escalations merge=union` to
+  `.gitattributes`).
+
+Formats: [docs/lock-format.md](docs/lock-format.md).
+
+### New commands and options
+
+- `plumb escalate` (pairs, `--finding`, `--prune`, `--normalize`), `plumb requirements`,
+  `plumb check`, `plumb status`, `plumb mcp` (MCP server with one tool per command),
+  `plumb plugin` (generated Claude Code integration, `--check` for CI).
+- `plumb ack --origin`, `--caveat`; `plumb stale --baseline-snapshot`; global `--cwd`,
+  `--project-dir`, `--expect-version`.
+- The stop hook has three outcomes: complete, blocked, waiting on the user; the post-edit hook
+  shows the old → new text of what the edit changed.
+- `plumb guide` writes the review workflow and decision rules besides the schema; the guide
+  names the corpus root relative to the project directory.
+
+### CI
+
+Add `plumb plugin --check` (when the integration is committed) and copy the target branch's
+`plumb.snapshot` next to its lock for `plumb stale --baseline` ([docs/ci.md](docs/ci.md),
+[examples/github-actions/plumb.yml](examples/github-actions/plumb.yml)).

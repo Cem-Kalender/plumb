@@ -30,9 +30,12 @@ codes 0, 1, 3, 4, 5 and 6, with `complete: false` whenever input could not be fu
 
 **Corpus input errors** (exit 5 for every command that reads the corpus, i.e. all except `guide`
 and the hooks): a corpus file or path that is not UTF-8 or cannot be read, a directory that
-cannot be listed, a `plumb.lock` that is malformed or cannot be read, a `plumb.acks` line that is
-malformed (also reported by `validate` as `acks.malformed`) or a `plumb.acks` that cannot be
-read. They are collected while loading the corpus (`crates/plumb/src/fs.rs`), and each command
+cannot be listed, a `plumb.lock` that is malformed or cannot be read, a `plumb.acks` or
+`plumb.escalations` line that is malformed (also reported by `validate` as `acks.malformed` /
+`escalations.malformed`), a `plumb.acks`, `plumb.escalations` or `plumb.snapshot` that cannot be
+read. A malformed `plumb.snapshot` is an input error for `stale` only (exit 5); every other
+command keeps its exit code and shows the old texts as unavailable. Path errors carry the
+working directory and the resolved path (`cwd`, `resolved` in JSON). They are collected while loading the corpus (`crates/plumb/src/fs.rs`), and each command
 exits 5 when any exists.
 
 **Write failures** (exit 5, nothing or not everything written): the target is a symbolic link
@@ -45,6 +48,7 @@ read, and report which files were replaced if a rename fails partway.
 |---------|---|---|---|---|
 | `validate` | no findings | findings | — | corpus input errors |
 | `impact <target>` | computed (even with findings in the corpus) | target refused | — | corpus input errors |
+| `requirements <target>` | computed | target refused (also a file outside the corpus root) | — | corpus input errors |
 | `impact --changed <file>` | computed | target refused | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
 | `stale` | no unresolved or escalated dependents | unresolved dependents (exit 6 instead when the only open pairs are escalated) | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
 | `lock` | written | refused (unresolved or escalated dependents, findings in touched files, escalated or not) | — | corpus input errors (a malformed or empty `plumb.lock` included: nothing is written); write failures |
@@ -56,8 +60,11 @@ read, and report which files were replaced if a rename fails partway.
 | `graph` | complete export | export incomplete (findings left references out) | — | corpus input errors |
 | `check` | complete: nothing is open (exit 6 instead when every open item is escalated: waiting on the user) | blocked: unresolved dependents or non-escalated findings in changed files | — | corpus input errors (no outcome is computed; `result` is `null`) |
 | `status` | the overview was computed, whatever the state (no lock included) | — | — | corpus input errors (the overview is still printed, with the next step "fix the error") |
+| `plugin`, `plugin --check` | written or unchanged / match | refused (`root-outside-project`, `plugin-in-corpus`, `marketplace-name`) / mismatch | — | a generated or shared file cannot be read, parsed (invalid JSON) or written, or a path contains a symbolic link (nothing is written) |
+| `mcp` | end of input (stdin closed); tool results carry the command's exit code in `structuredContent.exit_code` | — | — | stdin or stdout fails |
 | `hook claude post-edit`, `hook claude stop` | always (errors are reported in the output) | — | — | — |
 
-Exit 2 is a usage error (unknown flag, missing or conflicting arguments) and exit 3 a schema
-error (no `plumb.toml` found, or one that is invalid) for every command except the hooks, which
-always exit 0. With `--format json`, the output is written for codes 0, 1, 3, 4, 5 and 6.
+Exit 2 is a usage error (unknown flag, missing or conflicting arguments, e.g. `plugin --layout
+project --project`) and exit 3 a schema error (no `plumb.toml` found, or one that is invalid) for
+every command except the hooks, which always exit 0. Exit 6 is listed in the rows of `stale` and
+`check`; no other command returns it. With `--format json`, the output is written for codes 0, 1, 3, 4, 5 and 6.

@@ -302,7 +302,7 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
             "impact",
         ),
         "stale" => (
-            "List the dependents whose dependencies changed since the baseline lock, with their status (unresolved, updated, acknowledged). Call after editing to see what must be reviewed. `address` narrows the list to one item.",
+            "List the dependents whose dependencies changed since the baseline lock, with their status (unresolved, updated, acknowledged, escalated). Call after editing to see what must be reviewed. `address` narrows the list to one item.",
             object(
                 vec![
                     (

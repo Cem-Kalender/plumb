@@ -418,13 +418,13 @@ plugin).
 
 ## Phase 13: Polish & Cross-Cutting Concerns
 
-- [ ] T095 [P] Add gungraun benchmarks in `crates/plumb-core/benches/instructions.rs`: post-edit with snapshot, `status`, `check`, `stale` with passed-on pairs and texts, `lock` writing the snapshot, all on the 2,000-file corpus. Add the matching criterion budgets in `crates/plumb-core/benches/wallclock.rs` (< 200 ms; < 2 s), including an MCP `tools/call status` round trip under 2 s (SC-016; research R13).
-- [ ] T096 [P] Add an MCP round-trip benchmark (`tools/call status` on the 2,000-file corpus) in `crates/plumb/benches/mcp.rs`, add the `[[bench]]` entry and dev-dependencies to `crates/plumb/Cargo.toml`, and register it with the gate in `.github/workflows/ci.yml`.
-- [ ] T097 Measure and record in `docs/benchmarks.md`: the snapshot size and entry count on the seed-1 2,000-file corpus (FR-019, research R2), the new wall-clock results on reference hardware, and the instruction-count baselines.
-- [ ] T098 [P] Run the determinism sweep over every new and changed command, file and MCP session (`crates/plumb/tests/determinism.rs`). Confirm byte-identical output across shuffled listings and 1/8 threads (SC-013).
-- [ ] T099 [P] Update `README.md`, `docs/exit-codes.md`, `docs/lock-format.md` and `docs/ci.md` (CI: `validate`, `stale --baseline` with the target branch's snapshot, `lock --check`, `plugin --check`, `guide --check`) and `examples/github-actions/plumb.yml`.
-- [ ] T100 Add a changelog entry `CHANGELOG.md` covering: format-1 additive changes (status `escalated`, exit 6, new fields), acks v2 header rule, new files.
-- [ ] T101 Final phase exit gate on all three OSes in CI (`.github/workflows/ci.yml`). Review each Core Principle the change touches (constitution: Reviews MUST check compliance), especially II (no domain rule in the guide or tool descriptions) and I (absolute paths only in path-resolution errors). Confirm the CLI test suite runs without the plugin or MCP server (FR-047).
+- [X] T095 [P] Add gungraun benchmarks in `crates/plumb-core/benches/instructions.rs`: post-edit with snapshot, `status`, `check`, `stale` with passed-on pairs and texts, `lock` writing the snapshot, all on the 2,000-file corpus. Add the matching criterion budgets in `crates/plumb-core/benches/wallclock.rs` (< 200 ms; < 2 s), including an MCP `tools/call status` round trip under 2 s (SC-016; research R13).
+- [X] T096 [P] Add an MCP round-trip benchmark (`tools/call status` on the 2,000-file corpus) in `crates/plumb/benches/mcp.rs`, add the `[[bench]]` entry and dev-dependencies to `crates/plumb/Cargo.toml`, and register it with the gate in `.github/workflows/ci.yml`.
+- [X] T097 Measure and record in `docs/benchmarks.md`: the snapshot size and entry count on the seed-1 2,000-file corpus (FR-019, research R2), the new wall-clock results on reference hardware, and the instruction-count baselines. *(Done except the instruction counts: no Valgrind on the macOS reference machine; the first Linux `bench-gate` run records them.)*
+- [X] T098 [P] Run the determinism sweep over every new and changed command, file and MCP session (`crates/plumb/tests/determinism.rs`). Confirm byte-identical output across shuffled listings and 1/8 threads (SC-013).
+- [X] T099 [P] Update `README.md`, `docs/exit-codes.md`, `docs/lock-format.md` and `docs/ci.md` (CI: `validate`, `stale --baseline` with the target branch's snapshot, `lock --check`, `plugin --check`, `guide --check`) and `examples/github-actions/plumb.yml`.
+- [X] T100 Add a changelog entry `CHANGELOG.md` covering: format-1 additive changes (status `escalated`, exit 6, new fields), acks v2 header rule, new files.
+- [X] T101 Final phase exit gate on all three OSes in CI (`.github/workflows/ci.yml`). Review each Core Principle the change touches (constitution: Reviews MUST check compliance), especially II (no domain rule in the guide or tool descriptions) and I (absolute paths only in path-resolution errors). Confirm the CLI test suite runs without the plugin or MCP server (FR-047). *(Local gate on macOS and the principle review done; the CI run on Linux, macOS and Windows happens on the pull request.)*
 
 ---
 

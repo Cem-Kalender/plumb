@@ -46,8 +46,14 @@ unverified ones).
 | `.mcp.json` | Key `mcpServers.plumb` set to the server above; other servers kept. |
 | `.claude/settings.json` | In `hooks.PostToolUse` and `hooks.Stop`, plumb's matcher group (every hook a command starting with `plumb ` and containing `hook claude post-edit` / `hook claude stop`) is replaced by the generated one, appended after the user's groups; everything else kept. |
 
-Shared JSON files are parsed with key order kept and written with 2-space indentation and a final
-newline; a file whose plumb keys already have the generated values is not rewritten.
+Shared JSON files are edited in the text (FR-045c): only plumb's keys are inserted or replaced,
+every other byte is kept (formatting, key order, number spelling, non-ASCII text, a missing final
+newline). A new entry follows the layout of its neighbours — on the same line in a one-line
+object or array, otherwise on its own lines in the file's indentation unit (tab, 4 or 2 spaces)
+and line break; an absent file is written with 2-space indentation and a final newline. The
+edited text is checked against the value-level edit; should they ever differ, the file is written
+as 2-space pretty JSON with key order kept. A file whose plumb keys already have the generated
+values is not rewritten.
 
 `<kb>` is written with `/` separators; `.` when the corpus root is the project directory (then
 `--root "${CLAUDE_PROJECT_DIR}"`).

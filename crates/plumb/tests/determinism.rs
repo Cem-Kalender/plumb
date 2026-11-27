@@ -1113,3 +1113,103 @@ fn plugin_bundle() {
         }
     }
 }
+
+/// 002 T098 (SC-013): the sweep over the 002 commands on one scenario that has everything at
+/// once — committed lock and snapshot, an acknowledgement whose review is passed on, an edited
+/// regulation section (`plumb_fixtures::scenario`, 300 files): `status`, `check`, `stale`,
+/// `stale --baseline` with the baseline's snapshot, `lock --check`, `impact --changed`,
+/// `requirements` of a changed address, `guide --check` and the post-edit hook. Byte-identical
+/// output and exit code under shuffled listings and 1/8 threads. (MCP sessions, the stop hook,
+/// the plugin and the write commands have their own sweeps above and in `hooks.rs`.)
+#[test]
+fn scenario_sweep_002() {
+    use plumb::fs::{Lister, WalkdirLister};
+    let s = plumb_fixtures::scenario(1, 300);
+    let dir = tempfile::tempdir().unwrap();
+    for (rel, text) in s.disk_files() {
+        let p = dir.path().join(&rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+    // A baseline elsewhere (as CI copies the target branch's lock and snapshot).
+    let base = tempfile::tempdir().unwrap();
+    std::fs::write(base.path().join("plumb.lock"), &s.lock).unwrap();
+    std::fs::write(base.path().join("plumb.snapshot"), &s.snapshot).unwrap();
+    let baseline = base.path().join("plumb.lock");
+    let baseline = baseline.to_str().unwrap();
+    assert_eq!(
+        common::run_cli(&["guide"], dir.path(), &WalkdirLister, None).code,
+        0
+    );
+    let stale = assert_deterministic(&["--format", "json", "stale"], dir.path());
+    let v: serde_json::Value = serde_json::from_str(&stale.stdout).unwrap();
+    let entries = v["result"]["entries"].as_array().unwrap();
+    assert!(entries.iter().any(|e| e["passed_on"].is_object()));
+    assert!(
+        entries
+            .iter()
+            .any(|e| e["change"]["old"]["text"].is_string())
+    );
+    let changed = entries
+        .iter()
+        .find(|e| e["passed_on"].is_null())
+        .and_then(|e| e["dependency"].as_str())
+        .unwrap()
+        .to_string();
+    for fmt in ["text", "json"] {
+        for args in [
+            &["status"][..],
+            &["check"],
+            &["stale"],
+            &["stale", "--baseline", baseline],
+            &["lock", "--check"],
+            &["impact", "--changed", &s.edited],
+            &["requirements", &changed],
+            &["guide", "--check"],
+        ] {
+            let mut full = vec!["--format", fmt];
+            full.extend_from_slice(args);
+            assert_deterministic(&full, dir.path());
+        }
+        // The post-edit hook (stdin: the Edit tool's hook input).
+        let input = serde_json::json!({
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Edit",
+            "cwd": dir.path(),
+            "tool_input": {"file_path": dir.path().join(&s.edited)}
+        })
+        .to_string();
+        let shuffled = [
+            common::ShuffledLister { seed: 0x9e37_79b9 },
+            common::ShuffledLister { seed: 42 },
+        ];
+        let listers: [(&dyn Lister, usize); 4] = [
+            (&WalkdirLister, 1),
+            (&shuffled[0], 8),
+            (&shuffled[1], 1),
+            (&WalkdirLister, 8),
+        ];
+        let outs: Vec<(i32, Vec<u8>)> = listers
+            .iter()
+            .map(|&(lister, threads)| {
+                let env = plumb::Env {
+                    cwd: dir.path().to_path_buf(),
+                    lister,
+                    threads: Some(threads),
+                    claude_project_dir: None,
+                };
+                let (mut out, mut err) = (Vec::new(), Vec::new());
+                let code = plumb::run_io(
+                    ["plumb", "--format", fmt, "hook", "claude", "post-edit"],
+                    &env,
+                    &mut input.as_bytes(),
+                    &mut out,
+                    &mut err,
+                );
+                (code, out)
+            })
+            .collect();
+        assert!(!outs[0].1.is_empty());
+        assert!(outs.windows(2).all(|w| w[0] == w[1]), "post-edit {fmt}");
+    }
+}
