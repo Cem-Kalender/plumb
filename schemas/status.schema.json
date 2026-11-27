@@ -95,6 +95,10 @@
         },
         "next_step": {
           "$ref": "#/$defs/NextStep"
+        },
+        "mentions": {
+          "description": "003 (additive, FR-012): unlinked mentions in touched files and in the corpus.",
+          "$ref": "#/$defs/StatusMentions"
         }
       },
       "required": [
@@ -105,7 +109,8 @@
         "caveats",
         "inert_escalations",
         "touched_findings",
-        "next_step"
+        "next_step",
+        "mentions"
       ]
     },
     "ChangedAddress": {
@@ -682,8 +687,29 @@
         "fix-findings",
         "review",
         "wait-on-user",
+        "link-mentions",
         "lock",
         "none"
+      ]
+    },
+    "StatusMentions": {
+      "description": "003 data-model.md `StatusReport.mentions`: unlinked mentions in touched files and in the\nwhole corpus (advisory).",
+      "type": "object",
+      "properties": {
+        "touched": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "corpus": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "touched",
+        "corpus"
       ]
     },
     "OutputError": {

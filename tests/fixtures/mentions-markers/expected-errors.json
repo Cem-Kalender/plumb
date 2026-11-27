@@ -1,4 +1,6 @@
 [
+  {"rule": "id.duplicate", "path": "rules/dup-1.md", "line": 2, "value": "rule-dup", "suggestion": null},
+  {"rule": "id.duplicate", "path": "rules/dup-2.md", "line": 2, "value": "rule-dup", "suggestion": null},
   {"rule": "marker.level1", "path": "rules/gamma.md", "line": 8, "value": "<!-- plumb:mention rule-beta -->", "suggestion": null},
   {"rule": "marker.misplaced", "path": "rules/gamma.md", "line": 12, "value": "<!-- plumb:mention rule-beta -->", "suggestion": null},
   {"rule": "marker.malformed", "path": "rules/gamma.md", "line": 16, "value": "<!-- plumb:mention -->", "suggestion": null},

@@ -1,0 +1,48 @@
+schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "drafts/**", "**/.*/**"]
+
+[id]
+slug_max_len = 60
+
+[anchor]
+max_len = 40
+
+[mentions]
+names = ["code", "aliases"]
+
+[doc_types.control]
+description = "A security control."
+id_prefix = "ctl"
+dir = "controls"
+[doc_types.control.fields.title]
+description = "The control's name."
+required = true
+kind = "string"
+[doc_types.control.fields.code]
+description = "The control's code."
+required = true
+kind = "string"
+[doc_types.control.fields.aliases]
+description = "Other names the control is known by."
+required = false
+kind = "string-list"
+
+[doc_types.note]
+description = "A note."
+id_prefix = "note"
+dir = "notes"
+[doc_types.note.fields.title]
+description = "The note's title."
+required = true
+kind = "string"
+
+[ref_types.requires]
+description = "The source is only correct if the target stays as it is."
+class = "hard"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"

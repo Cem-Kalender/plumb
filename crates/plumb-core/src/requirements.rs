@@ -71,6 +71,10 @@ pub struct RequirementsResult {
     pub soft_requested: bool,
     /// Set when the target was refused; the lists are then empty.
     pub refused: Option<TargetError>,
+    /// 003 (additive, FR-011): unlinked mentions in the target's own text (a file: the whole
+    /// file; a section: the section and its subsections), sorted by (path, line, column,
+    /// target). Advisory: computed after the result is final, never part of the requirements.
+    pub mentions: Vec<crate::mentions::Mention>,
 }
 
 /// A requirements run: the result, whether all input was processed, and the input errors.
@@ -93,13 +97,16 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
         cycles: Vec::new(),
         soft_requested: req.soft,
         refused: None,
+        mentions: Vec::new(),
     };
+    let mut queried: Option<Address> = None;
     match crate::impact::resolve(corpus, &parsed, req.target) {
         Err(mut e) => {
             e.fix = e.fix.replace("run impact again", "run requirements again");
             result.refused = Some(e);
         }
         Ok(nodes) => {
+            queried = nodes.first().map(|n| parsed.graph.address(*n).clone());
             let ctx = Ctx::new(corpus, &parsed);
             let addrs: Vec<&Address> = nodes.iter().map(|n| parsed.graph.address(*n)).collect();
             let walk = ctx.walk(&addrs, None);
@@ -123,6 +130,10 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
                 })
                 .collect();
         }
+    }
+    // 003: advisory, after the result is final (Principle V).
+    if let Some(item) = &queried {
+        result.mentions = crate::mentions::unlinked_in(corpus, &parsed, item);
     }
     let mut errors = corpus.input_errors.clone();
     errors.sort();

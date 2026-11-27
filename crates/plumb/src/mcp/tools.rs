@@ -32,6 +32,8 @@ pub const JSON_CAP: usize = 40_000;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Str,
+    /// A list of strings (003 `coverage.via`, `mentions.targets`).
+    StrList,
     Bool,
     Limit,
     /// `{path, rule, value}`, all strings (escalate's `finding`).
@@ -39,8 +41,6 @@ enum Kind {
     /// 003 `coverage.from`/`to`: `{doc_types?: [string], kind?: string, where?: [{field, op,
     /// value}]}` with `op` `=` or `!=`.
     Selector,
-    /// An array of strings (`coverage.via`).
-    StrList,
     /// An integer of at least 1 (`coverage.max_depth`).
     Count,
 }
@@ -85,7 +85,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 14] = [
+const SPECS: [Spec; 15] = [
     Spec {
         name: "status",
         command: "status",
@@ -133,6 +133,7 @@ const SPECS: [Spec; 14] = [
             list("transitive", TextMap::Always),
             list("soft", TextMap::Always),
             list("cycles", TextMap::Always),
+            list("mentions", TextMap::Always),
         ],
         narrow: "call requirements with a narrower `target` or with `limit`",
         filter_text: false,
@@ -183,6 +184,7 @@ const SPECS: [Spec; 14] = [
             list("transitive", TextMap::Always),
             list("soft", TextMap::Always),
             list("cycles", TextMap::Always),
+            list("mentions", TextMap::Always),
         ],
         narrow: "call impact with a narrower `target` or with `limit`",
         filter_text: false,
@@ -291,6 +293,25 @@ const SPECS: [Spec; 14] = [
         narrow: "call coverage with narrower selectors or with `limit`",
         filter_text: true,
     },
+    // 003 (contracts/mcp.md "New tools").
+    Spec {
+        name: "mentions",
+        command: "mentions",
+        params: &[
+            ("targets", Kind::StrList, false),
+            ("touched", Kind::Bool, false),
+            ("all", Kind::Bool, false),
+            ("limit", Kind::Limit, false),
+        ],
+        write: false,
+        lists: &[
+            list("entries", TextMap::Always),
+            list("unused_markers", TextMap::Always),
+            list("ambiguous_names", TextMap::Always),
+        ],
+        narrow: "call mentions with `targets`, `touched` or `limit`",
+        filter_text: false,
+    },
     // 003 US3: the profile is cut by its own rule (pairs inside each reference type, then
     // whole suggestions): `super::ref_profile`.
     Spec {
@@ -348,6 +369,7 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
         };
         let ok = match kind {
             Kind::Str => v.is_string(),
+            Kind::StrList => v.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
             Kind::Bool => v.is_boolean(),
             Kind::Limit => v.as_u64().is_some_and(|n| n >= 1),
             Kind::Finding => v.as_object().is_some_and(|o| {
@@ -357,24 +379,24 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
                         .all(|f| o.get(*f).is_some_and(Value::is_string))
             }),
             Kind::Selector => v.as_object().is_some_and(selector_ok),
-            Kind::StrList => v.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
             Kind::Count => v.as_u64().is_some_and(|n| n >= 1),
         };
         if !ok {
             let want = match kind {
                 Kind::Str => "a string",
+                Kind::StrList => "an array of strings",
                 Kind::Bool => "a boolean",
                 Kind::Limit => "an integer of at least 1",
                 Kind::Finding => "an object with exactly the strings `path`, `rule` and `value`",
                 Kind::Selector => {
                     "an object with optional `doc_types` (array of strings), `kind` (`file`, `section` or `any`) and `where` (array of objects with exactly the strings `field` (a name without `=`), `op` (`=` or `!=`) and `value`)"
                 }
-                Kind::StrList => "an array of strings",
                 Kind::Count => "an integer of at least 1",
             };
             return Err(bad(k, format!("argument `{k}` must be {want}")));
         }
-        if *kind == Kind::StrList && v.as_array().is_some_and(Vec::is_empty) {
+        // `via: []` follows nothing (an argument error); `targets: []` is the whole corpus.
+        if *kind == Kind::StrList && k == "via" && v.as_array().is_some_and(Vec::is_empty) {
             return Err(bad(
                 k,
                 format!(
@@ -609,6 +631,27 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             }
             let mut argv = vec!["coverage".to_string()];
             argv.extend(opts);
+            (argv, words)
+        }
+        "mentions" => {
+            let mut argv = vec!["mentions".to_string()];
+            for flag in ["touched", "all"] {
+                if a.flag(flag) {
+                    argv.push(format!("--{flag}"));
+                }
+            }
+            let mut words = argv.clone();
+            argv.push("--".to_string());
+            for t in
+                a.0.get("targets")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+            {
+                argv.push(t.to_string());
+                words.push(shell_word(t));
+            }
             (argv, words)
         }
         "ref_profile" => {
@@ -876,6 +919,7 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "fix-findings" => "fix-findings",
                 "review" => "review",
                 "wait-on-user" => "wait-on-user",
+                "link-mentions" => "link-mentions",
                 "lock" => "lock",
                 _ => "none",
             },
@@ -1014,6 +1058,18 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "Every selected node is covered: there are no uncovered items. Coverage follows declared references only: text that names an item without a reference does not count.".into(),
                 None,
             ),
+            // 003 (contracts/mcp.md "Guidance").
+            "mentions" if code == 1 => (
+                "fix-error",
+                "A target was refused: correct it as `result.refused.fix` says, then call mentions again.".into(),
+                None,
+            ),
+            "mentions" if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0 => (
+                "link-mentions",
+                "For each unlinked mention: declare the reference (`link_command`, or the link tool) when the text depends on or refers to the named item, otherwise mark it as a plain mention (`marker`). Mentions are advisory: they never block.".into(),
+                Some("plumb mentions".into()),
+            ),
+            "mentions" => ("none", "No unlinked mentions.".into(), None),
             "ref_profile" if code == 1 => (
                 "fix-error",
                 "The reference type was refused: correct it as `result.refused.fix` says, then call ref_profile again.".into(),
@@ -1044,7 +1100,20 @@ fn result(
     full_command: &str,
     mismatch: Option<&crate::context::VersionMismatch>,
 ) -> Value {
-    let (kind, message, command) = guidance(spec, code, &envelope);
+    let (kind, mut message, command) = guidance(spec, code, &envelope);
+    // 003 (contracts/mcp.md "Guidance"): impact and requirements say when they list unlinked
+    // mentions.
+    if matches!(spec.name, "impact" | "requirements")
+        && let Some(n) = envelope["result"]["mentions"]
+            .as_array()
+            .map(Vec::len)
+            .filter(|n| *n > 0)
+    {
+        message.push_str(&format!(
+            " {} listed in `mentions` (advisory): link each one or mark it as a plain mention.",
+            render::plural(n, "unlinked mention", "unlinked mentions")
+        ));
+    }
     if spec.name == "ref_profile" && envelope["result"]["ref_types"].is_array() {
         let g = super::ref_profile::Guidance {
             kind,

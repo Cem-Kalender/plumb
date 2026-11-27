@@ -150,6 +150,118 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
     for c in &r.cycles {
         lines.push(cycle_line(c));
     }
+    // 003 FR-011: advisory, after the dependents.
+    for m in &r.mentions {
+        lines.extend(mention_lines(Some(IMPACT_MENTION), m));
+    }
+    lines
+}
+
+/// 003 contracts/cli.md: the label of impact's mention entries (unlinked mentions of the
+/// queried items and of every listed dependent).
+pub const IMPACT_MENTION: &str = "named without a declared reference:";
+/// 003 contracts/cli.md: the label of requirements' mention entries (unlinked mentions in the
+/// queried items' own text).
+pub const REQUIREMENTS_MENTION: &str = "mention in this text without a declared reference:";
+
+/// One mention as an entry block (contracts/cli.md `mentions` text output), optionally
+/// prefixed by `label`: `<path>:<line>:<column>  <source> names <target> (<kind>), no declared
+/// reference`, then the two resolutions on continuation lines; a linked or marked mention is
+/// one line ending in its status.
+pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> Vec<String> {
+    use plumb_core::mentions::MentionStatus;
+    let status = match m.status {
+        MentionStatus::Unlinked => "no declared reference",
+        other => other.as_str(),
+    };
+    let mut first = format!(
+        "{}:{}:{}  {} names {} ({}), {status}",
+        esc(m.path.as_str()),
+        m.line,
+        m.column,
+        m.source,
+        m.target,
+        m.kind.as_str()
+    );
+    if let Some(l) = label {
+        first = format!("{l} {first}");
+    }
+    let mut lines = vec![first];
+    if m.status == MentionStatus::Unlinked {
+        lines.push(format!("  link:  {}", esc(&m.link_command)));
+        lines.push(format!("  or mark as a plain mention:  {}", m.marker));
+    }
+    lines
+}
+
+/// `plumb mentions` (003 contracts/cli.md): every entry, then the unused markers and the
+/// ambiguous names, one line each.
+pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
+    if let Some(e) = &r.refused {
+        return vec![target_error_line(e)];
+    }
+    let mut lines: Vec<String> = r
+        .entries
+        .iter()
+        .flat_map(|m| mention_lines(None, m))
+        .collect();
+    for u in &r.unused_markers {
+        lines.push(format!(
+            "unused mention marker {}:{}  {} ({} scope): {}",
+            esc(u.path.as_str()),
+            u.line,
+            esc(&u.target),
+            u.scope.as_str(),
+            u.reason.as_str()
+        ));
+    }
+    for a in &r.ambiguous_names {
+        let docs: Vec<&str> = a.documents.iter().map(|d| d.as_str()).collect();
+        lines.push(format!(
+            "ambiguous name `{}` (field {}): carried by {}; never matched",
+            esc(&a.name),
+            esc(&a.field),
+            docs.join(", ")
+        ));
+    }
+    lines
+}
+
+/// The closing lines of `plumb mentions`: the 002 warning when declarations are missing from
+/// the graph, then the counts and the advisory sentence.
+pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
+    let r = &m.result;
+    if r.refused.is_some() {
+        return vec![format!(
+            "plumb mentions: target `{}` refused",
+            esc(&r
+                .refused
+                .as_ref()
+                .map(|e| e.value.clone())
+                .unwrap_or_default())
+        )];
+    }
+    let mut lines = Vec::new();
+    if r.graph_findings > 0 {
+        lines.push(format!(
+            "plumb mentions: {} missing from the graph, so mentions of them may be missing: run `plumb validate`",
+            plural(
+                r.graph_findings,
+                "declared document, section or reference is",
+                "declared documents, sections or references are"
+            )
+        ));
+    }
+    let mut s = format!(
+        "{} ({} linked, {} marked). Mentions are advisory: they never fail validate, check, lock or CI.",
+        plural(r.counts.unlinked, "unlinked mention", "unlinked mentions"),
+        r.counts.linked,
+        r.counts.marked
+    );
+    if !m.complete && r.graph_findings == 0 {
+        s.push_str(" (incomplete: some input could not be processed)");
+    }
+    lines.push(s);
     lines
 }
 
@@ -240,6 +352,10 @@ pub fn requirements_lines(r: &RequirementsResult) -> Vec<String> {
     );
     lines.extend(r.soft.iter().map(|e| requirement_line("soft", e)));
     lines.extend(r.cycles.iter().map(cycle_line));
+    // 003 FR-011: advisory, after the requirements.
+    for m in &r.mentions {
+        lines.extend(mention_lines(Some(REQUIREMENTS_MENTION), m));
+    }
     lines
 }
 
@@ -264,6 +380,12 @@ pub fn requirements_summary(q: &Requirements) -> String {
         s.push_str(&format!(
             ", {}",
             plural(r.soft.len(), "soft target", "soft targets")
+        ));
+    }
+    if !r.mentions.is_empty() {
+        s.push_str(&format!(
+            "; {} in this text (advisory)",
+            plural(r.mentions.len(), "unlinked mention", "unlinked mentions")
         ));
     }
     if !q.complete {
@@ -313,6 +435,12 @@ pub fn impact_summary(i: &Impact) -> String {
         s.push_str(&format!(
             ", {}",
             plural(r.soft.len(), "soft referrer", "soft referrers")
+        ));
+    }
+    if !r.mentions.is_empty() {
+        s.push_str(&format!(
+            "; {} of these items (advisory)",
+            plural(r.mentions.len(), "unlinked mention", "unlinked mentions")
         ));
     }
     // FR-038: only declarations missing from the graph can hide dependents.
@@ -782,6 +910,11 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
             r.touched_findings.len()
         ));
     }
+    // 003 FR-012.
+    lines.push(format!(
+        "Unlinked mentions: {} in touched files, {} in the corpus (plumb mentions --touched).",
+        r.mentions.touched, r.mentions.corpus
+    ));
     if !r.inert_escalations.is_empty() {
         lines.push(format!(
             "Escalations that no longer apply ({}); remove them with plumb escalate --prune:",

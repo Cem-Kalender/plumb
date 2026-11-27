@@ -69,6 +69,18 @@ pub enum Command {
     },
     /// Which X nodes have no path to (upstream) or from (downstream) any Y node (003).
     Coverage(crate::commands::coverage::CoverageArgs),
+    /// Text that names a document, section, configured name or defined term without a declared
+    /// reference (advisory; never a failure). Targets narrow to the mentioning items in a file
+    /// path, document ID or section address.
+    Mentions {
+        targets: Vec<String>,
+        /// Only mentioning items in files changed since the baseline lock.
+        #[arg(long)]
+        touched: bool,
+        /// Also list linked and marked mentions and unused mention markers.
+        #[arg(long)]
+        all: bool,
+    },
     /// Stale dependents and their status.
     Stale {
         #[arg(long)]
@@ -220,6 +232,7 @@ impl Command {
             Command::Impact { .. } => "impact",
             Command::Requirements { .. } => "requirements",
             Command::Coverage(_) => "coverage",
+            Command::Mentions { .. } => "mentions",
             Command::Stale { .. } => "stale",
             Command::Check => "check",
             Command::Status => "status",

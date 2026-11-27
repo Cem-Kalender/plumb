@@ -132,8 +132,11 @@ impl TextCollector {
     }
 
     fn close(&mut self) {
+        // A block with no scannable text is dropped unless it carries inline mention markers
+        // (rename-id rewrites them; they mark nothing there).
         if let Some(b) = self.current.take()
-            && b.text.chars().any(|c| c != '\0' && !c.is_whitespace())
+            && (b.text.chars().any(|c| c != '\0' && !c.is_whitespace())
+                || !b.inline_markers.is_empty())
         {
             self.blocks.push(b);
         }
@@ -261,33 +264,62 @@ pub fn options() -> Options {
     Options::ENABLE_TABLES | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
 }
 
+/// Whether a plumb comment (closed or not) uses the `mention` keyword (003): its fix hints
+/// name the mention marker's own forms (contracts/syntax.md), not a reference marker's.
+fn is_mention(raw: &str) -> bool {
+    let inner = raw.strip_prefix("<!--").unwrap_or(raw).trim_start();
+    inner.strip_prefix("plumb:mention").is_some_and(|rest| {
+        rest.is_empty() || rest.starts_with(char::is_whitespace) || rest.starts_with("--")
+    })
+}
+
+/// The two places a mention marker may stand (contracts/syntax.md "Mention marker grammar").
+const MENTION_FORMS: &str = "inline in the paragraph, heading, list item or table row that names the item (mentions in that block), or alone on a line of the marker block directly under a level-2 to level-6 heading (mentions in that section)";
+
 fn misplaced(line: u32, text: &str) -> Issue {
+    let fix = if is_mention(text) {
+        format!("write the mention marker {MENTION_FORMS}")
+    } else {
+        "move the marker directly under the heading of the section it belongs to".to_string()
+    };
     Issue::new(
         RuleCode::MarkerMisplaced,
         line,
         text.trim(),
         "marker is not in a heading's marker block, so it is ignored",
-        "move the marker directly under the heading of the section it belongs to",
+        fix,
     )
 }
 
 fn malformed(line: u32, text: &str, reason: &str) -> Issue {
+    let fix = if is_mention(text) {
+        format!(
+            "write the mention marker as `<!-- plumb:mention <id>[#<anchor>] -->` on one line, {MENTION_FORMS}"
+        )
+    } else {
+        "write the marker as `<!-- plumb:<keyword> <argument> -->` on its own line".to_string()
+    };
     Issue::new(
         RuleCode::MarkerMalformed,
         line,
         text.trim(),
         format!("malformed plumb marker: {reason}"),
-        "write the marker as `<!-- plumb:<keyword> <argument> -->` on its own line",
+        fix,
     )
 }
 
 fn level1(line: u32, text: &str) -> Issue {
+    let fix = if is_mention(text) {
+        format!("write the mention marker {MENTION_FORMS}")
+    } else {
+        "declare file-level references in the frontmatter `refs` map instead".to_string()
+    };
     Issue::new(
         RuleCode::MarkerLevel1,
         line,
         text.trim(),
         "markers are not allowed under a level-1 (`#`) heading",
-        "declare file-level references in the frontmatter `refs` map instead",
+        fix,
     )
 }
 

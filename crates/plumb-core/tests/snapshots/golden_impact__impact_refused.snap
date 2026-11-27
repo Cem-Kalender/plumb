@@ -23,7 +23,8 @@ expression: "golden(\"impact-errors\", \"rule-payment-terms#limitz\", false)"
       "fix": "pass a document ID, `<id>#<anchor>`, or the corpus-relative path of a knowledge file",
       "suggestion": "rule-payment-terms#limits"
     },
-    "queried": true
+    "queried": true,
+    "mentions": []
   },
   "errors": []
 }

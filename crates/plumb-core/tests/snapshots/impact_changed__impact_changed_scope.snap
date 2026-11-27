@@ -1,6 +1,5 @@
 ---
 source: crates/plumb-core/tests/impact_changed.rs
-assertion_line: 261
 expression: "Envelope::new(\"impact\", r.complete, &r.result, vec![]).to_json()"
 ---
 {
@@ -57,7 +56,8 @@ expression: "Envelope::new(\"impact\", r.complete, &r.result, vec![]).to_json()"
     "graph_findings": 0,
     "refused": null,
     "changed_against": "committed",
-    "queried": false
+    "queried": false,
+    "mentions": []
   },
   "errors": []
 }

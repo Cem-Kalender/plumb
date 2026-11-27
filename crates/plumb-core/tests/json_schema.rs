@@ -17,6 +17,7 @@ use plumb_core::export::GraphExport;
 use plumb_core::guide::GuideResult;
 use plumb_core::impact::ImpactResult;
 use plumb_core::lockfile::LockResult;
+use plumb_core::mentions::MentionsResult;
 use plumb_core::output::{Envelope, HookResult};
 use plumb_core::profile::ProfileResult;
 use plumb_core::requirements::RequirementsResult;
@@ -58,6 +59,7 @@ fn generated() -> Vec<(String, String)> {
         ("impact", pretty(schema_for!(Envelope<ImpactResult>))),
         ("link", pretty(schema_for!(Envelope<EditOutput>))),
         ("lock", pretty(schema_for!(Envelope<LockResult>))),
+        ("mentions", pretty(schema_for!(Envelope<MentionsResult>))),
         (
             "plugin",
             pretty(schema_for!(Envelope<plumb_core::plugin::PluginResult>)),

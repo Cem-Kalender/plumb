@@ -167,6 +167,7 @@ pub fn run_changed(
         i.result.transitive.clear();
         i.result.soft.clear();
         i.result.cycles.clear();
+        i.result.mentions.clear();
         i.result.changed_against = Some("explicit");
         i.no_baseline = false;
         i.complete = false;

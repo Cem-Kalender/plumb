@@ -119,8 +119,9 @@ fn rename_id_end_to_end() {
         dir.path(),
     );
     assert_eq!(code, 0, "{v}");
-    // 002 FR-055: plumb.snapshot is re-keyed in the same step (the sixth edit).
-    assert_eq!(v["result"]["edits"].as_array().unwrap().len(), 6);
+    // 002 FR-055: plumb.snapshot is re-keyed in the same step; 003 T027: the seventh edit is
+    // `definitions/invoice.md`, for its inline mention marker.
+    assert_eq!(v["result"]["edits"].as_array().unwrap().len(), 7);
     assert!(
         v["result"]["edits"]
             .as_array()
@@ -133,6 +134,7 @@ fn rename_id_end_to_end() {
         "rules/payment-terms.md",
         "rules/late-fees.md",
         "procedures/collect.md",
+        "definitions/invoice.md",
         "plumb.acks",
     ] {
         assert_eq!(

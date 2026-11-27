@@ -84,6 +84,40 @@ fn session_requirements() {
     assert_session("session-requirements", &["--root", "kb"], dir.path(), &[]);
 }
 
+/// 003 T026 (FR-013; contracts/mcp.md): the `mentions` tool (default, `all` with a `limit` cut
+/// and its truncation object, a refused target, a wrong argument type), and the mentions in the
+/// `impact` and `status` results. `structuredContent` is the CLI's JSON plus `exit_code` and
+/// `guidance`.
+#[test]
+fn session_mentions() {
+    let dir = project();
+    let s = assert_session("session-mentions", &["--root", "kb"], dir.path(), &[]);
+    let first: Value = serde_json::from_str(s.stdout.lines().nth(1).unwrap()).unwrap();
+    let mut sc = first["result"]["structuredContent"].clone();
+    let o = sc.as_object_mut().unwrap();
+    o.remove("exit_code");
+    o.remove("guidance");
+    let env = plumb::Env {
+        cwd: dir.path().to_path_buf(),
+        lister: &WalkdirLister,
+        threads: Some(1),
+        claude_project_dir: None,
+    };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    plumb::run(
+        ["plumb", "--root", "kb", "--format", "json", "mentions"],
+        &env,
+        &mut out,
+        &mut err,
+    );
+    // The CLI run sees the file written during the session; the first call did not.
+    let mut cli: Value = serde_json::from_slice(&out).unwrap();
+    let entries = cli["result"]["entries"].as_array_mut().unwrap();
+    entries.retain(|e| e["path"] == "procedures/dunning.md");
+    cli["result"]["counts"]["unlinked"] = 1.into();
+    assert_eq!(sc, cli);
+}
+
 #[test]
 fn session_list_changed() {
     let dir = project();

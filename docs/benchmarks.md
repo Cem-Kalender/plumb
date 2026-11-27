@@ -366,3 +366,26 @@ a per-item traversal on the same corpora grows 16.0× and fails the same bound. 
 the listed witness paths are output (their total length is quadratic on such a chain); the work
 besides one step per listed path step stays linear. The instruction-count bench
 `coverage_l3_covered` (gungraun) covers the L3 shape with `--covered`.
+
+## Mentions (003) — US1 (mention block in the post-edit hook), 2026-11-27
+
+Same corpus and edit as T003; the machine was under heavy load from other builds (load average
+13–22 on 18 cores), so absolute numbers are higher than T003's quiet-machine ones.
+
+In-memory (`cargo bench -p plumb-core --bench wallclock -- t003`, criterion, 20 samples, median):
+(m) parse + graph 21.0 ms; (n) index 2.3 ms; (o) full scan **with statuses** (linked/marked rule,
+unused markers) 65.8 ms (target < 150 ms); (p) inbound, rule file 3.0 ms; (p2) inbound,
+definition file 14.6 ms; (q) post-edit core work including `mentions::post_edit` (unlinked
+outbound and inbound mentions, classified) 45.2 ms.
+
+End to end, release binaries, 21 runs per round, alternating with the integration-branch binary
+(phases 1–2, no mention block):
+
+| Binary | Medians of the rounds |
+|--------|-----------------------|
+| `plumb hook claude post-edit`, this story | 130.8 / 138.6 / 147.3 ms (load 22); 115.6 / 117.8 / 115.0 ms (load 13–15) |
+| same, integration branch without the mention block | 125.7 / 139.8 / 129.3 ms (load 22); 111.8 / 117.2 / 107.8 ms (load 13–15) |
+
+The mention block adds about 3–5 ms over the same binary without it; under this load both
+binaries are near or above the 120 ms stop rule, which T003 measured at about 103 ms on a quiet
+machine. A quiet-machine re-measurement is still to be done (T067).

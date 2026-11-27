@@ -1,0 +1,500 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/MentionsResult"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "MentionsResult": {
+      "description": "The `result` of `plumb mentions` (data-model.md `MentionsResult`).",
+      "type": "object",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/MentionsScope"
+        },
+        "entries": {
+          "description": "Unlinked mentions in the scope (with `all`: every mention), sorted.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Mention"
+          }
+        },
+        "unused_markers": {
+          "description": "Unused mention markers in the scope, sorted by (path, line); only with `all`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UnusedMarker"
+          }
+        },
+        "ambiguous_names": {
+          "description": "Name values carried by more than one document (never matched).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AmbiguousName"
+          }
+        },
+        "counts": {
+          "$ref": "#/$defs/MentionCounts"
+        },
+        "config": {
+          "$ref": "#/$defs/MentionsConfigView"
+        },
+        "graph_findings": {
+          "description": "002 meaning: declared documents, sections and references missing from the graph (so\nmentions of them may be missing); `complete` is `false` when it is not zero.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "refused": {
+          "description": "Set when a narrowing target was refused; the lists and counts are then empty.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TargetError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "entries",
+        "unused_markers",
+        "ambiguous_names",
+        "counts",
+        "config",
+        "graph_findings"
+      ]
+    },
+    "MentionsScope": {
+      "description": "data-model.md `MentionsResult.scope`.",
+      "type": "object",
+      "properties": {
+        "targets": {
+          "description": "The narrowing targets as given (empty: the whole corpus).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "touched": {
+          "description": "Narrowed to files changed since the baseline lock.",
+          "type": "boolean"
+        },
+        "all": {
+          "description": "Linked and marked mentions and unused markers are listed too.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "targets",
+        "touched",
+        "all"
+      ]
+    },
+    "Mention": {
+      "description": "One mention (data-model.md `Mention`; contracts/output-json.md). Sorted by (`path`, `line`,\n`column`, `target`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "File of the occurrence.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "description": "1-based line of the occurrence's first character.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "column": {
+          "description": "1-based column of the occurrence's first character, in Unicode scalar values.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The mentioning item: the innermost anchored section containing the occurrence, or the\nfile.",
+          "$ref": "#/$defs/Address"
+        },
+        "target": {
+          "description": "The mentioned item: the section or file the address names, the document carrying the\nname, or the file declaring the term.",
+          "$ref": "#/$defs/Address"
+        },
+        "kind": {
+          "$ref": "#/$defs/MentionKind"
+        },
+        "text": {
+          "description": "The matched text, with every whitespace run (a line break, several spaces) as one\nspace.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/MentionStatus"
+        },
+        "ref_type": {
+          "description": "The suggested reference type: `[mentions].addresses` for address and name mentions,\n`[mentions].terms` for term mentions; `null` when not configured.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link_command": {
+          "description": "Resolution 1: the `plumb link` command that declares the reference (with the suggested\ntype, or a placeholder naming the hard and soft reference types), shell-quoted.",
+          "type": "string"
+        },
+        "marker": {
+          "description": "Resolution 2: the mention marker stating that the mention is not a reference.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "column",
+        "source",
+        "target",
+        "kind",
+        "text",
+        "status",
+        "link_command",
+        "marker"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "Address": {
+      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "type": "string"
+    },
+    "MentionKind": {
+      "description": "data-model.md `Mention.kind`. The order is the tie-break order at equal start and length.",
+      "type": "string",
+      "enum": [
+        "address",
+        "name",
+        "term"
+      ]
+    },
+    "MentionStatus": {
+      "description": "data-model.md `Mention.status`.",
+      "type": "string",
+      "enum": [
+        "unlinked",
+        "linked",
+        "marked"
+      ]
+    },
+    "UnusedMarker": {
+      "description": "data-model.md `UnusedMarker`: a mention marker that marks nothing (never a finding).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "target": {
+          "description": "The marker's address as written.",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/MarkerScope"
+        },
+        "reason": {
+          "$ref": "#/$defs/UnusedReason"
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "target",
+        "scope",
+        "reason"
+      ]
+    },
+    "MarkerScope": {
+      "description": "data-model.md `UnusedMarker.scope`.",
+      "oneOf": [
+        {
+          "description": "Inline form: the mentions of its text block.",
+          "type": "string",
+          "const": "block"
+        },
+        {
+          "description": "Marker-block form: the mentions of its heading's section and subsections.",
+          "type": "string",
+          "const": "section"
+        }
+      ]
+    },
+    "UnusedReason": {
+      "description": "data-model.md `UnusedMarker.reason`.",
+      "oneOf": [
+        {
+          "description": "The marker names no existing node.",
+          "type": "string",
+          "const": "unknown-target"
+        },
+        {
+          "description": "The marker names an ID or anchor declared more than once.",
+          "type": "string",
+          "const": "ambiguous-target"
+        },
+        {
+          "description": "No mention in its scope names the marker's target or a node inside it.",
+          "type": "string",
+          "const": "covers-nothing"
+        },
+        {
+          "description": "Every mention it covers is linked by a declared reference.",
+          "type": "string",
+          "const": "redundant"
+        }
+      ]
+    },
+    "AmbiguousName": {
+      "description": "data-model.md `AmbiguousName`: a name value carried by more than one document (never\nmatched). Sorted by (`name`, `field`).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "documents": {
+          "description": "The documents carrying it, sorted.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "field",
+        "documents"
+      ]
+    },
+    "MentionCounts": {
+      "description": "data-model.md `MentionsResult.counts`: over the whole scope, independent of `all`.",
+      "type": "object",
+      "properties": {
+        "unlinked": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "linked": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "marked": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "unlinked",
+        "linked",
+        "marked"
+      ]
+    },
+    "MentionsConfigView": {
+      "description": "data-model.md `MentionsResult.config`: the `[mentions]` table in force.",
+      "type": "object",
+      "properties": {
+        "addresses": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "terms": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "names"
+      ]
+    },
+    "TargetError": {
+      "description": "Why a target was refused: unknown, ambiguous, deleted, malformed, or a file without a usable\nID. Shaped like a finding without a location (the target is not in a file).",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/RuleCode"
+        },
+        "value": {
+          "description": "The target as given.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "suggestion": {
+          "description": "A target that would be accepted (R14, local rule): omitted when there is none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "value",
+        "message",
+        "fix"
+      ]
+    },
+    "RuleCode": {
+      "type": "string",
+      "enum": [
+        "file.encoding",
+        "frontmatter.missing",
+        "frontmatter.malformed",
+        "frontmatter.unsupported",
+        "frontmatter.duplicate-key",
+        "field.missing",
+        "field.invalid",
+        "field.unknown",
+        "id.missing",
+        "id.format",
+        "id.duplicate",
+        "type.missing",
+        "type.unknown",
+        "ref.unknown-target",
+        "ref.ambiguous-target",
+        "ref.deleted-target",
+        "ref.unknown-anchor",
+        "ref.unknown-type",
+        "ref.malformed",
+        "ref.self",
+        "marker.malformed",
+        "marker.misplaced",
+        "marker.level1",
+        "anchor.format",
+        "anchor.multiple",
+        "anchor.required",
+        "anchor.duplicate",
+        "constraint.min",
+        "constraint.max",
+        "constraint.forbid",
+        "cycle",
+        "term.duplicate",
+        "acks.not-canonical",
+        "acks.conflict",
+        "acks.malformed",
+        "escalations.not-canonical",
+        "escalations.conflict",
+        "escalations.malformed"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

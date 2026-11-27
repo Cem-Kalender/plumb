@@ -1364,3 +1364,42 @@ fn ref_profile_fixtures_and_generated() {
         assert_eq!(out.code, 0, "{}", out.stderr);
     }
 }
+
+/// 003: `mentions` (default, `--all`, `--touched`, a target) on the mention fixtures and on the
+/// generated corpus with mentions; status with its mention counts. Shuffled listing, 1 and 8
+/// threads.
+#[test]
+fn mentions_outputs() {
+    for name in [
+        "invoicing",
+        "mentions-markers",
+        "mentions-basic",
+        "mentions-names",
+    ] {
+        let dir = fixture_dir(name);
+        for fmt in ["json", "text"] {
+            for args in [
+                &["mentions"][..],
+                &["mentions", "--all"][..],
+                &["mentions", "--touched"][..],
+                &["status"][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, &dir);
+            }
+        }
+    }
+    let g = plumb_fixtures::with_mentions(3, 300);
+    let dir = tempfile::tempdir().unwrap();
+    for (p, c) in &g.files {
+        let p = dir.path().join(p);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, c).unwrap();
+    }
+    std::fs::write(dir.path().join("plumb.toml"), &g.schema).unwrap();
+    let out = assert_deterministic(&["--format", "json", "mentions", "--all"], dir.path());
+    assert_eq!(out.code, 0);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert!(v["result"]["entries"].as_array().unwrap().len() > 20);
+}
