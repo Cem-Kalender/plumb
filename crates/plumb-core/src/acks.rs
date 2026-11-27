@@ -438,13 +438,18 @@ fn writable(corpus: &Corpus) -> Result<(), Box<AckRun>> {
 pub struct AckRequest<'a> {
     pub dependent: &'a str,
     pub dependency: &'a str,
+    /// `--origin`: selects a passed-on pair by its origin (002 FR-022); needed only when the
+    /// dependent has several origins on that dependency.
+    pub origin: Option<&'a str>,
     pub reason: &'a str,
 }
 
 /// `plumb ack <dependent> --on <dependency> --reason <text>` (FR-026–FR-028): refuse an empty
 /// reason, a pair that is not currently stale (unresolved) against the committed lock, a deleted
 /// dependency, or an existing acknowledgement; otherwise add the entry with the dependency's
-/// current fingerprint. Never touches a knowledge file.
+/// current fingerprint. A passed-on pair (002 FR-022) is selected with
+/// [`crate::passed_on::select`] (`--origin`, refusal `ambiguous-origin`) and its entry also
+/// records the origin and the origin's current fingerprint. Never touches a knowledge file.
 pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
     if req.reason.trim().is_empty() {
         return refuse(
@@ -453,14 +458,16 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
             "a non-empty --reason is required: say why no change is needed".into(),
         );
     }
-    let (Some(dependent), Some(dependency)) = (
+    let (Some(dependent), Some(dependency), Ok(origin)) = (
         Address::parse(req.dependent),
         Address::parse(req.dependency),
+        req.origin.map(|o| Address::parse(o).ok_or(())).transpose(),
     ) else {
         return refuse(
             corpus,
             "address",
-            "the dependent and the dependency must be addresses `<id>[#<anchor>]`".into(),
+            "the dependent, the dependency and the origin must be addresses `<id>[#<anchor>]`"
+                .into(),
         );
     };
     if let Err(r) = writable(corpus) {
@@ -475,17 +482,16 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
     };
     let parsed = corpus.parse();
     let existing = entries(corpus);
-    let entry = stale_against(&parsed, &corpus.schema, lock, &existing)
-        .into_iter()
-        .find(|e| e.dependent == dependent && e.dependency == dependency);
-    let Some(entry) = entry else {
-        return refuse(
-            corpus,
-            "not-stale",
-            format!(
-                "`{dependent}` is not stale against `{dependency}`: either it does not hard-depend on it, or `{dependency}` has not changed since the last lock"
-            ),
-        );
+    let all = stale_against(
+        &parsed,
+        &corpus.schema,
+        lock,
+        &existing,
+        &crate::escalations::entries(corpus),
+    );
+    let entry = match crate::passed_on::select(&all, &dependent, &dependency, origin.as_ref()) {
+        Ok(e) => e.clone(),
+        Err((code, message)) => return refuse(corpus, code, message),
     };
     match entry.status {
         StaleStatus::Unresolved if entry.current_fp == DELETED => refuse(
@@ -498,12 +504,14 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
         // An escalated pair may be acknowledged (002 FR-007; removing the escalation entry in the
         // same write comes with the escalate command).
         StaleStatus::Unresolved | StaleStatus::Escalated => {
+            // A passed-on pair records its origin and the origin's fingerprint (FR-022).
+            let (origin, origin_fp) = entry.passed_on.map(|p| (p.origin, p.origin_fp)).unzip();
             let new = Ack {
                 dependent,
                 dependency,
                 fp: entry.current_fp,
-                origin: None,
-                origin_fp: None,
+                origin,
+                origin_fp,
                 reason: req.reason.to_string(),
                 caveat: None,
             };
@@ -520,7 +528,15 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
         StaleStatus::Acknowledged => refuse(
             corpus,
             "already-acknowledged",
-            format!("`{dependent}` is already acknowledged against this version of `{dependency}`"),
+            match &entry.passed_on {
+                None => format!(
+                    "`{dependent}` is already acknowledged against this version of `{dependency}`"
+                ),
+                Some(p) => format!(
+                    "`{dependent}` is already acknowledged against this version of `{dependency}` for the change of `{}`",
+                    p.origin
+                ),
+            },
         ),
         StaleStatus::Updated => refuse(
             corpus,

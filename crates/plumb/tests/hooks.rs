@@ -832,3 +832,64 @@ fn stop_truncation_keeps_whole_pairs_with_diffs() {
         )
     );
 }
+
+/// 002 US3 (T049): a passed-on pair in the stop block names why it is stale, the `ack` command
+/// with its origin, and the origin's old → new text (US2). Eval S1 on the invoicing corpus; the reason is written by hand.
+#[test]
+fn stop_block_passed_on() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("invoicing"), dir.path());
+    copy_dir(
+        &fixture_dir("passed-on-s1/changes/standard-term-45/files"),
+        dir.path(),
+    );
+    let ack = run(
+        &[
+            "ack",
+            "rule-reminders#first-reminder",
+            "--on",
+            "rule-payment-terms#standard-term",
+            "--reason",
+            "States no day count of its own.",
+        ],
+        dir.path(),
+        "",
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(ack.code, 0, "{}", ack.stdout);
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    // Every pair shows rule-payment-terms#standard-term old → new (002 US2): lines 3–7 of the
+    // section (rules/payment-terms.md lines 15–21), 30 → 45 days on line 5; for the passed-on
+    // pair it is the origin's text.
+    let diff = [
+        "  rule-payment-terms#standard-term: old → new text:",
+        "  @@ -3,5 +3,5 @@",
+        "   <!-- plumb:requires reg-late-payment-act#article-3 -->",
+        "   ",
+        "  -Customers pay each invoice within 30 days of the invoice date. The due date is printed on the",
+        "  +Customers pay each invoice within 45 days of the invoice date. The due date is printed on the",
+        "   invoice.",
+        "   ",
+    ]
+    .join("\n");
+    let want = [
+        "plumb: you cannot finish yet.",
+        "For each unresolved stale dependent below, either (1) update the dependent, (2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason \"…\", or (3) report the unresolved dependents to the user.",
+        "4 unresolved stale dependents: their hard dependency changed since the last lock.",
+        "- proc-customer-onboarding#terms depends on rule-payment-terms#standard-term (changed): plumb ack proc-customer-onboarding#terms --on rule-payment-terms#standard-term --reason \"…\"",
+        &diff,
+        "- proc-dunning#step-1 depends on rule-reminders#first-reminder (reviewed because its dependency rule-payment-terms#standard-term changed): plumb ack proc-dunning#step-1 --on rule-reminders#first-reminder --origin rule-payment-terms#standard-term --reason \"…\"",
+        &diff,
+        "- proc-invoice-approval#step-1 depends on rule-payment-terms#standard-term (changed): plumb ack proc-invoice-approval#step-1 --on rule-payment-terms#standard-term --reason \"…\"",
+        &diff,
+        "- proc-invoice-approval#step-2 depends on rule-payment-terms#standard-term (changed): plumb ack proc-invoice-approval#step-2 --on rule-payment-terms#standard-term --reason \"…\"",
+        &diff,
+    ]
+    .join("\n");
+    assert_eq!(r, want);
+}

@@ -7,7 +7,7 @@ use plumb_core::output::{Envelope, OutputError};
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render};
+use crate::{Env, load, located_input_errors, render};
 
 /// Exit 5 when any input could not be read (including the baseline), 4 without a baseline,
 /// 1 with unresolved entries, otherwise 0 (contracts/cli.md).
@@ -46,18 +46,29 @@ pub fn run(
         s.no_baseline = false;
         s.complete = false;
     }
-    let mut errors = input_output_errors(&s.errors);
+    let mut errors = located_input_errors(cli, env, &s.errors, baseline);
+    // 002 US2 (Q1): a baseline snapshot that cannot be found or read is a path error too.
+    if let Some(given) = baseline {
+        let (resolved, shown, _) =
+            crate::fs::baseline_snapshot_path(&env.cwd, given, baseline_snapshot);
+        for e in errors
+            .iter_mut()
+            .filter(|e| e.line.is_none() && e.path.as_deref() == Some(shown.as_str()))
+        {
+            e.message = format!(
+                "{}; pass --baseline-snapshot an existing snapshot file, or put the baseline's plumb.snapshot next to the baseline lock",
+                e.message
+            );
+            e.cwd = Some(env.cwd.display().to_string());
+            e.resolved = Some(resolved.display().to_string());
+        }
+    }
     if s.no_baseline {
-        errors.push(OutputError {
-            kind: "no-baseline".into(),
-            path: None,
-            line: None,
-            key: None,
-            code: None,
-            message: "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one".into(),
-        cwd: None,
-resolved: None,
-});
+        errors.push(OutputError::new(
+            "no-baseline",
+            "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one"
+                .into(),
+        ));
     }
     let code = if !s.errors.is_empty() {
         Exit::Input

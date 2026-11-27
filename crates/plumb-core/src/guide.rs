@@ -9,6 +9,7 @@
 //! in their written order.
 
 use std::fmt::Write;
+use std::path::Path;
 
 use serde::Serialize;
 
@@ -39,12 +40,112 @@ pub struct GuideResult {
     pub check: Option<CheckStatus>,
 }
 
-/// Compare existing guidance with what `schema` generates. Absent guidance is a mismatch;
-/// line endings and a byte-order mark are ignored (a CRLF checkout is not out of date).
-pub fn check(schema: &Schema, existing: Option<&str>) -> CheckStatus {
+/// Compare existing guidance with what `schema` generates for `root`. Absent guidance is a
+/// mismatch; line endings and a byte-order mark are ignored (a CRLF checkout is not out of
+/// date).
+pub fn check(schema: &Schema, root: &CorpusRoot, existing: Option<&str>) -> CheckStatus {
     match existing {
-        Some(text) if crate::normalize(text) == generate(schema) => CheckStatus::Match,
+        Some(text) if crate::normalize(text) == generate(schema, root) => CheckStatus::Match,
         _ => CheckStatus::Mismatch,
+    }
+}
+
+/// What the corpus root in the guide is relative to (FR-031).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RootBase {
+    /// The project directory: the directory that contains the guide's `.claude` directory.
+    ProjectDir,
+    /// The guide file's own directory (a guide written outside any `.claude` directory).
+    GuideDir,
+}
+
+/// The corpus root as the guide names it (002 FR-031): a `/`-separated relative path (`.` when
+/// it is the base itself) and what it is relative to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CorpusRoot {
+    pub path: String,
+    pub base: RootBase,
+}
+
+impl CorpusRoot {
+    /// The guide at the default path below the corpus root: the root is the project directory.
+    pub fn default_location() -> CorpusRoot {
+        CorpusRoot {
+            path: ".".to_string(),
+            base: RootBase::ProjectDir,
+        }
+    }
+
+    /// The corpus root `root` as seen from the guide file `guide` (both absolute, with symbolic
+    /// links resolved; lexical, no filesystem access). The base is the parent of the nearest
+    /// `.claude` directory above the guide file, or else the guide file's directory.
+    pub fn locate(guide: &Path, root: &Path) -> CorpusRoot {
+        let dir = guide.parent().unwrap_or(guide);
+        let claude = dir
+            .ancestors()
+            .find(|a| a.file_name().is_some_and(|n| n == ".claude"));
+        match claude.and_then(Path::parent) {
+            Some(project) => CorpusRoot {
+                path: relative_path(root, project),
+                base: RootBase::ProjectDir,
+            },
+            None => CorpusRoot {
+                path: relative_path(root, dir),
+                base: RootBase::GuideDir,
+            },
+        }
+    }
+}
+
+/// `path` relative to `base` (both absolute, normalized), `/`-separated, with `..` when outside
+/// it, `.` when equal.
+pub fn relative_path(path: &Path, base: &Path) -> String {
+    let (p, b): (Vec<_>, Vec<_>) = (path.components().collect(), base.components().collect());
+    let common = p.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let ups = std::iter::repeat_n("..".to_string(), b.len() - common);
+    let downs = p[common..]
+        .iter()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned());
+    let parts: Vec<String> = ups.chain(downs).collect();
+    if parts.is_empty() {
+        ".".to_string()
+    } else {
+        parts.join("/")
+    }
+}
+
+/// The corpus-root paragraph (FR-031): where the root is and from which directories plumb
+/// commands work.
+fn root_paragraph(s: &mut String, root: &CorpusRoot) {
+    let (base, from) = match root.base {
+        RootBase::ProjectDir => (
+            "the project directory (the directory that contains `.claude/`)",
+            "the project directory",
+        ),
+        RootBase::GuideDir => (
+            "the directory that contains this file",
+            "this file's directory",
+        ),
+    };
+    let _ = write!(
+        s,
+        "The corpus root is {}, relative to {base}. Run plumb commands from the corpus root or a \
+         directory below it: plumb finds the corpus root by searching the working directory and \
+         its parents for `plumb.toml`. From any other directory, pass the corpus root with \
+         `--root` (relative to the working directory, or absolute)",
+        code(&root.path),
+    );
+    if root.path == "." {
+        s.push_str(".\n\n");
+    } else {
+        let _ = write!(
+            s,
+            "; from {from}, that is {}.\n\n",
+            code(&format!(
+                "plumb --root {} <command>",
+                shell_word(&root.path)
+            ))
+        );
     }
 }
 
@@ -137,8 +238,8 @@ informational: `plumb stale` ignores it and `plumb impact` shows it only with `-
 
 ";
 
-/// The skill file for `schema`.
-pub fn generate(schema: &Schema) -> String {
+/// The skill file for `schema`, naming the corpus root `root` (FR-031).
+pub fn generate(schema: &Schema, root: &CorpusRoot) -> String {
     let mut s = String::from(FRONTMATTER);
     let globs = |patterns: &[String]| -> String {
         if patterns.is_empty() {
@@ -153,6 +254,7 @@ pub fn generate(schema: &Schema) -> String {
     };
     let _ = writeln!(s, "- Include: {}", globs(&schema.corpus.include));
     let _ = writeln!(s, "- Exclude: {}\n", globs(&schema.corpus.exclude));
+    root_paragraph(&mut s, root);
     s.push_str(COMMANDS);
     let _ = writeln!(
         s,
@@ -371,6 +473,15 @@ pub fn shell_word(word: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn relative_paths() {
+        let r = |p: &str, b: &str| relative_path(Path::new(p), Path::new(b));
+        assert_eq!(r("/a/b/c.md", "/a"), "b/c.md");
+        assert_eq!(r("/a/.claude/x.md", "/a/kb"), "../.claude/x.md");
+        assert_eq!(r("/x/y.md", "/a/b"), "../../x/y.md");
+        assert_eq!(r("/a", "/a"), ".");
+    }
 
     #[test]
     fn code_spans_hold_any_text() {

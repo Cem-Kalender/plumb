@@ -286,11 +286,16 @@ pub fn completion_check(corpus: &Corpus) -> Completion {
 fn completion_parsed(corpus: &Corpus, parsed: &Parsed) -> Completion {
     let validation = crate::validate::validate_parsed(corpus, parsed);
     let unresolved = corpus.lock.as_ref().map_or_else(Vec::new, |l| {
-        let mut unresolved: Vec<StaleEntry> =
-            stale_against(parsed, &corpus.schema, l, &crate::acks::entries(corpus))
-                .into_iter()
-                .filter(|e| e.status == StaleStatus::Unresolved)
-                .collect();
+        let mut unresolved: Vec<StaleEntry> = stale_against(
+            parsed,
+            &corpus.schema,
+            l,
+            &crate::acks::entries(corpus),
+            &crate::escalations::entries(corpus),
+        )
+        .into_iter()
+        .filter(|e| e.status == StaleStatus::Unresolved)
+        .collect();
         // Old texts from the committed snapshot; a malformed one only makes them unavailable
         // here (`lock` rewrites it).
         let old = crate::text_change::OldTexts::new(corpus, false);

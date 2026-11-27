@@ -190,11 +190,16 @@ pub fn changes_in_file(
     else {
         return Vec::new();
     };
-    let mut entries: Vec<StaleEntry> =
-        crate::stale::stale_against(parsed, &corpus.schema, lock, &crate::acks::entries(corpus))
-            .into_iter()
-            .filter(|e| e.dependency.doc_id() == id.as_str())
-            .collect();
+    let mut entries: Vec<StaleEntry> = crate::stale::stale_against(
+        parsed,
+        &corpus.schema,
+        lock,
+        &crate::acks::entries(corpus),
+        &crate::escalations::entries(corpus),
+    )
+    .into_iter()
+    .filter(|e| e.passed_on.is_none() && e.dependency.doc_id() == id.as_str())
+    .collect();
     let old = OldTexts::new(corpus, false);
     fill(&mut entries, corpus, parsed, lock, &old);
     let mut out: BTreeMap<Address, TextChange> = BTreeMap::new();

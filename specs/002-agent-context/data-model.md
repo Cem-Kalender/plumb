@@ -14,7 +14,8 @@ in the path-resolution errors of FR-030. Requirement IDs refer to [spec.md](spec
 | `files`, `schema`, `lock`, `baseline` | as in 001 | |
 | `acks` | `Acks` | Now with optional `caveat`, `origin`, `origin_fp` per entry (R4). |
 | `escalations` | `Escalations` | Parsed `plumb.escalations` (empty if absent). New. |
-| `snapshot` | `Option<Snapshot>` | Snapshot belonging to the baseline: `plumb.snapshot` next to the committed lock, or the one supplied with `--baseline` (FR-017). `None` = old text unavailable (FR-018). New. |
+| `snapshot` | `Option<Snapshot>` | The committed `plumb.snapshot` (belongs to the committed lock; `lock --check` compares the regenerated snapshot with it). `None` = file absent. Parsed lazily (R13). New. |
+| `baseline_snapshot` | `Option<Snapshot>` | The snapshot supplied with an explicit `--baseline`: `--baseline-snapshot <file>`, else the `plumb.snapshot` next to the baseline lock (FR-017). With an explicit baseline and no supplied snapshot, `snapshot` is consulted; its entries are shown only where their fingerprints match the baseline. Old text comes from `baseline_snapshot` with an explicit baseline, else `snapshot`; neither = `no-snapshot` (FR-018). New. |
 
 The CLI reads the three new or changed files like `plumb.acks`: never through a symbolic link
 below the root, malformed content is an input error (exit 5) except where noted.
@@ -107,7 +108,11 @@ and hook output is computed from `old` and `new` at render time (R6); it is not 
 | `Snapshot` | `entries: BTreeMap<Address, SnapshotEntry>` | One entry per address that is the target of at least one hard reference in the locked graph. |
 | `SnapshotEntry` | `fp: Fingerprint`, `text: String` | `fp` equals the lock's `fp` for that address at lock time; `text` = normalized source of the file or of the section's byte range (001 `Section.range`, subsections included). |
 
-Written only by `lock` and `rename-id` (which re-keys entries, keeping text and fp). Old text for a
+Written only by `lock` and `rename-id`. `rename-id` re-keys entries and keeps each entry's fp;
+an entry whose fp still equals its node's fingerprint after the rename takes the node's text
+after the rename (it differs only in rewritten markers and IDs, which the fingerprint ignores),
+so the snapshot stays what `lock` would write and `lock --check` keeps passing; every other entry
+keeps its text. A malformed snapshot is left as it is. Old text for a
 stale pair is used only when the baseline lock's `fp` for the address equals the entry's `fp`.
 A hard reference added after the lock may point at an address without an entry: its old text is
 `Unavailable { no-entry }` (R2, confirmed behavior for the clarify note).
@@ -170,7 +175,10 @@ Ordered like impact: (`distance`, `address`). Cycles are reported as `CycleCompo
 ### OutputError (additive)
 
 001's fields plus `cwd: string | null` and `resolved: string | null`, set only for kinds
-`no-corpus` and path errors of kind `input` (FR-030). Messages use relative paths where possible.
+`no-corpus` and path errors: of kind `input` (a corpus file or directory, `plumb.acks` or
+`plumb.escalations` that cannot be read) and of kind `lock` without a line (`plumb.lock` or a
+`--baseline` that cannot be found or read) (FR-030). Messages use relative paths where possible
+and end with the fix; the text rendering appends the working directory and the resolved path.
 
 ## MCP (FR-040–FR-044)
 

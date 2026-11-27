@@ -391,27 +391,7 @@ pub fn read_baseline_snapshot(
     baseline: &Path,
     given: Option<&Path>,
 ) -> Result<Option<plumb_core::text_change::SuppliedSnapshot>, Vec<InputError>> {
-    let shown_of = |p: &Path, flag: &str| {
-        if p.is_absolute() {
-            flag.to_string()
-        } else {
-            p.to_string_lossy().replace('\\', "/")
-        }
-    };
-    let (path, shown, required) = match given {
-        Some(g) => (cwd.join(g), shown_of(g, "--baseline-snapshot"), true),
-        None => {
-            let next = baseline
-                .parent()
-                .map_or_else(|| PathBuf::from(SNAPSHOT_FILE), |d| d.join(SNAPSHOT_FILE));
-            let shown = if baseline.is_absolute() {
-                format!("{SNAPSHOT_FILE} next to --baseline")
-            } else {
-                shown_of(&next, "")
-            };
-            (cwd.join(next), shown, false)
-        }
-    };
+    let (path, shown, required) = baseline_snapshot_path(cwd, baseline, given);
     let err = |message: String| {
         vec![InputError {
             path: shown.clone(),
@@ -428,6 +408,41 @@ pub fn read_baseline_snapshot(
         Ok(None) if required => Err(err("baseline snapshot not found".into())),
         Ok(None) => Ok(None),
         Err(message) => Err(err(message)),
+    }
+}
+
+/// Where the baseline's snapshot is looked for: (resolved path, path as shown in errors,
+/// required). `--baseline-snapshot` is required; the file next to `--baseline` is optional.
+/// A relative path is shown as given; an absolute one by the option that gave it.
+pub fn baseline_snapshot_path(
+    cwd: &Path,
+    baseline: &Path,
+    given: Option<&Path>,
+) -> (PathBuf, String, bool) {
+    let shown_of = |p: &Path, flag: &str| {
+        if p.is_absolute() {
+            flag.to_string()
+        } else {
+            p.to_string_lossy().replace('\\', "/")
+        }
+    };
+    match given {
+        Some(g) => (
+            crate::context::lexical(&cwd.join(g)),
+            shown_of(g, "--baseline-snapshot"),
+            true,
+        ),
+        None => {
+            let next = baseline
+                .parent()
+                .map_or_else(|| PathBuf::from(SNAPSHOT_FILE), |d| d.join(SNAPSHOT_FILE));
+            let shown = if baseline.is_absolute() {
+                format!("{SNAPSHOT_FILE} next to --baseline")
+            } else {
+                shown_of(&next, "")
+            };
+            (crate::context::lexical(&cwd.join(next)), shown, false)
+        }
     }
 }
 
@@ -464,8 +479,13 @@ pub fn write_lock_files(root: &Path, lock: &str, snapshot: &str) -> Result<(), S
     Ok(())
 }
 
+/// How every message of a baseline that cannot be found or read starts, so the error can be
+/// told apart from one of the committed lock (`located_input_errors` adds the paths).
+pub const BASELINE_ERROR: &str = "baseline lock";
+
 /// Read an explicit baseline lock (`--baseline`, relative to the working directory). Errors
-/// name the path as given when it is relative, never an absolute path (contracts/cli.md).
+/// name the path as given when it is relative (contracts/cli.md); the working directory and the
+/// resolved path are added by `located_input_errors` (002 FR-030).
 pub fn read_baseline(
     cwd: &Path,
     given: &Path,
@@ -482,8 +502,11 @@ pub fn read_baseline(
         message,
     };
     match read_optional(&cwd.join(given)) {
-        Ok(None) => Err(vec![err(None, "baseline lock not found".into())]),
-        Err(message) => Err(vec![err(None, message)]),
+        Ok(None) => Err(vec![err(None, format!("{BASELINE_ERROR} not found"))]),
+        Err(message) => Err(vec![err(
+            None,
+            format!("{BASELINE_ERROR} cannot be read: {message}"),
+        )]),
         Ok(Some(text)) => {
             let (lock, errors) = read_lock(&plumb_core::normalize(&text));
             if errors.is_empty() {
