@@ -23,6 +23,15 @@ and get a verification task. Local Claude Code: 2.1.332.
 - **Rationale**: the server needs five methods, no transport other than stdio, no sampling,
   resources or prompts. About 300 lines with serde types, fully deterministic and golden-testable
   as a byte stream. Principle VIII: no new dependency.
+- **Spike T004, headless part (2026-11-27, Claude Code 2.1.332, stdio server from a `--plugin-dir`
+  plugin)**: the client first sends a `server/discover` request (2026-07-28 probe, id
+  `"server-discover-probe-1"`); our `-32601` reply makes it fall back to `initialize` with
+  `protocolVersion "2025-11-25"`. Answering `2025-11-25` is accepted: server `connected`, then
+  `notifications/initialized`, `tools/list`, tool listed as `mcp__plugin_<plugin>_<server>__<tool>`
+  and callable. The 2025-06-18 fallback was not needed. Consequence for the server: unknown
+  methods must get `-32601` (a hang or a crash on `server/discover` would break the fallback); the
+  recorded-session goldens should include this probe. Plugin MCP tools were deferred (the model
+  loaded the tool with ToolSearch before calling it).
 - **Alternatives**: the official Rust SDK `rmcp` 3.12 (default features pull `tokio`,
   `tokio-util`, `futures`, `uuid`, `chrono`, `base64`, `pastey`, `rmcp-macros`, plus `schemars`):
   an async runtime and roughly ten crates for a synchronous stdio loop, IDs and timestamps we
@@ -124,6 +133,16 @@ and get a verification task. Local Claude Code: 2.1.332.
     (FR-012). "Blocked": `{"decision":"block","reason":…}` (+ `systemMessage` for new caveats is not
     sent while blocked).
   - Keep the 001 caps (9,000 characters of text per field, whole-entry truncation).
+- **Spike T003, headless part (2026-11-27, Claude Code 2.1.332, plugin via `--plugin-dir`, agent
+  ran `cd sub && pwd`)**: (a) the stop proceeds: one Stop invocation (`stop_hook_active: false`),
+  result `success`, 2 turns. (c) the `systemMessage` appears in `stream-json` as
+  `{"type":"system","subtype":"informational","level":"notice","content":"Stop says: <message>"}`
+  (plus the raw stdout in the Stop `hook_response` event); the final `result` stays the agent's
+  final message. (d) after the `cd`, `CLAUDE_PROJECT_DIR` is still the project root in both the
+  PostToolUse and the Stop hook; hook input `cwd` is `<root>/sub`, and the hook process's own
+  working directory is also `<root>/sub` (so a relative `--root` without `CLAUDE_PROJECT_DIR`
+  would resolve wrongly — FR-029 confirmed necessary). **Still open**: (b) how the message is
+  shown in an interactive session (needs a person at the terminal).
 - **Unverified**: how a Stop hook's `systemMessage` is rendered in the interactive UI next to the
   final message (task: manual check with Claude Code 2.1.332, recorded in `docs/hooks.md`); whether
   the hook process's own working directory equals the post-`cd` `cwd` (irrelevant once the root is
@@ -183,6 +202,18 @@ and get a verification task. Local Claude Code: 2.1.332.
   before implementing; fallback if not accepted: write the same hooks into `.claude/settings.json`,
   the MCP server into the project `.mcp.json` and the guide into `.claude/skills/plumb/SKILL.md`
   (no plugin wrapper; still one generated, checked, committed step). See plan "Open questions".
+- **Spike T002 (2026-11-27, Claude Code 2.1.332, headless)**: `claude --plugin-dir <dir> -p` loads
+  the plugin (`system/init.plugins` entry with source `plumb@inline`), its skill (`plumb:plumb`),
+  its MCP server (`plugin:plumb:spike`, connected) and its hooks (PostToolUse and Stop both ran).
+  `${CLAUDE_PROJECT_DIR}` is substituted in hook commands in both forms: shell form (inside the
+  quoted `command` string, as contracts/plugin.md writes it) and exec form (`args` elements), and
+  in MCP stdio `args`. With `--plugin-dir`, `CLAUDE_PLUGIN_ROOT` is the directory given (no copy).
+  `claude plugin validate` passes for the plugin (only plugin-directory submission notes: README,
+  LICENSE, icon) and for the marketplace (warning: no marketplace `description`).
+- **Spike T001, headless part only**: in a folder that has not been trusted, `claude -p
+  --setting-sources project` ignores the repository `extraKnownMarketplaces`/`enabledPlugins`
+  silently (no plugin, no `plugin_errors`), as documented. The interactive part (trust, then is the
+  relative `"path": "."` marketplace accepted and the plugin active) is **still open**.
 - **Spike outcome**: pending — recorded here by the first task (T001–T003 in tasks.md): relative
   `directory` marketplace accepted yes/no; repository `enabledPlugins` honored after trust yes/no;
   chosen layout (plugin or FR-045b fallback). The product lead accepted the fallback in advance.
@@ -211,6 +242,15 @@ and get a verification task. Local Claude Code: 2.1.332.
 - **Narrowing parameters**: `address` (status, check, stale, impact, requirements, validate by
   path) and `limit` (maximum entries per list).
 - **Rationale**: Principle III (never silent), stays below every documented Claude Code threshold.
+- **Spike T004 outcome (2026-11-27, Claude Code 2.1.332, headless)**: when a `tools/call` result
+  has both `content` (a text block) and `structuredContent`, the model receives **only
+  `structuredContent`, serialized as compact JSON text**; the `content` text block does not appear
+  anywhere in the stream (checked with and without an `outputSchema` on the tool). For plumb this
+  means the text rendering in `content[0]` and the JSON text block in `content[1]` are not what the
+  model reads in Claude Code; it reads the envelope. **Open decision for the project lead** (not
+  changed here): keep the contract as is (other clients read `content`), or adapt (e.g. put the
+  text rendering into the envelope, or omit `structuredContent`/`outputSchema`), and re-check the
+  40,000-character handling, which then applies to the serialized `structuredContent`.
 
 ## R12. Tool descriptions from the schema (FR-041)
 
