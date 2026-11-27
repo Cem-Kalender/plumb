@@ -5,7 +5,7 @@ use std::io::Write;
 
 use plumb_core::output::{Envelope, OutputError};
 
-use crate::cli::{Cli, Format};
+use crate::cli::Cli;
 use crate::exit::Exit;
 use crate::{Env, input_output_errors, load, render, resolve_root};
 
@@ -54,28 +54,25 @@ pub fn run(cli: &Cli, env: &Env<'_>, check: bool, out: &mut dyn Write) -> i32 {
     } else {
         Exit::Negative
     };
-    match cli.format {
-        Format::Json => {
-            let _ = write!(
-                out,
-                "{}",
-                Envelope::new("lock", run.complete, &run.result, errors).to_json()
-            );
-        }
-        Format::Text => {
+    let mut sorted = errors.clone();
+    sorted.sort();
+    crate::emit(
+        cli,
+        out,
+        || Envelope::new("lock", run.complete, &run.result, errors).to_json(),
+        |out| {
             for line in render::lock_lines(&run.result) {
                 let _ = writeln!(out, "{line}");
             }
-            errors.sort();
-            for e in &errors {
+            for e in &sorted {
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
             let _ = writeln!(
                 out,
                 "{}",
-                render::lock_summary(&run.result, !errors.is_empty())
+                render::lock_summary(&run.result, !sorted.is_empty())
             );
-        }
-    }
+        },
+    );
     code.code()
 }

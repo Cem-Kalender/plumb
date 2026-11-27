@@ -78,14 +78,14 @@ pub struct InvocationContext {
     pub project_dir: Option<(PathBuf, ProjectDirSource)>,
     /// `--root` as given.
     pub root_arg: Option<PathBuf>,
-    /// The command reads the project directory (`hook`).
+    /// The command reads the project directory (`hook`, `mcp`).
     pub uses_project_dir: bool,
 }
 
 impl InvocationContext {
     /// The context of `cli` in `env`, which must be the [`effective_env`].
     pub fn new(cli: &Cli, env: &Env<'_>) -> InvocationContext {
-        let uses_project_dir = matches!(cli.command, Command::Hook { .. });
+        let uses_project_dir = matches!(cli.command, Command::Hook { .. } | Command::Mcp);
         let project_dir = if uses_project_dir {
             match (&cli.project_dir, &env.claude_project_dir) {
                 (Some(p), _) => Some((lexical(&env.cwd.join(p)), ProjectDirSource::Option)),

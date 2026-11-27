@@ -1,0 +1,834 @@
+//! Tool calls (002 FR-042, FR-042a; research R11; contracts/mcp.md "Results"). Each tool runs
+//! the CLI command it stands for, through the same argument parser and command functions, with
+//! `--format json` (and the text rendering of the same run for write tools, `Cli::text_copy`;
+//! read-only tools render text in a second run). The result:
+//!
+//! - `structuredContent`: the CLI's JSON envelope plus `exit_code`, `guidance` and, when lists
+//!   were cut, `truncation`. Lists are narrowed by `path`/`address`, capped by `limit`, and cut
+//!   at whole entries, in order, until the compact serialization has at most [`JSON_CAP`]
+//!   characters; every cut list gets its count in an `omitted` object next to it.
+//! - `content[0]`: the CLI's text rendering of the same entries, then the truncation notice and
+//!   the guidance, capped at [`crate::hook::CAP`] characters with 001's truncation notice. It
+//!   never says anything `structuredContent` lacks.
+//! - `content[1]`: `structuredContent`, serialized (compact).
+//! - `isError`: exit codes 2, 3 and 5 only.
+
+use std::ffi::OsString;
+use std::sync::Mutex;
+
+use clap::Parser;
+use serde_json::{Map, Value, json};
+
+use super::jsonrpc::RpcError;
+use super::server::Ctx;
+use crate::cli::Cli;
+use crate::hook::{CAP as TEXT_CAP, MAX_LINE};
+use crate::render;
+
+/// The cap on the serialized `structuredContent` (FR-042a): below Claude Code's 50,000-character
+/// threshold above which it moves results to a file.
+pub const JSON_CAP: usize = 40_000;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Str,
+    Bool,
+    Limit,
+}
+
+/// Whether a list's entries are the first lines of the text output, one line per entry.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TextMap {
+    Always,
+    /// Edit commands print their edits only when there are no errors.
+    WhenNoErrors,
+    /// Not in the text output (`validate`'s cycles).
+    Never,
+}
+
+/// A list inside `result` that may be narrowed and cut: `result.<parent…>.<key>`.
+struct ListRef {
+    parent: &'static [&'static str],
+    key: &'static str,
+    text: TextMap,
+}
+
+const fn list(key: &'static str, text: TextMap) -> ListRef {
+    ListRef {
+        parent: &[],
+        key,
+        text,
+    }
+}
+
+struct Spec {
+    name: &'static str,
+    /// The CLI command name (envelope `command`).
+    command: &'static str,
+    params: &'static [(&'static str, Kind, bool)],
+    write: bool,
+    lists: &'static [ListRef],
+    /// How to narrow the call, for the guidance when lists were cut.
+    narrow: &'static str,
+}
+
+const SPECS: [Spec; 8] = [
+    Spec {
+        name: "validate",
+        command: "validate",
+        params: &[("path", Kind::Str, false), ("limit", Kind::Limit, false)],
+        write: false,
+        lists: &[
+            list("findings", TextMap::Always),
+            list("cycles", TextMap::Never),
+        ],
+        narrow: "call validate with `path` or `limit`",
+    },
+    Spec {
+        name: "impact",
+        command: "impact",
+        params: &[
+            ("target", Kind::Str, true),
+            ("changed", Kind::Bool, false),
+            ("soft", Kind::Bool, false),
+            ("limit", Kind::Limit, false),
+        ],
+        write: false,
+        lists: &[
+            list("changed", TextMap::Always),
+            list("direct", TextMap::Always),
+            list("transitive", TextMap::Always),
+            list("soft", TextMap::Always),
+            list("cycles", TextMap::Always),
+        ],
+        narrow: "call impact with a narrower `target` or with `limit`",
+    },
+    Spec {
+        name: "stale",
+        command: "stale",
+        params: &[("address", Kind::Str, false), ("limit", Kind::Limit, false)],
+        write: false,
+        lists: &[list("entries", TextMap::Always)],
+        narrow: "call stale with `address` or `limit`",
+    },
+    Spec {
+        name: "ack",
+        command: "ack",
+        params: &[
+            ("dependent", Kind::Str, true),
+            ("dependency", Kind::Str, true),
+            ("reason", Kind::Str, true),
+        ],
+        write: true,
+        lists: &[
+            list("added", TextMap::Always),
+            list("pruned", TextMap::Always),
+        ],
+        narrow: "run the command below",
+    },
+    Spec {
+        name: "new",
+        command: "new",
+        params: &[
+            ("doc_type", Kind::Str, true),
+            ("title", Kind::Str, true),
+            ("id", Kind::Str, false),
+        ],
+        write: true,
+        lists: &[list("edits", TextMap::WhenNoErrors)],
+        narrow: "run the command below",
+    },
+    Spec {
+        name: "link",
+        command: "link",
+        params: &[
+            ("source", Kind::Str, true),
+            ("ref_type", Kind::Str, true),
+            ("target", Kind::Str, true),
+        ],
+        write: true,
+        lists: &[list("edits", TextMap::WhenNoErrors)],
+        narrow: "run the command below",
+    },
+    Spec {
+        name: "rename_id",
+        command: "rename-id",
+        params: &[("old", Kind::Str, true), ("new", Kind::Str, true)],
+        write: true,
+        lists: &[list("edits", TextMap::WhenNoErrors)],
+        narrow: "run the command below",
+    },
+    Spec {
+        name: "lock",
+        command: "lock",
+        params: &[],
+        write: true,
+        lists: &[
+            ListRef {
+                parent: &["refused_by"],
+                key: "unresolved",
+                text: TextMap::Always,
+            },
+            ListRef {
+                parent: &["refused_by"],
+                key: "findings",
+                text: TextMap::Always,
+            },
+            list("untouched", TextMap::Always),
+        ],
+        narrow: "run the command below",
+    },
+];
+
+/// Checked arguments of one call.
+struct Args<'a>(&'a Map<String, Value>);
+
+impl Args<'_> {
+    fn str(&self, k: &str) -> Option<&str> {
+        self.0.get(k).and_then(Value::as_str)
+    }
+    fn flag(&self, k: &str) -> bool {
+        self.0.get(k).and_then(Value::as_bool).unwrap_or(false)
+    }
+    fn limit(&self) -> Option<usize> {
+        self.0
+            .get("limit")
+            .and_then(Value::as_u64)
+            .map(|n| usize::try_from(n).unwrap_or(usize::MAX))
+    }
+}
+
+/// Unknown arguments, wrong types and missing required arguments are `-32602` naming the
+/// argument. Values are not checked against the schema's enums here: the command refuses an
+/// unknown document or reference type itself, with a suggestion, and runs with the current
+/// schema (FR-043).
+fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, RpcError> {
+    for (k, v) in args {
+        let Some((_, kind, _)) = spec.params.iter().find(|(n, _, _)| n == k) else {
+            return Err(RpcError::invalid_params(
+                k,
+                format!("Invalid params: tool `{}` has no argument `{k}`", spec.name),
+            ));
+        };
+        let ok = match kind {
+            Kind::Str => v.is_string(),
+            Kind::Bool => v.is_boolean(),
+            Kind::Limit => v.as_u64().is_some_and(|n| n >= 1),
+        };
+        if !ok {
+            let want = match kind {
+                Kind::Str => "a string",
+                Kind::Bool => "a boolean",
+                Kind::Limit => "an integer of at least 1",
+            };
+            return Err(RpcError::invalid_params(
+                k,
+                format!("Invalid params: argument `{k}` must be {want}"),
+            ));
+        }
+    }
+    for (k, _, required) in spec.params {
+        if *required && !args.contains_key(*k) {
+            return Err(RpcError::invalid_params(
+                k,
+                format!("Invalid params: missing required argument `{k}`"),
+            ));
+        }
+    }
+    Ok(Args(args))
+}
+
+/// A word of a shell command line, single-quoted when it contains anything but
+/// `[A-Za-z0-9#/._:=@+-]`.
+fn shell_word(s: &str) -> String {
+    let plain = !s.is_empty()
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "#/._:=@+-".contains(c));
+    if plain {
+        s.to_string()
+    } else {
+        format!("'{}'", s.replace('\'', "'\\''"))
+    }
+}
+
+/// The CLI arguments after the global options, and the CLI command that returns everything.
+fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
+    let s = |k: &str| a.str(k).unwrap_or_default().to_string();
+    let (argv, words): (Vec<String>, Vec<String>) = match spec.name {
+        "validate" => (vec!["validate".into()], vec!["validate".into()]),
+        "impact" => {
+            let mut argv = vec!["impact".to_string()];
+            let mut words = argv.clone();
+            for flag in ["changed", "soft"] {
+                if a.flag(flag) {
+                    argv.push(format!("--{flag}"));
+                    words.push(format!("--{flag}"));
+                }
+            }
+            argv.extend(["--".to_string(), s("target")]);
+            words.push(shell_word(&s("target")));
+            (argv, words)
+        }
+        "stale" => (vec!["stale".into()], vec!["stale".into()]),
+        "ack" => (
+            vec![
+                "ack".into(),
+                format!("--on={}", s("dependency")),
+                format!("--reason={}", s("reason")),
+                "--".into(),
+                s("dependent"),
+            ],
+            // Lists the acknowledgements: what `ack` reports.
+            vec!["stale".into()],
+        ),
+        "new" => {
+            let mut argv = vec!["new".to_string(), format!("--title={}", s("title"))];
+            if let Some(id) = a.str("id") {
+                argv.push(format!("--id={id}"));
+            }
+            argv.extend(["--".to_string(), s("doc_type")]);
+            (argv, vec!["validate".into()])
+        }
+        "link" => (
+            vec![
+                "link".into(),
+                "--".into(),
+                s("source"),
+                s("ref_type"),
+                s("target"),
+            ],
+            vec!["validate".into()],
+        ),
+        "rename_id" => (
+            vec!["rename-id".into(), "--".into(), s("old"), s("new")],
+            vec!["validate".into()],
+        ),
+        "lock" => (vec!["lock".into()], vec!["lock".into(), "--check".into()]),
+        other => unreachable!("no tool `{other}`"),
+    };
+    (argv, format!("plumb {}", words.join(" ")))
+}
+
+/// One command run: exit code, stdout, stderr, and the text copy (write tools).
+struct Run {
+    code: i32,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+    text: Option<Vec<u8>>,
+}
+
+fn run(ctx: &Ctx<'_, '_>, argv: Vec<OsString>, text_copy: bool) -> Run {
+    let mut cli = match Cli::try_parse_from(argv) {
+        Ok(c) => c,
+        Err(e) => {
+            return Run {
+                code: crate::exit::Exit::Usage.code(),
+                stdout: Vec::new(),
+                stderr: e.render().to_string().into_bytes(),
+                text: None,
+            };
+        }
+    };
+    if text_copy {
+        cli.text_copy = Some(Mutex::new(Vec::new()));
+    }
+    let env = ctx.env;
+    let go = |cli: &Cli| {
+        let (mut o, mut e) = (Vec::new(), Vec::new());
+        let code = crate::dispatch(cli, env, &Ok(String::new()), &mut o, &mut e);
+        (code, o, e)
+    };
+    let (code, stdout, stderr) = match &ctx.pool {
+        Some(pool) => pool.install(|| go(&cli)),
+        None => go(&cli),
+    };
+    let text = cli
+        .text_copy
+        .take()
+        .map(|m| m.into_inner().unwrap_or_else(|p| p.into_inner()));
+    Run {
+        code,
+        stdout,
+        stderr,
+        text,
+    }
+}
+
+/// Run a tool. Unknown tools and bad arguments are `-32602`; everything else, including a
+/// corpus root that cannot be resolved (FR-044), is a tool result.
+pub fn call(ctx: &Ctx<'_, '_>, name: &str, args: &Map<String, Value>) -> Result<Value, RpcError> {
+    let Some(spec) = SPECS.iter().find(|s| s.name == name) else {
+        return Err(RpcError::invalid_params(
+            "name",
+            format!("Invalid params: unknown tool `{name}`"),
+        ));
+    };
+    let a = check(spec, args)?;
+    let (tail, full_command) = command_line(spec, &a);
+    let argv = |root: Option<&std::path::Path>, format: &str| {
+        let mut v: Vec<OsString> = vec!["plumb".into()];
+        if let Some(r) = root {
+            let mut o = OsString::from("--root=");
+            o.push(r.as_os_str());
+            v.push(o);
+        }
+        v.push(format!("--format={format}").into());
+        v.extend(tail.iter().map(OsString::from));
+        v
+    };
+    let (code, json, text) = match ctx.root() {
+        // The root error, rendered by the command's own exit-3 path (`emit_errors`).
+        Err(e) => match Cli::try_parse_from(argv(None, "json")) {
+            Ok(mut cli) => {
+                cli.text_copy = Some(Mutex::new(Vec::new()));
+                let mut o = Vec::new();
+                let code = crate::emit_errors(&cli, &mut o, vec![*e]);
+                let t = cli
+                    .text_copy
+                    .take()
+                    .map(|m| m.into_inner().unwrap_or_else(|p| p.into_inner()))
+                    .unwrap_or_default();
+                (code, o, t)
+            }
+            Err(clap) => (2, Vec::new(), clap.render().to_string().into_bytes()),
+        },
+        Ok(root) => {
+            let r = run(ctx, argv(Some(&root), "json"), spec.write);
+            let text = match r.text {
+                Some(t) => t,
+                None if spec.write => Vec::new(),
+                None if r.stdout.is_empty() => r.stderr.clone(),
+                None => {
+                    let t = run(ctx, argv(Some(&root), "text"), false);
+                    if t.stdout.is_empty() {
+                        t.stderr
+                    } else {
+                        t.stdout
+                    }
+                }
+            };
+            let text = if text.is_empty() {
+                r.stderr.clone()
+            } else {
+                text
+            };
+            (r.code, r.stdout, text)
+        }
+    };
+    let envelope = match serde_json::from_slice::<Value>(&json) {
+        Ok(v @ Value::Object(_)) => v,
+        // No JSON (a usage error): the error as an envelope, like exit 3's.
+        _ => usage_envelope(spec.command, &String::from_utf8_lossy(&text)),
+    };
+    Ok(result(
+        spec,
+        &a,
+        code,
+        envelope,
+        &String::from_utf8_lossy(&text),
+        &full_command,
+    ))
+}
+
+fn usage_envelope(command: &str, message: &str) -> Value {
+    let mut e = plumb_core::output::OutputError::new("usage", message.trim_end().to_string());
+    e.path = None;
+    let env = plumb_core::output::Envelope::new(command, false, Value::Null, vec![e]);
+    serde_json::to_value(&env).expect("envelopes serialize")
+}
+
+fn chars(v: &Value) -> usize {
+    v.to_string().chars().count()
+}
+
+/// The parent object of a list, if `result` has it.
+fn parent_mut<'v>(result: &'v mut Value, path: &[&str]) -> Option<&'v mut Map<String, Value>> {
+    let mut cur = result;
+    for p in path {
+        cur = cur.get_mut(*p)?;
+    }
+    cur.as_object_mut()
+}
+
+fn parent<'v>(result: &'v Value, path: &[&str]) -> Option<&'v Map<String, Value>> {
+    let mut cur = result;
+    for p in path {
+        cur = cur.get(*p)?;
+    }
+    cur.as_object()
+}
+
+/// Whether `entry` stays under the narrowing arguments.
+fn keep(spec: &Spec, a: &Args<'_>, list: &ListRef, entry: &Value) -> bool {
+    match (spec.name, list.key) {
+        ("validate", "findings") => match a.str("path") {
+            None => true,
+            Some(p) => {
+                let p = p.trim_start_matches("./").trim_end_matches('/');
+                let path = entry["path"].as_str().unwrap_or_default();
+                p.is_empty() || path == p || path.starts_with(&format!("{p}/"))
+            }
+        },
+        ("stale", "entries") => match a.str("address") {
+            None => true,
+            Some(addr) => ["dependent", "dependency"].iter().any(|k| {
+                let x = entry[*k].as_str().unwrap_or_default();
+                x == addr || x.starts_with(&format!("{addr}#"))
+            }),
+        },
+        _ => true,
+    }
+}
+
+/// data-model.md `NextStep` for the 001-command tools: a fixed rule from the exit code and the
+/// result (contracts/mcp.md: `guidance` on every tool result).
+fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, Option<String>) {
+    let r = &envelope["result"];
+    let len = |k: &str| r[k].as_array().map_or(0, Vec::len);
+    let tool = spec.name;
+    match code {
+        2 => (
+            "fix-error",
+            format!("The {tool} call could not run: see `errors`."),
+            None,
+        ),
+        3 => (
+            "fix-error",
+            format!(
+                "Fix the schema or corpus-root error in `errors` (each says how), then call {tool} again."
+            ),
+            None,
+        ),
+        5 => (
+            "fix-error",
+            format!(
+                "Some input could not be read or written: fix the errors in `errors`, then call {tool} again."
+            ),
+            None,
+        ),
+        4 => (
+            "lock",
+            "There is no baseline: no plumb.lock exists yet. Call lock to create one.".into(),
+            Some("plumb lock".into()),
+        ),
+        _ => match spec.name {
+            "validate" if code == 1 => (
+                "fix-findings",
+                "Fix each finding as its `fix` says, then call validate again.".into(),
+                Some("plumb validate".into()),
+            ),
+            "validate" => ("none", "No findings.".into(), None),
+            "impact" if code == 1 => (
+                "fix-error",
+                "The target was refused: correct it as `result.refused.fix` says, then call impact again.".into(),
+                None,
+            ),
+            "impact" if len("direct") + len("transitive") + len("soft") == 0 => (
+                "none",
+                "Nothing depends on the target.".into(),
+                None,
+            ),
+            "impact" => (
+                "review",
+                "After changing the target, review each listed dependent: update it, or acknowledge it with ack when it still holds as written.".into(),
+                None,
+            ),
+            "stale" if code == 1 => (
+                "review",
+                "Review each unresolved dependent: update it, or acknowledge it with ack when it still holds as written.".into(),
+                Some("plumb stale".into()),
+            ),
+            "stale" => ("none", "Nothing is unresolved.".into(), None),
+            "ack" if code == 1 => (
+                "fix-error",
+                "The acknowledgement was refused: see `result.refused`.".into(),
+                None,
+            ),
+            "ack" => ("none", "Acknowledged in plumb.acks.".into(), None),
+            "new" | "link" | "rename_id" if code == 1 => (
+                "fix-error",
+                format!(
+                    "The {tool} call was refused: correct it as `result.refused.fix` says, then call {tool} again."
+                ),
+                None,
+            ),
+            "new" if len("fill_in") + len("constraints") > 0 => (
+                "fix-findings",
+                "Fill in what `fill_in` lists and meet what `constraints` lists in the new file, then call validate.".into(),
+                Some("plumb validate".into()),
+            ),
+            "new" | "link" | "rename_id" if len("edits") == 0 => {
+                ("none", "Nothing to change.".into(), None)
+            }
+            "new" | "link" | "rename_id" => ("none", "Written: see `result.edits`.".into(), None),
+            "lock" if code == 1 => (
+                "review",
+                "The lock was refused: review the unresolved dependents (update them, or ack them when they still hold) and fix the findings in touched files, then call lock again.".into(),
+                Some("plumb stale".into()),
+            ),
+            "lock" => (
+                "none",
+                "Locked: plumb.lock records the reviewed baseline.".into(),
+                None,
+            ),
+            other => unreachable!("no tool `{other}`"),
+        },
+    }
+}
+
+/// Build the tool result from the CLI's envelope and text.
+fn result(
+    spec: &Spec,
+    a: &Args<'_>,
+    code: i32,
+    envelope: Value,
+    cli_text: &str,
+    full_command: &str,
+) -> Value {
+    let (kind, message, command) = guidance(spec, code, &envelope);
+    let lists: Vec<Vec<Value>> = spec
+        .lists
+        .iter()
+        .map(|l| {
+            parent(&envelope["result"], l.parent)
+                .and_then(|p| p.get(l.key))
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+        })
+        .collect();
+    let mut kept: Vec<Vec<usize>> = spec
+        .lists
+        .iter()
+        .zip(&lists)
+        .map(|(l, entries)| {
+            (0..entries.len())
+                .filter(|&i| keep(spec, a, l, &entries[i]))
+                .collect()
+        })
+        .collect();
+    let narrowed = kept.iter().zip(&lists).any(|(k, l)| k.len() != l.len());
+    let mut omitted = vec![0usize; lists.len()];
+    if let Some(limit) = a.limit() {
+        for (k, o) in kept.iter_mut().zip(&mut omitted) {
+            if k.len() > limit {
+                *o += k.len() - limit;
+                k.truncate(limit);
+            }
+        }
+    }
+    let assemble = |kept: &[Vec<usize>], omitted: &[usize]| -> Value {
+        let mut sc = envelope.clone();
+        let total: usize = omitted.iter().sum();
+        if let Some(result) = sc.get_mut("result") {
+            for ((l, entries), (k, o)) in
+                spec.lists.iter().zip(&lists).zip(kept.iter().zip(omitted))
+            {
+                if let Some(p) = parent_mut(result, l.parent)
+                    && p.contains_key(l.key)
+                {
+                    p.insert(
+                        l.key.to_string(),
+                        Value::Array(k.iter().map(|&i| entries[i].clone()).collect()),
+                    );
+                    if *o > 0 {
+                        let om = p
+                            .entry("omitted")
+                            .or_insert_with(|| Value::Object(Map::new()));
+                        if let Value::Object(om) = om {
+                            om.insert(l.key.to_string(), json!(o));
+                        }
+                    }
+                }
+            }
+        }
+        let mut msg = message.clone();
+        if total > 0 {
+            msg.push_str(&format!(
+                " Lists were cut ({}, see `truncation`): {} to narrow the result, or run `{full_command}` for everything.",
+                render::plural(total, "more entry", "more entries"),
+                spec.narrow
+            ));
+        }
+        sc["exit_code"] = json!(code);
+        sc["guidance"] = json!({"kind": kind, "message": msg, "command": command});
+        if total > 0 {
+            sc["truncation"] =
+                json!({"truncated": true, "omitted": total, "full_command": full_command});
+        }
+        sc
+    };
+    let mut sc = assemble(&kept, &omitted);
+    if chars(&sc) > JSON_CAP {
+        // Size every kept entry once; fill the lists in order against the worst-case skeleton
+        // (all lists empty, every count at its maximum), so the result fits by construction.
+        let worst: Vec<usize> = kept
+            .iter()
+            .zip(&omitted)
+            .map(|(k, o)| k.len() + o)
+            .collect();
+        let none = vec![Vec::new(); lists.len()];
+        let mut used = chars(&assemble(&none, &worst));
+        let mut fitted: Vec<Vec<usize>> = none;
+        'fill: for (li, k) in kept.iter().enumerate() {
+            for &i in k {
+                let cost =
+                    lists[li][i].to_string().chars().count() + usize::from(!fitted[li].is_empty());
+                if used + cost > JSON_CAP {
+                    break 'fill;
+                }
+                used += cost;
+                fitted[li].push(i);
+            }
+        }
+        for ((o, k), f) in omitted.iter_mut().zip(&kept).zip(&fitted) {
+            *o += k.len() - f.len();
+        }
+        kept = fitted;
+        sc = assemble(&kept, &omitted);
+    }
+    let total: usize = omitted.iter().sum();
+    let text = text_rendering(
+        spec,
+        &envelope,
+        &lists,
+        &kept,
+        narrowed || total > 0,
+        total,
+        cli_text,
+        full_command,
+        &sc["guidance"],
+    );
+    let serialized = sc.to_string();
+    json!({
+        "content": [
+            {"type": "text", "text": text},
+            {"type": "text", "text": serialized},
+        ],
+        "structuredContent": sc,
+        "isError": matches!(code, 2 | 3 | 5),
+    })
+}
+
+fn clip(line: &str) -> String {
+    if line.chars().count() <= MAX_LINE {
+        line.to_string()
+    } else {
+        let mut s: String = line.chars().take(MAX_LINE - 1).collect();
+        s.push('…');
+        s
+    }
+}
+
+/// 001's truncation notice (hook contract; `crate::hook::cap`).
+fn notice(omitted: usize, full_command: &str) -> String {
+    format!(
+        "plumb: list truncated, {} omitted. Full list: {full_command}",
+        render::plural(omitted, "more entry", "more entries")
+    )
+}
+
+/// `content[0]`: the CLI text lines of the kept entries (one line per entry, first in the text
+/// output), the rest of the CLI text, the truncation notice and the guidance; capped at 9,000
+/// characters by dropping entry lines from the end (whole lines, counted in the notice).
+#[allow(clippy::too_many_arguments)]
+fn text_rendering(
+    spec: &Spec,
+    envelope: &Value,
+    lists: &[Vec<Value>],
+    kept: &[Vec<usize>],
+    cut: bool,
+    omitted: usize,
+    cli_text: &str,
+    full_command: &str,
+    guidance: &Value,
+) -> String {
+    let lines: Vec<&str> = cli_text.lines().collect();
+    let no_errors = envelope["errors"].as_array().is_none_or(Vec::is_empty);
+    let mapped: Vec<bool> = spec
+        .lists
+        .iter()
+        .map(|l| match l.text {
+            TextMap::Always => true,
+            TextMap::WhenNoErrors => no_errors,
+            TextMap::Never => false,
+        })
+        .collect();
+    let n: usize = lists
+        .iter()
+        .zip(&mapped)
+        .filter(|(_, m)| **m)
+        .map(|(l, _)| l.len())
+        .sum();
+    let (mut entries, tail): (Vec<String>, Vec<String>) = if n <= lines.len() {
+        let mut entries = Vec::new();
+        let mut at = 0;
+        for ((l, k), m) in lists.iter().zip(kept).zip(&mapped) {
+            if !m {
+                continue;
+            }
+            if cut {
+                entries.extend(k.iter().map(|&i| lines[at + i].to_string()));
+            } else {
+                entries.extend(lines[at..at + l.len()].iter().map(|s| s.to_string()));
+            }
+            at += l.len();
+        }
+        (entries, lines[n..].iter().map(|s| s.to_string()).collect())
+    } else if cut {
+        // The text does not list the entries one per line (never expected): keep none of
+        // them, so the text cannot say more than `structuredContent`.
+        (Vec::new(), Vec::new())
+    } else {
+        (lines.iter().map(|s| s.to_string()).collect(), Vec::new())
+    };
+    let mut next = format!(
+        "plumb: next step ({}): {}",
+        guidance["kind"].as_str().unwrap_or_default(),
+        guidance["message"].as_str().unwrap_or_default()
+    );
+    if let Some(c) = guidance["command"].as_str() {
+        next.push_str(&format!(" (`{c}`)"));
+    }
+    let compose = |entries: &[String], omitted: usize| {
+        let mut all: Vec<String> = entries.to_vec();
+        all.extend(tail.iter().cloned());
+        if omitted > 0 {
+            all.push(notice(omitted, full_command));
+        }
+        all.push(next.clone());
+        all.join("\n")
+    };
+    let whole = compose(&entries, omitted);
+    if whole.chars().count() <= TEXT_CAP {
+        return whole;
+    }
+    // Over the cap: every line clipped, entries kept in order while they fit.
+    let fixed: Vec<String> = tail.iter().map(|t| clip(t)).collect();
+    let next = clip(&next);
+    let total = omitted + entries.len();
+    let reserve = notice(total, full_command).chars().count() + 1;
+    let mut used: usize =
+        fixed.iter().map(|l| l.chars().count() + 1).sum::<usize>() + next.chars().count() + reserve;
+    let mut kept_lines = Vec::new();
+    for e in entries.drain(..) {
+        let e = clip(&e);
+        let cost = e.chars().count() + 1;
+        if used + cost > TEXT_CAP {
+            break;
+        }
+        used += cost;
+        kept_lines.push(e);
+    }
+    let dropped = total - omitted - kept_lines.len();
+    let mut all = kept_lines;
+    all.extend(fixed);
+    all.push(notice(omitted + dropped, full_command));
+    all.push(next);
+    let text = all.join("\n");
+    if text.chars().count() > TEXT_CAP {
+        text.chars().take(TEXT_CAP).collect()
+    } else {
+        text
+    }
+}
