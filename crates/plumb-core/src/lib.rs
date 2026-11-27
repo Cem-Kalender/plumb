@@ -11,6 +11,7 @@ pub mod guide;
 pub mod hints;
 pub mod impact;
 pub mod lockfile;
+pub mod mcp_tools;
 pub mod model;
 pub mod output;
 pub mod parse;
