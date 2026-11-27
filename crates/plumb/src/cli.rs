@@ -67,6 +67,8 @@ pub enum Command {
         #[arg(long)]
         soft: bool,
     },
+    /// Which X nodes have no path to (upstream) or from (downstream) any Y node (003).
+    Coverage(crate::commands::coverage::CoverageArgs),
     /// Stale dependents and their status.
     Stale {
         #[arg(long)]
@@ -210,6 +212,7 @@ impl Command {
             Command::Validate => "validate",
             Command::Impact { .. } => "impact",
             Command::Requirements { .. } => "requirements",
+            Command::Coverage(_) => "coverage",
             Command::Stale { .. } => "stale",
             Command::Check => "check",
             Command::Status => "status",

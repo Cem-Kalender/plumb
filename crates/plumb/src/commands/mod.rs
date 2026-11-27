@@ -2,6 +2,7 @@
 
 pub mod ack;
 pub mod check;
+pub mod coverage;
 pub mod edit;
 pub mod escalate;
 pub mod graph;

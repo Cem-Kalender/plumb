@@ -108,7 +108,7 @@ and its ancestors (R3). Not serialized.
 
 ### CoveredEntry
 
-`CoverageEntry` + `{ witness: Address, distance: n, path: [CycleStep] }` — `path` uses 001's
+`CoverageEntry` + `{ witness: Address, distance: n, witness_path: [CycleStep] }` (named `witness_path` because `CoverageEntry.path` is the file path) — it uses 001's
 `CycleStep` shape (`from`, `to`, `kind: "ref" | "contains"`, `type`, `path`, `line`), from the X
 node to the witness in traversal order.
 
@@ -123,7 +123,7 @@ node to the witness in traversal order.
 | `covered` | `[CoveredEntry] \| null` (null unless `covered`) |
 | `graph_findings` | `n` |
 | `covers` | `"declared"` |
-| `refused` | `{ rule: "unknown-doc-type" \| "unknown-ref-type" \| "unknown-field" \| "invalid-selector", value, message, fix, suggestion? } \| null` |
+| `refused` | `{ rule: "unknown-doc-type" \| "ref.unknown-type" \| "unknown-field" \| "invalid-selector", value, message, fix, suggestion? } \| null` (an unknown reference type uses 001's rule `ref.unknown-type`, as every command that refuses one) |
 
 Invariants: `covered_count + uncovered_count == from_count`; an X node with no witness outside its
 own document within `max_depth` is uncovered.

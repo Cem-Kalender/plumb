@@ -1,0 +1,11 @@
+{
+  "args": ["--from", "src", "--from-kind", "section", "--to", "mid", "--via", "class:hard", "--via", "class:soft", "--direction", "downstream"],
+  "from_count": 6,
+  "to_count": 4,
+  "uncovered": ["src-p#art-1", "src-p#art-2", "src-p#para-1"],
+  "covered": [
+    {"address": "src-q#art-1", "witness": "mid-m", "distance": 1, "path": ["src-q contains src-q#art-1", "mid-m -requires-> src-q (mids/m.md:7)"]},
+    {"address": "src-q#art-2", "witness": "mid-m", "distance": 1, "path": ["src-q contains src-q#art-2", "mid-m -requires-> src-q (mids/m.md:7)"]},
+    {"address": "src-r#art-1", "witness": "mid-n", "distance": 1, "path": ["mid-n#y -relates-> src-r#art-1 (mids/n.md:11)", "mid-n contains mid-n#y"]}
+  ]
+}

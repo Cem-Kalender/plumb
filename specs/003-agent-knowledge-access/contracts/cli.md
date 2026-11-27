@@ -26,7 +26,7 @@ Exit 0 means "computed"; unlinked mentions and uncovered items are never a failu
 | `--max-depth <n>` | none | n ≥ 1; 1 = direct references only. |
 | `--covered` | off | Also list covered X nodes with witness and path. |
 
-Refusal (`result.refused.rule`): `unknown-doc-type`, `unknown-ref-type`, `unknown-field`
+Refusal (`result.refused.rule`): `unknown-doc-type`, `ref.unknown-type` (001's rule, as every command that refuses a reference type), `unknown-field`
 (suggestion: closest name), `invalid-selector` (no `=`, empty field). Usage errors (exit 2):
 `--max-depth 0`, a missing `--from*`/`--to*`, an unknown `--direction`.
 

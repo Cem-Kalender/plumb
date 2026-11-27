@@ -194,6 +194,12 @@ fn tree(dir: &Path) -> BTreeMap<String, Vec<u8>> {
 fn facts(text: &str) -> Vec<String> {
     text.split(|c: char| c.is_whitespace() || "`'\"(),:;[]".contains(c))
         .map(|t| t.trim_end_matches(['.', '…']))
+        // A path step `-<type>->` (coverage) names the reference type.
+        .map(|t| {
+            t.strip_prefix('-')
+                .and_then(|t| t.strip_suffix("->"))
+                .unwrap_or(t)
+        })
         .filter(|t| t.chars().any(|c| c.is_ascii_digit() || "#/.-".contains(c)))
         .filter(|t| !t.is_empty() && *t != "-" && *t != "—")
         // plumb's own file names and option words are fixed text, not data.
@@ -1008,4 +1014,127 @@ fn narrowed_status_text_drops_lines_the_guidance_names() {
         "{text}"
     );
     assert!(text.contains("Changed since the last lock (2):\nNeeds review: nothing.\n"));
+}
+
+// --- 003 US2 (T045): the `coverage` tool -------------------------------------------------------
+
+/// Recorded session on the invoicing fixture: structured selectors (the Q4 shape), an unknown
+/// field refused with `fix-error`, a malformed selector (exit 2) and the tool list with the
+/// schema's enums. Hand-written golden.
+#[test]
+fn session_coverage() {
+    let dir = project();
+    assert_session(
+        "session-coverage",
+        &["--root", "kb"],
+        dir.path(),
+        &[("$TOOLS_LIST", example_tools(""))],
+    );
+}
+
+/// A project directory with the generated corpus (seed 2026, 2,000 files: the eval's L3 corpus)
+/// at `kb/`.
+fn generated_project() -> tempfile::TempDir {
+    let g = plumb_fixtures::generate(2026, 2000);
+    let dir = tempfile::tempdir().unwrap();
+    let write = |rel: &str, content: &str| {
+        let p = dir.path().join("kb").join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, content).unwrap();
+    };
+    for (p, c) in &g.files {
+        write(p, c);
+    }
+    write("plumb.toml", &g.schema);
+    dir
+}
+
+/// The L3 shape on the generated corpus, cut by `limit` (the truncation object, the per-list
+/// `omitted` count, the full command and the cut text). Hand-written golden.
+#[test]
+fn session_coverage_generated_limit() {
+    let dir = generated_project();
+    assert_session(
+        "session-coverage-generated",
+        &["--root", "kb"],
+        dir.path(),
+        &[],
+    );
+}
+
+/// contracts/mcp.md: `structuredContent` equals the CLI's JSON (minus `exit_code`, `guidance`,
+/// `truncation`), and the text is the CLI's plus the guidance line, for computed, covered,
+/// refused and depth-limited queries.
+#[test]
+fn coverage_equals_the_cli() {
+    let r = equivalent(
+        no_change,
+        "coverage",
+        json!({"from": {"doc_types": ["procedure"], "kind": "section"}, "to": {"doc_types": ["regulation"]}}),
+        &[
+            "coverage",
+            "--from",
+            "procedure",
+            "--from-kind",
+            "section",
+            "--to",
+            "regulation",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["guidance"]["kind"], "none");
+    equivalent(
+        no_change,
+        "coverage",
+        json!({"from": {"doc_types": ["regulation"], "kind": "section"}, "to": {"doc_types": ["procedure", "rule"], "where": [{"field": "title", "op": "!=", "value": "Dunning"}]}, "via": ["class:hard", "uses-term"], "direction": "downstream", "max_depth": 2, "covered": true}),
+        &[
+            "coverage",
+            "--from",
+            "regulation",
+            "--from-kind",
+            "section",
+            "--to",
+            "procedure,rule",
+            "--to-where",
+            "title!=Dunning",
+            "--via",
+            "class:hard",
+            "--via",
+            "uses-term",
+            "--direction",
+            "downstream",
+            "--max-depth",
+            "2",
+            "--covered",
+        ],
+    );
+    // Empty selectors select every node (`--from ''`).
+    equivalent(
+        no_change,
+        "coverage",
+        json!({"from": {}, "to": {"kind": "file"}, "covered": true}),
+        &["coverage", "--from", "", "--to-kind", "file", "--covered"],
+    );
+    let r = equivalent(
+        no_change,
+        "coverage",
+        json!({"from": {"doc_types": ["procedur"]}, "to": {}}),
+        &["coverage", "--from", "procedur", "--to", ""],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    assert_eq!(r["structuredContent"]["guidance"]["kind"], "fix-error");
+    assert_eq!(
+        r["structuredContent"]["result"]["refused"]["suggestion"],
+        "procedure"
+    );
+    // An empty field name is refused by the command (exit 1), not as an argument.
+    let r = equivalent(
+        no_change,
+        "coverage",
+        json!({"from": {"where": [{"field": "", "op": "=", "value": "x"}]}, "to": {}}),
+        &["coverage", "--from-where", "=x", "--to", ""],
+    );
+    assert_eq!(
+        r["structuredContent"]["result"]["refused"]["rule"],
+        "invalid-selector"
+    );
 }

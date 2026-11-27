@@ -1,0 +1,11 @@
+{
+  "args": ["--from", "src", "--from-kind", "section", "--to", "need", "--direction", "downstream"],
+  "from_count": 6,
+  "to_count": 12,
+  "uncovered": ["src-q#art-1", "src-q#art-2", "src-r#art-1"],
+  "covered": [
+    {"address": "src-p#art-1", "witness": "need-a", "distance": 1, "path": ["need-a#s1 -requires-> src-p#art-1 (needs/a.md:12)", "need-a contains need-a#s1"]},
+    {"address": "src-p#art-2", "witness": "need-b", "distance": 1, "path": ["src-p contains src-p#art-2", "need-b -requires-> src-p (needs/b.md:9)"]},
+    {"address": "src-p#para-1", "witness": "need-b", "distance": 1, "path": ["src-p#art-2 contains src-p#para-1", "src-p contains src-p#art-2", "need-b -requires-> src-p (needs/b.md:9)"]}
+  ]
+}

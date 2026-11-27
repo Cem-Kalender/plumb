@@ -145,6 +145,7 @@ pub(crate) fn dispatch(
         Command::Requirements { target, soft } => {
             commands::requirements::run(cli, env, target, *soft, out)
         }
+        Command::Coverage(args) => commands::coverage::run(cli, env, args, out),
         Command::Stale {
             baseline,
             baseline_snapshot,

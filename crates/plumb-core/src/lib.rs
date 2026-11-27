@@ -4,6 +4,7 @@
 pub mod acks;
 pub mod canon;
 pub mod completion;
+pub mod coverage;
 pub mod edit;
 pub mod escalations;
 pub mod export;
