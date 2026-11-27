@@ -12,6 +12,8 @@ The knowledge base (corpus) is every file below the directory containing `plumb.
 - Include: `**/*.md`
 - Exclude: `README.md`, `drafts/**`, `**/.*/**`
 
+The corpus root is `.`, relative to the project directory (the directory that contains `.claude/`). Run plumb commands from the corpus root or a directory below it: plumb finds the corpus root by searching the working directory and its parents for `plumb.toml`. From any other directory, pass the corpus root with `--root` (relative to the working directory, or absolute).
+
 ## After editing
 
 Run these from the corpus root or a directory below it, in this order, until they pass:

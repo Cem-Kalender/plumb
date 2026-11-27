@@ -7,7 +7,7 @@ use plumb_core::output::{Envelope, OutputError};
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render, resolve_root};
+use crate::{Env, load, located_input_errors, render, resolve_root};
 
 /// `lock`: exit 0 when written, 1 when refused, 5 on any input error or a failed write.
 /// `lock --check`: 0 on match, 1 on mismatch, 5 on any input error.
@@ -21,7 +21,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, check: bool, out: &mut dyn Write) -> i32 {
     } else {
         plumb_core::lockfile::lock(&corpus)
     };
-    let mut errors = input_output_errors(&run.errors);
+    let mut errors = located_input_errors(cli, env, &run.errors, None);
     if let Some(text) = run.text.take() {
         let path = resolve_root(cli, env)
             .map(|root| root.join(crate::fs::LOCK_FILE))

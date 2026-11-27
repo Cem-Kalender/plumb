@@ -277,14 +277,14 @@ the guide names the corpus root (FR-029–FR-033).
 
 ### Tests first
 
-- [ ] T058 [P] [US5] Write hook tests in `crates/plumb/tests/hooks_cwd.rs`: the same recorded post-edit and stop inputs run with process cwd = project dir, `kb/` and `kb/rules/`, with `CLAUDE_PROJECT_DIR` set and `--root kb`. Outputs must be byte-identical. Without `CLAUDE_PROJECT_DIR`, the fallback is stated in errors. A complete outcome blocks never (FR-032). The expected outputs are written by hand.
-- [ ] T059 [P] [US5] Write guide tests in `crates/plumb-core/tests/guide.rs`: the corpus root relative to the project directory for `--out .claude/skills/plumb/SKILL.md` from a project above `kb/`, and the guide-file-directory rule otherwise (FR-031). Expected guide text is written by hand.
+- [X] T058 [P] [US5] Write hook tests in `crates/plumb/tests/hooks_cwd.rs`: the same recorded post-edit and stop inputs run with process cwd = project dir, `kb/` and `kb/rules/`, with `CLAUDE_PROJECT_DIR` set and `--root kb`. Outputs must be byte-identical. Without `CLAUDE_PROJECT_DIR`, the fallback is stated in errors. A complete outcome blocks never (FR-032). The expected outputs are written by hand.
+- [X] T059 [P] [US5] Write guide tests in `crates/plumb-core/tests/guide.rs`: the corpus root relative to the project directory for `--out .claude/skills/plumb/SKILL.md` from a project above `kb/`, and the guide-file-directory rule otherwise (FR-031). Expected guide text is written by hand.
 
 ### Implementation
 
-- [ ] T060 [US5] Resolve relative `--root` against `CLAUDE_PROJECT_DIR` in `hook` (and `mcp`) through `crates/plumb/src/context.rs`. Hook errors include cwd and resolved root (FR-029, FR-030).
-- [ ] T061 [US5] Add the corpus-root line and the working-directory note to `crates/plumb-core/src/guide.rs` (FR-031). Regenerate `tests/fixtures/guide/` expectations by hand review.
-- [ ] T062 [US5] Update `examples/claude-code/settings.json` to `plumb --root "${CLAUDE_PROJECT_DIR}/kb" hook claude …`. Update `docs/hooks.md` (root resolution, working-directory independence, minimum versions) (FR-033).
+- [X] T060 [US5] Resolve relative `--root` against `CLAUDE_PROJECT_DIR` in `hook` (and `mcp`) through `crates/plumb/src/context.rs`. Hook errors include cwd and resolved root (FR-029, FR-030).
+- [X] T061 [US5] Add the corpus-root line and the working-directory note to `crates/plumb-core/src/guide.rs` (FR-031). Regenerate `tests/fixtures/guide/` expectations by hand review.
+- [X] T062 [US5] Update `examples/claude-code/settings.json` to `plumb --root "${CLAUDE_PROJECT_DIR}/kb" hook claude …`. Update `docs/hooks.md` (root resolution, working-directory independence, minimum versions) (FR-033).
 
 **Checkpoint**: US5 independently testable; gate passes.
 
