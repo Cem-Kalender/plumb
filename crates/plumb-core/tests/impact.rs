@@ -274,7 +274,7 @@ fn validation_findings_are_counted() {
 fn default_filter_keeps_every_impact_result() {
     let mut out = String::new();
     for (name, corpus) in common::corpora_with_schema() {
-        if ["mentions-", "coverage-", "nist-slice"]
+        if ["mentions-", "coverage-", "nist-slice", "terms/mentions"]
             .iter()
             .any(|p| name.starts_with(p))
         {
@@ -286,7 +286,11 @@ fn default_filter_keeps_every_impact_result() {
             let mut both = String::new();
             for soft in [false, true] {
                 let r = impact(&corpus, &ImpactRequest { target: &a, soft });
-                both.push_str(&serde_json::to_string(&r.result).unwrap());
+                // 003: the advisory `mentions` list is not part of the regression (T009 covers
+                // the reference filter; SC-007's test covers mentions).
+                let mut v = serde_json::to_value(&r.result).unwrap();
+                v.as_object_mut().unwrap().remove("mentions");
+                both.push_str(&serde_json::to_string(&v).unwrap());
                 both.push('\n');
             }
             let digest = blake3::hash(both.as_bytes()).to_hex();

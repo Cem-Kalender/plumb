@@ -124,7 +124,8 @@ const RATE_JSON: &str = r###"{
       }
     ],
     "soft_requested": false,
-    "refused": null
+    "refused": null,
+    "mentions": []
   },
   "errors": []
 }
@@ -158,7 +159,8 @@ const REFUSED_JSON: &str = r#"{
       "message": "`rule-terms` has no section with anchor `lat`",
       "fix": "pass a document ID, `<id>#<anchor>`, or the corpus-relative path of a knowledge file",
       "suggestion": "rule-terms#late"
-    }
+    },
+    "mentions": []
   },
   "errors": []
 }
@@ -380,4 +382,56 @@ fn unreadable_file_error_names_cwd_and_resolved_path() {
         e["resolved"].as_str().unwrap().ends_with("rules/locked.md"),
         "{e}"
     );
+}
+
+// ---- 003 T024: unlinked mentions in the queried item's own text (FR-011) -----------------
+
+/// `requirements proc-dunning#step-2` lists the mention in its own text after the
+/// requirements; `proc-dunning#step-1` has none. Exit codes unchanged (0).
+#[test]
+fn requirements_lists_mentions_in_its_own_text() {
+    let dir = fixture_dir("invoicing");
+    let out = plumb(&["requirements", "proc-dunning#step-2"], &dir);
+    assert_eq!(out.code, 0);
+    let tail: Vec<&str> = out.stdout.lines().rev().take(4).collect::<Vec<_>>();
+    assert_eq!(
+        tail.into_iter().rev().collect::<Vec<_>>(),
+        [
+            "mention in this text without a declared reference: procedures/dunning.md:29:49  proc-dunning#step-2 names rule-payment-terms#standard-term (address), no declared reference",
+            "  link:  plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
+            "  or mark as a plain mention:  <!-- plumb:mention rule-payment-terms#standard-term -->",
+            "plumb requirements: 2 direct requirements, 1 transitive requirement of `proc-dunning#step-2`; 1 unlinked mention in this text (advisory)",
+        ]
+    );
+    let out = plumb(
+        &["--format", "json", "requirements", "proc-dunning#step-2"],
+        &dir,
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(
+        v["result"]["mentions"],
+        serde_json::json!([{
+            "path": "procedures/dunning.md",
+            "line": 29,
+            "column": 49,
+            "source": "proc-dunning#step-2",
+            "target": "rule-payment-terms#standard-term",
+            "kind": "address",
+            "text": "rule-payment-terms#standard-term",
+            "status": "unlinked",
+            "ref_type": null,
+            "link_command": "plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
+            "marker": "<!-- plumb:mention rule-payment-terms#standard-term -->"
+        }])
+    );
+    for target in ["proc-dunning#step-1", "rule-payment-terms#standard-term"] {
+        let out = plumb(&["--format", "json", "requirements", target], &dir);
+        assert_eq!(out.code, 0);
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v["result"]["mentions"], serde_json::json!([]), "{target}");
+    }
+    // The file includes its sections.
+    let out = plumb(&["--format", "json", "requirements", "proc-dunning"], &dir);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["result"]["mentions"].as_array().unwrap().len(), 1);
 }

@@ -145,6 +145,11 @@ pub(crate) fn dispatch(
         Command::Requirements { target, soft } => {
             commands::requirements::run(cli, env, target, *soft, out)
         }
+        Command::Mentions {
+            targets,
+            touched,
+            all,
+        } => commands::mentions::run(cli, env, targets, *touched, *all, out),
         Command::Stale {
             baseline,
             baseline_snapshot,

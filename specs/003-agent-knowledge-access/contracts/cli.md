@@ -55,15 +55,21 @@ Text output: one header line with the counts and the resolved request, one line 
 
 ```console
 $ plumb mentions
-procedures/dunning.md:24:18  proc-dunning#step-2 names rule-payment-terms#standard-term (address), no declared reference
-  link:  plumb link proc-dunning#step-2 <requires|uses-term|see-also> rule-payment-terms#standard-term
+procedures/dunning.md:29:49  proc-dunning#step-2 names rule-payment-terms#standard-term (address), no declared reference
+  link:  plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term
   or mark as a plain mention:  <!-- plumb:mention rule-payment-terms#standard-term -->
 1 unlinked mention (0 linked, 0 marked). Mentions are advisory: they never fail validate, check, lock or CI.
 ```
 
-With a configured type, the placeholder is replaced by it. With `--all`, linked and marked entries
-show their status instead of the resolutions, followed by an "Unused mention markers" block and an
-"Ambiguous names" block (each line: name, field, documents).
+The `link:` line is the entry's `link_command` (shell-quoted as in JSON). With a configured type,
+the placeholder is replaced by it. With `--all`, linked and marked entries are one line ending in
+their status (`, linked` / `, marked`) instead of `, no declared reference` and the resolutions,
+followed by one line per unused marker (`unused mention marker <path>:<line>  <target> (<scope>
+scope): <reason>`). One line per ambiguous name (`ambiguous name `<name>` (field <field>):
+carried by <documents>; never matched`) follows, with or without `--all`. Every entry is a line
+with its continuation lines (indented by two spaces) and no block heading, so the MCP tool can
+cut the lists at whole entries. When `graph_findings > 0`, a warning line (002 wording) precedes
+the counts line.
 
 ### `ref-profile` text output
 
@@ -83,8 +89,8 @@ Suggested constraints (copy into plumb.toml if they state your intent; never app
 
 | Command | Change | Spec |
 |---------|--------|------|
-| `impact` | Adds the advisory block "Named without a declared reference" (unlinked mentions, in other documents, of the queried items and of every listed dependent, each with the named item and both resolutions) after the dependents, and the declared-only line last. Dependents, exit codes unchanged. | FR-011, FR-026 |
-| `requirements` | Adds the block "Mentions in this text without a declared reference" (unlinked mentions in the queried items' own text) and the declared-only line. | FR-011, FR-026 |
+| `impact` | Adds the advisory entries (unlinked mentions, in other documents, of the queried items and of every listed dependent, each with the named item and both resolutions) after the dependents and cycles, each entry in the `mentions` form above prefixed by `named without a declared reference:`; the summary line adds `; <n> unlinked mention(s) of these items (advisory)`; the declared-only line last (US4). Dependents, exit codes unchanged. | FR-011, FR-026 |
+| `requirements` | Adds the advisory entries (unlinked mentions in the queried item's own text: a file with its sections, a section with its subsections), prefixed by `mention in this text without a declared reference:`; the summary adds `; <n> unlinked mention(s) in this text (advisory)`; the declared-only line (US4). | FR-011, FR-026 |
 | `stale` | Adds the line `Covers declared hard references only; soft references never make anything stale.` | FR-026 |
 | `status` | Adds `Unlinked mentions: <t> in touched files, <c> in the corpus (plumb mentions --touched).`; new next step (below). | FR-012 |
 | `graph` | JSON file nodes gain `fields`; text output unchanged. | FR-028 |
@@ -109,15 +115,16 @@ After 002's blocks (dependents, requirements) and before the truncation notice, 
 
 ```text
 Named without a declared reference (advisory; link it or mark it as a plain mention):
-- procedures/dunning.md:24 proc-dunning#step-2 names rule-payment-terms#standard-term
-  link: plumb link proc-dunning#step-2 <requires|uses-term|see-also> rule-payment-terms#standard-term
+- procedures/dunning.md:29 proc-dunning#step-2 names rule-payment-terms#standard-term
+  link: plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term
   or mark: <!-- plumb:mention rule-payment-terms#standard-term -->
 ```
 
 Entries: (a) unlinked mentions in the edited file, then (b) unlinked mentions in other documents of
 the innermost changed items of the edited file (002's "changed items"; without a baseline, the
-file's items), each list sorted as `Mention`, duplicates listed once. The block is omitted when both
-are empty. The dependents block ends with the impact declared-only line. Cap and truncation as 001
+file's items), each list sorted as `Mention`, duplicates listed once. "Innermost changed items":
+the changed addresses that contain no other changed address. The block is omitted when both
+are empty; its full-list command in the truncation notice is `plumb mentions`. The dependents block ends with the impact declared-only line. Cap and truncation as 001
 (whole entries; the mention block is cut before the dependents and requirements). The hook's exit
 code and JSON shape are unchanged.
 

@@ -32,6 +32,8 @@ pub const JSON_CAP: usize = 40_000;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Str,
+    /// A list of strings (003 `mentions.targets`).
+    StrList,
     Bool,
     Limit,
     /// `{path, rule, value}`, all strings (escalate's `finding`).
@@ -78,7 +80,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 12] = [
+const SPECS: [Spec; 13] = [
     Spec {
         name: "status",
         command: "status",
@@ -126,6 +128,7 @@ const SPECS: [Spec; 12] = [
             list("transitive", TextMap::Always),
             list("soft", TextMap::Always),
             list("cycles", TextMap::Always),
+            list("mentions", TextMap::Always),
         ],
         narrow: "call requirements with a narrower `target` or with `limit`",
         filter_text: false,
@@ -176,6 +179,7 @@ const SPECS: [Spec; 12] = [
             list("transitive", TextMap::Always),
             list("soft", TextMap::Always),
             list("cycles", TextMap::Always),
+            list("mentions", TextMap::Always),
         ],
         narrow: "call impact with a narrower `target` or with `limit`",
         filter_text: false,
@@ -263,6 +267,25 @@ const SPECS: [Spec; 12] = [
         narrow: "run the command below",
         filter_text: false,
     },
+    // 003 (contracts/mcp.md "New tools").
+    Spec {
+        name: "mentions",
+        command: "mentions",
+        params: &[
+            ("targets", Kind::StrList, false),
+            ("touched", Kind::Bool, false),
+            ("all", Kind::Bool, false),
+            ("limit", Kind::Limit, false),
+        ],
+        write: false,
+        lists: &[
+            list("entries", TextMap::Always),
+            list("unused_markers", TextMap::Always),
+            list("ambiguous_names", TextMap::Always),
+        ],
+        narrow: "call mentions with `targets`, `touched` or `limit`",
+        filter_text: false,
+    },
 ];
 
 /// Checked arguments of one call.
@@ -309,6 +332,7 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
         };
         let ok = match kind {
             Kind::Str => v.is_string(),
+            Kind::StrList => v.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
             Kind::Bool => v.is_boolean(),
             Kind::Limit => v.as_u64().is_some_and(|n| n >= 1),
             Kind::Finding => v.as_object().is_some_and(|o| {
@@ -321,6 +345,7 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
         if !ok {
             let want = match kind {
                 Kind::Str => "a string",
+                Kind::StrList => "an array of strings",
                 Kind::Bool => "a boolean",
                 Kind::Limit => "an integer of at least 1",
                 Kind::Finding => "an object with exactly the strings `path`, `rule` and `value`",
@@ -467,6 +492,27 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             vec!["validate".into()],
         ),
         "lock" => (vec!["lock".into()], vec!["lock".into(), "--check".into()]),
+        "mentions" => {
+            let mut argv = vec!["mentions".to_string()];
+            for flag in ["touched", "all"] {
+                if a.flag(flag) {
+                    argv.push(format!("--{flag}"));
+                }
+            }
+            let mut words = argv.clone();
+            argv.push("--".to_string());
+            for t in
+                a.0.get("targets")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+            {
+                argv.push(t.to_string());
+                words.push(shell_word(t));
+            }
+            (argv, words)
+        }
         other => unreachable!("no tool `{other}`"),
     };
     (argv, format!("plumb {}", words.join(" ")))
@@ -723,6 +769,7 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "fix-findings" => "fix-findings",
                 "review" => "review",
                 "wait-on-user" => "wait-on-user",
+                "link-mentions" => "link-mentions",
                 "lock" => "lock",
                 _ => "none",
             },
@@ -846,6 +893,18 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "Locked: plumb.lock records the reviewed baseline.".into(),
                 None,
             ),
+            // 003 (contracts/mcp.md "Guidance").
+            "mentions" if code == 1 => (
+                "fix-error",
+                "A target was refused: correct it as `result.refused.fix` says, then call mentions again.".into(),
+                None,
+            ),
+            "mentions" if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0 => (
+                "link-mentions",
+                "For each unlinked mention: declare the reference (`link_command`, or the link tool) when the text depends on or refers to the named item, otherwise mark it as a plain mention (`marker`). Mentions are advisory: they never block.".into(),
+                Some("plumb mentions".into()),
+            ),
+            "mentions" => ("none", "No unlinked mentions.".into(), None),
             other => unreachable!("no tool `{other}`"),
         },
     }
@@ -861,7 +920,20 @@ fn result(
     full_command: &str,
     mismatch: Option<&crate::context::VersionMismatch>,
 ) -> Value {
-    let (kind, message, command) = guidance(spec, code, &envelope);
+    let (kind, mut message, command) = guidance(spec, code, &envelope);
+    // 003 (contracts/mcp.md "Guidance"): impact and requirements say when they list unlinked
+    // mentions.
+    if matches!(spec.name, "impact" | "requirements")
+        && let Some(n) = envelope["result"]["mentions"]
+            .as_array()
+            .map(Vec::len)
+            .filter(|n| *n > 0)
+    {
+        message.push_str(&format!(
+            " {} listed in `mentions` (advisory): link each one or mark it as a plain mention.",
+            render::plural(n, "unlinked mention", "unlinked mentions")
+        ));
+    }
     let lists: Vec<Vec<Value>> = spec
         .lists
         .iter()

@@ -23,6 +23,13 @@ const RETENTION_CHANGED: &str =
 const REVIEW_ONE: &str = "Needs review (1), because something they depend on changed:\n  proc-archiving#step-1 depends on rule-retention#period, which changed\n";
 const NO_REVIEW: &str = "Needs review: nothing.\n";
 const NOT_WAITING: &str = "Waiting on the user: nothing.\n";
+/// 003 FR-012: the mention counts line; `escalate-s5` names no item in its text, the invoicing
+/// corpus has one unlinked mention (`proc-dunning#step-2` names
+/// `rule-payment-terms#standard-term`), in an untouched file.
+const NO_MENTIONS: &str =
+    "Unlinked mentions: 0 in touched files, 0 in the corpus (plumb mentions --touched).\n";
+const INVOICING_MENTIONS: &str =
+    "Unlinked mentions: 0 in touched files, 1 in the corpus (plumb mentions --touched).\n";
 const TEXTS: &str = "Old and new text of what changed: plumb stale\n";
 const NEXT_REVIEW: &str = "Next step: Review the 1 unresolved dependent: update it, acknowledge it if it still holds, or escalate it to the user if only the user can decide.\nRun: plumb stale\n";
 const NEXT_LOCK: &str = "Next step: Nothing is open, but the lock (plumb.lock and plumb.snapshot) is out of date. Record the current state.\nRun: plumb lock\n";
@@ -83,7 +90,7 @@ fn clean() {
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "{LOCKED}Changed since the last lock: nothing.\n{NO_REVIEW}{NOT_WAITING}{NEXT_NONE}"
+            "{LOCKED}Changed since the last lock: nothing.\n{NO_REVIEW}{NOT_WAITING}{INVOICING_MENTIONS}{NEXT_NONE}"
         )
     );
 }
@@ -93,7 +100,9 @@ fn changed_and_unresolved() {
     let dir = s5(None);
     assert_eq!(
         status_text(dir.path()),
-        format!("{LOCKED}{RETENTION_CHANGED}{REVIEW_ONE}{NOT_WAITING}{TEXTS}{NEXT_REVIEW}")
+        format!(
+            "{LOCKED}{RETENTION_CHANGED}{REVIEW_ONE}{NOT_WAITING}{NO_MENTIONS}{TEXTS}{NEXT_REVIEW}"
+        )
     );
 }
 
@@ -104,14 +113,14 @@ fn only_escalated() {
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}Waiting on the user (1):\n  proc-archiving#step-1 depends on rule-retention#period: {Q_PAIR}\n{TEXTS}Next step: The knowledge base is waiting on the user's decision on 1 escalated item: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} Answer the question; the agent then updates, acknowledges or fixes the item.\n"
+            "{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}Waiting on the user (1):\n  proc-archiving#step-1 depends on rule-retention#period: {Q_PAIR}\n{NO_MENTIONS}{TEXTS}Next step: The knowledge base is waiting on the user's decision on 1 escalated item: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} Answer the question; the agent then updates, acknowledges or fixes the item.\n"
         )
     );
     let dir = s5(Some("finding-escalated"));
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "{LOCKED}Changed since the last lock (4):\n  proc-disputes\n  proc-disputes#step-1\n  rule-retention\n  rule-retention#period\n{NO_REVIEW}Waiting on the user (2):\n  proc-archiving#step-1 depends on rule-retention#period: {Q_PAIR}\n  procedures/disputes.md:1: {Q_FINDING} (finding constraint.min [0])\n{TEXTS}Next step: The knowledge base is waiting on the user's decision on 2 escalated items: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} (2) procedures/disputes.md: {Q_FINDING} (finding constraint.min [0]) Answer each question; the agent then updates, acknowledges or fixes each item.\n"
+            "{LOCKED}Changed since the last lock (4):\n  proc-disputes\n  proc-disputes#step-1\n  rule-retention\n  rule-retention#period\n{NO_REVIEW}Waiting on the user (2):\n  proc-archiving#step-1 depends on rule-retention#period: {Q_PAIR}\n  procedures/disputes.md:1: {Q_FINDING} (finding constraint.min [0])\n{NO_MENTIONS}{TEXTS}Next step: The knowledge base is waiting on the user's decision on 2 escalated items: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} (2) procedures/disputes.md: {Q_FINDING} (finding constraint.min [0]) Answer each question; the agent then updates, acknowledges or fixes each item.\n"
         )
     );
 }
@@ -123,7 +132,7 @@ fn touched_findings() {
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "{LOCKED}Changed since the last lock (6):\n  proc-disputes\n  proc-disputes#step-1\n  proc-refunds\n  proc-refunds#step-1\n  rule-retention\n  rule-retention#period\n{REVIEW_ONE}Waiting on the user (1):\n  procedures/disputes.md:1: {Q_FINDING} (finding constraint.min [0])\nValidation findings in files changed since the last lock: 1. List them: plumb validate\n{TEXTS}Next step: Fix the 1 validation finding in files changed since the last lock, or escalate it to the user if only the user can decide.\nRun: plumb validate\n"
+            "{LOCKED}Changed since the last lock (6):\n  proc-disputes\n  proc-disputes#step-1\n  proc-refunds\n  proc-refunds#step-1\n  rule-retention\n  rule-retention#period\n{REVIEW_ONE}Waiting on the user (1):\n  procedures/disputes.md:1: {Q_FINDING} (finding constraint.min [0])\nValidation findings in files changed since the last lock: 1. List them: plumb validate\n{NO_MENTIONS}{TEXTS}Next step: Fix the 1 validation finding in files changed since the last lock, or escalate it to the user if only the user can decide.\nRun: plumb validate\n"
         )
     );
 }
@@ -136,12 +145,15 @@ fn no_lock() {
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "No lock yet: there is no plumb.lock, so there is nothing to compare changes with.\n{NO_REVIEW}{NOT_WAITING}Next step: Nothing is open, but there is no lock yet. Record the current state, so later changes can be checked against it.\nRun: plumb lock\n"
+            "No lock yet: there is no plumb.lock, so there is nothing to compare changes with.\n{NO_REVIEW}{NOT_WAITING}Unlinked mentions: 1 in touched files, 1 in the corpus (plumb mentions --touched).\nNext step: Link or mark the 1 unlinked mention in touched files: declare the reference (plumb link) where the text depends on or refers to the named item, otherwise mark it as a plain mention. Mentions are advisory: they never block.\nRun: plumb mentions --touched\n"
         )
     );
+    // 003 FR-012: without a lock every file is touched, so the unlinked mention is the next
+    // step before the first lock; it never changes `check` (below).
     let v = json_of(&plumb(&["--format", "json", "status"], dir.path()));
     assert_eq!(v["result"]["baseline"], Value::Null);
-    assert_eq!(v["result"]["next_step"]["kind"], "lock");
+    assert_eq!(v["result"]["next_step"]["kind"], "link-mentions");
+    assert_eq!(v["result"]["mentions"], json!({"touched": 1, "corpus": 1}));
     // `check` agrees: nothing open.
     assert_eq!(plumb(&["check"], dir.path()).code, 0);
 }
@@ -152,7 +164,7 @@ fn lock_outdated() {
     let dir = s5(Some("acked-after-escalation"));
     assert_eq!(
         status_text(dir.path()),
-        format!("{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}{NOT_WAITING}{NEXT_LOCK}")
+        format!("{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}{NOT_WAITING}{NO_MENTIONS}{NEXT_LOCK}")
     );
 }
 
@@ -163,7 +175,7 @@ fn inert_escalations() {
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "{LOCKED}{RETENTION_CHANGED}{REVIEW_ONE}{NOT_WAITING}Escalations that no longer apply (1); remove them with plumb escalate --prune:\n  proc-archiving#step-1 on rule-retention#period\n{TEXTS}{NEXT_REVIEW}"
+            "{LOCKED}{RETENTION_CHANGED}{REVIEW_ONE}{NOT_WAITING}{NO_MENTIONS}Escalations that no longer apply (1); remove them with plumb escalate --prune:\n  proc-archiving#step-1 on rule-retention#period\n{TEXTS}{NEXT_REVIEW}"
         )
     );
     // `escalate --prune` removes exactly what status listed.
@@ -189,13 +201,15 @@ fn caveats_until_pruned() {
     );
     assert_eq!(
         status_text(dir.path()),
-        format!("{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}{NOT_WAITING}{caveats}{NEXT_LOCK}")
+        format!(
+            "{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}{NOT_WAITING}{caveats}{NO_MENTIONS}{NEXT_LOCK}"
+        )
     );
     assert_eq!(plumb(&["lock"], dir.path()).code, 0);
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "{LOCKED}Changed since the last lock: nothing.\n{NO_REVIEW}{NOT_WAITING}{caveats}{NEXT_NONE}"
+            "{LOCKED}Changed since the last lock: nothing.\n{NO_REVIEW}{NOT_WAITING}{caveats}{NO_MENTIONS}{NEXT_NONE}"
         )
     );
 }
@@ -216,7 +230,7 @@ fn input_errors() {
     assert_eq!(
         out.stdout,
         format!(
-            "{LOCKED}{RETENTION_CHANGED}{REVIEW_ONE}{NOT_WAITING}Validation findings in files changed since the last lock: 1. List them: plumb validate\n{TEXTS}error (acks): plumb.acks:2: not a JSON object\nNext step: Fix the input errors listed with this overview: plumb could not read part of the knowledge base, so the overview may be incomplete.\n"
+            "{LOCKED}{RETENTION_CHANGED}{REVIEW_ONE}{NOT_WAITING}Validation findings in files changed since the last lock: 1. List them: plumb validate\n{NO_MENTIONS}{TEXTS}error (acks): plumb.acks:2: not a JSON object\nNext step: Fix the input errors listed with this overview: plumb could not read part of the knowledge base, so the overview may be incomplete.\n"
         )
     );
     let v = json_of(&plumb(&["--format", "json", "status"], dir.path()));
@@ -278,7 +292,8 @@ fn texts_only_in_json() {
             "caveats",
             "inert_escalations",
             "touched_findings",
-            "next_step"
+            "next_step",
+            "mentions"
         ]
     );
     let stale = json_of(&plumb(&["--format", "json", "stale"], dir.path()));
@@ -337,7 +352,7 @@ fn ack_with_caveat_reaches_status_and_check() {
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}{NOT_WAITING}Caveats noted when acknowledging (1), shown until plumb ack --prune removes them:\n  proc-archiving#step-1 on rule-retention#period: Legal must confirm the 5-year rule.\n{NEXT_LOCK}"
+            "{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}{NOT_WAITING}Caveats noted when acknowledging (1), shown until plumb ack --prune removes them:\n  proc-archiving#step-1 on rule-retention#period: Legal must confirm the 5-year rule.\n{NO_MENTIONS}{NEXT_LOCK}"
         )
     );
     let out = plumb(&["check"], dir.path());

@@ -30,11 +30,11 @@ Example (`plumb mentions --format json` on the invoicing fixture with the naming
     "scope": { "targets": [], "touched": false, "all": false },
     "entries": [
       {
-        "path": "procedures/dunning.md", "line": 24, "column": 18,
+        "path": "procedures/dunning.md", "line": 29, "column": 49,
         "source": "proc-dunning#step-2", "target": "rule-payment-terms#standard-term",
         "kind": "address", "text": "rule-payment-terms#standard-term", "status": "unlinked",
         "ref_type": null,
-        "link_command": "plumb link proc-dunning#step-2 '<requires|uses-term|see-also>' rule-payment-terms#standard-term",
+        "link_command": "plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
         "marker": "<!-- plumb:mention rule-payment-terms#standard-term -->"
       }
     ],

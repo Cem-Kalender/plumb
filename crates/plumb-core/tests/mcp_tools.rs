@@ -199,6 +199,24 @@ fn expected_inputs() -> Value {
             "name": "lock",
             "description": "Write plumb.lock: record the current state as the reviewed baseline. Refused while dependents are unresolved or touched files have findings. Call when the change is reviewed and complete.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
+        },
+        {
+            "name": "mentions",
+            "description": "Lists text that names a document, section, configured name or defined term without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "targets": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Only mentions in these files (corpus-relative paths), documents (IDs) or sections (`<id>#<anchor>`), their sections included."
+                    },
+                    "touched": {"type": "boolean", "description": "Only mentions in files changed since the baseline lock."},
+                    "all": {"type": "boolean", "description": "Also list linked and marked mentions and unused mention markers."},
+                    "limit": {"type": "integer", "minimum": 1, "description": "At most this many entries per list; the entries left out are counted in `omitted`, and `truncation` says so."}
+                },
+                "additionalProperties": false
+            }
         }
     ]})
 }
@@ -217,7 +235,7 @@ fn extension() -> Value {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "lock", "none"]
+                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "lock", "none"]
                 },
                 "message": {"type": "string"},
                 "command": {"type": ["string", "null"]}
@@ -286,7 +304,8 @@ fn tools_list_on_the_example_schema() {
             "new",
             "link",
             "rename_id",
-            "lock"
+            "lock",
+            "mentions"
         ]
     );
     assert_eq!(names, TOOL_NAMES);

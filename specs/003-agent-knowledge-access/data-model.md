@@ -34,7 +34,7 @@ Schema errors (exit 3, `code`): `unknown-ref-type`, `unknown-field`, `terms-with
 | Field | Type | Notes |
 |-------|------|-------|
 | `target` | `String` | As written (`<id>[#<anchor>]`). |
-| `scope` | `Block(block index)` \| `Section(NodeRef)` | Inline vs marker-block form (FR-007). |
+| `scope` | `Block` (the text block it is stored in) \| `Section(range)` | Inline vs marker-block form (FR-007). `Section` is the heading's section: the source range from the heading to the next heading of the same or a higher level, also for a heading without an anchor. |
 | `line` | `u32` | Source line. |
 | `range` | `Range<usize>` | Source byte range of the comment (for rename-id). |
 
@@ -52,10 +52,10 @@ form; inline ones are stored in their block).
 | `source` | `Address` | Mentioning item. |
 | `target` | `Address` | Mentioned item. |
 | `kind` | `"address"` \| `"name"` \| `"term"` | |
-| `text` | `String` | Matched text as written in the source. |
+| `text` | `String` | The matched text, from the block text, with every whitespace run (a line break, several spaces) as one space. |
 | `status` | `"unlinked"` \| `"linked"` \| `"marked"` | |
 | `ref_type` | `String \| null` | Suggested type (`[mentions].addresses` for address/name, `.terms` for term). |
-| `link_command` | `String` | `plumb link <source> <ref_type or <hard-or-soft-type>> <target>`; shell-quoted (002 `shell_word`). |
+| `link_command` | `String` | `plumb link <source> <ref_type or placeholder> <target>`; the placeholder is `<` + the hard reference types, then the soft ones, each by name, joined by `\|` + `>`. Each word single-quoted unless it has only `[A-Za-z0-9#/._:=@+-]` (the MCP tools' full-command quoting; an address stays unquoted, the placeholder is quoted). |
 | `marker` | `String` | `<!-- plumb:mention <target> -->`. |
 
 Sort: (`path`, `line`, `column`, `target`).

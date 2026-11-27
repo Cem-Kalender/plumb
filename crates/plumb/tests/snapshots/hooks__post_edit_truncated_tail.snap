@@ -1,8 +1,7 @@
 ---
 source: crates/plumb/tests/hooks.rs
-assertion_line: 193
 expression: "ctx.lines().rev().take(3).collect::<Vec<_>>().join(\"\\n\")"
 ---
-plumb: list truncated, 26 more entries omitted. Full list: plumb impact --changed rules/fees.md
-direct 1 proc-fee-check-124 (hard) via procedures/bulk/fee-124.md:7
-direct 1 proc-fee-check-123 (hard) via procedures/bulk/fee-123.md:7
+plumb: list truncated, 28 more entries omitted. Full list: plumb impact --changed rules/fees.md
+Covers declared references only; text that names an item without a reference: plumb mentions.
+direct 1 proc-fee-check-122 (hard) via procedures/bulk/fee-122.md:7

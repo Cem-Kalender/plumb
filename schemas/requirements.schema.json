@@ -90,6 +90,13 @@
               "type": "null"
             }
           ]
+        },
+        "mentions": {
+          "description": "003 (additive, FR-011): unlinked mentions in the target's own text (a file: the whole\nfile; a section: the section and its subsections), sorted by (path, line, column,\ntarget). Advisory: computed after the result is final, never part of the requirements.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Mention"
+          }
         }
       },
       "required": [
@@ -99,7 +106,8 @@
         "transitive",
         "soft",
         "cycles",
-        "soft_requested"
+        "soft_requested",
+        "mentions"
       ]
     },
     "Address": {
@@ -335,6 +343,91 @@
         "escalations.not-canonical",
         "escalations.conflict",
         "escalations.malformed"
+      ]
+    },
+    "Mention": {
+      "description": "One mention (data-model.md `Mention`; contracts/output-json.md). Sorted by (`path`, `line`,\n`column`, `target`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "File of the occurrence.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "description": "1-based line of the occurrence's first character.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "column": {
+          "description": "1-based column of the occurrence's first character, in Unicode scalar values.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The mentioning item: the innermost anchored section containing the occurrence, or the\nfile.",
+          "$ref": "#/$defs/Address"
+        },
+        "target": {
+          "description": "The mentioned item: the section or file the address names, the document carrying the\nname, or the file declaring the term.",
+          "$ref": "#/$defs/Address"
+        },
+        "kind": {
+          "$ref": "#/$defs/MentionKind"
+        },
+        "text": {
+          "description": "The matched text, with every whitespace run (a line break, several spaces) as one\nspace.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/MentionStatus"
+        },
+        "ref_type": {
+          "description": "The suggested reference type: `[mentions].addresses` for address and name mentions,\n`[mentions].terms` for term mentions; `null` when not configured.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link_command": {
+          "description": "Resolution 1: the `plumb link` command that declares the reference (with the suggested\ntype, or a placeholder naming the hard and soft reference types), shell-quoted.",
+          "type": "string"
+        },
+        "marker": {
+          "description": "Resolution 2: the mention marker stating that the mention is not a reference.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "column",
+        "source",
+        "target",
+        "kind",
+        "text",
+        "status",
+        "link_command",
+        "marker"
+      ]
+    },
+    "MentionKind": {
+      "description": "data-model.md `Mention.kind`. The order is the tie-break order at equal start and length.",
+      "type": "string",
+      "enum": [
+        "address",
+        "name",
+        "term"
+      ]
+    },
+    "MentionStatus": {
+      "description": "data-model.md `Mention.status`.",
+      "type": "string",
+      "enum": [
+        "unlinked",
+        "linked",
+        "marked"
       ]
     },
     "OutputError": {

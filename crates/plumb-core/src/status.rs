@@ -14,9 +14,11 @@
 //! 2. `fix-findings`: findings in files changed since the lock that are not escalated;
 //! 3. `review`: unresolved stale pairs;
 //! 4. `wait-on-user`: escalated pairs or findings, repeating the questions;
-//! 5. `lock`: nothing open, but `plumb.lock` or `plumb.snapshot` is missing or differs from what
+//! 5. `link-mentions` (003 FR-012): nothing above, and unlinked mentions in touched files
+//!    (advisory: only status's next step; `check`, the stop hook and `lock` ignore mentions);
+//! 6. `lock`: nothing open, but `plumb.lock` or `plumb.snapshot` is missing or differs from what
 //!    `plumb lock` would write (what `plumb lock --check` compares);
-//! 6. `none`.
+//! 7. `none`.
 
 use serde::Serialize;
 
@@ -47,8 +49,19 @@ pub enum NextStepKind {
     FixFindings,
     Review,
     WaitOnUser,
+    // 003 (FR-012): link or mark the unlinked mentions in touched files.
+    LinkMentions,
     Lock,
     None,
+}
+
+/// 003 data-model.md `StatusReport.mentions`: unlinked mentions in touched files and in the
+/// whole corpus (advisory).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct StatusMentions {
+    pub touched: usize,
+    pub corpus: usize,
 }
 
 /// data-model.md `NextStep`: what to do next, in plain words, and the command that does it or
@@ -84,6 +97,8 @@ pub struct StatusReport {
     /// Findings in files changed since the lock that are not escalated (they block).
     pub touched_findings: Vec<Finding>,
     pub next_step: NextStep,
+    /// 003 (additive, FR-012): unlinked mentions in touched files and in the corpus.
+    pub mentions: StatusMentions,
 }
 
 /// A status run.
@@ -113,7 +128,19 @@ pub fn status(corpus: &Corpus) -> StatusRun {
     caveats.dedup();
     let mut errors = corpus.input_errors.clone();
     errors.sort();
-    let next_step = next_step(&c, corpus.lock.is_some(), lock_current, !errors.is_empty());
+    // 003: advisory counts, after the completion check is final (Principle V).
+    let (touched, total) = crate::mentions::unlinked_counts(corpus, &parsed);
+    let mentions = StatusMentions {
+        touched,
+        corpus: total,
+    };
+    let next_step = next_step(
+        &c,
+        corpus.lock.is_some(),
+        lock_current,
+        !errors.is_empty(),
+        mentions.touched,
+    );
     StatusRun {
         result: StatusReport {
             baseline: corpus.lock.as_ref().map(|_| "committed"),
@@ -125,6 +152,7 @@ pub fn status(corpus: &Corpus) -> StatusRun {
             inert_escalations,
             touched_findings: c.findings,
             next_step,
+            mentions,
         },
         complete: corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
         errors,
@@ -204,8 +232,15 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-/// The next step (FR-036), from plumb's states only.
-pub fn next_step(c: &Completion, has_lock: bool, lock_current: bool, errors: bool) -> NextStep {
+/// The next step (FR-036; 003 FR-012), from plumb's states only. `mentions` is the number of
+/// unlinked mentions in touched files.
+pub fn next_step(
+    c: &Completion,
+    has_lock: bool,
+    lock_current: bool,
+    errors: bool,
+    mentions: usize,
+) -> NextStep {
     let step = |kind, message: String, command: Option<&str>| NextStep {
         kind,
         message,
@@ -289,6 +324,16 @@ pub fn next_step(c: &Completion, has_lock: bool, lock_current: bool, errors: boo
                 }
             ),
             None,
+        );
+    }
+    if mentions > 0 {
+        return step(
+            NextStepKind::LinkMentions,
+            format!(
+                "Link or mark the {} in touched files: declare the reference (plumb link) where the text depends on or refers to the named item, otherwise mark it as a plain mention. Mentions are advisory: they never block.",
+                plural(mentions, "unlinked mention", "unlinked mentions")
+            ),
+            Some("plumb mentions --touched"),
         );
     }
     if !has_lock {

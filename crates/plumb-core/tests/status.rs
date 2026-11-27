@@ -1,8 +1,10 @@
 //! `plumb status` in the core (002 T072; FR-035, FR-036, FR-039, FR-013; data-model.md
 //! `StatusReport`, `StatusReport.next_step`, `StatusReport.caveats`): the whole report in every
 //! state, written by hand. The fingerprints are those of the `escalate-s5` fixture README; the
-//! next step follows the FR-036 order (fix-error, fix-findings, review, wait-on-user, lock,
-//! none). `change` (US2) holds the period's old text from the committed snapshot and
+//! next step follows the FR-036 order (fix-error, fix-findings, review, wait-on-user, 003's
+//! link-mentions, lock, none). `mentions` (003 FR-012) counts the unlinked mentions in touched
+//! files and in the corpus: the invoicing corpus has one, `proc-dunning#step-2` naming
+//! `rule-payment-terms#standard-term`; `escalate-s5` names no item in its text. `change` (US2) holds the period's old text from the committed snapshot and
 //! its current text; `requirements` (US4) are the changed period's direct requirement.
 
 mod common;
@@ -125,7 +127,8 @@ fn clean() {
             "caveats": [],
             "inert_escalations": [],
             "touched_findings": [],
-            "next_step": step("none", NOTHING, None)
+            "next_step": step("none", NOTHING, None),
+            "mentions": {"touched": 0, "corpus": 1}
         })
     );
 }
@@ -158,7 +161,8 @@ fn changed_and_unresolved() {
             "caveats": [],
             "inert_escalations": [],
             "touched_findings": [],
-            "next_step": step("review", REVIEW_ONE, Some("plumb stale"))
+            "next_step": step("review", REVIEW_ONE, Some("plumb stale")),
+            "mentions": {"touched": 0, "corpus": 0}
         })
     );
 }
@@ -181,7 +185,8 @@ fn only_escalated() {
                 "wait-on-user",
                 &format!("The knowledge base is waiting on the user's decision on 1 escalated item: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} Answer the question; the agent then updates, acknowledges or fixes the item."),
                 None
-            )
+            ),
+            "mentions": {"touched": 0, "corpus": 0}
         })
     );
     assert_eq!(
@@ -199,7 +204,8 @@ fn only_escalated() {
                 "wait-on-user",
                 &format!("The knowledge base is waiting on the user's decision on 2 escalated items: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} (2) procedures/disputes.md: {Q_FINDING} (finding constraint.min [0]) Answer each question; the agent then updates, acknowledges or fixes each item."),
                 None
-            )
+            ),
+            "mentions": {"touched": 0, "corpus": 0}
         })
     );
 }
@@ -226,7 +232,8 @@ fn touched_findings_first() {
                 "fix-findings",
                 "Fix the 1 validation finding in files changed since the last lock, or escalate it to the user if only the user can decide.",
                 Some("plumb validate")
-            )
+            ),
+            "mentions": {"touched": 0, "corpus": 0}
         })
     );
 }
@@ -249,11 +256,31 @@ fn no_lock() {
             "inert_escalations": [],
             "touched_findings": [],
             "next_step": step(
-                "lock",
-                "Nothing is open, but there is no lock yet. Record the current state, so later changes can be checked against it.",
-                Some("plumb lock")
-            )
+                "link-mentions",
+                "Link or mark the 1 unlinked mention in touched files: declare the reference (plumb link) where the text depends on or refers to the named item, otherwise mark it as a plain mention. Mentions are advisory: they never block.",
+                Some("plumb mentions --touched")
+            ),
+            "mentions": {"touched": 1, "corpus": 1}
         })
+    );
+    // 003 FR-012: without a lock every file is touched, so the unlinked mention in
+    // `proc-dunning#step-2` (it names `rule-payment-terms#standard-term`) comes before the
+    // first lock. Declared, it is linked and the next step is the first lock again.
+    let dunning = "procedures/dunning.md";
+    let text = files[dunning].replace(
+        "<!-- plumb:requires rule-payment-terms#grace-period -->",
+        "<!-- plumb:requires rule-payment-terms#grace-period -->\n<!-- plumb:requires rule-payment-terms#standard-term -->",
+    );
+    files.insert(dunning.into(), text);
+    let r = report(&files);
+    assert_eq!(r["mentions"], json!({"touched": 0, "corpus": 0}));
+    assert_eq!(
+        r["next_step"],
+        step(
+            "lock",
+            "Nothing is open, but there is no lock yet. Record the current state, so later changes can be checked against it.",
+            Some("plumb lock")
+        )
     );
     // Without a lock every file counts as changed, so findings come first; inert escalations
     // need a lock (`escalate --prune` refuses without one).
@@ -292,7 +319,8 @@ fn lock_outdated() {
             "caveats": [],
             "inert_escalations": [],
             "touched_findings": [],
-            "next_step": step("lock", LOCK_OUTDATED, Some("plumb lock"))
+            "next_step": step("lock", LOCK_OUTDATED, Some("plumb lock")),
+            "mentions": {"touched": 0, "corpus": 0}
         })
     );
 }
@@ -317,7 +345,8 @@ fn inert_escalations() {
                 "question": Q_PAIR
             }],
             "touched_findings": [],
-            "next_step": step("review", REVIEW_ONE, Some("plumb stale"))
+            "next_step": step("review", REVIEW_ONE, Some("plumb stale")),
+            "mentions": {"touched": 0, "corpus": 0}
         })
     );
     // A finding escalation whose finding is gone is inert too; one whose finding exists is not.
@@ -524,4 +553,41 @@ fn deleted_address_is_marked() {
             .all(|c| c["deleted"] == true),
         "only the deleted file's addresses changed: {r}"
     );
+}
+
+/// 003 FR-012: an unlinked mention in a touched file is the next step only when nothing else is
+/// open, and before `lock`; a finding in a touched file comes first. `procedures/credit-note.md`
+/// gains "See proc-dunning." (an unlinked mention; nothing depends on the changed step).
+#[test]
+fn link_mentions_before_lock_after_findings() {
+    let mut files = layered_files("invoicing", None);
+    let p = "procedures/credit-note.md";
+    let text = files[p].replace(
+        "needs no new approval.\n",
+        "needs no new approval.\n\nSee proc-dunning.\n",
+    );
+    files.insert(p.into(), text);
+    let r = report(&files);
+    assert_eq!(r["mentions"], json!({"touched": 1, "corpus": 2}));
+    assert_eq!(
+        r["next_step"],
+        step(
+            "link-mentions",
+            "Link or mark the 1 unlinked mention in touched files: declare the reference (plumb link) where the text depends on or refers to the named item, otherwise mark it as a plain mention. Mentions are advisory: they never block.",
+            Some("plumb mentions --touched")
+        )
+    );
+    assert_eq!(
+        r["changed"],
+        changed(&["proc-credit-note", "proc-credit-note#step-2"])
+    );
+    // A finding in the touched file comes first.
+    let text = files[p].replace(
+        "<!-- plumb:anchor step-2 -->\n",
+        "<!-- plumb:anchor step-2 -->\n<!-- plumb:requires rule-nope -->\n",
+    );
+    files.insert(p.into(), text);
+    let r = report(&files);
+    assert_eq!(r["next_step"]["kind"], "fix-findings");
+    assert_eq!(r["mentions"], json!({"touched": 1, "corpus": 2}));
 }

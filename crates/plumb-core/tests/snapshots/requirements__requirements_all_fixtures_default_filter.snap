@@ -482,8 +482,8 @@ renames proc-collect ad673685758b32c9
 renames proc-collect#step-1 0dbe8e814493499c
 renames reg-act fa4a3abc8d8af683
 renames reg-act#a1 8f54731437b84033
-renames rule-late-fees 63abf67f0d5e3ec9
-renames rule-late-fees#fees 749d7383821459ea
+renames rule-late-fees a47bbb8acb4f2806
+renames rule-late-fees#fees 98c6d7535d3a0639
 renames rule-payment-terms 38408f93007161bc
 renames rule-payment-terms#grace-period 4d929b63dfbc8ee5
 renames rule-payment-terms#scope 6edb6e020ada6bbc

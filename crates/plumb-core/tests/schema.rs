@@ -128,7 +128,12 @@ fn example_schema_matches_contract() {
 /// Fixture schemas (relative to `tests/fixtures`) that deliberately do not extend the example
 /// schema, with the reason. Each must exist and must really deviate (checked below), so this
 /// list cannot hide drift or go stale.
-const DELIBERATE_DEVIATIONS: [(&str, &str); 7] = [
+const DELIBERATE_DEVIATIONS: [(&str, &str); 8] = [
+    (
+        "mentions-names/plumb.toml",
+        "control codes and string-list aliases as `[mentions] names`, a NIST-like domain (003 \
+         T018)",
+    ),
     (
         "nist-slice/plumb.toml",
         "the agent eval's NIST schema plus `code` fields and `[mentions]`, a different domain \

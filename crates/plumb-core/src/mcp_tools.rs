@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::schema::{RefClass, Schema};
 
 /// Every tool, in the contract's order (contracts/mcp.md "Tools").
-pub const TOOL_NAMES: [&str; 12] = [
+pub const TOOL_NAMES: [&str; 13] = [
     "status",
     "check",
     "validate",
@@ -24,6 +24,7 @@ pub const TOOL_NAMES: [&str; 12] = [
     "link",
     "rename_id",
     "lock",
+    "mentions",
 ];
 
 /// data-model.md `ToolDef`.
@@ -142,6 +143,7 @@ fn committed(command: &str) -> &'static str {
         "link" => include_str!("../../../schemas/link.schema.json"),
         "rename-id" => include_str!("../../../schemas/rename-id.schema.json"),
         "lock" => include_str!("../../../schemas/lock.schema.json"),
+        "mentions" => include_str!("../../../schemas/mentions.schema.json"),
         other => unreachable!("no committed schema for `{other}`"),
     }
 }
@@ -161,7 +163,7 @@ pub fn result_extension() -> Value {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "lock", "none"]
+                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "lock", "none"]
                 },
                 "message": {"type": "string"},
                 "command": {"type": ["string", "null"]}
@@ -435,6 +437,32 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
             "Write plumb.lock: record the current state as the reviewed baseline. Refused while dependents are unresolved or touched files have findings. Call when the change is reviewed and complete.",
             object(vec![], &[]),
             "lock",
+        ),
+        "mentions" => (
+            "Lists text that names a document, section, configured name or defined term without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.",
+            object(
+                vec![
+                    (
+                        "targets",
+                        json!({
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "Only mentions in these files (corpus-relative paths), documents (IDs) or sections (`<id>#<anchor>`), their sections included."
+                        }),
+                    ),
+                    (
+                        "touched",
+                        boolean("Only mentions in files changed since the baseline lock."),
+                    ),
+                    (
+                        "all",
+                        boolean("Also list linked and marked mentions and unused mention markers."),
+                    ),
+                    ("limit", limit()),
+                ],
+                &[],
+            ),
+            "mentions",
         ),
         other => unreachable!("unknown tool `{other}`"),
     };

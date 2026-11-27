@@ -108,6 +108,28 @@ pub struct ImpactResult {
     /// queried items (the target and its containers), not items known to have changed; `false`
     /// with `--changed`.
     pub queried: bool,
+    /// 003 (additive, FR-011): unlinked mentions, in other documents, of the queried (or
+    /// changed) items and of every listed dependent, sorted by (path, line, column, target).
+    /// Advisory: computed after the result is final, never part of the dependents.
+    pub mentions: Vec<crate::mentions::Mention>,
+}
+
+/// FR-011: the unlinked mentions of `r`'s changed items and listed dependents (advisory; run
+/// after the result is final).
+pub fn mentions_of(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    r: &ImpactResult,
+) -> Vec<crate::mentions::Mention> {
+    let targets: BTreeSet<Address> = r
+        .changed
+        .iter()
+        .chain(r.direct.iter().map(|e| &e.address))
+        .chain(r.transitive.iter().map(|e| &e.address))
+        .chain(r.soft.iter().map(|e| &e.address))
+        .cloned()
+        .collect();
+    crate::mentions::unlinked_of(corpus, parsed, &targets)
 }
 
 /// FR-038: the number of declarations that did not make it into the graph, so impact may miss
@@ -128,7 +150,7 @@ pub struct ImpactResult {
 /// Problems that leave the graph as it is (fields, types, constraints, cycles, a malformed
 /// marker that declares nothing, an extra anchor marker, a duplicate key outside `refs`) count
 /// nothing. Linear in the parsed corpus (plus ordered lookups).
-fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
+pub(crate) fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
     let graph = &parsed.graph;
     // Reference edges as a multiset keyed by (location, type, target): several references can
     // share a line (a flow-style `refs` list), so a location alone does not identify one.
@@ -206,6 +228,7 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
         refused: None,
         changed_against: None,
         queried: true,
+        mentions: Vec::new(),
     };
     match resolve(corpus, &parsed, req.target) {
         Err(e) => result.refused = Some(e),
@@ -218,6 +241,8 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
             &mut result,
         ),
     }
+    // 003: advisory, after the result is final (Principle V).
+    result.mentions = mentions_of(corpus, &parsed, &result);
     let mut errors = corpus.input_errors.clone();
     errors.sort();
     Impact {
@@ -258,7 +283,12 @@ pub struct ImpactChanged {
 /// always changes its file's fingerprint, and its enclosing sections', so the set is closed under
 /// FR-015. Nothing changed (formatting or markers only) → no changed items and no dependents.
 pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChanged {
-    impact_changed_parsed(corpus, &corpus.parse(), req)
+    let parsed = corpus.parse();
+    let mut run = impact_changed_parsed(corpus, &parsed, req);
+    // 003: advisory, after the result is final (Principle V). The post-edit hook, which calls
+    // `impact_changed_parsed`, shows its own mention block instead.
+    run.result.mentions = mentions_of(corpus, &parsed, &run.result);
+    run
 }
 
 /// [`impact_changed`] on an already parsed corpus (the post-edit hook shares the parse with
@@ -288,6 +318,7 @@ pub fn impact_changed_parsed(
         refused: None,
         changed_against: (!no_baseline).then_some(against),
         queried: false,
+        mentions: Vec::new(),
     };
     let mut file_findings = Vec::new();
     let section = Address::parse(req.target).is_some_and(|a| !a.is_file());
@@ -796,6 +827,7 @@ mod tests {
                 refused: None,
                 changed_against: None,
                 queried: true,
+                mentions: vec![],
             };
             crate::work::take();
             let filter = RefFilter::hard(&c.schema);

@@ -42,14 +42,16 @@ Derived uses (addition to 001's table):
 | Kind | Matches | Case | Boundary |
 |------|---------|------|----------|
 | `address` | an unambiguous document ID, or `<id>#<anchor>` of an unambiguous section (longest) | byte-exact | token: neighbours are not ASCII letter, digit, `-`, `_` |
-| `name` | a value of a `[mentions].names` field carried by exactly one document | byte-exact | same as `address` at both ends |
+| `name` | a value of a `[mentions].names` field carried by exactly one document | byte-exact | as `address`, at each outer end of the value whose own character there is a token character; a value that starts or ends with another character (`§ 4`, `(A)`) is its own boundary at that end (it is indexed and matched) |
 | `term` | a term declared in exactly one file, 001 term normalization (Unicode default lowercase; whitespace runs = one space) | normalized | neighbours are not Unicode letters or digits |
 
-Scanned: body text, heading text, list items, table cells, link text. Not scanned: frontmatter,
-code spans, fenced and indented code, HTML comments (all markers), raw HTML, link and image
-destinations, autolinks. Matches never overlap: earliest start, then longest, then address > name >
-term. Not a mention: the mentioned item is the mentioning item's own file or one of its sections,
-or a name or term of the mentioning document. No fuzzy matching, stemming or plural forms.
+Scanned: body text, heading text, list items, table cells (each cell on its own), link text,
+and the text between inline HTML tags (ordinary markdown text). Not scanned: frontmatter, code
+spans, fenced and indented code, HTML comments (all markers), raw HTML (the tags themselves and
+HTML blocks), link and image destinations, image text, autolinks. Matches never overlap:
+earliest start, then longest, then address > name > term. Not a mention: the mentioned item is the mentioning document (its file or one of its
+sections), or a name or term of the mentioning document. Such an occurrence still consumes its
+text (no shorter match inside it is reported). No fuzzy matching, stemming or plural forms.
 
 Example (`procedures/dunning.md`):
 

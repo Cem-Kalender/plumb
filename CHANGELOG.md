@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased — spec 003: agent knowledge access (user story 1: unlinked mentions)
+
+Additive within JSON output format 1. Specification: `specs/003-agent-knowledge-access/spec.md`;
+contracts: `specs/003-agent-knowledge-access/contracts/`; user documentation:
+[docs/mentions.md](docs/mentions.md).
+
+- **New command `plumb mentions [<target>…] [--touched] [--all]`** and MCP tool `mentions`:
+  text that names a document, section, configured name or defined term without a declared
+  reference, each with the `plumb link` command and the mention marker that resolve it. Exit 0
+  whenever computed, 1 for a refused narrowing target. JSON Schema `schemas/mentions.schema.json`.
+- **New fields:** `impact` and `requirements`: `mentions` (unlinked mentions; advisory, never
+  part of the dependents or requirements); `status`: `mentions: {touched, corpus}`.
+- **New next-step kind `link-mentions`** in `status` (`next_step.kind`) and in the MCP
+  `guidance.kind` enum, between `wait-on-user` and `lock`. Consumers that switch exhaustively
+  on the kind must handle it.
+- **Post-edit hook:** the dependents block ends with the line `Covers declared references only;
+  text that names an item without a reference: plumb mentions.`, and a block "Named without a
+  declared reference" lists the unlinked mentions in the edited file and of its changed items
+  (cut first under the 9,000-character cap). Its exit code and JSON shape are unchanged; the
+  stop hook and `check` never consider mentions.
+- **`plumb.toml`:** optional `[mentions]` table (`addresses`, `terms`, `names`); `mention` is a
+  reserved marker keyword and reference-type name (`[ref_types.mention]` is the schema error
+  `reserved-name`).
+- **Markers:** `<!-- plumb:mention <id>[#<anchor>] -->`, inline in a paragraph, heading, list
+  item or table row, or as a line of a heading's marker block, is valid (it was
+  `marker.misplaced` inline before); it is not a reference and creates no edge. `rename-id`
+  rewrites it.
+
 ## Unreleased — spec 002: agent context
 
 Everything below is additive within JSON output format 1 (`plumb_format: 1`); 001's outputs,

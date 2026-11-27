@@ -282,7 +282,7 @@ fn t095(c: &mut Criterion) {
 fn t003(c: &mut Criterion) {
     use std::collections::BTreeSet;
 
-    use plumb_core::mentions::{MentionIndex, inbound, scan_all};
+    use plumb_core::mentions::{MentionIndex, all as scan_all, inbound_positions as inbound};
 
     let g = plumb_fixtures::with_mentions(1, 2000);
     let mut corpus = Corpus::new(parse_schema(&g.schema).unwrap());
@@ -290,8 +290,7 @@ fn t003(c: &mut Criterion) {
         corpus.insert_file(RelPath::new(p).unwrap(), content);
     }
     let parsed = corpus.parse();
-    let index = MentionIndex::new(&corpus, &parsed);
-    let all = scan_all(&corpus, &parsed, &index);
+    let (all, _) = scan_all(&corpus, &parsed);
     let blocks: usize = parsed.documents.iter().map(|d| d.text_blocks.len()).sum();
     // The rule file with the most inbound mentions (ties: smallest ID).
     let mut per_doc: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
@@ -318,7 +317,7 @@ fn t003(c: &mut Criterion) {
                 .map(|s| Address::section(doc.id.as_ref().unwrap(), &s.anchor)),
         )
         .collect();
-    let inb = inbound(&corpus, &parsed, &index, &targets);
+    let inb = inbound(&corpus, &parsed, &targets);
     // A definition file too: its terms need the lowercase prefilter (the worst case).
     let def = parsed
         .documents
@@ -343,10 +342,7 @@ fn t003(c: &mut Criterion) {
         .iter()
         .filter(|m| m.target.doc_id() == def.id.as_ref().unwrap().as_str())
         .count();
-    assert_eq!(
-        inbound(&corpus, &parsed, &index, &def_targets).len(),
-        def_in
-    );
+    assert_eq!(inbound(&corpus, &parsed, &def_targets).len(), def_in);
     eprintln!("T003 inbound of {}: {def_in} mentions", def.path);
     let by_kind = |k: &str| all.iter().filter(|m| m.kind.as_str() == k).count();
     eprintln!(
@@ -390,16 +386,8 @@ fn t003(c: &mut Criterion) {
             },
         );
         let changes = plumb_core::text_change::changes_in_file(c, &parsed, &path);
-        let index = MentionIndex::new(c, &parsed);
-        let di = parsed
-            .documents
-            .iter()
-            .position(|d| d.path == path)
-            .unwrap();
-        let mut outbound = Vec::new();
-        index.scan_document(di, &c.files()[&path], &mut outbound);
         let changed: BTreeSet<Address> = r.result.changed.iter().cloned().collect();
-        let inb = inbound(c, &parsed, &index, &changed);
+        let (outbound, inb) = plumb_core::mentions::post_edit(c, &parsed, &path, &changed);
         (
             r.result.changed.len(),
             changes.len(),
@@ -421,13 +409,13 @@ fn t003(c: &mut Criterion) {
         b.iter(|| std::hint::black_box(MentionIndex::new(&corpus, &parsed)))
     });
     group.bench_function("o_full_scan_2000", |b| {
-        b.iter(|| std::hint::black_box(scan_all(&corpus, &parsed, &index)))
+        b.iter(|| std::hint::black_box(scan_all(&corpus, &parsed)))
     });
     group.bench_function("p_inbound_one_file_2000", |b| {
-        b.iter(|| std::hint::black_box(inbound(&corpus, &parsed, &index, &targets)))
+        b.iter(|| std::hint::black_box(inbound(&corpus, &parsed, &targets)))
     });
     group.bench_function("p2_inbound_one_definition_2000", |b| {
-        b.iter(|| std::hint::black_box(inbound(&corpus, &parsed, &index, &def_targets)))
+        b.iter(|| std::hint::black_box(inbound(&corpus, &parsed, &def_targets)))
     });
     group.bench_function("q_post_edit_with_mentions_2000", |b| {
         b.iter(|| std::hint::black_box(post_edit(&edited)))

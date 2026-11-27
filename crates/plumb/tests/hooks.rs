@@ -13,6 +13,11 @@ use plumb::fs::{Lister, WalkdirLister};
 
 const CAP: usize = 9_000;
 
+/// 003 (contracts/cli.md "plumb hook claude post-edit"): the line that ends the dependents
+/// block.
+const DECLARED_ONLY: &str =
+    "Covers declared references only; text that names an item without a reference: plumb mentions.";
+
 struct Out {
     code: i32,
     stdout: String,
@@ -713,7 +718,8 @@ fn post_edit_shows_old_and_new_text() {
 - rule-late-interest#rate: old → new text:
 {RATE_DIFF}
 plumb: the edit to rules/late-interest.md changed rule-late-interest, rule-late-interest#rate. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:
-direct 1 proc-dunning#step-2 (hard) via procedures/dunning.md:10"
+direct 1 proc-dunning#step-2 (hard) via procedures/dunning.md:10
+{DECLARED_ONLY}"
         )
     );
 }
@@ -865,6 +871,7 @@ fn post_edit_lists_the_requirements_of_what_changed() {
              - {S5_DIFF_POST}\n\
              plumb: the edit to rules/retention.md changed rule-retention, rule-retention#period. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:\n\
              direct 1 proc-archiving#step-1 (hard) via procedures/archiving.md:11\n\
+             {DECLARED_ONLY}\n\
              plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:\n\
              {S5_REQUIREMENT}"
         )
@@ -882,14 +889,31 @@ fn post_edit_s3_shows_article_3_after_the_dependents() {
         dir.path(),
         &stdin("post-edit.json", dir.path(), &file),
     ));
-    let tail: Vec<&str> = ctx.lines().rev().take(2).collect();
+    // 003 T023 (FR-010, contracts/cli.md): the requirement after the dependents, then the
+    // inbound mention: `proc-dunning#step-2` names the changed `#standard-term` in its text
+    // without a declared reference.
+    let tail: Vec<&str> = ctx
+        .lines()
+        .rev()
+        .take(6)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
     assert_eq!(
         tail,
         [
-            r"direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n",
             "plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:",
+            r"direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n",
+            "Named without a declared reference (advisory; link it or mark it as a plain mention):",
+            "- procedures/dunning.md:29 proc-dunning#step-2 names rule-payment-terms#standard-term",
+            "  link: plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
+            "  or mark: <!-- plumb:mention rule-payment-terms#standard-term -->",
         ]
     );
+    assert!(ctx.contains(&format!(
+        "\n{DECLARED_ONLY}\nplumb: what changed has 1 direct requirement"
+    )));
     let dependents = ctx.find("\ndirect 1 ").expect("dependents shown");
     assert!(
         dependents
@@ -1266,5 +1290,133 @@ fn stop_blocked_names_escalated_passed_on_pair_with_origin() {
             "- proc-x#step-1 depends on rule-i#s (reviewed because its dependency rule-o1#s changed): plumb ack proc-x#step-1 --on rule-i#s --origin rule-o1#s --reason \"…\" | plumb escalate proc-x#step-1 --on rule-i#s --origin rule-o1#s --question \"…\""
         ),
         "{r}"
+    );
+}
+
+// ---- 003 T023: the mention block of the post-edit hook (FR-010, contracts/cli.md) ----------
+
+const MENTION_HEAD: &str =
+    "Named without a declared reference (advisory; link it or mark it as a plain mention):";
+
+/// US1 scenario 4: an edit of `procedures/dunning.md` (step 3) lists the unlinked mention in
+/// that file (`proc-dunning#step-2`, line 29), after the dependents and their declared-only
+/// line; nothing names the changed `#step-3`.
+#[test]
+fn post_edit_lists_the_mentions_in_the_edited_file() {
+    let dir = invoicing_edit("procedures/dunning.md", "21 days", "28 days");
+    let file = abs(dir.path(), "procedures/dunning.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    let tail: Vec<&str> = ctx.lines().rev().take(5).collect::<Vec<_>>();
+    assert_eq!(
+        tail.into_iter().rev().collect::<Vec<_>>(),
+        [
+            DECLARED_ONLY,
+            MENTION_HEAD,
+            "- procedures/dunning.md:29 proc-dunning#step-2 names rule-payment-terms#standard-term",
+            "  link: plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
+            "  or mark: <!-- plumb:mention rule-payment-terms#standard-term -->",
+        ]
+    );
+}
+
+/// No unlinked mention in the file or of its changed items: no block (the S5 edit of
+/// `rules/retention.md`; its full text is asserted above).
+#[test]
+fn post_edit_without_mentions_has_no_block() {
+    let dir = invoicing_edit("rules/retention.md", "for 7 years", "for 5 years");
+    let file = abs(dir.path(), "rules/retention.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(!ctx.contains("Named without"), "{ctx}");
+    assert!(ctx.contains(DECLARED_ONLY), "{ctx}");
+}
+
+/// Over the cap, mention entries are cut before the dependents and requirements: 60 mentions
+/// of `proc-dunning` added to `rule-payment-terms#standard-term` (line 22), plus the inbound
+/// mention in `proc-dunning#step-2`; every dependent and the requirement stay, the mention
+/// block keeps whole entries and the notice names `plumb mentions` only.
+#[test]
+fn post_edit_cuts_mention_entries_first() {
+    let edit = |extra: &str| {
+        let dir = invoicing_edit(
+            "rules/payment-terms.md",
+            "within 30 days of the invoice date. The due date is printed on the\ninvoice.\n",
+            &format!(
+                "within 75 days of the invoice date. The due date is printed on the\ninvoice.\n\n{extra}\n"
+            ),
+        );
+        let file = abs(dir.path(), "rules/payment-terms.md");
+        context(&hook(
+            "post-edit",
+            dir.path(),
+            &stdin("post-edit.json", dir.path(), &file),
+        ))
+    };
+    let ctx = edit(&vec!["proc-dunning"; 60].join(" "));
+    let plain = edit("No names here.");
+    assert!(ctx.chars().count() <= CAP, "{}", ctx.chars().count());
+    // The same edit without the 60 mentions: every dependent and requirement line.
+    let entries = |c: &str| {
+        c.lines()
+            .filter(|l| l.starts_with("direct ") || l.starts_with("transitive "))
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(entries(&plain).len(), 6, "{plain}");
+    assert_eq!(entries(&ctx), entries(&plain));
+    assert!(!plain.contains("plumb: list truncated"));
+    let head_at = ctx
+        .find(MENTION_HEAD)
+        .expect("the mention block head is kept");
+    let kept = ctx[head_at..]
+        .lines()
+        .filter(|l| {
+            l.starts_with(
+                "- rules/payment-terms.md:22 rule-payment-terms#standard-term names proc-dunning",
+            )
+        })
+        .count();
+    assert!(kept > 0 && kept < 60, "{kept}");
+    assert_eq!(
+        ctx.lines().last().unwrap(),
+        format!(
+            "plumb: list truncated, {} more entries omitted. Full list: plumb mentions",
+            61 - kept
+        )
+    );
+}
+
+/// When the dependents alone exceed the cap, no mention entry is kept (its head is), and the
+/// notice names both full lists.
+#[test]
+fn post_edit_mentions_never_displace_dependents() {
+    let dir = corpus("hooks", Some("large-impact"));
+    let p = dir.path().join("rules/fees.md");
+    let text =
+        std::fs::read_to_string(&p).unwrap() + "\nSee proc-fee-check-001 and proc-fee-check-002.\n";
+    std::fs::write(&p, text).unwrap();
+    let file = abs(dir.path(), "rules/fees.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(ctx.chars().count() <= CAP);
+    assert!(ctx.contains(MENTION_HEAD), "{ctx}");
+    assert!(!ctx.contains("- rules/fees.md:"), "{ctx}");
+    let shown = ctx.lines().filter(|l| l.starts_with("direct ")).count();
+    assert_eq!(
+        ctx.lines().last().unwrap(),
+        format!(
+            "plumb: list truncated, {} more entries omitted. Full list: plumb impact --changed rules/fees.md; plumb mentions",
+            150 - shown + 2
+        )
     );
 }
