@@ -20,6 +20,20 @@ pub struct Schema {
     pub doc_types: BTreeMap<String, DocType>,
     pub ref_types: BTreeMap<String, RefType>,
     pub constraints: Vec<Constraint>,
+    /// 003 `[mentions]` (data-model.md `MentionsConfig`); the default when the table is absent.
+    pub mentions: MentionsConfig,
+}
+
+/// 003 data-model.md `MentionsConfig` (`[mentions]`, contracts/syntax.md). Without the table
+/// only address mentions are reported, with no suggested type.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MentionsConfig {
+    /// `MentionsConfig.addresses`: suggested reference type for address and name mentions.
+    pub addresses: Option<String>,
+    /// `MentionsConfig.terms`: enables term mentions; suggested type for them.
+    pub terms: Option<String>,
+    /// `MentionsConfig.names`: frontmatter fields whose values name their document.
+    pub names: Vec<String>,
 }
 
 /// Which files belong to the corpus (glob patterns relative to the corpus root).

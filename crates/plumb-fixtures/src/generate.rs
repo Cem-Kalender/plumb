@@ -64,6 +64,8 @@ pub struct GenDoc {
     pub sections: Vec<String>,
     pub refs: Vec<GenRef>,
     pub terms: Vec<String>,
+    /// The `code` field value (only in corpora generated with mentions, [`with_mentions`]).
+    pub code: Option<String>,
 }
 
 /// A generated corpus.
@@ -204,6 +206,7 @@ pub fn generate(seed: u64, n_files: usize) -> Generated {
             sections: Vec::new(),
             refs: Vec::new(),
             terms: Vec::new(),
+            code: None,
         }
     };
     let mut i = 0;
@@ -296,7 +299,7 @@ pub fn generate(seed: u64, n_files: usize) -> Generated {
     for d in &docs {
         files.insert(d.path.clone(), render(&mut r, d));
     }
-    let (lock, snapshot) = render_lock(&files);
+    let (lock, snapshot) = render_lock(crate::EXAMPLE_SCHEMA, &files);
     Generated {
         files,
         schema: crate::EXAMPLE_SCHEMA.to_string(),
@@ -409,8 +412,125 @@ pub fn cycle_heavy(seed: u64, n_files: usize) -> Generated {
             }
         }
     }
-    (g.lock, g.snapshot) = render_lock(&g.files);
+    (g.lock, g.snapshot) = render_lock(&g.schema, &g.files);
     g
+}
+
+/// Separates the mention RNG stream from [`generate`]'s, so the base corpus stays unchanged.
+const MENTIONS_STREAM: u64 = 0x6d65_6e74_696f_6e73;
+
+/// Percentage of sections that get a mention paragraph.
+const MENTION_SHARE: usize = 30;
+
+/// The schema of [`with_mentions`]: the example schema plus a required `code` field in every
+/// doc type and `[mentions] names = ["code"]`, `terms = "uses-term"` (003 contracts/syntax.md).
+pub fn mentions_schema() -> String {
+    let mut s = crate::EXAMPLE_SCHEMA.to_string();
+    for t in ["regulation", "rule", "procedure", "definition"] {
+        s = s.replace(
+            &format!("[doc_types.{t}.fields.title]"),
+            &format!(
+                "[doc_types.{t}.fields.code]\ndescription = \"Short code that names this document in text.\"\nrequired = true\nkind = \"string\"\n[doc_types.{t}.fields.title]"
+            ),
+        );
+    }
+    s.push_str("\n[mentions]\nnames = [\"code\"]\nterms = \"uses-term\"\n");
+    s
+}
+
+fn code_prefix(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Regulation => "RG",
+        Kind::Rule => "RL",
+        Kind::Procedure => "PR",
+        Kind::Definition => "DF",
+    }
+}
+
+/// `plumb-fixtures generate --mentions` (003 T001, research R13): [`generate`]'s corpus with a
+/// `code` field in every document (`RG-1`, `RL-201`, …; unique) and, in a fixed seeded share of
+/// sections ([`MENTION_SHARE`] %), a paragraph naming other items in text: document IDs, section
+/// addresses, `code` values and declared terms; some in code spans (not mentions), some naming
+/// a target the section already references (linked), most without a reference. Schema:
+/// [`mentions_schema`]. Deterministic: a pure function of the seed and the file count; the mention
+/// text comes from its own RNG stream, so [`generate`]'s output for the seed is untouched.
+pub fn with_mentions(seed: u64, n_files: usize) -> Generated {
+    let mut g = generate(seed, n_files);
+    let mut r = Rand(ChaCha8Rng::seed_from_u64(seed ^ MENTIONS_STREAM));
+    for (i, d) in g.docs.iter_mut().enumerate() {
+        d.code = Some(format!("{}-{}", code_prefix(d.kind), i + 1));
+    }
+    let docs = g.docs.clone();
+    let terms: Vec<&str> = docs
+        .iter()
+        .flat_map(|d| d.terms.iter().map(String::as_str))
+        .collect();
+    for d in &docs {
+        let text = g.files.get_mut(&d.path).expect("generated file");
+        // The code field, right after the title.
+        let title = text.find("\ntitle: ").expect("title line");
+        let eol = title + 1 + text[title + 1..].find('\n').expect("end of title line");
+        text.insert_str(
+            eol + 1,
+            &format!("code: {}\n", d.code.as_deref().unwrap_or("")),
+        );
+        // Section chunks: each starts at "\n## "; append a paragraph to chosen ones.
+        let mut starts: Vec<usize> = text.match_indices("\n## ").map(|(i, _)| i).collect();
+        starts.push(text.len());
+        let mut out = text[..starts[0]].to_string();
+        for (k, w) in starts.windows(2).enumerate() {
+            out.push_str(&text[w[0]..w[1]]);
+            if r.chance(MENTION_SHARE) {
+                let anchor = &d.sections[k];
+                out.push('\n');
+                out.push_str(&mention_paragraph(&mut r, d, anchor, &docs, &terms));
+                out.push('\n');
+            }
+        }
+        *text = out;
+    }
+    g.schema = mentions_schema();
+    (g.lock, g.snapshot) = render_lock(&g.schema, &g.files);
+    g
+}
+
+/// One or two sentences naming other items (see [`with_mentions`]).
+fn mention_paragraph(
+    r: &mut Rand,
+    d: &GenDoc,
+    anchor: &str,
+    docs: &[GenDoc],
+    terms: &[&str],
+) -> String {
+    let n = r.range(1, 2);
+    let mut parts = Vec::new();
+    for _ in 0..n {
+        let other = &docs[r.below(docs.len())];
+        let section = &other.sections[r.below(other.sections.len())];
+        let sentence = match r.below(6) {
+            0 => format!("Coordinate with {} before closing the request.", other.id),
+            1 => format!("The limit follows {}#{section} as written.", other.id),
+            2 => format!(
+                "Code {} applies to every request.",
+                other.code.as_deref().unwrap_or("")
+            ),
+            3 => format!(
+                "Each {} is recorded by the team.",
+                terms[r.below(terms.len())]
+            ),
+            4 => format!("Use `{}` as the template.", other.id),
+            _ => match d
+                .refs
+                .iter()
+                .find(|x| x.source_anchor.as_deref() == Some(anchor))
+            {
+                Some(x) => format!("This depends on {} as declared.", x.target),
+                None => format!("See {} for the background.", other.id),
+            },
+        };
+        parts.push(sentence);
+    }
+    format!("{} {}", parts.join(" "), r.sentence())
 }
 
 /// The rings of [`cycle_heavy`]: consecutive rule indices in chunks of 10; a last chunk with
@@ -430,11 +550,10 @@ pub fn cycle_heavy_components(n_rules: usize) -> usize {
     rings(n_rules).len().div_ceil(3)
 }
 
-/// The lock and snapshot `plumb lock` would write for `files` under the example schema. The
+/// The lock and snapshot `plumb lock` would write for `files` under `schema`. The
 /// generator stays deterministic: both are pure functions of the generated files.
-fn render_lock(files: &BTreeMap<String, String>) -> (String, String) {
-    let schema = plumb_core::schema::parse_schema(crate::EXAMPLE_SCHEMA)
-        .expect("the example schema is valid");
+fn render_lock(schema: &str, files: &BTreeMap<String, String>) -> (String, String) {
+    let schema = plumb_core::schema::parse_schema(schema).expect("the generated schema is valid");
     let mut corpus = plumb_core::Corpus::new(schema);
     for (p, c) in files {
         corpus.insert_file(
@@ -475,6 +594,67 @@ mod tests {
                 count(Kind::Definition)
             ),
             (10, 30, 40, 20)
+        );
+    }
+
+    /// T001: `--mentions` output is byte-identical for the same seed, leaves [`generate`]'s
+    /// stream alone, validates clean under its schema, and names items in a share of sections.
+    #[test]
+    fn with_mentions_is_deterministic() {
+        let a = with_mentions(1, 100);
+        let b = with_mentions(1, 100);
+        assert_eq!(a.files, b.files);
+        assert_eq!(a.schema, b.schema);
+        assert_eq!(a.lock, b.lock);
+        assert_eq!(a.snapshot, b.snapshot);
+        assert_ne!(with_mentions(2, 100).files, a.files);
+        // The base corpus of the seed is untouched (its pinned fingerprint still holds).
+        assert_eq!(fingerprint(&generate(1, 100)), GOLDEN);
+        assert_eq!(a.files.len(), 100);
+        let schema = plumb_core::schema::parse_schema(&a.schema).unwrap();
+        assert_eq!(schema.mentions.names, ["code"]);
+        assert_eq!(schema.mentions.terms.as_deref(), Some("uses-term"));
+        let mut c = plumb_core::Corpus::new(schema);
+        for (p, t) in &a.files {
+            c.insert_file(plumb_core::model::RelPath::new(p).unwrap(), t);
+        }
+        let v = plumb_core::validate::validate(&c);
+        assert!(v.result.findings.is_empty(), "{:?}", v.result.findings);
+        for d in &a.docs {
+            let code = d.code.as_deref().unwrap();
+            assert!(
+                a.files[&d.path].contains(&format!("\ncode: {code}\n")),
+                "{}",
+                d.id
+            );
+        }
+        // Every kind of mention text occurs; about 30% of sections carry a paragraph.
+        let all: String = a.files.values().map(String::as_str).collect();
+        for needle in [
+            "Coordinate with ",
+            "The limit follows ",
+            "Code ",
+            "Each ",
+            "Use `",
+            "This depends on ",
+        ] {
+            assert!(all.contains(needle), "{needle}");
+        }
+        let base = generate(1, 100);
+        let sections: usize = a.docs.iter().map(|d| d.sections.len()).sum();
+        let with: usize = a
+            .files
+            .iter()
+            .flat_map(|(p, t)| {
+                t.split("\n## ")
+                    .skip(1)
+                    .zip(base.files[p].split("\n## ").skip(1))
+            })
+            .filter(|(new, old)| new != old)
+            .count();
+        assert!(
+            with * 100 >= sections * 20 && with * 100 <= sections * 40,
+            "{with} of {sections}"
         );
     }
 

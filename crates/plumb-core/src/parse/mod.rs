@@ -159,6 +159,9 @@ pub struct Document {
     pub fingerprint: String,
     /// Source hash of the normalized content (FR-024; crate::canon::source_hash).
     pub src: String,
+    /// 003 data-model.md `Document.text_blocks` (research R1), in source order, each with its
+    /// owner (innermost section containing it, or the file).
+    pub text_blocks: Vec<markdown::TextBlock>,
 }
 
 impl Document {
@@ -180,6 +183,7 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     let mut rejected_anchors = Vec::new();
     let sections = build_sections(&md.headings, md.len, &mut issues, &mut rejected_anchors);
     let md_headings = md.headings;
+    let text_blocks = assign_owners(md.text_blocks, &sections);
     let mut doc = Document {
         path: path.clone(),
         id: None,
@@ -211,6 +215,7 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         complete: true,
         fingerprint: String::new(),
         src: crate::canon::source_hash(content),
+        text_blocks,
     };
 
     match &md.frontmatter {
@@ -379,6 +384,22 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     }
     doc.findings = issues.into_iter().map(|i| i.at(path)).collect();
     doc
+}
+
+/// Set each block's owner: the innermost section whose range contains the block's start
+/// (data-model.md `TextBlock.owner`). Blocks and sections are both in source order; sections
+/// that start before the block are tried from the nearest one back, and the first that still
+/// contains it is the innermost (nested ranges).
+fn assign_owners(
+    mut blocks: Vec<markdown::TextBlock>,
+    sections: &[Section],
+) -> Vec<markdown::TextBlock> {
+    for b in &mut blocks {
+        let at = b.start();
+        let before = sections.partition_point(|s| s.range.start <= at);
+        b.owner = (0..before).rev().find(|&i| sections[i].range.contains(&at));
+    }
+    blocks
 }
 
 /// `refs`: a map from reference type to a list of targets (contracts/markers.md, research R5).

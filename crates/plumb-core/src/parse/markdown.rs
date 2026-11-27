@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use pulldown_cmark::{Event, MetadataBlockKind, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{Event, LinkType, MetadataBlockKind, Options, Parser, Tag, TagEnd};
 
 use super::lines::LineIndex;
 use super::markers::{LineClass, MarkerKind, plumb_comments};
@@ -40,6 +40,173 @@ pub struct ParsedMarkdown {
     /// comment on its own would declare an anchor or reference), with their lines:
     /// declarations that are not in the graph (002 FR-038).
     pub ignored_markers: Vec<(MarkerKind, u32)>,
+    /// 003 research R1: the text blocks of the file, in source order (owners are assigned in
+    /// document assembly, once the sections are known).
+    pub text_blocks: Vec<TextBlock>,
+}
+
+/// 003 data-model.md `TextBlock` (research R1): the scannable text of one paragraph, heading,
+/// table row or tight list item. Excluded inline elements (code spans, inline HTML, autolinks,
+/// images, footnote references) are one `\u{0}` boundary each, table cells end with one, and
+/// soft and hard breaks are one space. Code blocks, HTML blocks (all marker blocks) and
+/// frontmatter produce no block; link text is included, link destinations are not.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TextBlock {
+    /// `TextBlock.owner`: index into `Document.sections` of the innermost section containing
+    /// the block, `None` for the file (set in document assembly).
+    pub owner: Option<usize>,
+    /// `TextBlock.text`.
+    pub text: String,
+    /// `TextBlock.offsets`: run-length map from block-text offset to source byte offset. Each
+    /// entry `(b, s)` starts a run: block offset `b + k` is source offset `s + k` until the next
+    /// entry. Sorted by `b`; the first entry has `b == 0`.
+    pub offsets: Vec<(u32, u32)>,
+}
+
+impl TextBlock {
+    /// The source byte offset of block-text byte offset `pos`.
+    pub fn source_offset(&self, pos: usize) -> usize {
+        let i = self.offsets.partition_point(|(b, _)| *b as usize <= pos);
+        let (b, s) = self.offsets[i.max(1) - 1];
+        s as usize + pos.saturating_sub(b as usize)
+    }
+
+    /// The source byte offset where the block starts.
+    pub fn start(&self) -> usize {
+        self.offsets.first().map_or(0, |(_, s)| *s as usize)
+    }
+}
+
+/// Builds [`TextBlock`]s from the events of the single markdown pass (research R1).
+#[derive(Default)]
+struct TextCollector {
+    blocks: Vec<TextBlock>,
+    current: Option<TextBlock>,
+    /// The current block was opened by a block tag (paragraph, heading, table row), not by
+    /// text directly in a list item.
+    explicit: bool,
+    in_code: bool,
+    /// Depth of excluded inline containers (images, autolinks) whose text is not scanned.
+    skip: usize,
+    /// Open links: `true` for autolinks (excluded), `false` for links (text included).
+    links: Vec<bool>,
+}
+
+impl TextCollector {
+    fn open(&mut self, explicit: bool) {
+        self.close();
+        self.current = Some(TextBlock::default());
+        self.explicit = explicit;
+    }
+
+    fn close(&mut self) {
+        if let Some(b) = self.current.take()
+            && b.text.chars().any(|c| c != '\0' && !c.is_whitespace())
+        {
+            self.blocks.push(b);
+        }
+    }
+
+    fn block(&mut self) -> &mut TextBlock {
+        if self.current.is_none() {
+            self.open(false);
+        }
+        self.current.as_mut().expect("block is open")
+    }
+
+    /// Append `text` that starts at source offset `at`; `exact` when it is the source slice
+    /// itself (otherwise every byte maps to `at`, e.g. a decoded entity).
+    fn push(&mut self, text: &str, at: usize, exact: bool) {
+        if self.in_code || self.skip > 0 || text.is_empty() {
+            return;
+        }
+        let b = self.block();
+        let pos = b.text.len() as u32;
+        let at = at as u32;
+        if exact {
+            let continues = b
+                .offsets
+                .last()
+                .is_some_and(|(pb, ps)| pos - pb == at.wrapping_sub(*ps) && at >= *ps);
+            if !continues {
+                b.offsets.push((pos, at));
+            }
+        } else {
+            for (i, _) in text.char_indices() {
+                b.offsets.push((pos + i as u32, at));
+            }
+        }
+        b.text.push_str(text);
+    }
+
+    fn event(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str) {
+        match event {
+            Event::Start(Tag::Paragraph | Tag::Heading { .. } | Tag::TableHead | Tag::TableRow) => {
+                self.open(true)
+            }
+            Event::End(
+                TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::TableHead | TagEnd::TableRow,
+            ) => self.close(),
+            Event::Start(Tag::TableCell) => {}
+            Event::End(TagEnd::TableCell) => self.push("\0", range.end, true),
+            Event::Start(Tag::CodeBlock(_)) => {
+                self.close();
+                self.in_code = true;
+            }
+            Event::End(TagEnd::CodeBlock) => self.in_code = false,
+            Event::Start(Tag::Image { .. }) => {
+                self.push("\0", range.start, true);
+                self.skip += 1;
+            }
+            Event::End(TagEnd::Image) => self.skip = self.skip.saturating_sub(1),
+            Event::Start(Tag::Link { link_type, .. }) => {
+                let auto = matches!(link_type, LinkType::Autolink | LinkType::Email);
+                if auto {
+                    self.push("\0", range.start, true);
+                    self.skip += 1;
+                }
+                self.links.push(auto);
+            }
+            Event::End(TagEnd::Link) => {
+                if self.links.pop() == Some(true) {
+                    self.skip = self.skip.saturating_sub(1);
+                }
+            }
+            Event::Start(
+                Tag::Emphasis
+                | Tag::Strong
+                | Tag::Strikethrough
+                | Tag::Superscript
+                | Tag::Subscript,
+            )
+            | Event::End(
+                TagEnd::Emphasis
+                | TagEnd::Strong
+                | TagEnd::Strikethrough
+                | TagEnd::Superscript
+                | TagEnd::Subscript,
+            ) => {}
+            Event::Text(t) => {
+                let exact = src.get(range.clone()) == Some(t.as_ref());
+                self.push(t, range.start, exact);
+            }
+            Event::Code(_)
+            | Event::InlineHtml(_)
+            | Event::InlineMath(_)
+            | Event::FootnoteReference(_) => self.push("\0", range.start, true),
+            Event::SoftBreak | Event::HardBreak => {
+                if self.current.is_some() {
+                    self.push(" ", range.start, true);
+                }
+            }
+            // Any other block-level start or end ends text read directly in a list item.
+            _ => {
+                if !self.explicit {
+                    self.close();
+                }
+            }
+        }
+    }
 }
 
 /// pulldown-cmark options used everywhere plumb parses markdown.
@@ -88,7 +255,9 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         issues: Vec::new(),
         len: src.len(),
         ignored_markers: Vec::new(),
+        text_blocks: Vec::new(),
     };
+    let mut collector = TextCollector::default();
     // Index of the heading whose marker block is still open, and the source offset where the
     // zone's last element (the heading or a marker block) ended. Any non-blank source text
     // between that offset and the next HTML block closes the zone, even if it produced no
@@ -139,6 +308,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
             }
             continue;
         }
+        collector.event(&event, &range, src);
         if let Some((h, _)) = in_heading.as_mut() {
             match event {
                 Event::End(TagEnd::Heading(_)) => {
@@ -204,6 +374,8 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     for h in &mut out.headings {
         h.text = h.text.trim().to_string();
     }
+    collector.close();
+    out.text_blocks = collector.blocks;
     out
 }
 

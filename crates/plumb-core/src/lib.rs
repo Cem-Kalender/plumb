@@ -14,6 +14,7 @@ pub mod impact;
 mod json_text;
 pub mod lockfile;
 pub mod mcp_tools;
+pub mod mentions;
 pub mod model;
 pub mod output;
 pub mod parse;
