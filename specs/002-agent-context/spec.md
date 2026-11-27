@@ -130,7 +130,9 @@ CI pipelines.
   agent environment's project directory and is pinned in tests (FR-029).
 - Q: What are the MCP size thresholds? → A: Text rendering capped at 9,000 characters (as the
   hooks); the serialized JSON is replaced by an explicit notice above 40,000 characters, below
-  Claude Code's 50,000-character file threshold (FR-042a).
+  Claude Code's 50,000-character file threshold (FR-042a). *Superseded by "Session 2026-11-27
+  (spike results, product lead)": the 40,000-character cap applies to the serialized
+  `structuredContent`, which is cut at whole entries with an explicit truncation object.*
 
 ### Session 2026-11-27 (spike results, product lead)
 

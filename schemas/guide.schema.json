@@ -4,25 +4,25 @@
   "description": "The envelope shared by all commands.",
   "type": "object",
   "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
     "command": {
       "type": "string"
     },
     "complete": {
       "type": "boolean"
     },
+    "result": {
+      "$ref": "#/$defs/GuideResult"
+    },
     "errors": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/OutputError"
       }
-    },
-    "plumb_format": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
-    },
-    "result": {
-      "$ref": "#/$defs/GuideResult"
     }
   },
   "required": [
@@ -33,18 +33,14 @@
     "errors"
   ],
   "$defs": {
-    "CheckStatus": {
-      "description": "`--check` outcome (contracts/output-json.md).",
-      "type": "string",
-      "enum": [
-        "match",
-        "mismatch"
-      ]
-    },
     "GuideResult": {
       "description": "The `result` object of `guide` (contracts/output-json.md).",
       "type": "object",
       "properties": {
+        "path": {
+          "description": "The guide file, relative to the corpus root (`..` segments when an explicit `--out`\nlies outside it).",
+          "type": "string"
+        },
         "check": {
           "description": "`null` when the guide was written.",
           "anyOf": [
@@ -55,37 +51,33 @@
               "type": "null"
             }
           ]
-        },
-        "path": {
-          "description": "The guide file, relative to the corpus root (`..` segments when an explicit `--out`\nlies outside it).",
-          "type": "string"
         }
       },
       "required": [
         "path"
       ]
     },
+    "CheckStatus": {
+      "description": "`--check` outcome (contracts/output-json.md).",
+      "type": "string",
+      "enum": [
+        "match",
+        "mismatch"
+      ]
+    },
     "OutputError": {
       "description": "An input or schema error that is not a finding (exit codes 3–5).",
       "type": "object",
       "properties": {
-        "code": {
-          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "key": {
-          "description": "Dotted key in `plumb.toml`, for schema errors.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "kind": {
           "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
           "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "line": {
           "type": [
@@ -95,14 +87,22 @@
           "format": "uint32",
           "minimum": 0
         },
-        "message": {
-          "type": "string"
-        },
-        "path": {
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
         }
       },
       "required": [

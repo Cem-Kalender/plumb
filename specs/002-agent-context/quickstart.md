@@ -54,7 +54,9 @@ the searched directories and the fix.
 ## 5. MCP (US6)
 
 1. `plumb --root kb mcp < tests/mcp/session-status.jsonl` → responses equal the golden file.
-2. Call `status` and compare `structuredContent` (minus `exit_code`) with `plumb status --format json`.
+2. Call `status` and compare `structuredContent` (minus `exit_code`, `guidance` and `truncation`)
+   with `plumb status --format json`. A result whose serialized `structuredContent` would exceed
+   40,000 characters is cut at whole entries and carries `truncation` (contracts/mcp.md).
 3. Change a description in `plumb.toml` mid-session → `notifications/tools/list_changed`, and the
    next `tools/list` shows the new description.
 

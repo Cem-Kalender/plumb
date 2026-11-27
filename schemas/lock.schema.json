@@ -4,25 +4,25 @@
   "description": "The envelope shared by all commands.",
   "type": "object",
   "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
     "command": {
       "type": "string"
     },
     "complete": {
       "type": "boolean"
     },
+    "result": {
+      "$ref": "#/$defs/LockResult"
+    },
     "errors": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/OutputError"
       }
-    },
-    "plumb_format": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
-    },
-    "result": {
-      "$ref": "#/$defs/LockResult"
     }
   },
   "required": [
@@ -33,80 +33,13 @@
     "errors"
   ],
   "$defs": {
-    "Address": {
-      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
-      "type": "string"
-    },
-    "Finding": {
-      "description": "A validation finding (data-model.md `Finding`). `fix` is always present (FR-010);\n`suggestion` is a deterministic hint added after findings are final (Principle I).\nAll findings are errors.",
-      "type": "object",
-      "properties": {
-        "fix": {
-          "type": "string"
-        },
-        "line": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        "message": {
-          "type": "string"
-        },
-        "path": {
-          "$ref": "#/$defs/RelPath"
-        },
-        "related": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Location"
-          }
-        },
-        "rule": {
-          "$ref": "#/$defs/RuleCode"
-        },
-        "suggestion": {
-          "description": "Omitted from JSON when absent (contracts/findings.md: \"present when\").",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "value": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "rule",
-        "path",
-        "line",
-        "value",
-        "message",
-        "fix",
-        "related"
-      ]
-    },
-    "Location": {
-      "description": "A position in the corpus: corpus-relative path and 1-based line.",
-      "type": "object",
-      "properties": {
-        "line": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        "path": {
-          "$ref": "#/$defs/RelPath"
-        }
-      },
-      "required": [
-        "path",
-        "line"
-      ]
-    },
     "LockResult": {
       "description": "The `result` object of `lock` (contracts/output-json.md). `untouched` is additive: the\nfindings in untouched files that are listed without blocking (FR-024).",
       "type": "object",
       "properties": {
+        "written": {
+          "type": "boolean"
+        },
         "check": {
           "description": "`match` / `mismatch` with `--check`, otherwise `null`.",
           "type": [
@@ -117,19 +50,16 @@
         "refused_by": {
           "$ref": "#/$defs/RefusedBy"
         },
-        "untouched": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Finding"
-          }
-        },
         "untouched_findings": {
           "type": "integer",
           "format": "uint",
           "minimum": 0
         },
-        "written": {
-          "type": "boolean"
+        "untouched": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
         }
       },
       "required": [
@@ -137,51 +67,6 @@
         "refused_by",
         "untouched_findings",
         "untouched"
-      ]
-    },
-    "OutputError": {
-      "description": "An input or schema error that is not a finding (exit codes 3–5).",
-      "type": "object",
-      "properties": {
-        "code": {
-          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "key": {
-          "description": "Dotted key in `plumb.toml`, for schema errors.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "kind": {
-          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
-          "type": "string"
-        },
-        "line": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint32",
-          "minimum": 0
-        },
-        "message": {
-          "type": "string"
-        },
-        "path": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "kind",
-        "message"
       ]
     },
     "RefusedBy": {
@@ -207,9 +92,53 @@
         "unresolved"
       ]
     },
-    "RelPath": {
-      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
-      "type": "string"
+    "Finding": {
+      "description": "A validation finding (data-model.md `Finding`). `fix` is always present (FR-010);\n`suggestion` is a deterministic hint added after findings are final (Principle I).\nAll findings are errors.",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/RuleCode"
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "value": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "suggestion": {
+          "description": "Omitted from JSON when absent (contracts/findings.md: \"present when\").",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "related": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Location"
+          }
+        }
+      },
+      "required": [
+        "rule",
+        "path",
+        "line",
+        "value",
+        "message",
+        "fix",
+        "related"
+      ]
     },
     "RuleCode": {
       "type": "string",
@@ -251,10 +180,38 @@
         "acks.malformed"
       ]
     },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "Location": {
+      "description": "A position in the corpus: corpus-relative path and 1-based line.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "line"
+      ]
+    },
     "StaleEntry": {
       "description": "data-model.md `StaleEntry`.",
       "type": "object",
       "properties": {
+        "dependent": {
+          "$ref": "#/$defs/Address"
+        },
+        "dependency": {
+          "$ref": "#/$defs/Address"
+        },
         "baseline_fp": {
           "description": "The dependency's fingerprint in the baseline lock.",
           "type": "string"
@@ -262,12 +219,6 @@
         "current_fp": {
           "description": "The dependency's fingerprint now, or `deleted`.",
           "type": "string"
-        },
-        "dependency": {
-          "$ref": "#/$defs/Address"
-        },
-        "dependent": {
-          "$ref": "#/$defs/Address"
         },
         "status": {
           "$ref": "#/$defs/StaleStatus"
@@ -281,6 +232,10 @@
         "status"
       ]
     },
+    "Address": {
+      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "type": "string"
+    },
     "StaleStatus": {
       "description": "data-model.md `StaleEntry.status`.",
       "type": "string",
@@ -288,6 +243,51 @@
         "unresolved",
         "updated",
         "acknowledged"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "message"
       ]
     }
   }

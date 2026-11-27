@@ -289,11 +289,15 @@ insertion-ordered instead of sorted, in every crate, because Cargo unifies featu
 | `lib.rs` `emit_errors` `Envelope::new(…, Value::Null, …)` | No: `null`, no map. |
 | `hook.rs` `block()` `json!({"decision", "reason"})` | No: insertion order equals sorted order. |
 | `hook.rs` `post_context()` `json!({"hookSpecificOutput": {"hookEventName", "additionalContext"}})` | **Yes, bytes change**: sorted gave `additionalContext` before `hookEventName`; insertion order gives `hookEventName` first. Still deterministic (fixed by the source), now matches the example in 001 contracts/cli.md, and key order has no meaning to Claude Code. No golden compares these bytes (the hook tests parse the JSON). Accepted. |
+| `schemars` (feature `json-schema`): builds every schema in a `serde_json::Map` | **Yes, bytes change** (missed in the first audit, found in Phase 1 review): `schemas/*.schema.json` keys go from alphabetical to declaration order (schemars' insertion order). All 13 files regenerated with `PLUMB_UPDATE_SCHEMAS=1`; old and new parse to equal JSON (key order only). Still deterministic. The MCP `outputSchema` (built from the same schemas) inherits declaration order. Accepted (product lead). |
 | `hook.rs` parsing hook stdin into `Value` (post-edit, stop) | No: read by key only, never re-serialized. |
 | Also checked: `lockfile.rs`, `acks.rs` (parse, `get`/`len`/`keys().all`), `plumb-fixtures` `mutate.rs` (parse, read by key) | No: order-insensitive. |
 
-With the feature enabled, `cargo test --workspace` and `cargo test -p plumb-core --features
-json-schema` (committed `schemas/` drift test) pass unchanged; fmt and clippy `-D warnings` clean.
+Byte changes, both accepted: the post-edit payload key order (`hookEventName` first) and the
+`schemas/` key order (declaration order). The first audit wrongly recorded the `json-schema` drift
+test as passing unchanged; it fails until `schemas/` is regenerated. After regeneration the full
+gate passes: fmt, clippy `-D warnings`, `cargo test --workspace`, `cargo test -p plumb-core
+--features json-schema`.
 `Cargo.lock` gains `foldhash 0.2.0` (serde_json's `IndexMap` hasher; affects lookup only, never
 iteration order); `indexmap` was already in the tree. The feature line in `Cargo.toml` carries a
 one-line reason. Rule for new code: any `Value` map that reaches output must be built in the

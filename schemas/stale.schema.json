@@ -4,25 +4,25 @@
   "description": "The envelope shared by all commands.",
   "type": "object",
   "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
     "command": {
       "type": "string"
     },
     "complete": {
       "type": "boolean"
     },
+    "result": {
+      "$ref": "#/$defs/StaleResult"
+    },
     "errors": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/OutputError"
       }
-    },
-    "plumb_format": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
-    },
-    "result": {
-      "$ref": "#/$defs/StaleResult"
     }
   },
   "required": [
@@ -33,84 +33,41 @@
     "errors"
   ],
   "$defs": {
-    "Address": {
-      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
-      "type": "string"
-    },
-    "OutputError": {
-      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+    "StaleResult": {
+      "description": "The `result` object of `stale` (contracts/output-json.md). `baseline` is `null` when there\nis no baseline (exit 4).",
       "type": "object",
       "properties": {
-        "code": {
-          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+        "baseline": {
           "type": [
             "string",
             "null"
           ]
         },
-        "key": {
-          "description": "Dotted key in `plumb.toml`, for schema errors.",
-          "type": [
-            "string",
-            "null"
-          ]
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StaleEntry"
+          }
         },
-        "kind": {
-          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
-          "type": "string"
-        },
-        "line": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint32",
-          "minimum": 0
-        },
-        "message": {
-          "type": "string"
-        },
-        "path": {
-          "type": [
-            "string",
-            "null"
-          ]
+        "counts": {
+          "$ref": "#/$defs/StaleCounts"
         }
       },
       "required": [
-        "kind",
-        "message"
-      ]
-    },
-    "StaleCounts": {
-      "type": "object",
-      "properties": {
-        "acknowledged": {
-          "type": "integer",
-          "format": "uint",
-          "minimum": 0
-        },
-        "unresolved": {
-          "type": "integer",
-          "format": "uint",
-          "minimum": 0
-        },
-        "updated": {
-          "type": "integer",
-          "format": "uint",
-          "minimum": 0
-        }
-      },
-      "required": [
-        "unresolved",
-        "updated",
-        "acknowledged"
+        "entries",
+        "counts"
       ]
     },
     "StaleEntry": {
       "description": "data-model.md `StaleEntry`.",
       "type": "object",
       "properties": {
+        "dependent": {
+          "$ref": "#/$defs/Address"
+        },
+        "dependency": {
+          "$ref": "#/$defs/Address"
+        },
         "baseline_fp": {
           "description": "The dependency's fingerprint in the baseline lock.",
           "type": "string"
@@ -118,12 +75,6 @@
         "current_fp": {
           "description": "The dependency's fingerprint now, or `deleted`.",
           "type": "string"
-        },
-        "dependency": {
-          "$ref": "#/$defs/Address"
-        },
-        "dependent": {
-          "$ref": "#/$defs/Address"
         },
         "status": {
           "$ref": "#/$defs/StaleStatus"
@@ -137,30 +88,9 @@
         "status"
       ]
     },
-    "StaleResult": {
-      "description": "The `result` object of `stale` (contracts/output-json.md). `baseline` is `null` when there\nis no baseline (exit 4).",
-      "type": "object",
-      "properties": {
-        "baseline": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "counts": {
-          "$ref": "#/$defs/StaleCounts"
-        },
-        "entries": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/StaleEntry"
-          }
-        }
-      },
-      "required": [
-        "entries",
-        "counts"
-      ]
+    "Address": {
+      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "type": "string"
     },
     "StaleStatus": {
       "description": "data-model.md `StaleEntry.status`.",
@@ -169,6 +99,76 @@
         "unresolved",
         "updated",
         "acknowledged"
+      ]
+    },
+    "StaleCounts": {
+      "type": "object",
+      "properties": {
+        "unresolved": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "updated": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "acknowledged": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "unresolved",
+        "updated",
+        "acknowledged"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "message"
       ]
     }
   }
