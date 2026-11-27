@@ -292,6 +292,27 @@ fn mutated(mutation: &str) -> tempfile::TempDir {
             "    - rule-late-fees\n",
             "    - rule-late-fees\n  see-also:\n    - def-invoice\n",
         ),
+        // Flow-style `refs` list: two references on one line, one resolved and one not.
+        "flow-refs" => replace(
+            d,
+            "procedures/refunds.md",
+            "  see-also:\n    - rule-late-fees\n",
+            "  see-also: [rule-late-fees, rule-nope]\n",
+        ),
+        // The same in block style (control): the unresolved item has its own line.
+        "block-refs" => replace(
+            d,
+            "procedures/refunds.md",
+            "    - rule-late-fees\n",
+            "    - rule-late-fees\n    - rule-nope\n",
+        ),
+        // A second reference marker on its own line (control).
+        "marker-own-line" => replace(
+            d,
+            "procedures/refunds.md",
+            "<!-- plumb:requires rule-discounts -->\n",
+            "<!-- plumb:requires rule-discounts -->\n<!-- plumb:requires rule-nope -->\n",
+        ),
         // An anchor that is not a slug: rejected, the section is not a node.
         "anchor-rejected" => replace(
             d,
@@ -313,7 +334,7 @@ fn warning_depends_on_what_the_finding_dropped() {
     const MALFORMED: &str = "<!-- plumb:anchor a b -->";
     /// (mutation, expected findings as (rule, value), line of the refunds marker, warns)
     type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], u32, bool);
-    let cases: [Case; 12] = [
+    let cases: [Case; 15] = [
         (
             "id-wrong-prefix",
             &[("id.format", "defn-credit")],
@@ -382,6 +403,24 @@ fn warning_depends_on_what_the_finding_dropped() {
             true,
         ),
         ("anchor-rejected", &[("anchor.format", "Notes_X")], 13, true),
+        (
+            "flow-refs",
+            &[("ref.unknown-target", "rule-nope")],
+            12,
+            true,
+        ),
+        (
+            "block-refs",
+            &[("ref.unknown-target", "rule-nope")],
+            14,
+            true,
+        ),
+        (
+            "marker-own-line",
+            &[("ref.unknown-target", "rule-nope")],
+            13,
+            true,
+        ),
     ];
     for (mutation, findings, refunds_line, removes) in cases {
         let dir = mutated(mutation);
@@ -419,4 +458,31 @@ fn warning_depends_on_what_the_finding_dropped() {
             "{mutation}"
         );
     }
+}
+
+/// Two well-formed reference markers on one line are both malformed (a marker must be alone on
+/// its line), so neither reference is in the graph: `proc-refunds#step-1` drops out as a
+/// dependent and both declarations count as missing.
+#[test]
+fn two_markers_on_one_line_count_both() {
+    let dir = impact_graph_copy();
+    replace(
+        dir.path(),
+        "procedures/refunds.md",
+        "<!-- plumb:requires rule-discounts -->\n",
+        "<!-- plumb:requires rule-discounts --><!-- plumb:requires rule-nope -->\n",
+    );
+    let out = assert_deterministic(&["impact", "rule-payment-terms#limits"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        "queried rule-payment-terms\n\
+         queried rule-payment-terms#limits\n\
+         direct 1 proc-invoice-approval#step-1 (hard) via procedures/invoice-approval.md:10\n\
+         direct 1 rule-discounts (hard) via rules/discounts.md:7\n\
+         transitive 2 proc-collections (hard) via procedures/collections.md:7\n\
+         plumb impact: review if `rule-payment-terms#limits` changes: 2 direct dependents, 1 transitive dependent; \
+         2 declared documents, sections or references are missing from the graph, \
+         so dependents may be missing: run `plumb validate`\n"
+    );
 }

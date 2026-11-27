@@ -147,7 +147,8 @@ pub struct Document {
     /// document.
     pub frontmatter_block: bool,
     /// 002 FR-038: lines of anchor and reference declarations the parser ignored, so they never
-    /// reach the graph: misplaced and level-1 markers, frontmatter `refs` entries of the wrong
+    /// reach the graph: misplaced and level-1 markers, markers malformed only in layout (several
+    /// on a line, other content on the line, spread over lines), frontmatter `refs` entries of the wrong
     /// shape, and references inside a duplicate key that YAML parsing dropped. In line order.
     pub ignored_declarations: Vec<u32>,
     /// Syntax-level findings from parsing; semantic rules come from validation.

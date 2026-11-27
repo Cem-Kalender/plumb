@@ -35,9 +35,10 @@ pub struct ParsedMarkdown {
     pub headings: Vec<Heading>,
     pub issues: Vec<Issue>,
     pub len: usize,
-    /// Well-formed markers that are ignored because they are misplaced or under a level-1
-    /// heading (`marker.misplaced`, `marker.level1`), with their lines: declarations that are
-    /// not in the graph (002 FR-038).
+    /// Markers that are ignored because they are misplaced, under a level-1 heading or malformed
+    /// only in layout (`marker.misplaced`, `marker.level1`, and `marker.malformed` when the
+    /// comment on its own would declare an anchor or reference), with their lines:
+    /// declarations that are not in the graph (002 FR-038).
     pub ignored_markers: Vec<(MarkerKind, u32)>,
 }
 
@@ -217,7 +218,12 @@ fn inline_html(html: &str, start: usize, lines: &LineIndex, out: &mut ParsedMark
                 out.issues.push(misplaced(line, raw));
                 out.ignored_markers.push((kind, line));
             }
-            LineClass::Malformed(reason) => out.issues.push(malformed(line, raw, &reason)),
+            LineClass::Malformed(reason) => {
+                out.issues.push(malformed(line, raw, &reason));
+                if let Some(kind) = super::markers::intended_marker(raw) {
+                    out.ignored_markers.push((kind, line));
+                }
+            }
             LineClass::NotPlumb => {}
         }
     }
@@ -264,7 +270,12 @@ fn html_block_markers(
         let raw = &text[c.range.clone()];
         match c.class {
             LineClass::NotPlumb => {}
-            LineClass::Malformed(reason) => out.issues.push(malformed(line, raw, &reason)),
+            LineClass::Malformed(reason) => {
+                out.issues.push(malformed(line, raw, &reason));
+                if let Some(kind) = super::markers::intended_marker(raw) {
+                    out.ignored_markers.push((kind, line));
+                }
+            }
             LineClass::Marker(kind) => match zone {
                 Some(h) if out.headings[h].level == 1 => {
                     out.issues.push(level1(line, raw));

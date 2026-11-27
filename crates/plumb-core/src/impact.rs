@@ -115,11 +115,14 @@ pub struct ImpactResult {
 /// not from which rules fired:
 ///
 /// - a document: a corpus file that starts a frontmatter block but has no file node (no usable
-///   ID, or an ID declared twice), and a corpus file that could not be read as text;
+///   ID, or an ID declared twice), and a corpus file whose content or path is not valid
+///   UTF-8 (`file.encoding`). Files that cannot be opened or have an invalid corpus path are
+///   not counted: nothing is known about what they declare (they are input errors, exit 5);
 /// - a section: a heading's anchor (its first anchor marker) that is not a section node (a
 ///   rejected anchor, an anchor declared twice, or a file without a node);
 /// - a reference: a declared reference (frontmatter `refs` item or reference marker) that is
-///   not an edge, including references without a source address;
+///   not an edge, matched one by one on (location, type, target), so references sharing a line
+///   are told apart; including references without a source address;
 /// - an anchor or reference declaration the parser ignored (`Document::ignored_declarations`).
 ///
 /// Problems that leave the graph as it is (fields, types, constraints, cycles, a malformed
@@ -127,17 +130,18 @@ pub struct ImpactResult {
 /// nothing. Linear in the parsed corpus (plus ordered lookups).
 fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
     let graph = &parsed.graph;
-    let edges: BTreeSet<&Location> = graph
-        .edges()
-        .into_iter()
-        .filter_map(|(_, _, kind)| {
-            crate::work::step(1);
-            match kind {
-                EdgeKind::Ref { loc, .. } => Some(loc),
-                EdgeKind::Contains => None,
-            }
-        })
-        .collect();
+    // Reference edges as a multiset keyed by (location, type, target): several references can
+    // share a line (a flow-style `refs` list), so a location alone does not identify one.
+    let mut edges: BTreeMap<(&Location, &str, &str), usize> = BTreeMap::new();
+    for (_, to, kind) in graph.edges() {
+        crate::work::step(1);
+        if let EdgeKind::Ref { loc, ref_type, .. } = kind {
+            crate::work::lookup(edges.len());
+            *edges
+                .entry((loc, ref_type.as_str(), to.as_str()))
+                .or_default() += 1;
+        }
+    }
     let mut dropped = corpus
         .input_errors
         .iter()
@@ -162,8 +166,13 @@ fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
         dropped += d.rejected_anchors.len();
         for r in d.references() {
             crate::work::lookup(edges.len());
-            if !edges.contains(&r.loc) {
-                dropped += 1;
+            // `Address::parse` keeps a valid target's text as it is, so the text is the key.
+            let edge = edges
+                .get_mut(&(&r.loc, r.ref_type.as_str(), r.target.as_str()))
+                .filter(|n| **n > 0);
+            match edge {
+                Some(n) => *n -= 1,
+                None => dropped += 1,
             }
         }
         dropped += d.unsourced_refs.len();
