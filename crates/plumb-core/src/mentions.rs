@@ -648,10 +648,10 @@ impl<'a> MentionIndex<'a> {
             }
         }
         if word_start && !self.terms.is_empty() {
+            // 001 normalization (`str::to_lowercase`, so a final sigma reads as `ς`): the
+            // first word of a term is a whole word, lowercased as a whole.
             word.clear();
-            for c in leading_word(rest).chars() {
-                word.extend(c.to_lowercase());
-            }
+            word.push_str(&leading_word(rest).to_lowercase());
             crate::work::lookup(self.terms.len());
             if let Some(cands) = self.terms.get(word.as_str()) {
                 for (term, doc) in cands {
@@ -939,40 +939,57 @@ struct Everything {
 }
 
 /// The byte length of the text at the start of `text` that matches the normalized `term`
-/// (lowercase per character, a whitespace run for each space), ending at a word boundary.
+/// (001 `normalize_term`: `str::to_lowercase` of the words, a whitespace run for each space),
+/// ending at a word boundary. Each of the term's words is compared with the text's
+/// whitespace-free chunk (the last one with a prefix of it) lowercased as a whole string, as
+/// `normalize_term` lowercases it (context-dependent mappings such as a final sigma agree, since
+/// the chunk ends where the term's word ends). Lowercasing maps a character to one to three
+/// characters, so only chunks and prefixes of at most as many characters as the term's word are
+/// lowercased: the work is bounded by the term's length.
 fn match_term(text: &str, term: &str) -> Option<usize> {
-    let mut want = term.chars().peekable();
-    let mut it = text.char_indices().peekable();
-    let mut end = 0;
-    while let Some(&tc) = want.peek() {
-        if tc == ' ' {
-            want.next();
-            let mut any = false;
-            while let Some(&(i, c)) = it.peek() {
-                if !c.is_whitespace() {
-                    break;
-                }
-                any = true;
-                end = i + c.len_utf8();
-                it.next();
+    let parts: Vec<&str> = term.split(' ').collect();
+    let mut pos = 0;
+    for (k, part) in parts.iter().enumerate() {
+        let want = part.chars().count();
+        let rest = &text[pos..];
+        // The chunk: the non-whitespace run here, read up to `want` characters (+1 to see
+        // whether it is longer).
+        let mut ends: Vec<usize> = Vec::with_capacity(want + 1);
+        for (i, c) in rest.char_indices() {
+            if c.is_whitespace() || ends.len() > want {
+                break;
             }
-            if !any {
+            ends.push(i + c.len_utf8());
+        }
+        let last = k + 1 == parts.len();
+        if !last {
+            // The whole chunk is the word.
+            let chunk_end = *ends.last()?;
+            if ends.len() > want
+                || !rest[chunk_end..].starts_with(char::is_whitespace)
+                || rest[..chunk_end].to_lowercase() != *part
+            {
                 return None;
             }
+            let ws = rest[chunk_end..]
+                .find(|c: char| !c.is_whitespace())
+                .unwrap_or(rest.len() - chunk_end);
+            pos += chunk_end + ws;
             continue;
         }
-        let (i, c) = it.next()?;
-        for lc in c.to_lowercase() {
-            if want.next() != Some(lc) {
-                return None;
+        // The last word: the shortest prefix of the chunk that lowercases to it and ends at a
+        // word boundary.
+        for &e in ends.iter().take(want) {
+            if rest[e..].starts_with(char::is_alphanumeric) {
+                continue;
+            }
+            if rest[..e].to_lowercase() == *part {
+                return Some(pos + e);
             }
         }
-        end = i + c.len_utf8();
+        return None;
     }
-    match it.peek() {
-        Some((_, c)) if c.is_alphanumeric() => None,
-        _ => Some(end),
-    }
+    None
 }
 
 /// `s` with every whitespace run as one space (data-model.md `Mention.text`: a line break or

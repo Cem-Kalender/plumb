@@ -17,7 +17,8 @@
 //! `validate`, `check`, `stale`, `lock --check`, `status`, `graph`, the stop hook, `impact` and
 //! `requirements` (with and without `--soft`, for the corpus's addresses) and `impact --changed`
 //! (for its files) must give the same exit codes and JSON results in all four variants, minus
-//! the advisory fields (`mentions`, status's `next_step`) and the injected marker text inside
+//! the advisory fields (`mentions`; status's `next_step` only when one side's is
+//! `link-mentions`) and the injected marker text inside
 //! returned texts. The test also checks that the variants really differ in their mentions
 //! (more mentions with the table, marked mentions with the markers), so it cannot pass because
 //! nothing changed.
@@ -357,18 +358,30 @@ fn normalize(v: &mut Value) {
 
 /// The comparable form of one command's JSON output: advisory fields removed, injected marker
 /// text removed from strings, the temporary directory replaced.
-fn comparable(command: &str, dir: &Path, out: &str) -> Value {
+fn comparable(dir: &Path, out: &str) -> Value {
     let out = out.replace(dir.to_str().unwrap(), "<DIR>");
     let mut v: Value = serde_json::from_str(&out).unwrap_or(Value::String(out.clone()));
     if let Some(r) = v.get_mut("result").and_then(Value::as_object_mut) {
         r.remove("mentions");
         r.remove("covers");
-        if command == "status" {
-            r.remove("next_step");
-        }
     }
     normalize(&mut v);
     v
+}
+
+/// `status`'s next step is compared too, unless one side's is `link-mentions` (the one
+/// advisory step): then both sides' next steps are left out.
+fn next_step_unless_link_mentions(a: &Value, b: &Value) -> (Value, Value) {
+    let kind = |v: &Value| v["result"]["next_step"]["kind"].clone();
+    let (mut a, mut b) = (a.clone(), b.clone());
+    if kind(&a) == "link-mentions" || kind(&b) == "link-mentions" {
+        for v in [&mut a, &mut b] {
+            if let Some(r) = v.get_mut("result").and_then(Value::as_object_mut) {
+                r.remove("next_step");
+            }
+        }
+    }
+    (a, b)
 }
 
 /// Every command's (exit code, comparable JSON), keyed by the command line.
@@ -378,7 +391,7 @@ fn outputs(dir: &Path) -> Outputs {
     let mut out = BTreeMap::new();
     let mut put = |args: &[&str], stdin: &str| {
         let (code, text) = run(dir, args, stdin);
-        out.insert(args.join(" "), (code, comparable(args[0], dir, &text)));
+        out.insert(args.join(" "), (code, comparable(dir, &text)));
     };
     for c in ["validate", "check", "stale", "status", "graph"] {
         put(&[c], "");
@@ -431,8 +444,21 @@ fn mention_counts(dir: &Path) -> (u64, u64) {
 fn mentions_change_no_result_and_no_exit_code() {
     let (mut fixtures_run, mut compared) = (0, 0);
     let (mut more_with_table, mut marked_with_markers) = (0, 0);
-    for (name, root) in fixtures() {
-        let original = read_tree(&root);
+    // Besides every fixture: invoicing without its snapshot, so the lock is out of date (next
+    // step `lock`) while the corpus has an unlinked mention; a leak of mentions into the
+    // lock-is-current decision turns it into `none` there.
+    let mut cases: Vec<(String, PathBuf, bool)> =
+        fixtures().into_iter().map(|(n, r)| (n, r, false)).collect();
+    cases.push((
+        "invoicing (no plumb.snapshot)".into(),
+        fixture_dir("invoicing"),
+        true,
+    ));
+    for (name, root, drop_snapshot) in cases {
+        let mut original = read_tree(&root);
+        if drop_snapshot {
+            original.remove("plumb.snapshot");
+        }
         let toml = String::from_utf8(original["plumb.toml"].clone()).unwrap();
         let tomls = [without_mentions(&toml), with_mentions(&toml)];
         // Inject with the table on (most mentions); the same files for both tables.
@@ -465,6 +491,7 @@ fn mentions_change_no_result_and_no_exit_code() {
                 Some((base_label, want, base_counts)) => {
                     for (cmd, (code, value)) in &got {
                         let (wcode, wvalue) = &want[cmd];
+                        let (value, wvalue) = &next_step_unless_link_mentions(value, wvalue);
                         assert_eq!(
                             code, wcode,
                             "{name}: exit code of `{cmd}` differs ({label} vs {base_label})"

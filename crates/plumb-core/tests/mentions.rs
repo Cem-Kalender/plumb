@@ -289,6 +289,11 @@ fn terms_with_mentions_terms() {
             (13, 50, t, "def-late-fee", T, "late fee", Unlinked),
             // `invoice` is declared twice (never matched); `credit note` once.
             (15, 32, t, "def-invoice", T, "credit note", Unlinked),
+            // `ΝΌΜΟΣ` (declared by `def-late-fee-waiver`) normalizes to `νόμος` (001:
+            // `str::to_lowercase`, a final sigma becomes `ς`): written as declared and in
+            // lowercase, both match.
+            (17, 5, t, "def-late-fee-waiver", T, "ΝΌΜΟΣ", Unlinked),
+            (17, 24, t, "def-late-fee-waiver", T, "νόμος", Unlinked),
         ],
     ));
     // `def-late-fee-waiver` uses its own term: not a mention.

@@ -4,6 +4,7 @@ type: definition
 title: Late fee waiver
 defines:
   - late fee waiver
+  - ΝΌΜΟΣ
 ---
 # Late fee waiver
 
