@@ -47,12 +47,13 @@ gaps:
 **Terms used in this spec** (in addition to 001's and 002's):
 
 - **Mention**: an occurrence, in the text of a corpus file, of the address of an existing node
-  (a document ID or a section address) or of a term declared in a document's terms field, matched
-  exactly (FR-001–FR-004).
+  (a document ID or a section address), of a configured name of a document (a value of a field
+  listed in `[mentions] names`), or of a term declared in a document's terms field, matched exactly
+  (FR-001–FR-004).
 - **Mentioning item**: the innermost section that contains the occurrence, or the file when the
   occurrence is outside every section.
-- **Mentioned item**: the node whose address was matched, or, for a term, the file that declares
-  the term.
+- **Mentioned item**: the node whose address was matched; for a name, the document that carries
+  it; for a term, the file that declares the term.
 - **Linked / marked / unlinked mention**: linked when a declared reference covers it (FR-005);
   marked when a mention marker in the text states that it is a plain mention (FR-007); unlinked
   otherwise.
@@ -62,6 +63,35 @@ gaps:
   reference types R" (FR-014–FR-020).
 - **Reference profile**: per reference type, which (source document type → target document type)
   pairs occur, with counts, plus suggested constraints (FR-021–FR-025).
+
+## Clarifications
+
+### Session 2026-11-27 (product lead, after the first draft)
+
+- Q: Which mention-marker form and scope? → A: Both: an inline marker covers the mentions in its
+  block (paragraph, heading, list item, table row); a marker-block line covers its section and
+  subsections. `mention` is a reserved marker keyword (FR-007).
+- Q: Are unlinked mentions *of* an edited or queried item in other documents (inbound) shown? → A:
+  Yes. The post-edit hook lists the mentions in the edited file and the inbound mentions of its
+  changed items; `impact` gains a separate advisory inbound list; `requirements` lists the mentions
+  in the item's own text; the MCP tools carry the same. Advisory only: never changes dependents,
+  exit codes or results (FR-010, FR-011).
+- Q: When is a mention linked? → A: When the mentioning item, an enclosing section or its file
+  declares a reference of any type to the mentioned item or to an item enclosing or inside it.
+  Hard vs soft stays the author's decision (002/FR-050 rule 5) (FR-005).
+- Q: Which unlinked mentions drive status's next step? → A: Counts for touched files and the whole
+  corpus; the next step only for mentions in touched files, only when nothing else is open, before
+  "run `plumb lock`" (FR-012).
+- Q: What is a path in the coverage query, and does the graph JSON gain field values? → A: The
+  traversal of `requirements` (upstream) / `impact` (downstream) restricted to the chosen reference
+  types, transitive, with optional max depth; X's own items never cover it. Graph file nodes gain
+  `fields` (additive, format 1) (FR-016, FR-028).
+- Addition by the product lead: documents are often named by a code or title rather than by their
+  plumb ID (NIST text says "WK-68", not "ctl-wk-68"). `[mentions] names = ["<field>", …]` lists
+  frontmatter fields whose exact values also count as names of their document; default none
+  (`title` only when listed). Exact, case-sensitive, same token boundaries as IDs, outside code and
+  markers. A name shared by two documents is ambiguous: never matched, listed once as an ambiguous
+  name in the mentions output, not a finding (FR-001a, FR-006).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -116,9 +146,13 @@ a mention marker) and confirm the mention is no longer unlinked, and that `valid
    **Given** `[mentions] terms = "uses-term"` and a section of `proc-credit-note` that writes "grace
    period" with no reference to `def-grace-period`, **Then** that term mention is reported with the
    suggested type `uses-term`.
-9. **Given** a mention inside a code span, a fenced code block, a plumb marker, frontmatter or a
+9. **Given** `[mentions] names = ["code"]` and documents with `code: WK-68` and `code: WK-69`,
+   **When** a section of another document writes "see WK-68(3)", **Then** it is a `name` mention of
+   the document with code `WK-68`; "WK-689" is not; **Given** two documents with the same code,
+   **Then** that code is never matched and is listed once as an ambiguous name.
+10. **Given** a mention inside a code span, a fenced code block, a plumb marker, frontmatter or a
    link destination, or `rule-payment-terms-v2` (a longer token), **Then** no mention is reported.
-10. **Given** touched files with unlinked mentions and nothing else open, **When** `plumb status`
+11. **Given** touched files with unlinked mentions and nothing else open, **When** `plumb status`
     runs, **Then** it shows the count and its next step is to link or mark them; **Given** any other
     open item, **Then** the count is shown but the next step is unchanged.
 
@@ -257,8 +291,10 @@ file; confirm `guide --check` and `plugin --check` detect the outdated guide.
 - **Mention marker naming an unknown address or covering nothing**: inert; `plumb mentions --all`
   lists it as unused. Not a finding (mentions are advisory), but a `plumb:mention` comment that does
   not parse is `marker.malformed`, as every malformed `plumb:` comment is.
-- **Mention marker for a term**: names the declaring document's ID (the mentioned item).
-- **Case**: addresses match byte-exactly (they are lowercase by grammar); terms match with 001's
+- **Mention marker for a term or name**: names the mentioned document's ID.
+- **A name that equals an ID or term**: matches never overlap; at one position the longest match
+  wins, and an address wins over a name or term of equal length.
+- **Case**: addresses and names match byte-exactly (addresses are lowercase by grammar); terms match with 001's
   term normalization (lowercase, whitespace runs as one space), at word boundaries; no stemming
   ("invoices" does not mention "invoice").
 - **Text before the first section** (under the level-1 heading): the mentioning item is the file.
@@ -290,6 +326,11 @@ otherwise.
   as a whole token. A token is bounded on both sides by the start or end of the text or by a
   character other than an ASCII letter, digit, `-` or `_`. When `<id>#<anchor>` names an existing
   section it is one mention of that section; otherwise the `<id>` alone is matched.
+- **FR-001a**: plumb MUST detect **name mentions** when `[mentions] names` lists frontmatter fields
+  (FR-006): an occurrence of a non-empty value of one of those fields (each item for a list field)
+  of a document, matched byte-exactly (case-sensitive) with the token boundaries of FR-001; the
+  mentioned item is that document's file. A value carried by more than one document is ambiguous:
+  never matched, and listed once in the mentions output under ambiguous names (not a finding).
 - **FR-002**: plumb MUST detect **term mentions** only when `[mentions] terms` is configured
   (FR-006): an occurrence of a term declared in a document's terms field (001/FR-036), matched with
   001's term normalization (Unicode default lowercase; every whitespace run counts as one space),
@@ -299,9 +340,10 @@ otherwise.
 - **FR-003**: Only text is scanned: the body of the file, including heading text, list items, table
   cells and link text. Excluded: frontmatter, code spans, fenced and indented code blocks, HTML
   comments (including all plumb markers), raw HTML, link and image destinations, and autolinks.
-  Matches never overlap: at each position the earliest-starting, then longest, match wins.
+  Matches never overlap: the earliest-starting, then longest, match wins; at equal start and length
+  an address wins over a name, and a name over a term.
 - **FR-004**: Not a mention: an occurrence whose mentioned item is the mentioning item's own file or
-  one of its sections, or a term the mentioning document declares itself. No fuzzy matching,
+  one of its sections, or a name or term of the mentioning document itself. No fuzzy matching,
   stemming, plural forms, titles or other heuristics (Principle I).
 
 **Mentions: linked, marked, unlinked**
@@ -309,11 +351,16 @@ otherwise.
 - **FR-005**: A mention of item T in mentioning item N is **linked** when N, or a section enclosing
   N, or N's file, declares a reference of any type (hard or soft, frontmatter or marker) whose target
   is T, a node enclosing T, or a node inside T.
-- **FR-006**: `plumb.toml` MAY contain a `[mentions]` table with optional keys `addresses` and
-  `terms`, each naming a reference type of the schema: the type a mention of that kind would
-  normally become (e.g. `terms = "uses-term"`). `terms` enables term mentions and requires a
-  `[terms]` table. Without the table, only address mentions are reported, with no suggested type.
-  An unknown reference type or `terms` without `[terms]` is a schema error (exit 3), with a
+- **FR-006**: `plumb.toml` MAY contain a `[mentions]` table with optional keys:
+  - `addresses`: a reference type of the schema, the type an address or name mention would
+    normally become;
+  - `terms`: a reference type, the type a term mention would normally become (e.g.
+    `terms = "uses-term"`); it enables term mentions and requires a `[terms]` table;
+  - `names`: a list of frontmatter field names whose values count as document names (FR-001a);
+    each must be a field declared for at least one document type and not the terms field; default
+    none.
+  Without the table, only address mentions are reported, with no suggested type. An unknown
+  reference type or field, or `terms` without `[terms]`, is a schema error (exit 3), with a
   suggestion like other schema errors.
 - **FR-007**: A mention is **marked** when a mention marker `<!-- plumb:mention <address> -->`
   naming T (the mentioned item, or a node enclosing it) applies to it. The marker states in the text
@@ -335,11 +382,12 @@ otherwise.
 - **FR-009**: plumb MUST provide `plumb mentions [<target>…] [--touched] [--all]`: the unlinked
   mentions of the corpus, or narrowed to mentioning items in the given files/addresses (and their
   sections) or in touched files (002 sense: changed since the baseline lock). Each entry: path,
-  line, column, mentioning item, mentioned item, kind (`address` or `term`), the matched text as
+  line, column, mentioning item, mentioned item, kind (`address`, `name` or `term`), the matched text as
   written, the suggested reference type (FR-006, or none), and both resolutions as ready commands or
   text: the `plumb link` command (with the suggested type, or a placeholder naming the hard and soft
   types) and the mention marker line. `--all` also lists linked and marked mentions with their
-  status and unused mention markers. Counts per status. Exit 0 whenever computed; 2, 3 and 5 as
+  status and unused mention markers. Counts per status. Ambiguous names (FR-001a) are listed once
+  each with the documents that carry them. Exit 0 whenever computed; 2, 3 and 5 as
   001.
 - **FR-010**: The post-edit hook MUST add, after the dependents and requirements, one block listing
   (a) the unlinked mentions in the edited file and (b) the unlinked mentions, anywhere in the corpus,
@@ -496,11 +544,12 @@ otherwise.
 
 ### Key Entities
 
-- **Mention**: mentioning item, mentioned item, kind (address or term), location (path, line,
+- **Mention**: mentioning item, mentioned item, kind (address, name or term), location (path, line,
   column), matched text, status (unlinked, linked, marked), suggested reference type.
 - **Mention marker**: an inline or marker-block comment naming an address; its scope (block or
   section); used or unused.
-- **Mention configuration**: optional reference types for address and term mentions.
+- **Mention configuration**: optional reference types for address/name and term mentions, and the
+  name fields.
 - **Selector**: document types, node kind, field conditions.
 - **Coverage result**: X and Y sizes, uncovered entries, optional covered entries with witness and
   path, the parameters as resolved.
@@ -537,7 +586,7 @@ installed as the plugin with the MCP server.
 
 Fixture and contract criteria:
 
-- **SC-006**: On fixture corpora with hand-written expectations, 100% of address and term mentions
+- **SC-006**: On fixture corpora with hand-written expectations, 100% of address, name and term mentions
   are reported with the exact location and status, and zero mentions are reported inside code,
   markers, frontmatter, link destinations or longer tokens.
 - **SC-007**: On every fixture corpus, adding or removing unlinked mentions and mention markers
@@ -562,7 +611,7 @@ Fixture and contract criteria:
   reference profile with copyable suggestions, the guide additions, the declared-only wording, JSON
   and schemas for everything, 001/002 principles and budgets) are fixed; this spec makes them
   precise.
-- **Inbound mentions** (FR-010 (b), FR-011): S1's edit is of the payment terms, and Q1/Q2 are
+- **Inbound mentions** (FR-010 (b), FR-011, decided): S1's edit is of the payment terms, and Q1/Q2 are
   read-only, so the mention of the edited or queried item in another document must be surfaced by
   the post-edit hook and by impact; mentions in the edited file alone would not reach the agent.
 - **Linked rule** (FR-005): any declared reference type counts, and containment on either side
@@ -570,7 +619,7 @@ Fixture and contract criteria:
 - **Status scope** (FR-012): only touched files drive the next step, so an existing corpus with many
   historical unlinked mentions does not change status's next step forever.
 - **Graph fields** (FR-028): added so scripts can filter by field values without reading files
-  (the NIST field-filter questions); this goes slightly beyond the feature description's item 6.
+  (the NIST field-filter questions); decided by the product lead.
 - **Coverage semantics** (FR-016) reuse requirements/impact traversal so that coverage agrees with
   the closure commands agents already use; multi-condition questions (for example "has active
   enhancements but none in the high baseline") are answered with two calls and the covered list.
@@ -582,8 +631,10 @@ Fixture and contract criteria:
 
 ### Non-goals
 
-- Inferring relations from prose meaning (numbers, paraphrases, titles); only exact names match.
+- Inferring relations from prose meaning (numbers, paraphrases); only exact IDs, addresses,
+  configured names and declared terms match.
 - An RDF/SPARQL engine or a Turtle export.
 - Changing the meaning of existing findings or exit codes.
 - Applying suggested constraints automatically.
 - Mentions of files by path or by markdown link destination.
+- Matching titles or names that are not listed in `[mentions] names`.
