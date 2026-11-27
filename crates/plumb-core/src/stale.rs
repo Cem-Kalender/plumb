@@ -16,8 +16,11 @@
 //! 002: the status order is [`pair_status`] (FR-004): `updated`, then `acknowledged`, then
 //! `escalated`, then `unresolved`. Only direct acknowledgements (without `origin`) apply to the
 //! direct pairs computed here. After them, [`crate::passed_on`] adds the passed-on pairs (US3,
-//! FR-020–FR-024) with `passed_on` set. The entry fields `question`, `caveat`, `change` and
-//! `requirements` are filled in by the 002 stories; until then they are `null`/empty.
+//! FR-020–FR-024) with `passed_on` set. The entry fields `question`, `caveat` and `change` are
+//! filled in by the 002 stories; until then they are `null`/empty. `requirements` is filled by
+//! [`pairs`], the one pipeline of stale, status and the completion check
+//! (crate::requirements::fill_stale, FR-027): those of the
+//! origin for a passed-on pair, else of the dependency.
 
 use std::collections::BTreeMap;
 
@@ -197,15 +200,18 @@ pub fn stale(corpus: &Corpus) -> Staleness {
 /// Every stale pair of the corpus against `baseline` with its final status (direct and
 /// passed-on, acknowledgements and escalations applied): [`stale_against`] with the corpus's
 /// `plumb.acks` and `plumb.escalations`. What `stale`, the completion check, `lock`, `ack` and
-/// `escalate` use.
+/// `escalate` use. Each entry carries the direct requirements of its changed address
+/// (crate::requirements::fill_stale, FR-027).
 pub fn pairs(corpus: &Corpus, parsed: &Parsed, baseline: &Lock) -> Vec<StaleEntry> {
-    stale_against(
+    let mut entries = stale_against(
         parsed,
         &corpus.schema,
         baseline,
         &crate::acks::entries(corpus),
         &crate::escalations::entries(corpus),
-    )
+    );
+    crate::requirements::fill_stale(corpus, parsed, &mut entries);
+    entries
 }
 
 /// Current fingerprints of every graph node (unambiguous file and section addresses).

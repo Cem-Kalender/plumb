@@ -9,5 +9,8 @@ For each validation finding below: (1) fix it; or (2) if only the user can decid
 2 unresolved stale dependents: their hard dependency changed since the last lock.
 - proc-approval#step-1 depends on rule-payment-terms#limits (changed): plumb ack proc-approval#step-1 --on rule-payment-terms#limits --reason "…" | plumb escalate proc-approval#step-1 --on rule-payment-terms#limits --question "…"
 - proc-archive depends on rule-payment-terms (changed): plumb ack proc-archive --on rule-payment-terms --reason "…" | plumb escalate proc-archive --on rule-payment-terms --question "…"
+The changed dependencies must stay consistent with their direct requirements (current text):
+- rule-payment-terms#limits requires reg-late-payment#article-4 (hard) via rules/payment-terms.md:7 (rule-payment-terms requires) — text: ## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n
+- rule-payment-terms requires reg-late-payment#article-4 (hard) via rules/payment-terms.md:7 (rule-payment-terms requires) — text: ## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n
 Fix the 1 validation finding in files you changed:
 - fix: rules/payment-terms.md:13: ref.unknown-target: no document has the ID `rule-nope` [rule-nope] — fix: fix the ID, or create the target document (plumb new) | plumb escalate --finding rules/payment-terms.md --rule ref.unknown-target --value rule-nope --question "…"

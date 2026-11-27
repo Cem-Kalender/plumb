@@ -19,7 +19,7 @@ path errors of kind `input` or `lock` (a file that cannot be found or read; data
 | Command | `result` |
 |---------|----------|
 | `escalate` | `{ "added": [Escalation], "pruned": [Escalation], "normalized": bool, "refused": { "code", "message" } \| null }` |
-| `requirements` | `{ "target": string, "items": [Address], "direct": [RequirementEntry], "transitive": [RequirementEntry], "soft": [RequirementEntry], "cycles": [CycleComponent], "soft_requested": bool, "refused": TargetError \| null }` — `items` = the target, its enclosing sections and its file (for a file: the file and all its sections) |
+| `requirements` | `{ "target": string, "items": [Address], "direct": [RequirementEntry], "transitive": [RequirementEntry], "soft": [RequirementEntry], "cycles": [CycleComponent], "soft_requested": bool, "refused": TargetError \| null }` — `items` = the target, its subsections, its enclosing sections and its file (for a file: the file and all its sections) |
 | `check` | `Completion` (data-model): `{ "outcome", "unresolved", "findings", "escalated_pairs", "escalated_findings", "new_caveats", "untouched_findings" }` |
 | `status` | `StatusReport`: `{ "baseline", "changed", "review", "escalated_pairs", "escalated_findings", "caveats", "inert_escalations", "touched_findings", "next_step": { "kind", "message", "command" \| null } }` — full `StaleEntry` objects including texts (the text rendering omits texts) |
 | `plugin` | `{ "files": [{ "path", "kind": "create" \| "modify" \| "unchanged" }], "check": "match" \| "mismatch" \| null, "mismatches": [RelPath], "refused": { "code", "message" } \| null }` |

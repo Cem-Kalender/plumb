@@ -244,6 +244,9 @@ pub struct ImpactChanged {
     pub no_baseline: bool,
     /// The validation findings in the target file (the post-edit adapter shows them first).
     pub file_findings: Vec<crate::validate::finding::Finding>,
+    /// 002 FR-028: the direct requirements of the changed items, with text (the post-edit
+    /// adapter shows them after the dependents). Not part of the `impact` JSON result.
+    pub requirements: Vec<crate::output::RequirementEntry>,
     pub complete: bool,
     pub errors: Vec<InputError>,
 }
@@ -331,12 +334,14 @@ pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChange
             }
         }
     }
+    let requirements = crate::requirements::of_changed(corpus, &parsed, &result.changed);
     let mut errors = corpus.input_errors.clone();
     errors.sort();
     ImpactChanged {
         result,
         no_baseline,
         file_findings,
+        requirements,
         complete: validation.complete,
         errors,
     }
@@ -371,7 +376,11 @@ fn file_seeds(g: &Graph, doc: &Document, file: &Address) -> Vec<NodeIndex> {
 
 /// Resolve the target to its seed nodes, or refuse it with a reason and, where possible, an
 /// acceptable suggestion (an existing, unambiguous address).
-fn resolve(corpus: &Corpus, parsed: &Parsed, target: &str) -> Result<Vec<NodeIndex>, TargetError> {
+pub(crate) fn resolve(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    target: &str,
+) -> Result<Vec<NodeIndex>, TargetError> {
     let g = &parsed.graph;
     let docs = &parsed.documents;
     // 1. A corpus path.
