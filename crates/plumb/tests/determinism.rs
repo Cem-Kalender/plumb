@@ -170,6 +170,102 @@ fn impact_fixture_cases() {
     }
 }
 
+/// 002 US4 (T057): `requirements` on every case of every fixture with an
+/// `expected-requirements/` directory, in both formats; a refused target exits 1, otherwise 0.
+#[test]
+fn requirements_fixture_cases() {
+    let mut cases: Vec<(String, String, bool, bool)> = Vec::new();
+    for e in std::fs::read_dir(fixture_dir("")).unwrap() {
+        let dir = e.unwrap().path();
+        let Ok(list) = std::fs::read_dir(dir.join("expected-requirements")) else {
+            continue;
+        };
+        let fixture = dir.file_name().unwrap().to_str().unwrap().to_string();
+        for c in list {
+            let text = std::fs::read_to_string(c.unwrap().path()).unwrap();
+            let exp: serde_json::Value = serde_json::from_str(&text).unwrap();
+            cases.push((
+                fixture.clone(),
+                exp["target"].as_str().unwrap().to_string(),
+                exp["soft"].as_bool().unwrap(),
+                exp.get("refused").is_some(),
+            ));
+        }
+    }
+    cases.sort();
+    assert!(cases.len() >= 8, "{cases:?}");
+    // The eval's invoicing corpus (S3, S5).
+    for target in [
+        "rule-payment-terms#standard-term",
+        "rule-retention#period",
+        "rules/payment-terms.md",
+    ] {
+        cases.push(("invoicing".into(), target.into(), true, false));
+    }
+    for (fixture, target, soft, refused) in cases {
+        for fmt in ["json", "text"] {
+            let mut args = vec!["--format", fmt, "requirements", target.as_str()];
+            if soft {
+                args.push("--soft");
+            }
+            let out = assert_deterministic(&args, &fixture_dir(&fixture));
+            let want = if refused { 1 } else { 0 };
+            assert_eq!(
+                out.code, want,
+                "{fixture} {target} {fmt}: {}{}",
+                out.stdout, out.stderr
+            );
+        }
+    }
+}
+
+/// 002 US4 (T057): `requirements` on a generated corpus of 1,000 files, for the source of the
+/// first `requires` edge in sorted order (an address with requirements) and its file.
+#[test]
+fn requirements_generated_1000() {
+    let dir = generated_corpus(3, 1000);
+    let out = assert_deterministic(&["--format", "json", "debug-parse"], dir.path());
+    let dump: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let edge = dump["result"]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e.as_str().unwrap())
+        .find(|e| e.contains(" -requires-> "))
+        .unwrap();
+    let source = edge.split(' ').next().unwrap().to_string();
+    let file = source.split('#').next().unwrap().to_string();
+    for target in [&source, &file] {
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(
+                &["--format", fmt, "requirements", target, "--soft"],
+                dir.path(),
+            );
+            assert_eq!(out.code, 0, "{target}: {}", out.stderr);
+            if fmt == "json" {
+                let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+                let direct = v["result"]["direct"].as_array().unwrap();
+                assert!(!direct.is_empty(), "{target}: no requirements");
+            }
+        }
+    }
+}
+
+/// 002 US4 (T057): stale entries with requirements (eval S5) are deterministic.
+#[test]
+fn stale_with_requirements() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("invoicing"), dir.path());
+    let p = dir.path().join("rules/retention.md");
+    let text = std::fs::read_to_string(&p).unwrap();
+    std::fs::write(&p, text.replace("for 7 years", "for 5 years")).unwrap();
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "stale"], dir.path());
+        assert_eq!(out.code, 1, "{}", out.stdout);
+        assert!(out.stdout.contains("reg-record-retention#article-2"));
+    }
+}
+
 /// US2 (T052): `impact` on a generated corpus of 1,000 files, on a heavily referenced address.
 #[test]
 fn impact_generated_1000() {

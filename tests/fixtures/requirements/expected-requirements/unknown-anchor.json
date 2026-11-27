@@ -1,0 +1,5 @@
+{
+  "target": "rule-terms#lat",
+  "soft": false,
+  "refused": {"rule": "ref.unknown-anchor", "value": "rule-terms#lat", "suggestion": "rule-terms#late"}
+}

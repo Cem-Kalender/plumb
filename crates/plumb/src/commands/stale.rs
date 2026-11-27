@@ -67,6 +67,9 @@ resolved: None,
         Format::Text => {
             for e in &s.result.entries {
                 let _ = writeln!(out, "{}", render::stale_line(e));
+                for r in &e.requirements {
+                    let _ = writeln!(out, "{}", render::requirement_line("  requirement", r));
+                }
             }
             errors.sort();
             // The summary line already says "no baseline"; print it once.

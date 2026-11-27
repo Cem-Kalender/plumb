@@ -50,6 +50,13 @@ pub enum Command {
         #[arg(long)]
         baseline: Option<PathBuf>,
     },
+    /// What a file ID, file path or section address requires (upstream), with the text of each
+    /// direct requirement.
+    Requirements {
+        target: String,
+        #[arg(long)]
+        soft: bool,
+    },
     /// Stale dependents and their status.
     Stale {
         #[arg(long)]
@@ -128,6 +135,7 @@ impl Command {
         match self {
             Command::Validate => "validate",
             Command::Impact { .. } => "impact",
+            Command::Requirements { .. } => "requirements",
             Command::Stale { .. } => "stale",
             Command::Lock { .. } => "lock",
             Command::Ack { .. } => "ack",

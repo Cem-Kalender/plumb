@@ -345,6 +345,25 @@ pub fn post_edit(
             .collect(),
         command: format!("plumb impact --changed {rel}"),
     });
+    if !run.requirements.is_empty() {
+        // FR-028: what the changed content must stay consistent with, after the dependents.
+        blocks.push(Block {
+            head: Some(format!(
+                "plumb: what changed has {} (current text); if the edit contradicts one, ask the user:",
+                render::plural(
+                    run.requirements.len(),
+                    "direct requirement",
+                    "direct requirements"
+                )
+            )),
+            entries: run
+                .requirements
+                .iter()
+                .map(|e| render::requirement_line("requirement", e))
+                .collect(),
+            command: format!("plumb requirements {rel}"),
+        });
+    }
     let (text, omitted) = cap(&head, &blocks);
     Reply {
         claude: Some(post_context(text)),
@@ -444,6 +463,31 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                     )
                 })
                 .collect(),
+            command: "plumb stale".into(),
+        });
+    }
+    // FR-027: the direct requirements of each changed address (the dependency, or the origin
+    // of a passed-on pair), once per address, in entry order.
+    let mut seen = std::collections::BTreeSet::new();
+    let requirement_lines: Vec<String> = r
+        .refused_by
+        .unresolved
+        .iter()
+        .map(|e| (e.passed_on.as_ref().map_or(&e.dependency, |p| &p.origin), e))
+        .filter(|(changed, _)| seen.insert(*changed))
+        .flat_map(|(changed, e)| {
+            e.requirements
+                .iter()
+                .map(move |q| format!("- {changed} requires {}", render::requirement_body(q)))
+        })
+        .collect();
+    if !requirement_lines.is_empty() {
+        blocks.push(Block {
+            head: Some(
+                "The changed dependencies must stay consistent with their direct requirements (current text):"
+                    .to_string(),
+            ),
+            entries: requirement_lines,
             command: "plumb stale".into(),
         });
     }

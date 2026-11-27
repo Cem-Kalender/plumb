@@ -23,7 +23,22 @@ expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
           "question": null,
           "caveat": null,
           "change": null,
-          "requirements": []
+          "requirements": [
+            {
+              "address": "reg-late-payment#article-4",
+              "distance": 1,
+              "class": "hard",
+              "via": [
+                {
+                  "from": "rule-payment-terms",
+                  "type": "requires",
+                  "path": "rules/payment-terms.md",
+                  "line": 7
+                }
+              ],
+              "text": "## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n"
+            }
+          ]
         },
         {
           "dependent": "proc-archive",
@@ -35,7 +50,22 @@ expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
           "question": null,
           "caveat": null,
           "change": null,
-          "requirements": []
+          "requirements": [
+            {
+              "address": "reg-late-payment#article-4",
+              "distance": 1,
+              "class": "hard",
+              "via": [
+                {
+                  "from": "rule-payment-terms",
+                  "type": "requires",
+                  "path": "rules/payment-terms.md",
+                  "line": 7
+                }
+              ],
+              "text": "## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n"
+            }
+          ]
         }
       ]
     },

@@ -683,3 +683,88 @@ fn error_paths_with_many_input_errors_stay_under_the_cap() {
     let (omitted, _) = notice(&r).expect("truncation notice");
     assert_eq!(omitted, 150 - shown);
 }
+
+// ---- requirements (002 US4, FR-027, FR-028) ----
+
+/// A temporary copy of the invoicing fixture with `replace` applied to `file`.
+fn invoicing_edit(file: &str, from: &str, to: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("invoicing"), dir.path());
+    let p = dir.path().join(file);
+    let text = std::fs::read_to_string(&p).unwrap();
+    assert!(text.contains(from), "{file}: {from}");
+    std::fs::write(&p, text.replace(from, to)).unwrap();
+    dir
+}
+
+const S5_REQUIREMENT: &str = r"requirement 1 reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
+
+/// Eval S5: the edit to `rule-retention#period` shows its dependent, then the requirement it
+/// must stay consistent with, with the current text. The unchanged sibling `#storage` and its
+/// requirement (`reg-record-retention#article-3`) are not listed.
+#[test]
+fn post_edit_lists_the_requirements_of_what_changed() {
+    let dir = invoicing_edit("rules/retention.md", "for 7 years", "for 5 years");
+    let file = abs(dir.path(), "rules/retention.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert_eq!(
+        ctx,
+        format!(
+            "plumb: the edit to rules/retention.md changed rule-retention, rule-retention#period. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:\n\
+             direct 1 proc-archiving#step-1 (hard) via procedures/archiving.md:11\n\
+             plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:\n\
+             {S5_REQUIREMENT}"
+        )
+    );
+}
+
+/// Eval S3: an edit to the standard payment term shows the late-payment article after the
+/// dependents.
+#[test]
+fn post_edit_s3_shows_article_3_after_the_dependents() {
+    let dir = invoicing_edit("rules/payment-terms.md", "within 30 days", "within 75 days");
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    let tail: Vec<&str> = ctx.lines().rev().take(2).collect();
+    assert_eq!(
+        tail,
+        [
+            r"requirement 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n",
+            "plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:",
+        ]
+    );
+    let dependents = ctx.find("\ndirect 1 ").expect("dependents shown");
+    assert!(dependents < ctx.find("\nrequirement 1 ").unwrap());
+}
+
+/// FR-027: the stop hook's block lists the changed dependency's requirements with their text.
+#[test]
+fn stop_lists_the_requirements_of_changed_dependencies() {
+    let dir = invoicing_edit("rules/retention.md", "for 7 years", "for 5 years");
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    let tail: Vec<&str> = r.lines().rev().take(2).collect();
+    assert_eq!(
+        tail,
+        [
+            format!(
+                "- rule-retention#period requires {}",
+                S5_REQUIREMENT.strip_prefix("requirement 1 ").unwrap()
+            )
+            .as_str(),
+            "The changed dependencies must stay consistent with their direct requirements (current text):",
+        ]
+    );
+    assert!(r.contains("- proc-archiving#step-1 depends on rule-retention#period (changed)"));
+}

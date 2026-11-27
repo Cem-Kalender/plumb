@@ -14,7 +14,7 @@ use crate::{Env, input_output_errors, load, render, resolve_root};
 /// turned into its corpus-relative path, so `plumb impact payment-terms.md` works from inside
 /// `rules/`. Anything else is passed on unchanged (an ID, an address, or a corpus-relative
 /// path given from the root).
-fn corpus_relative(target: &str, cwd: &Path, root: &Path) -> String {
+pub(crate) fn corpus_relative(target: &str, cwd: &Path, root: &Path) -> String {
     let candidate = cwd.join(target);
     if !candidate.is_file() {
         return target.to_string();

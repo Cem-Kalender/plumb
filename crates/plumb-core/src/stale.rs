@@ -15,8 +15,9 @@
 //!
 //! 002: the status order is [`pair_status`] (FR-004): `updated`, then `acknowledged`, then
 //! `escalated`, then `unresolved`. Only direct acknowledgements (without `origin`) apply to the
-//! direct pairs computed here. The entry fields `passed_on`, `question`, `caveat`, `change` and
-//! `requirements` are filled in by the 002 stories; until then they are `null`/empty.
+//! direct pairs computed here. The entry fields `passed_on`, `question`, `caveat` and `change`
+//! are filled in by the 002 stories; until then they are `null`/empty. `requirements` is filled
+//! by [`stale`] and the completion check (crate::requirements::fill_stale, FR-027).
 
 use std::collections::BTreeMap;
 
@@ -168,9 +169,10 @@ pub fn stale(corpus: &Corpus) -> Staleness {
         (None, Some(l)) => (Some(l), Some("committed")),
         (None, None) => (None, None),
     };
-    let entries = baseline.map_or_else(Vec::new, |b| {
+    let mut entries = baseline.map_or_else(Vec::new, |b| {
         stale_against(&parsed, &corpus.schema, b, &crate::acks::entries(corpus))
     });
+    crate::requirements::fill_stale(corpus, &parsed, &mut entries);
     let mut counts = StaleCounts::default();
     for e in &entries {
         match e.status {

@@ -2,9 +2,11 @@
 //! information the JSON lacks (Principle IV).
 
 use plumb_core::edit::Refusal;
-use plumb_core::impact::{Impact, ImpactEntry, ImpactResult};
+use plumb_core::graph::CycleComponent;
+use plumb_core::impact::{Impact, ImpactEntry, ImpactResult, TargetError};
 use plumb_core::lockfile::LockResult;
-use plumb_core::output::OutputError;
+use plumb_core::output::{OutputError, RequirementEntry};
+use plumb_core::requirements::{Requirements, RequirementsResult};
 use plumb_core::stale::{StaleEntry, Staleness};
 use plumb_core::validate::Validation;
 use plumb_core::validate::finding::Finding;
@@ -113,17 +115,7 @@ pub fn entry_line(list: &str, e: &ImpactEntry) -> String {
 pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(e) = &r.refused {
-        let mut s = format!(
-            "error: {}: {} [{}] — fix: {}",
-            e.rule.as_str(),
-            esc(&e.message),
-            esc(&e.value),
-            esc(&e.fix)
-        );
-        if let Some(sug) = &e.suggestion {
-            s.push_str(&format!(" (did you mean `{}`?)", esc(sug)));
-        }
-        lines.push(s);
+        lines.push(target_error_line(e));
         return lines;
     }
     for c in &r.changed {
@@ -139,28 +131,128 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
         lines.push(entry_line("soft", e));
     }
     for c in &r.cycles {
-        let mut chain = c
-            .example
-            .first()
-            .map(|s| s.from.to_string())
-            .unwrap_or_default();
-        for s in &c.example {
-            chain.push_str(if s.kind == "contains" {
-                " =contains=> "
-            } else {
-                " -> "
-            });
-            chain.push_str(s.to.as_str());
-        }
-        let members: Vec<&str> = c.members.iter().map(|m| m.as_str()).collect();
-        lines.push(format!(
-            "cycle {} ({}): {chain}{}",
-            members.len(),
-            members.join(", "),
-            if c.allowed { " (allowed)" } else { "" }
-        ));
+        lines.push(cycle_line(c));
     }
     lines
+}
+
+/// `error: <rule>: <message> [<value>] — fix: <fix>` for a refused target.
+fn target_error_line(e: &TargetError) -> String {
+    let mut s = format!(
+        "error: {}: {} [{}] — fix: {}",
+        e.rule.as_str(),
+        esc(&e.message),
+        esc(&e.value),
+        esc(&e.fix)
+    );
+    if let Some(sug) = &e.suggestion {
+        s.push_str(&format!(" (did you mean `{}`?)", esc(sug)));
+    }
+    s
+}
+
+/// `cycle <n> (<members>): <example chain>[ (allowed)]`.
+fn cycle_line(c: &CycleComponent) -> String {
+    let mut chain = c
+        .example
+        .first()
+        .map(|s| s.from.to_string())
+        .unwrap_or_default();
+    for s in &c.example {
+        chain.push_str(if s.kind == "contains" {
+            " =contains=> "
+        } else {
+            " -> "
+        });
+        chain.push_str(s.to.as_str());
+    }
+    let members: Vec<&str> = c.members.iter().map(|m| m.as_str()).collect();
+    format!(
+        "cycle {} ({}): {chain}{}",
+        members.len(),
+        members.join(", "),
+        if c.allowed { " (allowed)" } else { "" }
+    )
+}
+
+/// `<list> <distance> ` followed by [`requirement_body`].
+pub fn requirement_line(list: &str, e: &RequirementEntry) -> String {
+    format!("{list} {} {}", e.distance, requirement_body(e))
+}
+
+/// `<address> (<class>) via <path>:<line> (<from> <type>), …` and, for a direct entry,
+/// ` — text: <text>` (escaped onto the line).
+pub fn requirement_body(e: &RequirementEntry) -> String {
+    let via: Vec<String> = e
+        .via
+        .iter()
+        .map(|v| {
+            format!(
+                "{}:{} ({} {})",
+                esc(v.path.as_str()),
+                v.line,
+                v.from,
+                esc(&v.ref_type)
+            )
+        })
+        .collect();
+    let mut s = format!(
+        "{} ({}) via {}",
+        e.address,
+        e.class.as_str(),
+        via.join(", ")
+    );
+    if let Some(t) = &e.text {
+        s.push_str(&format!(" — text: {}", esc(t)));
+    }
+    s
+}
+
+/// The `requirements` result, one line per item: the refusal, or the items, the direct,
+/// transitive and soft entries (already sorted), and each reached cycle component.
+pub fn requirements_lines(r: &RequirementsResult) -> Vec<String> {
+    if let Some(e) = &r.refused {
+        return vec![target_error_line(e)];
+    }
+    let mut lines: Vec<String> = r.items.iter().map(|a| format!("item {a}")).collect();
+    lines.extend(r.direct.iter().map(|e| requirement_line("direct", e)));
+    lines.extend(
+        r.transitive
+            .iter()
+            .map(|e| requirement_line("transitive", e)),
+    );
+    lines.extend(r.soft.iter().map(|e| requirement_line("soft", e)));
+    lines.extend(r.cycles.iter().map(cycle_line));
+    lines
+}
+
+/// The last line of `requirements` text output.
+pub fn requirements_summary(q: &Requirements) -> String {
+    let r = &q.result;
+    let mut s = if r.refused.is_some() {
+        format!("plumb requirements: target `{}` refused", esc(&r.target))
+    } else {
+        format!(
+            "plumb requirements: {}, {} of `{}`",
+            plural(r.direct.len(), "direct requirement", "direct requirements"),
+            plural(
+                r.transitive.len(),
+                "transitive requirement",
+                "transitive requirements"
+            ),
+            esc(&r.target)
+        )
+    };
+    if r.soft_requested && r.refused.is_none() {
+        s.push_str(&format!(
+            ", {}",
+            plural(r.soft.len(), "soft target", "soft targets")
+        ));
+    }
+    if !q.complete {
+        s.push_str(" (incomplete: some input could not be processed)");
+    }
+    s
 }
 
 /// The last line of `impact` text output.

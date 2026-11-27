@@ -8,3 +8,6 @@ For each unresolved stale dependent below, either (1) update the dependent, (2) 
 2 unresolved stale dependents: their hard dependency changed since the last lock.
 - proc-approval#step-1 depends on rule-payment-terms#limits (changed): plumb ack proc-approval#step-1 --on rule-payment-terms#limits --reason "…"
 - proc-archive depends on rule-payment-terms (changed): plumb ack proc-archive --on rule-payment-terms --reason "…"
+The changed dependencies must stay consistent with their direct requirements (current text):
+- rule-payment-terms#limits requires reg-late-payment#article-4 (hard) via rules/payment-terms.md:7 (rule-payment-terms requires) — text: ## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n
+- rule-payment-terms requires reg-late-payment#article-4 (hard) via rules/payment-terms.md:7 (rule-payment-terms requires) — text: ## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n
