@@ -160,7 +160,7 @@ refused: TargetError | null }`.
 
 | Type | Change |
 |------|--------|
-| `ImpactResult` | + `mentions: [Mention]` (inbound unlinked mentions of the queried items, in other documents), + `covers: "declared"` |
+| `ImpactResult` | + `mentions: [Mention]` (unlinked mentions, in other documents, of the queried items and of every listed dependent), + `covers: "declared"` |
 | `RequirementsResult` | + `mentions: [Mention]` (unlinked mentions in the items' own text), + `covers: "declared"` |
 | `StaleResult` | + `covers: "declared-hard"` |
 | `StatusReport` | + `mentions: { touched: n, corpus: n }`; `next_step.kind` may be `link-mentions` |

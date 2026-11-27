@@ -56,7 +56,7 @@ mentions of them or paths through them may be missing; Principle III), as for `g
 
 | Command | Added |
 |---------|-------|
-| `impact` | `mentions: [Mention]` — inbound unlinked mentions of the queried items in other documents (empty when none); `covers: "declared"`. |
+| `impact` | `mentions: [Mention]` — unlinked mentions, in other documents, of the queried items and of every listed dependent (`target` names the item; empty when none); `covers: "declared"`. |
 | `requirements` | `mentions: [Mention]` — unlinked mentions in the queried items' own text; `covers: "declared"`. |
 | `stale` | `covers: "declared-hard"`. |
 | `status` | `mentions: { "touched": n, "corpus": n }`; `next_step.kind` may be `link-mentions`. |

@@ -83,7 +83,7 @@ Suggested constraints (copy into plumb.toml if they state your intent; never app
 
 | Command | Change | Spec |
 |---------|--------|------|
-| `impact` | Adds the advisory block "Named without a declared reference" (inbound unlinked mentions of the queried items in other documents, each with both resolutions) after the dependents, and the declared-only line last. Dependents, exit codes unchanged. | FR-011, FR-026 |
+| `impact` | Adds the advisory block "Named without a declared reference" (unlinked mentions, in other documents, of the queried items and of every listed dependent, each with the named item and both resolutions) after the dependents, and the declared-only line last. Dependents, exit codes unchanged. | FR-011, FR-026 |
 | `requirements` | Adds the block "Mentions in this text without a declared reference" (unlinked mentions in the queried items' own text) and the declared-only line. | FR-011, FR-026 |
 | `stale` | Adds the line `Covers declared hard references only; soft references never make anything stale.` | FR-026 |
 | `status` | Adds `Unlinked mentions: <t> in touched files, <c> in the corpus (plumb mentions --touched).`; new next step (below). | FR-012 |

@@ -85,9 +85,15 @@ Pre-design check (2026-11-27):
 - [x] **VIII. Minimal footprint**: no new dependency.
 
 **Under strain (no violation)**:
-- **V**: mentions sit close to "suggest candidate edges", which Principle V allows only outside the
-  deterministic core's results. They live in the core but in separate advisory fields and blocks,
-  never in validation, graph, impact entries, staleness or exit codes; SC-007 tests exactly that.
+- **V**: a mention suggests a candidate edge, which Principle V allows only outside the
+  deterministic core and never affecting validation, graph or impact results. Reading applied here
+  (as Principle I does for hints): the "core" is the result computation (parsing into the model,
+  validation, graph, impact entries, staleness, completion). `mentions.rs` is not called by any of
+  them; it runs on the parsed documents after the result is final, and its output goes only into
+  separate advisory fields (`mentions`) and text blocks, like hints. The crate it lives in
+  (`plumb-core`, chosen for IO-free testing) is code organization, not the core in Principle V's
+  sense. Mentions are exact matches, not inferences. SC-007 / T021 test that no result, edge or
+  exit code changes. Reviewers confirm this reading at the US1 checkpoint.
 - **I**: term matching uses 001's normalization (lowercase, whitespace), which is exact and
   locale-independent; no stemming.
 

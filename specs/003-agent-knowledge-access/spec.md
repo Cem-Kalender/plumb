@@ -129,7 +129,9 @@ a mention marker) and confirm the mention is no longer unlinked, and that `valid
    `rule-payment-terms#standard-term` without a declared reference, with both resolutions.
 3. **Given** the same corpus, **When** `plumb impact rule-payment-terms#standard-term` runs,
    **Then** the dependents are unchanged and a separate advisory list names `proc-dunning#step-2`
-   as an unlinked mention; the same holds for the impact MCP tool's structured result.
+   as an unlinked mention; the same holds for the impact MCP tool's structured result. **When**
+   `plumb impact reg-late-payment-act#article-3` runs (`#standard-term` is one of its dependents),
+   **Then** the list also names that mention.
 4. **Given** the agent edits `procedures/dunning.md` itself, **When** the post-edit hook runs,
    **Then** it lists the unlinked mentions in that file.
 5. **Given** the agent runs `plumb link proc-dunning#step-2 requires
@@ -387,15 +389,17 @@ otherwise.
   text: the `plumb link` command (with the suggested type, or a placeholder naming the hard and soft
   types) and the mention marker line. `--all` also lists linked and marked mentions with their
   status and unused mention markers. Counts per status. Ambiguous names (FR-001a) are listed once
-  each with the documents that carry them. Exit 0 whenever computed; 2, 3 and 5 as
-  001.
+  each with the documents that carry them. Exit 0 whenever computed; 1 when a narrowing
+  target is unknown or ambiguous; 2, 3 and 5 as 001.
 - **FR-010**: The post-edit hook MUST add, after the dependents and requirements, one block listing
   (a) the unlinked mentions in the edited file and (b) the unlinked mentions, anywhere in the corpus,
   of the changed items of the edited file, each with both resolutions. It never blocks; it is
   subject to 001's cap and truncation notice.
-- **FR-011**: `plumb impact` MUST add a separate advisory list of the unlinked mentions of its
-  queried items (the target, its enclosing sections and file; for a file, the file and its sections)
-  in other documents, labelled as text that names the item without a declared reference.
+- **FR-011**: `plumb impact` MUST add a separate advisory list of the unlinked mentions, in other
+  documents, of its queried items (the target, its enclosing sections and file; for a file, the file
+  and its sections) and of every dependent it lists (direct, transitive and, when requested, soft),
+  labelled as text that names an affected item without a declared reference. (A what-if question
+  such as eval Q2 queries a regulation; the undeclared dependent names a rule that depends on it.)
   `plumb requirements` MUST add the unlinked mentions in the queried items' own text. Neither list is
   part of the dependents or requirements, and neither changes an exit code.
 - **FR-012**: `plumb status` MUST show the number of unlinked mentions in touched files and in the
@@ -615,6 +619,10 @@ Fixture and contract criteria:
 - **Inbound mentions** (FR-010 (b), FR-011, decided): S1's edit is of the payment terms, and Q1/Q2 are
   read-only, so the mention of the edited or queried item in another document must be surfaced by
   the post-edit hook and by impact; mentions in the edited file alone would not reach the agent.
+  Impact also lists mentions of its dependents (analysis remediation): Q2 queries the regulation,
+  and the undeclared dependent names the rule section that depends on it. The post-edit hook keeps
+  the decided scope (changed items of the edited file).
+
 - **Linked rule** (FR-005): any declared reference type counts, and containment on either side
   counts, consistent with how 001 propagates changes through enclosing sections and files.
 - **Status scope** (FR-012): only touched files drive the next step, so an existing corpus with many

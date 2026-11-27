@@ -7,8 +7,8 @@ research.md`, `specs/002-agent-context/research.md`).
 ## R1 Text extraction for mentions
 
 **Decision**: the existing single pulldown-cmark pass in `parse/markdown.rs` additionally records,
-per document, a list of **text blocks**: one per paragraph, heading, table cell row and tight list
-item text. Each block holds its text, built from `Text` events with soft and hard breaks rendered as
+per document, a list of **text blocks**: one per paragraph, heading, table row (cells joined with a
+boundary character, so no match spans two cells) and tight list item text. Each block holds its text, built from `Text` events with soft and hard breaks rendered as
 one space and every excluded inline element (code span, inline HTML, autolink, image) replaced by a
 single boundary character (`\u{0}`), plus an offset map from block text back to source byte offsets.
 Link text is included; link and image destinations are not part of any `Text` event. Code blocks,
