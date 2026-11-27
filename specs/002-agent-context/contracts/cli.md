@@ -57,8 +57,9 @@ Precedence: 3, then 5, then 1, then 6, then 0. `lock` refusals stay 1.
 
 ### `plumb hook claude post-edit`
 
-As 001, plus: root resolution per FR-029; each stale-relevant item shows its direct requirements
-with text after the dependents (FR-028); errors show `cwd` and the resolved root (FR-030).
+As 001, plus: root resolution per FR-029; one block after the dependents lists the direct
+requirements, with text, of the innermost changed items (changed addresses that contain no other
+changed address; a frontmatter-only change is the file, so all of its requirements) (FR-028); errors show `cwd` and the resolved root (FR-030).
 
 ### `plumb hook claude stop`
 
@@ -66,7 +67,7 @@ with text after the dependents (FR-028); errors show `cwd` and the resolved root
 |--------------------|------------------------|
 | complete | Runs `lock`. Prints nothing, or `{"systemMessage":"plumb: …caveats…"}` when new caveats exist (research R8). |
 | waiting on the user | No lock. `{"systemMessage":"plumb: waiting on your decision — …questions…; caveats…"}`; no `decision`, so the stop proceeds and the agent's final message is kept (FR-012). |
-| blocked | `{"decision":"block","reason":"…"}`. The reason starts with the options (pairs: update; acknowledge only if it still holds, `plumb ack … --reason "…"`; escalate, `plumb escalate … --question "…"`. Findings: fix; or escalate with `plumb escalate --finding …`), then the unresolved pairs with old → new diff and the dependency's requirements, then the findings, then one line naming escalated items as waiting on the user (FR-011). |
+| blocked | `{"decision":"block","reason":"…"}`. The reason starts with the options (pairs: update; acknowledge only if it still holds, `plumb ack … --reason "…"`; escalate, `plumb escalate … --question "…"`. Findings: fix; or escalate with `plumb escalate --finding …`), then the unresolved pairs with old → new diff, then one block with the direct requirements of each changed address (the dependency, or the origin of a passed-on pair), listed once per address, then the findings, then one line naming escalated items as waiting on the user (FR-011). |
 | error | As 001: block with the error, now including `cwd` and the resolved root. |
 
 Caps and truncation exactly as 001 (9,000 characters; whole entries; announced). The `stop_hook_active`

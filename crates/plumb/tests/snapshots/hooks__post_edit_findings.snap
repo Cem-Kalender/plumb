@@ -8,3 +8,5 @@ rules/payment-terms.md:13: ref.unknown-target: no document has the ID `rule-nope
 plumb: the edit to rules/payment-terms.md changed rule-payment-terms, rule-payment-terms#limits. 2 direct dependents and 0 transitive dependents to review; update each one that depends on what changed:
 direct 1 proc-approval#step-1 (hard) via procedures/approval.md:10
 direct 1 proc-archive (hard) via procedures/archive.md:7
+plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:
+requirement 1 reg-late-payment#article-4 (hard) via rules/payment-terms.md:7 (rule-payment-terms requires) — text: ## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n

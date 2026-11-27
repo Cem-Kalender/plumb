@@ -1,0 +1,19 @@
+{
+  "target": "rule-terms#early",
+  "soft": false,
+  "items": ["rule-terms", "rule-terms#early", "rule-terms#payment"],
+  "direct": [
+    {"address": "reg-act#article-1", "distance": 1, "class": "hard",
+     "via": ["rule-terms#payment requires rules/terms.md:15"],
+     "text": "## Article 1\n<!-- plumb:anchor article-1 -->\n\nPayment within 60 days.\n\n"},
+    {"address": "reg-base", "distance": 1, "class": "hard",
+     "via": ["rule-terms requires rules/terms.md:7"],
+     "text": "---\nid: reg-base\ntype: regulation\ntitle: Base\n---\n# Base\n\n## S1\n<!-- plumb:anchor s1 -->\n\nDefinitions.\n\n## S2\n<!-- plumb:anchor s2 -->\n\nScope.\n"},
+    {"address": "rule-early", "distance": 1, "class": "hard",
+     "via": ["rule-terms#early requires rules/terms.md:34"],
+     "text": "---\nid: rule-early\ntype: rule\ntitle: Early\n---\n# Early\n\nDiscount of 2%.\n"}
+  ],
+  "transitive": [],
+  "soft_entries": [],
+  "cycles": []
+}

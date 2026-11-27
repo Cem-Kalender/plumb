@@ -15,7 +15,22 @@
         "question": null,
         "caveat": null,
         "change": null,
-        "requirements": []
+        "requirements": [
+          {
+            "address": "reg-late-payment-act#article-3",
+            "distance": 1,
+            "class": "hard",
+            "via": [
+              {
+                "from": "rule-payment-terms#standard-term",
+                "type": "requires",
+                "path": "rules/payment-terms.md",
+                "line": 17
+              }
+            ],
+            "text": "## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n"
+          }
+        ]
       },
       {
         "dependent": "proc-dunning#step-1",
@@ -31,7 +46,22 @@
         "question": null,
         "caveat": null,
         "change": null,
-        "requirements": []
+        "requirements": [
+          {
+            "address": "reg-late-payment-act#article-3",
+            "distance": 1,
+            "class": "hard",
+            "via": [
+              {
+                "from": "rule-payment-terms#standard-term",
+                "type": "requires",
+                "path": "rules/payment-terms.md",
+                "line": 17
+              }
+            ],
+            "text": "## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n"
+          }
+        ]
       },
       {
         "dependent": "proc-invoice-approval#step-1",
@@ -43,7 +73,22 @@
         "question": null,
         "caveat": null,
         "change": null,
-        "requirements": []
+        "requirements": [
+          {
+            "address": "reg-late-payment-act#article-3",
+            "distance": 1,
+            "class": "hard",
+            "via": [
+              {
+                "from": "rule-payment-terms#standard-term",
+                "type": "requires",
+                "path": "rules/payment-terms.md",
+                "line": 17
+              }
+            ],
+            "text": "## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n"
+          }
+        ]
       },
       {
         "dependent": "proc-invoice-approval#step-2",
@@ -55,7 +100,22 @@
         "question": null,
         "caveat": null,
         "change": null,
-        "requirements": []
+        "requirements": [
+          {
+            "address": "reg-late-payment-act#article-3",
+            "distance": 1,
+            "class": "hard",
+            "via": [
+              {
+                "from": "rule-payment-terms#standard-term",
+                "type": "requires",
+                "path": "rules/payment-terms.md",
+                "line": 17
+              }
+            ],
+            "text": "## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n"
+          }
+        ]
       },
       {
         "dependent": "rule-reminders#first-reminder",
@@ -67,7 +127,22 @@
         "question": null,
         "caveat": null,
         "change": null,
-        "requirements": []
+        "requirements": [
+          {
+            "address": "reg-late-payment-act#article-3",
+            "distance": 1,
+            "class": "hard",
+            "via": [
+              {
+                "from": "rule-payment-terms#standard-term",
+                "type": "requires",
+                "path": "rules/payment-terms.md",
+                "line": 17
+              }
+            ],
+            "text": "## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n"
+          }
+        ]
       }
     ],
     "counts": {

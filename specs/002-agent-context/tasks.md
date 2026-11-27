@@ -246,8 +246,8 @@ touched files, finish its turn, and leave lock and CI failing (FR-001–FR-013, 
 
 ### Tests first
 
-- [ ] T051 [P] [US4] Write the hand-written fixture `tests/fixtures/requirements/`: nested sections with subsections that declare their own requirements, file-level refs, soft refs, an allowed cycle, a deleted target.
-- [ ] T052 [P] [US4] Write core tests in `crates/plumb-core/tests/requirements.rs` with hand-written expected lists:
+- [X] T051 [P] [US4] Write the hand-written fixture `tests/fixtures/requirements/`: nested sections with subsections that declare their own requirements, file-level refs, soft refs, an allowed cycle, a deleted target.
+- [X] T052 [P] [US4] Write core tests in `crates/plumb-core/tests/requirements.rs` with hand-written expected lists:
   - direct = item + subsections + enclosing sections + file (for a file: all its sections);
   - transitive ordered by (distance, address), with `via`;
   - text for distance-1 entries only;
@@ -255,14 +255,14 @@ touched files, finish its turn, and leave lock and CI failing (FR-001–FR-013, 
   - cycles reported as in impact.
 
   Covers data-model.md `RequirementEntry.distance`, `RequirementEntry.class`, `RequirementEntry.text`.
-- [ ] T053 [P] [US4] Write CLI goldens for `plumb requirements` (text and JSON; refused targets as impact) in `crates/plumb/tests/cli_requirements.rs`. Add stale-entry `requirements` goldens (S5: `reg-record-retention#article-2` with "7 years") and post-edit hook goldens in `crates/plumb/tests/hooks.rs`.
+- [X] T053 [P] [US4] Write CLI goldens for `plumb requirements` (text and JSON; refused targets as impact) in `crates/plumb/tests/cli_requirements.rs`. Add stale-entry `requirements` goldens (S5: `reg-record-retention#article-2` with "7 years") and post-edit hook goldens in `crates/plumb/tests/hooks.rs`.
 
 ### Implementation
 
-- [ ] T054 [US4] Implement `crates/plumb-core/src/requirements.rs`: forward 0-1 BFS over hard edges from the item, its subsections, enclosing sections and file; via, cycles, soft (FR-025, FR-026). Covers data-model.md `RequirementEntry.distance`, `RequirementEntry.class`, `RequirementEntry.text`.
-- [ ] T055 [US4] Fill `StaleEntry.requirements` for the changed address (the origin for passed-on pairs) in `crates/plumb-core/src/stale.rs` (FR-027).
-- [ ] T056 [US4] Add the `plumb requirements <target> [--soft]` command in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/requirements.rs`. Render it in `crates/plumb/src/render.rs`, and add requirements to the post-edit hook in `crates/plumb/src/hook.rs` (FR-028).
-- [ ] T057 [US4] Add requirements to `crates/plumb/tests/determinism.rs`; regenerate `schemas/`.
+- [X] T054 [US4] Implement `crates/plumb-core/src/requirements.rs`: forward 0-1 BFS over hard edges from the item, its subsections, enclosing sections and file; via, cycles, soft (FR-025, FR-026). Covers data-model.md `RequirementEntry.distance`, `RequirementEntry.class`, `RequirementEntry.text`.
+- [X] T055 [US4] Fill `StaleEntry.requirements` for the changed address (the origin for passed-on pairs) in `crates/plumb-core/src/stale.rs` (FR-027).
+- [X] T056 [US4] Add the `plumb requirements <target> [--soft]` command in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/requirements.rs`. Render it in `crates/plumb/src/render.rs`, and add requirements to the post-edit hook in `crates/plumb/src/hook.rs` (FR-028).
+- [X] T057 [US4] Add requirements to `crates/plumb/tests/determinism.rs`; regenerate `schemas/`.
 
 **Checkpoint**: US4 independently testable; gate passes.
 

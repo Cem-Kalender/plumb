@@ -141,6 +141,9 @@ pub(crate) fn dispatch(
         Command::Hook {
             agent: HookAgent::Claude { event },
         } => commands::hook::run(cli, env, event, input, out),
+        Command::Requirements { target, soft } => {
+            commands::requirements::run(cli, env, target, *soft, out)
+        }
         Command::Stale { baseline } => commands::stale::run(cli, env, baseline.as_deref(), out),
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
         Command::Ack {

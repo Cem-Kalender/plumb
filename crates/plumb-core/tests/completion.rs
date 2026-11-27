@@ -1,6 +1,7 @@
 //! The completion check (002 T019; FR-009, FR-010; data-model.md `Completion`; research R8):
 //! the three outcomes on every `escalate-s5` variant, with the whole `Completion` JSON written
-//! by hand. `change` and `requirements` stay `null`/`[]` until 002 US2 and US4 fill them.
+//! by hand. `change` stays `null` until 002 US2 fills it; `requirements` (US4) are those of
+//! `rule-retention#period`: `reg-record-retention#article-2` with its text.
 
 mod common;
 
@@ -48,7 +49,18 @@ fn pair(status: &str, current_fp: &str, question: Option<&str>) -> Value {
         "question": question,
         "caveat": null,
         "change": null,
-        "requirements": []
+        "requirements": [{
+            "address": "reg-record-retention#article-2",
+            "distance": 1,
+            "class": "hard",
+            "via": [{
+                "from": "rule-retention#period",
+                "type": "requires",
+                "path": "rules/retention.md",
+                "line": 11
+            }],
+            "text": "## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n"
+        }]
     })
 }
 
