@@ -577,3 +577,118 @@ fn mcp_sessions() {
         assert_eq!(&outputs[0], o, "generated corpus");
     }
 }
+
+/// 002 US3 (T050): `stale` (both formats) on every passed-on fixture after the intermediates
+/// are acknowledged, and the passed-on `ack` itself (output and written `plumb.acks` under every
+/// lister/thread variant).
+#[test]
+fn passed_on_fixtures() {
+    let run = |args: &[&str], dir: &std::path::Path| {
+        let out = common::run_cli(args, dir, &plumb::fs::WalkdirLister, None);
+        assert_eq!(out.code, 0, "{args:?}: {}", out.stdout);
+    };
+    // (fixture, overlay, acknowledgements made first, the passed-on ack measured)
+    type Ack<'a> = (&'a str, &'a str, Option<&'a str>);
+    let cases: [(&str, &str, Vec<Ack>, Ack); 5] = [
+        (
+            "passed-on-chain",
+            "v2",
+            vec![("rule-b#reminder", "rule-a#term", None)],
+            ("rule-c#escalate", "rule-b#reminder", None),
+        ),
+        (
+            "passed-on-scope",
+            "file-also-changed",
+            vec![("rule-i#inner", "rule-o#s", None)],
+            ("proc-x#b", "rule-i#outer", None),
+        ),
+        (
+            "passed-on-cycle",
+            "v2",
+            vec![
+                ("rule-b#reminder", "rule-a#term", None),
+                ("rule-c#interest", "rule-b#reminder", None),
+            ],
+            ("rule-b#reminder", "rule-c#interest", None),
+        ),
+        (
+            "passed-on-origins",
+            "v2",
+            vec![
+                ("rule-i#s", "rule-o1#s", None),
+                ("rule-i#s", "rule-o2#s", None),
+            ],
+            ("proc-x#step-1", "rule-i#s", Some("rule-o2#s")),
+        ),
+        (
+            "invoicing",
+            "../passed-on-s1/changes/standard-term-45",
+            vec![(
+                "rule-reminders#first-reminder",
+                "rule-payment-terms#standard-term",
+                None,
+            )],
+            ("proc-dunning#step-1", "rule-reminders#first-reminder", None),
+        ),
+    ];
+    let ack_args = |(dependent, on, origin): Ack<'_>| {
+        let mut v = vec!["ack", dependent, "--on", on, "--reason", "Holds."];
+        if let Some(o) = origin {
+            v.extend(["--origin", o]);
+        }
+        v.into_iter().map(String::from).collect::<Vec<_>>()
+    };
+    for (fixture, overlay, before, measured) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let root = fixture_dir(fixture);
+        if root.join("base").is_dir() {
+            copy_dir(&root.join("base"), dir.path());
+            run(&["lock"], dir.path());
+            copy_dir(
+                &root.join("changes").join(overlay).join("files"),
+                dir.path(),
+            );
+        } else {
+            copy_dir(&root, dir.path());
+            copy_dir(&root.join(overlay).join("files"), dir.path());
+        }
+        for a in before {
+            let args = ack_args(a);
+            run(
+                &args.iter().map(String::as_str).collect::<Vec<_>>(),
+                dir.path(),
+            );
+        }
+        for fmt in ["json", "text"] {
+            let out = assert_deterministic(&["--format", fmt, "stale"], dir.path());
+            assert_eq!(out.code, 1, "{fixture} {fmt}: {}", out.stdout);
+        }
+        let args = ack_args(measured);
+        for fmt in ["json", "text"] {
+            let mut full = vec!["--format", fmt];
+            full.extend(args.iter().map(String::as_str));
+            let mut seen: Vec<(i32, String, Option<String>)> = Vec::new();
+            for (seed, threads) in [(0u64, 1usize), (0x9e37_79b9, 8), (42, 1), (0, 8)] {
+                let copy = tempfile::tempdir().unwrap();
+                copy_dir(dir.path(), copy.path());
+                let out = if seed == 0 {
+                    common::run_cli(&full, copy.path(), &plumb::fs::WalkdirLister, Some(threads))
+                } else {
+                    common::run_cli(
+                        &full,
+                        copy.path(),
+                        &common::ShuffledLister { seed },
+                        Some(threads),
+                    )
+                };
+                assert_eq!(out.code, 0, "{fixture} {fmt}: {}", out.stdout);
+                seen.push((
+                    out.code,
+                    out.stdout,
+                    std::fs::read_to_string(copy.path().join("plumb.acks")).ok(),
+                ));
+            }
+            assert!(seen.windows(2).all(|w| w[0] == w[1]), "{fixture} {fmt}");
+        }
+    }
+}

@@ -397,28 +397,138 @@ fn write_tools_equal_the_cli() {
         ],
     );
     assert_eq!(r["structuredContent"]["exit_code"], 0);
+    // Acknowledging the direct pairs passes the change on (002 FR-020): ack in rounds until
+    // nothing is unresolved, with `--origin` for passed-on pairs.
+    let ack_direct = |d: &Path| {
+        change_standard_term(d);
+        ack_round(d);
+    };
     let ack_all = |d: &Path| {
         change_standard_term(d);
-        let (_, out) = cli(d, "json", &["stale"]);
-        let v: Value = serde_json::from_str(&out).unwrap();
-        for e in v["result"]["entries"].as_array().unwrap() {
-            let (code, _) = cli(
-                d,
-                "json",
-                &[
-                    "ack",
-                    e["dependent"].as_str().unwrap(),
-                    "--on",
-                    e["dependency"].as_str().unwrap(),
-                    "--reason",
-                    "checked",
-                ],
-            );
-            assert_eq!(code, 0);
-        }
+        while ack_round(d) > 0 {}
     };
+    // The passed-on pair, acknowledged through the tool with its origin.
+    let passed = {
+        let d = project();
+        ack_direct(d.path());
+        let (_, out) = cli(d.path(), "json", &["stale"]);
+        let v: Value = serde_json::from_str(&out).unwrap();
+        v["result"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["status"] == "unresolved" && e["passed_on"].is_object())
+            .expect("a passed-on pair")
+            .clone()
+    };
+    let (dependent, dependency, origin) = (
+        passed["dependent"].as_str().unwrap().to_string(),
+        passed["dependency"].as_str().unwrap().to_string(),
+        passed["passed_on"]["origin"].as_str().unwrap().to_string(),
+    );
+    let r = equivalent(
+        ack_direct,
+        "ack",
+        json!({"dependent": dependent, "dependency": dependency, "origin": origin, "reason": "checked"}),
+        &[
+            "ack",
+            &dependent,
+            "--on",
+            &dependency,
+            "--origin",
+            &origin,
+            "--reason",
+            "checked",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    // stale with passed-on entries: their text spans two lines.
+    let r = equivalent(ack_direct, "stale", json!({}), &["stale"]);
+    assert!(r["content"][0]["text"].as_str().unwrap().contains("\n  "));
     let r = equivalent(ack_all, "lock", json!({}), &["lock"]);
     assert_eq!(r["structuredContent"]["exit_code"], 0);
+}
+
+/// An entry whose text spans several lines (a passed-on pair and its old-text line) is kept or
+/// dropped as a whole when the result is narrowed or cut.
+#[test]
+fn multi_line_entries_are_cut_whole() {
+    let dir = project();
+    change_standard_term(dir.path());
+    ack_round(dir.path());
+    let (_, all) = cli(dir.path(), "json", &["stale"]);
+    let all: Value = serde_json::from_str(&all).unwrap();
+    let (_, text) = cli(dir.path(), "text", &["stale"]);
+    let entries = all["result"]["entries"].as_array().unwrap();
+    let p = entries
+        .iter()
+        .position(|e| e["passed_on"].is_object())
+        .unwrap();
+    assert!(p + 1 < entries.len(), "an entry after the passed-on one");
+    let lines: Vec<&str> = text.lines().collect();
+    let block_of = |i: usize| -> Vec<&str> {
+        // Entry i's line and its indented continuation lines in the CLI text.
+        let mut seen = 0;
+        let mut out = Vec::new();
+        for l in &lines {
+            if !l.starts_with("  ") {
+                if seen == i + 1 {
+                    break;
+                }
+                seen += 1;
+            }
+            if seen == i + 1 {
+                out.push(*l);
+            }
+        }
+        out
+    };
+    assert!(block_of(p).len() >= 2, "{text}");
+    let r = mcp_call(dir.path(), "stale", json!({"limit": p + 1}));
+    let got = r["content"][0]["text"].as_str().unwrap();
+    let mut want: Vec<&str> = (0..=p).flat_map(block_of).collect();
+    let summary = lines.last().unwrap();
+    want.push(summary);
+    let n = entries.len() - p - 1;
+    let notice = format!(
+        "plumb: list truncated, {n} more {} omitted. Full list: plumb stale",
+        if n == 1 { "entry" } else { "entries" }
+    );
+    want.push(&notice);
+    let got_lines: Vec<&str> = got.lines().collect();
+    assert_eq!(&got_lines[..got_lines.len() - 1], &want[..], "{got}");
+    // Dropping the passed-on entry drops its continuation line too.
+    let r = mcp_call(dir.path(), "stale", json!({"limit": p.max(1)}));
+    let got = r["content"][0]["text"].as_str().unwrap();
+    if p >= 1 {
+        assert!(!got.contains(block_of(p)[1]), "{got}");
+    }
+}
+
+/// Acknowledge every unresolved pair once (`--origin` for passed-on pairs); the number acked.
+fn ack_round(d: &Path) -> usize {
+    let (_, out) = cli(d, "json", &["stale"]);
+    let v: Value = serde_json::from_str(&out).unwrap();
+    let mut n = 0;
+    for e in v["result"]["entries"].as_array().unwrap() {
+        if e["status"] != "unresolved" {
+            continue;
+        }
+        let mut args = vec![
+            "ack",
+            e["dependent"].as_str().unwrap(),
+            "--on",
+            e["dependency"].as_str().unwrap(),
+        ];
+        if let Some(o) = e["passed_on"]["origin"].as_str() {
+            args.extend(["--origin", o]);
+        }
+        args.extend(["--reason", "checked"]);
+        let (code, _) = cli(d, "json", &args);
+        assert_eq!(code, 0);
+        n += 1;
+    }
+    n
 }
 
 /// Arguments that start with `-` are values, not options (the tool passes them after `--`).

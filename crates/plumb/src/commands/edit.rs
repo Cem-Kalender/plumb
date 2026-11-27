@@ -14,7 +14,7 @@ use plumb_core::output::{Envelope, OutputError};
 use crate::cli::Cli;
 use crate::exit::Exit;
 use crate::fs::apply_plan;
-use crate::{Env, input_output_errors, load, render, resolve_root};
+use crate::{Env, load, located_input_errors, render, resolve_root};
 
 pub fn run_new(
     cli: &Cli,
@@ -58,7 +58,7 @@ fn run(
         Err(_) => unreachable!("load resolved the root"),
     };
     let e = plan(&corpus);
-    let mut errors = input_output_errors(&e.errors);
+    let mut errors = located_input_errors(cli, env, &e.errors, None);
     let mut complete = e.complete;
     let mut output = e.output();
     if errors.is_empty()

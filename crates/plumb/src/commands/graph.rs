@@ -9,7 +9,7 @@ use plumb_core::output::Envelope;
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render};
+use crate::{Env, load, located_input_errors, render};
 
 /// Exit 0 for a complete export, 1 when validation findings make it incomplete, 5 when any
 /// input could not be read (contracts/cli.md; 3 for schema errors comes from `load`).
@@ -19,7 +19,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
         Err(code) => return code,
     };
     let e = export(&corpus);
-    let errors = input_output_errors(&e.errors);
+    let errors = located_input_errors(cli, env, &e.errors, None);
     let code = if !corpus.input_errors.is_empty() {
         Exit::Input
     } else if !e.complete {

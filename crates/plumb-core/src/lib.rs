@@ -15,6 +15,7 @@ pub mod mcp_tools;
 pub mod model;
 pub mod output;
 pub mod parse;
+pub mod passed_on;
 pub mod schema;
 pub mod stale;
 pub mod validate;

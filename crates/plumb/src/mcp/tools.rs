@@ -36,7 +36,8 @@ enum Kind {
     Limit,
 }
 
-/// Whether a list's entries are the first lines of the text output, one line per entry.
+/// Whether a list's entries are the first blocks of the text output: one line per entry plus
+/// its continuation lines, which start with two spaces.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum TextMap {
     Always,
@@ -117,6 +118,7 @@ const SPECS: [Spec; 8] = [
         params: &[
             ("dependent", Kind::Str, true),
             ("dependency", Kind::Str, true),
+            ("origin", Kind::Str, false),
             ("reason", Kind::Str, true),
         ],
         write: true,
@@ -270,17 +272,19 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             (argv, words)
         }
         "stale" => (vec!["stale".into()], vec!["stale".into()]),
-        "ack" => (
-            vec![
-                "ack".into(),
-                format!("--on={}", s("dependency")),
+        "ack" => {
+            let mut argv = vec!["ack".to_string(), format!("--on={}", s("dependency"))];
+            if let Some(origin) = a.str("origin") {
+                argv.push(format!("--origin={origin}"));
+            }
+            argv.extend([
                 format!("--reason={}", s("reason")),
-                "--".into(),
+                "--".to_string(),
                 s("dependent"),
-            ],
+            ]);
             // Lists the acknowledgements: what `ack` reports.
-            vec!["stale".into()],
-        ),
+            (argv, vec!["stale".into()])
+        }
         "new" => {
             let mut argv = vec!["new".to_string(), format!("--title={}", s("title"))];
             if let Some(id) = a.str("id") {
@@ -728,9 +732,10 @@ fn notice(omitted: usize, full_command: &str) -> String {
     )
 }
 
-/// `content[0]`: the CLI text lines of the kept entries (one line per entry, first in the text
-/// output), the rest of the CLI text, the truncation notice and the guidance; capped at 9,000
-/// characters by dropping entry lines from the end (whole lines, counted in the notice).
+/// `content[0]`: the CLI text of the kept entries (each entry a block: one line plus its
+/// continuation lines indented by two spaces, first in the text output), the rest of the CLI
+/// text, the truncation notice and the guidance; capped at 9,000 characters by dropping whole
+/// entries from the end (counted in the notice).
 #[allow(clippy::too_many_arguments)]
 fn text_rendering(
     spec: &Spec,
@@ -760,27 +765,44 @@ fn text_rendering(
         .filter(|(_, m)| **m)
         .map(|(l, _)| l.len())
         .sum();
-    let (mut entries, tail): (Vec<String>, Vec<String>) = if n <= lines.len() {
+    // The text lists each entry as a block: its line, then its continuation lines, which start
+    // with two spaces (e.g. a passed-on pair's old-text line, render.rs). The first `n` blocks
+    // are the entries of the mapped lists, in list order.
+    let mut blocks: Vec<Vec<String>> = Vec::new();
+    let mut at = 0;
+    while blocks.len() < n && at < lines.len() {
+        let mut b = vec![lines[at].to_string()];
+        at += 1;
+        while at < lines.len() && lines[at].starts_with("  ") {
+            b.push(lines[at].to_string());
+            at += 1;
+        }
+        blocks.push(b);
+    }
+    let (mut entries, tail): (Vec<Vec<String>>, Vec<String>) = if blocks.len() == n {
         let mut entries = Vec::new();
-        let mut at = 0;
+        let mut first = 0;
         for ((l, k), m) in lists.iter().zip(kept).zip(&mapped) {
             if !m {
                 continue;
             }
             if cut {
-                entries.extend(k.iter().map(|&i| lines[at + i].to_string()));
+                entries.extend(k.iter().map(|&i| blocks[first + i].clone()));
             } else {
-                entries.extend(lines[at..at + l.len()].iter().map(|s| s.to_string()));
+                entries.extend(blocks[first..first + l.len()].iter().cloned());
             }
-            at += l.len();
+            first += l.len();
         }
-        (entries, lines[n..].iter().map(|s| s.to_string()).collect())
+        (entries, lines[at..].iter().map(|s| s.to_string()).collect())
     } else if cut {
-        // The text does not list the entries one per line (never expected): keep none of
-        // them, so the text cannot say more than `structuredContent`.
+        // The text does not list the entries as blocks (never expected): keep none of them,
+        // so the text cannot say more than `structuredContent`.
         (Vec::new(), Vec::new())
     } else {
-        (lines.iter().map(|s| s.to_string()).collect(), Vec::new())
+        (
+            lines.iter().map(|s| vec![s.to_string()]).collect(),
+            Vec::new(),
+        )
     };
     let mut next = format!(
         "plumb: next step ({}): {}",
@@ -790,8 +812,8 @@ fn text_rendering(
     if let Some(c) = guidance["command"].as_str() {
         next.push_str(&format!(" (`{c}`)"));
     }
-    let compose = |entries: &[String], omitted: usize| {
-        let mut all: Vec<String> = entries.to_vec();
+    let compose = |entries: &[Vec<String>], omitted: usize| {
+        let mut all: Vec<String> = entries.concat();
         all.extend(tail.iter().cloned());
         if omitted > 0 {
             all.push(notice(omitted, full_command));
@@ -803,7 +825,7 @@ fn text_rendering(
     if whole.chars().count() <= TEXT_CAP {
         return whole;
     }
-    // Over the cap: every line clipped, entries kept in order while they fit.
+    // Over the cap: every line clipped, whole entries (blocks) kept in order while they fit.
     let fixed: Vec<String> = tail.iter().map(|t| clip(t)).collect();
     let next = clip(&next);
     let total = omitted + entries.len();
@@ -811,16 +833,18 @@ fn text_rendering(
     let mut used: usize =
         fixed.iter().map(|l| l.chars().count() + 1).sum::<usize>() + next.chars().count() + reserve;
     let mut kept_lines = Vec::new();
+    let mut kept_entries = 0;
     for e in entries.drain(..) {
-        let e = clip(&e);
-        let cost = e.chars().count() + 1;
+        let e: Vec<String> = e.iter().map(|l| clip(l)).collect();
+        let cost: usize = e.iter().map(|l| l.chars().count() + 1).sum();
         if used + cost > TEXT_CAP {
             break;
         }
         used += cost;
-        kept_lines.push(e);
+        kept_lines.extend(e);
+        kept_entries += 1;
     }
-    let dropped = total - omitted - kept_lines.len();
+    let dropped = total - omitted - kept_entries;
     let mut all = kept_lines;
     all.extend(fixed);
     all.push(notice(omitted + dropped, full_command));

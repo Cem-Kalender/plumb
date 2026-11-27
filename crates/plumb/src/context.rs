@@ -116,9 +116,20 @@ impl InvocationContext {
         let Some(given) = &self.root_arg else {
             return find_root(&self.cwd).ok_or_else(|| {
                 let top = self.cwd.ancestors().last().unwrap_or(&self.cwd).display();
+                let fix = match (self.uses_project_dir, &self.project_dir) {
+                    (true, Some(_)) => {
+                        "pass --root <dir> in the hook command (relative to the project directory, or absolute)"
+                    }
+                    (true, None) => {
+                        "pass --root <dir> in the hook command as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\""
+                    }
+                    (false, _) => {
+                        "run plumb from the corpus root or a directory below it, or pass --root <dir> (relative to the working directory)"
+                    }
+                };
                 self.no_corpus(
                     format!(
-                        "no plumb.toml in the working directory `{cwd}` or any of its parents (searched every directory up to `{top}`); run plumb from the corpus root or a directory below it, or pass --root <dir> (relative to the working directory)"
+                        "no plumb.toml in the working directory `{cwd}` or any of its parents (searched every directory up to `{top}`); {fix}"
                     ),
                     None,
                 )
@@ -145,13 +156,31 @@ impl InvocationContext {
         if root.join(SCHEMA_FILE).is_file() {
             return Ok(root);
         }
-        let fix = if self.uses_project_dir {
-            "pass --root the directory that contains plumb.toml (relative to the project directory, or absolute)"
-        } else {
-            "pass --root the directory that contains plumb.toml (relative to the working directory, or absolute)"
+        let fix = match (self.uses_project_dir, &self.project_dir) {
+            (true, Some(_)) => {
+                "pass --root the directory that contains plumb.toml (relative to the project directory, or absolute)"
+            }
+            // The working directory follows the agent's `cd`: only an absolute root is reliable.
+            (true, None) => {
+                "pass --root the directory that contains plumb.toml as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\" in the hook command"
+            }
+            (false, _) => {
+                "pass --root the directory that contains plumb.toml (relative to the working directory, or absolute)"
+            }
         };
+        // The working directory is always named (FR-030): explicitly when the root was not
+        // resolved against it.
         let message = if given.is_absolute() {
-            format!("no plumb.toml in --root `{}`; {fix}", given.display())
+            format!(
+                "no plumb.toml in --root `{}` (working directory `{cwd}`); {fix}",
+                given.display()
+            )
+        } else if self.uses_project_dir && self.project_dir.is_some() {
+            format!(
+                "no plumb.toml in --root `{}`, resolved against {against} to `{}` (working directory `{cwd}`); {fix}",
+                given.display(),
+                root.display()
+            )
         } else {
             format!(
                 "no plumb.toml in --root `{}`, resolved against {against} to `{}`; {fix}",

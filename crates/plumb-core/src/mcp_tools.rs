@@ -274,6 +274,12 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
                         string("The changed dependency's address (CLI `--on`)."),
                     ),
                     (
+                        "origin",
+                        string(
+                            "For a passed-on pair: its origin (`passed_on.origin` in stale), needed when several origins passed it on (CLI `--origin`).",
+                        ),
+                    ),
+                    (
                         "reason",
                         string("Why the dependent still holds as written."),
                     ),
