@@ -1,0 +1,48 @@
+# Contract: JSON output changes in 002
+
+Delta to [001's output-json.md](../../001-plumb-consistency-cli/contracts/output-json.md). All
+changes are additive within `plumb_format: 1` (Principle IV): new commands, new fields, the new
+status value `escalated` and the new exit code 6. Consumers that switch exhaustively on `status`
+must handle `escalated`; this is documented in the changelog. JSON Schema files for every new and
+changed result are generated into `schemas/` and checked by the existing test (FR-052).
+Type definitions: [data-model.md](../data-model.md).
+
+## Envelope
+
+`errors[]` entries gain `cwd` and `resolved` (string or `null`), set only for `no-corpus` and
+path-related `input` errors (FR-030, research R9). Field order: `kind`, `path`, `line`, `key`,
+`code`, `message`, `cwd`, `resolved`.
+
+## New results
+
+| Command | `result` |
+|---------|----------|
+| `escalate` | `{ "added": [Escalation], "pruned": [Escalation], "normalized": bool, "refused": { "code", "message" } \| null }` |
+| `requirements` | `{ "target": string, "items": [Address], "direct": [RequirementEntry], "transitive": [RequirementEntry], "soft": [RequirementEntry], "cycles": [CycleComponent], "soft_requested": bool, "refused": TargetError \| null }` — `items` = the target, its enclosing sections and its file (for a file: the file and all its sections) |
+| `check` | `Completion` (data-model): `{ "outcome", "unresolved", "findings", "escalated_pairs", "escalated_findings", "new_caveats", "untouched_findings" }` |
+| `status` | `StatusReport`: `{ "baseline", "changed", "review", "escalated_pairs", "escalated_findings", "caveats", "inert_escalations", "touched_findings", "next_step": { "kind", "message", "command" \| null } }` — full `StaleEntry` objects including texts (the text rendering omits texts) |
+| `plugin` | `{ "files": [{ "path", "kind": "create" \| "modify" \| "unchanged" }], "check": "match" \| "mismatch" \| null, "mismatches": [RelPath], "refused": { "code", "message" } \| null }` |
+
+## Changed results (additive fields)
+
+| Command | Added |
+|---------|-------|
+| `stale` | `StaleEntry`: `status` may be `escalated`; `passed_on` (`{ "reviewed", "origin", "origin_fp" }` \| null), `question` \| null, `caveat` \| null, `change` (`TextChange`), `requirements` ([RequirementEntry], direct only, with text). `counts.escalated`. `snapshot`: `"committed"` \| `"explicit"` \| `"none"`. |
+| `lock` | `refused_by.escalated` ([StaleEntry]); `refused_by.escalated_findings`; `snapshot_written: bool`; with `--check`, `snapshot_check`: `"match"` \| `"mismatch"`. |
+| `ack` | `Ack` gains `origin`?, `origin_fp`?, `caveat`?; `removed_escalations` ([Escalation]). |
+| `impact` | `graph_findings` (findings that remove a node or reference, FR-038); `queried` (bool, true without `--changed`, FR-037). |
+| `validate` | `Finding` gains `escalation_question` (string \| null). Counts unchanged. |
+| `hook claude stop` (`--format json`) | `result.outcome` (as `check`). |
+| `new`, `link`, `rename-id` | `edits` may list `plumb.escalations` and `plumb.snapshot`. |
+
+`TextChange`: `{ "address", "old": { "text": string } | { "unavailable": "no-snapshot" | "no-entry" | "fingerprint-mismatch" | "malformed", "fix": string }, "new": { "text": string } | { "deleted": true } }`.
+
+`RequirementEntry`: `{ "address", "distance", "class", "via": [{ "from", "type", "path", "line" }], "text": string | null }`.
+
+## Sort orders (additions)
+
+- escalations: pair entries by (dependent, dependency, fp, origin, origin_fp), then finding
+  entries by (path, rule, value)
+- stale entries: (dependent, dependency, origin) — direct pairs (no origin) first
+- requirement entries: (distance, address)
+- status `changed`: address

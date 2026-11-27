@@ -104,6 +104,22 @@ CI pipelines.
   status, check and stale (and their MCP calls), gated by the instruction-count benchmarks like 001
   (SC-016).
 
+### Session 2026-11-27 (plan review, product lead)
+
+- Q: What if Claude Code does not accept a repository-local marketplace or repository-enabled
+  plugins? → A: Fall back to the same generated content without the plugin wrapper: project
+  `.claude/settings.json` hooks, project `.mcp.json` and `.claude/skills/plumb/SKILL.md`, still
+  generated, checked and committed in one step; the spike outcome is recorded in research.md
+  (FR-045b).
+- Q: Do a section's requirements include those of its subsections? → A: Yes, symmetric with impact
+  (FR-025).
+- Q: Which address does a passed-on pair record as its dependency? → A: The address the dependent
+  declares (I, an enclosing section of I, or I's file); the acknowledged intermediate is recorded
+  separately as the reviewed address (FR-020).
+- Q: May `plumb plugin` edit `.claude/settings.json`? → A: Yes, only the repository's project-level
+  file, only plumb's keys, everything else preserved byte for byte where possible; invalid JSON and
+  symbolic links are refused; atomic write; `--check` reports drift without writing (FR-045c).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Escalate a decision to the user (Priority: P1)
@@ -574,7 +590,8 @@ rule.
 - **FR-020**: When a pair (I, D) is `acknowledged` (I reviewed against a changed dependency D), the
   review MUST be passed on: every hard dependent X of I — a source of a hard reference whose target
   is I, a section enclosing I, or I's file (the same scope as 001/FR-015) — forms a passed-on stale
-  pair (X, I) with origin D. A passed-on pair is reported with the reason "reviewed because its
+  pair with origin D. The pair's dependency is the address X declares (I, the enclosing section or
+  the file); I is recorded as the pair's reviewed address. A passed-on pair is reported with the reason "reviewed because its
   dependency D changed" and with D's old → new text (FR-016); I's own text is unchanged.
 - **FR-021**: A passed-on pair has the same statuses and resolutions as any stale pair: updated,
   acknowledged, escalated or unresolved (FR-004). Acknowledging a passed-on pair passes review on
@@ -596,8 +613,8 @@ rule.
 **Requirements view (gap 5)**
 
 - **FR-025**: plumb MUST provide a requirements (upstream) query for a file ID, file path or section
-  address: the hard-reference targets of the item, its enclosing sections and its file (direct,
-  distance 1), and their requirements transitively, ordered like impact (001/FR-017: distance, then
+  address: the hard-reference targets of the item, its subsections, its enclosing sections and its
+  file (direct, distance 1; for a file: the file and all its sections, symmetric with impact), and their requirements transitively, ordered like impact (001/FR-017: distance, then
   address in byte order), each entry listing the references that reached it. Cycles are handled
   and reported as in 001/FR-018.
 - **FR-026**: Each direct requirement MUST carry its current text in JSON output; text output shows
@@ -710,6 +727,15 @@ rule.
   the committed project-level settings (consistent with 001's rule that hooks belong in project
   settings only); "one step" means generating and committing it. The documentation MUST state that
   Claude Code may ask each developer to trust project plugins and MCP servers before they run.
+- **FR-045b**: If Claude Code does not accept a repository-local marketplace or repository-enabled
+  plugins (verified by a spike before implementation), `plumb plugin` MUST generate the same hooks,
+  MCP server and guidance without the plugin wrapper — project `.claude/settings.json` hooks, the
+  project `.mcp.json` and `.claude/skills/plumb/SKILL.md` — with the same determinism and `--check`.
+- **FR-045c**: `plumb plugin` MAY edit only the repository's project-level `.claude/settings.json`
+  (never user-level settings) and the project `.mcp.json` / marketplace file it generates. It adds or
+  updates only plumb's keys and preserves everything else byte for byte where possible; it refuses
+  a file that is not valid JSON and a path that is or passes through a symbolic link (as 001's
+  writers), and writes atomically. `--check` reports drift in these keys without writing.
 - **FR-046**: The plugin MUST require the plumb binary to be installed separately (one binary per
   platform, 001) and MUST report a clear error naming the missing binary and the expected version
   when it is absent or too old.
