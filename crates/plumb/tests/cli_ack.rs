@@ -1,5 +1,5 @@
 //! `plumb ack` through the CLI layer (T082): exit codes, atomic writes, refusal to write
-//! through a symbolic link, `--prune` and `--normalize`.
+//! through a symbolic link, `--prune` and `--normalize`; 002 T077: `--caveat` (FR-039).
 
 mod common;
 
@@ -191,4 +191,137 @@ fn malformed_acks_exit_5() {
     let conflict = tempfile::tempdir().unwrap();
     copy_dir(&fixture_dir("acks-union-merge/conflict"), conflict.path());
     assert_eq!(plumb(&["ack", "--normalize"], conflict.path()).code, 1);
+}
+
+const CAVEAT: &str = "The 45-day limit is longer than finance expects; worth a review.";
+
+/// The current fingerprint of `rule-payment-terms#limits`, as `stale` reports it.
+fn limits_fp(dir: &Path) -> String {
+    let out = plumb(&["--format", "json", "stale"], dir);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let e = &v["result"]["entries"][0];
+    assert_eq!(e["dependency"], "rule-payment-terms#limits");
+    e["current_fp"].as_str().unwrap().to_string()
+}
+
+fn ack_step1_with_caveat(dir: &Path, caveat: &str, json: bool) -> common::Output {
+    let mut args = vec![];
+    if json {
+        args.extend(["--format", "json"]);
+    }
+    args.extend([
+        "ack",
+        "proc-approval#step-1",
+        "--on",
+        "rule-payment-terms#limits",
+        "--reason",
+        REASON,
+        "--caveat",
+        caveat,
+    ]);
+    plumb(&args, dir)
+}
+
+/// 002 FR-039: an empty or whitespace-only caveat is refused (exit 1) and nothing is written;
+/// `--caveat` without an acknowledgement to add is a usage error.
+#[test]
+fn empty_caveat_is_refused() {
+    let dir = stale_corpus();
+    for caveat in ["", "  \t "] {
+        let out = ack_step1_with_caveat(dir.path(), caveat, true);
+        assert_eq!(out.code, 1, "{caveat:?}: {}", out.stdout);
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v["result"]["refused"]["code"], "caveat");
+        assert_eq!(v["result"]["added"], serde_json::json!([]));
+        assert!(!dir.path().join("plumb.acks").exists());
+    }
+    let out = ack_step1_with_caveat(dir.path(), "", false);
+    assert_eq!(
+        out.stdout,
+        "plumb ack: refused (caveat): a --caveat must not be empty: leave it out, or say what the user should know\n"
+    );
+    for args in [
+        vec!["ack", "--prune", "--caveat", "x"],
+        vec!["ack", "--normalize", "--caveat", "x"],
+    ] {
+        let out = plumb(&args, dir.path());
+        assert_eq!(out.code, 2, "{args:?}: {}{}", out.stdout, out.stderr);
+    }
+}
+
+/// 002 FR-039: the caveat is stored (version 2 file), shown by ack and stale, changes no status,
+/// stays through `lock` and `ack --prune` while the acknowledgement applies, and goes with it.
+#[test]
+fn caveat_is_stored_and_shown_until_pruned() {
+    let dir = stale_corpus();
+    let fp = limits_fp(dir.path());
+    let out = ack_step1_with_caveat(dir.path(), CAVEAT, false);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let ack_line = format!(
+        "proc-approval#step-1 on rule-payment-terms#limits at {fp} — {REASON} — caveat: {CAVEAT}"
+    );
+    assert_eq!(
+        out.stdout,
+        format!("acknowledged: {ack_line}\nplumb ack: 1 added, 0 pruned\n")
+    );
+    let stored = format!(
+        "{{\"plumb_acks\":2}}\n{{\"dependent\":\"proc-approval#step-1\",\"dependency\":\"rule-payment-terms#limits\",\"fp\":\"{fp}\",\"reason\":\"{REASON}\",\"caveat\":\"{CAVEAT}\"}}\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("plumb.acks")).unwrap(),
+        stored
+    );
+    // The file is canonical: validate is clean.
+    assert_eq!(plumb(&["validate"], dir.path()).code, 0);
+
+    // stale: acknowledged (a caveat changes no status), with the caveat.
+    let out = common::assert_deterministic(&["stale"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        format!(
+            "acknowledged: proc-approval#step-1 depends on rule-payment-terms#limits (changed since the baseline) — caveat: {CAVEAT}\n\
+             plumb stale: 0 unresolved, 0 updated, 1 acknowledged (baseline: committed lock)\n"
+        )
+    );
+    let out = common::assert_deterministic(&["--format", "json", "stale"], dir.path());
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["result"]["entries"][0]["status"], "acknowledged");
+    assert_eq!(v["result"]["entries"][0]["caveat"], CAVEAT);
+
+    // lock keeps it; prune keeps it while it applies.
+    assert_eq!(plumb(&["lock"], dir.path()).code, 0);
+    let out = plumb(&["ack", "--prune"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(out.stdout, "plumb ack: 0 added, 0 pruned\n");
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("plumb.acks")).unwrap(),
+        stored
+    );
+
+    // v3 changes #limits again; step 1 is updated, so the lock goes through and the
+    // acknowledgement no longer matches it: prune removes it, caveat included.
+    copy_dir(&fixture_dir("ack-expiry/v3"), dir.path());
+    let p = dir.path().join("procedures/approval.md");
+    let text = std::fs::read_to_string(&p).unwrap();
+    assert!(text.contains("within the payment limit."));
+    std::fs::write(
+        &p,
+        text.replace(
+            "within the payment limit.",
+            "within the 60-day payment limit.",
+        ),
+    )
+    .unwrap();
+    assert_eq!(plumb(&["lock"], dir.path()).code, 0);
+    let out = plumb(&["ack", "--prune"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        format!("pruned: {ack_line}\nplumb ack: 0 added, 1 pruned\n")
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("plumb.acks")).unwrap(),
+        "{\"plumb_acks\":1}\n"
+    );
 }

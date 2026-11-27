@@ -126,8 +126,10 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
         lines.push(s);
         return lines;
     }
+    // FR-037: without `--changed` the target and its containers are only queried.
+    let label = if r.queried { "queried" } else { "changed" };
     for c in &r.changed {
-        lines.push(format!("changed {c}"));
+        lines.push(format!("{label} {c}"));
     }
     for e in &r.direct {
         lines.push(entry_line("direct", e));
@@ -181,16 +183,24 @@ pub fn impact_summary(i: &Impact) -> String {
             esc(&r.target)
         )
     } else {
-        format!(
-            "plumb impact: {}, {} of `{}`",
-            plural(r.direct.len(), "direct dependent", "direct dependents"),
-            plural(
-                r.transitive.len(),
-                "transitive dependent",
-                "transitive dependents"
-            ),
-            esc(&r.target)
-        )
+        let direct = plural(r.direct.len(), "direct dependent", "direct dependents");
+        let transitive = plural(
+            r.transitive.len(),
+            "transitive dependent",
+            "transitive dependents",
+        );
+        if r.queried {
+            // FR-037: what to review if the target changes, not what changed.
+            format!(
+                "plumb impact: review if `{}` changes: {direct}, {transitive}",
+                esc(&r.target)
+            )
+        } else {
+            format!(
+                "plumb impact: {direct}, {transitive} of `{}`",
+                esc(&r.target)
+            )
+        }
     };
     if r.soft_requested && r.refused.is_none() {
         s.push_str(&format!(
@@ -198,13 +208,14 @@ pub fn impact_summary(i: &Impact) -> String {
             plural(r.soft.len(), "soft referrer", "soft referrers")
         ));
     }
-    if r.validation_findings > 0 {
+    // FR-038: only findings that remove something from the graph can hide dependents.
+    if r.graph_findings > 0 {
         s.push_str(&format!(
-            "; the corpus has {}, dependents may be missing: run `plumb validate`",
+            "; the corpus has {} from the graph, so dependents may be missing: run `plumb validate`",
             plural(
-                r.validation_findings,
-                "validation finding",
-                "validation findings"
+                r.graph_findings,
+                "finding that removes a document, section or reference",
+                "findings that remove a document, section or reference"
             )
         ));
     }
@@ -214,10 +225,16 @@ pub fn impact_summary(i: &Impact) -> String {
     s
 }
 
-/// `<status>: <dependent> depends on <dependency> (changed|deleted)`.
+/// ` — caveat: <text>` for an acknowledgement's caveat (002 FR-039), else nothing.
+fn caveat_suffix(caveat: Option<&str>) -> String {
+    caveat.map_or_else(String::new, |c| format!(" — caveat: {}", esc(c)))
+}
+
+/// `<status>: <dependent> depends on <dependency> (changed|deleted)`, plus the caveat of an
+/// acknowledged pair (002 FR-039).
 pub fn stale_line(e: &StaleEntry) -> String {
     format!(
-        "{}: {} depends on {} ({})",
+        "{}: {} depends on {} ({}){}",
         e.status.as_str(),
         e.dependent,
         e.dependency,
@@ -225,7 +242,8 @@ pub fn stale_line(e: &StaleEntry) -> String {
             "deleted since the baseline"
         } else {
             "changed since the baseline"
-        }
+        },
+        caveat_suffix(e.caveat.as_deref())
     )
 }
 
@@ -313,23 +331,21 @@ pub fn ack_lines(r: &plumb_core::acks::AckResult) -> Vec<String> {
         ));
         return lines;
     }
-    for a in &r.added {
-        lines.push(format!(
-            "acknowledged: {} on {} at {} — {}",
+    let entry = |a: &plumb_core::acks::Ack| {
+        format!(
+            "{} on {} at {} — {}{}",
             a.dependent,
             a.dependency,
             a.fp,
-            esc(&a.reason)
-        ));
+            esc(&a.reason),
+            caveat_suffix(a.caveat.as_deref())
+        )
+    };
+    for a in &r.added {
+        lines.push(format!("acknowledged: {}", entry(a)));
     }
     for a in &r.pruned {
-        lines.push(format!(
-            "pruned: {} on {} at {} — {}",
-            a.dependent,
-            a.dependency,
-            a.fp,
-            esc(&a.reason)
-        ));
+        lines.push(format!("pruned: {}", entry(a)));
     }
     lines.push(format!(
         "plumb ack: {} added, {} pruned{}",

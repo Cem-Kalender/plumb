@@ -86,6 +86,12 @@
           "format": "uint",
           "minimum": 0
         },
+        "graph_findings": {
+          "description": "002 (additive, FR-038): the validation findings that remove a document, section or\nreference from the graph and can therefore hide dependents (`removes_from_graph`).\nOnly these drive the text output's warning.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
         "refused": {
           "description": "Set when the target was refused; the lists are then empty.",
           "anyOf": [
@@ -103,6 +109,10 @@
             "string",
             "null"
           ]
+        },
+        "queried": {
+          "description": "002 (additive, FR-037): `true` for a plain `impact`, whose `changed` list holds the\nqueried items (the target and its containers), not items known to have changed; `false`\nwith `--changed`.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -113,7 +123,9 @@
         "cycles",
         "target",
         "soft_requested",
-        "validation_findings"
+        "validation_findings",
+        "graph_findings",
+        "queried"
       ]
     },
     "Address": {

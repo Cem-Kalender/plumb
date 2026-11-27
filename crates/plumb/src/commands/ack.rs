@@ -1,5 +1,5 @@
 //! `plumb ack <dependent> --on <dependency> --reason <text>`, `ack --prune` and
-//! `ack --normalize` (US4, T082). Writes `plumb.acks` atomically and never through a link.
+//! `ack --normalize` (US4, T082); 002: `--caveat <text>` (FR-039). Writes `plumb.acks` atomically and never through a link.
 
 use std::io::Write;
 
@@ -14,6 +14,7 @@ pub struct Args<'a> {
     pub dependent: Option<&'a str>,
     pub on: Option<&'a str>,
     pub reason: Option<&'a str>,
+    pub caveat: Option<&'a str>,
     pub prune: bool,
     pub normalize: bool,
 }
@@ -31,15 +32,16 @@ fn op<'a>(a: &Args<'a>) -> Result<Op<'a>, &'static str> {
                 dependent,
                 dependency,
                 reason,
+                caveat: a.caveat,
             }))
         }
-        (None, None, None, true, false) => Ok(Op::Prune),
-        (None, None, None, false, true) => Ok(Op::Normalize),
+        (None, None, None, true, false) if a.caveat.is_none() => Ok(Op::Prune),
+        (None, None, None, false, true) if a.caveat.is_none() => Ok(Op::Normalize),
         (Some(_), _, _, false, false) => {
             Err("ack needs <dependent>, --on <dependency> and --reason <text>")
         }
         _ => Err(
-            "use one of: ack <dependent> --on <dependency> --reason <text> | ack --prune | ack --normalize",
+            "use one of: ack <dependent> --on <dependency> --reason <text> [--caveat <text>] | ack --prune | ack --normalize",
         ),
     }
 }

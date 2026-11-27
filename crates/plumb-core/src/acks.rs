@@ -439,18 +439,28 @@ pub struct AckRequest<'a> {
     pub dependent: &'a str,
     pub dependency: &'a str,
     pub reason: &'a str,
+    /// 002 FR-039: shown to the user; non-empty when given.
+    pub caveat: Option<&'a str>,
 }
 
 /// `plumb ack <dependent> --on <dependency> --reason <text>` (FR-026–FR-028): refuse an empty
 /// reason, a pair that is not currently stale (unresolved) against the committed lock, a deleted
 /// dependency, or an existing acknowledgement; otherwise add the entry with the dependency's
-/// current fingerprint. Never touches a knowledge file.
+/// current fingerprint. Never touches a knowledge file. 002 FR-039: an optional caveat is stored
+/// with the entry; an empty or whitespace-only one is refused (`caveat`).
 pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
     if req.reason.trim().is_empty() {
         return refuse(
             corpus,
             "reason",
             "a non-empty --reason is required: say why no change is needed".into(),
+        );
+    }
+    if req.caveat.is_some_and(|c| c.trim().is_empty()) {
+        return refuse(
+            corpus,
+            "caveat",
+            "a --caveat must not be empty: leave it out, or say what the user should know".into(),
         );
     }
     let (Some(dependent), Some(dependency)) = (
@@ -505,7 +515,7 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
                 origin: None,
                 origin_fp: None,
                 reason: req.reason.to_string(),
-                caveat: None,
+                caveat: req.caveat.map(str::to_string),
             };
             let text = render_acks(existing.iter().chain(std::iter::once(&new)));
             run(

@@ -93,6 +93,10 @@ pub struct ImpactResult {
     /// Validation findings in the corpus. References with findings are not in the graph, so a
     /// non-zero count means dependents may be missing: run `plumb validate`.
     pub validation_findings: usize,
+    /// 002 (additive, FR-038): the validation findings that remove a document, section or
+    /// reference from the graph and can therefore hide dependents (`removes_from_graph`).
+    /// Only these drive the text output's warning.
+    pub graph_findings: usize,
     /// Set when the target was refused; the lists are then empty.
     pub refused: Option<TargetError>,
     /// `impact --changed` only (additive): what the changed items were compared with —
@@ -100,6 +104,67 @@ pub struct ImpactResult {
     /// (every section of the file counts as changed). Absent for a plain `impact`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changed_against: Option<&'static str>,
+    /// 002 (additive, FR-037): `true` for a plain `impact`, whose `changed` list holds the
+    /// queried items (the target and its containers), not items known to have changed; `false`
+    /// with `--changed`.
+    pub queried: bool,
+}
+
+/// FR-038: whether a finding of this rule removes a document, section or reference from the
+/// graph (so impact may miss dependents). Conservative per rule: a file that cannot be read or
+/// whose frontmatter is not usable has no node; an ID or anchor problem leaves its document or
+/// section out (an `id.format` ID may or may not still parse); every `ref.*` and `marker.*`
+/// finding is a declared reference or anchor that is not in the graph. Field, type,
+/// constraint, cycle, term, acknowledgement and escalation findings leave the graph intact.
+/// Exhaustive on purpose: a new rule code must be classified.
+pub fn removes_from_graph(rule: RuleCode) -> bool {
+    match rule {
+        RuleCode::FileEncoding
+        | RuleCode::FrontmatterMissing
+        | RuleCode::FrontmatterMalformed
+        | RuleCode::FrontmatterUnsupported
+        | RuleCode::FrontmatterDuplicateKey
+        | RuleCode::IdMissing
+        | RuleCode::IdFormat
+        | RuleCode::IdDuplicate
+        | RuleCode::RefUnknownTarget
+        | RuleCode::RefAmbiguousTarget
+        | RuleCode::RefDeletedTarget
+        | RuleCode::RefUnknownAnchor
+        | RuleCode::RefUnknownType
+        | RuleCode::RefMalformed
+        | RuleCode::RefSelf
+        | RuleCode::MarkerMalformed
+        | RuleCode::MarkerMisplaced
+        | RuleCode::MarkerLevel1
+        | RuleCode::AnchorFormat
+        | RuleCode::AnchorMultiple
+        | RuleCode::AnchorRequired
+        | RuleCode::AnchorDuplicate => true,
+        RuleCode::FieldMissing
+        | RuleCode::FieldInvalid
+        | RuleCode::FieldUnknown
+        | RuleCode::TypeMissing
+        | RuleCode::TypeUnknown
+        | RuleCode::ConstraintMin
+        | RuleCode::ConstraintMax
+        | RuleCode::ConstraintForbid
+        | RuleCode::Cycle
+        | RuleCode::TermDuplicate
+        | RuleCode::AcksNotCanonical
+        | RuleCode::AcksConflict
+        | RuleCode::AcksMalformed
+        | RuleCode::EscalationsNotCanonical
+        | RuleCode::EscalationsConflict
+        | RuleCode::EscalationsMalformed => false,
+    }
+}
+
+fn graph_findings(findings: &[crate::validate::finding::Finding]) -> usize {
+    findings
+        .iter()
+        .filter(|f| removes_from_graph(f.rule))
+        .count()
 }
 
 /// An impact run: the result, whether all input was processed, and the input errors.
@@ -123,8 +188,10 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
         target: req.target.to_string(),
         soft_requested: req.soft,
         validation_findings: validation.result.findings.len(),
+        graph_findings: graph_findings(&validation.result.findings),
         refused: None,
         changed_against: None,
+        queried: true,
     };
     match resolve(corpus, &parsed, req.target) {
         Err(e) => result.refused = Some(e),
@@ -190,8 +257,10 @@ pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChange
         target: req.target.to_string(),
         soft_requested: req.soft,
         validation_findings: validation.result.findings.len(),
+        graph_findings: graph_findings(&validation.result.findings),
         refused: None,
         changed_against: (!no_baseline).then_some(against),
+        queried: false,
     };
     let mut file_findings = Vec::new();
     let section = Address::parse(req.target).is_some_and(|a| !a.is_file());
@@ -630,6 +699,34 @@ mod tests {
         c
     }
 
+    /// FR-038: findings that leave the graph intact never count; ones that drop a reference,
+    /// an anchor or a document do.
+    #[test]
+    fn graph_affecting_rules() {
+        for (rule, want) in [
+            (RuleCode::ConstraintMin, false),
+            (RuleCode::ConstraintMax, false),
+            (RuleCode::ConstraintForbid, false),
+            (RuleCode::FieldMissing, false),
+            (RuleCode::TypeUnknown, false),
+            (RuleCode::Cycle, false),
+            (RuleCode::TermDuplicate, false),
+            (RuleCode::AcksMalformed, false),
+            (RuleCode::EscalationsMalformed, false),
+            (RuleCode::RefUnknownTarget, true),
+            (RuleCode::RefUnknownAnchor, true),
+            (RuleCode::AnchorDuplicate, true),
+            (RuleCode::AnchorRequired, true),
+            (RuleCode::IdDuplicate, true),
+            (RuleCode::IdMissing, true),
+            (RuleCode::FrontmatterMalformed, true),
+            (RuleCode::FileEncoding, true),
+            (RuleCode::MarkerMisplaced, true),
+        ] {
+            assert_eq!(removes_from_graph(rule), want, "{}", rule.as_str());
+        }
+    }
+
     /// Impact work (items touched by the BFS, the entry pass and the soft pass) is linear in
     /// the graph: 4× the input costs at most 6× the counted work (quadratic would be 16×).
     #[test]
@@ -652,8 +749,10 @@ mod tests {
                 target: String::new(),
                 soft_requested: true,
                 validation_findings: 0,
+                graph_findings: 0,
                 refused: None,
                 changed_against: None,
+                queried: true,
             };
             crate::work::take();
             compute(&parsed.graph, &[], &seeds, true, &mut out);

@@ -99,7 +99,9 @@ expression: "golden(\"impact-graph\", \"rule-payment-terms#grace-period\", true)
     "target": "rule-payment-terms#grace-period",
     "soft_requested": true,
     "validation_findings": 0,
-    "refused": null
+    "graph_findings": 0,
+    "refused": null,
+    "queried": true
   },
   "errors": []
 }

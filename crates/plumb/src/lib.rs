@@ -142,6 +142,7 @@ fn dispatch(
             dependent,
             on,
             reason,
+            caveat,
             prune,
             normalize,
         } => commands::ack::run(
@@ -151,6 +152,7 @@ fn dispatch(
                 dependent: dependent.as_deref(),
                 on: on.as_deref(),
                 reason: reason.as_deref(),
+                caveat: caveat.as_deref(),
                 prune: *prune,
                 normalize: *normalize,
             },

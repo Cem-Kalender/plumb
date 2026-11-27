@@ -346,16 +346,16 @@ next-step rule (FR-034–FR-036, FR-039 display).
 
 ### Tests first
 
-- [ ] T076 [P] [US9] Write impact goldens in `crates/plumb/tests/cli_impact.rs` (new) with hand-written text:
+- [X] T076 [P] [US9] Write impact goldens in `crates/plumb/tests/cli_impact.rs` (new) with hand-written text:
   - no "changed" label without `--changed` (`queried: true`);
   - after `plumb new procedure`, no warning about the new document's `constraint.min`;
   - the warning still appears for a dropped reference (`graph_findings`).
-- [ ] T077 [P] [US9] Write `ack --caveat` tests in `crates/plumb/tests/cli_ack.rs`: an empty caveat is refused; the caveat is stored and shown (data-model.md `Acknowledgement.caveat`).
+- [X] T077 [P] [US9] Write `ack --caveat` tests in `crates/plumb/tests/cli_ack.rs`: an empty caveat is refused; the caveat is stored and shown (data-model.md `Acknowledgement.caveat`).
 
 ### Implementation
 
-- [ ] T078 [US9] Add `queried` and `graph_findings` in `crates/plumb-core/src/impact.rs`; update the text in `crates/plumb/src/render.rs` (FR-037, FR-038).
-- [ ] T079 [US9] Add `--caveat` to `plumb ack` in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/ack.rs` (FR-039); regenerate `schemas/`. Covers data-model.md `Acknowledgement.caveat`.
+- [X] T078 [US9] Add `queried` and `graph_findings` in `crates/plumb-core/src/impact.rs`; update the text in `crates/plumb/src/render.rs` (FR-037, FR-038).
+- [X] T079 [US9] Add `--caveat` to `plumb ack` in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/ack.rs` (FR-039); regenerate `schemas/`. Covers data-model.md `Acknowledgement.caveat`.
 
 **Checkpoint**: US9 independently testable; gate passes.
 

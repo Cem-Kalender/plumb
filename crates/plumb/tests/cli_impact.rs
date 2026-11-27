@@ -1,0 +1,196 @@
+//! `plumb impact` text and JSON through the CLI layer (002 US9, T076; FR-037, FR-038). Every
+//! expected line is hand-derived from the `impact-graph` fixture (its `expected-impact/*.json`
+//! lists the same dependents): without `--changed` the target and its containers are "queried",
+//! never "changed"; the findings warning counts only findings that remove something from the
+//! graph.
+
+mod common;
+
+use std::path::Path;
+
+use common::{assert_deterministic, fixture_dir, run_cli};
+use plumb::fs::WalkdirLister;
+
+fn copy_dir(from: &Path, to: &Path) {
+    for entry in std::fs::read_dir(from).unwrap() {
+        let p = entry.unwrap().path();
+        let target = to.join(p.file_name().unwrap());
+        if p.is_dir() {
+            std::fs::create_dir_all(&target).unwrap();
+            copy_dir(&p, &target);
+        } else {
+            std::fs::copy(&p, &target).unwrap();
+        }
+    }
+}
+
+fn plumb(args: &[&str], cwd: &Path) -> common::Output {
+    run_cli(args, cwd, &WalkdirLister, None)
+}
+
+fn impact_graph_copy() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("impact-graph"), dir.path());
+    dir
+}
+
+fn replace(dir: &Path, rel: &str, from: &str, to: &str) {
+    let p = dir.join(rel);
+    let text = std::fs::read_to_string(&p).unwrap();
+    assert!(text.contains(from), "{rel} lacks {from:?}");
+    std::fs::write(&p, text.replacen(from, to, 1)).unwrap();
+}
+
+/// FR-037: no item is called "changed" without `--changed`; JSON says `queried: true`.
+#[test]
+fn plain_impact_lists_queried_items_not_changed_ones() {
+    let out = assert_deterministic(
+        &["impact", "rule-payment-terms#limits"],
+        &fixture_dir("impact-graph"),
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        "queried rule-payment-terms\n\
+         queried rule-payment-terms#limits\n\
+         direct 1 proc-invoice-approval#step-1 (hard) via procedures/invoice-approval.md:10\n\
+         direct 1 rule-discounts (hard) via rules/discounts.md:7\n\
+         transitive 2 proc-collections (hard) via procedures/collections.md:7\n\
+         transitive 2 proc-refunds#step-1 (hard) via procedures/refunds.md:13\n\
+         plumb impact: review if `rule-payment-terms#limits` changes: 2 direct dependents, 2 transitive dependents\n"
+    );
+    assert!(!out.stdout.contains("changed "), "{}", out.stdout);
+
+    let out = assert_deterministic(
+        &["--format", "json", "impact", "rule-payment-terms#limits"],
+        &fixture_dir("impact-graph"),
+    );
+    assert_eq!(out.code, 0);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let r = &v["result"];
+    assert_eq!(r["queried"], true);
+    assert_eq!(r["graph_findings"], 0);
+    assert_eq!(r["validation_findings"], 0);
+    assert_eq!(
+        r["changed"],
+        serde_json::json!(["rule-payment-terms", "rule-payment-terms#limits"])
+    );
+    assert!(r.get("changed_against").is_none());
+}
+
+/// FR-037: with `--changed`, the items whose fingerprint differs are still called changed, and
+/// `queried` is false. Editing the grace period changes the file, `#limits` and `#grace-period`;
+/// the dependents are those of `expected-impact/grace-period.json`.
+#[test]
+fn changed_impact_still_says_changed() {
+    let dir = impact_graph_copy();
+    assert_eq!(plumb(&["lock"], dir.path()).code, 0);
+    replace(
+        dir.path(),
+        "rules/payment-terms.md",
+        "A grace period of 14 days applies.",
+        "A grace period of 10 days applies.",
+    );
+    let out = assert_deterministic(
+        &["impact", "--changed", "rules/payment-terms.md"],
+        dir.path(),
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        "changed rule-payment-terms\n\
+         changed rule-payment-terms#grace-period\n\
+         changed rule-payment-terms#limits\n\
+         direct 1 proc-invoice-approval#step-1 (hard) via procedures/invoice-approval.md:10\n\
+         direct 1 rule-discounts (hard) via rules/discounts.md:7\n\
+         direct 1 rule-late-fees#fees (hard) via rules/late-fees.md:10\n\
+         transitive 2 proc-collections (hard) via procedures/collections.md:7\n\
+         transitive 2 proc-invoice-approval#step-2 (hard) via procedures/invoice-approval.md:16\n\
+         transitive 2 proc-refunds#step-1 (hard) via procedures/refunds.md:13\n\
+         plumb impact: 3 direct dependents, 3 transitive dependents of `rules/payment-terms.md`\n"
+    );
+    let out = plumb(
+        &[
+            "--format",
+            "json",
+            "impact",
+            "--changed",
+            "rules/payment-terms.md",
+        ],
+        dir.path(),
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["result"]["queried"], false);
+    assert_eq!(v["result"]["changed_against"], "committed");
+}
+
+/// FR-038: a fresh `plumb new procedure` does not meet `constraint.min` (every procedure
+/// requires a rule) yet; that finding leaves the graph intact, so impact gives no warning.
+#[test]
+fn new_document_constraint_min_does_not_warn() {
+    let dir = impact_graph_copy();
+    let out = plumb(&["new", "procedure", "--title", "Credit notes"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(dir.path().join("procedures/credit-notes.md").is_file());
+    // The finding is there: validate reports exactly the constraint.
+    let out = plumb(&["--format", "json", "validate"], dir.path());
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let rules: Vec<&str> = v["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["rule"].as_str().unwrap())
+        .collect();
+    assert_eq!(rules, ["constraint.min"]);
+
+    let out = assert_deterministic(&["impact", "proc-credit-notes"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        "queried proc-credit-notes\n\
+         plumb impact: review if `proc-credit-notes` changes: 0 direct dependents, 0 transitive dependents\n"
+    );
+    let out = plumb(
+        &["--format", "json", "impact", "proc-credit-notes"],
+        dir.path(),
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["result"]["validation_findings"], 1);
+    assert_eq!(v["result"]["graph_findings"], 0);
+    assert_eq!(v["result"]["queried"], true);
+}
+
+/// FR-038: a reference to an unknown target is not an edge, so it can hide a dependent: here
+/// `proc-refunds#step-1` (distance 2 through `rule-discounts`) drops out and the warning
+/// appears. The procedure then also misses its required rule (`constraint.min`), which does
+/// not count.
+#[test]
+fn dropped_reference_still_warns() {
+    let dir = impact_graph_copy();
+    replace(
+        dir.path(),
+        "procedures/refunds.md",
+        "<!-- plumb:requires rule-discounts -->",
+        "<!-- plumb:requires rule-discount -->",
+    );
+    let out = assert_deterministic(&["impact", "rule-payment-terms#limits"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        "queried rule-payment-terms\n\
+         queried rule-payment-terms#limits\n\
+         direct 1 proc-invoice-approval#step-1 (hard) via procedures/invoice-approval.md:10\n\
+         direct 1 rule-discounts (hard) via rules/discounts.md:7\n\
+         transitive 2 proc-collections (hard) via procedures/collections.md:7\n\
+         plumb impact: review if `rule-payment-terms#limits` changes: 2 direct dependents, 1 transitive dependent; \
+         the corpus has 1 finding that removes a document, section or reference from the graph, \
+         so dependents may be missing: run `plumb validate`\n"
+    );
+    let out = plumb(
+        &["--format", "json", "impact", "rule-payment-terms#limits"],
+        dir.path(),
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["result"]["validation_findings"], 2);
+    assert_eq!(v["result"]["graph_findings"], 1);
+}

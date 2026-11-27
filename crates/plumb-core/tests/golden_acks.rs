@@ -58,6 +58,7 @@ fn acknowledged() -> (Corpus, String) {
             dependent: "proc-approval#step-1",
             dependency: "rule-payment-terms#limits",
             reason: "Step 1 checks \"the payment limit\" without a number.",
+            caveat: None,
         },
     );
     let text = run.text.clone().unwrap();
@@ -94,6 +95,7 @@ fn golden_ack_refused() {
             dependent: "proc-approval#step-2",
             dependency: "rule-payment-terms#scope",
             reason: "x",
+            caveat: None,
         },
     );
     insta::assert_snapshot!(
