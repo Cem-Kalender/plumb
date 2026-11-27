@@ -356,12 +356,20 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
                 Kind::Limit => "an integer of at least 1",
                 Kind::Finding => "an object with exactly the strings `path`, `rule` and `value`",
                 Kind::Selector => {
-                    "an object with optional `doc_types` (array of strings), `kind` (`file`, `section` or `any`) and `where` (array of objects with exactly the strings `field`, `op` (`=` or `!=`) and `value`)"
+                    "an object with optional `doc_types` (array of strings), `kind` (`file`, `section` or `any`) and `where` (array of objects with exactly the strings `field` (a name without `=`), `op` (`=` or `!=`) and `value`)"
                 }
                 Kind::StrList => "an array of strings",
                 Kind::Count => "an integer of at least 1",
             };
             return Err(bad(k, format!("argument `{k}` must be {want}")));
+        }
+        if *kind == Kind::StrList && v.as_array().is_some_and(Vec::is_empty) {
+            return Err(bad(
+                k,
+                format!(
+                    "argument `{k}` must name at least one reference type or class; omit it to follow `class:hard`"
+                ),
+            ));
         }
     }
     for (k, _, required) in spec.params {
@@ -406,7 +414,10 @@ fn selector_ok(o: &Map<String, Value>) -> bool {
             a.iter().all(|c| {
                 c.as_object().is_some_and(|c| {
                     c.len() == 3
-                        && c.get("field").is_some_and(Value::is_string)
+                        && c
+                            .get("field")
+                            .and_then(Value::as_str)
+                            .is_some_and(|f| !f.contains('='))
                         && c.get("value").is_some_and(Value::is_string)
                         && matches!(c.get("op").and_then(Value::as_str), Some("=" | "!="))
                 })
@@ -436,13 +447,10 @@ fn selector_args(name: &str, v: Option<&Value>) -> Vec<String> {
         .into_iter()
         .flatten()
     {
+        // The unambiguous forms, split at the first `=`: a value may contain `!=` or `=`.
         let f = |k: &str| c[k].as_str().unwrap_or_default();
-        out.push(format!(
-            "--{name}-where={}{}{}",
-            f("field"),
-            f("op"),
-            f("value")
-        ));
+        let form = if f("op") == "!=" { "ne" } else { "eq" };
+        out.push(format!("--{name}-where-{form}={}={}", f("field"), f("value")));
     }
     out
 }

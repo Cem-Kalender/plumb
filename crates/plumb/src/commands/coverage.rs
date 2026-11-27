@@ -35,8 +35,8 @@ pub enum DirectionArg {
 
 /// The options of `plumb coverage`. At least one `--from*` and one `--to*` option is required.
 #[derive(Debug, Args)]
-#[command(group(ArgGroup::new("from_set").args(["from", "from_kind", "from_where"]).required(true).multiple(true)))]
-#[command(group(ArgGroup::new("to_set").args(["to", "to_kind", "to_where"]).required(true).multiple(true)))]
+#[command(group(ArgGroup::new("from_set").args(["from", "from_kind", "from_where", "from_where_eq", "from_where_ne"]).required(true).multiple(true)))]
+#[command(group(ArgGroup::new("to_set").args(["to", "to_kind", "to_where", "to_where_eq", "to_where_ne"]).required(true).multiple(true)))]
 pub struct CoverageArgs {
     /// Document types of X, comma-separated; `--from ''` selects every type.
     #[arg(long, value_name = "TYPE[,TYPE…]")]
@@ -48,6 +48,13 @@ pub struct CoverageArgs {
     /// hold; a list field contains the value).
     #[arg(long, value_name = "FIELD=VALUE")]
     pub from_where: Vec<String>,
+    /// An unambiguous `=` condition on X: `<field>=<value>`, split at the first `=` (a value
+    /// may contain anything, `!=` included). Repeatable.
+    #[arg(long, value_name = "FIELD=VALUE")]
+    pub from_where_eq: Vec<String>,
+    /// An unambiguous `!=` condition on X: `<field>=<value>`, split at the first `=`.
+    #[arg(long, value_name = "FIELD=VALUE")]
+    pub from_where_ne: Vec<String>,
     /// Document types of Y, comma-separated; `--to ''` selects every type.
     #[arg(long, value_name = "TYPE[,TYPE…]")]
     pub to: Option<String>,
@@ -57,6 +64,12 @@ pub struct CoverageArgs {
     /// A field condition on Y (as `--from-where`).
     #[arg(long, value_name = "FIELD=VALUE")]
     pub to_where: Vec<String>,
+    /// An unambiguous `=` condition on Y (as `--from-where-eq`).
+    #[arg(long, value_name = "FIELD=VALUE")]
+    pub to_where_eq: Vec<String>,
+    /// An unambiguous `!=` condition on Y (as `--from-where-ne`).
+    #[arg(long, value_name = "FIELD=VALUE")]
+    pub to_where_ne: Vec<String>,
     /// A reference type to follow, `class:hard` or `class:soft` (repeatable; union; default
     /// `class:hard`).
     #[arg(long, value_name = "REF_TYPE")]
@@ -80,10 +93,25 @@ fn kind(k: Option<KindArg>) -> NodeKind {
     }
 }
 
-/// The request, or the first condition text that has no `=`.
+/// A condition of `--*-where-eq` / `--*-where-ne`: split at the first `=`.
+fn exact(text: &str, op: Op) -> Option<Condition> {
+    let (field, value) = text.split_once('=')?;
+    Some(Condition {
+        field: field.to_string(),
+        op,
+        value: value.to_string(),
+    })
+}
+
+/// The request, or the first condition text that has no `=`. A selector's conditions are, in
+/// order: `--*-where`, `--*-where-eq`, `--*-where-ne`.
 fn request(a: &CoverageArgs) -> (CoverageRequest, Option<CoverageRefusal>) {
     let mut refusal = None;
-    let mut selector = |types: &Option<String>, k: Option<KindArg>, wheres: &[String]| Selector {
+    let mut selector = |types: &Option<String>,
+                        k: Option<KindArg>,
+                        wheres: &[String],
+                        eq: &[String],
+                        ne: &[String]| Selector {
         doc_types: types
             .iter()
             .flat_map(|t| t.split(','))
@@ -93,7 +121,10 @@ fn request(a: &CoverageArgs) -> (CoverageRequest, Option<CoverageRefusal>) {
         kind: kind(k),
         where_: wheres
             .iter()
-            .filter_map(|w| match Condition::parse(w) {
+            .map(|w| (w, Condition::parse(w)))
+            .chain(eq.iter().map(|w| (w, exact(w, Op::Eq))))
+            .chain(ne.iter().map(|w| (w, exact(w, Op::Ne))))
+            .filter_map(|(w, c)| match c {
                 Some(c) => Some(c),
                 None => {
                     refusal.get_or_insert_with(|| invalid_selector(w));
@@ -102,8 +133,14 @@ fn request(a: &CoverageArgs) -> (CoverageRequest, Option<CoverageRefusal>) {
             })
             .collect(),
     };
-    let from = selector(&a.from, a.from_kind, &a.from_where);
-    let to = selector(&a.to, a.to_kind, &a.to_where);
+    let from = selector(
+        &a.from,
+        a.from_kind,
+        &a.from_where,
+        &a.from_where_eq,
+        &a.from_where_ne,
+    );
+    let to = selector(&a.to, a.to_kind, &a.to_where, &a.to_where_eq, &a.to_where_ne);
     let mut req = CoverageRequest {
         from,
         to,

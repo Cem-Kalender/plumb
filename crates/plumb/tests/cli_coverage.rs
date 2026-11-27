@@ -653,3 +653,61 @@ fn l3_truth_set_on_the_generated_corpus() {
     assert_eq!(v["result"]["graph_findings"], 0);
     assert_eq!(v["complete"], true);
 }
+
+/// Lead decision (US2 review): `--*-where-eq` / `--*-where-ne` split at the first `=`, so a value
+/// may contain `!=` or `=`; the human form keeps its rule (first `!=`, else first `=`).
+#[test]
+fn unambiguous_condition_forms() {
+    let dir = fixture_dir("nist-slice");
+    let where_of = |args: &[&str]| -> serde_json::Value {
+        let mut full = vec!["--format", "json", "coverage", "--to", ""];
+        full.extend_from_slice(args);
+        let out = plumb(&full, &dir);
+        assert_eq!(out.code, 0, "{args:?}: {}", out.stdout);
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert!(v["result"]["refused"].is_null());
+        v["result"]["request"]["from"]["where"].clone()
+    };
+    // The review's repro: an `=` value containing `!=`.
+    assert_eq!(
+        where_of(&["--from", "control", "--from-where-eq", "title=a!=b"]),
+        serde_json::json!([{"field": "title", "op": "=", "value": "a!=b"}])
+    );
+    assert_eq!(
+        where_of(&["--from", "control", "--from-where-ne", "title=x=y!=z"]),
+        serde_json::json!([{"field": "title", "op": "!=", "value": "x=y!=z"}])
+    );
+    // Order: `--from-where`, then `-eq`, then `-ne`.
+    assert_eq!(
+        where_of(&[
+            "--from-where-ne",
+            "status=withdrawn",
+            "--from-where-eq",
+            "code=WK-68",
+            "--from-where",
+            "title!=a=b",
+        ]),
+        serde_json::json!([
+            {"field": "title", "op": "!=", "value": "a=b"},
+            {"field": "code", "op": "=", "value": "WK-68"},
+            {"field": "status", "op": "!=", "value": "withdrawn"}
+        ])
+    );
+    // Selection: exactly the control whose code is WK-68 (file and sections).
+    let out = plumb(
+        &[
+            "--format", "json", "coverage", "--from", "control", "--from-kind", "file",
+            "--from-where-eq", "code=WK-68", "--to-where-ne", "status=active",
+        ],
+        &dir,
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["result"]["from_count"], 1);
+    // No `=` at all: refused as invalid-selector (exit 1), like the human form.
+    let out = plumb(
+        &["coverage", "--from-where-eq", "title", "--to", ""],
+        &dir,
+    );
+    assert_eq!(out.code, 1);
+    assert!(out.stdout.starts_with("error: invalid-selector: `title`"), "{}", out.stdout);
+}
