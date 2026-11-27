@@ -430,14 +430,14 @@ plugin).
 
 ## Phase 14: Acceptance — agent eval re-run
 
-- [ ] T102 In the eval worktree (branch `002-agent-eval`, `evals/agent/`), add the setup variant:
+- [X] T102 In the eval worktree (branch `002-agent-eval`, `evals/agent/`), add the setup variant:
   - `run.sh` gains `EVAL_SETUP=plugin`: generate the plugin (or fallback) with the plumb under test, run `claude --plugin-dir <plugin> -p …`, and add the plumb MCP tools to `--allowedTools`;
   - starting states are locked by the new plumb (snapshot committed);
   - fix the `rule-late-interest#rate` off-by-one in `evals/agent/kb/`;
   - `metrics.py` counts MCP tool calls, stop blocks and `systemMessage` events.
 
   Scenarios, prompts and rubric stay unchanged (DESIGN.md "Repetitions").
-- [ ] T103 Smoke-run the variant on one scenario with `EVAL_SETUP_ONLY=1` and one full S7 run. Check that hooks, MCP and the snapshot are present in the starting state; record the result in `evals/agent/README.md`.
+- [X] T103 Smoke-run the variant on one scenario with `EVAL_SETUP_ONLY=1` and one full S7 run. Check that hooks, MCP and the snapshot are present in the starting state; record the result in `evals/agent/README.md`.
 - [X] T104 [LEAD] Run the full eval (7 scenarios × 2) with the release build, grade against SC-001–SC-009, and record the results in `evals/agent/results/` on branch `002-agent-eval`. This is run by the project lead, not a builder.
 
 ---
