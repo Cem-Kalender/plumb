@@ -199,6 +199,25 @@ fn expected_inputs() -> Value {
             "name": "lock",
             "description": "Write plumb.lock: record the current state as the reviewed baseline. Refused while dependents are unresolved or touched files have findings. Call when the change is reviewed and complete.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
+        },
+        {
+            "name": "ref_profile",
+            "description": "Shows which (source type → target type) pairs occur per reference type, with counts and examples, and suggests constraints to copy into plumb.toml. Use before writing or reviewing constraints, and after importing material. Never writes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "ref_type": {
+                        "type": "string",
+                        "description": "Only this reference type (default: every reference type).",
+                        "oneOf": [
+                            {"const": "requires", "description": "The source is only correct if the target stays as it is. Use when a change in the target may require changing the source. Hard: changes to the target must be reviewed."},
+                            {"const": "see-also", "description": "Related reading. Informational. Soft: informational."},
+                            {"const": "uses-term", "description": "The source uses a term defined by the target. Informational. Soft: informational."}
+                        ]
+                    }
+                },
+                "additionalProperties": false
+            }
         }
     ]})
 }
@@ -286,15 +305,16 @@ fn tools_list_on_the_example_schema() {
             "new",
             "link",
             "rename_id",
-            "lock"
+            "lock",
+            "ref_profile"
         ]
     );
     assert_eq!(names, TOOL_NAMES);
     for (name, schema) in outputs {
-        let command = if name == "rename_id" {
-            "rename-id"
-        } else {
-            &name
+        let command = match name.as_str() {
+            "rename_id" => "rename-id",
+            "ref_profile" => "ref-profile",
+            other => other,
         };
         let base = committed(command);
         // Every key of the committed schema is kept, in order, except `result` (which may
@@ -396,6 +416,11 @@ fn without_a_schema_the_type_parameters_are_plain_strings() {
     assert_eq!(
         link.input_schema["properties"]["ref_type"],
         json!({"type": "string", "description": "The reference type (from the schema)."})
+    );
+    let profile = defs.iter().find(|t| t.name == "ref_profile").unwrap();
+    assert_eq!(
+        profile.input_schema["properties"]["ref_type"],
+        json!({"type": "string", "description": "Only this reference type (default: every reference type)."})
     );
 }
 

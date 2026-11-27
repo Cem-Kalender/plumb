@@ -869,6 +869,96 @@ pub fn plugin_summary(r: &plumb_core::plugin::PluginResult, errors: bool) -> Str
     }
 }
 
+/// The `ref-profile` result (003 contracts/cli.md): the refusal, or per reference type a header
+/// line, one line per (source type -> target type) pair with its examples below it, then the
+/// suggested constraints as TOML blocks to copy.
+pub fn ref_profile_lines(r: &plumb_core::profile::ProfileResult) -> Vec<String> {
+    if let Some(e) = &r.refused {
+        return vec![target_error_line(e)];
+    }
+    let mut lines = Vec::new();
+    for t in &r.ref_types {
+        lines.push(format!(
+            "{} ({}): {}",
+            t.ref_type,
+            t.class.as_str(),
+            plural(t.total, "reference", "references")
+        ));
+        for p in &t.pairs {
+            let mut line = format!(
+                "  {} -> {}  {}  ({}; per {} {}..{})",
+                p.from_type,
+                p.to_type,
+                p.count,
+                plural(p.sources, "document", "documents"),
+                if p.from_type == plumb_core::profile::NONE_TYPE {
+                    "untyped document"
+                } else {
+                    &p.from_type
+                },
+                p.per_document.min,
+                p.per_document.max
+            );
+            if !p.constraints.is_empty() {
+                let quoted: Vec<String> = p
+                    .constraints
+                    .iter()
+                    .map(|c| format!("\"{}\"", esc(c)))
+                    .collect();
+                line.push_str(&format!("  constraints: {}", quoted.join(", ")));
+            }
+            lines.push(line);
+            for e in &p.examples {
+                lines.push(format!("    {}:{}  {} -> {}", e.path, e.line, e.from, e.to));
+            }
+        }
+    }
+    if r.suggestions.is_empty() {
+        lines.push("Suggested constraints: none.".into());
+    } else {
+        lines.push(
+            "Suggested constraints (copy into plumb.toml if they state your intent; never applied by plumb):"
+                .into(),
+        );
+        for s in &r.suggestions {
+            lines.extend(s.toml.lines().map(str::to_string));
+        }
+    }
+    lines
+}
+
+/// The last line of `ref-profile` text output.
+pub fn ref_profile_summary(p: &plumb_core::profile::Profile, ref_type: Option<&str>) -> String {
+    let r = &p.result;
+    let mut s = match (&r.refused, ref_type) {
+        (Some(_), Some(t)) => format!("plumb ref-profile: reference type `{}` refused", esc(t)),
+        _ => format!(
+            "plumb ref-profile: {}, {}",
+            plural(r.ref_types.len(), "reference type", "reference types"),
+            plural(
+                r.suggestions.len(),
+                "suggested constraint",
+                "suggested constraints"
+            )
+        ),
+    };
+    // Only declarations missing from the graph can hide references from the profile.
+    if r.graph_findings > 0 {
+        s.push_str(&format!(
+            "; {} missing from the graph, so references may be missing from the profile: run `plumb validate`",
+            plural(
+                r.graph_findings,
+                "declared document, section or reference is",
+                "declared documents, sections or references are"
+            )
+        ));
+    }
+    if !p.complete {
+        s.push_str(" (incomplete: some input could not be processed)");
+    }
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

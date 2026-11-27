@@ -156,7 +156,8 @@ or reference types are refused like `link` refuses them. Selector syntax on the 
 `validate/constraints.rs` (references counted across frontmatter and all section markers, 001
 FR-013a), so a suggested `min`/`max` is checked by exactly the code that validates it. Suggestion
 rules are FR-023's; the "already stated" check compares with existing constraints of the same
-`from`/`to` and a selector equal to the type or `class:<class of the type>`. TOML text is rendered
+`from`/`to` and a selector equal to the type (any limit) or `class:<class of the type>` (`forbid`
+and `max` only; a class-level minimum does not state a minimum for one type). TOML text is rendered
 by hand in canonical key order (`description`, `from`, `to`, `selector`, `min`/`max`/`forbid`) with
 generated descriptions:
 - forbid: `"No document of type <from> has a reference of type <ref> to a document of type <to>

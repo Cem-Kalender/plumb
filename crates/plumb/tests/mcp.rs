@@ -193,9 +193,12 @@ fn tree(dir: &Path) -> BTreeMap<String, Vec<u8>> {
 /// Tokens of a text line that carry data: anything with a digit, `#`, `/`, `.` or `-`.
 fn facts(text: &str) -> Vec<String> {
     text.split(|c: char| c.is_whitespace() || "`'\"(),:;[]".contains(c))
+        // `<min>..<max>` (ref-profile) is two numbers.
+        .flat_map(|t| t.split(".."))
         .map(|t| t.trim_end_matches(['.', '…']))
         .filter(|t| t.chars().any(|c| c.is_ascii_digit() || "#/.-".contains(c)))
-        .filter(|t| !t.is_empty() && *t != "-" && *t != "—")
+        // `->` is notation (an arrow between source and target), not data.
+        .filter(|t| !t.is_empty() && *t != "-" && *t != "—" && *t != "->")
         // plumb's own file names and option words are fixed text, not data.
         .filter(|t| !t.starts_with("plumb.") && !t.starts_with("--"))
         .map(str::to_string)
@@ -1008,4 +1011,271 @@ fn narrowed_status_text_drops_lines_the_guidance_names() {
         "{text}"
     );
     assert!(text.contains("Changed since the last lock (2):\nNeeds review: nothing.\n"));
+}
+
+// --- 003 US3 (T055): ref_profile ------------------------------------------------------------------
+
+/// A recorded session on the NIST-like slice with the two wrong links (hand-written golden
+/// `tests/fixtures/mcp/session-ref-profile.jsonl`): the profile of `enhances`, an unknown type
+/// (refused with the closest name, exit 1) and an argument of the wrong type (exit 2).
+#[test]
+fn session_ref_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    mcp_session::copy_dir(
+        &mcp_session::fixture_dir("nist-slice-wrong-enhances"),
+        &dir.path().join("kb"),
+    );
+    let before = tree(dir.path());
+    assert_session("session-ref-profile", &["--root", "kb"], dir.path(), &[]);
+    // Never writes (FR-024).
+    assert_eq!(tree(dir.path()), before);
+}
+
+/// MCP equals CLI (SC-017 for the new tool) on invoicing: all types, one type, a refusal.
+#[test]
+fn ref_profile_equals_the_cli() {
+    let r = equivalent(no_change, "ref_profile", json!({}), &["ref-profile"]);
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    assert_eq!(
+        r["structuredContent"]["result"]["suggestions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        22
+    );
+    equivalent(
+        no_change,
+        "ref_profile",
+        json!({"ref_type": "uses-term"}),
+        &["ref-profile", "--ref-type", "uses-term"],
+    );
+    let r = equivalent(
+        no_change,
+        "ref_profile",
+        json!({"ref_type": "require"}),
+        &["ref-profile", "--ref-type", "require"],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    assert_eq!(r["structuredContent"]["guidance"]["kind"], "fix-error");
+}
+
+/// A corpus whose profile is larger than the 40,000-character cap: 14 document types `t00` …
+/// `t13`, each with one document linking to the next type, so every type is a source and a
+/// target of `links`: 14·14 − 14 = 182 forbid suggestions, plus `min = 1` and `max = 1` for
+/// each of the 14 occurring pairs (one document per type), 210 in all. The tool cuts whole
+/// suggestions; the text keeps exactly the kept TOML blocks (each `[[constraints]]` block is
+/// one entry, the "Suggested constraints" line stays with the first).
+#[test]
+fn ref_profile_cuts_whole_suggestions() {
+    let dir = tempfile::tempdir().unwrap();
+    let kb = dir.path().join("kb");
+    let mut toml = String::from(
+        "schema_version = 1\n\n[corpus]\ninclude = [\"**/*.md\"]\n\n[ref_types.links]\ndescription = \"A link.\"\nclass = \"soft\"\n",
+    );
+    for i in 0..14 {
+        toml.push_str(&format!(
+            "\n[doc_types.t{i:02}]\ndescription = \"Type {i}.\"\nid_prefix = \"t{i:02}\"\ndir = \"t{i:02}\"\n"
+        ));
+        let next = (i + 1) % 14;
+        let p = kb.join(format!("t{i:02}/d.md"));
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(
+            p,
+            format!(
+                "---\nid: t{i:02}-d\ntype: t{i:02}\nrefs:\n  links: [t{next:02}-d]\n---\n\n# D\n"
+            ),
+        )
+        .unwrap();
+    }
+    std::fs::write(kb.join("plumb.toml"), toml).unwrap();
+    let (code, json_out) = cli(dir.path(), "json", &["ref-profile"]);
+    assert_eq!(code, 0, "{json_out}");
+    let all: Value = serde_json::from_str(&json_out).unwrap();
+    let all_suggestions = all["result"]["suggestions"].as_array().unwrap();
+    assert_eq!(all_suggestions.len(), 210);
+    assert_eq!(all["errors"], json!([]));
+    let r = mcp_call(dir.path(), "ref_profile", json!({}));
+    let sc = &r["structuredContent"];
+    assert!(sc.to_string().chars().count() <= 40_000);
+    let kept = sc["result"]["suggestions"].as_array().unwrap();
+    assert!(!kept.is_empty() && kept.len() < 210, "{}", kept.len());
+    assert_eq!(
+        sc["result"]["omitted"]["suggestions"],
+        json!(210 - kept.len())
+    );
+    assert_eq!(kept[..], all_suggestions[..kept.len()]);
+    assert_eq!(sc["truncation"]["full_command"], "plumb ref-profile");
+    let text = r["content"][0]["text"].as_str().unwrap();
+    assert!(text.chars().count() <= 9_000);
+    // Every TOML block in the text is a kept suggestion, in order; nothing cut is shown.
+    let blocks: Vec<&str> = text.split("[[constraints]]\n").skip(1).collect();
+    assert!(!blocks.is_empty() && blocks.len() <= kept.len(), "{text}");
+    for (b, s) in blocks.iter().zip(kept) {
+        let toml = s["toml"].as_str().unwrap();
+        assert!(b.starts_with(&toml["[[constraints]]\n".len()..]), "{b}");
+    }
+    assert!(text.contains(
+        "Suggested constraints (copy into plumb.toml if they state your intent; never applied by plumb):\n[[constraints]]\n"
+    ));
+    for s in &all_suggestions[kept.len()..] {
+        assert!(
+            !text.contains(s["description"].as_str().unwrap()),
+            "{}",
+            s["description"]
+        );
+    }
+    assert!(text.contains("plumb: list truncated,"), "{text}");
+}
+
+/// `kb/` with `n` document types `t00` … and one document each that references every other
+/// type's document over each of `ref_types` (a full mesh; review of US3, round 1).
+fn mesh(n: usize, ref_types: &[&str]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let kb = dir.path().join("kb");
+    let mut toml = String::from("schema_version = 1\n\n[corpus]\ninclude = [\"**/*.md\"]\n");
+    for r in ref_types {
+        toml.push_str(&format!(
+            "\n[ref_types.{r}]\ndescription = \"A link.\"\nclass = \"soft\"\n"
+        ));
+    }
+    for i in 0..n {
+        toml.push_str(&format!(
+            "\n[doc_types.t{i:02}]\ndescription = \"Type {i}.\"\nid_prefix = \"t{i:02}\"\ndir = \"t{i:02}\"\n"
+        ));
+        let targets: Vec<String> = (0..n)
+            .filter(|j| *j != i)
+            .map(|j| format!("t{j:02}-d"))
+            .collect();
+        let refs: String = ref_types
+            .iter()
+            .map(|r| format!("  {r}: [{}]\n", targets.join(", ")))
+            .collect();
+        let p = kb.join(format!("t{i:02}/d.md"));
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(
+            p,
+            format!("---\nid: t{i:02}-d\ntype: t{i:02}\nrefs:\n{refs}---\n\n# D\n"),
+        )
+        .unwrap();
+    }
+    std::fs::write(kb.join("plumb.toml"), toml).unwrap();
+    dir
+}
+
+/// The 20-type mesh: `links` has 20·19 = 380 pairs (each 1 reference from 1 document, per
+/// document 1..1, one example at line 5) and 20 forbid (t_i → t_i) + 380 min + 380 max = 780
+/// suggestions. Far over the cap: the type entry stays with its total, its pairs are cut at
+/// whole pairs (a prefix, `omitted.pairs`), every suggestion is cut first
+/// (`omitted.suggestions` = 780), and the kept pairs use the budget (the next one would not
+/// fit). The text shows a prefix of the kept pairs; its notice counts everything left out.
+#[test]
+fn ref_profile_cuts_pairs_inside_a_type() {
+    let dir = mesh(20, &["links"]);
+    let (code, json_out) = cli(dir.path(), "json", &["ref-profile"]);
+    assert_eq!(code, 0);
+    let all: Value = serde_json::from_str(&json_out).unwrap();
+    let all_pairs = all["result"]["ref_types"][0]["pairs"].as_array().unwrap();
+    assert_eq!(all_pairs.len(), 380);
+    assert_eq!(
+        all_pairs[0],
+        json!({
+            "from_type": "t00", "to_type": "t01", "count": 1, "sources": 1,
+            "per_document": {"min": 1, "max": 1},
+            "by_kind": {"file_to_file": 1, "file_to_section": 0, "section_to_file": 0, "section_to_section": 0},
+            "examples": [{"from": "t00-d", "to": "t01-d", "path": "t00/d.md", "line": 5}],
+            "constraints": []
+        })
+    );
+    assert_eq!(all["result"]["suggestions"].as_array().unwrap().len(), 780);
+    let r = mcp_call(dir.path(), "ref_profile", json!({}));
+    let sc = &r["structuredContent"];
+    let size = sc.to_string().chars().count();
+    assert!(size <= 40_000, "{size}");
+    let t = &sc["result"]["ref_types"][0];
+    assert_eq!(sc["result"]["ref_types"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        (&t["ref_type"], &t["class"], &t["total"]),
+        (&json!("links"), &json!("soft"), &json!(380))
+    );
+    let kept = t["pairs"].as_array().unwrap();
+    let k = kept.len();
+    assert!(k > 100 && k < 380, "{k}");
+    assert_eq!(kept[..], all_pairs[..k]);
+    assert_eq!(t["omitted"], json!({"pairs": 380 - k}));
+    assert_eq!(sc["result"]["suggestions"], json!([]));
+    assert_eq!(sc["result"]["omitted"], json!({"suggestions": 780}));
+    assert_eq!(
+        sc["truncation"],
+        json!({"truncated": true, "omitted": 380 - k + 780, "full_command": "plumb ref-profile"})
+    );
+    // The budget is used: one more pair would not fit.
+    assert!(size + all_pairs[k].to_string().chars().count() + 1 > 40_000);
+    assert_eq!(r["content"][1]["text"].as_str().unwrap(), sc.to_string());
+    let text = r["content"][0]["text"].as_str().unwrap();
+    assert!(text.chars().count() <= 9_000);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], "links (soft): 380 references");
+    let shown: Vec<&str> = lines[1..]
+        .iter()
+        .copied()
+        .take_while(|l| l.starts_with("  "))
+        .collect();
+    // Each pair is its line and one example line.
+    assert_eq!(shown.len() % 2, 0);
+    let pairs_shown = shown.len() / 2;
+    assert!(pairs_shown > 0 && pairs_shown <= k);
+    for (i, p) in all_pairs[..pairs_shown].iter().enumerate() {
+        let (f, to) = (
+            p["from_type"].as_str().unwrap(),
+            p["to_type"].as_str().unwrap(),
+        );
+        assert_eq!(
+            shown[2 * i],
+            format!("  {f} -> {to}  1  (1 document; per {f} 1..1)")
+        );
+        assert_eq!(shown[2 * i + 1], format!("    {f}/d.md:5  {f}-d -> {to}-d"));
+    }
+    assert!(!text.contains("Suggested constraints"), "{text}");
+    assert!(!text.contains("[[constraints]]"));
+    let rest: Vec<&str> = lines[1 + shown.len()..].to_vec();
+    assert_eq!(
+        rest[..2],
+        [
+            "plumb ref-profile: 1 reference type, 780 suggested constraints",
+            format!(
+                "plumb: list truncated, {} more entries omitted. Full list: plumb ref-profile",
+                380 - pairs_shown + 780
+            )
+            .as_str()
+        ]
+    );
+    assert!(
+        rest[2].starts_with("plumb: next step (none): "),
+        "{}",
+        rest[2]
+    );
+    assert_eq!(rest.len(), 3);
+}
+
+/// Two reference types over the same mesh: pairs are kept round-robin, so both types keep
+/// their entries, totals and about the same number of pairs.
+#[test]
+fn ref_profile_keeps_every_type_round_robin() {
+    let dir = mesh(20, &["cites", "links"]);
+    let r = mcp_call(dir.path(), "ref_profile", json!({}));
+    let sc = &r["structuredContent"];
+    assert!(sc.to_string().chars().count() <= 40_000);
+    let types = sc["result"]["ref_types"].as_array().unwrap();
+    assert_eq!(types.len(), 2);
+    let kept: Vec<usize> = types
+        .iter()
+        .map(|t| {
+            assert_eq!(t["total"], 380);
+            let k = t["pairs"].as_array().unwrap().len();
+            assert_eq!(t["omitted"], json!({"pairs": 380 - k}));
+            k
+        })
+        .collect();
+    assert!(kept[0] > 0 && kept[0] - kept[1] <= 1, "{kept:?}");
+    assert_eq!(sc["result"]["omitted"], json!({"suggestions": 1560}));
 }

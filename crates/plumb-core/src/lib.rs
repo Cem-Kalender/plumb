@@ -20,6 +20,7 @@ pub mod output;
 pub mod parse;
 pub mod passed_on;
 pub mod plugin;
+pub mod profile;
 pub mod requirements;
 pub mod schema;
 pub mod snapshot;

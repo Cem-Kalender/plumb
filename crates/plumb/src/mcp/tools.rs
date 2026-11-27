@@ -78,7 +78,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 12] = [
+const SPECS: [Spec; 13] = [
     Spec {
         name: "status",
         command: "status",
@@ -261,6 +261,17 @@ const SPECS: [Spec; 12] = [
             list("untouched", TextMap::Always),
         ],
         narrow: "run the command below",
+        filter_text: false,
+    },
+    // 003 US3: the profile is cut by its own rule (pairs inside each reference type, then
+    // whole suggestions): `super::ref_profile`.
+    Spec {
+        name: "ref_profile",
+        command: "ref-profile",
+        params: &[("ref_type", Kind::Str, false)],
+        write: false,
+        lists: &[],
+        narrow: "call ref_profile with `ref_type`",
         filter_text: false,
     },
 ];
@@ -467,6 +478,15 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             vec!["validate".into()],
         ),
         "lock" => (vec!["lock".into()], vec!["lock".into(), "--check".into()]),
+        "ref_profile" => {
+            let mut argv = vec!["ref-profile".to_string()];
+            let mut words = argv.clone();
+            if let Some(t) = a.str("ref_type") {
+                argv.push(format!("--ref-type={t}"));
+                words.extend(["--ref-type".to_string(), shell_word(t)]);
+            }
+            (argv, words)
+        }
         other => unreachable!("no tool `{other}`"),
     };
     (argv, format!("plumb {}", words.join(" ")))
@@ -622,7 +642,7 @@ fn usage_envelope(command: &str, message: &str) -> Value {
     serde_json::to_value(&env).expect("envelopes serialize")
 }
 
-fn chars(v: &Value) -> usize {
+pub(super) fn chars(v: &Value) -> usize {
     v.to_string().chars().count()
 }
 
@@ -846,6 +866,21 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "Locked: plumb.lock records the reviewed baseline.".into(),
                 None,
             ),
+            "ref_profile" if code == 1 => (
+                "fix-error",
+                "The reference type was refused: correct it as `result.refused.fix` says, then call ref_profile again.".into(),
+                None,
+            ),
+            "ref_profile" if len("suggestions") == 0 => (
+                "none",
+                "No constraints to suggest. plumb never changes plumb.toml.".into(),
+                None,
+            ),
+            "ref_profile" => (
+                "none",
+                "The suggestions are text to propose to the user for plumb.toml; plumb never applies them.".into(),
+                None,
+            ),
             other => unreachable!("no tool `{other}`"),
         },
     }
@@ -862,6 +897,15 @@ fn result(
     mismatch: Option<&crate::context::VersionMismatch>,
 ) -> Value {
     let (kind, message, command) = guidance(spec, code, &envelope);
+    if spec.name == "ref_profile" && envelope["result"]["ref_types"].is_array() {
+        let g = super::ref_profile::Guidance {
+            kind,
+            message,
+            command,
+            narrow: spec.narrow,
+        };
+        return super::ref_profile::result(code, envelope, cli_text, full_command, &g, mismatch);
+    }
     let lists: Vec<Vec<Value>> = spec
         .lists
         .iter()
@@ -1105,7 +1149,7 @@ fn occurs(data: &str, name: &str) -> bool {
     })
 }
 
-fn clip(line: &str) -> String {
+pub(super) fn clip(line: &str) -> String {
     if line.chars().count() <= MAX_LINE {
         line.to_string()
     } else {
@@ -1116,7 +1160,7 @@ fn clip(line: &str) -> String {
 }
 
 /// 001's truncation notice (hook contract; `crate::hook::cap`).
-fn notice(omitted: usize, full_command: &str) -> String {
+pub(super) fn notice(omitted: usize, full_command: &str) -> String {
     format!(
         "plumb: list truncated, {} omitted. Full list: {full_command}",
         render::plural(omitted, "more entry", "more entries")
