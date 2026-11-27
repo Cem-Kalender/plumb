@@ -1,0 +1,18 @@
+{
+  "target": "rule-interest#rate",
+  "soft": true,
+  "items": ["rule-interest", "rule-interest#rate"],
+  "direct": [
+    {"address": "reg-act#article-1", "distance": 1, "class": "hard",
+     "via": ["rule-interest#rate requires rules/interest.md:10"],
+     "text": "## Article 1\n<!-- plumb:anchor article-1 -->\n\nPayment within 60 days.\n\n"},
+    {"address": "rule-pair#x", "distance": 1, "class": "hard",
+     "via": ["rule-interest#rate relates rules/interest.md:11"],
+     "text": "## X\n<!-- plumb:anchor x -->\n<!-- plumb:relates rule-interest#rate -->\n\nKept consistent with the rate.\n"}
+  ],
+  "transitive": [],
+  "soft_entries": [],
+  "cycles": [
+    {"members": ["rule-interest#rate", "rule-pair#x"], "example": "rule-interest#rate -> rule-pair#x -> rule-interest#rate"}
+  ]
+}

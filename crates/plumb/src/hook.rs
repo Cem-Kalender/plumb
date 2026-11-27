@@ -97,7 +97,7 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
             commands.join("; ")
         )
     };
-    let every: Vec<&str> = blocks.iter().map(|b| b.2.as_str()).collect();
+    let every: Vec<&str> = once(blocks.iter().map(|b| b.2.as_str()).collect());
     let reserve = len(&notice(total, &every)) + 1;
     let none = vec![0; blocks.len()];
     let mut used = len(&render(&none));
@@ -112,12 +112,14 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
         }
     }
     let omitted = total - kept.iter().sum::<usize>();
-    let commands: Vec<&str> = blocks
-        .iter()
-        .zip(&kept)
-        .filter(|(b, k)| **k < b.1.len())
-        .map(|(b, _)| b.2.as_str())
-        .collect();
+    let commands: Vec<&str> = once(
+        blocks
+            .iter()
+            .zip(&kept)
+            .filter(|(b, k)| **k < b.1.len())
+            .map(|(b, _)| b.2.as_str())
+            .collect(),
+    );
     let mut text = render(&kept);
     if !text.is_empty() {
         text.push('\n');
@@ -128,6 +130,12 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
         text = text.chars().take(CAP).collect();
     }
     (text, omitted)
+}
+
+/// The commands in order, each named once even when several blocks share it.
+fn once(v: Vec<&str>) -> Vec<&str> {
+    let mut seen = std::collections::BTreeSet::new();
+    v.into_iter().filter(|c| seen.insert(*c)).collect()
 }
 
 /// Lexically resolve `.` and `..` (the file may not exist any more).
@@ -348,6 +356,25 @@ pub fn post_edit(
             .collect(),
         command: format!("plumb impact --changed {rel}"),
     });
+    if !run.requirements.is_empty() {
+        // FR-028: what the changed content must stay consistent with, after the dependents.
+        blocks.push(Block {
+            head: Some(format!(
+                "plumb: what changed has {} (current text); if the edit contradicts one, ask the user:",
+                render::plural(
+                    run.requirements.len(),
+                    "direct requirement",
+                    "direct requirements"
+                )
+            )),
+            entries: run
+                .requirements
+                .iter()
+                .map(|e| render::requirement_line("requirement", e))
+                .collect(),
+            command: format!("plumb requirements {rel}"),
+        });
+    }
     let (text, omitted) = cap(&head, &blocks);
     Reply {
         claude: Some(post_context(text)),
@@ -437,6 +464,30 @@ fn caveat_block(caveats: &[plumb_core::acks::Ack]) -> Option<Block> {
             })
             .collect(),
         command: "the caveat fields in plumb.acks".into(),
+    })
+}
+
+/// FR-027: the direct requirements, with text, of each changed address of the unresolved pairs
+/// (the dependency, or the origin of a passed-on pair), once per address, in entry order.
+fn requirements_block(unresolved: &[plumb_core::stale::StaleEntry]) -> Option<Block> {
+    let mut seen = std::collections::BTreeSet::new();
+    let entries: Vec<String> = unresolved
+        .iter()
+        .map(|e| (e.passed_on.as_ref().map_or(&e.dependency, |p| &p.origin), e))
+        .filter(|(changed, _)| seen.insert(*changed))
+        .flat_map(|(changed, e)| {
+            e.requirements
+                .iter()
+                .map(move |q| format!("- {changed} requires {}", render::requirement_body(q)))
+        })
+        .collect();
+    (!entries.is_empty()).then(|| Block {
+        head: Some(
+            "The changed dependencies must stay consistent with their direct requirements (current text):"
+                .to_string(),
+        ),
+        entries,
+        command: "plumb stale".into(),
     })
 }
 
@@ -646,6 +697,7 @@ pub fn completion_message(items: &Items<'_>) -> Option<Message> {
                     command: "plumb stale".into(),
                 });
             }
+            blocks.extend(requirements_block(items.unresolved));
             if !items.findings.is_empty() {
                 blocks.push(Block {
                     head: Some(format!(
@@ -701,6 +753,28 @@ pub fn completion_message(items: &Items<'_>) -> Option<Message> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two truncated blocks with the same full-list command name it once in the notice.
+    #[test]
+    fn shared_command_is_named_once() {
+        let block = |c: &str| Block {
+            head: None,
+            entries: (0..400)
+                .map(|i| format!("entry {i:04} {}", "x".repeat(40)))
+                .collect(),
+            command: c.into(),
+        };
+        let (text, omitted) = cap(&[], &[block("plumb stale"), block("plumb stale")]);
+        assert!(omitted > 0);
+        assert!(
+            text.lines()
+                .last()
+                .unwrap()
+                .ends_with(" omitted. Full list: plumb stale"),
+            "{}",
+            text.lines().last().unwrap()
+        );
+    }
 
     /// One error that is too long for the one-line form: "1 error", not "1 errors".
     #[test]

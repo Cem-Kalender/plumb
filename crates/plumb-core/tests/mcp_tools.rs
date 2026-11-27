@@ -66,7 +66,8 @@ fn expected_inputs() -> Value {
                     "dependent": {"type": "string", "description": "The stale dependent's address."},
                     "dependency": {"type": "string", "description": "The changed dependency's address (CLI `--on`)."},
                     "origin": {"type": "string", "description": "For a passed-on pair: its origin (`passed_on.origin` in stale), needed when several origins passed it on (CLI `--origin`)."},
-                    "reason": {"type": "string", "description": "Why the dependent still holds as written."}
+                    "reason": {"type": "string", "description": "Why the dependent still holds as written."},
+                    "caveat": {"type": "string", "description": "Something the user should know although no change is needed; shown to the user until the acknowledgement is pruned. Non-empty when given (CLI `--caveat`)."}
                 },
                 "required": ["dependent", "dependency", "reason"],
                 "additionalProperties": false

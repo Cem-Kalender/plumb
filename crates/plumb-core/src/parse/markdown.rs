@@ -35,6 +35,11 @@ pub struct ParsedMarkdown {
     pub headings: Vec<Heading>,
     pub issues: Vec<Issue>,
     pub len: usize,
+    /// Markers that are ignored because they are misplaced, under a level-1 heading or malformed
+    /// only in layout (`marker.misplaced`, `marker.level1`, and `marker.malformed` when the
+    /// comment on its own would declare an anchor or reference), with their lines:
+    /// declarations that are not in the graph (002 FR-038).
+    pub ignored_markers: Vec<(MarkerKind, u32)>,
 }
 
 /// pulldown-cmark options used everywhere plumb parses markdown.
@@ -82,6 +87,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         headings: Vec::new(),
         issues: Vec::new(),
         len: src.len(),
+        ignored_markers: Vec::new(),
     };
     // Index of the heading whose marker block is still open, and the source offset where the
     // zone's last element (the heading or a marker block) ended. Any non-blank source text
@@ -208,8 +214,16 @@ fn inline_html(html: &str, start: usize, lines: &LineIndex, out: &mut ParsedMark
         let line = lines.line(start + c.range.start);
         let raw = &html[c.range.clone()];
         match c.class {
-            LineClass::Marker(_) => out.issues.push(misplaced(line, raw)),
-            LineClass::Malformed(reason) => out.issues.push(malformed(line, raw, &reason)),
+            LineClass::Marker(kind) => {
+                out.issues.push(misplaced(line, raw));
+                out.ignored_markers.push((kind, line));
+            }
+            LineClass::Malformed(reason) => {
+                out.issues.push(malformed(line, raw, &reason));
+                if let Some(kind) = super::markers::intended_marker(raw) {
+                    out.ignored_markers.push((kind, line));
+                }
+            }
             LineClass::NotPlumb => {}
         }
     }
@@ -256,11 +270,22 @@ fn html_block_markers(
         let raw = &text[c.range.clone()];
         match c.class {
             LineClass::NotPlumb => {}
-            LineClass::Malformed(reason) => out.issues.push(malformed(line, raw, &reason)),
+            LineClass::Malformed(reason) => {
+                out.issues.push(malformed(line, raw, &reason));
+                if let Some(kind) = super::markers::intended_marker(raw) {
+                    out.ignored_markers.push((kind, line));
+                }
+            }
             LineClass::Marker(kind) => match zone {
-                Some(h) if out.headings[h].level == 1 => out.issues.push(level1(line, raw)),
+                Some(h) if out.headings[h].level == 1 => {
+                    out.issues.push(level1(line, raw));
+                    out.ignored_markers.push((kind, line));
+                }
                 Some(h) => out.headings[h].markers.push((kind, line)),
-                None => out.issues.push(misplaced(line, raw)),
+                None => {
+                    out.issues.push(misplaced(line, raw));
+                    out.ignored_markers.push((kind, line));
+                }
             },
         }
     }

@@ -2,9 +2,11 @@
 //! information the JSON lacks (Principle IV).
 
 use plumb_core::edit::Refusal;
-use plumb_core::impact::{Impact, ImpactEntry, ImpactResult};
+use plumb_core::graph::CycleComponent;
+use plumb_core::impact::{Impact, ImpactEntry, ImpactResult, TargetError};
 use plumb_core::lockfile::LockResult;
-use plumb_core::output::OutputError;
+use plumb_core::output::{OutputError, RequirementEntry};
+use plumb_core::requirements::{Requirements, RequirementsResult};
 use plumb_core::stale::{StaleEntry, Staleness};
 use plumb_core::validate::Validation;
 use plumb_core::validate::finding::Finding;
@@ -128,21 +130,13 @@ pub fn entry_line(list: &str, e: &ImpactEntry) -> String {
 pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(e) = &r.refused {
-        let mut s = format!(
-            "error: {}: {} [{}] — fix: {}",
-            e.rule.as_str(),
-            esc(&e.message),
-            esc(&e.value),
-            esc(&e.fix)
-        );
-        if let Some(sug) = &e.suggestion {
-            s.push_str(&format!(" (did you mean `{}`?)", esc(sug)));
-        }
-        lines.push(s);
+        lines.push(target_error_line(e));
         return lines;
     }
+    // FR-037: without `--changed` the target and its containers are only queried.
+    let label = if r.queried { "queried" } else { "changed" };
     for c in &r.changed {
-        lines.push(format!("changed {c}"));
+        lines.push(format!("{label} {c}"));
     }
     for e in &r.direct {
         lines.push(entry_line("direct", e));
@@ -154,28 +148,128 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
         lines.push(entry_line("soft", e));
     }
     for c in &r.cycles {
-        let mut chain = c
-            .example
-            .first()
-            .map(|s| s.from.to_string())
-            .unwrap_or_default();
-        for s in &c.example {
-            chain.push_str(if s.kind == "contains" {
-                " =contains=> "
-            } else {
-                " -> "
-            });
-            chain.push_str(s.to.as_str());
-        }
-        let members: Vec<&str> = c.members.iter().map(|m| m.as_str()).collect();
-        lines.push(format!(
-            "cycle {} ({}): {chain}{}",
-            members.len(),
-            members.join(", "),
-            if c.allowed { " (allowed)" } else { "" }
-        ));
+        lines.push(cycle_line(c));
     }
     lines
+}
+
+/// `error: <rule>: <message> [<value>] — fix: <fix>` for a refused target.
+fn target_error_line(e: &TargetError) -> String {
+    let mut s = format!(
+        "error: {}: {} [{}] — fix: {}",
+        e.rule.as_str(),
+        esc(&e.message),
+        esc(&e.value),
+        esc(&e.fix)
+    );
+    if let Some(sug) = &e.suggestion {
+        s.push_str(&format!(" (did you mean `{}`?)", esc(sug)));
+    }
+    s
+}
+
+/// `cycle <n> (<members>): <example chain>[ (allowed)]`.
+fn cycle_line(c: &CycleComponent) -> String {
+    let mut chain = c
+        .example
+        .first()
+        .map(|s| s.from.to_string())
+        .unwrap_or_default();
+    for s in &c.example {
+        chain.push_str(if s.kind == "contains" {
+            " =contains=> "
+        } else {
+            " -> "
+        });
+        chain.push_str(s.to.as_str());
+    }
+    let members: Vec<&str> = c.members.iter().map(|m| m.as_str()).collect();
+    format!(
+        "cycle {} ({}): {chain}{}",
+        members.len(),
+        members.join(", "),
+        if c.allowed { " (allowed)" } else { "" }
+    )
+}
+
+/// `<list> <distance> ` followed by [`requirement_body`].
+pub fn requirement_line(list: &str, e: &RequirementEntry) -> String {
+    format!("{list} {} {}", e.distance, requirement_body(e))
+}
+
+/// `<address> (<class>) via <path>:<line> (<from> <type>), …` and, for a direct entry,
+/// ` — text: <text>` (escaped onto the line).
+pub fn requirement_body(e: &RequirementEntry) -> String {
+    let via: Vec<String> = e
+        .via
+        .iter()
+        .map(|v| {
+            format!(
+                "{}:{} ({} {})",
+                esc(v.path.as_str()),
+                v.line,
+                v.from,
+                esc(&v.ref_type)
+            )
+        })
+        .collect();
+    let mut s = format!(
+        "{} ({}) via {}",
+        e.address,
+        e.class.as_str(),
+        via.join(", ")
+    );
+    if let Some(t) = &e.text {
+        s.push_str(&format!(" — text: {}", esc(t)));
+    }
+    s
+}
+
+/// The `requirements` result, one line per item: the refusal, or the items, the direct,
+/// transitive and soft entries (already sorted), and each reached cycle component.
+pub fn requirements_lines(r: &RequirementsResult) -> Vec<String> {
+    if let Some(e) = &r.refused {
+        return vec![target_error_line(e)];
+    }
+    let mut lines: Vec<String> = r.items.iter().map(|a| format!("item {a}")).collect();
+    lines.extend(r.direct.iter().map(|e| requirement_line("direct", e)));
+    lines.extend(
+        r.transitive
+            .iter()
+            .map(|e| requirement_line("transitive", e)),
+    );
+    lines.extend(r.soft.iter().map(|e| requirement_line("soft", e)));
+    lines.extend(r.cycles.iter().map(cycle_line));
+    lines
+}
+
+/// The last line of `requirements` text output.
+pub fn requirements_summary(q: &Requirements) -> String {
+    let r = &q.result;
+    let mut s = if r.refused.is_some() {
+        format!("plumb requirements: target `{}` refused", esc(&r.target))
+    } else {
+        format!(
+            "plumb requirements: {}, {} of `{}`",
+            plural(r.direct.len(), "direct requirement", "direct requirements"),
+            plural(
+                r.transitive.len(),
+                "transitive requirement",
+                "transitive requirements"
+            ),
+            esc(&r.target)
+        )
+    };
+    if r.soft_requested && r.refused.is_none() {
+        s.push_str(&format!(
+            ", {}",
+            plural(r.soft.len(), "soft target", "soft targets")
+        ));
+    }
+    if !q.complete {
+        s.push_str(" (incomplete: some input could not be processed)");
+    }
+    s
 }
 
 /// The last line of `impact` text output.
@@ -196,16 +290,24 @@ pub fn impact_summary(i: &Impact) -> String {
             esc(&r.target)
         )
     } else {
-        format!(
-            "plumb impact: {}, {} of `{}`",
-            plural(r.direct.len(), "direct dependent", "direct dependents"),
-            plural(
-                r.transitive.len(),
-                "transitive dependent",
-                "transitive dependents"
-            ),
-            esc(&r.target)
-        )
+        let direct = plural(r.direct.len(), "direct dependent", "direct dependents");
+        let transitive = plural(
+            r.transitive.len(),
+            "transitive dependent",
+            "transitive dependents",
+        );
+        if r.queried {
+            // FR-037: what to review if the target changes, not what changed.
+            format!(
+                "plumb impact: review if `{}` changes: {direct}, {transitive}",
+                esc(&r.target)
+            )
+        } else {
+            format!(
+                "plumb impact: {direct}, {transitive} of `{}`",
+                esc(&r.target)
+            )
+        }
     };
     if r.soft_requested && r.refused.is_none() {
         s.push_str(&format!(
@@ -213,13 +315,14 @@ pub fn impact_summary(i: &Impact) -> String {
             plural(r.soft.len(), "soft referrer", "soft referrers")
         ));
     }
-    if r.validation_findings > 0 {
+    // FR-038: only declarations missing from the graph can hide dependents.
+    if r.graph_findings > 0 {
         s.push_str(&format!(
-            "; the corpus has {}, dependents may be missing: run `plumb validate`",
+            "; {} missing from the graph, so dependents may be missing: run `plumb validate`",
             plural(
-                r.validation_findings,
-                "validation finding",
-                "validation findings"
+                r.graph_findings,
+                "declared document, section or reference is",
+                "declared documents, sections or references are"
             )
         ));
     }
@@ -229,8 +332,14 @@ pub fn impact_summary(i: &Impact) -> String {
     s
 }
 
+/// ` — caveat: <text>` for an acknowledgement's caveat (002 FR-039), else nothing.
+fn caveat_suffix(caveat: Option<&str>) -> String {
+    caveat.map_or_else(String::new, |c| format!(" — caveat: {}", esc(c)))
+}
+
 /// `<status>: <dependent> depends on <dependency> (<why>)`, see [`stale_why`], plus
-/// ` — question: <q>` for an escalated pair (002 FR-008).
+/// ` — question: <q>` for an escalated pair (002 FR-008) and ` — caveat: <c>` for an
+/// acknowledged pair (002 FR-039).
 pub fn stale_line(e: &StaleEntry) -> String {
     let mut s = format!(
         "{}: {} depends on {} ({})",
@@ -242,6 +351,7 @@ pub fn stale_line(e: &StaleEntry) -> String {
     if let Some(q) = &e.question {
         s.push_str(&format!(" — question: {}", esc(q)));
     }
+    s.push_str(&caveat_suffix(e.caveat.as_deref()));
     s
 }
 
@@ -396,28 +506,25 @@ pub fn ack_lines(r: &plumb_core::acks::AckResult) -> Vec<String> {
         (Some(o), Some(ofp)) => format!(" (passed on from {o} at {ofp})"),
         _ => String::new(),
     };
-    for a in &r.added {
-        lines.push(format!(
-            "acknowledged: {} on {} at {}{} — {}",
+    let entry = |a: &plumb_core::acks::Ack| {
+        format!(
+            "{} on {} at {}{} — {}{}",
             a.dependent,
             a.dependency,
             a.fp,
             origin(a),
-            esc(&a.reason)
-        ));
+            esc(&a.reason),
+            caveat_suffix(a.caveat.as_deref())
+        )
+    };
+    for a in &r.added {
+        lines.push(format!("acknowledged: {}", entry(a)));
     }
     for e in &r.removed_escalations {
         lines.push(format!("escalation removed: {}", escalation_line(e)));
     }
     for a in &r.pruned {
-        lines.push(format!(
-            "pruned: {} on {} at {}{} — {}",
-            a.dependent,
-            a.dependency,
-            a.fp,
-            origin(a),
-            esc(&a.reason)
-        ));
+        lines.push(format!("pruned: {}", entry(a)));
     }
     lines.push(format!(
         "plumb ack: {} added, {} pruned{}",

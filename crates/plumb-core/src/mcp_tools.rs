@@ -283,6 +283,12 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
                         "reason",
                         string("Why the dependent still holds as written."),
                     ),
+                    (
+                        "caveat",
+                        string(
+                            "Something the user should know although no change is needed; shown to the user until the acknowledgement is pruned. Non-empty when given (CLI `--caveat`).",
+                        ),
+                    ),
                 ],
                 &["dependent", "dependency", "reason"],
             ),

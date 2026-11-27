@@ -397,6 +397,47 @@ fn write_tools_equal_the_cli() {
         ],
     );
     assert_eq!(r["structuredContent"]["exit_code"], 0);
+    // 002 FR-039: a caveat goes through as `--caveat`; an empty one is refused like the CLI.
+    let r = equivalent(
+        change_standard_term,
+        "ack",
+        json!({"dependent": dependent, "dependency": dependency, "reason": "checked", "caveat": "Worth a review by finance."}),
+        &[
+            "ack",
+            &dependent,
+            "--on",
+            &dependency,
+            "--reason",
+            "checked",
+            "--caveat",
+            "Worth a review by finance.",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    assert_eq!(
+        r["structuredContent"]["result"]["added"][0]["caveat"],
+        "Worth a review by finance."
+    );
+    let r = equivalent(
+        change_standard_term,
+        "ack",
+        json!({"dependent": dependent, "dependency": dependency, "reason": "checked", "caveat": " "}),
+        &[
+            "ack",
+            &dependent,
+            "--on",
+            &dependency,
+            "--reason",
+            "checked",
+            "--caveat",
+            " ",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    assert_eq!(
+        r["structuredContent"]["result"]["refused"]["code"],
+        "caveat"
+    );
     // Acknowledging the direct pairs passes the change on (002 FR-020): ack in rounds until
     // nothing is unresolved, with `--origin` for passed-on pairs.
     let ack_direct = |d: &Path| {

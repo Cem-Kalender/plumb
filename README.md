@@ -50,7 +50,7 @@ Every command accepts `--format json` (a stable, versioned envelope; schemas in 
 | `status` | Plain-language overview: what changed since the last lock, what needs review, what waits on the user (with the questions), caveats, findings in changed files, and the one next step. Exit 0 whatever the state; JSON carries the old and new texts. |
 | `check` | The stop hook's completion check by hand, without hook input; writes nothing. Exit 0 complete, 6 waiting on the user, 1 blocked. |
 | `lock [--check]` | Write `plumb.lock`, refusing while dependents are unresolved or touched files have findings. |
-| `ack <dependent> --on <dependency> --reason <text>`, `ack --prune`, `ack --normalize` | Record that a stale dependent was reviewed. |
+| `ack <dependent> --on <dependency> --reason <text> [--caveat <text>]`, `ack --prune`, `ack --normalize` | Record that a stale dependent was reviewed; a caveat is shown to the user until the acknowledgement is pruned. |
 | `new`, `link`, `rename-id` | Create files, insert references and rename IDs without breaking anything. |
 | `guide [--check]` | Generate agent guidance (a Claude Code skill) from the schema: the corpus root, the review workflow, decision rules (when to acknowledge, when to escalate to the user, hard or soft references) and the schema's types. |
 | `graph` | Export the full graph as JSON. |

@@ -54,8 +54,10 @@ expression: "Envelope::new(\"impact\", r.complete, &r.result, vec![]).to_json()"
     "target": "rules/payment-terms.md",
     "soft_requested": false,
     "validation_findings": 0,
+    "graph_findings": 0,
     "refused": null,
-    "changed_against": "committed"
+    "changed_against": "committed",
+    "queried": false
   },
   "errors": []
 }

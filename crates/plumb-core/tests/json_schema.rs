@@ -17,6 +17,7 @@ use plumb_core::guide::GuideResult;
 use plumb_core::impact::ImpactResult;
 use plumb_core::lockfile::LockResult;
 use plumb_core::output::{Envelope, HookResult};
+use plumb_core::requirements::RequirementsResult;
 use plumb_core::stale::StaleResult;
 use plumb_core::status::StatusReport;
 use plumb_core::validate::ValidateResult;
@@ -56,6 +57,10 @@ fn generated() -> Vec<(String, String)> {
         ("lock", pretty(schema_for!(Envelope<LockResult>))),
         ("new", pretty(schema_for!(Envelope<EditOutput>))),
         ("rename-id", pretty(schema_for!(Envelope<EditOutput>))),
+        (
+            "requirements",
+            pretty(schema_for!(Envelope<RequirementsResult>)),
+        ),
         ("stale", pretty(schema_for!(Envelope<StaleResult>))),
         ("status", pretty(schema_for!(Envelope<StatusReport>))),
         ("validate", pretty(schema_for!(Envelope<ValidateResult>))),

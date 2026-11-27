@@ -2,7 +2,8 @@
 //! `StatusReport`, `StatusReport.next_step`, `StatusReport.caveats`): the whole report in every
 //! state, written by hand. The fingerprints are those of the `escalate-s5` fixture README; the
 //! next step follows the FR-036 order (fix-error, fix-findings, review, wait-on-user, lock,
-//! none). `change` and `requirements` stay `null`/`[]` until 002 US2 and US4 fill them.
+//! none). `change` stays `null` until 002 US2 fills it; `requirements` (US4) are the
+//! changed period's direct requirement.
 
 mod common;
 
@@ -23,6 +24,9 @@ const CAVEAT: &str = "reg-record-retention#article-2 still requires 7 years; rul
 const MIN_MESSAGE: &str = "constraint \"Every procedure carries out at least one rule.\": a procedure needs at least 1 `requires` reference to a rule, found 0";
 const MIN_FIX: &str = "add `requires` references to a rule (plumb link)";
 
+/// The current text of `reg-record-retention#article-2`, the changed period's direct requirement
+/// (002 US4): from its heading to the end of the section.
+const ARTICLE_2: &str = "## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
 const REVIEW_ONE: &str = "Review the 1 unresolved dependent: update it, acknowledge it if it still holds, or escalate it to the user if only the user can decide.";
 const LOCK_OUTDATED: &str =
     "Nothing is open, but plumb.lock is out of date. Record the current state.";
@@ -52,7 +56,18 @@ fn pair(status: &str, current_fp: &str, question: Option<&str>) -> Value {
         "question": question,
         "caveat": null,
         "change": null,
-        "requirements": []
+        "requirements": [{
+            "address": "reg-record-retention#article-2",
+            "distance": 1,
+            "class": "hard",
+            "via": [{
+                "from": "rule-retention#period",
+                "type": "requires",
+                "path": "rules/retention.md",
+                "line": 11
+            }],
+            "text": ARTICLE_2
+        }]
     })
 }
 

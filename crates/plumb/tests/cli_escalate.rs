@@ -56,6 +56,8 @@ fn read(dir: &Path, name: &str) -> Option<String> {
     std::fs::read_to_string(dir.join(name)).ok()
 }
 
+const REQUIREMENT_LINE: &str = r"reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
+
 fn pair_json(status: &str, question: Option<&str>) -> Value {
     json!({
         "dependent": "proc-archiving#step-1",
@@ -67,7 +69,18 @@ fn pair_json(status: &str, question: Option<&str>) -> Value {
         "question": question,
         "caveat": null,
         "change": null,
-        "requirements": []
+        "requirements": [{
+            "address": "reg-record-retention#article-2",
+            "distance": 1,
+            "class": "hard",
+            "via": [{
+                "from": "rule-retention#period",
+                "type": "requires",
+                "path": "rules/retention.md",
+                "line": 11
+            }],
+            "text": "## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n"
+        }]
     })
 }
 
@@ -304,7 +317,7 @@ fn stale_reports_escalated_with_exit_6() {
     assert_eq!(
         out.stdout,
         format!(
-            "escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\nplumb stale: 0 unresolved, 1 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
+            "escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\n  requirement 1 {REQUIREMENT_LINE}\nplumb stale: 0 unresolved, 1 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
         )
     );
     // Unresolved wins over escalated: exit 1 (the escalation is inert after another change).

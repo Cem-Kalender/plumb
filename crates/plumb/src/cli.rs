@@ -55,6 +55,13 @@ pub enum Command {
         #[arg(long)]
         baseline: Option<PathBuf>,
     },
+    /// What a file ID, file path or section address requires (upstream), with the text of each
+    /// direct requirement.
+    Requirements {
+        target: String,
+        #[arg(long)]
+        soft: bool,
+    },
     /// Stale dependents and their status.
     Stale {
         #[arg(long)]
@@ -81,6 +88,9 @@ pub enum Command {
         origin: Option<String>,
         #[arg(long)]
         reason: Option<String>,
+        /// Something the user should know although no change is needed (002 FR-039).
+        #[arg(long)]
+        caveat: Option<String>,
         #[arg(long)]
         prune: bool,
         #[arg(long)]
@@ -168,6 +178,7 @@ impl Command {
         match self {
             Command::Validate => "validate",
             Command::Impact { .. } => "impact",
+            Command::Requirements { .. } => "requirements",
             Command::Stale { .. } => "stale",
             Command::Check => "check",
             Command::Status => "status",

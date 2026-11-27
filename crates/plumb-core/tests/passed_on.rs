@@ -114,6 +114,7 @@ impl Case {
                 dependency,
                 origin,
                 reason: "Its own text still holds.",
+                caveat: None,
             },
         );
         if let Some(r) = run.result.refused {
@@ -559,5 +560,53 @@ fn s1_flags_dunning_step_1() {
             ("proc-invoice-approval#step-2", ST, "unresolved", None),
             (FR, ST, "acknowledged", None),
         ])
+    );
+}
+
+/// 002 FR-039: a passed-on acknowledgement's caveat is shown on its pair, like a direct one's.
+#[test]
+fn passed_on_acknowledgement_shows_its_caveat() {
+    let mut c = Case::fixture("passed-on-chain", "v2");
+    assert_eq!(c.ack(B, A, None), None);
+    let run = ack(
+        &c.corpus(),
+        &AckRequest {
+            dependent: C,
+            dependency: B,
+            origin: None,
+            reason: "Its own text still holds.",
+            caveat: Some("Worth a second look by finance."),
+        },
+    );
+    assert!(run.result.refused.is_none(), "{:?}", run.result.refused);
+    assert_eq!(
+        run.result.added[0].origin.as_ref().map(ToString::to_string),
+        Some(A.to_string())
+    );
+    c.acks = Some(run.text.unwrap());
+    let caveats: Vec<(String, String, &str, Option<String>)> = c
+        .entries()
+        .into_iter()
+        .map(|e| {
+            (
+                e.dependent.to_string(),
+                e.dependency.to_string(),
+                e.status.as_str(),
+                e.caveat,
+            )
+        })
+        .collect();
+    assert_eq!(
+        caveats,
+        [
+            (B.to_string(), A.to_string(), "acknowledged", None),
+            (
+                C.to_string(),
+                B.to_string(),
+                "acknowledged",
+                Some("Worth a second look by finance.".to_string())
+            ),
+            (D.to_string(), C.to_string(), "unresolved", None),
+        ]
     );
 }

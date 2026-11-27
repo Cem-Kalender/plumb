@@ -314,3 +314,36 @@ fn deleted_dependency() {
         "{text}"
     );
 }
+
+/// 002 US9 scenario 3: `plumb ack … --caveat` → status lists the caveat for the user, and
+/// `plumb check` lists it as new (complete).
+#[test]
+fn ack_with_caveat_reaches_status_and_check() {
+    let dir = s5(None);
+    let out = plumb(
+        &[
+            "ack",
+            "proc-archiving#step-1",
+            "--on",
+            "rule-retention#period",
+            "--reason",
+            "Step 1 keeps 7 years, which meets both.",
+            "--caveat",
+            "Legal must confirm the 5-year rule.",
+        ],
+        dir.path(),
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        status_text(dir.path()),
+        format!(
+            "{LOCKED}{RETENTION_CHANGED}{NO_REVIEW}{NOT_WAITING}Caveats noted when acknowledging (1), shown until plumb ack --prune removes them:\n  proc-archiving#step-1 on rule-retention#period: Legal must confirm the 5-year rule.\n{NEXT_LOCK}"
+        )
+    );
+    let out = plumb(&["check"], dir.path());
+    assert_eq!(out.code, 0);
+    assert_eq!(
+        out.stdout,
+        "plumb: caveats of acknowledgements added since the last lock:\n- proc-archiving#step-1 on rule-retention#period: Legal must confirm the 5-year rule.\nplumb check: complete — nothing is open\n"
+    );
+}

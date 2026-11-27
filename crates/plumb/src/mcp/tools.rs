@@ -120,6 +120,7 @@ const SPECS: [Spec; 8] = [
             ("dependency", Kind::Str, true),
             ("origin", Kind::Str, false),
             ("reason", Kind::Str, true),
+            ("caveat", Kind::Str, false),
         ],
         write: true,
         lists: &[
@@ -277,11 +278,11 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             if let Some(origin) = a.str("origin") {
                 argv.push(format!("--origin={origin}"));
             }
-            argv.extend([
-                format!("--reason={}", s("reason")),
-                "--".to_string(),
-                s("dependent"),
-            ]);
+            argv.push(format!("--reason={}", s("reason")));
+            if let Some(caveat) = a.str("caveat") {
+                argv.push(format!("--caveat={caveat}"));
+            }
+            argv.extend(["--".to_string(), s("dependent")]);
             // Lists the acknowledgements: what `ack` reports.
             (argv, vec!["stale".into()])
         }

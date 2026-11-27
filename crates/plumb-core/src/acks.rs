@@ -460,6 +460,8 @@ pub struct AckRequest<'a> {
     /// dependent has several origins on that dependency.
     pub origin: Option<&'a str>,
     pub reason: &'a str,
+    /// 002 FR-039: shown to the user; non-empty when given.
+    pub caveat: Option<&'a str>,
 }
 
 /// `plumb ack <dependent> --on <dependency> --reason <text>` (FR-026–FR-028): refuse an empty
@@ -467,13 +469,22 @@ pub struct AckRequest<'a> {
 /// dependency, or an existing acknowledgement; otherwise add the entry with the dependency's
 /// current fingerprint. A passed-on pair (002 FR-022) is selected with
 /// [`crate::passed_on::select`] (`--origin`, refusal `ambiguous-origin`) and its entry also
-/// records the origin and the origin's current fingerprint. Never touches a knowledge file.
+/// records the origin and the origin's current fingerprint. 002 FR-039: an optional caveat is
+/// stored with the entry; an empty or whitespace-only one is refused (`caveat`). Never touches
+/// a knowledge file.
 pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
     if req.reason.trim().is_empty() {
         return refuse(
             corpus,
             "reason",
             "a non-empty --reason is required: say why no change is needed".into(),
+        );
+    }
+    if req.caveat.is_some_and(|c| c.trim().is_empty()) {
+        return refuse(
+            corpus,
+            "caveat",
+            "a --caveat must not be empty: leave it out, or say what the user should know".into(),
         );
     }
     let (Some(dependent), Some(dependency), Ok(origin)) = (
@@ -543,7 +554,7 @@ pub fn ack(corpus: &Corpus, req: &AckRequest<'_>) -> AckRun {
                 origin: entry.passed_on.as_ref().map(|p| p.origin.clone()),
                 origin_fp: entry.passed_on.as_ref().map(|p| p.origin_fp.clone()),
                 reason: req.reason.to_string(),
-                caveat: None,
+                caveat: req.caveat.map(str::to_string),
             };
             let text = render_acks(existing.iter().chain(std::iter::once(&new)));
             let mut r = run(
