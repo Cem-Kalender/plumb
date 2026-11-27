@@ -29,8 +29,8 @@ and get a verification task. Local Claude Code: 2.1.332.
   `protocolVersion "2025-11-25"`. Answering `2025-11-25` is accepted: server `connected`, then
   `notifications/initialized`, `tools/list`, tool listed as `mcp__plugin_<plugin>_<server>__<tool>`
   and callable. The 2025-06-18 fallback was not needed. Consequence for the server: unknown
-  methods must get `-32601` (a hang or a crash on `server/discover` would break the fallback); the
-  recorded-session goldens should include this probe. Plugin MCP tools were deferred (the model
+  methods, including `server/discover`, MUST get `-32601` (a hang or a crash would break the
+  fallback; product lead); the recorded-session goldens include this probe. Plugin MCP tools were deferred (the model
   loaded the tool with ToolSearch before calling it).
 - **Alternatives**: the official Rust SDK `rmcp` 3.12 (default features pull `tokio`,
   `tokio-util`, `futures`, `uuid`, `chrono`, `base64`, `pastey`, `rmcp-macros`, plus `schemars`):
@@ -230,15 +230,18 @@ and get a verification task. Local Claude Code: 2.1.332.
 
 - **Facts** (verified, `mcp` page): `MAX_MCP_OUTPUT_TOKENS` defaults to 25,000 tokens; text
   results over 50,000 characters are saved to a file and replaced by a path; a warning shows above
-  10,000 tokens. Whether Claude Code passes `structuredContent` to the model is **unverified**.
-- **Decision**: each `tools/call` result has `content` = [text rendering (capped at 9,000
-  characters with 001's truncation notice), serialized JSON envelope] and `structuredContent` =
-  the JSON envelope; `outputSchema` = the command's committed JSON Schema. If the serialized
-  envelope exceeds 40,000 characters, the JSON text block is replaced by an explicit notice (size,
-  how to narrow: `address`, `limit`) and `structuredContent` carries the envelope with
-  `result_truncated: true` cut at whole entries plus `omitted` counts. `isError` is true only for
-  exit codes 2, 3 and 5; negative results (1, 4, 6) are normal results with `exit_code` in the
-  envelope's MCP wrapper.
+  10,000 tokens. Claude Code 2.1.332 passes **only `structuredContent`** to the model (spike T004,
+  below).
+- **Decision** (product lead, after spike T004): `structuredContent` carries everything the agent
+  needs: the CLI JSON envelope plus `exit_code`, `guidance` (the next step / decision guidance,
+  `NextStep` shape) and, when capped, `truncation: {truncated, omitted, full_command}`; the old →
+  new texts are in the envelope's `result`. The 40,000-character cap and whole-entry cutting apply
+  to the serialized `structuredContent`. `content` is still returned for spec-compliant clients:
+  [text rendering (9,000-character cap with 001's truncation notice), serialized
+  `structuredContent`], and says the same in text; nothing may exist only in `content`.
+  `outputSchema` = the command's committed JSON Schema extended by the three fields. `isError` is
+  true only for exit codes 2, 3 and 5; negative results (1, 4, 6) are normal results with
+  `exit_code`. Contract: [contracts/mcp.md](contracts/mcp.md) "Results".
 - **Narrowing parameters**: `address` (status, check, stale, impact, requirements, validate by
   path) and `limit` (maximum entries per list).
 - **Rationale**: Principle III (never silent), stays below every documented Claude Code threshold.
@@ -247,10 +250,9 @@ and get a verification task. Local Claude Code: 2.1.332.
   `structuredContent`, serialized as compact JSON text**; the `content` text block does not appear
   anywhere in the stream (checked with and without an `outputSchema` on the tool). For plumb this
   means the text rendering in `content[0]` and the JSON text block in `content[1]` are not what the
-  model reads in Claude Code; it reads the envelope. **Open decision for the project lead** (not
-  changed here): keep the contract as is (other clients read `content`), or adapt (e.g. put the
-  text rendering into the envelope, or omit `structuredContent`/`outputSchema`), and re-check the
-  40,000-character handling, which then applies to the serialized `structuredContent`.
+  model reads in Claude Code; it reads the envelope. Evidence: the stream-json `tool_result` for
+  the call is exactly `{"marker":"STRUCTURED-ONLY omega-9999","n":42}`, and the content marker
+  `alpha-1111` occurs nowhere in the stream. Decided as above (product lead).
 
 ## R12. Tool descriptions from the schema (FR-041)
 

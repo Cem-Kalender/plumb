@@ -132,6 +132,16 @@ CI pipelines.
   hooks); the serialized JSON is replaced by an explicit notice above 40,000 characters, below
   Claude Code's 50,000-character file threshold (FR-042a).
 
+### Session 2026-11-27 (spike results, product lead)
+
+- Q: Claude Code shows the model only an MCP result's `structuredContent`, not its text `content`
+  (spike T004). What goes where? → A: The structured content carries everything the agent needs:
+  the JSON envelope with old → new texts, the next-step / decision guidance and, when capped, an
+  explicit truncation object (truncated, omitted, full command); the 40,000-character cap and
+  whole-entry cutting apply to its serialized size. The text content is still returned and says the
+  same; nothing exists only there. Unknown MCP methods (e.g. `server/discover`) are answered with
+  `-32601` (FR-042, FR-042a, research R1/R11).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Escalate a decision to the user (Priority: P1)
@@ -714,16 +724,21 @@ rule.
   descriptions are generated from the schema plus fixed text about plumb's own operations and
   states (Principle II); they are deterministic and golden-tested.
 - **FR-042**: Each tool result MUST carry the same JSON result as the equivalent CLI command with
-  `--format json` (same envelope, format version and fields) plus a text rendering identical to the
-  CLI's text output. Write tools write exactly what the CLI command writes.
+  `--format json` (same envelope, format version and fields) as its structured content, plus a text
+  rendering identical to the CLI's text output. The structured content MUST carry everything the
+  agent needs (agent environments may show the model only the structured content): the envelope
+  with the old → new texts, the next-step / decision guidance, and, when capped, an explicit
+  truncation statement (truncated, entries omitted, the command that returns everything). The text
+  rendering says the same in text; nothing may exist only in the text rendering. Write tools write
+  exactly what the CLI command writes.
 - **FR-042a**: MCP tool results MUST never be truncated silently. The text rendering uses the same
   cap and truncation notice as the hooks (001 hook contract). Tools that can return long lists or
   texts (status, check, validate, impact, requirements, stale) MUST accept a parameter that narrows
   the result (for example a single address) and a maximum number of entries. The text rendering is
-  capped at 9,000 characters. The structured JSON result is complete unless its serialized form
+  capped at 9,000 characters. The structured content is complete unless its serialized form
   exceeds 40,000 characters (below Claude Code's 50,000-character threshold, above which it moves
-  results to a file); then the result says explicitly that it was cut, how much was omitted and how
-  to narrow the call.
+  results to a file); then it is cut at whole entries and says explicitly, inside the structured
+  content, that it was cut, how much was omitted and how to narrow the call.
 - **FR-043**: Every tool call MUST read the current schema and corpus (any cache is an optimization
   only, per the constitution). When the schema has changed since the tool list was produced, the
   server MUST regenerate the tool list and notify the client that it changed.
