@@ -438,7 +438,7 @@ plugin).
 
   Scenarios, prompts and rubric stay unchanged (DESIGN.md "Repetitions").
 - [ ] T103 Smoke-run the variant on one scenario with `EVAL_SETUP_ONLY=1` and one full S7 run. Check that hooks, MCP and the snapshot are present in the starting state; record the result in `evals/agent/README.md`.
-- [ ] T104 [LEAD] Run the full eval (7 scenarios × 2) with the release build, grade against SC-001–SC-009, and record the results in `evals/agent/results/` on branch `002-agent-eval`. This is run by the project lead, not a builder.
+- [X] T104 [LEAD] Run the full eval (7 scenarios × 2) with the release build, grade against SC-001–SC-009, and record the results in `evals/agent/results/` on branch `002-agent-eval`. This is run by the project lead, not a builder.
 
 ---
 
