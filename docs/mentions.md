@@ -97,5 +97,5 @@ or an unknown key is a schema error (exit 3).
 | Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items. Cut first under the output cap. |
 | `plumb impact` | `mentions`: unlinked mentions, in other documents, of the queried items and of every listed dependent (a what-if question about a regulation reaches the rule text that names its dependent). |
 | `plumb requirements` | `mentions`: unlinked mentions in the queried item's own text. |
-| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open and a touched file has an unlinked mention (before `plumb lock`). |
+| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. |
 | MCP | the `mentions` tool; `mentions` in the `impact`, `requirements` and `status` results. |

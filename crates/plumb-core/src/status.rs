@@ -14,8 +14,9 @@
 //! 2. `fix-findings`: findings in files changed since the lock that are not escalated;
 //! 3. `review`: unresolved stale pairs;
 //! 4. `wait-on-user`: escalated pairs or findings, repeating the questions;
-//! 5. `link-mentions` (003 FR-012): nothing above, and unlinked mentions in touched files
-//!    (advisory: only status's next step; `check`, the stop hook and `lock` ignore mentions);
+//! 5. `link-mentions` (003 FR-012): nothing above, a lock exists, and unlinked mentions in
+//!    touched files (advisory: only status's next step; `check`, the stop hook and `lock`
+//!    ignore mentions);
 //! 6. `lock`: nothing open, but `plumb.lock` or `plumb.snapshot` is missing or differs from what
 //!    `plumb lock` would write (what `plumb lock --check` compares);
 //! 7. `none`.
@@ -326,7 +327,9 @@ pub fn next_step(
             None,
         );
     }
-    if mentions > 0 {
+    // Without a lock every file is touched; a corpus before its first lock is not asked to link
+    // its mentions (lead decision): counts only, the next step stays the first lock.
+    if mentions > 0 && has_lock {
         return step(
             NextStepKind::LinkMentions,
             format!(

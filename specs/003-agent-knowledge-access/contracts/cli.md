@@ -104,7 +104,8 @@ Suggested constraints (copy into plumb.toml if they state your intent; never app
 Priority: fix the input or schema error; fix findings in touched files; review the unresolved
 pairs; wait on the user; **link or mark the unlinked mentions in touched files** (kind
 `link-mentions`, message `link or mark the <n> unlinked mention(s) in touched files`, command
-`plumb mentions --touched`), only when nothing above applies and the touched count is > 0; run
+`plumb mentions --touched`), only when nothing above applies, a lock exists and the touched count
+is > 0 (without a lock the counts are shown, never this step); run
 `plumb lock`; nothing to do.
 
 ## Hook adapters (changed)

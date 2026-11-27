@@ -405,8 +405,10 @@ otherwise.
 - **FR-012**: `plumb status` MUST show the number of unlinked mentions in touched files and in the
   corpus. Its next-step rule (002/FR-036) gains one step, after "wait on the user" and before
   "run `plumb lock`": "link or mark the <n> unlinked mentions in touched files", chosen only when
-  nothing else is open and at least one touched file has an unlinked mention. Unlinked mentions in
-  untouched files never set the next step. `plumb check` and the stop hook are unchanged.
+  nothing else is open, a baseline lock exists, and at least one touched file has an unlinked
+  mention. Unlinked mentions in untouched files never set the next step; without a lock (every file
+  counts as touched) only the counts are shown and the next step follows the existing order (the
+  first lock), so a corpus is not asked to link its mentions before its first lock. `plumb check` and the stop hook are unchanged.
 - **FR-013**: plumb MUST provide an MCP tool `mentions` (parameters as FR-009 plus `limit`) and add
   the mention lists to the structured results of the `impact`, `requirements` and `status` tools.
   Results follow 002's MCP rules (structured content complete or explicitly cut).

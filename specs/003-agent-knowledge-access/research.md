@@ -207,6 +207,9 @@ kind `link-mentions` between `wait-on-user` and `lock`, with command `plumb ment
 Touched files are 002's (fingerprint differs from the baseline lock, or new). Without a lock, every
 file is touched (002 rule), so the corpus count drives it only then.
 
+**Amended** (lead decision, US1 review): without a lock the counts are shown but `link-mentions`
+is never the next step (every file is touched then); the next step stays the first lock.
+
 ## R13 Performance (checked first)
 
 **Decision**: before any story work, task T003 measures on the seed-1 2,000-file generated corpus,

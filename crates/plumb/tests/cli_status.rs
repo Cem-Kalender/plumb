@@ -145,14 +145,14 @@ fn no_lock() {
     assert_eq!(
         status_text(dir.path()),
         format!(
-            "No lock yet: there is no plumb.lock, so there is nothing to compare changes with.\n{NO_REVIEW}{NOT_WAITING}Unlinked mentions: 1 in touched files, 1 in the corpus (plumb mentions --touched).\nNext step: Link or mark the 1 unlinked mention in touched files: declare the reference (plumb link) where the text depends on or refers to the named item, otherwise mark it as a plain mention. Mentions are advisory: they never block.\nRun: plumb mentions --touched\n"
+            "No lock yet: there is no plumb.lock, so there is nothing to compare changes with.\n{NO_REVIEW}{NOT_WAITING}Unlinked mentions: 1 in touched files, 1 in the corpus (plumb mentions --touched).\nNext step: Nothing is open, but there is no lock yet. Record the current state, so later changes can be checked against it.\nRun: plumb lock\n"
         )
     );
-    // 003 FR-012: without a lock every file is touched, so the unlinked mention is the next
-    // step before the first lock; it never changes `check` (below).
+    // 003 FR-012 (lead decision): without a lock the unlinked mention is counted (every file
+    // is touched) but never the next step; it never changes `check` (below).
     let v = json_of(&plumb(&["--format", "json", "status"], dir.path()));
     assert_eq!(v["result"]["baseline"], Value::Null);
-    assert_eq!(v["result"]["next_step"]["kind"], "link-mentions");
+    assert_eq!(v["result"]["next_step"]["kind"], "lock");
     assert_eq!(v["result"]["mentions"], json!({"touched": 1, "corpus": 1}));
     // `check` agrees: nothing open.
     assert_eq!(plumb(&["check"], dir.path()).code, 0);

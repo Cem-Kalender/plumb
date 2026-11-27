@@ -256,16 +256,16 @@ fn no_lock() {
             "inert_escalations": [],
             "touched_findings": [],
             "next_step": step(
-                "link-mentions",
-                "Link or mark the 1 unlinked mention in touched files: declare the reference (plumb link) where the text depends on or refers to the named item, otherwise mark it as a plain mention. Mentions are advisory: they never block.",
-                Some("plumb mentions --touched")
+                "lock",
+                "Nothing is open, but there is no lock yet. Record the current state, so later changes can be checked against it.",
+                Some("plumb lock")
             ),
             "mentions": {"touched": 1, "corpus": 1}
         })
     );
-    // 003 FR-012: without a lock every file is touched, so the unlinked mention in
-    // `proc-dunning#step-2` (it names `rule-payment-terms#standard-term`) comes before the
-    // first lock. Declared, it is linked and the next step is the first lock again.
+    // 003 FR-012 (lead decision): without a lock every file is touched, so the unlinked
+    // mention in `proc-dunning#step-2` counts as touched, but only the counts show it: the next
+    // step stays the first lock. Declared, it is linked and the counts are zero.
     let dunning = "procedures/dunning.md";
     let text = files[dunning].replace(
         "<!-- plumb:requires rule-payment-terms#grace-period -->",
