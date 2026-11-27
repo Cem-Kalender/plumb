@@ -5,6 +5,9 @@ mod common;
 use common::{fixture_dir, run_cli};
 use plumb::fs::WalkdirLister;
 
+/// The fix of a corpus entry that cannot be read (002 FR-030).
+const D: &str = "; make it a readable file or directory, or exclude it in plumb.toml";
+
 #[test]
 fn root_from_nested_working_directory() {
     let cwd = fixture_dir("harness-smoke").join("procedures/sub");
@@ -193,15 +196,22 @@ fn unlistable_directory_error_has_relative_deterministic_text() {
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     let e = &v["errors"][0];
     assert_eq!(e["path"], "locked");
-    assert_eq!(e["message"], "cannot list: permission denied");
+    assert_eq!(
+        e["message"],
+        "cannot list: permission denied; make it a readable file or directory, or exclude it in plumb.toml"
+    );
+    // 002 FR-030: a path error carries the working directory and the resolved path, and
+    // absolute paths appear nowhere else.
     let tmp = dir.path().to_str().unwrap();
+    assert_eq!(e["cwd"], tmp);
+    assert_eq!(e["resolved"], dir.path().join("locked").to_str().unwrap());
+    let mut v = v.clone();
+    v["errors"][0]["cwd"] = serde_json::Value::Null;
+    v["errors"][0]["resolved"] = serde_json::Value::Null;
+    let rest = v.to_string();
     let canonical = dir.path().canonicalize().unwrap();
     for abs in [tmp, canonical.to_str().unwrap()] {
-        assert!(
-            !out.stdout.contains(abs),
-            "absolute path leaked: {}",
-            out.stdout
-        );
+        assert!(!rest.contains(abs), "absolute path leaked: {rest}");
     }
 }
 
@@ -268,14 +278,29 @@ fn symlinks_are_followed_and_broken_ones_reported() {
         [
             (
                 "dangling.md".to_string(),
-                "cannot follow symbolic link: entity not found".to_string()
+                format!("cannot follow symbolic link: entity not found{D}")
             ),
-            ("loopy/back".to_string(), "symbolic link loop".to_string()),
+            ("loopy/back".to_string(), format!("symbolic link loop{D}")),
         ]
     );
+    // 002 FR-030: each error carries the working directory and its resolved path (the link
+    // itself, below the root, never its target); absolute paths appear nowhere else.
+    let mut v = v.clone();
+    for (e, rel) in v["errors"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .zip(["dangling.md", "loopy/back"])
+    {
+        assert_eq!(e["cwd"], dir.path().to_str().unwrap());
+        assert_eq!(e["resolved"], dir.path().join(rel).to_str().unwrap());
+        e["cwd"] = serde_json::Value::Null;
+        e["resolved"] = serde_json::Value::Null;
+    }
+    let rest = v.to_string();
     for abs in [dir.path(), outside.path()] {
         assert!(
-            !out.stdout.contains(abs.to_str().unwrap()),
+            !rest.contains(abs.to_str().unwrap()),
             "absolute path leaked"
         );
     }
@@ -354,7 +379,10 @@ fn error_on_excluded_dir_with_includable_descendants_is_reported() {
     assert_eq!(out.code, 5, "{}", out.stdout);
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     assert_eq!(v["errors"][0]["path"], "secret");
-    assert_eq!(v["errors"][0]["message"], "cannot list: permission denied");
+    assert_eq!(
+        v["errors"][0]["message"],
+        format!("cannot list: permission denied{D}")
+    );
 }
 
 /// FIFOs, sockets and devices are never opened; an included one is an input error.
@@ -407,8 +435,8 @@ fn non_regular_files_are_reported_not_read() {
     assert_eq!(
         errors,
         [
-            ("null.md".to_string(), "not a regular file".to_string()),
-            ("pipe.md".to_string(), "not a regular file".to_string()),
+            ("null.md".to_string(), format!("not a regular file{D}")),
+            ("pipe.md".to_string(), format!("not a regular file{D}")),
         ]
     );
     let docs = v["result"]["documents"].as_array().unwrap();
@@ -528,7 +556,7 @@ fn unstatable_subdirectory_is_reported() {
         errors,
         [(
             "a/b".to_string(),
-            "cannot list: permission denied".to_string()
+            format!("cannot list: permission denied{D}")
         )]
     );
 }
@@ -556,7 +584,7 @@ fn unstatable_link_target_is_reported() {
         errors,
         [(
             "docs".to_string(),
-            "cannot follow symbolic link: permission denied".to_string()
+            format!("cannot follow symbolic link: permission denied{D}")
         )]
     );
 }
@@ -615,7 +643,13 @@ fn non_regular_lock_or_acks_is_an_input_error() {
             assert_eq!(errors.len(), 1, "{file}: {errors:?}");
             assert_eq!(errors[0]["kind"], kind);
             assert_eq!(errors[0]["path"], file);
-            assert_eq!(errors[0]["message"], expected);
+            assert_eq!(
+                errors[0]["message"],
+                format!("{expected}; make it a readable regular file")
+            );
+            // 002 FR-030: the working directory and the resolved path.
+            assert_eq!(errors[0]["cwd"], dir.path().to_str().unwrap());
+            assert_eq!(errors[0]["resolved"], target.to_str().unwrap());
         }
     }
 }
