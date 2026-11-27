@@ -48,7 +48,7 @@ Every command accepts `--format json` (a stable, versioned envelope; schemas in 
 | `lock [--check]` | Write `plumb.lock`, refusing while dependents are unresolved or touched files have findings. |
 | `ack <dependent> --on <dependency> --reason <text>`, `ack --prune`, `ack --normalize` | Record that a stale dependent was reviewed. |
 | `new`, `link`, `rename-id` | Create files, insert references and rename IDs without breaking anything. |
-| `guide [--check]` | Generate agent guidance (a Claude Code skill) from the schema. |
+| `guide [--check]` | Generate agent guidance (a Claude Code skill) from the schema: the corpus root, the review workflow, decision rules (when to acknowledge, when to escalate to the user, hard or soft references) and the schema's types. |
 | `graph` | Export the full graph as JSON. |
 | `hook claude post-edit`, `hook claude stop` | Claude Code hook adapters. |
 
