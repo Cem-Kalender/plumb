@@ -31,7 +31,22 @@ expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
               "text": "## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 45 days\nof receipt.\n\n| Supplier class | Days |\n|----------------|------|\n| Standard       | 30   |\n| Small business | 14   |\n\n"
             }
           },
-          "requirements": []
+          "requirements": [
+            {
+              "address": "reg-late-payment#article-4",
+              "distance": 1,
+              "class": "hard",
+              "via": [
+                {
+                  "from": "rule-payment-terms",
+                  "type": "requires",
+                  "path": "rules/payment-terms.md",
+                  "line": 7
+                }
+              ],
+              "text": "## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n"
+            }
+          ]
         },
         {
           "dependent": "proc-archive",
@@ -51,7 +66,22 @@ expression: "Envelope::new(\"lock\", r.complete, &r.result, vec![]).to_json()"
               "text": "---\nid: rule-payment-terms\ntype: rule\ntitle: Payment terms\nrefs:\n  requires:\n    - reg-late-payment#article-4\n---\n# Payment terms\n\n## Limits\n<!-- plumb:anchor limits -->\n\nInvoices are paid within 45 days\nof receipt.\n\n| Supplier class | Days |\n|----------------|------|\n| Standard       | 30   |\n| Small business | 14   |\n\n## Scope\n<!-- plumb:anchor scope -->\n\nThese terms apply to *all* suppliers:\n\n- domestic suppliers\n- foreign suppliers\n"
             }
           },
-          "requirements": []
+          "requirements": [
+            {
+              "address": "reg-late-payment#article-4",
+              "distance": 1,
+              "class": "hard",
+              "via": [
+                {
+                  "from": "rule-payment-terms",
+                  "type": "requires",
+                  "path": "rules/payment-terms.md",
+                  "line": 7
+                }
+              ],
+              "text": "## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n"
+            }
+          ]
         }
       ],
       "escalated": [],

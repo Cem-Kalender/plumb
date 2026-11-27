@@ -16,10 +16,12 @@
 //! 002: the status order is [`pair_status`] (FR-004): `updated`, then `acknowledged`, then
 //! `escalated`, then `unresolved`. Only direct acknowledgements (without `origin`) apply to the
 //! direct pairs computed here. After them, [`crate::passed_on`] adds the passed-on pairs (US3,
-//! FR-020–FR-024) with `passed_on` set. The entry fields `question`, `caveat` and
-//! `requirements` are filled in by the 002 stories; until then they are `null`/empty. `change`
-//! (US2) is always present: every entry that leaves the core passes through
-//! [`crate::text_change::fill`], which shows the origin's texts for a passed-on pair.
+//! FR-020–FR-024) with `passed_on` set. The entry fields `question` and `caveat` are filled in
+//! by the 002 stories. `requirements` is filled by [`pairs`], the one pipeline of stale, status
+//! and the completion check (crate::requirements::fill_stale, FR-027): those of the origin for a
+//! passed-on pair, else of the dependency. `change` (US2) is always present: every entry that
+//! leaves the core passes through [`crate::text_change::fill`] after [`pairs`], which shows the
+//! origin's texts for a passed-on pair.
 
 use std::collections::BTreeMap;
 
@@ -219,15 +221,18 @@ pub fn stale(corpus: &Corpus) -> Staleness {
 /// Every stale pair of the corpus against `baseline` with its final status (direct and
 /// passed-on, acknowledgements and escalations applied): [`stale_against`] with the corpus's
 /// `plumb.acks` and `plumb.escalations`. What `stale`, the completion check, `lock`, `ack` and
-/// `escalate` use.
+/// `escalate` use. Each entry carries the direct requirements of its changed address
+/// (crate::requirements::fill_stale, FR-027).
 pub fn pairs(corpus: &Corpus, parsed: &Parsed, baseline: &Lock) -> Vec<StaleEntry> {
-    stale_against(
+    let mut entries = stale_against(
         parsed,
         &corpus.schema,
         baseline,
         &crate::acks::entries(corpus),
         &crate::escalations::entries(corpus),
-    )
+    );
+    crate::requirements::fill_stale(corpus, parsed, &mut entries);
+    entries
 }
 
 /// Current fingerprints of every graph node (unambiguous file and section addresses).
@@ -263,15 +268,17 @@ pub fn stale_against(
     acks: &[Ack],
     escalations: &[Escalation],
 ) -> Vec<StaleEntry> {
-    // Active direct acknowledgements: (dependent, dependency) → acknowledged fingerprints.
-    // Passed-on acknowledgements (with an origin) never apply to a direct pair.
-    let mut acked: BTreeMap<(&Address, &Address), Vec<&str>> = BTreeMap::new();
+    // Active direct acknowledgements: (dependent, dependency) → acknowledged fingerprints, with
+    // each entry's caveat (002 FR-039). Passed-on acknowledgements (with an origin) never apply
+    // to a direct pair.
+    type Acked<'a> = Vec<(&'a str, Option<&'a str>)>;
+    let mut acked: BTreeMap<(&Address, &Address), Acked<'_>> = BTreeMap::new();
     for a in acks.iter().filter(|a| a.origin.is_none()) {
         crate::work::lookup(acked.len());
         acked
             .entry((&a.dependent, &a.dependency))
             .or_default()
-            .push(a.fp.as_str());
+            .push((a.fp.as_str(), a.caveat.as_deref()));
     }
     let escalated = PairIndex::new(escalations);
     let current = current_fingerprints(parsed);
@@ -285,9 +292,10 @@ pub fn stale_against(
         }
         let dependent_now = current.get(dependent).copied();
         crate::work::lookup(acked.len());
-        let is_acked = acked
+        let applying = acked
             .get(&(dependent, dependency))
-            .is_some_and(|fps| fps.contains(&now));
+            .and_then(|fps| fps.iter().find(|(fp, _)| *fp == now));
+        let is_acked = applying.is_some();
         let updated = !matches!(
             baseline.nodes.get(dependent),
             Some(b) if Some(b.fp.as_str()) == dependent_now
@@ -303,6 +311,9 @@ pub fn stale_against(
                     now.to_string(),
                     status,
                 );
+                if status == StaleStatus::Acknowledged {
+                    e.caveat = applying.and_then(|(_, c)| c.map(str::to_string));
+                }
                 if status == StaleStatus::Escalated {
                     e.question = question.map(str::to_string);
                 }

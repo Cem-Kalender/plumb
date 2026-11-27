@@ -15,13 +15,15 @@ expression: "golden(\"impact-errors\", \"rule-payment-terms#limitz\", false)"
     "target": "rule-payment-terms#limitz",
     "soft_requested": false,
     "validation_findings": 5,
+    "graph_findings": 5,
     "refused": {
       "rule": "ref.unknown-anchor",
       "value": "rule-payment-terms#limitz",
       "message": "`rule-payment-terms` has no section with anchor `limitz`",
       "fix": "pass a document ID, `<id>#<anchor>`, or the corpus-relative path of a knowledge file",
       "suggestion": "rule-payment-terms#limits"
-    }
+    },
+    "queried": true
   },
   "errors": []
 }

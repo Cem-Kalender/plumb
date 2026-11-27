@@ -48,17 +48,18 @@ pub(crate) fn passed_on(
     acks: &[Ack],
     escalated: &PairIndex<'_>,
 ) -> Vec<StaleEntry> {
-    // Passed-on acknowledgements: (dependent, dependency, origin) → (fp, origin_fp) recorded.
-    // Entries without an origin never apply to a passed-on pair. Escalations are matched by the
-    // shared index (`stale_against`).
-    let mut acked: BTreeMap<OriginKey<'_>, Vec<(&str, &str)>> = BTreeMap::new();
+    // Passed-on acknowledgements: (dependent, dependency, origin) → (fp, origin_fp) recorded,
+    // with an acknowledgement's caveat (FR-039). Entries without an origin never apply to a
+    // passed-on pair. Escalations are matched by the shared index (`stale_against`).
+    type Acked<'a> = Vec<(&'a str, &'a str, Option<&'a str>)>;
+    let mut acked: BTreeMap<OriginKey<'_>, Acked<'_>> = BTreeMap::new();
     for a in acks {
         if let (Some(o), Some(ofp)) = (&a.origin, &a.origin_fp) {
             crate::work::lookup(acked.len());
             acked
                 .entry((&a.dependent, &a.dependency, o))
                 .or_default()
-                .push((&a.fp, ofp));
+                .push((&a.fp, ofp, a.caveat.as_deref()));
         }
     }
 
@@ -117,9 +118,11 @@ pub(crate) fn passed_on(
                             Some(b) if Some(b.fp.as_str()) == current.get(dependent).copied()
                         );
                         crate::work::lookup(acked.len());
-                        let is_acked = acked
-                            .get(&(dependent, dependency, &origin))
-                            .is_some_and(|v| v.contains(&(now, origin_fp)));
+                        let applying = acked.get(&(dependent, dependency, &origin)).and_then(|v| {
+                            v.iter()
+                                .find(|(fp, ofp, _)| *fp == now && *ofp == origin_fp)
+                        });
+                        let is_acked = applying.is_some();
                         let question = escalated.question(
                             dependent,
                             dependency,
@@ -152,6 +155,9 @@ pub(crate) fn passed_on(
                         });
                         if status == StaleStatus::Escalated {
                             entry.question = question.map(str::to_string);
+                        }
+                        if status == StaleStatus::Acknowledged {
+                            entry.caveat = applying.and_then(|(_, _, c)| c.map(str::to_string));
                         }
                         out.insert(key, entry);
                     }

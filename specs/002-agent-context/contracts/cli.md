@@ -40,7 +40,7 @@ untouched file), `already-escalated`, `no-lock`, `conflict`, `malformed`.
 | `ack --prune` | Also compares `origin_fp`. | FR-024 |
 | `stale [--baseline <lock>] [--baseline-snapshot <file>]` | Reports `escalated`, passed-on pairs, old/new text and requirements. Old text comes from `--baseline-snapshot`, else `plumb.snapshot` next to the baseline lock (`--baseline`'s directory), else the committed one. Exit: 1 if any unresolved; else 6 if any escalated; else 0 (4 as before). | FR-008, FR-016, FR-017 |
 | `lock [--check]` | Also refuses on escalated pairs and lists questions. Writes `plumb.snapshot` with `plumb.lock`; `--check` compares both. | FR-009, FR-014, FR-015 |
-| `impact <target> …` | Text output without `--changed` uses "Queried" and "Review if this changes"; the findings warning counts only graph-affecting findings (`validation_findings` keeps its meaning, new `graph_findings` drives the warning). Post-edit output adds requirements. | FR-037, FR-038 |
+| `impact <target> …` | Text output without `--changed` uses "Queried" and "Review if this changes"; the warning counts declared documents, sections and references missing from the graph (`validation_findings` keeps its meaning, new `graph_findings` holds that count and drives the warning). Post-edit output adds requirements. | FR-037, FR-038 |
 | `validate` | Shows the question of escalated findings; reports `escalations.*` file rules. Exit unchanged. | FR-004b, FR-013 |
 | `rename-id` | Also rewrites `plumb.escalations` and re-keys `plumb.snapshot`. | FR-055 |
 | `guide` | Adds the corpus root (relative to the project directory, i.e. the parent of the guide's `.claude` directory, else the guide file's directory) and the decision rules. | FR-031, FR-048–FR-051 |
@@ -57,8 +57,9 @@ Precedence: 3, then 5, then 1, then 6, then 0. `lock` refusals stay 1.
 
 ### `plumb hook claude post-edit`
 
-As 001, plus: root resolution per FR-029; each stale-relevant item shows its direct requirements
-with text after the dependents (FR-028); errors show `cwd` and the resolved root (FR-030).
+As 001, plus: root resolution per FR-029; one block after the dependents lists the direct
+requirements, with text, of the innermost changed items (changed addresses that contain no other
+changed address; a frontmatter-only change is the file, so all of its requirements) (FR-028); errors show `cwd` and the resolved root (FR-030).
 
 ### `plumb hook claude stop`
 
@@ -66,7 +67,7 @@ with text after the dependents (FR-028); errors show `cwd` and the resolved root
 |--------------------|------------------------|
 | complete | Runs `lock`. Prints nothing, or `{"systemMessage":"plumb: …caveats…"}` when new caveats exist (research R8). |
 | waiting on the user | No lock. `{"systemMessage":"plumb: waiting on your decision — …questions…; caveats…"}`; no `decision`, so the stop proceeds and the agent's final message is kept (FR-012). |
-| blocked | `{"decision":"block","reason":"…"}`. The reason starts with the options (pairs: update; acknowledge only if it still holds, `plumb ack … --reason "…"`; escalate, `plumb escalate … --question "…"`. Findings: fix; or escalate with `plumb escalate --finding …`), then the unresolved pairs with old → new diff and the dependency's requirements, then the findings, then one line naming escalated items as waiting on the user (FR-011). |
+| blocked | `{"decision":"block","reason":"…"}`. The reason starts with the options (pairs: update; acknowledge only if it still holds, `plumb ack … --reason "…"`; escalate, `plumb escalate … --question "…"`. Findings: fix; or escalate with `plumb escalate --finding …`), then the unresolved pairs with old → new diff, then one block with the direct requirements of each changed address (the dependency, or the origin of a passed-on pair), listed once per address, then the findings, then one line naming escalated items as waiting on the user (FR-011). |
 | error | As 001: block with the error, now including `cwd` and the resolved root. |
 
 Caps and truncation exactly as 001 (9,000 characters; whole entries; announced). The `stop_hook_active`

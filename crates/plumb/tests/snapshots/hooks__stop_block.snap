@@ -1,6 +1,6 @@
 ---
 source: crates/plumb/tests/hooks.rs
-assertion_line: 325
+assertion_line: 318
 expression: r
 ---
 plumb: you cannot finish yet.
@@ -23,3 +23,7 @@ For each unresolved stale dependent below, in this order: (1) update the depende
   -Invoices are paid within 30 days
   +Invoices are paid within 45 days
    of receipt.
+   
+The changed dependencies must stay consistent with their direct requirements (current text):
+- rule-payment-terms#limits requires reg-late-payment#article-4 (hard) via rules/payment-terms.md:7 (rule-payment-terms requires) — text: ## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n
+- rule-payment-terms requires reg-late-payment#article-4 (hard) via rules/payment-terms.md:7 (rule-payment-terms requires) — text: ## Article 4\n<!-- plumb:anchor article-4 -->\n\nPayment is due within 30 days.\n

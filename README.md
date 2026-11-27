@@ -46,7 +46,7 @@ Every command accepts `--format json` (a stable, versioned envelope; schemas in 
 | `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file, ID or section, direct and transitive. |
 | `stale [--baseline <lock>]` | Dependents whose direct hard dependency changed since the lock. |
 | `lock [--check]` | Write `plumb.lock`, refusing while dependents are unresolved or touched files have findings. |
-| `ack <dependent> --on <dependency> --reason <text>`, `ack --prune`, `ack --normalize` | Record that a stale dependent was reviewed. |
+| `ack <dependent> --on <dependency> --reason <text> [--caveat <text>]`, `ack --prune`, `ack --normalize` | Record that a stale dependent was reviewed; a caveat is shown to the user until the acknowledgement is pruned. |
 | `new`, `link`, `rename-id` | Create files, insert references and rename IDs without breaking anything. |
 | `guide [--check]` | Generate agent guidance (a Claude Code skill) from the schema: the corpus root, the review workflow, decision rules (when to acknowledge, when to escalate to the user, hard or soft references) and the schema's types. |
 | `graph` | Export the full graph as JSON. |

@@ -209,6 +209,13 @@ mod tests {
         for needle in ["AckRefusal", "normalized", "\"Ack\""] {
             assert!(ack.contains(needle), "ack schema lacks {needle}");
         }
+        let req = serde_json::to_string(&schemars::schema_for!(
+            Envelope<crate::requirements::RequirementsResult>
+        ))
+        .unwrap();
+        for needle in ["RequirementEntry", "RefSite", "CycleComponent", "items"] {
+            assert!(req.contains(needle), "requirements schema lacks {needle}");
+        }
         let schema = schemars::schema_for!(Envelope<Vec<Finding>>);
         let json = serde_json::to_string(&schema).unwrap();
         for needle in [

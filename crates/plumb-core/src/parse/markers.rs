@@ -113,6 +113,17 @@ pub fn plumb_comments(text: &str) -> Vec<PlumbComment> {
         .collect()
 }
 
+/// What a closed plumb comment that is malformed only by its placement or layout (several on
+/// a line, other content on its line, spread over lines) would declare on its own: its anchor or
+/// reference, else `None` (002 FR-038: such a declaration is missing from the graph).
+pub fn intended_marker(raw: &str) -> Option<MarkerKind> {
+    let inner = raw.strip_prefix("<!--")?.strip_suffix("-->")?;
+    match parse_inner(&strip_container_prefixes(inner)) {
+        LineClass::Marker(kind) => Some(kind),
+        _ => None,
+    }
+}
+
 /// Parse the content between `<!--` and `-->` of a single-line plumb comment.
 fn parse_inner(inner: &str) -> LineClass {
     let Some(rest) = inner.trim().strip_prefix("plumb:") else {

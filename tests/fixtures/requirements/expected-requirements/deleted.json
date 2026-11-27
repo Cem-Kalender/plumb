@@ -1,0 +1,5 @@
+{
+  "target": "reg-gone",
+  "soft": false,
+  "refused": {"rule": "ref.deleted-target", "value": "reg-gone", "suggestion": null}
+}

@@ -93,6 +93,10 @@ pub struct ImpactResult {
     /// Validation findings in the corpus. References with findings are not in the graph, so a
     /// non-zero count means dependents may be missing: run `plumb validate`.
     pub validation_findings: usize,
+    /// 002 (additive, FR-038): the number of declared documents, sections and references that
+    /// are missing from the graph (so dependents may be missing), counted from what parsing
+    /// declared and the graph holds, not from findings. Only this drives the text warning.
+    pub graph_findings: usize,
     /// Set when the target was refused; the lists are then empty.
     pub refused: Option<TargetError>,
     /// `impact --changed` only (additive): what the changed items were compared with —
@@ -100,6 +104,81 @@ pub struct ImpactResult {
     /// (every section of the file counts as changed). Absent for a plain `impact`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changed_against: Option<&'static str>,
+    /// 002 (additive, FR-037): `true` for a plain `impact`, whose `changed` list holds the
+    /// queried items (the target and its containers), not items known to have changed; `false`
+    /// with `--changed`.
+    pub queried: bool,
+}
+
+/// FR-038: the number of declarations that did not make it into the graph, so impact may miss
+/// dependents. Decided by construction, from what parsing declared and what the graph holds,
+/// not from which rules fired:
+///
+/// - a document: a corpus file that starts a frontmatter block but has no file node (no usable
+///   ID, or an ID declared twice), and a corpus file whose content or path is not valid
+///   UTF-8 (`file.encoding`). Files that cannot be opened or have an invalid corpus path are
+///   not counted: nothing is known about what they declare (they are input errors, exit 5);
+/// - a section: a heading's anchor (its first anchor marker) that is not a section node (a
+///   rejected anchor, an anchor declared twice, or a file without a node);
+/// - a reference: a declared reference (frontmatter `refs` item or reference marker) that is
+///   not an edge, matched one by one on (location, type, target), so references sharing a line
+///   are told apart; including references without a source address;
+/// - an anchor or reference declaration the parser ignored (`Document::ignored_declarations`).
+///
+/// Problems that leave the graph as it is (fields, types, constraints, cycles, a malformed
+/// marker that declares nothing, an extra anchor marker, a duplicate key outside `refs`) count
+/// nothing. Linear in the parsed corpus (plus ordered lookups).
+fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
+    let graph = &parsed.graph;
+    // Reference edges as a multiset keyed by (location, type, target): several references can
+    // share a line (a flow-style `refs` list), so a location alone does not identify one.
+    let mut edges: BTreeMap<(&Location, &str, &str), usize> = BTreeMap::new();
+    for (_, to, kind) in graph.edges() {
+        crate::work::step(1);
+        if let EdgeKind::Ref { loc, ref_type, .. } = kind {
+            crate::work::lookup(edges.len());
+            *edges
+                .entry((loc, ref_type.as_str(), to.as_str()))
+                .or_default() += 1;
+        }
+    }
+    let mut dropped = corpus
+        .input_errors
+        .iter()
+        .filter(|e| e.kind == crate::InputErrorKind::Encoding)
+        .count();
+    for d in &parsed.documents {
+        crate::work::step(1);
+        let file = d.id.as_ref().map(Address::file);
+        let has_node = file.as_ref().is_some_and(|f| graph.node(f).is_some());
+        if d.frontmatter_block && !has_node {
+            dropped += 1;
+        }
+        for s in &d.sections {
+            crate::work::step(1);
+            let node =
+                d.id.as_ref()
+                    .and_then(|id| graph.node(&Address::section(id, &s.anchor)));
+            if node.is_none() {
+                dropped += 1;
+            }
+        }
+        dropped += d.rejected_anchors.len();
+        for r in d.references() {
+            crate::work::lookup(edges.len());
+            // `Address::parse` keeps a valid target's text as it is, so the text is the key.
+            let edge = edges
+                .get_mut(&(&r.loc, r.ref_type.as_str(), r.target.as_str()))
+                .filter(|n| **n > 0);
+            match edge {
+                Some(n) => *n -= 1,
+                None => dropped += 1,
+            }
+        }
+        dropped += d.unsourced_refs.len();
+        dropped += d.ignored_declarations.len();
+    }
+    dropped
 }
 
 /// An impact run: the result, whether all input was processed, and the input errors.
@@ -123,8 +202,10 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
         target: req.target.to_string(),
         soft_requested: req.soft,
         validation_findings: validation.result.findings.len(),
+        graph_findings: dropped_declarations(corpus, &parsed),
         refused: None,
         changed_against: None,
+        queried: true,
     };
     match resolve(corpus, &parsed, req.target) {
         Err(e) => result.refused = Some(e),
@@ -163,6 +244,9 @@ pub struct ImpactChanged {
     pub no_baseline: bool,
     /// The validation findings in the target file (the post-edit adapter shows them first).
     pub file_findings: Vec<crate::validate::finding::Finding>,
+    /// 002 FR-028: the direct requirements of the changed items, with text (the post-edit
+    /// adapter shows them after the dependents). Not part of the `impact` JSON result.
+    pub requirements: Vec<crate::output::RequirementEntry>,
     pub complete: bool,
     pub errors: Vec<InputError>,
 }
@@ -199,8 +283,10 @@ pub fn impact_changed_parsed(
         target: req.target.to_string(),
         soft_requested: req.soft,
         validation_findings: validation.result.findings.len(),
+        graph_findings: dropped_declarations(corpus, parsed),
         refused: None,
         changed_against: (!no_baseline).then_some(against),
+        queried: false,
     };
     let mut file_findings = Vec::new();
     let section = Address::parse(req.target).is_some_and(|a| !a.is_file());
@@ -257,12 +343,14 @@ pub fn impact_changed_parsed(
             }
         }
     }
+    let requirements = crate::requirements::of_changed(corpus, parsed, &result.changed);
     let mut errors = corpus.input_errors.clone();
     errors.sort();
     ImpactChanged {
         result,
         no_baseline,
         file_findings,
+        requirements,
         complete: validation.complete,
         errors,
     }
@@ -297,7 +385,11 @@ fn file_seeds(g: &Graph, doc: &Document, file: &Address) -> Vec<NodeIndex> {
 
 /// Resolve the target to its seed nodes, or refuse it with a reason and, where possible, an
 /// acceptable suggestion (an existing, unambiguous address).
-fn resolve(corpus: &Corpus, parsed: &Parsed, target: &str) -> Result<Vec<NodeIndex>, TargetError> {
+pub(crate) fn resolve(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    target: &str,
+) -> Result<Vec<NodeIndex>, TargetError> {
     let g = &parsed.graph;
     let docs = &parsed.documents;
     // 1. A corpus path.
@@ -639,6 +731,46 @@ mod tests {
         c
     }
 
+    /// FR-038: counting dropped declarations is linear: the edges, documents, sections and
+    /// references it scans (plus ordered lookups). Every file of the chain also declares one
+    /// reference to an unknown target, so exactly `n` declarations are dropped. 4× the input
+    /// costs at most 6× the counted work (quadratic would be 16×).
+    #[test]
+    fn dropped_declarations_work_is_linear() {
+        let measure = |n: usize| {
+            let mut c = Corpus::new(parse_schema(SCHEMA).unwrap());
+            for i in 0..n {
+                let refs = if i == 0 {
+                    String::new()
+                } else {
+                    format!("refs:\n  requires:\n    - rule-c{:06}\n", i - 1)
+                };
+                c.insert_file(
+                    RelPath::new(&format!("rules/c{i:06}.md")).unwrap(),
+                    &format!(
+                        "---\nid: rule-c{i:06}\ntype: rule\ntitle: C\n{refs}---\n# C\n\n## S\n<!-- plumb:anchor s -->\n<!-- plumb:requires rule-nope -->\n\nText.\n"
+                    ),
+                );
+            }
+            let parsed = c.parse();
+            crate::work::take();
+            let dropped = dropped_declarations(&c, &parsed);
+            let w = crate::work::take();
+            assert_eq!(dropped, n);
+            w
+        };
+        let (small, large) = (measure(500), measure(2000));
+        eprintln!(
+            "dropped declarations: work {small} → {large} ({:.2}×)",
+            large as f64 / small as f64
+        );
+        assert!(small > 0);
+        assert!(
+            large <= small * 6,
+            "dropped-declarations work {small} → {large} for 4× the input"
+        );
+    }
+
     /// Impact work (items touched by the BFS, the entry pass and the soft pass) is linear in
     /// the graph: 4× the input costs at most 6× the counted work (quadratic would be 16×).
     #[test]
@@ -661,8 +793,10 @@ mod tests {
                 target: String::new(),
                 soft_requested: true,
                 validation_findings: 0,
+                graph_findings: 0,
                 refused: None,
                 changed_against: None,
+                queried: true,
             };
             crate::work::take();
             compute(&parsed.graph, &[], &seeds, true, &mut out);

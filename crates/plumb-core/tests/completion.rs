@@ -2,7 +2,8 @@
 //! the three outcomes on every `escalate-s5` variant, with the whole `Completion` JSON written
 //! by hand. `change` (002 US2) holds rule-retention#period's old text from the committed
 //! snapshot (7 years, rules/retention.md lines 9–15 of the invoicing lock) and its current text;
-//! `requirements` stays `[]` until 002 US4 fills it.
+//! `requirements` (US4) are those of `rule-retention#period`: `reg-record-retention#article-2`
+//! with its text.
 
 mod common;
 
@@ -62,7 +63,18 @@ fn pair(status: &str, current_fp: &str, question: Option<&str>) -> Value {
             "old": {"text": period("7")},
             "new": {"text": period(now)}
         },
-        "requirements": []
+        "requirements": [{
+            "address": "reg-record-retention#article-2",
+            "distance": 1,
+            "class": "hard",
+            "via": [{
+                "from": "rule-retention#period",
+                "type": "requires",
+                "path": "rules/retention.md",
+                "line": 11
+            }],
+            "text": "## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n"
+        }]
     })
 }
 

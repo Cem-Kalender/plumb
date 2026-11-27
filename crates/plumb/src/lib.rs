@@ -141,6 +141,9 @@ pub(crate) fn dispatch(
         Command::Hook {
             agent: HookAgent::Claude { event },
         } => commands::hook::run(cli, env, event, input, out),
+        Command::Requirements { target, soft } => {
+            commands::requirements::run(cli, env, target, *soft, out)
+        }
         Command::Stale {
             baseline,
             baseline_snapshot,
@@ -157,6 +160,7 @@ pub(crate) fn dispatch(
             on,
             origin,
             reason,
+            caveat,
             prune,
             normalize,
         } => commands::ack::run(
@@ -167,6 +171,7 @@ pub(crate) fn dispatch(
                 on: on.as_deref(),
                 origin: origin.as_deref(),
                 reason: reason.as_deref(),
+                caveat: caveat.as_deref(),
                 prune: *prune,
                 normalize: *normalize,
             },

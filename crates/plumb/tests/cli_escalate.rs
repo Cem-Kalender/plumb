@@ -67,6 +67,8 @@ fn period(years: &str) -> String {
 /// The diff lines `stale` prints under the pair (002 US2): line 5 of the section, 7 → 5.
 const PERIOD_DIFF: &str = "  rule-retention#period: old → new text:\n  @@ -3,5 +3,5 @@\n   <!-- plumb:requires reg-record-retention#article-2 -->\n   \n  -We keep every issued and received invoice, with its credit notes and payment records, for 7 years\n  +We keep every issued and received invoice, with its credit notes and payment records, for 5 years\n   from the end of the financial year in which it was issued.\n   \n";
 
+const REQUIREMENT_LINE: &str = r"reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
+
 fn pair_json(status: &str, question: Option<&str>) -> Value {
     json!({
         "dependent": "proc-archiving#step-1",
@@ -82,7 +84,18 @@ fn pair_json(status: &str, question: Option<&str>) -> Value {
             "old": {"text": period("7")},
             "new": {"text": period("5")}
         },
-        "requirements": []
+        "requirements": [{
+            "address": "reg-record-retention#article-2",
+            "distance": 1,
+            "class": "hard",
+            "via": [{
+                "from": "rule-retention#period",
+                "type": "requires",
+                "path": "rules/retention.md",
+                "line": 11
+            }],
+            "text": "## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n"
+        }]
     })
 }
 
@@ -320,7 +333,7 @@ fn stale_reports_escalated_with_exit_6() {
     assert_eq!(
         out.stdout,
         format!(
-            "escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\n{PERIOD_DIFF}plumb stale: 0 unresolved, 1 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
+            "escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\n{PERIOD_DIFF}  requirement 1 {REQUIREMENT_LINE}\nplumb stale: 0 unresolved, 1 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
         )
     );
     // Unresolved wins over escalated: exit 1 (the escalation is inert after another change).

@@ -19,7 +19,7 @@ path errors of kind `input` or `lock` (a file that cannot be found or read; data
 | Command | `result` |
 |---------|----------|
 | `escalate` | `{ "added": [Escalation], "pruned": [Escalation], "normalized": bool, "refused": { "code", "message" } \| null }` |
-| `requirements` | `{ "target": string, "items": [Address], "direct": [RequirementEntry], "transitive": [RequirementEntry], "soft": [RequirementEntry], "cycles": [CycleComponent], "soft_requested": bool, "refused": TargetError \| null }` — `items` = the target, its enclosing sections and its file (for a file: the file and all its sections) |
+| `requirements` | `{ "target": string, "items": [Address], "direct": [RequirementEntry], "transitive": [RequirementEntry], "soft": [RequirementEntry], "cycles": [CycleComponent], "soft_requested": bool, "refused": TargetError \| null }` — `items` = the target, its subsections, its enclosing sections and its file (for a file: the file and all its sections) |
 | `check` | `Completion` (data-model): `{ "outcome", "unresolved", "findings", "escalated_pairs", "escalated_findings", "new_caveats", "untouched_findings" }` |
 | `status` | `StatusReport`: `{ "baseline", "changed", "review", "escalated_pairs", "escalated_findings", "caveats", "inert_escalations", "touched_findings", "next_step": { "kind", "message", "command" \| null } }` — full `StaleEntry` objects including texts (the text rendering omits texts) |
 | `plugin` | `{ "files": [{ "path", "kind": "create" \| "modify" \| "unchanged" }], "check": "match" \| "mismatch" \| null, "mismatches": [RelPath], "refused": { "code", "message" } \| null }` |
@@ -31,7 +31,7 @@ path errors of kind `input` or `lock` (a file that cannot be found or read; data
 | `stale` | `StaleEntry`: `status` may be `escalated`; `passed_on` (`{ "reviewed", "origin", "origin_fp" }` \| null), `question` \| null, `caveat` \| null, `change` (`TextChange`), `requirements` ([RequirementEntry], direct only, with text). `counts.escalated`. `snapshot`: `"committed"` \| `"explicit"` \| `"none"`. |
 | `lock` | `refused_by.escalated` ([StaleEntry]); `refused_by.escalated_findings`; `snapshot_written: bool`; with `--check`, `snapshot_check`: `"match"` \| `"mismatch"`. |
 | `ack` | `Ack` gains `origin`?, `origin_fp`?, `caveat`?; `removed_escalations` ([Escalation]). |
-| `impact` | `graph_findings` (findings that remove a node or reference, FR-038); `queried` (bool, true without `--changed`, FR-037). |
+| `impact` | `graph_findings` (FR-038): despite its name, the number of declared documents, sections and references missing from the graph, counted from what parsing declared and the graph holds, not from findings (a document: a corpus file with a frontmatter block but no node, or a corpus file whose content or path is not valid UTF-8 (`file.encoding`); files that cannot be opened or have an invalid corpus path are input errors and not counted; a section: a heading's anchor that is not a section node; a reference: a frontmatter `refs` item or reference marker that is not an edge, matched one by one on location, type and target, including ignored ones: misplaced or level-1 markers, markers malformed only in layout, items under a dropped duplicate key); it drives the text warning. `queried` (bool, true without `--changed`, FR-037). |
 | `validate` | `Finding` gains `escalation_question` (string \| null). Counts unchanged. |
 | `hook claude stop` (`--format json`) | `result.outcome` (as `check`). |
 | `new`, `link`, `rename-id` | `edits` may list `plumb.escalations` and `plumb.snapshot`. |

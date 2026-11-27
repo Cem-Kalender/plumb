@@ -97,6 +97,9 @@ pub fn run(
                 for line in render::change_lines(&e.change) {
                     let _ = writeln!(out, "  {line}");
                 }
+                for r in &e.requirements {
+                    let _ = writeln!(out, "{}", render::requirement_line("  requirement", r));
+                }
             }
             errors.sort();
             // The summary line already says "no baseline"; print it once.

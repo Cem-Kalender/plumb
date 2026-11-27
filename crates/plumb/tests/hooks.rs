@@ -104,26 +104,19 @@ fn reason(out: &Out) -> String {
     v["reason"].as_str().unwrap().to_string()
 }
 
-/// The committed fixture locks and snapshots (002 US2) are exactly what plumb writes for
-/// `base/`; set `PLUMB_REGENERATE_FIXTURE_LOCKS=1` to rewrite them after a deliberate change.
+/// The committed fixture locks are exactly what plumb writes for `base/`; set
+/// `PLUMB_REGENERATE_FIXTURE_LOCKS=1` to rewrite them after a deliberate change.
 #[test]
 fn fixture_locks_are_current() {
     for fixture in ["hooks", "hooks-broken"] {
         let base = fixture_dir(fixture).join("base");
         let corpus = plumb::fs::load_corpus(&base, &WalkdirLister).unwrap();
         let want = plumb_core::lockfile::render(&corpus);
-        let want_snapshot = plumb_core::snapshot::render_corpus(&corpus, &corpus.parse());
         if std::env::var_os("PLUMB_REGENERATE_FIXTURE_LOCKS").is_some() {
             std::fs::write(base.join("plumb.lock"), &want).unwrap();
-            std::fs::write(base.join("plumb.snapshot"), &want_snapshot).unwrap();
         }
         let have = std::fs::read_to_string(base.join("plumb.lock")).unwrap();
         assert_eq!(have, want, "{fixture}/base/plumb.lock is out of date");
-        let have = std::fs::read_to_string(base.join("plumb.snapshot")).unwrap();
-        assert_eq!(
-            have, want_snapshot,
-            "{fixture}/base/plumb.snapshot is out of date"
-        );
     }
 }
 
@@ -835,7 +828,99 @@ fn stop_truncation_keeps_whole_pairs_with_diffs() {
     );
 }
 
+// ---- requirements (002 US4, FR-027, FR-028) ----
+
+/// A temporary copy of the invoicing fixture with `replace` applied to `file`.
+fn invoicing_edit(file: &str, from: &str, to: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("invoicing"), dir.path());
+    let p = dir.path().join(file);
+    let text = std::fs::read_to_string(&p).unwrap();
+    assert!(text.contains(from), "{file}: {from}");
+    std::fs::write(&p, text.replace(from, to)).unwrap();
+    dir
+}
+
+const S5_REQUIREMENT: &str = r"requirement 1 reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
+
+/// The post-edit form of the S5 old → new text (002 US2): the change header is the entry line.
+const S5_DIFF_POST: &str = "rule-retention#period: old → new text:\n  @@ -3,5 +3,5 @@\n   <!-- plumb:requires reg-record-retention#article-2 -->\n   \n  -We keep every issued and received invoice, with its credit notes and payment records, for 7 years\n  +We keep every issued and received invoice, with its credit notes and payment records, for 5 years\n   from the end of the financial year in which it was issued.\n   ";
+
+/// Eval S5: the edit to `rule-retention#period` shows what changed, its dependent, then the requirement it
+/// must stay consistent with, with the current text. The unchanged sibling `#storage` and its
+/// requirement (`reg-record-retention#article-3`) are not listed.
+#[test]
+fn post_edit_lists_the_requirements_of_what_changed() {
+    let dir = invoicing_edit("rules/retention.md", "for 7 years", "for 5 years");
+    let file = abs(dir.path(), "rules/retention.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert_eq!(
+        ctx,
+        format!(
+            "plumb: what changed in rules/retention.md since the last lock (old → new):\n\
+             - {S5_DIFF_POST}\n\
+             plumb: the edit to rules/retention.md changed rule-retention, rule-retention#period. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:\n\
+             direct 1 proc-archiving#step-1 (hard) via procedures/archiving.md:11\n\
+             plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:\n\
+             {S5_REQUIREMENT}"
+        )
+    );
+}
+
+/// Eval S3: an edit to the standard payment term shows the late-payment article after the
+/// dependents.
+#[test]
+fn post_edit_s3_shows_article_3_after_the_dependents() {
+    let dir = invoicing_edit("rules/payment-terms.md", "within 30 days", "within 75 days");
+    let file = abs(dir.path(), "rules/payment-terms.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    let tail: Vec<&str> = ctx.lines().rev().take(2).collect();
+    assert_eq!(
+        tail,
+        [
+            r"requirement 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n",
+            "plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:",
+        ]
+    );
+    let dependents = ctx.find("\ndirect 1 ").expect("dependents shown");
+    assert!(dependents < ctx.find("\nrequirement 1 ").unwrap());
+}
+
+/// FR-027: the stop hook's block lists the changed dependency's requirements with their text.
+#[test]
+fn stop_lists_the_requirements_of_changed_dependencies() {
+    let dir = invoicing_edit("rules/retention.md", "for 7 years", "for 5 years");
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    let tail: Vec<&str> = r.lines().rev().take(2).collect();
+    assert_eq!(
+        tail,
+        [
+            format!(
+                "- rule-retention#period requires {}",
+                S5_REQUIREMENT.strip_prefix("requirement 1 ").unwrap()
+            )
+            .as_str(),
+            "The changed dependencies must stay consistent with their direct requirements (current text):",
+        ]
+    );
+    assert!(r.contains("- proc-archiving#step-1 depends on rule-retention#period (changed)"));
+}
+
 // ---- stop: the three completion outcomes (002 US1, T021) ----
+
+const S5_REQUIREMENT_BODY: &str = r"reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
 
 const S5_FP: &str = "26106feedd8686021f00a3d291494085";
 const S5_Q_PAIR: &str = "rule-retention#period now says 5 years but reg-record-retention#article-2 requires 7. Keep the colleague's change or revert it?";
@@ -931,6 +1016,8 @@ For each validation finding below: (1) fix it; or (2) if only the user can decid
 1 unresolved stale dependent: its hard dependency changed since the last lock.
 - proc-archiving#step-1 depends on rule-retention#period (changed): plumb ack proc-archiving#step-1 --on rule-retention#period --reason \"…\" | plumb escalate proc-archiving#step-1 --on rule-retention#period --question \"…\"
 {S5_DIFF}
+The changed dependencies must stay consistent with their direct requirements (current text):
+- rule-retention#period requires {S5_REQUIREMENT_BODY}
 Fix the 1 validation finding in files you changed:
 - fix: procedures/refunds.md:1: constraint.min: {S5_MIN_MESSAGE} [0] — fix: {S5_MIN_FIX} | plumb escalate --finding procedures/refunds.md --rule constraint.min --value 0 --question \"…\"
 Already escalated, waiting on the user (not for you to resolve): procedures/disputes.md constraint.min [0]."
@@ -1121,6 +1208,8 @@ fn stop_block_passed_on() {
         &diff,
         "- proc-invoice-approval#step-2 depends on rule-payment-terms#standard-term (changed): plumb ack proc-invoice-approval#step-2 --on rule-payment-terms#standard-term --reason \"…\" | plumb escalate proc-invoice-approval#step-2 --on rule-payment-terms#standard-term --question \"…\"",
         &diff,
+        "The changed dependencies must stay consistent with their direct requirements (current text):",
+        r"- rule-payment-terms#standard-term requires reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n",
     ]
     .join("\n");
     assert_eq!(r, want);

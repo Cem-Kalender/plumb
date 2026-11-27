@@ -1,0 +1,9 @@
+{
+  "target": "rule-other",
+  "soft": false,
+  "items": ["rule-other"],
+  "direct": [],
+  "transitive": [],
+  "soft_entries": [],
+  "cycles": []
+}
