@@ -194,6 +194,18 @@ struct Ctx<'a> {
     graph: &'a Graph,
     docs: BTreeMap<&'a str, &'a Document>,
     spans: BTreeMap<Address, (&'a RelPath, Option<Range<usize>>)>,
+    /// Every node's children and its own references (hard and soft), in [`Graph::outgoing`]
+    /// order, built once per call (linear in the edges). The walks of many changed addresses
+    /// reuse them, and a node visited for its references only (the file or an enclosing section
+    /// of a changed section) costs its own references, not its whole adjacency: otherwise n
+    /// changed sections of one file would each scan all n sections of the file.
+    adj: BTreeMap<NodeIndex, Adj<'a>>,
+}
+
+#[derive(Default)]
+struct Adj<'a> {
+    children: Vec<NodeIndex>,
+    refs: Vec<(NodeIndex, &'a EdgeKind)>,
 }
 
 /// The result of the 0-1 BFS: the best distance of each node in full mode (expanded
@@ -265,12 +277,33 @@ impl<'a> Ctx<'a> {
                 );
             }
         }
+        let g = &parsed.graph;
+        let mut adj: BTreeMap<NodeIndex, Adj<'a>> = BTreeMap::new();
+        for a in g.addresses() {
+            let Some(n) = g.node(a) else { continue };
+            let mut x = Adj::default();
+            for (to, kind) in g.outgoing(n) {
+                crate::work::step(1);
+                match kind {
+                    EdgeKind::Contains => x.children.push(to),
+                    _ => x.refs.push((to, kind)),
+                }
+            }
+            crate::work::lookup(adj.len());
+            adj.insert(n, x);
+        }
         Ctx {
             corpus,
-            graph: &parsed.graph,
+            graph: g,
             docs,
             spans,
+            adj,
         }
+    }
+
+    fn adj(&self, n: NodeIndex) -> Option<&Adj<'a>> {
+        crate::work::lookup(self.adj.len());
+        self.adj.get(&n)
     }
 
     /// The current normalized source text of a file or section address.
@@ -322,16 +355,21 @@ impl<'a> Ctx<'a> {
             if best.get(&n) != Some(&d) || (!is_full && full.get(&n).is_some_and(|f| *f <= d)) {
                 continue; // settled earlier, or dominated by the full state
             }
-            for (to, kind) in g.outgoing(n) {
+            let Some(x) = self.adj(n) else { continue };
+            let children = x.children.iter().filter(|_| is_full).map(|c| (*c, true));
+            let refs = x
+                .refs
+                .iter()
+                .filter(|(_, k)| hard_ref(k).is_some())
+                .map(|(t, _)| (*t, false));
+            for (to, contains) in children.chain(refs) {
                 crate::work::step(1);
-                let nd = match kind {
-                    EdgeKind::Contains if is_full => {
-                        crate::work::lookup(parent.len());
-                        parent.insert(to, n);
-                        d
-                    }
-                    k if hard_ref(k).is_some() => d + 1,
-                    _ => continue,
+                let nd = if contains {
+                    crate::work::lookup(parent.len());
+                    parent.insert(to, n);
+                    d
+                } else {
+                    d + 1
                 };
                 if cap.is_some_and(|c| nd > c) {
                     continue;
@@ -363,7 +401,8 @@ impl<'a> Ctx<'a> {
         let mut sites: BTreeMap<NodeIndex, Vec<(u32, RefSite)>> = BTreeMap::new();
         let mut entry: BTreeSet<NodeIndex> = BTreeSet::new();
         for (&u, &du) in &w.min {
-            for (t, kind) in g.outgoing(u) {
+            let Some(x) = self.adj(u) else { continue };
+            for &(t, kind) in &x.refs {
                 crate::work::step(1);
                 let Some((ref_type, loc)) = hard_ref(kind) else {
                     continue;
@@ -418,7 +457,8 @@ impl<'a> Ctx<'a> {
             .collect();
         let mut targets: BTreeMap<Address, Vec<RefSite>> = BTreeMap::new();
         for (&u, _) in w.min.iter().filter(|(_, d)| **d == 0) {
-            for (t, kind) in g.outgoing(u) {
+            let Some(x) = self.adj(u) else { continue };
+            for &(t, kind) in &x.refs {
                 crate::work::step(1);
                 let EdgeKind::Ref {
                     class: RefClass::Soft,
@@ -572,6 +612,52 @@ mod tests {
                 entries.iter().filter(|e| e.requirements.len() == 1).count(),
                 n - 2
             );
+            work
+        };
+        let (small, large) = (measure(500), measure(2000));
+        assert!(small > 0 && large <= small * 6, "{small} → {large}");
+    }
+
+    /// One file with `n` sections, each requiring a regulation; every section is a changed
+    /// dependency of its own stale entry. The requirements of all of them must cost linear work
+    /// (review: walking the file node's full adjacency per changed section was n²; this test
+    /// failed on that code, 520k → 8.1M).
+    fn wide(n: usize) -> Corpus {
+        let mut c = Corpus::new(parse_schema(SCHEMA).unwrap());
+        let mut body = String::from("---\nid: rule-wide\ntype: rule\ntitle: W\n---\n# W\n");
+        for i in 0..n {
+            body.push_str(&format!(
+                "\n## S{i}\n<!-- plumb:anchor s{i:06} -->\n<!-- plumb:requires reg-r#a -->\n\nText.\n"
+            ));
+        }
+        c.insert_file(RelPath::new("rules/wide.md").unwrap(), &body);
+        c.insert_file(
+            RelPath::new("regulations/r.md").unwrap(),
+            "---\nid: reg-r\ntype: regulation\ntitle: R\n---\n# R\n\n## A\n<!-- plumb:anchor a -->\n\nText.\n",
+        );
+        c
+    }
+
+    #[test]
+    fn fill_stale_many_sections_of_one_file_is_linear() {
+        let measure = |n: usize| {
+            let c = wide(n);
+            let parsed = c.parse();
+            let mut entries: Vec<StaleEntry> = (0..n)
+                .map(|i| {
+                    StaleEntry::new(
+                        Address::parse(&format!("proc-x{i:06}")).unwrap(),
+                        Address::parse(&format!("rule-wide#s{i:06}")).unwrap(),
+                        "a".into(),
+                        "b".into(),
+                        crate::stale::StaleStatus::Unresolved,
+                    )
+                })
+                .collect();
+            crate::work::take();
+            fill_stale(&c, &parsed, &mut entries);
+            let work = crate::work::take();
+            assert!(entries.iter().all(|e| e.requirements.len() == 1));
             work
         };
         let (small, large) = (measure(500), measure(2000));
