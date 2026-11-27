@@ -368,12 +368,12 @@ next-step rule (FR-034–FR-036, FR-039 display).
 
 ### Tests first
 
-- [ ] T080 [P] [US7] Write the hand-written expected guide `tests/fixtures/guide/decision-rules/.claude/skills/plumb/SKILL.md` for the example schema. Include a variant schema without hard types (rules present, no type names) and a variant with MCP configured. Tests go in `crates/plumb-core/tests/guide.rs`; `guide --check` detects drift.
+- [X] T080 [P] [US7] Write the hand-written expected guide `tests/fixtures/guide/decision-rules/.claude/skills/plumb/SKILL.md` for the example schema. Include a variant schema without hard types (rules present, no type names) and a variant with MCP configured. Tests go in `crates/plumb-core/tests/guide.rs`; `guide --check` detects drift.
 
 ### Implementation
 
-- [ ] T081 [US7] Add the workflow and decision rules 1–6 (with hard/soft types listed from the schema) and the MCP-or-CLI section to `crates/plumb-core/src/guide.rs` (FR-048–FR-051).
-- [ ] T082 [US7] Update the committed guide examples and `docs/` references; check `guide --check` in `examples/github-actions/plumb.yml`.
+- [X] T081 [US7] Add the workflow and decision rules 1–6 (with hard/soft types listed from the schema) and the MCP-or-CLI section to `crates/plumb-core/src/guide.rs` (FR-048–FR-051).
+- [X] T082 [US7] Update the committed guide examples and `docs/` references; check `guide --check` in `examples/github-actions/plumb.yml`.
 
 **Checkpoint**: US7 independently testable; gate passes.
 

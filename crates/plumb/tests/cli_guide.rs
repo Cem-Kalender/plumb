@@ -352,3 +352,26 @@ fn dangling_link_at_the_default_path_is_refused() {
     assert_eq!(code, 5, "{v}");
     assert!(!target.exists());
 }
+
+/// 002 US7 (T080, FR-051): the committed guide with the decision rules passes `guide --check`;
+/// an edited rule fails it (exit 1) and is left as it is.
+#[test]
+fn check_covers_the_decision_rules() {
+    let (_top, root) = corpus("decision-rules");
+    let committed = fs::read_to_string(fixture_dir("guide/decision-rules").join(DEFAULT)).unwrap();
+    fs::create_dir_all(root.join(".claude/skills/plumb")).unwrap();
+    fs::write(root.join(DEFAULT), &committed).unwrap();
+    let (code, v) = json(&["--check"], &root);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(v["result"]["check"], "match");
+    let edited = committed.replace(
+        "3. Do not revert someone else's change without the user's decision, even if it looks wrong: escalate the affected pairs instead.\n",
+        "",
+    );
+    assert_ne!(edited, committed);
+    fs::write(root.join(DEFAULT), &edited).unwrap();
+    let (code, v) = json(&["--check"], &root);
+    assert_eq!(code, 1, "{v}");
+    assert_eq!(v["result"]["check"], "mismatch");
+    assert_eq!(fs::read_to_string(root.join(DEFAULT)).unwrap(), edited);
+}

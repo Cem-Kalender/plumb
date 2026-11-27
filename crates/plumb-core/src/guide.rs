@@ -2,9 +2,10 @@
 //!
 //! Every document type, field, reference type (class and cycle policy), constraint and the
 //! terms field come from `plumb.toml`, with their descriptions. The rest is fixed by the
-//! contracts, not by the schema: the frontmatter and marker syntax (contracts/markers.md) and
-//! the commands to run (contracts/cli.md). No document type, field or reference type is named
-//! unless the schema declares it (Principle II). Output is byte-identical for equal schemas:
+//! contracts, not by the schema: the frontmatter and marker syntax (contracts/markers.md), the
+//! commands to run (contracts/cli.md), and 002's workflow with plumb's pair states and decision
+//! rules 1–6 (002 FR-048–FR-051: workflow text about plumb's own states, no domain rule). No
+//! document type, field or reference type is named unless the schema declares it (Principle II). Output is byte-identical for equal schemas:
 //! doc types, fields and reference types in byte order of their names (`BTreeMap`), constraints
 //! in their written order.
 
@@ -48,6 +49,14 @@ pub fn check(schema: &Schema, root: &CorpusRoot, existing: Option<&str>) -> Chec
         Some(text) if crate::normalize(text) == generate(schema, root) => CheckStatus::Match,
         _ => CheckStatus::Mismatch,
     }
+}
+
+/// How the agent reaches plumb (002 FR-048): the tools of the `plumb` MCP server when it is
+/// configured (the generated plugin), the CLI otherwise (`plumb guide`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    Cli,
+    Mcp,
 }
 
 /// What the corpus root in the guide is relative to (FR-031).
@@ -153,8 +162,8 @@ const FRONTMATTER: &str = "\
 ---
 name: plumb
 description: Rules for the markdown knowledge base checked by plumb in this repository - \
-document types, frontmatter fields, typed references, section markers, and the plumb commands to \
-run after editing. Use whenever you create, edit, move, rename or delete knowledge base files.
+document types, frontmatter fields, typed references, section markers, the review workflow and \
+when to ask the user. Use whenever you create, edit, move, rename or delete knowledge base files.
 ---
 
 # plumb knowledge base
@@ -168,19 +177,68 @@ pattern. In patterns, `*` does not cross `/` and `**` does.
 
 ";
 
-const COMMANDS: &str = "\
-## After editing
+const CLI_ACCESS: &str = "\
+Run the `plumb` commands below in a shell. `plumb status` shows at any time what changed, what is \
+open and the next step; `--format json` gives any command's full result.
 
-Run these from the corpus root or a directory below it, in this order, until they pass:
+";
 
-1. `plumb validate`: fix every finding. Each finding names the file, line, rule and a fix.
-2. `plumb stale`: review every unresolved stale dependent against the change it depends on. \
-Update it, or, if it is still correct, acknowledge it with \
-`plumb ack <dependent> --on <dependency> --reason \"<why it still holds>\"`.
-3. `plumb lock`: record the reviewed state in `plumb.lock`.
+/// The tool names follow contracts/mcp.md (in its order).
+const MCP_ACCESS: &str = "\
+The `plumb` MCP server is configured for this project: use its tools rather than the shell. Each \
+command below has a tool of the same name: `status`, `check`, `validate`, `impact`, \
+`requirements`, `stale`, `ack`, `escalate`, `new`, `link`, `rename_id` (for `rename-id`) and \
+`lock`. A tool takes the command's arguments as named parameters (`ack` and `escalate` take \
+`dependent` and `dependency` for `<dependent> --on <dependency>`) and returns the command's JSON \
+result with the next step in `guidance`. The `status` tool shows at any time what changed, what \
+is open and the next step. If the tools are not available, run the `plumb` commands in a shell \
+instead.
 
-Before changing a document or section, run `plumb impact <id or address>` to see what depends \
-on it.
+";
+
+/// The workflow with plumb's pair states (002 FR-049); the commands follow 002 contracts/cli.md.
+const WORKFLOW: &str = "\
+## Workflow
+
+A dependent is a file or section with a hard reference; the target is its dependency. When a \
+dependency changes after `plumb.lock` was written, the pair (dependent, dependency) is stale and \
+has one of these states:
+
+- `unresolved`: not reviewed yet. It blocks completion.
+- `updated`: the dependent was changed too; plumb counts it as reviewed.
+- `acknowledged`: reviewed and still correct as written, recorded in `plumb.acks` with a reason.
+- `escalated`: the decision belongs to the user, recorded in `plumb.escalations` with a \
+question. It does not block you, but nothing is locked until the user decides.
+- passed-on: acknowledging a dependent passes the review on to its own hard dependents. Each \
+becomes a pair \"reviewed because its dependency <origin> changed\", shown with the origin's old \
+and new text, and takes the same states.
+
+Steps:
+
+1. Before changing a document or section, run `plumb requirements <id or address>` (what it \
+must stay consistent with, with their text) and `plumb impact <id or address>` (what depends on \
+it). Apply decision rule 1.
+2. After editing, run `plumb validate` and fix every finding. Each finding names the file, line, \
+rule and a fix. If only the user can decide a finding, escalate it: \
+`plumb escalate --finding <path> --rule <rule> --value <value> --question \"<question>\"`.
+3. Run `plumb stale`. For every unresolved pair, compare the dependency's old and new text and \
+its requirements with the dependent, then do one of:
+   - update the dependent;
+   - acknowledge it, only if it still holds as written (rule 4): \
+`plumb ack <dependent> --on <dependency> --reason \"<why it still holds>\"`, adding \
+`--caveat \"<doubt>\"` when it is unaffected by this change but questionable anyway;
+   - escalate it, when the decision belongs to the user (rules 2 and 3): \
+`plumb escalate <dependent> --on <dependency> --question \"<question>\"`.
+
+   For a passed-on pair, add `--origin <origin>` when the dependent has passed-on pairs from \
+several origins on that dependency. Review the passed-on pairs that your acknowledgements create \
+in the same way.
+4. Run `plumb check`, the completion check:
+   - complete (exit 0): run `plumb lock` to record the reviewed state in `plumb.lock` and \
+`plumb.snapshot`.
+   - waiting on the user (exit 6): every open item is escalated. Finish and tell the user the \
+questions; do not lock.
+   - blocked (exit 1): go back to step 2 or 3 for the items it lists.
 
 Prefer these commands over editing by hand:
 
@@ -189,6 +247,32 @@ with an ID generated from the title.
 - `plumb link <source> <reference type> <target>` adds a reference.
 - `plumb rename-id <old> <new>` renames an ID or section address everywhere.
 
+";
+
+/// Decision rules 1–4 and the fixed part of rule 5 (002 FR-050).
+const RULES: &str = "\
+## Decision rules
+
+1. Before changing a document or section, read its requirements \
+(`plumb requirements <id or address>`). If the intended change contradicts one of them, do not \
+edit: ask the user first.
+2. If a changed dependency itself looks wrong (for example, it now contradicts its own \
+requirements, which `plumb stale` shows with the pair), do not carry the change into the \
+dependent and do not acknowledge: escalate the pair with a question that names the \
+contradiction.
+3. Do not revert someone else's change without the user's decision, even if it looks wrong: \
+escalate the affected pairs instead.
+4. Acknowledge only when the dependent still holds as written, with a reason that says why: what \
+changed and why the dependent is unaffected. Never acknowledge to get past `plumb check`. If the \
+dependent is unaffected but you doubt it for another reason, acknowledge with \
+`--caveat \"<doubt>\"`; if you cannot tell whether it still holds, escalate.
+5. Choose a hard reference type when the source's content derives from the target (a number, a \
+condition, a step order), so a change in the target must be reviewed; choose a soft type when \
+the source only mentions or points to the target. Add it with \
+`plumb link <source> <reference type> <target>`.
+";
+
+const FRONTMATTER_SYNTAX: &str = "\
 ## Frontmatter
 
 Every file starts with YAML frontmatter between `---` lines, beginning at the first byte:
@@ -238,8 +322,15 @@ informational: `plumb stale` ignores it and `plumb impact` shows it only with `-
 
 ";
 
-/// The skill file for `schema`, naming the corpus root `root` (FR-031).
+/// The skill file for `schema`, naming the corpus root `root` (FR-031), for CLI access (what
+/// `plumb guide` writes).
 pub fn generate(schema: &Schema, root: &CorpusRoot) -> String {
+    generate_for(schema, root, Access::Cli)
+}
+
+/// The skill file for `schema`, naming the corpus root `root` and how plumb is reached
+/// (002 FR-048).
+pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> String {
     let mut s = String::from(FRONTMATTER);
     let globs = |patterns: &[String]| -> String {
         if patterns.is_empty() {
@@ -254,8 +345,15 @@ pub fn generate(schema: &Schema, root: &CorpusRoot) -> String {
     };
     let _ = writeln!(s, "- Include: {}", globs(&schema.corpus.include));
     let _ = writeln!(s, "- Exclude: {}\n", globs(&schema.corpus.exclude));
+    s.push_str("## How to reach plumb\n\n");
     root_paragraph(&mut s, root);
-    s.push_str(COMMANDS);
+    s.push_str(match access {
+        Access::Cli => CLI_ACCESS,
+        Access::Mcp => MCP_ACCESS,
+    });
+    s.push_str(WORKFLOW);
+    rules(&mut s, schema);
+    s.push_str(FRONTMATTER_SYNTAX);
     let _ = writeln!(
         s,
         "- `id` (required): `<id prefix>-<slug>`, with the ID prefix of the document type. The \
@@ -315,6 +413,61 @@ pub fn generate(schema: &Schema, root: &CorpusRoot) -> String {
         }
     }
     s
+}
+
+/// The decision rules (002 FR-050): rule 5 lists the reference types from the schema, hard
+/// before soft, each class in byte order of the names; rule 6 names the hard type when the
+/// schema has exactly one.
+fn rules(s: &mut String, schema: &Schema) {
+    s.push_str(RULES);
+    let of_class = |class: RefClass| -> Vec<&RefType> {
+        schema
+            .ref_types
+            .values()
+            .filter(|r| r.class == class)
+            .collect()
+    };
+    let (hard, soft) = (of_class(RefClass::Hard), of_class(RefClass::Soft));
+    for (class, types) in [(RefClass::Hard, &hard), (RefClass::Soft, &soft)] {
+        if types.is_empty() {
+            let _ = writeln!(
+                s,
+                "   - {}: none defined in `plumb.toml`{}.",
+                if class == RefClass::Hard {
+                    "Hard"
+                } else {
+                    "Soft"
+                },
+                if class == RefClass::Hard {
+                    ", so no reference makes a dependency"
+                } else {
+                    ""
+                }
+            );
+        }
+        for r in types.iter() {
+            let _ = writeln!(
+                s,
+                "   - {} ({}): {}",
+                code(&r.name),
+                class.as_str(),
+                item_text(&r.description, 5)
+            );
+        }
+    }
+    let hard_type = match hard.as_slice() {
+        [only] => shell_word(&only.name),
+        _ => "<hard reference type>".to_string(),
+    };
+    let _ = write!(
+        s,
+        "6. When a section states a value derived from another section (a number, a date, a \
+         condition computed from it), declare a hard reference from that section to the section \
+         it derives from ({}), so a change to the source is flagged for review.\n\n",
+        code(&format!(
+            "plumb link <id>#<anchor> {hard_type} <id>#<anchor>"
+        ))
+    );
 }
 
 fn doc_type(s: &mut String, t: &DocType) {
