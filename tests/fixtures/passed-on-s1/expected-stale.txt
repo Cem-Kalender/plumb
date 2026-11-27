@@ -49,3 +49,4 @@ acknowledged: rule-reminders#first-reminder depends on rule-payment-terms#standa
    
   direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
 plumb stale: 4 unresolved, 0 escalated, 0 updated, 1 acknowledged (baseline: committed lock)
+Covers declared hard references only; soft references never make anything stale.

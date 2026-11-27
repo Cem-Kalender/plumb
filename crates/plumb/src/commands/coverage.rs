@@ -310,9 +310,6 @@ pub fn lines(r: &CoverageResult) -> Vec<String> {
             )
         ));
     }
-    out.push(
-        "Covers declared references only; text that names an item without a reference: plumb mentions."
-            .into(),
-    );
+    out.push(crate::render::DECLARED_ONLY.into());
     out
 }

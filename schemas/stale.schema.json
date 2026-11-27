@@ -55,12 +55,17 @@
         "snapshot": {
           "description": "002 (additive): where the old texts come from (FR-017).",
           "$ref": "#/$defs/SnapshotSource"
+        },
+        "covers": {
+          "description": "003 (additive, FR-026): always `declared-hard`: only declared hard references make a\ndependent stale; soft references never do.",
+          "type": "string"
         }
       },
       "required": [
         "entries",
         "counts",
-        "snapshot"
+        "snapshot",
+        "covers"
       ]
     },
     "StaleEntry": {

@@ -323,7 +323,8 @@ fn stale_reports_escalated_with_exit_6() {
                 "baseline": "committed",
                 "entries": [pair_json("escalated", Some(Q_PAIR))],
                 "counts": {"unresolved": 0, "updated": 0, "acknowledged": 0, "escalated": 1},
-                "snapshot": "committed"
+                "snapshot": "committed",
+                "covers": "declared-hard"
             },
             "errors": []
         })
@@ -333,7 +334,7 @@ fn stale_reports_escalated_with_exit_6() {
     assert_eq!(
         out.stdout,
         format!(
-            "escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\n{PERIOD_DIFF}  direct 1 {REQUIREMENT_LINE}\nplumb stale: 0 unresolved, 1 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
+            "escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\n{PERIOD_DIFF}  direct 1 {REQUIREMENT_LINE}\nplumb stale: 0 unresolved, 1 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\nCovers declared hard references only; soft references never make anything stale.\n"
         )
     );
     // Unresolved wins over escalated: exit 1 (the escalation is inert after another change).

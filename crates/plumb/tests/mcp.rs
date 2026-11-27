@@ -608,8 +608,13 @@ fn multi_line_entries_are_cut_whole() {
     let r = mcp_call(dir.path(), "stale", json!({"limit": p + 1}));
     let got = r["content"][0]["text"].as_str().unwrap();
     let mut want: Vec<&str> = (0..=p).flat_map(block_of).collect();
-    let summary = lines.last().unwrap();
-    want.push(summary);
+    // The summary and the declared-hard-only line (003 FR-026) end the CLI text.
+    let tail = &lines[lines.len() - 2..];
+    assert_eq!(
+        tail[1],
+        "Covers declared hard references only; soft references never make anything stale."
+    );
+    want.extend(tail);
     let n = entries.len() - p - 1;
     let notice = format!(
         "plumb: list truncated, {n} more {} omitted. Full list: plumb stale",
@@ -1441,4 +1446,52 @@ fn ref_profile_keeps_every_type_round_robin() {
         .collect();
     assert!(kept[0] > 0 && kept[0] - kept[1] <= 1, "{kept:?}");
     assert_eq!(sc["result"]["omitted"], json!({"suggestions": 1560}));
+}
+
+/// 003 US4 (FR-026, contracts/mcp.md "Guidance"): impact, requirements and stale guidance ends
+/// 002's message with what the result covers; a refused target has no result and no sentence.
+#[test]
+fn guidance_says_what_the_result_covers() {
+    const DECLARED: &str = "Covers declared references only; text that names an item without a reference: plumb mentions.";
+    const HARD: &str =
+        "Covers declared hard references only; soft references never make anything stale.";
+    let dir = project();
+    let message = |tool: &str, args: Value| {
+        let r = mcp_call(dir.path(), tool, args);
+        r["structuredContent"]["guidance"]["message"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(
+        message("stale", json!({})),
+        format!("Nothing is unresolved. {HARD}")
+    );
+    assert_eq!(
+        message("impact", json!({"target": "def-due-date"})),
+        format!("Nothing depends on the target. {DECLARED}")
+    );
+    assert_eq!(
+        message("impact", json!({"target": "rule-payment-terms"})),
+        format!(
+            "After changing the target, review each listed dependent: update it, or acknowledge it with ack when it still holds as written. {DECLARED} 1 unlinked mention listed in `mentions` (advisory): link each one or mark it as a plain mention."
+        )
+    );
+    assert_eq!(
+        message("impact", json!({"target": "rule-nope"})),
+        "The target was refused: correct it as `result.refused.fix` says, then call impact again."
+    );
+    assert_eq!(
+        message("requirements", json!({"target": "rule-nope"})),
+        "The target was refused: correct it as `result.refused.fix` says, then call requirements again."
+    );
+    change_standard_term(dir.path());
+    assert_eq!(
+        message("stale", json!({})),
+        format!(
+            "Review each unresolved dependent: update it, or acknowledge it with ack when it still holds as written. {HARD}"
+        )
+    );
+    let r = mcp_call(dir.path(), "stale", json!({}));
+    assert_eq!(r["structuredContent"]["result"]["covers"], "declared-hard");
 }

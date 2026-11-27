@@ -187,8 +187,8 @@ post-edit dependents block.
 
 **Independent Test**: spec US4 goldens.
 
-- [ ] T060 [P] [US4] Update by hand the impact, requirements, stale, post-edit and MCP goldens (`crates/plumb/tests/cli_impact.rs`, `cli_requirements.rs`, `cli_stale.rs`, `hooks.rs`, `mcp_session/`) with the fixed lines and `covers` values of contracts/guide.md "Output wording" (data-model.md `ImpactResult.covers`, `RequirementsResult.covers`, `StaleResult.covers`).
-- [ ] T061 [US4] Implement `covers` in `crates/plumb-core/src/impact.rs`, `requirements.rs`, `stale.rs`, the text lines in `crates/plumb/src/render.rs` and `hook.rs`, and the guidance sentence in `crates/plumb/src/mcp/tools.rs`; regenerate the three schemas.
+- [X] T060 [P] [US4] Update by hand the impact, requirements, stale, post-edit and MCP goldens (`crates/plumb/tests/cli_impact.rs`, `cli_requirements.rs`, `cli_stale.rs`, `hooks.rs`, `mcp_session/`) with the fixed lines and `covers` values of contracts/guide.md "Output wording" (data-model.md `ImpactResult.covers`, `RequirementsResult.covers`, `StaleResult.covers`).
+- [X] T061 [US4] Implement `covers` in `crates/plumb-core/src/impact.rs`, `requirements.rs`, `stale.rs`, the text lines in `crates/plumb/src/render.rs` and `hook.rs`, and the guidance sentence in `crates/plumb/src/mcp/tools.rs`; regenerate the three schemas.
 
 **Checkpoint**: US4 done; exit gate passes.
 

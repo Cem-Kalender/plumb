@@ -118,6 +118,10 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
             let _ = writeln!(out, "{}", render::impact_summary(&i));
+            // 003 FR-026: what the result covers (a refused target has no result).
+            if i.result.refused.is_none() {
+                let _ = writeln!(out, "{}", render::DECLARED_ONLY);
+            }
         }
     }
     code.code()
@@ -207,6 +211,10 @@ pub fn run_changed(
                 errors: i.errors.clone(),
             };
             let _ = writeln!(out, "{}", render::impact_summary(&full));
+            // 003 FR-026: what the result covers (a refused target has no result).
+            if i.result.refused.is_none() {
+                let _ = writeln!(out, "{}", render::DECLARED_ONLY);
+            }
         }
     }
     code.code()

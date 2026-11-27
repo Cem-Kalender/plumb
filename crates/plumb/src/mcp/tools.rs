@@ -1101,6 +1101,21 @@ fn result(
     mismatch: Option<&crate::context::VersionMismatch>,
 ) -> Value {
     let (kind, mut message, command) = guidance(spec, code, &envelope);
+    // 003 FR-026 (contracts/mcp.md "Guidance"): impact, requirements and stale say what their
+    // result covers, whenever there is a result (not for an argument, schema or input error
+    // before the command ran, nor for a refused target).
+    let has_result = envelope["result"].is_object() && envelope["result"]["refused"].is_null();
+    match spec.name {
+        "impact" | "requirements" if has_result => {
+            message.push(' ');
+            message.push_str(render::DECLARED_ONLY);
+        }
+        "stale" if has_result => {
+            message.push(' ');
+            message.push_str(render::DECLARED_HARD_ONLY);
+        }
+        _ => {}
+    }
     // 003 (contracts/mcp.md "Guidance"): impact and requirements say when they list unlinked
     // mentions.
     if matches!(spec.name, "impact" | "requirements")

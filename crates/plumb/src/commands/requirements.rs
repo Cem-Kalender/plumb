@@ -53,6 +53,10 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
             let _ = writeln!(out, "{}", render::requirements_summary(&r));
+            // 003 FR-026: what the result covers (a refused target has no result).
+            if r.result.refused.is_none() {
+                let _ = writeln!(out, "{}", render::DECLARED_ONLY);
+            }
         }
     }
     code.code()

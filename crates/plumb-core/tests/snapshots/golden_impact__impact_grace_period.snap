@@ -90,7 +90,8 @@ expression: "golden(\"impact-graph\", \"rule-payment-terms#grace-period\", false
     "graph_findings": 0,
     "refused": null,
     "queried": true,
-    "mentions": []
+    "mentions": [],
+    "covers": "declared"
   },
   "errors": []
 }

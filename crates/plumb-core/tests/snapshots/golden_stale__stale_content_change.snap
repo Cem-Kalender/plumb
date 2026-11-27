@@ -87,7 +87,8 @@ expression: "Envelope::new(\"stale\", s.complete, &s.result, vec![]).to_json()"
       "acknowledged": 0,
       "escalated": 0
     },
-    "snapshot": "committed"
+    "snapshot": "committed",
+    "covers": "declared-hard"
   },
   "errors": []
 }

@@ -57,7 +57,8 @@ expression: "Envelope::new(\"impact\", r.complete, &r.result, vec![]).to_json()"
     "refused": null,
     "changed_against": "committed",
     "queried": false,
-    "mentions": []
+    "mentions": [],
+    "covers": "declared"
   },
   "errors": []
 }

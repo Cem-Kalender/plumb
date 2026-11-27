@@ -75,6 +75,9 @@ pub struct RequirementsResult {
     /// file; a section: the section and its subsections), sorted by (path, line, column,
     /// target). Advisory: computed after the result is final, never part of the requirements.
     pub mentions: Vec<crate::mentions::Mention>,
+    /// 003 (additive, FR-026): always `declared`: only declared references are followed;
+    /// text that names an item without a reference is in `mentions`, never a requirement.
+    pub covers: &'static str,
 }
 
 /// A requirements run: the result, whether all input was processed, and the input errors.
@@ -98,6 +101,7 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
         soft_requested: req.soft,
         refused: None,
         mentions: Vec::new(),
+        covers: "declared",
     };
     let mut queried: Option<Address> = None;
     match crate::impact::resolve(corpus, &parsed, req.target) {
