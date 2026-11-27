@@ -88,6 +88,27 @@ fn json(v: &str) -> String {
     serde_json::to_string(v).expect("strings serialize")
 }
 
+impl PairEscalation {
+    /// The escalation of a stale pair (select it with [`crate::passed_on::select`]): the
+    /// dependency's current fingerprint and, for a passed-on pair, its origin and the origin's
+    /// current fingerprint (FR-002, FR-022).
+    pub fn for_entry(entry: &crate::stale::StaleEntry, question: &str) -> PairEscalation {
+        let (origin, origin_fp) = entry
+            .passed_on
+            .as_ref()
+            .map(|p| (p.origin.clone(), p.origin_fp.clone()))
+            .unzip();
+        PairEscalation {
+            dependent: entry.dependent.clone(),
+            dependency: entry.dependency.clone(),
+            fp: entry.current_fp.clone(),
+            origin,
+            origin_fp,
+            question: question.to_string(),
+        }
+    }
+}
+
 impl Escalation {
     pub fn key(&self) -> EscalationKey<'_> {
         match self {

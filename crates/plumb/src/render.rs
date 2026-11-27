@@ -214,19 +214,57 @@ pub fn impact_summary(i: &Impact) -> String {
     s
 }
 
-/// `<status>: <dependent> depends on <dependency> (changed|deleted)`.
+/// `<status>: <dependent> depends on <dependency> (<why>)`, see [`stale_why`].
 pub fn stale_line(e: &StaleEntry) -> String {
     format!(
         "{}: {} depends on {} ({})",
         e.status.as_str(),
         e.dependent,
         e.dependency,
-        if e.current_fp == plumb_core::stale::DELETED {
-            "deleted since the baseline"
-        } else {
-            "changed since the baseline"
-        }
+        stale_why(e)
     )
+}
+
+/// Why a pair is stale: its dependency changed or was deleted since the baseline, or, for a
+/// passed-on pair (002 FR-020), "reviewed because its dependency <origin> changed".
+pub fn stale_why(e: &StaleEntry) -> String {
+    match &e.passed_on {
+        Some(p) if p.reviewed == e.dependency => {
+            format!("reviewed because its dependency {} changed", p.origin)
+        }
+        Some(p) => format!(
+            "{} was reviewed because its dependency {} changed",
+            p.reviewed, p.origin
+        ),
+        None if e.current_fp == plumb_core::stale::DELETED => "deleted since the baseline".into(),
+        None => "changed since the baseline".into(),
+    }
+}
+
+/// The `ack` command for a stale pair; a passed-on pair names its origin (002 FR-022).
+pub fn ack_command(e: &StaleEntry) -> String {
+    match &e.passed_on {
+        Some(p) => format!(
+            "plumb ack {} --on {} --origin {} --reason \"…\"",
+            e.dependent, e.dependency, p.origin
+        ),
+        None => format!(
+            "plumb ack {} --on {} --reason \"…\"",
+            e.dependent, e.dependency
+        ),
+    }
+}
+
+/// The old → new text of a passed-on pair's origin (002 FR-020, FR-016), indented under its
+/// line. Without a snapshot (US2) the old text is unavailable.
+pub fn passed_on_text_lines(e: &StaleEntry) -> Vec<String> {
+    match (&e.passed_on, &e.change) {
+        (Some(p), None) => vec![format!(
+            "  old text of {}: unavailable (no snapshot)",
+            p.origin
+        )],
+        _ => Vec::new(),
+    }
 }
 
 /// The last line of `stale` text output.
@@ -313,21 +351,28 @@ pub fn ack_lines(r: &plumb_core::acks::AckResult) -> Vec<String> {
         ));
         return lines;
     }
+    // A passed-on entry also names its origin and the origin's fingerprint (002 FR-022).
+    let origin = |a: &plumb_core::acks::Ack| match (&a.origin, &a.origin_fp) {
+        (Some(o), Some(ofp)) => format!(" (passed on from {o} at {ofp})"),
+        _ => String::new(),
+    };
     for a in &r.added {
         lines.push(format!(
-            "acknowledged: {} on {} at {} — {}",
+            "acknowledged: {} on {} at {}{} — {}",
             a.dependent,
             a.dependency,
             a.fp,
+            origin(a),
             esc(&a.reason)
         ));
     }
     for a in &r.pruned {
         lines.push(format!(
-            "pruned: {} on {} at {} — {}",
+            "pruned: {} on {} at {}{} — {}",
             a.dependent,
             a.dependency,
             a.fp,
+            origin(a),
             esc(&a.reason)
         ));
     }

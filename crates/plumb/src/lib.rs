@@ -141,6 +141,7 @@ fn dispatch(
         Command::Ack {
             dependent,
             on,
+            origin,
             reason,
             prune,
             normalize,
@@ -150,6 +151,7 @@ fn dispatch(
             commands::ack::Args {
                 dependent: dependent.as_deref(),
                 on: on.as_deref(),
+                origin: origin.as_deref(),
                 reason: reason.as_deref(),
                 prune: *prune,
                 normalize: *normalize,
