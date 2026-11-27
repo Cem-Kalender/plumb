@@ -137,7 +137,7 @@ const POST_EDIT: &str = concat!(
     "plumb: what changed in rules/retention.md since the last lock (old → new):\n- rule-retention#period: old → new text:\n",
     "  @@ -3,5 +3,5 @@\n   <!-- plumb:requires reg-record-retention#article-2 -->\n   \n  -We keep every issued and received invoice, with its credit notes and payment records, for 7 years\n  +We keep every issued and received invoice, with its credit notes and payment records, for 5 years\n   from the end of the financial year in which it was issued.\n   \n",
     "plumb: the edit to rules/retention.md changed rule-retention, rule-retention#period. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:\ndirect 1 proc-archiving#step-1 (hard) via procedures/archiving.md:11",
-    "\nplumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:\nrequirement 1 ",
+    "\nplumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:\ndirect 1 ",
     r"reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n",
 );
 

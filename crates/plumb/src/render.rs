@@ -486,20 +486,22 @@ pub fn lock_summary(r: &LockResult, errors: bool) -> String {
         ),
         None if errors => "plumb lock: not written (input errors above)".to_string(),
         None => {
+            // The counts and words of `stale` ("n unresolved, m escalated"): an escalated pair
+            // is never counted as unresolved.
             let mut s = format!(
-                "plumb lock: refused ({}, {} in touched files",
-                plural(
-                    r.refused_by.unresolved.len(),
-                    "unresolved stale dependent",
-                    "unresolved stale dependents"
-                ),
+                "plumb lock: refused ({} unresolved, {} escalated, {} in touched files",
+                r.refused_by.unresolved.len(),
+                r.refused_by.escalated.len(),
                 plural(r.refused_by.findings.len(), "finding", "findings")
             );
-            let waiting = r.refused_by.escalated.len() + r.refused_by.escalated_findings.len();
-            if waiting > 0 {
+            if !r.refused_by.escalated_findings.is_empty() {
                 s.push_str(&format!(
-                    "; {} waiting on the user",
-                    plural(waiting, "escalated item", "escalated items")
+                    ", {}",
+                    plural(
+                        r.refused_by.escalated_findings.len(),
+                        "escalated finding",
+                        "escalated findings"
+                    )
                 ));
             }
             s.push(')');
@@ -910,7 +912,7 @@ mod tests {
         };
         assert_eq!(
             lock_summary(&refused, false),
-            "plumb lock: refused (0 unresolved stale dependents, 1 finding in touched files)"
+            "plumb lock: refused (0 unresolved, 0 escalated, 1 finding in touched files)"
         );
         let written = LockResult {
             written: true,

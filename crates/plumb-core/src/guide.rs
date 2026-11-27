@@ -242,6 +242,9 @@ questions; do not lock.
    - blocked (exit 1): go back to step 2 or 3 for the items it lists.
    - input or schema errors (exit 5 or 3): fix what the errors name, then run `plumb check` again.
 
+`plumb.snapshot` is plumb's record of the texts as of the last lock, not live content: when a \
+search finds text in it, read the corpus file instead, and never edit it by hand.
+
 Prefer these commands over editing by hand:
 
 - `plumb new <type> --title \"<title>\"` creates a file of a document type in its directory, \

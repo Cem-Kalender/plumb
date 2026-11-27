@@ -32,11 +32,11 @@ item rule-terms#late
 item rule-terms#payment
 direct 1 reg-act#article-1 (hard) via rules/terms.md:15 (rule-terms#payment requires) — text: ## Article 1\n<!-- plumb:anchor article-1 -->\n\nPayment within 60 days.\n\n
 direct 1 reg-act#article-2 (hard) via rules/terms.md:28 (rule-terms#detail requires) — text: ## Article 2\n<!-- plumb:anchor article-2 -->\n<!-- plumb:requires reg-base#s1 -->\n\nInterest after the grace period.\n
-direct 1 reg-base (hard) via rules/terms.md:7 (rule-terms requires) — text: ---\nid: reg-base\ntype: regulation\ntitle: Base\n---\n# Base\n\n## S1\n<!-- plumb:anchor s1 -->\n\nDefinitions.\n\n## S2\n<!-- plumb:anchor s2 -->\n\nScope.\n
+direct 1 reg-base (hard) via rules/terms.md:7 (rule-terms requires) — text: # Base\n\n## S1\n<!-- plumb:anchor s1 -->\n\nDefinitions.\n\n## S2\n<!-- plumb:anchor s2 -->\n\nScope.\n
 direct 1 reg-base#s1 (hard) via rules/terms.md:7 (rule-terms requires) — text: ## S1\n<!-- plumb:anchor s1 -->\n\nDefinitions.\n\n
 direct 1 rule-interest#rate (hard) via rules/terms.md:21 (rule-terms#late requires) — text: ## Rate\n<!-- plumb:anchor rate -->\n<!-- plumb:requires reg-act#article-1 -->\n<!-- plumb:relates rule-pair#x -->\n\nInterest is 8%.\n
 transitive 2 rule-pair#x (hard) via rules/interest.md:11 (rule-interest#rate relates)
-soft 1 reg-act (soft) via rules/terms.md:9 (rule-terms see-also) — text: ---\nid: reg-act\ntype: regulation\ntitle: Act\n---\n# Act\n\n## Article 1\n<!-- plumb:anchor article-1 -->\n\nPayment within 60 days.\n\n## Article 2\n<!-- plumb:anchor article-2 -->\n<!-- plumb:requires reg-base#s1 -->\n\nInterest after the grace period.\n
+soft 1 reg-act (soft) via rules/terms.md:9 (rule-terms see-also) — text: # Act\n\n## Article 1\n<!-- plumb:anchor article-1 -->\n\nPayment within 60 days.\n\n## Article 2\n<!-- plumb:anchor article-2 -->\n<!-- plumb:requires reg-base#s1 -->\n\nInterest after the grace period.\n
 soft 1 reg-base#s2 (soft) via rules/terms.md:22 (rule-terms#late see-also) — text: ## S2\n<!-- plumb:anchor s2 -->\n\nScope.\n
 cycle 2 (rule-interest#rate, rule-pair#x): rule-interest#rate -> rule-pair#x -> rule-interest#rate (allowed)
 plumb requirements: 5 direct requirements, 1 transitive requirement of `rule-terms#late`, 2 soft targets
@@ -247,6 +247,33 @@ fn input_error_exits_5() {
     );
 }
 
+/// Agent eval follow-up: a whole-document requirement shows the document's body, not its
+/// frontmatter (keys, refs); blank lines between the closing `---` and the body are skipped,
+/// as a section's text starts at its heading.
+#[test]
+fn document_requirement_text_is_the_body() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("requirements"), dir.path());
+    std::fs::write(
+        dir.path().join("regulations/base.md"),
+        "---\nid: reg-base\ntype: regulation\ntitle: Base\n---\n\n\n# Base\n\nOnly this.\n",
+    )
+    .unwrap();
+    let out = plumb(
+        &["--format", "json", "requirements", "rule-terms"],
+        dir.path(),
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let base: Vec<&serde_json::Value> = v["result"]["direct"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["address"] == "reg-base")
+        .collect();
+    assert_eq!(base.len(), 1, "{}", out.stdout);
+    assert_eq!(base[0]["text"], "# Base\n\nOnly this.\n");
+}
+
 /// Eval S3: the payment term's regulation article, with its text.
 #[test]
 fn invoicing_s3_standard_term() {
@@ -294,7 +321,7 @@ fn invoicing_s5_stale_entry_requirements() {
         format!(
             "unresolved: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline)\n\
              {PERIOD_DIFF}  \
-             requirement 1 reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: {S5_ARTICLE_2}\n\
+             direct 1 reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: {S5_ARTICLE_2}\n\
              plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
         )
     );

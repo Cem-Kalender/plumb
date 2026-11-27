@@ -99,7 +99,8 @@ pub struct RequirementEntry {
     pub class: RefClass,
     /// The references that reached it at its shortest distance.
     pub via: Vec<RefSite>,
-    /// Current normalized source text, for distance-1 entries only.
+    /// Current normalized source text, for distance-1 entries only: a section from its heading,
+    /// a file without its frontmatter (from the first non-blank line after it).
     pub text: Option<String>,
 }
 

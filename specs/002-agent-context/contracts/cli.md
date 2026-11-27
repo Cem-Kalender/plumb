@@ -38,8 +38,8 @@ untouched file), `already-escalated`, `no-lock`, `conflict`, `malformed`.
 |---------|--------|------|
 | `ack <dependent> --on <dependency> --reason <text>` | New options `--caveat <text>` (non-empty) and `--origin <address>` (as escalate). Removes the matching escalation entry in the same write (`edits` lists `plumb.escalations`). | FR-007, FR-022, FR-039 |
 | `ack --prune` | Also compares `origin_fp`. | FR-024 |
-| `stale [--baseline <lock>] [--baseline-snapshot <file>]` | Reports `escalated`, passed-on pairs, old/new text and requirements. Old text comes from `--baseline-snapshot`, else `plumb.snapshot` next to the baseline lock (`--baseline`'s directory), else the committed one. Exit: 1 if any unresolved; else 6 if any escalated; else 0 (4 as before). | FR-008, FR-016, FR-017 |
-| `lock [--check]` | Also refuses on escalated pairs and lists questions. Writes `plumb.snapshot` with `plumb.lock`; `--check` compares both. | FR-009, FR-014, FR-015 |
+| `stale [--baseline <lock>] [--baseline-snapshot <file>]` | Reports `escalated`, passed-on pairs, old/new text and requirements (text: one indented `direct <distance> <address> …` line per requirement, as `plumb requirements` prints it). Old text comes from `--baseline-snapshot`, else `plumb.snapshot` next to the baseline lock (`--baseline`'s directory), else the committed one. Exit: 1 if any unresolved; else 6 if any escalated; else 0 (4 as before). | FR-008, FR-016, FR-017 |
+| `lock [--check]` | Also refuses on escalated pairs and lists questions. The refusal summary uses the counts and words of `stale`: `plumb lock: refused (<n> unresolved, <m> escalated, <k> finding(s) in touched files[, <j> escalated finding(s)])`; an escalated pair is never counted as unresolved. Writes `plumb.snapshot` with `plumb.lock`; `--check` compares both. | FR-009, FR-014, FR-015 |
 | `impact <target> …` | Text output without `--changed` uses "Queried" and "Review if this changes"; the warning counts declared documents, sections and references missing from the graph (`validation_findings` keeps its meaning, new `graph_findings` holds that count and drives the warning). Post-edit output adds requirements. | FR-037, FR-038 |
 | `validate` | Shows the question of escalated findings; reports `escalations.*` file rules. Exit unchanged. | FR-004b, FR-013 |
 | `rename-id` | Also rewrites `plumb.escalations` and re-keys `plumb.snapshot`. | FR-055 |
@@ -59,7 +59,7 @@ Precedence: 3, then 5, then 1, then 6, then 0. `lock` refusals stay 1.
 
 As 001, plus: root resolution per FR-029; one block after the dependents lists the direct
 requirements, with text, of the innermost changed items (changed addresses that contain no other
-changed address; a frontmatter-only change is the file, so all of its requirements) (FR-028); errors show `cwd` and the resolved root (FR-030).
+changed address; a frontmatter-only change is the file, so all of its requirements) (FR-028), one `direct <distance> <address> (<class>) via … — text: …` line each, as `plumb requirements` prints its direct entries (the distance is always 1; the label is `direct`, as in the dependents block, never a running number). A whole-document requirement's text is the document without its frontmatter (data-model `RequirementEntry.text`). Errors show `cwd` and the resolved root (FR-030).
 
 ### `plumb hook claude stop`
 

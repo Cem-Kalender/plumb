@@ -7,7 +7,7 @@ unresolved: proc-customer-onboarding#terms depends on rule-payment-terms#standar
   +Customers pay each invoice within 45 days of the invoice date. The due date is printed on the
    invoice.
    
-  requirement 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
+  direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
 unresolved: proc-dunning#step-1 depends on rule-reminders#first-reminder (reviewed because its dependency rule-payment-terms#standard-term changed)
   rule-payment-terms#standard-term: old → new text:
   @@ -3,5 +3,5 @@
@@ -17,7 +17,7 @@ unresolved: proc-dunning#step-1 depends on rule-reminders#first-reminder (review
   +Customers pay each invoice within 45 days of the invoice date. The due date is printed on the
    invoice.
    
-  requirement 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
+  direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
 unresolved: proc-invoice-approval#step-1 depends on rule-payment-terms#standard-term (changed since the baseline)
   rule-payment-terms#standard-term: old → new text:
   @@ -3,5 +3,5 @@
@@ -27,7 +27,7 @@ unresolved: proc-invoice-approval#step-1 depends on rule-payment-terms#standard-
   +Customers pay each invoice within 45 days of the invoice date. The due date is printed on the
    invoice.
    
-  requirement 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
+  direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
 unresolved: proc-invoice-approval#step-2 depends on rule-payment-terms#standard-term (changed since the baseline)
   rule-payment-terms#standard-term: old → new text:
   @@ -3,5 +3,5 @@
@@ -37,7 +37,7 @@ unresolved: proc-invoice-approval#step-2 depends on rule-payment-terms#standard-
   +Customers pay each invoice within 45 days of the invoice date. The due date is printed on the
    invoice.
    
-  requirement 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
+  direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
 acknowledged: rule-reminders#first-reminder depends on rule-payment-terms#standard-term (changed since the baseline)
   rule-payment-terms#standard-term: old → new text:
   @@ -3,5 +3,5 @@
@@ -47,5 +47,5 @@ acknowledged: rule-reminders#first-reminder depends on rule-payment-terms#standa
   +Customers pay each invoice within 45 days of the invoice date. The due date is printed on the
    invoice.
    
-  requirement 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
+  direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
 plumb stale: 4 unresolved, 0 escalated, 0 updated, 1 acknowledged (baseline: committed lock)

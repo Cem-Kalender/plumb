@@ -93,7 +93,7 @@ pub fn run(
                     let _ = writeln!(out, "  {line}");
                 }
                 for r in &e.requirements {
-                    let _ = writeln!(out, "{}", render::requirement_line("  requirement", r));
+                    let _ = writeln!(out, "{}", render::requirement_line("  direct", r));
                 }
             }
             errors.sort();

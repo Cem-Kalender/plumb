@@ -711,6 +711,15 @@ fn new_tools_equal_the_cli() {
     let r = equivalent(escalate_all, "check", json!({}), &["check"]);
     assert_eq!(r["structuredContent"]["exit_code"], 6);
     assert_eq!(r["isError"], false);
+    // Agent eval follow-up: a lock refused only by escalated items is not about unresolved
+    // dependents; the guidance says to wait on the user, as check does.
+    let r = equivalent(escalate_all, "lock", json!({}), &["lock"]);
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    assert_eq!(r["structuredContent"]["guidance"]["kind"], "wait-on-user");
+    assert_eq!(
+        r["structuredContent"]["guidance"]["message"],
+        "The lock was refused: every open item is escalated and waits on the user's decision. Finish and tell the user the questions; do not lock."
+    );
     let broken = |d: &Path| {
         std::fs::write(
             d.join("kb/rules/broken.md"),

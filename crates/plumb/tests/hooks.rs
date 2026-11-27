@@ -841,7 +841,7 @@ fn invoicing_edit(file: &str, from: &str, to: &str) -> tempfile::TempDir {
     dir
 }
 
-const S5_REQUIREMENT: &str = r"requirement 1 reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
+const S5_REQUIREMENT: &str = r"direct 1 reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
 
 /// The post-edit form of the S5 old → new text (002 US2): the change header is the entry line.
 const S5_DIFF_POST: &str = "rule-retention#period: old → new text:\n  @@ -3,5 +3,5 @@\n   <!-- plumb:requires reg-record-retention#article-2 -->\n   \n  -We keep every issued and received invoice, with its credit notes and payment records, for 7 years\n  +We keep every issued and received invoice, with its credit notes and payment records, for 5 years\n   from the end of the financial year in which it was issued.\n   ";
@@ -886,12 +886,17 @@ fn post_edit_s3_shows_article_3_after_the_dependents() {
     assert_eq!(
         tail,
         [
-            r"requirement 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n",
+            r"direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n",
             "plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:",
         ]
     );
     let dependents = ctx.find("\ndirect 1 ").expect("dependents shown");
-    assert!(dependents < ctx.find("\nrequirement 1 ").unwrap());
+    assert!(
+        dependents
+            < ctx
+                .find("\nplumb: what changed has 1 direct requirement")
+                .unwrap()
+    );
 }
 
 /// FR-027: the stop hook's block lists the changed dependency's requirements with their text.
@@ -909,7 +914,7 @@ fn stop_lists_the_requirements_of_changed_dependencies() {
         [
             format!(
                 "- rule-retention#period requires {}",
-                S5_REQUIREMENT.strip_prefix("requirement 1 ").unwrap()
+                S5_REQUIREMENT.strip_prefix("direct 1 ").unwrap()
             )
             .as_str(),
             "The changed dependencies must stay consistent with their direct requirements (current text):",

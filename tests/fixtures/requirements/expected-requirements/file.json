@@ -11,19 +11,19 @@
      "text": "## Article 2\n<!-- plumb:anchor article-2 -->\n<!-- plumb:requires reg-base#s1 -->\n\nInterest after the grace period.\n"},
     {"address": "reg-base", "distance": 1, "class": "hard",
      "via": ["rule-terms requires rules/terms.md:7"],
-     "text": "---\nid: reg-base\ntype: regulation\ntitle: Base\n---\n# Base\n\n## S1\n<!-- plumb:anchor s1 -->\n\nDefinitions.\n\n## S2\n<!-- plumb:anchor s2 -->\n\nScope.\n"},
+     "text": "# Base\n\n## S1\n<!-- plumb:anchor s1 -->\n\nDefinitions.\n\n## S2\n<!-- plumb:anchor s2 -->\n\nScope.\n"},
     {"address": "reg-base#s1", "distance": 1, "class": "hard",
      "via": ["rule-terms requires rules/terms.md:7"],
      "text": "## S1\n<!-- plumb:anchor s1 -->\n\nDefinitions.\n\n"},
     {"address": "rule-early", "distance": 1, "class": "hard",
      "via": ["rule-terms#early requires rules/terms.md:34"],
-     "text": "---\nid: rule-early\ntype: rule\ntitle: Early\n---\n# Early\n\nDiscount of 2%.\n"},
+     "text": "# Early\n\nDiscount of 2%.\n"},
     {"address": "rule-interest#rate", "distance": 1, "class": "hard",
      "via": ["rule-terms#late requires rules/terms.md:21"],
      "text": "## Rate\n<!-- plumb:anchor rate -->\n<!-- plumb:requires reg-act#article-1 -->\n<!-- plumb:relates rule-pair#x -->\n\nInterest is 8%.\n"},
     {"address": "rule-other", "distance": 1, "class": "hard",
      "via": ["rule-terms#other requires rules/terms.md:40"],
-     "text": "---\nid: rule-other\ntype: rule\ntitle: Other\nrefs:\n  requires:\n    - reg-gone\n---\n# Other\n\nRefers to a regulation that was deleted.\n"}
+     "text": "# Other\n\nRefers to a regulation that was deleted.\n"}
   ],
   "transitive": [
     {"address": "rule-pair#x", "distance": 2, "class": "hard",

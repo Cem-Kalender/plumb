@@ -129,7 +129,7 @@ A hard reference added after the lock may point at an address without an entry: 
 | `distance` | `u32` | 1 for targets of the item, its subsections, its enclosing sections and its file; +1 per further hard reference. |
 | `via` | `Vec<RefSite>` | The references (source address, file, line, type) that reached it at its shortest distance. |
 | `class` | `hard` \| `soft` | Soft entries only at distance 1 and only on request. |
-| `text` | `Option<String>` | Current normalized source text, for distance-1 entries only. |
+| `text` | `Option<String>` | Current normalized source text, for distance-1 entries only: a section from its heading (as the snapshot); a file without its frontmatter block, from the first non-blank line after it (the snapshot keeps the whole file, FR-014). |
 
 Ordered like impact: (`distance`, `address`). Cycles are reported as `CycleComponent` (001).
 

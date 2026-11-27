@@ -306,13 +306,14 @@ impl<'a> Ctx<'a> {
         self.adj.get(&n)
     }
 
-    /// The current normalized source text of a file or section address.
+    /// The current normalized source text of a section address; for a file address, its body
+    /// (see [`body`]): frontmatter keys and refs are not what a requirement says.
     fn text(&self, a: &Address) -> Option<String> {
         crate::work::lookup(self.spans.len());
         let (path, range) = self.spans.get(a)?;
         let content = self.corpus.files().get(*path)?;
         match range {
-            None => Some(content.clone()),
+            None => Some(body(content).to_string()),
             Some(r) => content.get(r.clone()).map(str::to_string),
         }
     }
@@ -501,6 +502,41 @@ impl<'a> Ctx<'a> {
     }
 }
 
+/// A file's text after its frontmatter block (opened by a `---` first line, closed by a `---` or
+/// `...` line), from its first non-blank line, as a section's text starts at its heading. A file
+/// without a closed frontmatter block is returned whole. Scans the frontmatter and the blank
+/// lines after it only.
+fn body(content: &str) -> &str {
+    let mut lines = content.split_inclusive('\n');
+    let Some(first) = lines.next() else {
+        return content;
+    };
+    if first.trim_end() != "---" {
+        return content;
+    }
+    let mut at = first.len();
+    let mut closed = false;
+    for l in lines {
+        at += l.len();
+        if matches!(l.trim_end(), "---" | "...") {
+            closed = true;
+            break;
+        }
+    }
+    if !closed {
+        return content;
+    }
+    let rest = &content[at..];
+    let mut start = 0;
+    for l in rest.split_inclusive('\n') {
+        if !l.trim().is_empty() {
+            break;
+        }
+        start += l.len();
+    }
+    &rest[start..]
+}
+
 /// The references on the shortest paths to `n`, which is fully expanded at distance
 /// `w.full[n]` ≥ 1: those reaching it from one closer, plus those of its parent when the parent
 /// is fully expanded at the same distance (containment costs 0). Memoized; the recursion follows
@@ -541,6 +577,18 @@ mod tests {
     use crate::schema::parse_schema;
 
     const SCHEMA: &str = include_str!("../../../examples/schema/plumb.toml");
+
+    /// A file requirement's text is its body: after the frontmatter (`---` or `...` closing),
+    /// from the first non-blank line; without a closed frontmatter block, the whole file.
+    #[test]
+    fn body_skips_the_frontmatter_and_blank_lines() {
+        assert_eq!(body("---\nid: a\n---\n# A\n\nText.\n"), "# A\n\nText.\n");
+        assert_eq!(body("---\nid: a\n...\n\n  \n# A\n"), "# A\n");
+        assert_eq!(body("---\nid: a\nrefs:\n  requires:\n    - b\n---\n"), "");
+        assert_eq!(body("---\nid: a\n# A\n"), "---\nid: a\n# A\n");
+        assert_eq!(body("# A\n---\n"), "# A\n---\n");
+        assert_eq!(body(""), "");
+    }
 
     /// `n` rules in a chain: rule i's section requires rule i+1's section; the last has none.
     fn chain(n: usize) -> Corpus {

@@ -66,6 +66,10 @@ order. It refuses a file that is not valid JSON and any path that is or passes t
 symbolic link, writes atomically, and refuses to generate files that would become corpus files
 (`plugin-in-corpus`: exclude them, for example with `**/.*/**`).
 
+`plumb lock` writes `plumb.snapshot` next to `plumb.lock`: plumb's record of the texts as of the
+last lock (for the old → new text of a change), not live content. A plain text search finds
+corpus text in it too; the guide tells the agent to read the corpus file instead.
+
 ### Keep it current
 
 After changing `plumb.toml`, moving the corpus or upgrading plumb, run the same command again.

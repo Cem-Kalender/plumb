@@ -823,6 +823,19 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 ("none", "Nothing to change.".into(), None)
             }
             "new" | "link" | "rename_id" => ("none", "Written: see `result.edits`.".into(), None),
+            // Refused only by escalated items (no unresolved pair, no finding): nothing to
+            // review, the user decides (as `check` with exit 6).
+            "lock"
+                if code == 1
+                    && r["refused_by"]["unresolved"].as_array().is_some_and(Vec::is_empty)
+                    && r["refused_by"]["findings"].as_array().is_some_and(Vec::is_empty) =>
+            {
+                (
+                    "wait-on-user",
+                    "The lock was refused: every open item is escalated and waits on the user's decision. Finish and tell the user the questions; do not lock.".into(),
+                    None,
+                )
+            }
             "lock" if code == 1 => (
                 "review",
                 "The lock was refused: review the unresolved dependents (update them, or ack them when they still hold) and fix the findings in touched files, then call lock again.".into(),
