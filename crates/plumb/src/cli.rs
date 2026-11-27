@@ -72,6 +72,9 @@ pub enum Command {
         dependent: Option<String>,
         #[arg(long)]
         on: Option<String>,
+        /// Select a passed-on pair by its origin (needed when there are several).
+        #[arg(long)]
+        origin: Option<String>,
         #[arg(long)]
         reason: Option<String>,
         #[arg(long)]

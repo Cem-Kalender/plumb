@@ -6,7 +6,11 @@ mod common;
 use std::fs;
 
 use common::fixture_dir;
-use plumb_core::guide::{CheckStatus, DEFAULT_PATH, GuideResult, check, generate};
+use std::path::Path;
+
+use plumb_core::guide::{
+    CheckStatus, CorpusRoot, DEFAULT_PATH, GuideResult, RootBase, generate as generate_at,
+};
 use plumb_core::output::Envelope;
 use plumb_core::schema::{Schema, parse_schema};
 
@@ -16,6 +20,16 @@ fn schema_text(fixture: &str) -> String {
 
 fn schema(fixture: &str) -> Schema {
     parse_schema(&schema_text(fixture)).unwrap()
+}
+
+/// The guide at its default path below the corpus root (the corpus root is the project
+/// directory).
+fn generate(schema: &Schema) -> String {
+    generate_at(schema, &CorpusRoot::default_location())
+}
+
+fn check(schema: &Schema, existing: Option<&str>) -> CheckStatus {
+    plumb_core::guide::check(schema, &CorpusRoot::default_location(), existing)
 }
 
 fn read(fixture: &str, file: &str) -> String {
@@ -156,4 +170,107 @@ fn golden_json_result() {
     );
     assert!(json(Some(CheckStatus::Match)).contains(r#""check": "match""#));
     assert!(json(None).contains(r#""check": null"#));
+}
+
+// ---- the corpus root (002 US5, T059, FR-031) ----
+
+/// The default guide's root paragraph, written by hand (also in the golden files).
+const DEFAULT_ROOT: &str = "The corpus root is `.`, relative to the project directory (the directory that contains `.claude/`). Run plumb commands from the corpus root or a directory below it: plumb finds the corpus root by searching the working directory and its parents for `plumb.toml`. From any other directory, pass the corpus root with `--root` (relative to the working directory, or absolute).\n";
+
+#[test]
+fn default_guide_names_the_root_as_the_project_directory() {
+    let text = generate(&schema("guide/example"));
+    let lines: Vec<&str> = text.lines().collect();
+    let at = lines
+        .iter()
+        .position(|l| l.starts_with("The corpus root is"))
+        .expect("root line");
+    // Right after the include and exclude patterns, before the commands.
+    assert!(
+        lines[at - 2].starts_with("- Exclude: "),
+        "{}",
+        lines[at - 2]
+    );
+    assert_eq!(lines[at + 2], "## After editing");
+    assert_eq!(format!("{}\n", lines[at]), DEFAULT_ROOT);
+}
+
+/// `--out .claude/skills/plumb/SKILL.md` from a project directory above `kb/`: the root is
+/// `kb`, relative to the project directory, with the command to run from there.
+#[test]
+fn guide_in_the_project_claude_directory_names_the_root_below_it() {
+    let root = CorpusRoot::locate(
+        Path::new("/work/project/.claude/skills/plumb/SKILL.md"),
+        Path::new("/work/project/kb"),
+    );
+    assert_eq!(
+        root,
+        CorpusRoot {
+            path: "kb".into(),
+            base: RootBase::ProjectDir
+        }
+    );
+    let want = "The corpus root is `kb`, relative to the project directory (the directory that contains `.claude/`). Run plumb commands from the corpus root or a directory below it: plumb finds the corpus root by searching the working directory and its parents for `plumb.toml`. From any other directory, pass the corpus root with `--root` (relative to the working directory, or absolute); from the project directory, that is `plumb --root kb <command>`.\n";
+    let s = schema("guide/example");
+    let text = generate_at(&s, &root);
+    // Exactly the root line differs from the default guide.
+    assert_eq!(text, generate(&s).replace(DEFAULT_ROOT, want));
+    assert!(text.contains(want));
+    // The default location below the corpus root is the root itself.
+    assert_eq!(
+        CorpusRoot::locate(
+            Path::new("/work/project/kb/.claude/skills/plumb/SKILL.md"),
+            Path::new("/work/project/kb"),
+        ),
+        CorpusRoot::default_location()
+    );
+    // `--check` compares against the guide for the same location.
+    assert_eq!(
+        plumb_core::guide::check(&s, &root, Some(&text)),
+        CheckStatus::Match
+    );
+    assert_eq!(check(&s, Some(&text)), CheckStatus::Mismatch);
+}
+
+/// A guide written outside any `.claude` directory: the root relative to the guide file's
+/// directory.
+#[test]
+fn guide_elsewhere_names_the_root_relative_to_its_own_directory() {
+    let root = CorpusRoot::locate(
+        Path::new("/work/project/docs/agents/plumb.md"),
+        Path::new("/work/project/kb"),
+    );
+    assert_eq!(
+        root,
+        CorpusRoot {
+            path: "../../kb".into(),
+            base: RootBase::GuideDir
+        }
+    );
+    let want = "The corpus root is `../../kb`, relative to the directory that contains this file. Run plumb commands from the corpus root or a directory below it: plumb finds the corpus root by searching the working directory and its parents for `plumb.toml`. From any other directory, pass the corpus root with `--root` (relative to the working directory, or absolute); from this file's directory, that is `plumb --root ../../kb <command>`.\n";
+    let s = schema("guide/example");
+    assert_eq!(
+        generate_at(&s, &root),
+        generate(&s).replace(DEFAULT_ROOT, want)
+    );
+    // A guide inside the corpus, outside `.claude`: the root is above it.
+    assert_eq!(
+        CorpusRoot::locate(
+            Path::new("/work/project/kb/rules/agents/plumb.md"),
+            Path::new("/work/project/kb"),
+        ),
+        CorpusRoot {
+            path: "../..".into(),
+            base: RootBase::GuideDir
+        }
+    );
+    // A root that needs quoting in the command.
+    let odd = CorpusRoot {
+        path: "my kb".into(),
+        base: RootBase::ProjectDir,
+    };
+    assert!(
+        generate_at(&s, &odd)
+            .contains("from the project directory, that is `plumb --root 'my kb' <command>`.")
+    );
 }

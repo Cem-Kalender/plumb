@@ -144,6 +144,7 @@ fn dispatch(
         Command::Ack {
             dependent,
             on,
+            origin,
             reason,
             prune,
             normalize,
@@ -153,6 +154,7 @@ fn dispatch(
             commands::ack::Args {
                 dependent: dependent.as_deref(),
                 on: on.as_deref(),
+                origin: origin.as_deref(),
                 reason: reason.as_deref(),
                 prune: *prune,
                 normalize: *normalize,
@@ -235,6 +237,60 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
         .collect()
 }
 
+/// Input errors as output errors, with the working directory and the resolved path on every
+/// path error (002 FR-030, research R9): a corpus file or directory, `plumb.acks`,
+/// `plumb.escalations` or `plumb.lock` that cannot be read (resolved below the corpus root), and
+/// an explicit `--baseline` that cannot be found or read (resolved against the working
+/// directory). JSON carries both in `cwd` and `resolved`, text appends them
+/// ([`render::error_line`]); the message itself stays relative and gains the fix. Every other
+/// error is as [`input_output_errors`] makes it (no absolute paths).
+pub(crate) fn located_input_errors(
+    cli: &Cli,
+    env: &Env<'_>,
+    errors: &[InputError],
+    baseline: Option<&std::path::Path>,
+) -> Vec<OutputError> {
+    let root = resolve_root(cli, env).ok();
+    errors
+        .iter()
+        .zip(input_output_errors(errors))
+        .map(|(e, mut out)| {
+            let located = match (e.kind, e.line) {
+                (InputErrorKind::Lock, None) => match baseline {
+                    Some(given) if e.message.starts_with(fs::BASELINE_ERROR) => Some((
+                        context::lexical(&env.cwd.join(given)),
+                        "pass --baseline an existing lock file (relative to the working directory, or absolute)",
+                    )),
+                    _ => root.as_ref().map(|r| {
+                        (r.join(&e.path), "make it a readable regular file")
+                    }),
+                },
+                (InputErrorKind::Unreadable, _) => root.as_ref().map(|r| {
+                    let path = if e.path == "." { r.clone() } else { r.join(&e.path) };
+                    let fix = if [fs::ACKS_FILE, fs::ESCALATIONS_FILE].contains(&e.path.as_str()) {
+                        "make it a readable regular file"
+                    } else {
+                        "make it a readable file or directory, or exclude it in plumb.toml"
+                    };
+                    (path, fix)
+                }),
+                (InputErrorKind::InvalidPath, _) => root.as_ref().map(|r| {
+                    (r.join(&e.path), "rename it, or exclude it in plumb.toml")
+                }),
+                _ => None,
+            };
+            if let Some((resolved, fix)) = located {
+                let cwd = env.cwd.display().to_string();
+                let resolved = resolved.display().to_string();
+                out.message = format!("{}; {fix}", out.message);
+                out.cwd = Some(cwd);
+                out.resolved = Some(resolved);
+            }
+            out
+        })
+        .collect()
+}
+
 #[derive(Serialize)]
 struct DumpDoc {
     path: String,
@@ -300,7 +356,7 @@ fn debug_parse(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
         })
         .collect();
     let complete = corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete);
-    let errors = input_output_errors(&corpus.input_errors);
+    let errors = located_input_errors(cli, env, &corpus.input_errors, None);
     let code = if errors.is_empty() {
         Exit::Ok
     } else {

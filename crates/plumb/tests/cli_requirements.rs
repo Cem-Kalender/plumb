@@ -320,3 +320,32 @@ fn invoicing_s5_stale_entry_requirements() {
     let q: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     assert_eq!(q["result"]["direct"], entry["requirements"]);
 }
+
+/// 002 FR-030: an unreadable corpus file is reported with the working directory and the
+/// resolved path, like every other command.
+#[cfg(unix)]
+#[test]
+fn unreadable_file_error_names_cwd_and_resolved_path() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("requirements"), dir.path());
+    let p = dir.path().join("rules/locked.md");
+    std::fs::write(&p, "---\nid: rule-locked\n---\n").unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&p).is_ok() {
+        return; // running as root: the file stays readable
+    }
+    let out = plumb(
+        &["--format", "json", "requirements", "rule-terms"],
+        dir.path(),
+    );
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let e = &v["errors"][0];
+    assert_eq!(e["path"], "rules/locked.md");
+    assert_eq!(e["cwd"], dir.path().to_str().unwrap());
+    assert!(
+        e["resolved"].as_str().unwrap().ends_with("rules/locked.md"),
+        "{e}"
+    );
+}

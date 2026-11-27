@@ -8,7 +8,7 @@ use plumb_core::requirements::{RequirementsRequest, requirements};
 use crate::cli::{Cli, Format};
 use crate::commands::impact::corpus_relative;
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render, resolve_root};
+use crate::{Env, load, located_input_errors, render, resolve_root};
 
 /// Exit 0 when the requirements were computed, 1 when the target was refused, 5 when any input
 /// could not be read (contracts/cli.md).
@@ -28,7 +28,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
             soft,
         },
     );
-    let mut errors = input_output_errors(&r.errors);
+    let mut errors = located_input_errors(cli, env, &r.errors, None);
     let code = Exit::most_severe([
         if corpus.input_errors.is_empty() {
             Exit::Ok

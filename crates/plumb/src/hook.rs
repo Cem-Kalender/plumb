@@ -95,7 +95,7 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
             commands.join("; ")
         )
     };
-    let every: Vec<&str> = blocks.iter().map(|b| b.2.as_str()).collect();
+    let every: Vec<&str> = once(blocks.iter().map(|b| b.2.as_str()).collect());
     let reserve = len(&notice(total, &every)) + 1;
     let none = vec![0; blocks.len()];
     let mut used = len(&render(&none));
@@ -110,12 +110,14 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
         }
     }
     let omitted = total - kept.iter().sum::<usize>();
-    let commands: Vec<&str> = blocks
-        .iter()
-        .zip(&kept)
-        .filter(|(b, k)| **k < b.1.len())
-        .map(|(b, _)| b.2.as_str())
-        .collect();
+    let commands: Vec<&str> = once(
+        blocks
+            .iter()
+            .zip(&kept)
+            .filter(|(b, k)| **k < b.1.len())
+            .map(|(b, _)| b.2.as_str())
+            .collect(),
+    );
     let mut text = render(&kept);
     if !text.is_empty() {
         text.push('\n');
@@ -126,6 +128,12 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
         text = text.chars().take(CAP).collect();
     }
     (text, omitted)
+}
+
+/// The commands in order, each named once even when several blocks share it.
+fn once(v: Vec<&str>) -> Vec<&str> {
+    let mut seen = std::collections::BTreeSet::new();
+    v.into_iter().filter(|c| seen.insert(*c)).collect()
 }
 
 /// Lexically resolve `.` and `..` (the file may not exist any more).
@@ -264,7 +272,7 @@ pub fn post_edit(
     };
     let is_file =
         plumb_core::model::RelPath::new(&rel).is_ok_and(|p| corpus.files().contains_key(&p));
-    let input_errors = crate::input_output_errors(&corpus.input_errors);
+    let input_errors = crate::located_input_errors(cli, env, &corpus.input_errors, None);
     if !input_errors.is_empty() {
         return post_error(error_lines(&input_errors), input_errors);
     }
@@ -410,7 +418,7 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
         Ok(x) => x,
         Err(errors) => return stop_error(error_lines(&errors), errors),
     };
-    let input_errors = crate::input_output_errors(&corpus.input_errors);
+    let input_errors = crate::located_input_errors(cli, env, &corpus.input_errors, None);
     if !input_errors.is_empty() {
         return stop_error(error_lines(&input_errors), input_errors);
     }
@@ -449,18 +457,24 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                 .unresolved
                 .iter()
                 .map(|e| {
-                    format!(
-                        "- {} depends on {} ({}): plumb ack {} --on {} --reason \"…\"",
+                    let mut entry = format!(
+                        "- {} depends on {} ({}): {}",
                         e.dependent,
                         e.dependency,
-                        if e.current_fp == plumb_core::stale::DELETED {
-                            "deleted"
-                        } else {
-                            "changed"
+                        match &e.passed_on {
+                            Some(_) => render::stale_why(e),
+                            None if e.current_fp == plumb_core::stale::DELETED => {
+                                "deleted".into()
+                            }
+                            None => "changed".into(),
                         },
-                        e.dependent,
-                        e.dependency
-                    )
+                        render::ack_command(e)
+                    );
+                    for line in render::passed_on_text_lines(e) {
+                        entry.push('\n');
+                        entry.push_str(&line);
+                    }
+                    entry
                 })
                 .collect(),
             command: "plumb stale".into(),
@@ -523,6 +537,28 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two truncated blocks with the same full-list command name it once in the notice.
+    #[test]
+    fn shared_command_is_named_once() {
+        let block = |c: &str| Block {
+            head: None,
+            entries: (0..400)
+                .map(|i| format!("entry {i:04} {}", "x".repeat(40)))
+                .collect(),
+            command: c.into(),
+        };
+        let (text, omitted) = cap(&[], &[block("plumb stale"), block("plumb stale")]);
+        assert!(omitted > 0);
+        assert!(
+            text.lines()
+                .last()
+                .unwrap()
+                .ends_with(" omitted. Full list: plumb stale"),
+            "{}",
+            text.lines().last().unwrap()
+        );
+    }
 
     /// One error that is too long for the one-line form: "1 error", not "1 errors".
     #[test]

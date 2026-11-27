@@ -8,7 +8,7 @@ use plumb_core::output::Envelope;
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render, resolve_root};
+use crate::{Env, load, located_input_errors, render, resolve_root};
 
 /// A target that names an existing file relative to the working directory (or absolute) is
 /// turned into its corpus-relative path, so `plumb impact payment-terms.md` works from inside
@@ -53,7 +53,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Wri
             soft,
         },
     );
-    let errors = input_output_errors(&i.errors);
+    let errors = located_input_errors(cli, env, &i.errors, None);
     let code = if !corpus.input_errors.is_empty() {
         Exit::Input
     } else if i.result.refused.is_some() {
@@ -129,18 +129,13 @@ pub fn run_changed(
         i.no_baseline = false;
         i.complete = false;
     }
-    let mut errors = input_output_errors(&i.errors);
+    let mut errors = located_input_errors(cli, env, &i.errors, baseline);
     if i.no_baseline {
-        errors.push(plumb_core::output::OutputError {
-            kind: "no-baseline".into(),
-            path: None,
-            line: None,
-            key: None,
-            code: None,
-            message: "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one".into(),
-        cwd: None,
-resolved: None,
-});
+        errors.push(plumb_core::output::OutputError::new(
+            "no-baseline",
+            "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one"
+                .into(),
+        ));
     }
     let code = if !corpus.input_errors.is_empty() {
         Exit::Input

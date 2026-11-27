@@ -369,8 +369,13 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
     Ok(corpus)
 }
 
+/// How every message of a baseline that cannot be found or read starts, so the error can be
+/// told apart from one of the committed lock (`located_input_errors` adds the paths).
+pub const BASELINE_ERROR: &str = "baseline lock";
+
 /// Read an explicit baseline lock (`--baseline`, relative to the working directory). Errors
-/// name the path as given when it is relative, never an absolute path (contracts/cli.md).
+/// name the path as given when it is relative (contracts/cli.md); the working directory and the
+/// resolved path are added by `located_input_errors` (002 FR-030).
 pub fn read_baseline(
     cwd: &Path,
     given: &Path,
@@ -387,8 +392,11 @@ pub fn read_baseline(
         message,
     };
     match read_optional(&cwd.join(given)) {
-        Ok(None) => Err(vec![err(None, "baseline lock not found".into())]),
-        Err(message) => Err(vec![err(None, message)]),
+        Ok(None) => Err(vec![err(None, format!("{BASELINE_ERROR} not found"))]),
+        Err(message) => Err(vec![err(
+            None,
+            format!("{BASELINE_ERROR} cannot be read: {message}"),
+        )]),
         Ok(Some(text)) => {
             let (lock, errors) = read_lock(&plumb_core::normalize(&text));
             if errors.is_empty() {
