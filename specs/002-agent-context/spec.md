@@ -603,7 +603,9 @@ rule.
 - **FR-018**: When the old text cannot be provided — no snapshot, no entry for the address, or the
   entry's fingerprint differs from the baseline lock's — the output MUST say so with the reason and
   the fix. This never changes a staleness result or an exit code, and plumb never shows text that
-  does not match the baseline fingerprint.
+  does not match the baseline fingerprint. The one exception is a malformed snapshot file: it is
+  an input error (exit 5) for `plumb stale` only; every other command reports its old texts as
+  unavailable (`malformed`) with unchanged exit codes, and `plumb lock` rewrites the file.
 - **FR-019**: Snapshot handling MUST stay within 001's performance budget: the single changed-file
   check (post-edit hook) completes in under 200 ms including snapshot reading, on reference
   hardware. Overlapping text in the snapshot (nested targets, whole files) is acceptable; the plan

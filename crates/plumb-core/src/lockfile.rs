@@ -281,6 +281,11 @@ pub struct LockResult {
     pub refused_by: RefusedBy,
     pub untouched_findings: usize,
     pub untouched: Vec<Finding>,
+    /// 002 (additive): `plumb.snapshot` was written together with `plumb.lock` (FR-014).
+    pub snapshot_written: bool,
+    /// 002 (additive): with `--check`, `match` / `mismatch` for `plumb.snapshot` (FR-015);
+    /// otherwise `null`.
+    pub snapshot_check: Option<&'static str>,
 }
 
 /// A lock run: the result, the lock text to write (only when `written`), completeness and the
@@ -289,6 +294,8 @@ pub struct LockResult {
 pub struct LockRun {
     pub result: LockResult,
     pub text: Option<String>,
+    /// The `plumb.snapshot` text to write with the lock (only when `written`; 002 FR-014).
+    pub snapshot: Option<String>,
     pub complete: bool,
     pub errors: Vec<InputError>,
 }
@@ -321,6 +328,7 @@ pub fn lock(corpus: &Corpus) -> LockRun {
         return LockRun {
             result: LockResult::default(),
             text: None,
+            snapshot: None,
             complete: false,
             errors,
         };
@@ -328,9 +336,12 @@ pub fn lock(corpus: &Corpus) -> LockRun {
     let c = crate::completion::completion_parsed(corpus, &parsed);
     let written = c.outcome == crate::completion::Outcome::Complete;
     let text = written.then(|| render_parsed(&parsed));
+    let snapshot = written.then(|| crate::snapshot::render_corpus(corpus, &parsed));
     LockRun {
         result: LockResult {
             written,
+            snapshot_written: written,
+            snapshot_check: None,
             check: None,
             untouched_findings: c.untouched_findings,
             untouched: c.untouched,
@@ -342,23 +353,29 @@ pub fn lock(corpus: &Corpus) -> LockRun {
             },
         },
         text,
+        snapshot,
         complete,
         errors,
     }
 }
 
-/// `plumb lock --check` (FR-025b): regenerate in memory and compare with the committed lock
-/// text; `mismatch` when it differs or there is no committed lock. Never writes.
+/// `plumb lock --check` (FR-025b, 002 FR-015): regenerate lock and snapshot in memory and
+/// compare each with the committed text; `mismatch` when it differs or is absent. Never writes.
 pub fn check(corpus: &Corpus) -> LockRun {
     let parsed = corpus.parse();
     let text = render_parsed(&parsed);
     let same = corpus.lock_text.as_deref() == Some(text.as_str());
+    let snapshot = crate::snapshot::render_corpus(corpus, &parsed);
+    let same_snapshot = corpus.snapshot.as_deref() == Some(snapshot.as_str());
+    let verdict = |same: bool| if same { "match" } else { "mismatch" };
     LockRun {
         result: LockResult {
-            check: Some(if same { "match" } else { "mismatch" }),
+            check: Some(verdict(same)),
+            snapshot_check: Some(verdict(same_snapshot)),
             ..LockResult::default()
         },
         text: None,
+        snapshot: None,
         complete: corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
         errors: sorted_errors(corpus),
     }

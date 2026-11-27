@@ -902,10 +902,15 @@ fn rename_id_rewrites_escalations() {
         [
             "plumb.escalations",
             "plumb.lock",
+            // 002 US2 (FR-055): the snapshot is re-keyed in the same plan.
+            "plumb.snapshot",
             "procedures/archiving.md",
             "rules/retention.md"
         ]
     );
+    let snapshot = e.plan.snapshot.as_deref().unwrap();
+    assert!(snapshot.contains("\n@ rule-records#period 80523bdfeee83914e13edfbcf96ed2ae\n"));
+    assert!(!snapshot.contains("@ rule-retention#"));
     assert_eq!(
         e.plan.escalations.as_deref(),
         Some(format!("{H}{{\"dependent\":\"proc-archiving#step-1\",\"dependency\":\"rule-records#period\",\"fp\":\"26106feedd8686021f00a3d291494085\",\"question\":{}}}\n", serde_json::to_string(Q).unwrap()).as_str())

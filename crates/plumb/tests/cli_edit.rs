@@ -119,7 +119,16 @@ fn rename_id_end_to_end() {
         dir.path(),
     );
     assert_eq!(code, 0, "{v}");
-    assert_eq!(v["result"]["edits"].as_array().unwrap().len(), 5);
+    // 002 FR-055: plumb.snapshot is re-keyed in the same step (the sixth edit).
+    assert_eq!(v["result"]["edits"].as_array().unwrap().len(), 6);
+    assert!(
+        v["result"]["edits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["path"] == "plumb.snapshot" && e["kind"] == "modify"),
+        "{v}"
+    );
     for p in [
         "rules/payment-terms.md",
         "rules/late-fees.md",

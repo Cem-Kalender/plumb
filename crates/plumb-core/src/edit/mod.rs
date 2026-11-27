@@ -64,6 +64,8 @@ pub struct EditPlan {
     pub acks: Option<String>,
     /// 002: the new `plumb.escalations` content (escalate, ack, rename-id).
     pub escalations: Option<String>,
+    /// 002 (FR-055): the re-keyed `plumb.snapshot` (`rename-id` only).
+    pub snapshot: Option<String>,
 }
 
 impl EditPlan {
@@ -72,6 +74,7 @@ impl EditPlan {
             && self.lock.is_none()
             && self.acks.is_none()
             && self.escalations.is_none()
+            && self.snapshot.is_none()
     }
 
     /// The paths written, sorted, with their kind (`plumb.lock` and `plumb.acks` included).
@@ -88,6 +91,7 @@ impl EditPlan {
             (self.lock.is_some(), crate::LOCK_FILE),
             (self.acks.is_some(), crate::ACKS_FILE),
             (self.escalations.is_some(), crate::ESCALATIONS_FILE),
+            (self.snapshot.is_some(), crate::SNAPSHOT_FILE),
         ] {
             if present {
                 out.push(EditEntry {
@@ -114,6 +118,9 @@ impl EditPlan {
         }
         if let Some(text) = &self.escalations {
             out.set_escalations(text);
+        }
+        if let Some(text) = &self.snapshot {
+            out.snapshot = Some(text.clone());
         }
         out
     }

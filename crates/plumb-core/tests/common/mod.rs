@@ -117,5 +117,7 @@ pub fn corpus_from_files(files: &std::collections::BTreeMap<String, String>) -> 
         corpus.lock = Some(lock);
         corpus.lock_text = Some(text.clone());
     }
+    // 002 US2: the committed snapshot, as the CLI loads it.
+    corpus.snapshot = files.get("plumb.snapshot").cloned();
     corpus
 }

@@ -686,6 +686,148 @@ fn error_paths_with_many_input_errors_stay_under_the_cap() {
     assert_eq!(omitted, 150 - shown);
 }
 
+// ---- 002 US2: old → new text in both hooks (T036) ----
+
+const RATE_DIFF: &str = "  @@ -2,5 +2,5 @@
+   <!-- plumb:anchor rate -->
+   
+  -Overdue amounts bear interest at 8% per year.
+  +Overdue amounts bear interest at 10% per year.
+   Interest is calculated daily.
+   ";
+
+/// Story 2 scenario 2: the post-edit hook shows what the edit changed, old → new.
+#[test]
+fn post_edit_shows_old_and_new_text() {
+    let dir = corpus("snapshot-basic", Some("rate-10"));
+    let file = abs(dir.path(), "rules/late-interest.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert_eq!(
+        ctx,
+        format!(
+            "plumb: what changed in rules/late-interest.md since the last lock (old → new):
+- rule-late-interest#rate: old → new text:
+{RATE_DIFF}
+plumb: the edit to rules/late-interest.md changed rule-late-interest, rule-late-interest#rate. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:
+direct 1 proc-dunning#step-2 (hard) via procedures/dunning.md:10"
+        )
+    );
+}
+
+/// Story 2 scenario 2: the stop hook shows the same old → new text per unresolved pair.
+#[test]
+fn stop_shows_old_and_new_text() {
+    let dir = corpus("snapshot-basic", Some("rate-10"));
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    assert_eq!(
+        r,
+        format!(
+            "plumb: you cannot finish yet.
+For each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".
+1 unresolved stale dependent: its hard dependency changed since the last lock.
+- proc-dunning#step-2 depends on rule-late-interest#rate (changed): plumb ack proc-dunning#step-2 --on rule-late-interest#rate --reason \"…\" | plumb escalate proc-dunning#step-2 --on rule-late-interest#rate --question \"…\"
+  rule-late-interest#rate: old → new text:
+{RATE_DIFF}"
+        )
+    );
+}
+
+/// The stop hook writes the snapshot together with the lock when it passes.
+#[test]
+fn stop_writes_lock_and_snapshot() {
+    let dir = corpus("snapshot-missing", None);
+    assert!(!dir.path().join("plumb.snapshot").exists());
+    let out = hook("stop", dir.path(), &stdin("stop.json", dir.path(), ""));
+    assert_eq!(out.stdout, "");
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("plumb.snapshot")).unwrap(),
+        std::fs::read_to_string(fixture_dir("snapshot-basic/base/plumb.snapshot")).unwrap()
+    );
+}
+
+/// A diff longer than the per-change budget is cut at whole lines and says where the full text
+/// is (research R6); the kept lines are the start of `plumb stale`'s full diff.
+#[test]
+fn long_diffs_are_cut_with_a_notice() {
+    let dir = corpus("snapshot-basic", None);
+    let section =
+        |word: &str| -> String { (0..100).map(|i| format!("{word} line {i:03}.\n")).collect() };
+    let path = dir.path().join("rules/late-interest.md");
+    let base = std::fs::read_to_string(&path).unwrap();
+    let old_body = "Overdue amounts bear interest at 8% per year.\nInterest is calculated daily.\n";
+    std::fs::write(&path, base.replace(old_body, &section("Old"))).unwrap();
+    std::fs::remove_file(dir.path().join("plumb.lock")).unwrap();
+    let lock = run(&["lock"], dir.path(), "", &WalkdirLister, None);
+    assert_eq!(lock.code, 0, "{}", lock.stdout);
+    std::fs::write(&path, base.replace(old_body, &section("New"))).unwrap();
+    let full = run(&["stale"], dir.path(), "", &WalkdirLister, None).stdout;
+    // `stale` shows the whole diff: title, hunk header, 2 + 1 context lines, 100 + 100 lines.
+    let full: Vec<&str> = full
+        .lines()
+        .skip(1)
+        .filter(|l| l.starts_with("  "))
+        .collect();
+    assert_eq!(full.len(), 205);
+    assert_eq!(full[1], "  @@ -2,103 +2,103 @@");
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    let lines: Vec<&str> = r.lines().skip(4).collect();
+    let (notice, kept) = lines.split_last().unwrap();
+    assert!(kept.len() > 3 && kept.len() < 205, "{}", kept.len());
+    assert_eq!(kept, &full[..kept.len()]);
+    let kept_chars: usize = kept.iter().map(|l| l.chars().count() + 1).sum();
+    assert!(kept_chars <= plumb::hook::DIFF_CHARS, "{kept_chars}");
+    assert_eq!(
+        *notice,
+        format!(
+            "  plumb: diff cut, {} more lines omitted. Full text: plumb stale --format json",
+            205 - kept.len()
+        )
+    );
+    assert!(r.chars().count() <= CAP);
+}
+
+/// Truncation at the 9,000-character cap keeps whole pairs (each with its diff) and names the
+/// command that lists them all.
+#[test]
+fn stop_truncation_keeps_whole_pairs_with_diffs() {
+    let dir = corpus("hooks", Some("large-impact"));
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    assert!(r.chars().count() <= CAP, "{}", r.chars().count());
+    let pairs = r
+        .lines()
+        .filter(|l| l.starts_with("- proc-fee-check-"))
+        .count();
+    let diffs = r
+        .lines()
+        .filter(|l| *l == "  rule-fees#rate: old → new text:")
+        .count();
+    assert!(pairs > 0 && pairs < 150, "{pairs}");
+    assert_eq!(pairs, diffs, "every kept pair has its whole diff");
+    assert_eq!(
+        r.lines().last().unwrap(),
+        format!(
+            "plumb: list truncated, {} more entries omitted. Full list: plumb stale",
+            150 - pairs
+        )
+    );
+}
+
 // ---- requirements (002 US4, FR-027, FR-028) ----
 
 /// A temporary copy of the invoicing fixture with `replace` applied to `file`.
@@ -701,7 +843,10 @@ fn invoicing_edit(file: &str, from: &str, to: &str) -> tempfile::TempDir {
 
 const S5_REQUIREMENT: &str = r"requirement 1 reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
 
-/// Eval S5: the edit to `rule-retention#period` shows its dependent, then the requirement it
+/// The post-edit form of the S5 old → new text (002 US2): the change header is the entry line.
+const S5_DIFF_POST: &str = "rule-retention#period: old → new text:\n  @@ -3,5 +3,5 @@\n   <!-- plumb:requires reg-record-retention#article-2 -->\n   \n  -We keep every issued and received invoice, with its credit notes and payment records, for 7 years\n  +We keep every issued and received invoice, with its credit notes and payment records, for 5 years\n   from the end of the financial year in which it was issued.\n   ";
+
+/// Eval S5: the edit to `rule-retention#period` shows what changed, its dependent, then the requirement it
 /// must stay consistent with, with the current text. The unchanged sibling `#storage` and its
 /// requirement (`reg-record-retention#article-3`) are not listed.
 #[test]
@@ -716,7 +861,9 @@ fn post_edit_lists_the_requirements_of_what_changed() {
     assert_eq!(
         ctx,
         format!(
-            "plumb: the edit to rules/retention.md changed rule-retention, rule-retention#period. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:\n\
+            "plumb: what changed in rules/retention.md since the last lock (old → new):\n\
+             - {S5_DIFF_POST}\n\
+             plumb: the edit to rules/retention.md changed rule-retention, rule-retention#period. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:\n\
              direct 1 proc-archiving#step-1 (hard) via procedures/archiving.md:11\n\
              plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:\n\
              {S5_REQUIREMENT}"
@@ -781,6 +928,9 @@ const S5_Q_FINDING: &str =
     "Which rule does the disputed-invoice procedure carry out? None exists yet.";
 const S5_MIN_MESSAGE: &str = "constraint \"Every procedure carries out at least one rule.\": a procedure needs at least 1 `requires` reference to a rule, found 0";
 const S5_MIN_FIX: &str = "add `requires` references to a rule (plumb link)";
+/// The old → new text under the S5 pair (002 US2): rule-retention#period from the committed
+/// snapshot (rules/retention.md lines 9–15), line 5 of the section 7 → 5 years.
+const S5_DIFF: &str = "  rule-retention#period: old → new text:\n  @@ -3,5 +3,5 @@\n   <!-- plumb:requires reg-record-retention#article-2 -->\n   \n  -We keep every issued and received invoice, with its credit notes and payment records, for 7 years\n  +We keep every issued and received invoice, with its credit notes and payment records, for 5 years\n   from the end of the financial year in which it was issued.\n   ";
 
 /// A temporary copy of `escalate-s5/base` with the variant laid over it.
 fn s5(variant: &str) -> tempfile::TempDir {
@@ -817,7 +967,7 @@ fn stop_waiting_on_the_user() {
         &stop_input("stop-waiting.json", dir.path()),
     );
     let want = format!(
-        "plumb: waiting on your decision — the agent escalated 2 items to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:\n- proc-archiving#step-1 depends on rule-retention#period (changed): {S5_Q_PAIR}\n- procedures/disputes.md:1: constraint.min [0]: {S5_Q_FINDING}"
+        "plumb: waiting on your decision — the agent escalated 2 items to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:\n- proc-archiving#step-1 depends on rule-retention#period (changed): {S5_Q_PAIR}\n{S5_DIFF}\n- procedures/disputes.md:1: constraint.min [0]: {S5_Q_FINDING}"
     );
     assert_eq!(payload(&out), serde_json::json!({ "systemMessage": want }));
     assert_eq!(
@@ -865,6 +1015,7 @@ For each unresolved stale dependent below, in this order: (1) update the depende
 For each validation finding below: (1) fix it; or (2) if only the user can decide, escalate it with the question for the user: plumb escalate --finding <path> --rule <rule> --value <value> --question \"…\".
 1 unresolved stale dependent: its hard dependency changed since the last lock.
 - proc-archiving#step-1 depends on rule-retention#period (changed): plumb ack proc-archiving#step-1 --on rule-retention#period --reason \"…\" | plumb escalate proc-archiving#step-1 --on rule-retention#period --question \"…\"
+{S5_DIFF}
 The changed dependencies must stay consistent with their direct requirements (current text):
 - rule-retention#period requires {S5_REQUIREMENT_BODY}
 Fix the 1 validation finding in files you changed:
@@ -974,8 +1125,11 @@ fn stop_waiting_truncated() {
         lines[1],
         format!("- proc-archiving#step-1 depends on rule-retention#period (changed): {S5_Q_PAIR}")
     );
+    // The pair's entry continues with its old → new text (002 US2): 8 lines.
+    let diff: Vec<&str> = S5_DIFF.lines().collect();
+    assert_eq!(lines[2..10], diff[..]);
     // Each finding line is 48 + 325 = 373 characters plus its newline.
-    let kept: Vec<&&str> = lines[2..lines.len() - 1].iter().collect();
+    let kept: Vec<&&str> = lines[10..lines.len() - 1].iter().collect();
     for (i, l) in kept.iter().enumerate() {
         assert_eq!(
             **l,
@@ -988,7 +1142,8 @@ fn stop_waiting_truncated() {
         format!("plumb: list truncated, {omitted} more entries omitted. Full list: plumb validate")
     );
     let len = |s: &str| s.chars().count();
-    let fixed = len(lines[0]) + 1 + len(lines[1]) + 1 + len(lines.last().unwrap());
+    let fixed =
+        len(lines[0]) + 1 + len(lines[1]) + 1 + len(S5_DIFF) + 1 + len(lines.last().unwrap());
     assert_eq!(fixed + kept.len() * 374, len(&msg));
     assert!(
         fixed + (kept.len() + 1) * 374 > CAP,
@@ -998,8 +1153,7 @@ fn stop_waiting_truncated() {
 }
 
 /// 002 US3 (T049): a passed-on pair in the stop block names why it is stale, the `ack` command
-/// with its origin, and (without a snapshot, before US2) that the origin's old text is
-/// unavailable. Eval S1 on the invoicing corpus; the reason is written by hand.
+/// with its origin, and the origin's old → new text (US2). Eval S1 on the invoicing corpus; the reason is written by hand.
 #[test]
 fn stop_block_passed_on() {
     let dir = tempfile::tempdir().unwrap();
@@ -1028,15 +1182,32 @@ fn stop_block_passed_on() {
         dir.path(),
         &stdin("stop.json", dir.path(), ""),
     ));
+    // Every pair shows rule-payment-terms#standard-term old → new (002 US2): lines 3–7 of the
+    // section (rules/payment-terms.md lines 15–21), 30 → 45 days on line 5; for the passed-on
+    // pair it is the origin's text.
+    let diff = [
+        "  rule-payment-terms#standard-term: old → new text:",
+        "  @@ -3,5 +3,5 @@",
+        "   <!-- plumb:requires reg-late-payment-act#article-3 -->",
+        "   ",
+        "  -Customers pay each invoice within 30 days of the invoice date. The due date is printed on the",
+        "  +Customers pay each invoice within 45 days of the invoice date. The due date is printed on the",
+        "   invoice.",
+        "   ",
+    ]
+    .join("\n");
     let want = [
         "plumb: you cannot finish yet.",
         "For each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".",
         "4 unresolved stale dependents: their hard dependency changed since the last lock.",
         "- proc-customer-onboarding#terms depends on rule-payment-terms#standard-term (changed): plumb ack proc-customer-onboarding#terms --on rule-payment-terms#standard-term --reason \"…\" | plumb escalate proc-customer-onboarding#terms --on rule-payment-terms#standard-term --question \"…\"",
+        &diff,
         "- proc-dunning#step-1 depends on rule-reminders#first-reminder (reviewed because its dependency rule-payment-terms#standard-term changed): plumb ack proc-dunning#step-1 --on rule-reminders#first-reminder --origin rule-payment-terms#standard-term --reason \"…\" | plumb escalate proc-dunning#step-1 --on rule-reminders#first-reminder --origin rule-payment-terms#standard-term --question \"…\"",
-        "  old text of rule-payment-terms#standard-term: unavailable (no snapshot)",
+        &diff,
         "- proc-invoice-approval#step-1 depends on rule-payment-terms#standard-term (changed): plumb ack proc-invoice-approval#step-1 --on rule-payment-terms#standard-term --reason \"…\" | plumb escalate proc-invoice-approval#step-1 --on rule-payment-terms#standard-term --question \"…\"",
+        &diff,
         "- proc-invoice-approval#step-2 depends on rule-payment-terms#standard-term (changed): plumb ack proc-invoice-approval#step-2 --on rule-payment-terms#standard-term --reason \"…\" | plumb escalate proc-invoice-approval#step-2 --on rule-payment-terms#standard-term --question \"…\"",
+        &diff,
         "The changed dependencies must stay consistent with their direct requirements (current text):",
         r"- rule-payment-terms#standard-term requires reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n",
     ]

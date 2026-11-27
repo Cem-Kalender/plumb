@@ -1,0 +1,66 @@
+plumb-snapshot 1
+@ proc-approval#step-2 4a93b08d1d28f22e5fdff5bb41b56393
+| ## Step 2
+| <!-- plumb:anchor step-2 -->
+| <!-- plumb:requires rule-payment-terms#scope -->
+|
+| Check that the supplier is in scope.
+@ reg-late-payment#article-4 9be3adb7769f6821ecc1630113341d3a
+| ## Article 4
+| <!-- plumb:anchor article-4 -->
+|
+| Payment is due within 30 days.
+@ rule-fees#rate 3a8ffa58d5cfc5c923fcb2b7b46df414
+| ## Rate
+| <!-- plumb:anchor rate -->
+|
+| A late fee of 2 percent per month applies.
+@ rule-payment-terms bbffd0a6d676dd64a230a88b992f165f
+| ---
+| id: rule-payment-terms
+| type: rule
+| title: Payment terms
+| refs:
+|   requires:
+|     - reg-late-payment#article-4
+| ---
+| # Payment terms
+|
+| ## Limits
+| <!-- plumb:anchor limits -->
+|
+| Invoices are paid within 30 days
+| of receipt.
+|
+| | Supplier class | Days |
+| |----------------|------|
+| | Standard       | 30   |
+| | Small business | 14   |
+|
+| ## Scope
+| <!-- plumb:anchor scope -->
+|
+| These terms apply to *all* suppliers:
+|
+| - domestic suppliers
+| - foreign suppliers
+@ rule-payment-terms#limits efb5c270a12d222375f1f303edab113f
+| ## Limits
+| <!-- plumb:anchor limits -->
+|
+| Invoices are paid within 30 days
+| of receipt.
+|
+| | Supplier class | Days |
+| |----------------|------|
+| | Standard       | 30   |
+| | Small business | 14   |
+|
+@ rule-payment-terms#scope def909b21ad87ea39c4a7cf1698d9114
+| ## Scope
+| <!-- plumb:anchor scope -->
+|
+| These terms apply to *all* suppliers:
+|
+| - domestic suppliers
+| - foreign suppliers

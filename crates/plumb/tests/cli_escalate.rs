@@ -56,6 +56,17 @@ fn read(dir: &Path, name: &str) -> Option<String> {
     std::fs::read_to_string(dir.join(name)).ok()
 }
 
+/// rule-retention#period with the retention period `years` (rules/retention.md lines 9–15);
+/// the old text comes from the committed snapshot (002 US2).
+fn period(years: &str) -> String {
+    format!(
+        "## Period\n<!-- plumb:anchor period -->\n<!-- plumb:requires reg-record-retention#article-2 -->\n\nWe keep every issued and received invoice, with its credit notes and payment records, for {years} years\nfrom the end of the financial year in which it was issued.\n\n"
+    )
+}
+
+/// The diff lines `stale` prints under the pair (002 US2): line 5 of the section, 7 → 5.
+const PERIOD_DIFF: &str = "  rule-retention#period: old → new text:\n  @@ -3,5 +3,5 @@\n   <!-- plumb:requires reg-record-retention#article-2 -->\n   \n  -We keep every issued and received invoice, with its credit notes and payment records, for 7 years\n  +We keep every issued and received invoice, with its credit notes and payment records, for 5 years\n   from the end of the financial year in which it was issued.\n   \n";
+
 const REQUIREMENT_LINE: &str = r"reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
 
 fn pair_json(status: &str, question: Option<&str>) -> Value {
@@ -68,7 +79,11 @@ fn pair_json(status: &str, question: Option<&str>) -> Value {
         "passed_on": null,
         "question": question,
         "caveat": null,
-        "change": null,
+        "change": {
+            "address": "rule-retention#period",
+            "old": {"text": period("7")},
+            "new": {"text": period("5")}
+        },
         "requirements": [{
             "address": "reg-record-retention#article-2",
             "distance": 1,
@@ -307,7 +322,8 @@ fn stale_reports_escalated_with_exit_6() {
             "result": {
                 "baseline": "committed",
                 "entries": [pair_json("escalated", Some(Q_PAIR))],
-                "counts": {"unresolved": 0, "updated": 0, "acknowledged": 0, "escalated": 1}
+                "counts": {"unresolved": 0, "updated": 0, "acknowledged": 0, "escalated": 1},
+                "snapshot": "committed"
             },
             "errors": []
         })
@@ -317,7 +333,7 @@ fn stale_reports_escalated_with_exit_6() {
     assert_eq!(
         out.stdout,
         format!(
-            "escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\n  requirement 1 {REQUIREMENT_LINE}\nplumb stale: 0 unresolved, 1 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
+            "escalated: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline) — question: {Q_PAIR}\n{PERIOD_DIFF}  requirement 1 {REQUIREMENT_LINE}\nplumb stale: 0 unresolved, 1 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
         )
     );
     // Unresolved wins over escalated: exit 1 (the escalation is inert after another change).
@@ -364,7 +380,9 @@ fn lock_refuses_with_escalated_items() {
                 "escalated_findings": [finding]
             },
             "untouched_findings": 0,
-            "untouched": []
+            "untouched": [],
+            "snapshot_written": false,
+            "snapshot_check": null
         })
     );
     assert_eq!(read(dir.path(), "plumb.lock"), before, "nothing written");

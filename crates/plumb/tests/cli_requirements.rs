@@ -267,6 +267,10 @@ plumb requirements: 1 direct requirement, 0 transitive requirements of `rule-pay
 
 const S5_ARTICLE_2: &str = r"## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n";
 
+/// The old → new text `stale` shows before the requirements (002 US2): rule-retention#period
+/// from the committed snapshot (rules/retention.md lines 9–15), its line 5 7 → 5 years.
+const PERIOD_DIFF: &str = "  rule-retention#period: old → new text:\n  @@ -3,5 +3,5 @@\n   <!-- plumb:requires reg-record-retention#article-2 -->\n   \n  -We keep every issued and received invoice, with its credit notes and payment records, for 7 years\n  +We keep every issued and received invoice, with its credit notes and payment records, for 5 years\n   from the end of the financial year in which it was issued.\n   \n";
+
 /// A copy of the invoicing corpus with `rule-retention#period` changed from 7 to 5 years.
 fn s5_corpus() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -288,7 +292,8 @@ fn invoicing_s5_stale_entry_requirements() {
     assert_eq!(
         out.stdout,
         format!(
-            "unresolved: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline)\n  \
+            "unresolved: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline)\n\
+             {PERIOD_DIFF}  \
              requirement 1 reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: {S5_ARTICLE_2}\n\
              plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
         )

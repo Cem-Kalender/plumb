@@ -58,6 +58,7 @@ fn generate(args: &[String]) -> ExitCode {
         }
         write("plumb.toml", &g.schema)?;
         write("plumb.lock", &g.lock)?;
+        write("plumb.snapshot", &g.snapshot)?;
         if let Some(m) = &manifest {
             let mut json = serde_json::to_string_pretty(m).expect("manifest serializes");
             json.push('\n');

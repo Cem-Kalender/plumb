@@ -13,7 +13,7 @@ use plumb_core::{Corpus, InputError, InputErrorKind};
 use rayon::prelude::*;
 
 pub const SCHEMA_FILE: &str = "plumb.toml";
-pub use plumb_core::{ACKS_FILE, ESCALATIONS_FILE, LOCK_FILE};
+pub use plumb_core::{ACKS_FILE, ESCALATIONS_FILE, LOCK_FILE, SNAPSHOT_FILE};
 
 /// One entry of a directory listing, relative to the corpus root.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -365,8 +365,119 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
             message,
         }),
     }
+    // 002 US2: the committed snapshot belongs to the committed lock. Its structure is checked
+    // by the commands that need old text (a malformed snapshot never stops `lock`, which
+    // rewrites it); a file that cannot be read at all is an input error like `plumb.acks`.
+    match read_optional(&root.join(SNAPSHOT_FILE)) {
+        Ok(Some(text)) => corpus.snapshot = Some(plumb_core::normalize(&text)),
+        Ok(None) => {}
+        Err(message) => corpus.input_errors.push(InputError {
+            path: SNAPSHOT_FILE.into(),
+            kind: InputErrorKind::Snapshot,
+            line: None,
+            message,
+        }),
+    }
     corpus.input_errors.sort();
     Ok(corpus)
+}
+
+/// The snapshot supplied with an explicit baseline (002 FR-017, contracts/cli.md `stale`):
+/// `--baseline-snapshot` (relative to the working directory; must exist), else the
+/// `plumb.snapshot` next to the baseline lock (optional). `Ok(None)` when neither exists; the
+/// committed snapshot is then used. Errors name the path as given when it is relative.
+pub fn read_baseline_snapshot(
+    cwd: &Path,
+    baseline: &Path,
+    given: Option<&Path>,
+) -> Result<Option<plumb_core::text_change::SuppliedSnapshot>, Vec<InputError>> {
+    let (path, shown, required) = baseline_snapshot_path(cwd, baseline, given);
+    let err = |message: String| {
+        vec![InputError {
+            path: shown.clone(),
+            kind: InputErrorKind::Snapshot,
+            line: None,
+            message,
+        }]
+    };
+    match read_optional(&path) {
+        Ok(Some(text)) => Ok(Some(plumb_core::text_change::SuppliedSnapshot {
+            shown: shown.clone(),
+            text: plumb_core::normalize(&text),
+        })),
+        Ok(None) if required => Err(err("baseline snapshot not found".into())),
+        Ok(None) => Ok(None),
+        Err(message) => Err(err(message)),
+    }
+}
+
+/// Where the baseline's snapshot is looked for: (resolved path, path as shown in errors,
+/// required). `--baseline-snapshot` is required; the file next to `--baseline` is optional.
+/// A relative path is shown as given; an absolute one by the option that gave it.
+pub fn baseline_snapshot_path(
+    cwd: &Path,
+    baseline: &Path,
+    given: Option<&Path>,
+) -> (PathBuf, String, bool) {
+    let shown_of = |p: &Path, flag: &str| {
+        if p.is_absolute() {
+            flag.to_string()
+        } else {
+            p.to_string_lossy().replace('\\', "/")
+        }
+    };
+    match given {
+        Some(g) => (
+            crate::context::lexical(&cwd.join(g)),
+            shown_of(g, "--baseline-snapshot"),
+            true,
+        ),
+        None => {
+            let next = baseline
+                .parent()
+                .map_or_else(|| PathBuf::from(SNAPSHOT_FILE), |d| d.join(SNAPSHOT_FILE));
+            let shown = if baseline.is_absolute() {
+                format!("{SNAPSHOT_FILE} next to --baseline")
+            } else {
+                shown_of(&next, "")
+            };
+            (crate::context::lexical(&cwd.join(next)), shown, false)
+        }
+    }
+}
+
+/// Write `plumb.lock` and `plumb.snapshot` under `root` (002 FR-014): both are written to
+/// temporary files first ([`write_temp`]: never through a symbolic link), then renamed into
+/// place, snapshot first. Nothing is replaced if a temporary write fails. An error names the
+/// file it concerns.
+pub fn write_lock_files(
+    root: &Path,
+    lock: &str,
+    snapshot: &str,
+) -> Result<(), (&'static str, String)> {
+    let targets = [(SNAPSHOT_FILE, snapshot), (LOCK_FILE, lock)];
+    let mut temps = Vec::new();
+    for (i, (name, text)) in targets.iter().enumerate() {
+        let target = root.join(name);
+        match check_no_symlinks(root, name).and_then(|()| write_temp(&target, text, i)) {
+            Ok(tmp) => temps.push((tmp, target, *name)),
+            Err(m) => {
+                for (tmp, _, _) in &temps {
+                    let _ = std::fs::remove_file(tmp);
+                }
+                return Err((name, m));
+            }
+        }
+    }
+    for (k, (tmp, target, name)) in temps.iter().enumerate() {
+        if let Err(e) = std::fs::rename(tmp, target) {
+            for (t, _, _) in &temps[k..] {
+                let _ = std::fs::remove_file(t);
+            }
+            return Err((name, format!("cannot write {name}: {}", e.kind())));
+        }
+    }
+    Ok(())
 }
 
 /// How every message of a baseline that cannot be found or read starts, so the error can be
@@ -550,6 +661,7 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
         (LOCK_FILE, &plan.lock),
         (ACKS_FILE, &plan.acks),
         (ESCALATIONS_FILE, &plan.escalations),
+        (SNAPSHOT_FILE, &plan.snapshot),
     ] {
         if let Some(t) = text {
             match check_no_symlinks(root, name) {
@@ -605,7 +717,8 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
     Ok(())
 }
 
-/// Read an optional root file (`plumb.lock`, `plumb.acks`, `plumb.escalations`). Absent is
+/// Read an optional root file (`plumb.lock`, `plumb.acks`, `plumb.escalations`,
+/// `plumb.snapshot`). Absent is
 /// `None`; anything that is not a regular file (a FIFO would block forever, a dangling link is
 /// not "absent") is an error and is never opened.
 pub(crate) fn read_optional(path: &Path) -> Result<Option<String>, String> {

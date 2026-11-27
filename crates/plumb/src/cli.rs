@@ -66,6 +66,9 @@ pub enum Command {
     Stale {
         #[arg(long)]
         baseline: Option<PathBuf>,
+        /// The snapshot belonging to --baseline (default: plumb.snapshot next to it).
+        #[arg(long, requires = "baseline")]
+        baseline_snapshot: Option<PathBuf>,
     },
     /// Write plumb.lock (or compare with --check).
     Lock {

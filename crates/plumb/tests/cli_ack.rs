@@ -28,6 +28,10 @@ fn plumb(args: &[&str], cwd: &Path) -> common::Output {
 const REASON: &str = "Step 1 has no number.";
 
 /// ack-expiry: base locked, then v2 applied (step-1 stale on #limits).
+/// The old → new text `stale` shows under the pair (002 US2): ack-expiry's limits section
+/// (heading, anchor, empty line, sentence, empty line), 30 → 45 days on its line 4.
+const LIMITS_DIFF: &str = "  rule-payment-terms#limits: old → new text:\n  @@ -2,4 +2,4 @@\n   <!-- plumb:anchor limits -->\n   \n  -Invoices are paid within 30 days.\n  +Invoices are paid within 45 days.\n   \n";
+
 fn stale_corpus() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     copy_dir(&fixture_dir("ack-expiry/base"), dir.path());
@@ -281,6 +285,7 @@ fn caveat_is_stored_and_shown_until_pruned() {
         out.stdout,
         format!(
             "acknowledged: proc-approval#step-1 depends on rule-payment-terms#limits (changed since the baseline) — caveat: {CAVEAT}\n\
+             {LIMITS_DIFF}\
              plumb stale: 0 unresolved, 0 escalated, 0 updated, 1 acknowledged (baseline: committed lock)\n"
         )
     );

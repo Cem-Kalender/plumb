@@ -31,7 +31,7 @@ plumb-snapshot 1
 | Order | Entries sorted by address, byte order. |
 | Content | Every address that is the target of a hard reference in the locked graph; section text = 001 `Section.range` (heading through subsections); file text = whole file. |
 | Writers | `plumb lock`, `plumb rename-id` (re-keys entries). `lock --check` regenerates and compares bytes after normalization. |
-| Errors | A malformed snapshot (bad header, line without prefix, duplicate address, bad fp) is an input error for commands that need old text: the old text becomes `Unavailable { malformed }` with the error in `errors` and exit 5 for `stale`/`check`/`status`; `lock` overwrites it. |
+| Errors | A malformed snapshot (bad header, line without prefix, duplicate address, bad fp) makes every old text `Unavailable { malformed }`. Only `plumb stale` reports it as an input error (in `errors`, exit 5); every other command (`check`, `status`, hooks, MCP) keeps its exit code; `lock` is not refused and overwrites it. A snapshot that cannot be read at all is an input error like `plumb.acks`. |
 | Merge | Never by hand: take either side, run `plumb lock` (as the lock). |
 
 Size on the seed-1, 2,000-file generated corpus: ≈1.1 MB, 2,547 entries (research R2).

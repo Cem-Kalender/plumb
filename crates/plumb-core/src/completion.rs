@@ -111,10 +111,14 @@ pub fn completion(corpus: &Corpus) -> Completion {
 /// [`completion`] for a corpus that is already parsed (`parsed` from `corpus.parse()`).
 pub fn completion_parsed(corpus: &Corpus, parsed: &Parsed) -> Completion {
     let validation = crate::validate::validate_parsed(corpus, parsed);
-    let pairs = corpus
-        .lock
-        .as_ref()
-        .map_or_else(Vec::new, |l| crate::stale::pairs(corpus, parsed, l));
+    let pairs = corpus.lock.as_ref().map_or_else(Vec::new, |l| {
+        let mut pairs = crate::stale::pairs(corpus, parsed, l);
+        // 002 US2: old texts from the committed snapshot; a malformed one only makes them
+        // unavailable here (`lock` rewrites it).
+        let old = crate::text_change::OldTexts::new(corpus, false);
+        crate::text_change::fill(&mut pairs, corpus, parsed, l, &old);
+        pairs
+    });
     let lock_nodes = corpus.lock.as_ref().map(|l| &l.nodes);
     let by_path: BTreeMap<&RelPath, &str> = lock_nodes
         .into_iter()

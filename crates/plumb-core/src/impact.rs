@@ -257,8 +257,17 @@ pub struct ImpactChanged {
 /// always changes its file's fingerprint, and its enclosing sections', so the set is closed under
 /// FR-015. Nothing changed (formatting or markers only) → no changed items and no dependents.
 pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChanged {
-    let parsed = corpus.parse();
-    let validation = crate::validate::validate_parsed(corpus, &parsed);
+    impact_changed_parsed(corpus, &corpus.parse(), req)
+}
+
+/// [`impact_changed`] on an already parsed corpus (the post-edit hook shares the parse with
+/// the old → new texts, 002 US2).
+pub fn impact_changed_parsed(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    req: &ChangedRequest<'_>,
+) -> ImpactChanged {
+    let validation = crate::validate::validate_parsed(corpus, parsed);
     let (baseline, against) = match (&corpus.baseline, &corpus.lock) {
         (Some(b), _) => (Some(b), "explicit"),
         (None, Some(l)) => (Some(l), "committed"),
@@ -274,7 +283,7 @@ pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChange
         target: req.target.to_string(),
         soft_requested: req.soft,
         validation_findings: validation.result.findings.len(),
-        graph_findings: dropped_declarations(corpus, &parsed),
+        graph_findings: dropped_declarations(corpus, parsed),
         refused: None,
         changed_against: (!no_baseline).then_some(against),
         queried: false,
@@ -292,7 +301,7 @@ pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChange
             "pass the file's corpus-relative path or its ID",
         ))
     } else {
-        resolve(corpus, &parsed, req.target)
+        resolve(corpus, parsed, req.target)
     };
     match resolved {
         Err(e) => result.refused = Some(e),
@@ -312,7 +321,7 @@ pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChange
                     .collect();
             }
             if !no_baseline {
-                let current = crate::stale::current_fingerprints(&parsed);
+                let current = crate::stale::current_fingerprints(parsed);
                 let changed: Vec<NodeIndex> = seeds
                     .into_iter()
                     .filter(|n| {
@@ -334,7 +343,7 @@ pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChange
             }
         }
     }
-    let requirements = crate::requirements::of_changed(corpus, &parsed, &result.changed);
+    let requirements = crate::requirements::of_changed(corpus, parsed, &result.changed);
     let mut errors = corpus.input_errors.clone();
     errors.sort();
     ImpactChanged {

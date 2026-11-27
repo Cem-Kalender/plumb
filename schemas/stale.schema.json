@@ -51,11 +51,16 @@
         },
         "counts": {
           "$ref": "#/$defs/StaleCounts"
+        },
+        "snapshot": {
+          "description": "002 (additive): where the old texts come from (FR-017).",
+          "$ref": "#/$defs/SnapshotSource"
         }
       },
       "required": [
         "entries",
-        "counts"
+        "counts",
+        "snapshot"
       ]
     },
     "StaleEntry": {
@@ -105,15 +110,8 @@
           ]
         },
         "change": {
-          "description": "002: old and new text of the changed address (FR-016); `null` until filled in.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/TextChange"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "description": "002: old and new text of the changed address (FR-016); always present.",
+          "$ref": "#/$defs/TextChange"
         },
         "requirements": {
           "description": "002: direct requirements of the changed address, with text (FR-027).",
@@ -129,6 +127,7 @@
         "baseline_fp",
         "current_fp",
         "status",
+        "change",
         "requirements"
       ]
     },
@@ -362,6 +361,26 @@
         "updated",
         "acknowledged",
         "escalated"
+      ]
+    },
+    "SnapshotSource": {
+      "description": "Which snapshot the old texts come from (`stale` JSON `result.snapshot`).",
+      "oneOf": [
+        {
+          "description": "`plumb.snapshot` at the corpus root (belongs to the committed lock).",
+          "type": "string",
+          "const": "committed"
+        },
+        {
+          "description": "Supplied with an explicit baseline (`--baseline-snapshot`, or next to `--baseline`).",
+          "type": "string",
+          "const": "explicit"
+        },
+        {
+          "description": "No snapshot: every old text is unavailable (`no-snapshot`).",
+          "type": "string",
+          "const": "none"
+        }
       ]
     },
     "OutputError": {
