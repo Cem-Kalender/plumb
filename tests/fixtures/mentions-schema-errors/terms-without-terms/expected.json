@@ -1,0 +1,7 @@
+[
+  {
+    "key": "mentions.terms",
+    "code": "terms-without-terms",
+    "message": "term mentions need a `[terms]` table that declares the terms field"
+  }
+]

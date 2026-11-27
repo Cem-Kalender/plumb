@@ -1,0 +1,180 @@
+plumb-snapshot 1
+@ ctl-qx-17 cd7dde76e5f0151a7270e08f9980567b
+| ---
+| id: ctl-qx-17
+| type: control
+| title: Account Review
+| family: QX
+| code: QX-17
+| baselines: [low, moderate, high]
+| privacy-baseline: "false"
+| status: active
+| refs:
+|   part-of: [fam-qx]
+|   related: [ctl-wk-40]
+| ---
+|
+| # QX-17 Account Review
+|
+| ## Statement
+| <!-- plumb:anchor statement -->
+|
+| a. Review accounts for compliance with account management requirements [Assignment: organization-defined frequency]; and
+| b. Record each review in the event log of WK-40.
+|
+| ## Discussion
+| <!-- plumb:anchor guidance -->
+|
+| Reviews find accounts that are no longer needed. The enhancements QX-17(1) and QX-17(2) automate parts of it.
+@ ctl-qx-18 8781a8ac50144b282379a9ffc62732a6
+| ---
+| id: ctl-qx-18
+| type: control
+| title: Session Lock
+| family: QX
+| code: QX-18
+| baselines: [moderate, high]
+| privacy-baseline: "false"
+| status: active
+| refs:
+|   part-of: [fam-qx]
+| ---
+|
+| # QX-18 Session Lock
+|
+| ## Statement
+| <!-- plumb:anchor statement -->
+| <!-- plumb:related ctl-qx-19 -->
+|
+| Prevent further access to the system by initiating a session lock after [Assignment: organization-defined time period] of inactivity; QX-19 ends the session later.
+|
+| ## Discussion
+| <!-- plumb:anchor guidance -->
+|
+| A session lock is a temporary action taken when a user stops work and moves away from the system.
+@ ctl-qx-19 31dd5c83d15e5a7d66805b85b34c9927
+| ---
+| id: ctl-qx-19
+| type: control
+| title: Session Termination
+| family: QX
+| code: QX-19
+| baselines: [high]
+| privacy-baseline: "false"
+| status: active
+| refs:
+|   part-of: [fam-qx]
+|   related: [ctl-qx-18]
+| ---
+|
+| # QX-19 Session Termination
+|
+| ## Statement
+| <!-- plumb:anchor statement -->
+|
+| Automatically terminate a user session after [Assignment: organization-defined conditions or trigger events].
+|
+| ## Discussion
+| <!-- plumb:anchor guidance -->
+|
+| Session termination ends all processes associated with a user's session, unlike the session lock of QX-18.
+@ ctl-qx-21 10043cf33b84b0dae3c9504b3268787e
+| ---
+| id: ctl-qx-21
+| type: control
+| title: Remote Session Logging
+| family: QX
+| code: QX-21
+| baselines: []
+| privacy-baseline: "false"
+| status: withdrawn
+| refs:
+|   part-of: [fam-qx]
+|   related: [ctl-wk-68]
+|   incorporated-into: [ctl-qx-17]
+| ---
+|
+| # QX-21 Remote Session Logging
+|
+| ## Statement
+| <!-- plumb:anchor statement -->
+|
+| Withdrawn: Incorporated into QX-17.
+@ ctl-wk-40 d28c886f34699318708468eae07ba118
+| ---
+| id: ctl-wk-40
+| type: control
+| title: Event Logging
+| family: WK
+| code: WK-40
+| baselines: [low, moderate, high]
+| privacy-baseline: "false"
+| status: active
+| refs:
+|   part-of: [fam-wk]
+|   related: [ctl-qx-17]
+| ---
+|
+| # WK-40 Event Logging
+|
+| ## Statement
+| <!-- plumb:anchor statement -->
+|
+| a. Identify the types of events that the system is capable of logging; and
+| b. Log the event types selected for account reviews under QX-17.
+|
+| ## Discussion
+| <!-- plumb:anchor guidance -->
+|
+| An event is an observable occurrence in a system.
+@ ctl-wk-54 9574ab9d1c700a899707ddd06d839089
+| ---
+| id: ctl-wk-54
+| type: control
+| title: Audit Log Storage
+| family: WK
+| code: WK-54
+| baselines: [moderate]
+| privacy-baseline: "false"
+| status: active
+| refs:
+|   part-of: [fam-wk]
+| ---
+|
+| # WK-54 Audit Log Storage
+|
+| ## Statement
+| <!-- plumb:anchor statement -->
+|
+| Allocate audit log storage capacity to accommodate the events of WK-40 and the reductions of WK-70(1).
+|
+| ## Discussion
+| <!-- plumb:anchor guidance -->
+|
+| Organizations consider the types of audit logging to be performed.
+@ ctl-wk-70 cff78747cc1cd6487e4a0837b1141fac
+| ---
+| id: ctl-wk-70
+| type: control
+| title: Audit Record Reduction
+| family: WK
+| code: WK-70
+| baselines: [high]
+| privacy-baseline: "false"
+| status: active
+| refs:
+|   part-of: [fam-wk]
+| ---
+|
+| # WK-70 Audit Record Reduction
+|
+| ## Statement
+| <!-- plumb:anchor statement -->
+| <!-- plumb:related ctl-wk-54 -->
+|
+| Provide an audit record reduction capability that supports on-demand audit review and reporting.
+|
+| ## Discussion
+| <!-- plumb:anchor guidance -->
+|
+| Audit record reduction is a process that manipulates collected audit log information.

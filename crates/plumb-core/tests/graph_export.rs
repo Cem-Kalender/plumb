@@ -120,3 +120,75 @@ fn export_is_independent_of_input_order() {
         assert_eq!(a, b, "{name}");
     }
 }
+
+/// 003 T008 (data-model.md `ExportNode.fields`, research R10): file nodes carry their declared
+/// fields and the terms field, as written, in field-name byte order (list fields as arrays);
+/// section nodes have `null`; undeclared keys and values that are neither a scalar nor a list of
+/// scalars are omitted. Expectations written by hand from the files below.
+#[test]
+fn file_nodes_carry_declared_fields() {
+    let schema = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/schema/plumb.toml"),
+    )
+    .unwrap()
+    .replace(
+        "[doc_types.rule.fields.title]",
+        "[doc_types.rule.fields.tags]\ndescription = \"Tags.\"\nkind = \"string-list\"\n[doc_types.rule.fields.owner]\ndescription = \"Owner.\"\nkind = \"string\"\n[doc_types.rule.fields.title]",
+    );
+    let mut c = Corpus::new(plumb_core::schema::parse_schema(&schema).unwrap());
+    let files = [
+        (
+            "rules/a.md",
+            "---\nid: rule-a\ntype: rule\ntitle: A\ntags:\n  - x\n  - y\nowner: finance\nextra: z\n---\n# A\n\n## S\n<!-- plumb:anchor s -->\n\nText.\n",
+        ),
+        (
+            "rules/b.md",
+            "---\nid: rule-b\ntype: rule\ntitle:\ntags: solo\nowner:\n  name: x\n---\n# B\n",
+        ),
+        (
+            "definitions/d.md",
+            "---\nid: def-d\ntype: definition\ntitle: D\ndefines:\n  - alpha\n---\n# D\n",
+        ),
+        (
+            "misc/u.md",
+            "---\nid: def-u\ntype: glossary\ntitle: U\ndefines:\n  - beta\n---\n# U\n",
+        ),
+    ];
+    for (p, t) in files {
+        c.insert_file(plumb_core::model::RelPath::new(p).unwrap(), t);
+    }
+    let e = export(&c);
+    let got: Vec<(String, Value)> = e
+        .result
+        .nodes
+        .iter()
+        .map(|n| {
+            (
+                n.address.to_string(),
+                serde_json::to_value(n).unwrap()["fields"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            (
+                "def-d".to_string(),
+                json!({"defines": ["alpha"], "title": "D"})
+            ),
+            ("def-u".to_string(), json!({"defines": ["beta"]})),
+            (
+                "rule-a".to_string(),
+                json!({"owner": "finance", "tags": ["x", "y"], "title": "A"})
+            ),
+            ("rule-a#s".to_string(), Value::Null),
+            ("rule-b".to_string(), json!({"tags": "solo"})),
+        ]
+    );
+    // Key order in the serialized JSON is field-name byte order.
+    let text = serde_json::to_string(&e.result.nodes).unwrap();
+    assert!(
+        text.contains(r#""fields":{"owner":"finance","tags":["x","y"],"title":"A"}"#),
+        "{text}"
+    );
+}

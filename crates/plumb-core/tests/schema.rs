@@ -40,6 +40,78 @@ fn schema_error_fixtures() {
     }
 }
 
+/// 003 T005: every `[mentions]` schema-error fixture produces exactly its hand-written errors
+/// (contracts/syntax.md), and the valid table parses into the configuration it states.
+#[test]
+fn mentions_schema_error_fixtures() {
+    let root =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/mentions-schema-errors");
+    let mut dirs: Vec<_> = fs::read_dir(&root)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| !p.ends_with("valid"))
+        .collect();
+    dirs.sort();
+    let names: Vec<&str> = dirs
+        .iter()
+        .map(|d| d.file_name().unwrap().to_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "duplicate-name-field",
+            "reserved-name",
+            "terms-without-terms",
+            "unknown-field",
+            "unknown-key",
+            "unknown-ref-type"
+        ]
+    );
+    for dir in dirs {
+        let text = fs::read_to_string(dir.join("plumb.toml")).unwrap();
+        let expected: Value =
+            serde_json::from_str(&fs::read_to_string(dir.join("expected.json")).unwrap()).unwrap();
+        let expected: Vec<(String, String, String)> = expected
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                (
+                    e["key"].as_str().unwrap().to_string(),
+                    e["code"].as_str().unwrap().to_string(),
+                    e["message"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+        let errors = parse_schema(&text).expect_err(&format!("{} must fail", dir.display()));
+        let got: Vec<(String, String, String)> = errors
+            .iter()
+            .map(|e| (e.key.clone(), e.code.to_string(), e.message.clone()))
+            .collect();
+        assert_eq!(got, expected, "fixture {}", dir.display());
+    }
+}
+
+#[test]
+fn mentions_table_parses_all_keys() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures");
+    let text = fs::read_to_string(root.join("mentions-schema-errors/valid/plumb.toml")).unwrap();
+    let s = parse_schema(&text).unwrap();
+    assert_eq!(s.mentions.addresses.as_deref(), Some("see-also"));
+    assert_eq!(s.mentions.terms.as_deref(), Some("uses-term"));
+    assert_eq!(s.mentions.names, ["title"]);
+    // Without the table: no suggested types, no names (only address mentions).
+    let example = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/schema/plumb.toml"),
+    )
+    .unwrap();
+    let s = parse_schema(&example).unwrap();
+    assert_eq!(s.mentions, plumb_core::schema::MentionsConfig::default());
+    assert_eq!(s.mentions.addresses, None);
+    assert_eq!(s.mentions.terms, None);
+    assert!(s.mentions.names.is_empty());
+}
+
 /// examples/schema/plumb.toml and the copy in contracts/schema-toml.md must stay identical.
 #[test]
 fn example_schema_matches_contract() {
@@ -56,7 +128,21 @@ fn example_schema_matches_contract() {
 /// Fixture schemas (relative to `tests/fixtures`) that deliberately do not extend the example
 /// schema, with the reason. Each must exist and must really deviate (checked below), so this
 /// list cannot hide drift or go stale.
-const DELIBERATE_DEVIATIONS: [(&str, &str); 4] = [
+const DELIBERATE_DEVIATIONS: [(&str, &str); 7] = [
+    (
+        "nist-slice/plumb.toml",
+        "the agent eval's NIST schema plus `code` fields and `[mentions]`, a different domain \
+         (003 T016)",
+    ),
+    (
+        "nist-slice-wrong-enhances/plumb.toml",
+        "the same schema as nist-slice (003 T016)",
+    ),
+    (
+        "mentions-schema-errors/terms-without-terms/plumb.toml",
+        "the example schema without `[terms]`, for the `terms-without-terms` error of `[mentions]` \
+         (003 T005)",
+    ),
     (
         "hooks/changes/invalid-schema/files/plumb.toml",
         "a plumb.toml that does not parse, for the hook adapters' error paths (US5)",

@@ -1,0 +1,7 @@
+[
+  {"rule": "marker.level1", "path": "rules/gamma.md", "line": 8, "value": "<!-- plumb:mention rule-beta -->", "suggestion": null},
+  {"rule": "marker.misplaced", "path": "rules/gamma.md", "line": 12, "value": "<!-- plumb:mention rule-beta -->", "suggestion": null},
+  {"rule": "marker.malformed", "path": "rules/gamma.md", "line": 16, "value": "<!-- plumb:mention -->", "suggestion": null},
+  {"rule": "marker.misplaced", "path": "rules/gamma.md", "line": 18, "value": "<!-- plumb:requires rule-beta -->", "suggestion": null},
+  {"rule": "marker.malformed", "path": "rules/gamma.md", "line": 18, "value": "<!-- plumb:mention rule-beta#bad#x -->", "suggestion": null}
+]

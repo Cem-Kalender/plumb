@@ -26,6 +26,8 @@ pub struct Heading {
     pub start: usize,
     pub text: String,
     pub markers: Vec<(MarkerKind, u32)>,
+    /// 003: mention lines of the marker block, with their source ranges.
+    pub mentions: Vec<(String, u32, Range<usize>)>,
 }
 
 /// Result of the markdown pass over one file.
@@ -61,6 +63,36 @@ pub struct TextBlock {
     /// entry `(b, s)` starts a run: block offset `b + k` is source offset `s + k` until the next
     /// entry. Sorted by `b`; the first entry has `b == 0`.
     pub offsets: Vec<(u32, u32)>,
+    /// `TextBlock.inline_markers`: inline mention markers in this block (research R4).
+    pub inline_markers: Vec<MentionMarker>,
+}
+
+/// 003 data-model.md `MentionMarker.scope`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MentionScope {
+    /// Inline form: the mentions of the block the marker is written in.
+    Block,
+    /// Marker-block form: the mentions in the heading's section and its subsections. `range` is
+    /// the source range of that heading's section (heading start to the next heading of the
+    /// same or a higher level), also when the heading has no anchor; `owner` is the innermost
+    /// anchored section containing the heading (`Document.sections` index), `None` for the file.
+    Section {
+        owner: Option<usize>,
+        range: Range<usize>,
+    },
+}
+
+/// 003 data-model.md `MentionMarker` (research R4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MentionMarker {
+    /// `MentionMarker.target`: as written (`<id>[#<anchor>]`, grammatical).
+    pub target: String,
+    /// `MentionMarker.scope`.
+    pub scope: MentionScope,
+    /// `MentionMarker.line`.
+    pub line: u32,
+    /// `MentionMarker.range`: source byte range of the comment (for `rename-id`).
+    pub range: Range<usize>,
 }
 
 impl TextBlock {
@@ -139,7 +171,7 @@ impl TextCollector {
         b.text.push_str(text);
     }
 
-    fn event(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str) {
+    fn event(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str, lines: &LineIndex) {
         match event {
             Event::Start(Tag::Paragraph | Tag::Heading { .. } | Tag::TableHead | Tag::TableRow) => {
                 self.open(true)
@@ -190,10 +222,25 @@ impl TextCollector {
                 let exact = src.get(range.clone()) == Some(t.as_ref());
                 self.push(t, range.start, exact);
             }
-            Event::Code(_)
-            | Event::InlineHtml(_)
-            | Event::InlineMath(_)
-            | Event::FootnoteReference(_) => self.push("\0", range.start, true),
+            Event::InlineHtml(html) => {
+                if !self.in_code && self.skip == 0 {
+                    for c in plumb_comments(html) {
+                        if let LineClass::Marker(MarkerKind::Mention(target)) = c.class {
+                            let at = range.start + c.range.start..range.start + c.range.end;
+                            self.block().inline_markers.push(MentionMarker {
+                                target,
+                                scope: MentionScope::Block,
+                                line: lines.line(at.start),
+                                range: at,
+                            });
+                        }
+                    }
+                }
+                self.push("\0", range.start, true);
+            }
+            Event::Code(_) | Event::InlineMath(_) | Event::FootnoteReference(_) => {
+                self.push("\0", range.start, true)
+            }
             Event::SoftBreak | Event::HardBreak => {
                 if self.current.is_some() {
                     self.push(" ", range.start, true);
@@ -308,7 +355,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
             }
             continue;
         }
-        collector.event(&event, &range, src);
+        collector.event(&event, &range, src, lines);
         if let Some((h, _)) = in_heading.as_mut() {
             match event {
                 Event::End(TagEnd::Heading(_)) => {
@@ -338,6 +385,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
                     start: range.start,
                     text: String::new(),
                     markers: Vec::new(),
+                    mentions: Vec::new(),
                 };
                 in_heading = Some((heading, containers > 0));
             }
@@ -379,13 +427,16 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     out
 }
 
-/// Plumb comments inside a paragraph or heading text (inline HTML): never markers. `start` is
-/// the source offset of the inline HTML event.
+/// Plumb comments inside a paragraph or heading text (inline HTML): never markers, except a
+/// mention marker (003), which the text collector records. `start` is the source offset of the
+/// inline HTML event.
 fn inline_html(html: &str, start: usize, lines: &LineIndex, out: &mut ParsedMarkdown) {
     for c in plumb_comments(html) {
         let line = lines.line(start + c.range.start);
         let raw = &html[c.range.clone()];
         match c.class {
+            // 003: an inline mention marker is valid (recorded with its text block).
+            LineClass::Marker(MarkerKind::Mention(_)) => {}
             LineClass::Marker(kind) => {
                 out.issues.push(misplaced(line, raw));
                 out.ignored_markers.push((kind, line));
@@ -418,15 +469,16 @@ fn html_block_markers(
         map.push((text.len(), *src_start));
         text.push_str(piece);
     }
-    let line_of = |pos: usize| {
+    let src_of = |pos: usize| {
         let (text_start, src_start) = map
             .iter()
             .rev()
             .find(|(t, _)| *t <= pos)
             .copied()
             .unwrap_or((0, 0));
-        lines.line(src_start + (pos - text_start))
+        src_start + (pos - text_start)
     };
+    let line_of = |pos: usize| lines.line(src_of(pos));
     let text = text.as_str();
     let found = plumb_comments(text);
     let mut rest = String::with_capacity(text.len());
@@ -453,7 +505,13 @@ fn html_block_markers(
                     out.issues.push(level1(line, raw));
                     out.ignored_markers.push((kind, line));
                 }
-                Some(h) => out.headings[h].markers.push((kind, line)),
+                Some(h) => match kind {
+                    MarkerKind::Mention(target) => {
+                        let at = src_of(c.range.start)..src_of(c.range.start) + c.range.len();
+                        out.headings[h].mentions.push((target, line, at));
+                    }
+                    kind => out.headings[h].markers.push((kind, line)),
+                },
                 None => {
                     out.issues.push(misplaced(line, raw));
                     out.ignored_markers.push((kind, line));

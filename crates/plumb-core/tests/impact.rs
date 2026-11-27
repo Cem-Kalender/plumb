@@ -263,3 +263,35 @@ fn validation_findings_are_counted() {
     );
     assert_eq!(broken.result.validation_findings, 5);
 }
+
+/// 003 T009: with the default reference filter (`class:hard`, research R6) impact results do
+/// not change. Every graph address of every fixture that existed before 003 (the 003 fixtures
+/// `mentions-*`, `coverage-*` and `nist-slice*` are not part of the regression), with and
+/// without `--soft`. One line per address: a digest of both JSON results. The snapshot was
+/// recorded with the code before the filter was introduced (003 phase 1) and must stay
+/// byte-identical; a changed line names the fixture and address to inspect.
+#[test]
+fn default_filter_keeps_every_impact_result() {
+    let mut out = String::new();
+    for (name, corpus) in common::corpora_with_schema() {
+        if ["mentions-", "coverage-", "nist-slice"]
+            .iter()
+            .any(|p| name.starts_with(p))
+        {
+            continue;
+        }
+        let parsed = corpus.parse();
+        let addrs: Vec<String> = parsed.graph.addresses().map(|a| a.to_string()).collect();
+        for a in addrs {
+            let mut both = String::new();
+            for soft in [false, true] {
+                let r = impact(&corpus, &ImpactRequest { target: &a, soft });
+                both.push_str(&serde_json::to_string(&r.result).unwrap());
+                both.push('\n');
+            }
+            let digest = blake3::hash(both.as_bytes()).to_hex();
+            out.push_str(&format!("{name} {a} {}\n", &digest[..16]));
+        }
+    }
+    insta::assert_snapshot!("impact_all_fixtures_default_filter", out);
+}

@@ -14,7 +14,13 @@ expression: env.to_json()
         "doc_type": "definition",
         "path": "definitions/invoice.md",
         "line": 1,
-        "parent": null
+        "parent": null,
+        "fields": {
+          "defines": [
+            "invoice"
+          ],
+          "title": "Invoice"
+        }
       },
       {
         "address": "def-invoice#meaning",
@@ -22,7 +28,8 @@ expression: env.to_json()
         "doc_type": "definition",
         "path": "definitions/invoice.md",
         "line": 10,
-        "parent": "def-invoice"
+        "parent": "def-invoice",
+        "fields": null
       },
       {
         "address": "proc-collections",
@@ -30,7 +37,10 @@ expression: env.to_json()
         "doc_type": "procedure",
         "path": "procedures/collections.md",
         "line": 1,
-        "parent": null
+        "parent": null,
+        "fields": {
+          "title": "Collect payments"
+        }
       },
       {
         "address": "proc-invoice-approval",
@@ -38,7 +48,10 @@ expression: env.to_json()
         "doc_type": "procedure",
         "path": "procedures/invoice-approval.md",
         "line": 1,
-        "parent": null
+        "parent": null,
+        "fields": {
+          "title": "Approve an invoice"
+        }
       },
       {
         "address": "proc-invoice-approval#step-1",
@@ -46,7 +59,8 @@ expression: env.to_json()
         "doc_type": "procedure",
         "path": "procedures/invoice-approval.md",
         "line": 8,
-        "parent": "proc-invoice-approval"
+        "parent": "proc-invoice-approval",
+        "fields": null
       },
       {
         "address": "proc-invoice-approval#step-2",
@@ -54,7 +68,8 @@ expression: env.to_json()
         "doc_type": "procedure",
         "path": "procedures/invoice-approval.md",
         "line": 14,
-        "parent": "proc-invoice-approval"
+        "parent": "proc-invoice-approval",
+        "fields": null
       },
       {
         "address": "proc-refunds",
@@ -62,7 +77,10 @@ expression: env.to_json()
         "doc_type": "procedure",
         "path": "procedures/refunds.md",
         "line": 1,
-        "parent": null
+        "parent": null,
+        "fields": {
+          "title": "Issue a refund"
+        }
       },
       {
         "address": "proc-refunds#step-1",
@@ -70,7 +88,8 @@ expression: env.to_json()
         "doc_type": "procedure",
         "path": "procedures/refunds.md",
         "line": 11,
-        "parent": "proc-refunds"
+        "parent": "proc-refunds",
+        "fields": null
       },
       {
         "address": "reg-late-payment",
@@ -78,7 +97,10 @@ expression: env.to_json()
         "doc_type": "regulation",
         "path": "regulations/late-payment.md",
         "line": 1,
-        "parent": null
+        "parent": null,
+        "fields": {
+          "title": "Late Payment Act"
+        }
       },
       {
         "address": "reg-late-payment#article-4",
@@ -86,7 +108,8 @@ expression: env.to_json()
         "doc_type": "regulation",
         "path": "regulations/late-payment.md",
         "line": 8,
-        "parent": "reg-late-payment"
+        "parent": "reg-late-payment",
+        "fields": null
       },
       {
         "address": "reg-late-payment#article-5",
@@ -94,7 +117,8 @@ expression: env.to_json()
         "doc_type": "regulation",
         "path": "regulations/late-payment.md",
         "line": 13,
-        "parent": "reg-late-payment"
+        "parent": "reg-late-payment",
+        "fields": null
       },
       {
         "address": "rule-discounts",
@@ -102,7 +126,10 @@ expression: env.to_json()
         "doc_type": "rule",
         "path": "rules/discounts.md",
         "line": 1,
-        "parent": null
+        "parent": null,
+        "fields": {
+          "title": "Early payment discounts"
+        }
       },
       {
         "address": "rule-late-fees",
@@ -110,7 +137,10 @@ expression: env.to_json()
         "doc_type": "rule",
         "path": "rules/late-fees.md",
         "line": 1,
-        "parent": null
+        "parent": null,
+        "fields": {
+          "title": "Late fees"
+        }
       },
       {
         "address": "rule-late-fees#fees",
@@ -118,7 +148,8 @@ expression: env.to_json()
         "doc_type": "rule",
         "path": "rules/late-fees.md",
         "line": 8,
-        "parent": "rule-late-fees"
+        "parent": "rule-late-fees",
+        "fields": null
       },
       {
         "address": "rule-payment-terms",
@@ -126,7 +157,10 @@ expression: env.to_json()
         "doc_type": "rule",
         "path": "rules/payment-terms.md",
         "line": 1,
-        "parent": null
+        "parent": null,
+        "fields": {
+          "title": "Payment terms"
+        }
       },
       {
         "address": "rule-payment-terms#grace-period",
@@ -134,7 +168,8 @@ expression: env.to_json()
         "doc_type": "rule",
         "path": "rules/payment-terms.md",
         "line": 14,
-        "parent": "rule-payment-terms#limits"
+        "parent": "rule-payment-terms#limits",
+        "fields": null
       },
       {
         "address": "rule-payment-terms#limits",
@@ -142,7 +177,8 @@ expression: env.to_json()
         "doc_type": "rule",
         "path": "rules/payment-terms.md",
         "line": 8,
-        "parent": "rule-payment-terms"
+        "parent": "rule-payment-terms",
+        "fields": null
       },
       {
         "address": "rule-payment-terms#scope",
@@ -150,7 +186,8 @@ expression: env.to_json()
         "doc_type": "rule",
         "path": "rules/payment-terms.md",
         "line": 19,
-        "parent": "rule-payment-terms"
+        "parent": "rule-payment-terms",
+        "fields": null
       }
     ],
     "edges": [

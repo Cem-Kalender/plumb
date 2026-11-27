@@ -33,7 +33,7 @@ use std::ops::Range;
 use petgraph::graph::NodeIndex;
 use serde::Serialize;
 
-use crate::graph::{CycleComponent, EdgeKind, Graph};
+use crate::graph::{CycleComponent, EdgeKind, Graph, RefFilter};
 use crate::impact::TargetError;
 use crate::model::{Address, RelPath};
 use crate::output::{RefSite, RequirementEntry};
@@ -200,6 +200,8 @@ struct Ctx<'a> {
     /// of a changed section) costs its own references, not its whole adjacency: otherwise n
     /// changed sections of one file would each scan all n sections of the file.
     adj: BTreeMap<NodeIndex, Adj<'a>>,
+    /// The references the walk follows besides containment (003 research R6): `class:hard`.
+    filter: RefFilter,
 }
 
 #[derive(Default)]
@@ -227,17 +229,6 @@ impl Walk {
             .collect();
         v.sort();
         v
-    }
-}
-
-fn hard_ref(kind: &EdgeKind) -> Option<(&str, &crate::model::Location)> {
-    match kind {
-        EdgeKind::Ref {
-            class: RefClass::Hard,
-            ref_type,
-            loc,
-        } => Some((ref_type.as_str(), loc)),
-        _ => None,
     }
 }
 
@@ -298,6 +289,7 @@ impl<'a> Ctx<'a> {
             docs,
             spans,
             adj,
+            filter: RefFilter::hard(&corpus.schema),
         }
     }
 
@@ -361,7 +353,7 @@ impl<'a> Ctx<'a> {
             let refs = x
                 .refs
                 .iter()
-                .filter(|(_, k)| hard_ref(k).is_some())
+                .filter(|(_, k)| self.filter.selects(k).is_some())
                 .map(|(t, _)| (*t, false));
             for (to, contains) in children.chain(refs) {
                 crate::work::step(1);
@@ -405,7 +397,7 @@ impl<'a> Ctx<'a> {
             let Some(x) = self.adj(u) else { continue };
             for &(t, kind) in &x.refs {
                 crate::work::step(1);
-                let Some((ref_type, loc)) = hard_ref(kind) else {
+                let Some((ref_type, loc)) = self.filter.selects(kind) else {
                     continue;
                 };
                 crate::work::lookup(w.min.len());

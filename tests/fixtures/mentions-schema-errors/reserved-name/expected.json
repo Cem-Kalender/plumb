@@ -1,0 +1,7 @@
+[
+  {
+    "key": "ref_types.mention",
+    "code": "reserved-name",
+    "message": "`mention` is reserved for mention markers"
+  }
+]

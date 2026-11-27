@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use petgraph::graph::NodeIndex;
 use serde::Serialize;
 
-use crate::graph::{CycleComponent, EdgeKind, Graph};
+use crate::graph::{CycleComponent, EdgeKind, Graph, RefFilter};
 use crate::hints::NearIndex;
 use crate::model::{Address, Location};
 use crate::parse::{Document, RawScalar};
@@ -214,6 +214,7 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
             &validation.result.cycles,
             &seeds,
             req.soft,
+            &RefFilter::hard(&corpus.schema),
             &mut result,
         ),
     }
@@ -338,6 +339,7 @@ pub fn impact_changed_parsed(
                     &validation.result.cycles,
                     &changed,
                     req.soft,
+                    &RefFilter::hard(&corpus.schema),
                     &mut result,
                 );
             }
@@ -530,12 +532,14 @@ fn ambiguous(target: &str, addr: &Address) -> TargetError {
     )
 }
 
-/// The 0-1 BFS and the entry, soft and cycle lists (FR-015–FR-018).
+/// The 0-1 BFS and the entry, soft and cycle lists (FR-015–FR-018). `filter` selects the
+/// references the traversal follows besides containment (003 research R6; `class:hard` here).
 fn compute(
     g: &Graph,
     all_cycles: &[CycleComponent],
     seeds: &[NodeIndex],
     soft: bool,
+    filter: &RefFilter,
     out: &mut ImpactResult,
 ) {
     // dist: shortest number of hard references from the seeds; containment costs 0.
@@ -554,7 +558,7 @@ fn compute(
         }
         for (source, kind) in g.incoming(n) {
             crate::work::step(1);
-            if !kind.propagates() {
+            if !filter.follows(kind) {
                 continue;
             }
             let (nd, front) = match kind {
@@ -592,20 +596,14 @@ fn compute(
         let is_source = g.outgoing(n).into_iter().any(|(to, kind)| {
             crate::work::step(1);
             crate::work::lookup(dist.len());
-            matches!(
-                kind,
-                EdgeKind::Ref {
-                    class: RefClass::Hard,
-                    ..
-                }
-            ) && dist.contains_key(&to)
+            filter.selects(kind).is_some() && dist.contains_key(&to)
         });
         if is_source {
             hard.push(ImpactEntry {
                 address: g.address(n).clone(),
                 distance: d,
                 class: "hard",
-                via: shortest_via(g, &dist, n, &mut vias).to_vec(),
+                via: shortest_via(g, filter, &dist, n, &mut vias).to_vec(),
             });
         }
     }
@@ -671,6 +669,7 @@ fn compute(
 /// containment only, so its depth is the heading depth. Sorted by (path, line), no duplicates.
 fn shortest_via<'v>(
     g: &Graph,
+    filter: &RefFilter,
     dist: &BTreeMap<NodeIndex, u32>,
     n: NodeIndex,
     vias: &'v mut BTreeMap<NodeIndex, Vec<Location>>,
@@ -684,13 +683,13 @@ fn shortest_via<'v>(
             crate::work::lookup(dist.len());
             let Some(&td) = dist.get(&to) else { continue };
             match kind {
-                EdgeKind::Ref {
-                    class: RefClass::Hard,
-                    loc,
-                    ..
-                } if td + 1 == d => via.push(loc.clone()),
+                EdgeKind::Ref { .. } if td + 1 == d => {
+                    if let Some((_, loc)) = filter.selects(kind) {
+                        via.push(loc.clone());
+                    }
+                }
                 EdgeKind::Contains if td == d => {
-                    let child = shortest_via(g, dist, to, vias);
+                    let child = shortest_via(g, filter, dist, to, vias);
                     crate::work::step(child.len());
                     via.extend_from_slice(child);
                 }
@@ -799,7 +798,8 @@ mod tests {
                 queried: true,
             };
             crate::work::take();
-            compute(&parsed.graph, &[], &seeds, true, &mut out);
+            let filter = RefFilter::hard(&c.schema);
+            compute(&parsed.graph, &[], &seeds, true, &filter, &mut out);
             let w = crate::work::take();
             assert_eq!(out.direct.len() + out.transitive.len(), n - 1);
             w
