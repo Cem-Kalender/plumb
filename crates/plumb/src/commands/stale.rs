@@ -43,18 +43,13 @@ pub fn run(cli: &Cli, env: &Env<'_>, baseline: Option<&Path>, out: &mut dyn Writ
                 .into(),
         ));
     }
-    let code = if !s.errors.is_empty() {
-        Exit::Input
-    } else if s.no_baseline {
-        Exit::NoBaseline
-    } else if s.result.counts.unresolved > 0 {
-        Exit::Negative
-    } else if s.result.counts.escalated > 0 {
+    let code = Exit::most_severe([
+        Exit::when(!s.errors.is_empty(), Exit::Input),
+        Exit::when(s.no_baseline, Exit::NoBaseline),
+        Exit::when(s.result.counts.unresolved > 0, Exit::Negative),
         // 002 FR-008: nothing unresolved, but escalated pairs wait on the user.
-        Exit::WaitingOnUser
-    } else {
-        Exit::Ok
-    };
+        Exit::when(s.result.counts.escalated > 0, Exit::WaitingOnUser),
+    ]);
     match cli.format {
         Format::Json => {
             let _ = write!(

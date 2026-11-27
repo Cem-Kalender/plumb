@@ -149,13 +149,10 @@ pub fn run(
         errors.push(input_error(&path, message));
     }
 
-    let code = if !errors.is_empty() {
-        Exit::Input
-    } else if status == Some(CheckStatus::Mismatch) {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
+    let code = Exit::most_severe([
+        Exit::when(!errors.is_empty(), Exit::Input),
+        Exit::when(status == Some(CheckStatus::Mismatch), Exit::Negative),
+    ]);
     match cli.format {
         Format::Json => {
             let result = GuideResult {

@@ -143,6 +143,8 @@ pub(crate) fn dispatch(
         } => commands::hook::run(cli, env, event, input, out),
         Command::Stale { baseline } => commands::stale::run(cli, env, baseline.as_deref(), out),
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
+        Command::Check => commands::check::run(cli, env, out),
+        Command::Status => commands::status::run(cli, env, out),
         Command::Ack {
             dependent,
             on,

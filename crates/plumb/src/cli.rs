@@ -60,6 +60,12 @@ pub enum Command {
         #[arg(long)]
         baseline: Option<PathBuf>,
     },
+    /// The completion check of the stop hook, by hand; read-only. Exit 0 complete, 6 waiting on
+    /// the user, 1 blocked.
+    Check,
+    /// Plain-language overview: what changed since the lock, what needs review, what waits on
+    /// the user, caveats, and the next step.
+    Status,
     /// Write plumb.lock (or compare with --check).
     Lock {
         #[arg(long)]
@@ -163,6 +169,8 @@ impl Command {
             Command::Validate => "validate",
             Command::Impact { .. } => "impact",
             Command::Stale { .. } => "stale",
+            Command::Check => "check",
+            Command::Status => "status",
             Command::Lock { .. } => "lock",
             Command::Ack { .. } => "ack",
             Command::Escalate { .. } => "escalate",

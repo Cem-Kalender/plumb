@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use plumb_core::acks::AckResult;
+use plumb_core::completion::Completion;
 use plumb_core::edit::EditOutput;
 use plumb_core::edit::escalate::EscalateResult;
 use plumb_core::export::GraphExport;
@@ -17,6 +18,7 @@ use plumb_core::impact::ImpactResult;
 use plumb_core::lockfile::LockResult;
 use plumb_core::output::{Envelope, HookResult};
 use plumb_core::stale::StaleResult;
+use plumb_core::status::StatusReport;
 use plumb_core::validate::ValidateResult;
 use schemars::schema_for;
 
@@ -35,6 +37,8 @@ fn generated() -> Vec<(String, String)> {
     };
     let mut v = vec![
         ("ack", pretty(schema_for!(Envelope<AckResult>))),
+        // `result` is `null` when input errors kept the check from running (exit 5).
+        ("check", pretty(schema_for!(Envelope<Option<Completion>>))),
         ("error", pretty(schema_for!(Envelope<Option<()>>))),
         ("escalate", pretty(schema_for!(Envelope<EscalateResult>))),
         ("graph", pretty(schema_for!(Envelope<GraphExport>))),
@@ -53,6 +57,7 @@ fn generated() -> Vec<(String, String)> {
         ("new", pretty(schema_for!(Envelope<EditOutput>))),
         ("rename-id", pretty(schema_for!(Envelope<EditOutput>))),
         ("stale", pretty(schema_for!(Envelope<StaleResult>))),
+        ("status", pretty(schema_for!(Envelope<StatusReport>))),
         ("validate", pretty(schema_for!(Envelope<ValidateResult>))),
     ]
     .into_iter()

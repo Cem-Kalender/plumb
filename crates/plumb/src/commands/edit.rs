@@ -86,13 +86,10 @@ fn run(
             })
             .collect();
     }
-    let code = if !errors.is_empty() {
-        Exit::Input
-    } else if e.result.refused.is_some() {
-        Exit::Negative
-    } else {
-        Exit::Ok
-    };
+    let code = Exit::most_severe([
+        Exit::when(!errors.is_empty(), Exit::Input),
+        Exit::when(e.result.refused.is_some(), Exit::Negative),
+    ]);
     let mut sorted = errors.clone();
     sorted.sort();
     let no_errors = errors.is_empty();

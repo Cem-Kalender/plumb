@@ -1,0 +1,755 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/StatusReport"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "StatusReport": {
+      "description": "data-model.md `StatusReport` (the `result` of `plumb status`; contracts/output-json.md).",
+      "type": "object",
+      "properties": {
+        "baseline": {
+          "description": "`committed` when `plumb.lock` exists, `null` when there is no lock yet.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "changed": {
+          "description": "Addresses changed since the lock, sorted by address; empty without a lock.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangedAddress"
+          }
+        },
+        "review": {
+          "description": "Unresolved stale pairs (passed-on pairs have `passed_on` set), with full texts.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StaleEntry"
+          }
+        },
+        "escalated_pairs": {
+          "description": "Escalated stale pairs, with their questions.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StaleEntry"
+          }
+        },
+        "escalated_findings": {
+          "description": "Escalated findings in files changed since the lock, with their questions.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "caveats": {
+          "description": "Every acknowledgement in `plumb.acks` with a caveat, until `ack --prune` removes it\n(FR-039).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ack"
+          }
+        },
+        "inert_escalations": {
+          "description": "Escalations that no longer apply (FR-013); `escalate --prune` removes exactly these.\nEmpty without a lock (prune needs one).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Escalation"
+          }
+        },
+        "touched_findings": {
+          "description": "Findings in files changed since the lock that are not escalated (they block).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "next_step": {
+          "$ref": "#/$defs/NextStep"
+        }
+      },
+      "required": [
+        "changed",
+        "review",
+        "escalated_pairs",
+        "escalated_findings",
+        "caveats",
+        "inert_escalations",
+        "touched_findings",
+        "next_step"
+      ]
+    },
+    "ChangedAddress": {
+      "description": "An address that changed since the lock (data-model.md `StatusReport.changed`): its\nfingerprint differs from the lock's, or the lock lacks it (new), or the lock has it and the\ncorpus no longer does (`deleted`).",
+      "type": "object",
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "deleted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "address",
+        "deleted"
+      ]
+    },
+    "Address": {
+      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "type": "string"
+    },
+    "StaleEntry": {
+      "description": "data-model.md `StaleEntry`.",
+      "type": "object",
+      "properties": {
+        "dependent": {
+          "$ref": "#/$defs/Address"
+        },
+        "dependency": {
+          "$ref": "#/$defs/Address"
+        },
+        "baseline_fp": {
+          "description": "The dependency's fingerprint in the baseline lock.",
+          "type": "string"
+        },
+        "current_fp": {
+          "description": "The dependency's fingerprint now, or `deleted`.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/StaleStatus"
+        },
+        "passed_on": {
+          "description": "002: set for passed-on pairs (FR-020).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PassedOn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "question": {
+          "description": "002: the escalation's question when `escalated` (FR-008).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "caveat": {
+          "description": "002: the acknowledgement's caveat when `acknowledged` (FR-039).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "change": {
+          "description": "002: old and new text of the changed address (FR-016); `null` until filled in.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextChange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requirements": {
+          "description": "002: direct requirements of the changed address, with text (FR-027).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementEntry"
+          }
+        }
+      },
+      "required": [
+        "dependent",
+        "dependency",
+        "baseline_fp",
+        "current_fp",
+        "status",
+        "requirements"
+      ]
+    },
+    "StaleStatus": {
+      "description": "data-model.md `StaleEntry.status`; `escalated` is new in 002 (additive, contracts/output-json.md).",
+      "type": "string",
+      "enum": [
+        "unresolved",
+        "updated",
+        "acknowledged",
+        "escalated"
+      ]
+    },
+    "PassedOn": {
+      "description": "data-model.md `PassedOn`: set for a passed-on pair (002 FR-020).",
+      "type": "object",
+      "properties": {
+        "reviewed": {
+          "description": "The acknowledged intermediate; `dependency` is what the dependent references (it, an\nenclosing section of it, or its file).",
+          "$ref": "#/$defs/Address"
+        },
+        "origin": {
+          "description": "The address whose change started the review chain.",
+          "$ref": "#/$defs/Address"
+        },
+        "origin_fp": {
+          "description": "The origin's current fingerprint.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reviewed",
+        "origin",
+        "origin_fp"
+      ]
+    },
+    "TextChange": {
+      "description": "002 data-model.md `TextChange` (FR-016, FR-018): old and new text of a changed address.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "old": {
+          "$ref": "#/$defs/OldText"
+        },
+        "new": {
+          "$ref": "#/$defs/NewText"
+        }
+      },
+      "required": [
+        "address",
+        "old",
+        "new"
+      ]
+    },
+    "OldText": {
+      "description": "`{ \"text\": … }` or `{ \"unavailable\": <reason>, \"fix\": … }`.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "$ref": "#/$defs/Unavailable"
+            },
+            "fix": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "unavailable",
+            "fix"
+          ]
+        }
+      ]
+    },
+    "Unavailable": {
+      "description": "Why the old text is unavailable (FR-018).",
+      "type": "string",
+      "enum": [
+        "no-snapshot",
+        "no-entry",
+        "fingerprint-mismatch",
+        "malformed"
+      ]
+    },
+    "NewText": {
+      "description": "`{ \"text\": … }` or `{ \"deleted\": true }`.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "deleted"
+          ]
+        }
+      ]
+    },
+    "RequirementEntry": {
+      "description": "002 data-model.md `RequirementEntry` (FR-025–FR-028).",
+      "type": "object",
+      "properties": {
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "distance": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "class": {
+          "$ref": "#/$defs/RefClass"
+        },
+        "via": {
+          "description": "The references that reached it at its shortest distance.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefSite"
+          }
+        },
+        "text": {
+          "description": "Current normalized source text, for distance-1 entries only.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "address",
+        "distance",
+        "class",
+        "via"
+      ]
+    },
+    "RefClass": {
+      "description": "data-model.md `RefType.class`.",
+      "type": "string",
+      "enum": [
+        "hard",
+        "soft"
+      ]
+    },
+    "RefSite": {
+      "description": "A reference that reached a requirement entry.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Address"
+        },
+        "type": {
+          "type": "string"
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "type",
+        "path",
+        "line"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "Finding": {
+      "description": "A validation finding (data-model.md `Finding`). `fix` is always present (FR-010);\n`suggestion` is a deterministic hint added after findings are final (Principle I).\nAll findings are errors.",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/RuleCode"
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "value": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "suggestion": {
+          "description": "Omitted from JSON when absent (contracts/findings.md: \"present when\").",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "related": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Location"
+          }
+        },
+        "escalation_question": {
+          "description": "002 (FR-004b): the question of the escalation for this finding's (path, rule, value), or\n`null`. An escalated finding is still a finding: counts and exit codes are unchanged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "path",
+        "line",
+        "value",
+        "message",
+        "fix",
+        "related"
+      ]
+    },
+    "RuleCode": {
+      "type": "string",
+      "enum": [
+        "file.encoding",
+        "frontmatter.missing",
+        "frontmatter.malformed",
+        "frontmatter.unsupported",
+        "frontmatter.duplicate-key",
+        "field.missing",
+        "field.invalid",
+        "field.unknown",
+        "id.missing",
+        "id.format",
+        "id.duplicate",
+        "type.missing",
+        "type.unknown",
+        "ref.unknown-target",
+        "ref.ambiguous-target",
+        "ref.deleted-target",
+        "ref.unknown-anchor",
+        "ref.unknown-type",
+        "ref.malformed",
+        "ref.self",
+        "marker.malformed",
+        "marker.misplaced",
+        "marker.level1",
+        "anchor.format",
+        "anchor.multiple",
+        "anchor.required",
+        "anchor.duplicate",
+        "constraint.min",
+        "constraint.max",
+        "constraint.forbid",
+        "cycle",
+        "term.duplicate",
+        "acks.not-canonical",
+        "acks.conflict",
+        "acks.malformed",
+        "escalations.not-canonical",
+        "escalations.conflict",
+        "escalations.malformed"
+      ]
+    },
+    "Location": {
+      "description": "A position in the corpus: corpus-relative path and 1-based line.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "line"
+      ]
+    },
+    "Ack": {
+      "description": "data-model.md `Acknowledgement`. Field order is the key order of the file and of JSON output;\nthe derived order is the canonical sort (key first, then content).",
+      "type": "object",
+      "properties": {
+        "dependent": {
+          "$ref": "#/$defs/Address"
+        },
+        "dependency": {
+          "$ref": "#/$defs/Address"
+        },
+        "fp": {
+          "description": "The dependency's fingerprint when acknowledged (32 lowercase hex chars).",
+          "type": "string"
+        },
+        "origin": {
+          "description": "Passed-on pairs only: the address whose change started the review chain (002 FR-022).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin_fp": {
+          "description": "The origin's fingerprint when acknowledged; present exactly when `origin` is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "description": "Non-empty text.",
+          "type": "string"
+        },
+        "caveat": {
+          "description": "Shown to the user (002 FR-039); never changes a status. Non-empty when present.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dependent",
+        "dependency",
+        "fp",
+        "reason"
+      ]
+    },
+    "Escalation": {
+      "description": "data-model.md `Escalation`. Pairs sort before findings. Serialized as the file line's object.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PairEscalation"
+        },
+        {
+          "$ref": "#/$defs/FindingEscalation"
+        }
+      ]
+    },
+    "PairEscalation": {
+      "description": "A pair escalation (data-model.md `Escalation`, kind `Pair`). Field order is the key order of\nthe file and of JSON output; the derived order is the canonical sort.",
+      "type": "object",
+      "properties": {
+        "dependent": {
+          "$ref": "#/$defs/Address"
+        },
+        "dependency": {
+          "$ref": "#/$defs/Address"
+        },
+        "fp": {
+          "description": "The dependency's fingerprint when escalated (32 lowercase hex chars).",
+          "type": "string"
+        },
+        "origin": {
+          "description": "Passed-on pairs only: the address whose change started the review chain.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Address"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin_fp": {
+          "description": "The origin's fingerprint when escalated; present exactly when `origin` is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "question": {
+          "description": "Non-empty after trimming; stored as written.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dependent",
+        "dependency",
+        "fp",
+        "question"
+      ]
+    },
+    "FindingEscalation": {
+      "description": "A finding escalation (data-model.md `Escalation`, kind `Finding`).",
+      "type": "object",
+      "properties": {
+        "finding": {
+          "$ref": "#/$defs/FindingKey"
+        },
+        "question": {
+          "description": "Non-empty after trimming; stored as written.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding",
+        "question"
+      ]
+    },
+    "FindingKey": {
+      "description": "The finding an escalation names: (path, rule, value).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "rule": {
+          "description": "A finding rule code (contracts/findings.md).",
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "rule",
+        "value"
+      ]
+    },
+    "NextStep": {
+      "description": "data-model.md `NextStep`: what to do next, in plain words, and the command that does it or\nshows the details (`null` when there is none: the user decides, or nothing is to do).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/NextStepKind"
+        },
+        "message": {
+          "type": "string"
+        },
+        "command": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    },
+    "NextStepKind": {
+      "description": "data-model.md `NextStep.kind`, in the order of the rule (FR-036).",
+      "type": "string",
+      "enum": [
+        "fix-error",
+        "fix-findings",
+        "review",
+        "wait-on-user",
+        "lock",
+        "none"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, for kind `no-corpus` and\npath-related `input` errors only; otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

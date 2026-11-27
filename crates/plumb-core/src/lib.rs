@@ -19,6 +19,7 @@ pub mod parse;
 pub mod passed_on;
 pub mod schema;
 pub mod stale;
+pub mod status;
 pub mod validate;
 mod work;
 

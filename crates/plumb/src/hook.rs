@@ -476,42 +476,96 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
     let r = &run.result;
     let outcome = r.outcome();
     let caveats = plumb_core::completion::new_caveats(&corpus);
-    let reply = |claude: Option<Value>, omitted: usize| Reply {
+    if outcome == Outcome::Complete {
+        let Some(text) = &run.text else {
+            return stop_error(vec!["the lock text is missing".into()], vec![]);
+        };
+        if let Err(m) = crate::fs::write_atomic(&root.join(crate::fs::LOCK_FILE), text) {
+            return stop_error(vec![m], vec![]);
+        }
+    }
+    let message = completion_message(&Items {
+        outcome,
+        unresolved: &r.refused_by.unresolved,
+        findings: &r.refused_by.findings,
+        escalated: &r.refused_by.escalated,
+        escalated_findings: &r.refused_by.escalated_findings,
+        caveats: &caveats,
+    });
+    let (claude, omitted) = match message {
+        None => (None, 0),
+        Some(m) if m.block => (Some(block(m.text)), m.omitted),
+        Some(m) => (Some(system_message(m.text)), m.omitted),
+    };
+    Reply {
         claude,
         truncated: omitted > 0,
         omitted,
         complete: run.complete,
         errors: vec![],
         outcome: Some(outcome),
+    }
+}
+
+/// The items of a completion check (002 FR-010): what the stop hook shows and `plumb check`
+/// prints (FR-034, SC-011).
+pub struct Items<'a> {
+    pub outcome: plumb_core::completion::Outcome,
+    pub unresolved: &'a [plumb_core::stale::StaleEntry],
+    pub findings: &'a [plumb_core::validate::finding::Finding],
+    pub escalated: &'a [plumb_core::stale::StaleEntry],
+    pub escalated_findings: &'a [plumb_core::validate::finding::Finding],
+    /// Caveats of acknowledgements added since the last lock (research R8).
+    pub caveats: &'a [plumb_core::acks::Ack],
+}
+
+impl<'a> Items<'a> {
+    pub fn of(c: &'a plumb_core::completion::Completion) -> Items<'a> {
+        Items {
+            outcome: c.outcome,
+            unresolved: &c.unresolved,
+            findings: &c.findings,
+            escalated: &c.escalated_pairs,
+            escalated_findings: &c.escalated_findings,
+            caveats: &c.new_caveats,
+        }
+    }
+}
+
+/// The completion message, capped at [`CAP`]: for `blocked` the block reason for the agent,
+/// otherwise the message for the user (`None`: nothing to say, i.e. complete without new
+/// caveats).
+pub struct Message {
+    pub block: bool,
+    pub text: String,
+    pub omitted: usize,
+}
+
+/// The completion message of `items` (FR-010–FR-012): shared by the stop hook and `plumb check`.
+pub fn completion_message(items: &Items<'_>) -> Option<Message> {
+    use plumb_core::completion::Outcome;
+    let message = |block: bool, (text, omitted): (String, usize)| {
+        Some(Message {
+            block,
+            text,
+            omitted,
+        })
     };
-    match outcome {
+    match items.outcome {
         Outcome::Complete => {
-            let Some(text) = &run.text else {
-                return stop_error(vec!["the lock text is missing".into()], vec![]);
-            };
-            if let Err(m) = crate::fs::write_atomic(&root.join(crate::fs::LOCK_FILE), text) {
-                return stop_error(vec![m], vec![]);
-            }
-            match caveat_block(&caveats) {
-                None => reply(None, 0),
-                Some(b) => {
-                    let (text, omitted) = cap(&[], &[b]);
-                    reply(Some(system_message(text)), omitted)
-                }
-            }
+            caveat_block(items.caveats).and_then(|b| message(false, cap(&[], &[b])))
         }
         Outcome::WaitingOnUser => {
-            let n = r.refused_by.escalated.len() + r.refused_by.escalated_findings.len();
+            let n = items.escalated.len() + items.escalated_findings.len();
             let head = vec![format!(
                 "plumb: waiting on your decision — the agent escalated {} to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:",
                 render::plural(n, "item", "items")
             )];
             let mut blocks = vec![];
-            if !r.refused_by.escalated.is_empty() {
+            if !items.escalated.is_empty() {
                 blocks.push(Block {
                     head: None,
-                    entries: r
-                        .refused_by
+                    entries: items
                         .escalated
                         .iter()
                         .map(|e| {
@@ -527,11 +581,10 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                     command: "plumb stale".into(),
                 });
             }
-            if !r.refused_by.escalated_findings.is_empty() {
+            if !items.escalated_findings.is_empty() {
                 blocks.push(Block {
                     head: None,
-                    entries: r
-                        .refused_by
+                    entries: items
                         .escalated_findings
                         .iter()
                         .map(|f| {
@@ -548,21 +601,20 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                     command: "plumb validate".into(),
                 });
             }
-            blocks.extend(caveat_block(&caveats));
-            let (text, omitted) = cap(&head, &blocks);
-            reply(Some(system_message(text)), omitted)
+            blocks.extend(caveat_block(items.caveats));
+            message(false, cap(&head, &blocks))
         }
         Outcome::Blocked => {
             let mut head = vec!["plumb: you cannot finish yet.".to_string()];
-            if !r.refused_by.unresolved.is_empty() {
+            if !items.unresolved.is_empty() {
                 head.push("For each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".".to_string());
             }
-            if !r.refused_by.findings.is_empty() {
+            if !items.findings.is_empty() {
                 head.push("For each validation finding below: (1) fix it; or (2) if only the user can decide, escalate it with the question for the user: plumb escalate --finding <path> --rule <rule> --value <value> --question \"…\".".to_string());
             }
             let mut blocks = Vec::new();
-            if !r.refused_by.unresolved.is_empty() {
-                let n = r.refused_by.unresolved.len();
+            if !items.unresolved.is_empty() {
+                let n = items.unresolved.len();
                 blocks.push(Block {
                     head: Some(format!(
                         "{}: {} hard dependency changed since the last lock.",
@@ -573,9 +625,7 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                         ),
                         if n == 1 { "its" } else { "their" }
                     )),
-                    entries: r
-                        .refused_by
-                        .unresolved
+                    entries: items.unresolved
                         .iter()
                         .map(|e| {
                             let mut entry = format!(
@@ -596,18 +646,17 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                     command: "plumb stale".into(),
                 });
             }
-            if !r.refused_by.findings.is_empty() {
+            if !items.findings.is_empty() {
                 blocks.push(Block {
                     head: Some(format!(
                         "Fix the {} in files you changed:",
                         render::plural(
-                            r.refused_by.findings.len(),
+                            items.findings.len(),
                             "validation finding",
                             "validation findings"
                         )
                     )),
-                    entries: r
-                        .refused_by
+                    entries: items
                         .findings
                         .iter()
                         .map(|f| {
@@ -621,12 +670,11 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                     command: "plumb validate".into(),
                 });
             }
-            let waiting: Vec<String> = r
-                .refused_by
+            let waiting: Vec<String> = items
                 .escalated
                 .iter()
                 .map(|e| format!("{} on {}{}", e.dependent, e.dependency, origin_arg(e)))
-                .chain(r.refused_by.escalated_findings.iter().map(|f| {
+                .chain(items.escalated_findings.iter().map(|f| {
                     format!(
                         "{} {} [{}]",
                         render::esc(f.path.as_str()),
@@ -645,8 +693,7 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                     command: "plumb stale".into(),
                 });
             }
-            let (text, omitted) = cap(&head, &blocks);
-            reply(Some(block(text)), omitted)
+            message(true, cap(&head, &blocks))
         }
     }
 }

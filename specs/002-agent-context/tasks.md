@@ -326,14 +326,14 @@ next-step rule (FR-034–FR-036, FR-039 display).
 
 ### Tests first
 
-- [ ] T071 [P] [US8] Write CLI goldens for `plumb check` in `crates/plumb/tests/cli_check.rs`: exit 0/6/1 on the US1 fixtures; writes nothing; the same items as the stop hook for the same fixture (SC-011 equality assertion against `hook claude stop --format json`).
-- [ ] T072 [P] [US8] Write status tests in `crates/plumb-core/tests/status.rs` and goldens in `crates/plumb/tests/cli_status.rs`. Cover the states clean, changed + unresolved, only escalated, touched findings, no lock, lock outdated, inert escalations and caveats until pruned. The next step is hand-written per FR-036 order. The text output contains no section text and the JSON has full texts. Covers data-model.md `StatusReport.next_step`, `StatusReport.caveats`.
+- [X] T071 [P] [US8] Write CLI goldens for `plumb check` in `crates/plumb/tests/cli_check.rs`: exit 0/6/1 on the US1 fixtures; writes nothing; the same items as the stop hook for the same fixture (SC-011 equality assertion against `hook claude stop --format json`).
+- [X] T072 [P] [US8] Write status tests in `crates/plumb-core/tests/status.rs` and goldens in `crates/plumb/tests/cli_status.rs`. Cover the states clean, changed + unresolved, only escalated, touched findings, no lock, lock outdated, inert escalations and caveats until pruned. The next step is hand-written per FR-036 order. The text output contains no section text and the JSON has full texts. Covers data-model.md `StatusReport.next_step`, `StatusReport.caveats`.
 
 ### Implementation
 
-- [ ] T073 [US8] Implement `crates/plumb-core/src/status.rs` (`StatusReport`, next-step rule, caveats until prune, inert escalations) (FR-035, FR-036, FR-039, FR-013). Covers data-model.md `StatusReport.next_step`, `StatusReport.caveats`.
-- [ ] T074 [US8] Add the `plumb check` and `plumb status` commands in `crates/plumb/src/cli.rs`, `crates/plumb/src/commands/check.rs` and `crates/plumb/src/commands/status.rs`, with renderers in `crates/plumb/src/render.rs` (short status text).
-- [ ] T075 [US8] Add check and status to `crates/plumb/tests/determinism.rs`; regenerate `schemas/`. Document both in `docs/exit-codes.md` and `README.md`.
+- [X] T073 [US8] Implement `crates/plumb-core/src/status.rs` (`StatusReport`, next-step rule, caveats until prune, inert escalations) (FR-035, FR-036, FR-039, FR-013). Covers data-model.md `StatusReport.next_step`, `StatusReport.caveats`.
+- [X] T074 [US8] Add the `plumb check` and `plumb status` commands in `crates/plumb/src/cli.rs`, `crates/plumb/src/commands/check.rs` and `crates/plumb/src/commands/status.rs`, with renderers in `crates/plumb/src/render.rs` (short status text).
+- [X] T075 [US8] Add check and status to `crates/plumb/tests/determinism.rs`; regenerate `schemas/`. Document both in `docs/exit-codes.md` and `README.md`.
 
 **Checkpoint**: US8 independently testable; gate passes.
 

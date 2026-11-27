@@ -41,19 +41,15 @@ pub fn run(cli: &Cli, env: &Env<'_>, check: bool, out: &mut dyn Write) -> i32 {
             });
         }
     }
-    let code = if !errors.is_empty() {
-        Exit::Input
-    } else if check {
-        if run.result.check == Some("match") {
-            Exit::Ok
-        } else {
-            Exit::Negative
-        }
-    } else if run.result.written {
-        Exit::Ok
+    let negative = if check {
+        run.result.check != Some("match")
     } else {
-        Exit::Negative
+        !run.result.written
     };
+    let code = Exit::most_severe([
+        Exit::when(!errors.is_empty(), Exit::Input),
+        Exit::when(negative, Exit::Negative),
+    ]);
     let mut sorted = errors.clone();
     sorted.sort();
     crate::emit(

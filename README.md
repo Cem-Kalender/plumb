@@ -29,8 +29,10 @@ plumb validate                  # every finding, with a fix for each; exit 1 if 
 plumb lock                      # record fingerprints in plumb.lock (commit it)
 # … edit rules/payment-terms.md …
 plumb impact --changed rules/payment-terms.md   # what the edit affects
+plumb status                    # where things stand, and the next step
 plumb stale                     # dependents whose hard dependency changed since the lock
 plumb ack proc-invoice-approval#step-1 --on rule-payment-terms#grace-period --reason "checked"
+plumb check                     # the stop hook's rule by hand: 0 complete, 6 waiting on the user, 1 blocked
 plumb lock                      # refused while anything is unresolved
 ```
 
@@ -45,12 +47,21 @@ Every command accepts `--format json` (a stable, versioned envelope; schemas in 
 | `validate` | Report every finding (schema, references, markers, anchors, constraints, cycles, terms, acks). |
 | `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file, ID or section, direct and transitive. |
 | `stale [--baseline <lock>]` | Dependents whose direct hard dependency changed since the lock. |
+| `status` | Plain-language overview: what changed since the last lock, what needs review, what waits on the user (with the questions), caveats, findings in changed files, and the one next step. Exit 0 whatever the state; JSON carries the old and new texts. |
+| `check` | The stop hook's completion check by hand, without hook input; writes nothing. Exit 0 complete, 6 waiting on the user, 1 blocked. |
 | `lock [--check]` | Write `plumb.lock`, refusing while dependents are unresolved or touched files have findings. |
 | `ack <dependent> --on <dependency> --reason <text>`, `ack --prune`, `ack --normalize` | Record that a stale dependent was reviewed. |
 | `new`, `link`, `rename-id` | Create files, insert references and rename IDs without breaking anything. |
 | `guide [--check]` | Generate agent guidance (a Claude Code skill) from the schema: the corpus root, the review workflow, decision rules (when to acknowledge, when to escalate to the user, hard or soft references) and the schema's types. |
 | `graph` | Export the full graph as JSON. |
 | `hook claude post-edit`, `hook claude stop` | Claude Code hook adapters. |
+
+`plumb status` picks its next step by a fixed rule, the first that applies: fix the input errors;
+fix the validation findings in files changed since the last lock; review the unresolved
+dependents; wait on the user's decision on the escalated items (the questions are repeated); run
+`plumb lock` (nothing is open but the lock is missing or out of date); nothing to do. The caveat
+of an acknowledgement stays listed until `plumb ack --prune` removes the acknowledgement;
+escalations that no longer apply are listed with `plumb escalate --prune` as their cleanup.
 
 ## Documentation
 

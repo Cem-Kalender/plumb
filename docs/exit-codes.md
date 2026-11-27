@@ -7,7 +7,7 @@ the CLI contracts (`specs/001-plumb-consistency-cli/contracts/cli.md`, and for c
 | Code | Meaning | Examples |
 |------|---------|----------|
 | 0 | Success; nothing to report. | Valid corpus; no unresolved stale dependents; lock written; check matches. |
-| 1 | Negative result. Output lists why. | Findings; unresolved stale dependents; lock or guide check mismatch; `ack`/`link`/`new`/`rename-id` refused; `impact` target refused (unknown, ambiguous, deleted, malformed). `impact` on a valid target exits 0 even when the corpus has findings; it reports their number (`validation_findings`). `graph` exits 1 when findings make the export incomplete (`complete: false`, FR-039); the export is still written. |
+| 1 | Negative result. Output lists why. | Findings; unresolved stale dependents; `check` blocked; lock or guide check mismatch; `ack`/`link`/`new`/`rename-id` refused; `impact` target refused (unknown, ambiguous, deleted, malformed). `impact` on a valid target exits 0 even when the corpus has findings; it reports their number (`validation_findings`). `graph` exits 1 when findings make the export incomplete (`complete: false`, FR-039); the export is still written. |
 | 2 | Usage error. | Unknown flag, missing argument (clap). |
 | 3 | Schema error. | `plumb.toml` missing, unparsable, inconsistent, or missing a description. |
 | 4 | No baseline. | `stale` or `impact --changed` with no lock and no `--baseline` (FR-023). |
@@ -54,6 +54,8 @@ read, and report which files were replaced if a rename fails partway.
 | `new`, `link`, `rename-id` | done | refused | — | corpus input errors (a malformed `plumb.acks` or `plumb.lock` included); write failures |
 | `guide`, `guide --check` | written / match | mismatch | — | the guide file cannot be read (`--check`) or written, or the default target is a symbolic link |
 | `graph` | complete export | export incomplete (findings left references out) | — | corpus input errors |
+| `check` | complete: nothing is open (exit 6 instead when every open item is escalated: waiting on the user) | blocked: unresolved dependents or non-escalated findings in changed files | — | corpus input errors (no outcome is computed; `result` is `null`) |
+| `status` | the overview was computed, whatever the state (no lock included) | — | — | corpus input errors (the overview is still printed, with the next step "fix the error") |
 | `hook claude post-edit`, `hook claude stop` | always (errors are reported in the output) | — | — | — |
 
 Exit 2 is a usage error (unknown flag, missing or conflicting arguments) and exit 3 a schema

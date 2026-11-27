@@ -283,6 +283,35 @@ fn stale_and_lock_check_generated() {
     }
 }
 
+/// US8 (T075): `check` and `status` on a generated corpus with its lock (complete, nothing to
+/// do), on the same corpus after a generated edit, and on a generated broken corpus.
+#[test]
+fn check_and_status_generated() {
+    let dir = generated_corpus(3, 1000);
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "check"], dir.path());
+        assert_eq!(out.code, 0, "{}", out.stdout);
+        let out = assert_deterministic(&["--format", fmt, "status"], dir.path());
+        assert_eq!(out.code, 0, "{}", out.stdout);
+    }
+    let g = plumb_fixtures::generate(3, 1000);
+    let (path, content) = g
+        .files
+        .iter()
+        .find(|(_, c)| c.contains("plumb:anchor"))
+        .unwrap();
+    std::fs::write(dir.path().join(path), format!("{content}\nChanged.\n")).unwrap();
+    for fmt in ["json", "text"] {
+        assert_deterministic(&["--format", fmt, "check"], dir.path());
+        assert_deterministic(&["--format", fmt, "status"], dir.path());
+    }
+    let broken = common::generated_broken_corpus(2, 1000);
+    for fmt in ["json", "text"] {
+        assert_deterministic(&["--format", fmt, "check"], broken.path());
+        assert_deterministic(&["--format", fmt, "status"], broken.path());
+    }
+}
+
 /// US4 (T077): `ack`, `ack --prune` and `ack --normalize` write files; each runs on identical
 /// copies under every lister/thread variant and the output and written bytes must match.
 #[test]
@@ -592,6 +621,17 @@ fn escalation_commands() {
             None,
             vec!["hook", "claude", "stop"],
         ),
+        // US8 (T075): check and status in every state.
+        (None, None, vec!["check"]),
+        (None, None, vec!["status"]),
+        (Some("escalated"), None, vec!["check"]),
+        (Some("finding-escalated"), None, vec!["check"]),
+        (Some("finding-escalated"), None, vec!["status"]),
+        (Some("blocked-mixed"), None, vec!["check"]),
+        (Some("blocked-mixed"), None, vec!["status"]),
+        (Some("dependency-changed-again"), None, vec!["status"]),
+        (Some("complete-caveat"), None, vec!["check"]),
+        (Some("complete-caveat"), None, vec!["status"]),
     ];
     for (variant, escalations, args) in cases {
         for fmt in ["json", "text"] {
