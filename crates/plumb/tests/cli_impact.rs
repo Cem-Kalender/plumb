@@ -194,3 +194,144 @@ fn dropped_reference_still_warns() {
     assert_eq!(v["result"]["validation_findings"], 2);
     assert_eq!(v["result"]["graph_findings"], 1);
 }
+
+/// The plain impact of `rule-payment-terms#limits` on the impact-graph fixture (as in
+/// `plain_impact_lists_queried_items_not_changed_ones`), without any warning; `refunds_line` is
+/// the line of the `requires rule-discounts` marker in procedures/refunds.md (13 unless a
+/// mutation inserts lines above it).
+fn limits_plain(refunds_line: u32) -> String {
+    format!(
+        "queried rule-payment-terms\n\
+         queried rule-payment-terms#limits\n\
+         direct 1 proc-invoice-approval#step-1 (hard) via procedures/invoice-approval.md:10\n\
+         direct 1 rule-discounts (hard) via rules/discounts.md:7\n\
+         transitive 2 proc-collections (hard) via procedures/collections.md:7\n\
+         transitive 2 proc-refunds#step-1 (hard) via procedures/refunds.md:{refunds_line}\n\
+         plumb impact: review if `rule-payment-terms#limits` changes: 2 direct dependents, 2 transitive dependents"
+    )
+}
+
+const ONE_GRAPH_FINDING: &str = "; the corpus has 1 finding that removes a document, section or reference from the graph, so dependents may be missing: run `plumb validate`";
+
+/// A copy of impact-graph with one mutation, the single finding it causes (rule, value), and
+/// whether that finding removes something from the graph.
+fn mutated(mutation: &str) -> tempfile::TempDir {
+    let dir = impact_graph_copy();
+    let d = dir.path();
+    let write = |rel: &str, text: &str| std::fs::write(d.join(rel), text).unwrap();
+    match mutation {
+        // Wrong prefix: still a valid ID, so the file is a node.
+        "id-wrong-prefix" => write(
+            "definitions/credit.md",
+            "---\nid: defn-credit\ntype: definition\ntitle: Credit\n---\n# Credit\n",
+        ),
+        // Not a single value: no usable ID, so the file is not a node.
+        "id-not-scalar" => write(
+            "definitions/credit.md",
+            "---\nid: [def-credit, def-debit]\ntype: definition\ntitle: Credit\n---\n# Credit\n",
+        ),
+        // A second anchor marker under a heading: the first anchor stays the section.
+        "anchor-multiple" => replace(
+            d,
+            "procedures/refunds.md",
+            "<!-- plumb:anchor step-1 -->\n",
+            "<!-- plumb:anchor step-1 -->\n<!-- plumb:anchor step-one -->\n",
+        ),
+        // A duplicate `title` key: the second is dropped; nothing in the graph comes from it.
+        "duplicate-title" => replace(
+            d,
+            "procedures/refunds.md",
+            "title: Issue a refund\n",
+            "title: Issue a refund\ntitle: Refund\n",
+        ),
+        // A duplicate `refs` key: the second map of references is dropped.
+        "duplicate-refs" => replace(
+            d,
+            "procedures/refunds.md",
+            "    - rule-late-fees\n",
+            "    - rule-late-fees\nrefs:\n  see-also:\n    - def-invoice\n",
+        ),
+        // An anchor longer than the 40-character limit but still a slug: still a section.
+        "anchor-too-long" => replace(
+            d,
+            "definitions/invoice.md",
+            "A request for payment.\n",
+            "A request for payment.\n\n## Notes\n<!-- plumb:anchor notes-on-the-meaning-of-an-invoice-in-this-handbook -->\n\nNotes.\n",
+        ),
+        // An anchor that is not a slug: rejected, the section is not a node.
+        "anchor-rejected" => replace(
+            d,
+            "definitions/invoice.md",
+            "A request for payment.\n",
+            "A request for payment.\n\n## Notes\n<!-- plumb:anchor Notes_X -->\n\nNotes.\n",
+        ),
+        other => panic!("unknown mutation {other}"),
+    }
+    dir
+}
+
+/// FR-038 per finding, not per rule code: a finding counts only when its document, section or
+/// reference is really missing from the graph. None of these mutations touches a dependent of
+/// `#limits`, so the lines are those of the clean fixture (with the refunds marker moved down
+/// by the lines a mutation inserts above it); only the warning differs.
+#[test]
+fn warning_depends_on_what_the_finding_dropped() {
+    for (mutation, rule, value, refunds_line, removes) in [
+        ("id-wrong-prefix", "id.format", "defn-credit", 13, false),
+        ("anchor-multiple", "anchor.multiple", "step-one", 14, false),
+        (
+            "duplicate-title",
+            "frontmatter.duplicate-key",
+            "title",
+            14,
+            false,
+        ),
+        (
+            "anchor-too-long",
+            "anchor.format",
+            "notes-on-the-meaning-of-an-invoice-in-this-handbook",
+            13,
+            false,
+        ),
+        ("id-not-scalar", "id.format", "a list", 13, true),
+        (
+            "duplicate-refs",
+            "frontmatter.duplicate-key",
+            "refs",
+            16,
+            true,
+        ),
+        ("anchor-rejected", "anchor.format", "Notes_X", 13, true),
+    ] {
+        let dir = mutated(mutation);
+        let out = plumb(&["--format", "json", "validate"], dir.path());
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        let found: Vec<(&str, &str)> = v["result"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| (f["rule"].as_str().unwrap(), f["value"].as_str().unwrap()))
+            .collect();
+        assert_eq!(found, [(rule, value)], "{mutation}");
+
+        let out = assert_deterministic(&["impact", "rule-payment-terms#limits"], dir.path());
+        assert_eq!(out.code, 0, "{mutation}: {}", out.stdout);
+        let want = if removes {
+            format!("{}{ONE_GRAPH_FINDING}\n", limits_plain(refunds_line))
+        } else {
+            format!("{}\n", limits_plain(refunds_line))
+        };
+        assert_eq!(out.stdout, want, "{mutation}");
+        let out = plumb(
+            &["--format", "json", "impact", "rule-payment-terms#limits"],
+            dir.path(),
+        );
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v["result"]["validation_findings"], 1, "{mutation}");
+        assert_eq!(
+            v["result"]["graph_findings"],
+            usize::from(removes),
+            "{mutation}"
+        );
+    }
+}

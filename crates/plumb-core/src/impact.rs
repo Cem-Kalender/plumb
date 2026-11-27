@@ -28,10 +28,10 @@ use serde::Serialize;
 
 use crate::graph::{CycleComponent, EdgeKind, Graph};
 use crate::hints::NearIndex;
-use crate::model::{Address, Location};
+use crate::model::{Address, AnchorId, Location, RelPath};
 use crate::parse::{Document, RawScalar};
-use crate::schema::RefClass;
-use crate::validate::finding::RuleCode;
+use crate::schema::{RefClass, Schema};
+use crate::validate::finding::{Finding, RuleCode};
 use crate::{Corpus, InputError, Parsed};
 
 /// What to compute impact for.
@@ -94,7 +94,7 @@ pub struct ImpactResult {
     /// non-zero count means dependents may be missing: run `plumb validate`.
     pub validation_findings: usize,
     /// 002 (additive, FR-038): the validation findings that remove a document, section or
-    /// reference from the graph and can therefore hide dependents (`removes_from_graph`).
+    /// reference from the graph and can therefore hide dependents (decided per finding, see `removes_from_graph`).
     /// Only these drive the text output's warning.
     pub graph_findings: usize,
     /// Set when the target was refused; the lists are then empty.
@@ -110,23 +110,56 @@ pub struct ImpactResult {
     pub queried: bool,
 }
 
-/// FR-038: whether a finding of this rule removes a document, section or reference from the
-/// graph (so impact may miss dependents). Conservative per rule: a file that cannot be read or
-/// whose frontmatter is not usable has no node; an ID or anchor problem leaves its document or
-/// section out (an `id.format` ID may or may not still parse); every `ref.*` and `marker.*`
-/// finding is a declared reference or anchor that is not in the graph. Field, type,
-/// constraint, cycle, term, acknowledgement and escalation findings leave the graph intact.
+/// FR-038: whether this finding removes a document, section or reference from the graph (so
+/// impact may miss dependents), decided per finding from what parsing and the graph kept:
+///
+/// - a file-level problem (`file.encoding`, `frontmatter.missing|malformed|unsupported`,
+///   `id.missing`, `id.format`) counts only when the file has no graph node (no usable ID); a
+///   wrong prefix leaves a valid ID and the node;
+/// - `frontmatter.duplicate-key` counts only when the dropped key is `refs` or a reference type
+///   (the dropped entry held references); any other dropped key is not in the graph anyway;
+/// - `anchor.format` counts only when the section is not a node (a rejected, non-slug anchor),
+///   not for a too-long slug, which is still a section; `anchor.multiple` never counts (the
+///   first anchor stays the section; references to the extra one are `ref.*` findings);
+/// - `id.duplicate`, `anchor.duplicate`, `anchor.required`, every `ref.*` and every `marker.*`
+///   finding is an ambiguous address or a declared reference or anchor that is never in the
+///   graph;
+/// - field, type, constraint, cycle, term, acknowledgement and escalation findings leave the
+///   graph intact.
+///
 /// Exhaustive on purpose: a new rule code must be classified.
-pub fn removes_from_graph(rule: RuleCode) -> bool {
-    match rule {
+fn removes_from_graph(
+    f: &Finding,
+    docs: &BTreeMap<&RelPath, &Document>,
+    parsed: &Parsed,
+    schema: &Schema,
+) -> bool {
+    let doc = docs.get(&f.path).copied();
+    let file_node = || {
+        doc.and_then(|d| d.id.as_ref())
+            .is_some_and(|id| parsed.graph.node(&Address::file(id)).is_some())
+    };
+    match f.rule {
         RuleCode::FileEncoding
         | RuleCode::FrontmatterMissing
         | RuleCode::FrontmatterMalformed
         | RuleCode::FrontmatterUnsupported
-        | RuleCode::FrontmatterDuplicateKey
         | RuleCode::IdMissing
-        | RuleCode::IdFormat
-        | RuleCode::IdDuplicate
+        | RuleCode::IdFormat => !file_node(),
+        RuleCode::FrontmatterDuplicateKey => {
+            f.value == "refs" || schema.ref_types.contains_key(f.value.as_str())
+        }
+        RuleCode::AnchorFormat => {
+            !(file_node()
+                && AnchorId::new(&f.value).is_some_and(|anchor| {
+                    let id = doc
+                        .and_then(|d| d.id.as_ref())
+                        .expect("file node has an ID");
+                    parsed.graph.node(&Address::section(id, &anchor)).is_some()
+                }))
+        }
+        RuleCode::AnchorMultiple => false,
+        RuleCode::IdDuplicate
         | RuleCode::RefUnknownTarget
         | RuleCode::RefAmbiguousTarget
         | RuleCode::RefDeletedTarget
@@ -137,8 +170,6 @@ pub fn removes_from_graph(rule: RuleCode) -> bool {
         | RuleCode::MarkerMalformed
         | RuleCode::MarkerMisplaced
         | RuleCode::MarkerLevel1
-        | RuleCode::AnchorFormat
-        | RuleCode::AnchorMultiple
         | RuleCode::AnchorRequired
         | RuleCode::AnchorDuplicate => true,
         RuleCode::FieldMissing
@@ -160,10 +191,17 @@ pub fn removes_from_graph(rule: RuleCode) -> bool {
     }
 }
 
-fn graph_findings(findings: &[crate::validate::finding::Finding]) -> usize {
+/// The number of findings that remove something from the graph (FR-038). Linear in documents
+/// and findings (plus ordered lookups).
+fn graph_findings(corpus: &Corpus, parsed: &Parsed, findings: &[Finding]) -> usize {
+    let docs: BTreeMap<&RelPath, &Document> =
+        parsed.documents.iter().map(|d| (&d.path, d)).collect();
     findings
         .iter()
-        .filter(|f| removes_from_graph(f.rule))
+        .filter(|f| {
+            crate::work::lookup(docs.len());
+            removes_from_graph(f, &docs, parsed, &corpus.schema)
+        })
         .count()
 }
 
@@ -188,7 +226,7 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
         target: req.target.to_string(),
         soft_requested: req.soft,
         validation_findings: validation.result.findings.len(),
-        graph_findings: graph_findings(&validation.result.findings),
+        graph_findings: graph_findings(corpus, &parsed, &validation.result.findings),
         refused: None,
         changed_against: None,
         queried: true,
@@ -257,7 +295,7 @@ pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChange
         target: req.target.to_string(),
         soft_requested: req.soft,
         validation_findings: validation.result.findings.len(),
-        graph_findings: graph_findings(&validation.result.findings),
+        graph_findings: graph_findings(corpus, &parsed, &validation.result.findings),
         refused: None,
         changed_against: (!no_baseline).then_some(against),
         queried: false,
@@ -697,34 +735,6 @@ mod tests {
             );
         }
         c
-    }
-
-    /// FR-038: findings that leave the graph intact never count; ones that drop a reference,
-    /// an anchor or a document do.
-    #[test]
-    fn graph_affecting_rules() {
-        for (rule, want) in [
-            (RuleCode::ConstraintMin, false),
-            (RuleCode::ConstraintMax, false),
-            (RuleCode::ConstraintForbid, false),
-            (RuleCode::FieldMissing, false),
-            (RuleCode::TypeUnknown, false),
-            (RuleCode::Cycle, false),
-            (RuleCode::TermDuplicate, false),
-            (RuleCode::AcksMalformed, false),
-            (RuleCode::EscalationsMalformed, false),
-            (RuleCode::RefUnknownTarget, true),
-            (RuleCode::RefUnknownAnchor, true),
-            (RuleCode::AnchorDuplicate, true),
-            (RuleCode::AnchorRequired, true),
-            (RuleCode::IdDuplicate, true),
-            (RuleCode::IdMissing, true),
-            (RuleCode::FrontmatterMalformed, true),
-            (RuleCode::FileEncoding, true),
-            (RuleCode::MarkerMisplaced, true),
-        ] {
-            assert_eq!(removes_from_graph(rule), want, "{}", rule.as_str());
-        }
     }
 
     /// Impact work (items touched by the BFS, the entry pass and the soft pass) is linear in
