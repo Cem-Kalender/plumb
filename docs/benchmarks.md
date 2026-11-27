@@ -340,3 +340,29 @@ about 103 ms end to end (stop rule: 120 ms; budget 200 ms). No aho-corasick fall
 (research R2, R13). Under heavy machine load (load average 15) single rounds of both binaries
 rose to 180–210 ms medians alike; the difference between them stayed within noise.
 
+
+## Coverage (003) — T051 (2026-11-27)
+
+FR-018: `plumb coverage` answers in time linear in the graph whatever the size of X, under 2 s on
+the 2,000-file corpus. Measured on the development machine (macOS, arm64).
+
+### In-memory (criterion `t051`, 10 samples, median; `plumb_fixtures::generate(1, 2000)`)
+
+| Case | Median |
+|------|--------|
+| (r) L3 shape with `--covered` (908 regulation sections → 3,597 procedure nodes, downstream, `class:hard`; 56 uncovered): parse, graph, findings count, search, lists | 27.3 ms |
+| (s) every node → every node, `class:hard` + `class:soft`, `--covered`, upstream | 32.4 ms |
+| (s) the same, downstream | 29.1 ms |
+
+### End to end, release binary
+
+`plumb coverage --from regulation --from-kind section --to procedure --direction downstream
+--covered` on the eval's corpus (`generate --seed 2026 --files 2000`, the L3 truth set of 42):
+0.12–0.13 s warm (0.57 s on the first, cold run).
+
+The work count (`coverage::tests::coverage_work_is_linear_in_the_graph`, a 500 → 2,000 rule
+chain where every X node's traversal spans the rest of the chain) grows 4.7× for 4× the input;
+a per-item traversal on the same corpora grows 16.0× and fails the same bound. With `--covered`
+the listed witness paths are output (their total length is quadratic on such a chain); the work
+besides one step per listed path step stays linear. The instruction-count bench
+`coverage_l3_covered` (gungraun) covers the L3 shape with `--covered`.

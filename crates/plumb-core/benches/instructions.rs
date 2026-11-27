@@ -187,6 +187,33 @@ fn lock_with_snapshot(c: Corpus) -> usize {
     black_box(r.snapshot.map_or(0, |s| s.len()))
 }
 
+/// 003 T051: the L3 coverage shape with `--covered` on the generated 2,000-file corpus (parse,
+/// graph, the multi-source search and the covered list).
+fn coverage_l3_request() -> plumb_core::coverage::CoverageRequest {
+    use plumb_core::coverage::{CoverageRequest, Direction, NodeKind, Selector};
+    CoverageRequest {
+        from: Selector {
+            doc_types: vec!["regulation".into()],
+            kind: NodeKind::Section,
+            where_: vec![],
+        },
+        to: Selector {
+            doc_types: vec!["procedure".into()],
+            ..Selector::default()
+        },
+        direction: Direction::Downstream,
+        covered: true,
+        ..CoverageRequest::default()
+    }
+}
+
+#[library_benchmark]
+#[bench::files_2000(corpus(&plumb_fixtures::generate(1, 2000)))]
+fn coverage_l3_covered(c: Corpus) -> usize {
+    let r = plumb_core::coverage::coverage(black_box(&c), &coverage_l3_request());
+    black_box(r.result.uncovered_count)
+}
+
 // 003 US3 (T059, SC-011): the reference profile with suggestions over every reference type.
 #[library_benchmark]
 #[bench::files_2000(locked(2000))]
@@ -211,6 +238,7 @@ library_benchmark_group!(
         check,
         stale_passed_on_and_texts,
         lock_with_snapshot,
+        coverage_l3_covered,
         ref_profile
     ]
 );

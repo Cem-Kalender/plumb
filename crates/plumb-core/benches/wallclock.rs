@@ -435,5 +435,51 @@ fn t003(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, t027, t088, t095, t003);
+/// 003 T051 (FR-018: < 2 s): the L3 coverage shape (regulation sections not reached downstream
+/// from any procedure node over hard references) with `--covered`, on the generated 2,000-file
+/// corpus (seed 1): (r) the whole query (parse, graph, findings count, search, lists), and (s)
+/// the same over every node to every node in both directions with `class:hard` and
+/// `class:soft` (the largest X and Y sets).
+fn t051(c: &mut Criterion) {
+    use plumb_core::coverage::{CoverageRequest, Direction, NodeKind, Selector, coverage};
+    let (corpus, _) = corpus_2000();
+    let l3 = CoverageRequest {
+        from: Selector {
+            doc_types: vec!["regulation".into()],
+            kind: NodeKind::Section,
+            where_: vec![],
+        },
+        to: Selector {
+            doc_types: vec!["procedure".into()],
+            ..Selector::default()
+        },
+        direction: Direction::Downstream,
+        covered: true,
+        ..CoverageRequest::default()
+    };
+    let r = coverage(&corpus, &l3).result;
+    eprintln!(
+        "T051: L3 shape: {} regulation sections, {} uncovered, {} procedure nodes",
+        r.from_count, r.uncovered_count, r.to_count
+    );
+    let mut group = c.benchmark_group("t051");
+    group.sample_size(10);
+    group.bench_function("r_coverage_l3_covered_2000", |b| {
+        b.iter(|| std::hint::black_box(coverage(&corpus, &l3)))
+    });
+    for direction in [Direction::Upstream, Direction::Downstream] {
+        let all = CoverageRequest {
+            via: vec!["class:hard".into(), "class:soft".into()],
+            direction,
+            covered: true,
+            ..CoverageRequest::default()
+        };
+        group.bench_function(format!("s_coverage_all_nodes_{direction:?}_2000"), |b| {
+            b.iter(|| std::hint::black_box(coverage(&corpus, &all)))
+        });
+    }
+    group.finish();
+}
+
+criterion_group!(benches, t027, t088, t095, t003, t051);
 criterion_main!(benches);

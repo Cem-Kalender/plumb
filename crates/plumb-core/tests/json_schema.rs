@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use plumb_core::acks::AckResult;
 use plumb_core::completion::Completion;
+use plumb_core::coverage::CoverageResult;
 use plumb_core::edit::EditOutput;
 use plumb_core::edit::escalate::EscalateResult;
 use plumb_core::export::GraphExport;
@@ -41,6 +42,7 @@ fn generated() -> Vec<(String, String)> {
         ("ack", pretty(schema_for!(Envelope<AckResult>))),
         // `result` is `null` when input errors kept the check from running (exit 5).
         ("check", pretty(schema_for!(Envelope<Option<Completion>>))),
+        ("coverage", pretty(schema_for!(Envelope<CoverageResult>))),
         ("error", pretty(schema_for!(Envelope<Option<()>>))),
         ("escalate", pretty(schema_for!(Envelope<EscalateResult>))),
         ("graph", pretty(schema_for!(Envelope<GraphExport>))),

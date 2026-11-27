@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::schema::{RefClass, Schema};
 
 /// Every tool, in the contract's order (contracts/mcp.md "Tools").
-pub const TOOL_NAMES: [&str; 13] = [
+pub const TOOL_NAMES: [&str; 14] = [
     "status",
     "check",
     "validate",
@@ -24,6 +24,7 @@ pub const TOOL_NAMES: [&str; 13] = [
     "link",
     "rename_id",
     "lock",
+    "coverage",
     "ref_profile",
 ];
 
@@ -128,6 +129,65 @@ fn ref_type(schema: Option<&Schema>) -> Value {
     v
 }
 
+/// 003 `coverage`: a selector of nodes (contracts/mcp.md), document types restricted to the
+/// schema's, each with its description.
+fn selector(description: &str, schema: Option<&Schema>) -> Value {
+    let mut item = doc_type(schema);
+    if let Some(o) = item.as_object_mut() {
+        o.remove("description");
+    }
+    json!({
+        "type": "object",
+        "description": description,
+        "properties": {
+            "doc_types": {
+                "type": "array",
+                "description": "Document types (none or absent: every type).",
+                "items": item
+            },
+            "kind": {
+                "type": "string",
+                "enum": ["file", "section", "any"],
+                "description": "Node kind (default `any`)."
+            },
+            "where": {
+                "type": "array",
+                "description": "Field conditions on the document's frontmatter, all of which must hold; a section has its file's fields. `=`: the value (for a list field: the list contains it); `!=`: not so. A missing field never satisfies `=` and always satisfies `!=`. Field names are not checked here: an unknown one is refused with a suggestion.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "field": {"type": "string"},
+                        "op": {"type": "string", "enum": ["=", "!="]},
+                        "value": {"type": "string"}
+                    },
+                    "required": ["field", "op", "value"],
+                    "additionalProperties": false
+                }
+            }
+        },
+        "additionalProperties": false
+    })
+}
+
+/// 003 `coverage.via`: the schema's reference types (as [`ref_type`]) and the two classes.
+fn via(schema: Option<&Schema>) -> Value {
+    let mut item = ref_type(schema);
+    if let Some(o) = item.as_object_mut() {
+        o.remove("description");
+        if let Some(Value::Array(one_of)) = o.get_mut("oneOf") {
+            one_of
+                .push(json!({"const": "class:hard", "description": "Every hard reference type."}));
+            one_of
+                .push(json!({"const": "class:soft", "description": "Every soft reference type."}));
+        }
+    }
+    json!({
+        "type": "array",
+        "description": "The reference types to follow, besides containment (union; default `[\"class:hard\"]`). Selected soft types are followed transitively.",
+        "items": item
+    })
+}
+
 /// The committed output schema of a command (`schemas/<command>.schema.json`).
 fn committed(command: &str) -> &'static str {
     match command {
@@ -143,6 +203,7 @@ fn committed(command: &str) -> &'static str {
         "link" => include_str!("../../../schemas/link.schema.json"),
         "rename-id" => include_str!("../../../schemas/rename-id.schema.json"),
         "lock" => include_str!("../../../schemas/lock.schema.json"),
+        "coverage" => include_str!("../../../schemas/coverage.schema.json"),
         "ref-profile" => include_str!("../../../schemas/ref-profile.schema.json"),
         other => unreachable!("no committed schema for `{other}`"),
     }
@@ -437,6 +498,53 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
             "Write plumb.lock: record the current state as the reviewed baseline. Refused while dependents are unresolved or touched files have findings. Call when the change is reviewed and complete.",
             object(vec![], &[]),
             "lock",
+        ),
+        "coverage" => (
+            "Answers 'which X have no path to (or from) any Y' in one call: X and Y by document type, node kind and frontmatter field values, over the reference types you choose. Use it for coverage questions (e.g. steps backed by no regulation, sections carried out by no procedure) instead of many impact or requirements calls. Covers declared references only.",
+            object(
+                vec![
+                    (
+                        "from",
+                        selector(
+                            "X: the nodes to check (an empty object selects every node).",
+                            schema,
+                        ),
+                    ),
+                    (
+                        "to",
+                        selector(
+                            "Y: the nodes that cover (an empty object selects every node). A Y node in X's own document never covers it.",
+                            schema,
+                        ),
+                    ),
+                    ("via", via(schema)),
+                    (
+                        "direction",
+                        json!({
+                            "type": "string",
+                            "enum": ["upstream", "downstream"],
+                            "description": "`upstream` (default): X's references lead to Y, as requirements. `downstream`: Y's references lead to X, as impact."
+                        }),
+                    ),
+                    (
+                        "max_depth",
+                        json!({
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "At most this many references on a path (1 = direct references only; default: any length)."
+                        }),
+                    ),
+                    (
+                        "covered",
+                        boolean(
+                            "Also list the covered X nodes, each with its nearest Y node (ties by address) and the path to it.",
+                        ),
+                    ),
+                    ("limit", limit()),
+                ],
+                &["from", "to"],
+            ),
+            "coverage",
         ),
         "ref_profile" => (
             "Shows which (source type → target type) pairs occur per reference type, with counts and examples, and suggests constraints to copy into plumb.toml. Use before writing or reviewing constraints, and after importing material. Never writes.",

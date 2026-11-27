@@ -14,8 +14,12 @@ FR-034.
 
 `from` and `to` are required for `coverage` (an empty object selects every node). Enum entries
 carry the schema description (002 rule: `oneOf` of `{const, description}`; reference types with the
-hard/soft sentence). `where.field` is a string; the command refuses unknown fields (exit 1,
-`fix-error`).
+hard/soft sentence). `where.field` is a string without `=`; the command refuses unknown fields (exit 1,
+`fix-error`). The tool passes each condition to the command as `--from-where-eq` /
+`--from-where-ne` (or the `--to-` forms; contracts/cli.md), so a value may contain `=` or `!=`.
+`via`, when given, must name at least one reference type or class: `via: []` is an argument
+error (exit 2, `isError`, usage envelope with code `invalid-argument`), not the default; omit
+`via` for `class:hard`.
 
 **Descriptions** (fixed text plus schema-derived enums; golden-tested):
 

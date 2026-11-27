@@ -21,12 +21,13 @@ Exit 0 means "computed"; unlinked mentions and uncovered items are never a failu
 | `--from <type>[,<type>…]` / `--to …` | all types | Document types of X / Y. `--from` or `--to` without types: `--from ''`. At least one of the `--from*` and one of the `--to*` options is required (else exit 2). |
 | `--from-kind` / `--to-kind` `file\|section\|any` | `any` | Node kind. |
 | `--from-where` / `--to-where` `<field>=<value>` or `<field>!=<value>` | none | Repeatable, all must hold. First `!=`, else first `=` splits field and value; a value may contain `=`. |
+| `--from-where-eq` / `--from-where-ne` / `--to-where-eq` / `--to-where-ne` `<field>=<value>` | none | Repeatable, unambiguous forms of the conditions (`=` and `!=`): split at the **first** `=` (field names cannot contain `=`; the value may contain anything, `!=` included). A selector's conditions are, in order: `--*-where`, `--*-where-eq`, `--*-where-ne`. The MCP tool always uses these forms. |
 | `--via <ref-type>\|class:hard\|class:soft` | `class:hard` | Repeatable; union. |
 | `--direction` | `upstream` | `upstream`: X's references lead to Y (as `requirements`). `downstream`: Y's references lead to X (as `impact`). |
 | `--max-depth <n>` | none | n ≥ 1; 1 = direct references only. |
 | `--covered` | off | Also list covered X nodes with witness and path. |
 
-Refusal (`result.refused.rule`): `unknown-doc-type`, `unknown-ref-type`, `unknown-field`
+Refusal (`result.refused.rule`): `unknown-doc-type`, `ref.unknown-type` (001's rule, as every command that refuses a reference type), `unknown-field`
 (suggestion: closest name), `invalid-selector` (no `=`, empty field). Usage errors (exit 2):
 `--max-depth 0`, a missing `--from*`/`--to*`, an unknown `--direction`.
 
