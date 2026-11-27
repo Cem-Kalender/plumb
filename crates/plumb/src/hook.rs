@@ -264,7 +264,7 @@ pub fn post_edit(
     };
     let is_file =
         plumb_core::model::RelPath::new(&rel).is_ok_and(|p| corpus.files().contains_key(&p));
-    let input_errors = crate::input_output_errors(&corpus.input_errors);
+    let input_errors = crate::located_input_errors(cli, env, &corpus.input_errors, None);
     if !input_errors.is_empty() {
         return post_error(error_lines(&input_errors), input_errors);
     }
@@ -391,7 +391,7 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
         Ok(x) => x,
         Err(errors) => return stop_error(error_lines(&errors), errors),
     };
-    let input_errors = crate::input_output_errors(&corpus.input_errors);
+    let input_errors = crate::located_input_errors(cli, env, &corpus.input_errors, None);
     if !input_errors.is_empty() {
         return stop_error(error_lines(&input_errors), input_errors);
     }
@@ -430,18 +430,24 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
                 .unresolved
                 .iter()
                 .map(|e| {
-                    format!(
-                        "- {} depends on {} ({}): plumb ack {} --on {} --reason \"…\"",
+                    let mut entry = format!(
+                        "- {} depends on {} ({}): {}",
                         e.dependent,
                         e.dependency,
-                        if e.current_fp == plumb_core::stale::DELETED {
-                            "deleted"
-                        } else {
-                            "changed"
+                        match &e.passed_on {
+                            Some(_) => render::stale_why(e),
+                            None if e.current_fp == plumb_core::stale::DELETED => {
+                                "deleted".into()
+                            }
+                            None => "changed".into(),
                         },
-                        e.dependent,
-                        e.dependency
-                    )
+                        render::ack_command(e)
+                    );
+                    for line in render::passed_on_text_lines(e) {
+                        entry.push('\n');
+                        entry.push_str(&line);
+                    }
+                    entry
                 })
                 .collect(),
             command: "plumb stale".into(),

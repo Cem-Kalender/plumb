@@ -10,7 +10,8 @@ Type definitions: [data-model.md](../data-model.md).
 ## Envelope
 
 `errors[]` entries gain `cwd` and `resolved` (string or `null`), set only for `no-corpus` and
-path-related `input` errors (FR-030, research R9). Field order: `kind`, `path`, `line`, `key`,
+path errors of kind `input` or `lock` (a file that cannot be found or read; data-model.md
+`OutputError`) (FR-030, research R9). Field order: `kind`, `path`, `line`, `key`,
 `code`, `message`, `cwd`, `resolved`.
 
 ## New results

@@ -1,5 +1,6 @@
-//! `plumb ack <dependent> --on <dependency> --reason <text>`, `ack --prune` and
-//! `ack --normalize` (US4, T082); 002: `--caveat <text>` (FR-039). Writes `plumb.acks` atomically and never through a link.
+//! `plumb ack <dependent> --on <dependency> [--origin <address>] --reason <text>
+//! [--caveat <text>]`, `ack --prune` and `ack --normalize` (US4, T082; `--origin`: 002 FR-022;
+//! `--caveat`: 002 FR-039). Writes `plumb.acks` atomically and never through a link.
 
 use std::io::Write;
 
@@ -8,11 +9,12 @@ use plumb_core::output::{Envelope, OutputError};
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render, resolve_root};
+use crate::{Env, load, located_input_errors, render, resolve_root};
 
 pub struct Args<'a> {
     pub dependent: Option<&'a str>,
     pub on: Option<&'a str>,
+    pub origin: Option<&'a str>,
     pub reason: Option<&'a str>,
     pub caveat: Option<&'a str>,
     pub prune: bool,
@@ -31,17 +33,22 @@ fn op<'a>(a: &Args<'a>) -> Result<Op<'a>, &'static str> {
             Ok(Op::Ack(AckRequest {
                 dependent,
                 dependency,
+                origin: a.origin,
                 reason,
                 caveat: a.caveat,
             }))
         }
-        (None, None, None, true, false) if a.caveat.is_none() => Ok(Op::Prune),
-        (None, None, None, false, true) if a.caveat.is_none() => Ok(Op::Normalize),
+        (None, None, None, true, false) if a.origin.is_none() && a.caveat.is_none() => {
+            Ok(Op::Prune)
+        }
+        (None, None, None, false, true) if a.origin.is_none() && a.caveat.is_none() => {
+            Ok(Op::Normalize)
+        }
         (Some(_), _, _, false, false) => {
             Err("ack needs <dependent>, --on <dependency> and --reason <text>")
         }
         _ => Err(
-            "use one of: ack <dependent> --on <dependency> --reason <text> [--caveat <text>] | ack --prune | ack --normalize",
+            "use one of: ack <dependent> --on <dependency> [--origin <address>] --reason <text> [--caveat <text>] | ack --prune | ack --normalize",
         ),
     }
 }
@@ -71,7 +78,7 @@ pub fn run(
         Op::Prune => plumb_core::acks::prune(&corpus),
         Op::Normalize => plumb_core::acks::normalize(&corpus),
     };
-    let mut errors = input_output_errors(&run.errors);
+    let mut errors = located_input_errors(cli, env, &run.errors, None);
     if let Some(text) = run.text.take() {
         let written = resolve_root(cli, env)
             .map(|root| root.join(crate::fs::ACKS_FILE))

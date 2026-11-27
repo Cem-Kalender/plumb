@@ -7,7 +7,7 @@ use plumb_core::output::{Envelope, OutputError};
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, input_output_errors, load, render};
+use crate::{Env, load, located_input_errors, render};
 
 /// Exit 5 when any input could not be read (including the baseline), 4 without a baseline,
 /// 1 with unresolved entries, otherwise 0 (contracts/cli.md).
@@ -34,18 +34,13 @@ pub fn run(cli: &Cli, env: &Env<'_>, baseline: Option<&Path>, out: &mut dyn Writ
         s.no_baseline = false;
         s.complete = false;
     }
-    let mut errors = input_output_errors(&s.errors);
+    let mut errors = located_input_errors(cli, env, &s.errors, baseline);
     if s.no_baseline {
-        errors.push(OutputError {
-            kind: "no-baseline".into(),
-            path: None,
-            line: None,
-            key: None,
-            code: None,
-            message: "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one".into(),
-        cwd: None,
-resolved: None,
-});
+        errors.push(OutputError::new(
+            "no-baseline",
+            "no baseline: there is no plumb.lock and no --baseline; run `plumb lock` to create one"
+                .into(),
+        ));
     }
     let code = if !s.errors.is_empty() {
         Exit::Input
@@ -67,6 +62,9 @@ resolved: None,
         Format::Text => {
             for e in &s.result.entries {
                 let _ = writeln!(out, "{}", render::stale_line(e));
+                for line in render::passed_on_text_lines(e) {
+                    let _ = writeln!(out, "{line}");
+                }
             }
             errors.sort();
             // The summary line already says "no baseline"; print it once.

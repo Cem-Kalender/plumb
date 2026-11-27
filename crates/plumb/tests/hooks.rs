@@ -683,3 +683,48 @@ fn error_paths_with_many_input_errors_stay_under_the_cap() {
     let (omitted, _) = notice(&r).expect("truncation notice");
     assert_eq!(omitted, 150 - shown);
 }
+
+/// 002 US3 (T049): a passed-on pair in the stop block names why it is stale, the `ack` command
+/// with its origin, and (without a snapshot, before US2) that the origin's old text is
+/// unavailable. Eval S1 on the invoicing corpus; the reason is written by hand.
+#[test]
+fn stop_block_passed_on() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("invoicing"), dir.path());
+    copy_dir(
+        &fixture_dir("passed-on-s1/changes/standard-term-45/files"),
+        dir.path(),
+    );
+    let ack = run(
+        &[
+            "ack",
+            "rule-reminders#first-reminder",
+            "--on",
+            "rule-payment-terms#standard-term",
+            "--reason",
+            "States no day count of its own.",
+        ],
+        dir.path(),
+        "",
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(ack.code, 0, "{}", ack.stdout);
+    let r = reason(&hook(
+        "stop",
+        dir.path(),
+        &stdin("stop.json", dir.path(), ""),
+    ));
+    let want = [
+        "plumb: you cannot finish yet.",
+        "For each unresolved stale dependent below, either (1) update the dependent, (2) acknowledge it with a reason: plumb ack <dependent> --on <dependency> --reason \"…\", or (3) report the unresolved dependents to the user.",
+        "4 unresolved stale dependents: their hard dependency changed since the last lock.",
+        "- proc-customer-onboarding#terms depends on rule-payment-terms#standard-term (changed): plumb ack proc-customer-onboarding#terms --on rule-payment-terms#standard-term --reason \"…\"",
+        "- proc-dunning#step-1 depends on rule-reminders#first-reminder (reviewed because its dependency rule-payment-terms#standard-term changed): plumb ack proc-dunning#step-1 --on rule-reminders#first-reminder --origin rule-payment-terms#standard-term --reason \"…\"",
+        "  old text of rule-payment-terms#standard-term: unavailable (no snapshot)",
+        "- proc-invoice-approval#step-1 depends on rule-payment-terms#standard-term (changed): plumb ack proc-invoice-approval#step-1 --on rule-payment-terms#standard-term --reason \"…\"",
+        "- proc-invoice-approval#step-2 depends on rule-payment-terms#standard-term (changed): plumb ack proc-invoice-approval#step-2 --on rule-payment-terms#standard-term --reason \"…\"",
+    ]
+    .join("\n");
+    assert_eq!(r, want);
+}

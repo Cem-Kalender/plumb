@@ -57,6 +57,7 @@ fn acknowledged() -> (Corpus, String) {
         &AckRequest {
             dependent: "proc-approval#step-1",
             dependency: "rule-payment-terms#limits",
+            origin: None,
             reason: "Step 1 checks \"the payment limit\" without a number.",
             caveat: None,
         },
@@ -94,6 +95,7 @@ fn golden_ack_refused() {
         &AckRequest {
             dependent: "proc-approval#step-2",
             dependency: "rule-payment-terms#scope",
+            origin: None,
             reason: "x",
             caveat: None,
         },

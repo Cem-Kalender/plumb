@@ -286,10 +286,16 @@ pub fn completion_check(corpus: &Corpus) -> Completion {
 fn completion_parsed(corpus: &Corpus, parsed: &Parsed) -> Completion {
     let validation = crate::validate::validate_parsed(corpus, parsed);
     let unresolved = corpus.lock.as_ref().map_or_else(Vec::new, |l| {
-        stale_against(parsed, &corpus.schema, l, &crate::acks::entries(corpus))
-            .into_iter()
-            .filter(|e| e.status == StaleStatus::Unresolved)
-            .collect()
+        stale_against(
+            parsed,
+            &corpus.schema,
+            l,
+            &crate::acks::entries(corpus),
+            &crate::escalations::entries(corpus),
+        )
+        .into_iter()
+        .filter(|e| e.status == StaleStatus::Unresolved)
+        .collect()
     });
     // Touched files (FR-024, FR-025d). Lock entries are keyed by ID, so a file with a usable ID
     // (valid and unambiguous) is matched by its file node: moving it changes only the path and
