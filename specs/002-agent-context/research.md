@@ -235,3 +235,24 @@ and get a verification task. Local Claude Code: 2.1.332.
 | `serde_json` feature `preserve_order` | cli | Edit `.claude/settings.json` without reordering the user's keys (R10). Pulls `indexmap` (deterministic, insertion-ordered). Cargo unifies features, so `serde_json::Map` becomes insertion-ordered in every crate: the task first audits every `serde_json::Value` map that reaches output (all must be built in sorted order or be structs). If the audit finds risk, the fallback is a 60-line order-preserving edit of the top-level settings object without the feature. |
 
 No other new crate: MCP (R1), line diff (R6) and snapshot (R2) are in-house.
+
+**Audit (T005, 2026-11-27) — decision: use the feature.** Every `serde_json::Value`/`json!` use
+was checked for order-dependence under `preserve_order` (which makes `serde_json::Map`
+insertion-ordered instead of sorted, in every crate, because Cargo unifies features):
+
+| Use | Order-dependent? |
+|-----|------------------|
+| `output.rs` `HookResult.claude: Option<Value>` | Carries the two `hook.rs` payloads below; no other source. |
+| `output.rs` test `Envelope::new(…, Value::Null, …)` | No: `null`, no map. The envelope itself is a struct (field order fixed). |
+| `lib.rs` `emit_errors` `Envelope::new(…, Value::Null, …)` | No: `null`, no map. |
+| `hook.rs` `block()` `json!({"decision", "reason"})` | No: insertion order equals sorted order. |
+| `hook.rs` `post_context()` `json!({"hookSpecificOutput": {"hookEventName", "additionalContext"}})` | **Yes, bytes change**: sorted gave `additionalContext` before `hookEventName`; insertion order gives `hookEventName` first. Still deterministic (fixed by the source), now matches the example in 001 contracts/cli.md, and key order has no meaning to Claude Code. No golden compares these bytes (the hook tests parse the JSON). Accepted. |
+| `hook.rs` parsing hook stdin into `Value` (post-edit, stop) | No: read by key only, never re-serialized. |
+| Also checked: `lockfile.rs`, `acks.rs` (parse, `get`/`len`/`keys().all`), `plumb-fixtures` `mutate.rs` (parse, read by key) | No: order-insensitive. |
+
+With the feature enabled, `cargo test --workspace` and `cargo test -p plumb-core --features
+json-schema` (committed `schemas/` drift test) pass unchanged; fmt and clippy `-D warnings` clean.
+`Cargo.lock` gains `foldhash 0.2.0` (serde_json's `IndexMap` hasher; affects lookup only, never
+iteration order); `indexmap` was already in the tree. The feature line in `Cargo.toml` carries a
+one-line reason. Rule for new code: any `Value` map that reaches output must be built in the
+intended order (or be a struct); do not rely on sorting.
