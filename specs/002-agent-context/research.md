@@ -23,6 +23,15 @@ and get a verification task. Local Claude Code: 2.1.332.
 - **Rationale**: the server needs five methods, no transport other than stdio, no sampling,
   resources or prompts. About 300 lines with serde types, fully deterministic and golden-testable
   as a byte stream. Principle VIII: no new dependency.
+- **Spike T004, headless part (2026-11-27, Claude Code 2.1.332, stdio server from a `--plugin-dir`
+  plugin)**: the client first sends a `server/discover` request (2026-07-28 probe, id
+  `"server-discover-probe-1"`); our `-32601` reply makes it fall back to `initialize` with
+  `protocolVersion "2025-11-25"`. Answering `2025-11-25` is accepted: server `connected`, then
+  `notifications/initialized`, `tools/list`, tool listed as `mcp__plugin_<plugin>_<server>__<tool>`
+  and callable. The 2025-06-18 fallback was not needed. Consequence for the server: unknown
+  methods, including `server/discover`, MUST get `-32601` (a hang or a crash would break the
+  fallback; product lead); the recorded-session goldens include this probe. Plugin MCP tools were deferred (the model
+  loaded the tool with ToolSearch before calling it).
 - **Alternatives**: the official Rust SDK `rmcp` 3.12 (default features pull `tokio`,
   `tokio-util`, `futures`, `uuid`, `chrono`, `base64`, `pastey`, `rmcp-macros`, plus `schemars`):
   an async runtime and roughly ten crates for a synchronous stdio loop, IDs and timestamps we
@@ -124,6 +133,16 @@ and get a verification task. Local Claude Code: 2.1.332.
     (FR-012). "Blocked": `{"decision":"block","reason":…}` (+ `systemMessage` for new caveats is not
     sent while blocked).
   - Keep the 001 caps (9,000 characters of text per field, whole-entry truncation).
+- **Spike T003, headless part (2026-11-27, Claude Code 2.1.332, plugin via `--plugin-dir`, agent
+  ran `cd sub && pwd`)**: (a) the stop proceeds: one Stop invocation (`stop_hook_active: false`),
+  result `success`, 2 turns. (c) the `systemMessage` appears in `stream-json` as
+  `{"type":"system","subtype":"informational","level":"notice","content":"Stop says: <message>"}`
+  (plus the raw stdout in the Stop `hook_response` event); the final `result` stays the agent's
+  final message. (d) after the `cd`, `CLAUDE_PROJECT_DIR` is still the project root in both the
+  PostToolUse and the Stop hook; hook input `cwd` is `<root>/sub`, and the hook process's own
+  working directory is also `<root>/sub` (so a relative `--root` without `CLAUDE_PROJECT_DIR`
+  would resolve wrongly — FR-029 confirmed necessary). **Still open**: (b) how the message is
+  shown in an interactive session (needs a person at the terminal).
 - **Unverified**: how a Stop hook's `systemMessage` is rendered in the interactive UI next to the
   final message (task: manual check with Claude Code 2.1.332, recorded in `docs/hooks.md`); whether
   the hook process's own working directory equals the post-`cd` `cwd` (irrelevant once the root is
@@ -183,6 +202,18 @@ and get a verification task. Local Claude Code: 2.1.332.
   before implementing; fallback if not accepted: write the same hooks into `.claude/settings.json`,
   the MCP server into the project `.mcp.json` and the guide into `.claude/skills/plumb/SKILL.md`
   (no plugin wrapper; still one generated, checked, committed step). See plan "Open questions".
+- **Spike T002 (2026-11-27, Claude Code 2.1.332, headless)**: `claude --plugin-dir <dir> -p` loads
+  the plugin (`system/init.plugins` entry with source `plumb@inline`), its skill (`plumb:plumb`),
+  its MCP server (`plugin:plumb:spike`, connected) and its hooks (PostToolUse and Stop both ran).
+  `${CLAUDE_PROJECT_DIR}` is substituted in hook commands in both forms: shell form (inside the
+  quoted `command` string, as contracts/plugin.md writes it) and exec form (`args` elements), and
+  in MCP stdio `args`. With `--plugin-dir`, `CLAUDE_PLUGIN_ROOT` is the directory given (no copy).
+  `claude plugin validate` passes for the plugin (only plugin-directory submission notes: README,
+  LICENSE, icon) and for the marketplace (warning: no marketplace `description`).
+- **Spike T001, headless part only**: in a folder that has not been trusted, `claude -p
+  --setting-sources project` ignores the repository `extraKnownMarketplaces`/`enabledPlugins`
+  silently (no plugin, no `plugin_errors`), as documented. The interactive part (trust, then is the
+  relative `"path": "."` marketplace accepted and the plugin active) is **still open**.
 - **Spike outcome**: pending — recorded here by the first task (T001–T003 in tasks.md): relative
   `directory` marketplace accepted yes/no; repository `enabledPlugins` honored after trust yes/no;
   chosen layout (plugin or FR-045b fallback). The product lead accepted the fallback in advance.
@@ -199,18 +230,29 @@ and get a verification task. Local Claude Code: 2.1.332.
 
 - **Facts** (verified, `mcp` page): `MAX_MCP_OUTPUT_TOKENS` defaults to 25,000 tokens; text
   results over 50,000 characters are saved to a file and replaced by a path; a warning shows above
-  10,000 tokens. Whether Claude Code passes `structuredContent` to the model is **unverified**.
-- **Decision**: each `tools/call` result has `content` = [text rendering (capped at 9,000
-  characters with 001's truncation notice), serialized JSON envelope] and `structuredContent` =
-  the JSON envelope; `outputSchema` = the command's committed JSON Schema. If the serialized
-  envelope exceeds 40,000 characters, the JSON text block is replaced by an explicit notice (size,
-  how to narrow: `address`, `limit`) and `structuredContent` carries the envelope with
-  `result_truncated: true` cut at whole entries plus `omitted` counts. `isError` is true only for
-  exit codes 2, 3 and 5; negative results (1, 4, 6) are normal results with `exit_code` in the
-  envelope's MCP wrapper.
+  10,000 tokens. Claude Code 2.1.332 passes **only `structuredContent`** to the model (spike T004,
+  below).
+- **Decision** (product lead, after spike T004): `structuredContent` carries everything the agent
+  needs: the CLI JSON envelope plus `exit_code`, `guidance` (the next step / decision guidance,
+  `NextStep` shape) and, when capped, `truncation: {truncated, omitted, full_command}`; the old →
+  new texts are in the envelope's `result`. The 40,000-character cap and whole-entry cutting apply
+  to the serialized `structuredContent`. `content` is still returned for spec-compliant clients:
+  [text rendering (9,000-character cap with 001's truncation notice), serialized
+  `structuredContent`], and says the same in text; nothing may exist only in `content`.
+  `outputSchema` = the command's committed JSON Schema extended by the three fields. `isError` is
+  true only for exit codes 2, 3 and 5; negative results (1, 4, 6) are normal results with
+  `exit_code`. Contract: [contracts/mcp.md](contracts/mcp.md) "Results".
 - **Narrowing parameters**: `address` (status, check, stale, impact, requirements, validate by
   path) and `limit` (maximum entries per list).
 - **Rationale**: Principle III (never silent), stays below every documented Claude Code threshold.
+- **Spike T004 outcome (2026-11-27, Claude Code 2.1.332, headless)**: when a `tools/call` result
+  has both `content` (a text block) and `structuredContent`, the model receives **only
+  `structuredContent`, serialized as compact JSON text**; the `content` text block does not appear
+  anywhere in the stream (checked with and without an `outputSchema` on the tool). For plumb this
+  means the text rendering in `content[0]` and the JSON text block in `content[1]` are not what the
+  model reads in Claude Code; it reads the envelope. Evidence: the stream-json `tool_result` for
+  the call is exactly `{"marker":"STRUCTURED-ONLY omega-9999","n":42}`, and the content marker
+  `alpha-1111` occurs nowhere in the stream. Decided as above (product lead).
 
 ## R12. Tool descriptions from the schema (FR-041)
 
@@ -235,3 +277,28 @@ and get a verification task. Local Claude Code: 2.1.332.
 | `serde_json` feature `preserve_order` | cli | Edit `.claude/settings.json` without reordering the user's keys (R10). Pulls `indexmap` (deterministic, insertion-ordered). Cargo unifies features, so `serde_json::Map` becomes insertion-ordered in every crate: the task first audits every `serde_json::Value` map that reaches output (all must be built in sorted order or be structs). If the audit finds risk, the fallback is a 60-line order-preserving edit of the top-level settings object without the feature. |
 
 No other new crate: MCP (R1), line diff (R6) and snapshot (R2) are in-house.
+
+**Audit (T005, 2026-11-27) — decision: use the feature.** Every `serde_json::Value`/`json!` use
+was checked for order-dependence under `preserve_order` (which makes `serde_json::Map`
+insertion-ordered instead of sorted, in every crate, because Cargo unifies features):
+
+| Use | Order-dependent? |
+|-----|------------------|
+| `output.rs` `HookResult.claude: Option<Value>` | Carries the two `hook.rs` payloads below; no other source. |
+| `output.rs` test `Envelope::new(…, Value::Null, …)` | No: `null`, no map. The envelope itself is a struct (field order fixed). |
+| `lib.rs` `emit_errors` `Envelope::new(…, Value::Null, …)` | No: `null`, no map. |
+| `hook.rs` `block()` `json!({"decision", "reason"})` | No: insertion order equals sorted order. |
+| `hook.rs` `post_context()` `json!({"hookSpecificOutput": {"hookEventName", "additionalContext"}})` | **Yes, bytes change**: sorted gave `additionalContext` before `hookEventName`; insertion order gives `hookEventName` first. Still deterministic (fixed by the source), now matches the example in 001 contracts/cli.md, and key order has no meaning to Claude Code. No golden compares these bytes (the hook tests parse the JSON). Accepted. |
+| `schemars` (feature `json-schema`): builds every schema in a `serde_json::Map` | **Yes, bytes change** (missed in the first audit, found in Phase 1 review): `schemas/*.schema.json` keys go from alphabetical to declaration order (schemars' insertion order). All 13 files regenerated with `PLUMB_UPDATE_SCHEMAS=1`; old and new parse to equal JSON (key order only). Still deterministic. The MCP `outputSchema` (built from the same schemas) inherits declaration order. Accepted (product lead). |
+| `hook.rs` parsing hook stdin into `Value` (post-edit, stop) | No: read by key only, never re-serialized. |
+| Also checked: `lockfile.rs`, `acks.rs` (parse, `get`/`len`/`keys().all`), `plumb-fixtures` `mutate.rs` (parse, read by key) | No: order-insensitive. |
+
+Byte changes, both accepted: the post-edit payload key order (`hookEventName` first) and the
+`schemas/` key order (declaration order). The first audit wrongly recorded the `json-schema` drift
+test as passing unchanged; it fails until `schemas/` is regenerated. After regeneration the full
+gate passes: fmt, clippy `-D warnings`, `cargo test --workspace`, `cargo test -p plumb-core
+--features json-schema`.
+`Cargo.lock` gains `foldhash 0.2.0` (serde_json's `IndexMap` hasher; affects lookup only, never
+iteration order); `indexmap` was already in the tree. The feature line in `Cargo.toml` carries a
+one-line reason. Rule for new code: any `Value` map that reaches output must be built in the
+intended order (or be a struct); do not rely on sorting.

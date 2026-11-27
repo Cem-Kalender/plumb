@@ -4,25 +4,25 @@
   "description": "The envelope shared by all commands.",
   "type": "object",
   "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
     "command": {
       "type": "string"
     },
     "complete": {
       "type": "boolean"
     },
+    "result": {
+      "$ref": "#/$defs/AckResult"
+    },
     "errors": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/OutputError"
       }
-    },
-    "plumb_format": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
-    },
-    "result": {
-      "$ref": "#/$defs/AckResult"
     }
   },
   "required": [
@@ -33,48 +33,6 @@
     "errors"
   ],
   "$defs": {
-    "Ack": {
-      "description": "data-model.md `Acknowledgement`.",
-      "type": "object",
-      "properties": {
-        "dependency": {
-          "$ref": "#/$defs/Address"
-        },
-        "dependent": {
-          "$ref": "#/$defs/Address"
-        },
-        "fp": {
-          "description": "The dependency's fingerprint when acknowledged (32 lowercase hex chars).",
-          "type": "string"
-        },
-        "reason": {
-          "description": "Non-empty text.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "dependent",
-        "dependency",
-        "fp",
-        "reason"
-      ]
-    },
-    "AckRefusal": {
-      "description": "Why an `ack` operation was refused. `code` is stable: `reason`, `address`, `not-stale`,\n`deleted-dependency`, `already-acknowledged`, `no-lock`, `active-entry`, `conflict`,\n`malformed`.",
-      "type": "object",
-      "properties": {
-        "code": {
-          "type": "string"
-        },
-        "message": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "code",
-        "message"
-      ]
-    },
     "AckResult": {
       "description": "The `result` object of `ack` (contracts/output-json.md); `refused` is additive.",
       "type": "object",
@@ -85,15 +43,15 @@
             "$ref": "#/$defs/Ack"
           }
         },
-        "normalized": {
-          "description": "`plumb.acks` was rewritten into canonical form (`--normalize`).",
-          "type": "boolean"
-        },
         "pruned": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Ack"
           }
+        },
+        "normalized": {
+          "description": "`plumb.acks` was rewritten into canonical form (`--normalize`).",
+          "type": "boolean"
         },
         "refused": {
           "anyOf": [
@@ -112,31 +70,65 @@
         "normalized"
       ]
     },
+    "Ack": {
+      "description": "data-model.md `Acknowledgement`.",
+      "type": "object",
+      "properties": {
+        "dependent": {
+          "$ref": "#/$defs/Address"
+        },
+        "dependency": {
+          "$ref": "#/$defs/Address"
+        },
+        "fp": {
+          "description": "The dependency's fingerprint when acknowledged (32 lowercase hex chars).",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Non-empty text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dependent",
+        "dependency",
+        "fp",
+        "reason"
+      ]
+    },
     "Address": {
       "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
       "type": "string"
+    },
+    "AckRefusal": {
+      "description": "Why an `ack` operation was refused. `code` is stable: `reason`, `address`, `not-stale`,\n`deleted-dependency`, `already-acknowledged`, `no-lock`, `active-entry`, `conflict`,\n`malformed`.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
     },
     "OutputError": {
       "description": "An input or schema error that is not a finding (exit codes 3–5).",
       "type": "object",
       "properties": {
-        "code": {
-          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "key": {
-          "description": "Dotted key in `plumb.toml`, for schema errors.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "kind": {
           "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
           "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "line": {
           "type": [
@@ -146,14 +138,22 @@
           "format": "uint32",
           "minimum": 0
         },
-        "message": {
-          "type": "string"
-        },
-        "path": {
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
         }
       },
       "required": [

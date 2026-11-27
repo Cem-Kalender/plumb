@@ -4,25 +4,25 @@
   "description": "The envelope shared by all commands.",
   "type": "object",
   "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
     "command": {
       "type": "string"
     },
     "complete": {
       "type": "boolean"
     },
+    "result": {
+      "$ref": "#/$defs/EditOutput"
+    },
     "errors": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/OutputError"
       }
-    },
-    "plumb_format": {
-      "type": "integer",
-      "format": "uint32",
-      "minimum": 0
-    },
-    "result": {
-      "$ref": "#/$defs/EditOutput"
     }
   },
   "required": [
@@ -33,56 +33,15 @@
     "errors"
   ],
   "$defs": {
-    "EditEntry": {
-      "description": "One written path in the output (contracts/output-json.md).",
-      "type": "object",
-      "properties": {
-        "kind": {
-          "description": "`create` or `modify`.",
-          "type": "string"
-        },
-        "path": {
-          "$ref": "#/$defs/RelPath"
-        }
-      },
-      "required": [
-        "path",
-        "kind"
-      ]
-    },
     "EditOutput": {
       "description": "The JSON `result` of `new`, `link` and `rename-id`: `edits` and `refused`, plus, for `new`\nonly, `id`, `fill_in` and `constraints` (additive).",
       "type": "object",
       "properties": {
-        "constraints": {
-          "type": [
-            "array",
-            "null"
-          ],
-          "items": {
-            "type": "string"
-          }
-        },
         "edits": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/EditEntry"
           }
-        },
-        "fill_in": {
-          "type": [
-            "array",
-            "null"
-          ],
-          "items": {
-            "type": "string"
-          }
-        },
-        "id": {
-          "type": [
-            "string",
-            "null"
-          ]
         },
         "refused": {
           "anyOf": [
@@ -93,92 +52,63 @@
               "type": "null"
             }
           ]
+        },
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fill_in": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "constraints": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
         "edits"
       ]
     },
-    "Location": {
-      "description": "A position in the corpus: corpus-relative path and 1-based line.",
+    "EditEntry": {
+      "description": "One written path in the output (contracts/output-json.md).",
       "type": "object",
       "properties": {
-        "line": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
         "path": {
           "$ref": "#/$defs/RelPath"
+        },
+        "kind": {
+          "description": "`create` or `modify`.",
+          "type": "string"
         }
       },
       "required": [
         "path",
-        "line"
+        "kind"
       ]
     },
-    "OutputError": {
-      "description": "An input or schema error that is not a finding (exit codes 3–5).",
-      "type": "object",
-      "properties": {
-        "code": {
-          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "key": {
-          "description": "Dotted key in `plumb.toml`, for schema errors.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "kind": {
-          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
-          "type": "string"
-        },
-        "line": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint32",
-          "minimum": 0
-        },
-        "message": {
-          "type": "string"
-        },
-        "path": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "kind",
-        "message"
-      ]
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
     },
     "Refusal": {
       "description": "Why a command was refused: a finding's fields. `path` and `line` are `null` when the problem\nis in a command argument rather than at a place in a file.",
       "type": "object",
       "properties": {
-        "fix": {
-          "type": "string"
-        },
-        "line": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "format": "uint32",
-          "minimum": 0
-        },
-        "message": {
-          "type": "string"
+        "rule": {
+          "$ref": "#/$defs/RuleCode"
         },
         "path": {
           "anyOf": [
@@ -190,14 +120,22 @@
             }
           ]
         },
-        "related": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Location"
-          }
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
         },
-        "rule": {
-          "$ref": "#/$defs/RuleCode"
+        "value": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
         },
         "suggestion": {
           "type": [
@@ -205,8 +143,11 @@
             "null"
           ]
         },
-        "value": {
-          "type": "string"
+        "related": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Location"
+          }
         }
       },
       "required": [
@@ -216,10 +157,6 @@
         "fix",
         "related"
       ]
-    },
-    "RelPath": {
-      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
-      "type": "string"
     },
     "RuleCode": {
       "type": "string",
@@ -259,6 +196,69 @@
         "acks.not-canonical",
         "acks.conflict",
         "acks.malformed"
+      ]
+    },
+    "Location": {
+      "description": "A position in the corpus: corpus-relative path and 1-based line.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "line"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "message"
       ]
     }
   }

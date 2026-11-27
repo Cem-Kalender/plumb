@@ -14,7 +14,8 @@ saphyr-parser = "0.4"
 blake3 = "1.8"
 petgraph = "0.8"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# preserve_order: `plumb plugin` edits .claude/settings.json without reordering user keys (002 research R14).
+serde_json = { version = "1", features = ["preserve_order"] }
 toml = "1"
 strsim = "0.11"
 schemars = "1.2"

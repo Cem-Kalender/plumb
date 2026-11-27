@@ -23,7 +23,7 @@ facts used are from the MCP specification revisions `2025-06-18`/`2025-11-25` an
 | `ping` | Empty result. |
 | `tools/list` | The tool definitions below, in the order listed; no pagination. |
 | `tools/call` | Runs the tool (below). |
-| other requests | JSON-RPC error `-32601` (method not found). Malformed JSON: `-32700`; invalid params: `-32602` with the offending parameter. |
+| other requests | JSON-RPC error `-32601` (method not found), never a hang or an exit. This includes `server/discover`, which Claude Code 2.1.332 sends before `initialize` (a 2026-07-28 probe); the `-32601` reply makes it fall back to `initialize` with `2025-11-25` (research R1, spike T004). Malformed JSON: `-32700`; invalid params: `-32602` with the offending parameter. |
 
 Server → client: `notifications/tools/list_changed` when, at the start of a `tools/call`, the BLAKE3
 hash of the normalized `plumb.toml` differs from the one the current tool list was built from; the
@@ -60,32 +60,56 @@ reviewed." / " Soft: informational.")}`. Byte-identical for the same schema and 
 
 ## Results
 
+Claude Code (2.1.332) passes **only `structuredContent`** to the model, serialized as JSON text; the
+`content` blocks are not shown to it (research R11, spike T004). So `structuredContent` carries
+everything the agent needs, and `content` repeats it as text for clients that read `content`.
+Nothing may exist only in `content`.
+
 ```json
 {
   "content": [
     { "type": "text", "text": "<the CLI's text output, capped at 9,000 characters>" },
-    { "type": "text", "text": "<the CLI's JSON envelope, serialized>" }
+    { "type": "text", "text": "<structuredContent, serialized>" }
   ],
-  "structuredContent": { "plumb_format": 1, "command": "status", "complete": true, "result": {}, "errors": [], "exit_code": 0 },
+  "structuredContent": {
+    "plumb_format": 1, "command": "status", "complete": true, "result": {}, "errors": [],
+    "exit_code": 0,
+    "guidance": { "kind": "review", "message": "…", "command": "…" },
+    "truncation": { "truncated": true, "omitted": 12, "full_command": "plumb stale" }
+  },
   "isError": false
 }
 ```
 
-- `structuredContent` is the CLI's `--format json` envelope plus `exit_code` (the code the CLI
-  would return). `outputSchema` in `tools/list` is the command's committed JSON Schema extended by
-  `exit_code`.
+- `structuredContent` is the CLI's `--format json` envelope plus:
+  - `exit_code`: the code the CLI would return;
+  - `guidance`: the next step / decision guidance the text rendering shows (`{kind, message,
+    command|null}`, the `NextStep` shape of data-model.md; for `status` equal to
+    `result.next_step`), present on every tool result;
+  - `truncation` (only when the result was capped): `truncated: true`, `omitted` (number of entries
+    left out, also per list inside `result` as `omitted`) and `full_command` (the CLI command that
+    returns everything, or the narrowing hint).
+  The envelope's `result` already carries the old → new texts (stale, status, requirements), so
+  they reach the model; the text rendering may shorten them, `structuredContent` does not (except
+  by whole-entry truncation below).
+- `outputSchema` in `tools/list` is the command's committed JSON Schema extended by `exit_code`,
+  `guidance` and `truncation`.
+- `content[0]` is the CLI's text rendering (9,000-character cap with 001's truncation notice); it
+  says the same as `structuredContent` (guidance, truncation, how to get the rest) in text.
+  `content[1]` is `structuredContent` serialized, for clients that ignore `structuredContent`.
 - `isError` is `true` only for exit codes 2, 3 and 5. Negative results (1), no baseline (4) and
   waiting on the user (6) are ordinary results.
-- Size (FR-042a, research R11): the text block follows 001's cap and truncation notice. If the
-  serialized envelope exceeds 40,000 characters, the second text block is replaced by
-  `plumb: structured result is N characters, above the 40,000-character limit; narrow the call
-  with "address" or "limit".`, and `structuredContent.result` is cut at whole entries with
-  `result_truncated: true` and per-list `omitted` counts. Never silent.
+- Size (FR-042a, research R11): the **40,000-character cap applies to the serialized
+  `structuredContent`**. Above it, `result` lists are cut at whole entries (never inside an entry)
+  until the serialized form fits, with per-list `omitted` counts and the `truncation` object;
+  `truncation.full_command` and `guidance` say how to narrow the call (`address`, `limit`).
+  `content[1]` is the same cut object. Never silent.
 - Write tools write exactly what the CLI writes (same `EditPlan`, same atomic writes).
 
 ## Tests
 
 A recorded session (requests in, responses out) per tool on fixture corpora, compared byte for
-byte; equality of `structuredContent` (minus `exit_code`) with the CLI's JSON for the same input
-(SC-017); a schema change mid-session producing `notifications/tools/list_changed`; a root error
-reported in every tool result.
+byte; equality of `structuredContent` (minus `exit_code`, `guidance`, `truncation`) with the CLI's
+JSON for the same input (SC-017); every fact in `content[0]` also present in `structuredContent`;
+a `server/discover` request answered with `-32601`; a schema change mid-session producing
+`notifications/tools/list_changed`; a root error reported in every tool result.
