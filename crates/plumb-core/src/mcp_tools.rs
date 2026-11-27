@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::schema::{RefClass, Schema};
 
 /// Every tool, in the contract's order (contracts/mcp.md "Tools").
-pub const TOOL_NAMES: [&str; 13] = [
+pub const TOOL_NAMES: [&str; 14] = [
     "status",
     "check",
     "validate",
@@ -25,6 +25,7 @@ pub const TOOL_NAMES: [&str; 13] = [
     "rename_id",
     "lock",
     "coverage",
+    "ref_profile",
 ];
 
 /// data-model.md `ToolDef`.
@@ -203,6 +204,7 @@ fn committed(command: &str) -> &'static str {
         "rename-id" => include_str!("../../../schemas/rename-id.schema.json"),
         "lock" => include_str!("../../../schemas/lock.schema.json"),
         "coverage" => include_str!("../../../schemas/coverage.schema.json"),
+        "ref-profile" => include_str!("../../../schemas/ref-profile.schema.json"),
         other => unreachable!("no committed schema for `{other}`"),
     }
 }
@@ -543,6 +545,19 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
                 &["from", "to"],
             ),
             "coverage",
+        ),
+        "ref_profile" => (
+            "Shows which (source type → target type) pairs occur per reference type, with counts and examples, and suggests constraints to copy into plumb.toml. Use before writing or reviewing constraints, and after importing material. Never writes.",
+            object(
+                vec![("ref_type", {
+                    let mut v = ref_type(schema);
+                    v["description"] =
+                        Value::from("Only this reference type (default: every reference type).");
+                    v
+                })],
+                &[],
+            ),
+            "ref-profile",
         ),
         other => unreachable!("unknown tool `{other}`"),
     };

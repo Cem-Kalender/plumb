@@ -214,6 +214,17 @@ fn coverage_l3_covered(c: Corpus) -> usize {
     black_box(r.result.uncovered_count)
 }
 
+// 003 US3 (T059, SC-011): the reference profile with suggestions over every reference type.
+#[library_benchmark]
+#[bench::files_2000(locked(2000))]
+fn ref_profile(c: Corpus) -> usize {
+    let p = plumb_core::profile::ref_profile(
+        black_box(&c),
+        &plumb_core::profile::ProfileRequest { ref_type: None },
+    );
+    black_box(p.result.suggestions.len())
+}
+
 library_benchmark_group!(
     name = plumb,
     benchmarks = [
@@ -227,7 +238,8 @@ library_benchmark_group!(
         check,
         stale_passed_on_and_texts,
         lock_with_snapshot,
-        coverage_l3_covered
+        coverage_l3_covered,
+        ref_profile
     ]
 );
 

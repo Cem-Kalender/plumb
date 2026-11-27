@@ -696,18 +696,28 @@ fn unambiguous_condition_forms() {
     // Selection: exactly the control whose code is WK-68 (file and sections).
     let out = plumb(
         &[
-            "--format", "json", "coverage", "--from", "control", "--from-kind", "file",
-            "--from-where-eq", "code=WK-68", "--to-where-ne", "status=active",
+            "--format",
+            "json",
+            "coverage",
+            "--from",
+            "control",
+            "--from-kind",
+            "file",
+            "--from-where-eq",
+            "code=WK-68",
+            "--to-where-ne",
+            "status=active",
         ],
         &dir,
     );
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     assert_eq!(v["result"]["from_count"], 1);
     // No `=` at all: refused as invalid-selector (exit 1), like the human form.
-    let out = plumb(
-        &["coverage", "--from-where-eq", "title", "--to", ""],
-        &dir,
-    );
+    let out = plumb(&["coverage", "--from-where-eq", "title", "--to", ""], &dir);
     assert_eq!(out.code, 1);
-    assert!(out.stdout.starts_with("error: invalid-selector: `title`"), "{}", out.stdout);
+    assert!(
+        out.stdout.starts_with("error: invalid-selector: `title`"),
+        "{}",
+        out.stdout
+    );
 }

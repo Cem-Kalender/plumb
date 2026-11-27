@@ -1344,3 +1344,23 @@ fn coverage_cases() {
         assert_eq!(&outputs[0], o, "session-coverage");
     }
 }
+
+/// 003 US3 (T054): `ref-profile` on the NIST-like fixtures, invoicing and the generated corpus.
+#[test]
+fn ref_profile_fixtures_and_generated() {
+    for fixture in ["invoicing", "nist-slice", "nist-slice-wrong-enhances"] {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["--format", fmt, "ref-profile"][..],
+                &["--format", fmt, "ref-profile", "--ref-type", "enhances"],
+            ] {
+                assert_deterministic(args, &fixture_dir(fixture));
+            }
+        }
+    }
+    let dir = generated_corpus(3, 1000);
+    for fmt in ["json", "text"] {
+        let out = assert_deterministic(&["--format", fmt, "ref-profile"], dir.path());
+        assert_eq!(out.code, 0, "{}", out.stderr);
+    }
+}

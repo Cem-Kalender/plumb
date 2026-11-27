@@ -140,7 +140,13 @@ fn request(a: &CoverageArgs) -> (CoverageRequest, Option<CoverageRefusal>) {
         &a.from_where_eq,
         &a.from_where_ne,
     );
-    let to = selector(&a.to, a.to_kind, &a.to_where, &a.to_where_eq, &a.to_where_ne);
+    let to = selector(
+        &a.to,
+        a.to_kind,
+        &a.to_where,
+        &a.to_where_eq,
+        &a.to_where_ne,
+    );
     let mut req = CoverageRequest {
         from,
         to,

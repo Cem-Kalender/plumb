@@ -85,7 +85,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 13] = [
+const SPECS: [Spec; 14] = [
     Spec {
         name: "status",
         command: "status",
@@ -291,6 +291,17 @@ const SPECS: [Spec; 13] = [
         narrow: "call coverage with narrower selectors or with `limit`",
         filter_text: true,
     },
+    // 003 US3: the profile is cut by its own rule (pairs inside each reference type, then
+    // whole suggestions): `super::ref_profile`.
+    Spec {
+        name: "ref_profile",
+        command: "ref-profile",
+        params: &[("ref_type", Kind::Str, false)],
+        write: false,
+        lists: &[],
+        narrow: "call ref_profile with `ref_type`",
+        filter_text: false,
+    },
 ];
 
 /// Checked arguments of one call.
@@ -414,8 +425,7 @@ fn selector_ok(o: &Map<String, Value>) -> bool {
             a.iter().all(|c| {
                 c.as_object().is_some_and(|c| {
                     c.len() == 3
-                        && c
-                            .get("field")
+                        && c.get("field")
                             .and_then(Value::as_str)
                             .is_some_and(|f| !f.contains('='))
                         && c.get("value").is_some_and(Value::is_string)
@@ -450,7 +460,11 @@ fn selector_args(name: &str, v: Option<&Value>) -> Vec<String> {
         // The unambiguous forms, split at the first `=`: a value may contain `!=` or `=`.
         let f = |k: &str| c[k].as_str().unwrap_or_default();
         let form = if f("op") == "!=" { "ne" } else { "eq" };
-        out.push(format!("--{name}-where-{form}={}={}", f("field"), f("value")));
+        out.push(format!(
+            "--{name}-where-{form}={}={}",
+            f("field"),
+            f("value")
+        ));
     }
     out
 }
@@ -595,6 +609,15 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             }
             let mut argv = vec!["coverage".to_string()];
             argv.extend(opts);
+            (argv, words)
+        }
+        "ref_profile" => {
+            let mut argv = vec!["ref-profile".to_string()];
+            let mut words = argv.clone();
+            if let Some(t) = a.str("ref_type") {
+                argv.push(format!("--ref-type={t}"));
+                words.extend(["--ref-type".to_string(), shell_word(t)]);
+            }
             (argv, words)
         }
         other => unreachable!("no tool `{other}`"),
@@ -752,7 +775,7 @@ fn usage_envelope(command: &str, message: &str) -> Value {
     serde_json::to_value(&env).expect("envelopes serialize")
 }
 
-fn chars(v: &Value) -> usize {
+pub(super) fn chars(v: &Value) -> usize {
     v.to_string().chars().count()
 }
 
@@ -991,6 +1014,21 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "Every selected node is covered: there are no uncovered items. Coverage follows declared references only: text that names an item without a reference does not count.".into(),
                 None,
             ),
+            "ref_profile" if code == 1 => (
+                "fix-error",
+                "The reference type was refused: correct it as `result.refused.fix` says, then call ref_profile again.".into(),
+                None,
+            ),
+            "ref_profile" if len("suggestions") == 0 => (
+                "none",
+                "No constraints to suggest. plumb never changes plumb.toml.".into(),
+                None,
+            ),
+            "ref_profile" => (
+                "none",
+                "The suggestions are text to propose to the user for plumb.toml; plumb never applies them.".into(),
+                None,
+            ),
             other => unreachable!("no tool `{other}`"),
         },
     }
@@ -1007,6 +1045,15 @@ fn result(
     mismatch: Option<&crate::context::VersionMismatch>,
 ) -> Value {
     let (kind, message, command) = guidance(spec, code, &envelope);
+    if spec.name == "ref_profile" && envelope["result"]["ref_types"].is_array() {
+        let g = super::ref_profile::Guidance {
+            kind,
+            message,
+            command,
+            narrow: spec.narrow,
+        };
+        return super::ref_profile::result(code, envelope, cli_text, full_command, &g, mismatch);
+    }
     let lists: Vec<Vec<Value>> = spec
         .lists
         .iter()
@@ -1252,7 +1299,7 @@ fn occurs(data: &str, name: &str) -> bool {
     })
 }
 
-fn clip(line: &str) -> String {
+pub(super) fn clip(line: &str) -> String {
     if line.chars().count() <= MAX_LINE {
         line.to_string()
     } else {
@@ -1263,7 +1310,7 @@ fn clip(line: &str) -> String {
 }
 
 /// 001's truncation notice (hook contract; `crate::hook::cap`).
-fn notice(omitted: usize, full_command: &str) -> String {
+pub(super) fn notice(omitted: usize, full_command: &str) -> String {
     format!(
         "plumb: list truncated, {} omitted. Full list: {full_command}",
         render::plural(omitted, "more entry", "more entries")

@@ -18,6 +18,7 @@ use plumb_core::guide::GuideResult;
 use plumb_core::impact::ImpactResult;
 use plumb_core::lockfile::LockResult;
 use plumb_core::output::{Envelope, HookResult};
+use plumb_core::profile::ProfileResult;
 use plumb_core::requirements::RequirementsResult;
 use plumb_core::stale::StaleResult;
 use plumb_core::status::StatusReport;
@@ -62,6 +63,7 @@ fn generated() -> Vec<(String, String)> {
             pretty(schema_for!(Envelope<plumb_core::plugin::PluginResult>)),
         ),
         ("new", pretty(schema_for!(Envelope<EditOutput>))),
+        ("ref-profile", pretty(schema_for!(Envelope<ProfileResult>))),
         ("rename-id", pretty(schema_for!(Envelope<EditOutput>))),
         (
             "requirements",

@@ -164,17 +164,17 @@ equality).
 
 ### Tests first (hand-written expectations)
 
-- [ ] T052 [P] [US3] Write core tests in `crates/plumb-core/tests/profile.rs` on `nist-slice`, `nist-slice-wrong-enhances` and invoicing against hand-written expectations: pairs, counts, `ProfilePair.sources`, `ProfilePair.per_document`, `ProfilePair.by_kind`, `ProfilePair.examples`, `ProfilePair.constraints` (data-model.md); `control -> control 2` on the wrong-links fixture; suggestions per FR-023 (including `forbid` control → control over `enhances` on the clean slice), none duplicating an existing constraint; untyped documents under `(none)` with no suggestion (an untyped document added to a copy).
-- [ ] T053 [P] [US3] Write the SC-009 test in `crates/plumb-core/tests/profile.rs`: append every suggestion's `ConstraintSuggestion.toml` to the schema and validate the same corpus (all fixtures and the T001 corpus): no new finding; the clean-slice suggestions applied to `nist-slice-wrong-enhances` give exactly two `constraint.forbid` findings at the references.
-- [ ] T054 [P] [US3] Write CLI goldens in `crates/plumb/tests/cli_ref_profile.rs` (text and JSON from contracts; `--ref-type`; unknown type exit 1 with suggestion; `plumb.toml` bytes unchanged after the run).
-- [ ] T055 [P] [US3] Write an MCP session golden for `ref_profile` in `crates/plumb/tests/mcp_session/`.
+- [X] T052 [P] [US3] Write core tests in `crates/plumb-core/tests/profile.rs` on `nist-slice`, `nist-slice-wrong-enhances` and invoicing against hand-written expectations: pairs, counts, `ProfilePair.sources`, `ProfilePair.per_document`, `ProfilePair.by_kind`, `ProfilePair.examples`, `ProfilePair.constraints` (data-model.md); `control -> control 2` on the wrong-links fixture; suggestions per FR-023 (including `forbid` control → control over `enhances` on the clean slice), none duplicating an existing constraint; untyped documents under `(none)` with no suggestion (an untyped document added to a copy).
+- [X] T053 [P] [US3] Write the SC-009 test in `crates/plumb-core/tests/profile.rs`: append every suggestion's `ConstraintSuggestion.toml` to the schema and validate the same corpus (all fixtures and the T001 corpus): no new finding; the clean-slice suggestions applied to `nist-slice-wrong-enhances` give exactly two `constraint.forbid` findings at the references.
+- [X] T054 [P] [US3] Write CLI goldens in `crates/plumb/tests/cli_ref_profile.rs` (text and JSON from contracts; `--ref-type`; unknown type exit 1 with suggestion; `plumb.toml` bytes unchanged after the run).
+- [X] T055 [P] [US3] Write an MCP session golden for `ref_profile` in `crates/plumb/tests/mcp_session/`.
 
 ### Implementation
 
-- [ ] T056 [US3] Extract the per-document reference counting from `crates/plumb-core/src/validate/constraints.rs` into a shared function (research R8); validate goldens unchanged.
-- [ ] T057 [US3] Implement `crates/plumb-core/src/profile.rs`: data-model.md `RefTypeProfile.ref_type`, `.class`, `.total`, `.pairs`; `ProfilePair.from_type`, `.to_type`, `.count` (with the fields T052 tests); suggestions with `ConstraintSuggestion.rule`, `.ref_type`, `.from`, `.to`, `.description`, `.toml` (contracts/syntax.md key order and description templates); and `ProfileResult.ref_types`, `.suggestions`, `.graph_findings`, `.refused`; generate `schemas/ref-profile.schema.json`.
-- [ ] T058 [US3] Add `plumb ref-profile` to `cli.rs`, `crates/plumb/src/commands/ref_profile.rs` and `render.rs`.
-- [ ] T059 [US3] Add the `ref_profile` MCP tool (`mcp_tools.rs`, `mcp/tools.rs`) and a gungraun benchmark in `crates/plumb-core/benches/instructions.rs`.
+- [X] T056 [US3] Extract the per-document reference counting from `crates/plumb-core/src/validate/constraints.rs` into a shared function (research R8); validate goldens unchanged.
+- [X] T057 [US3] Implement `crates/plumb-core/src/profile.rs`: data-model.md `RefTypeProfile.ref_type`, `.class`, `.total`, `.pairs`; `ProfilePair.from_type`, `.to_type`, `.count` (with the fields T052 tests); suggestions with `ConstraintSuggestion.rule`, `.ref_type`, `.from`, `.to`, `.description`, `.toml` (contracts/syntax.md key order and description templates); and `ProfileResult.ref_types`, `.suggestions`, `.graph_findings`, `.refused`; generate `schemas/ref-profile.schema.json`.
+- [X] T058 [US3] Add `plumb ref-profile` to `cli.rs`, `crates/plumb/src/commands/ref_profile.rs` and `render.rs`.
+- [X] T059 [US3] Add the `ref_profile` MCP tool (`mcp_tools.rs`, `mcp/tools.rs`) and a gungraun benchmark in `crates/plumb-core/benches/instructions.rs`.
 
 **Checkpoint**: US3 independently testable; exit gate passes.
 

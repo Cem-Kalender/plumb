@@ -210,6 +210,9 @@ pub(crate) fn dispatch(
             err,
         ),
         Command::Graph => commands::graph::run(cli, env, out),
+        Command::RefProfile { ref_type } => {
+            commands::ref_profile::run(cli, env, ref_type.as_deref(), out)
+        }
         Command::Plugin {
             layout,
             project,
