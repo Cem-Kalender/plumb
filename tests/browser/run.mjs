@@ -115,6 +115,19 @@ const corpora = {
     // `type.missing` of `untyped.md`, as `view-edge`.
     exit: 1,
   },
+  // US6 (search.mjs): a copy of invoicing with three documents that put one result in each
+  // match class of the query `rule-payment`: ID equal (`rule-payment`), label prefix
+  // (`Rule-payment exceptions`, other case), other match (a label containing it).
+  'invoicing-search': {
+    root: () => {
+      const dir = copyCorpus(path.join(fixtures, 'invoicing'), path.join(tmp, 'corpus-invoicing-search'));
+      fs.writeFileSync(path.join(dir, 'rules', 'payment.md'), '---\nid: rule-payment\ntype: rule\ntitle: Pay within the term\n---\n\n# Pay within the term\n\nCustomers pay within the agreed term.\n');
+      fs.writeFileSync(path.join(dir, 'definitions', 'zz-exception.md'), '---\nid: def-exception\ntype: definition\ntitle: Rule-payment exceptions\n---\n\n# Exceptions\n\nCases where the payment rule does not apply.\n');
+      fs.writeFileSync(path.join(dir, 'procedures', 'apply-rule.md'), '---\nid: proc-apply-rule\ntype: procedure\ntitle: Apply the rule-payment check\nrefs:\n  requires:\n    - rule-payment\n---\n\n# Apply the check\n\nCheck the term before sending.\n');
+      return dir;
+    },
+    exit: 0,
+  },
   // US5: `view-edge` variants (README "Variants"); exit 1 for the untyped document's finding.
   'view-edge-family': { root: () => edgeVariant('family'), exit: 1 },
   'view-edge-hide-ref-types': { root: () => edgeVariant('hide-ref-types'), exit: 1 },

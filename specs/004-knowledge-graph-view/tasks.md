@@ -235,11 +235,11 @@ the title, in the data, the report and the page; the guide paragraph.
 
 ### Tests first (hand-written expectations)
 
-- [ ] T059 [P] [US6] Write the browser suite `tests/browser/search.mjs` (contracts/html.md "Test obligations", row 7), both viewports (keyboard on the laptop, taps on the phone): on invoicing, `payment` lists the hand-written results in the contract's order (exact ID, prefix, others, by path) with title and path; an ID fragment and a path fragment (`procedures/dun`) find their documents; ↓/↑ wrap; Enter → `selected()` is the document, `level() ≥ 0.5`, panel at the top; no match → `No document matches`; Esc closes the list, a second Esc closes the panel; typing `+`, `-` and arrow keys in the box leaves `zoom()` and `translate()` unchanged; `/` focuses the box; on `view-nist` a withdrawn control's code is never a result; more than 8 matches show `n more — keep typing`
+- [X] T059 [P] [US6] Write the browser suite `tests/browser/search.mjs` (contracts/html.md "Test obligations", row 7), both viewports (keyboard on the laptop, taps on the phone): on invoicing, `payment` lists the hand-written results in the contract's order (exact ID, prefix, others, by path) with title and path; an ID fragment and a path fragment (`procedures/dun`) find their documents; ↓/↑ wrap; Enter → `selected()` is the document, `level() ≥ 0.5`, panel at the top; no match → `No document matches`; Esc closes the list, a second Esc closes the panel; typing `+`, `-` and arrow keys in the box leaves `zoom()` and `translate()` unchanged; `/` focuses the box; on `view-nist` a withdrawn control's code is never a result; more than 8 matches show `n more — keep typing`
 
 ### Implementation
 
-- [ ] T060 [US6] Implement the search box in `crates/plumb/assets/view/template.html`, `view.css` and `view.js` (contracts/html.md "Search"; prototype bar styles; deviation 8), results built with text nodes, until T059 passes; enable the search part of T047
+- [X] T060 [US6] Implement the search box in `crates/plumb/assets/view/template.html`, `view.css` and `view.js` (contracts/html.md "Search"; prototype bar styles; deviation 8), results built with text nodes, until T059 passes; enable the search part of T047
 
 **Checkpoint**: US6 independently testable; exit gate passes.
 

@@ -411,7 +411,8 @@ export default async function explore(ctx) {
     const empty = await page.evaluate(() => {
       const h = __plumbView, gs = h.groups();
       const d = document.getElementById('drawer').getBoundingClientRect();
-      for (let y = 80; y < innerHeight - 80; y += 10) {
+      const barBottom = document.querySelector('.bar').getBoundingClientRect().bottom;
+      for (let y = Math.max(80, Math.ceil(barBottom) + 10); y < innerHeight - 80; y += 10) {
         for (let x = 20; x < innerWidth - 20; x += 10) {
           if (x >= d.left && y >= d.top) continue;
           const free = gs.every(g => { const [cx, cy] = h.toScreen(g.x, g.y); const r = g.r * h.zoom(); return Math.hypot(cx - x, cy - y) > r + 6; });
