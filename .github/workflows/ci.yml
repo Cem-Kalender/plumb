@@ -31,7 +31,7 @@ jobs:
           rustup default "$RUST_VERSION"
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo test --workspace --no-fail-fast
       # The committed JSON Schemas must match the output types (schemas/, T113).
       - run: cargo test -p plumb-core --features json-schema
       - run: cargo bench --workspace --no-run
@@ -87,10 +87,6 @@ jobs:
           export PLUMB_FIXTURES_BIN="$GITHUB_WORKSPACE/bin/plumb-fixtures"
           export PLUMB_SHOTS="$RUNNER_TEMP/shots"
           google-chrome --version
-          node _diag.mjs
-          DIAG_ARGS="--touch-events=enabled" node _diag.mjs
-          DIAG_ARGS="--ozone-platform=headless" node _diag.mjs
-          DIAG_ARGS="--disable-gpu" node _diag.mjs
           node run.mjs ui
       - uses: actions/upload-artifact@v4.6.2
         if: failure()

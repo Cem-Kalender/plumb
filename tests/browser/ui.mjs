@@ -1,7 +1,8 @@
 // 004 US3 (T042): comfortable on a laptop and a phone (spec US3, FR-028, FR-029;
 // contracts/html.md "Panel" (Scrolling), deviations 17 and 19, "Test obligations" row 8), ported
 // from reference/ui-test.mjs. Scrollbars are shown (run.mjs). Real input only: the mouse wheel
-// on the laptop, `Input.synthesizeScrollGesture` touch swipes and taps on the phone.
+// on the laptop, touch swipes (CDP `Input.dispatchTouchEvent`, see `touchSwipe`) and taps on
+// the phone.
 //
 // Corpora: `view-edge` (the `long/` folder of 40 documents and the long `long/handbook.md`),
 // the generated 2,000-file view (its largest folder, `procedures/`, holds several hundred
@@ -77,15 +78,41 @@ async function dragBy(page, v, x, y, dx, dy) {
   }
   await new Promise(r => setTimeout(r, 100));
 }
+// One finger swipe from (x, y0) to (x, y1), paced in real time at `speed` px/s (a move every
+// 16 ms), through CDP `Input.dispatchTouchEvent`: the same touchstart/touchmove/touchend
+// sequence a touchscreen delivers, which the page's own scrolling (and fling) acts on.
+// `hold`: the finger rests 120 ms before it lifts, so no fling follows (the swipe scrolls by
+// about its length); otherwise it lifts while moving and the list flings on.
+// (Not `Input.synthesizeScrollGesture` with `gestureSourceType: 'touch'`: in Chrome on Linux
+// its touch moves reach the page as pointer moves without touchmove events and never scroll a
+// scroll box, plain or not, while on macOS they do.)
+async function touchSwipe(page, x, y0, y1, speed, hold) {
+  const cdp = await page.createCDPSession();
+  const n = Math.max(4, Math.round(Math.abs(y1 - y0) / speed / 0.016));
+  const at = i => [{ x, y: y0 + ((y1 - y0) * i) / n, id: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (let i = 1; i <= n; i++) {
+    await new Promise(r => setTimeout(r, 16));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i) });
+  }
+  if (hold) await new Promise(r => setTimeout(r, 120));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+// The vertical extent of the panel body's visible part, less a margin: the length of a swipe.
+async function bodySpan(page) {
+  return page.evaluate(() => { const r = document.getElementById('dbody').getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + 30), Math.round(r.bottom - 30)]; });
+}
 // Scroll the panel body with the real device: wheel ticks over it (laptop) or swipes up on it
-// (phone). `down` > 0 scrolls towards the end.
+// (phone; each of up to 500 px, as far as the panel's height allows, without fling). `down` > 0
+// scrolls towards the end.
 async function devScroll(page, v, times, down = 1) {
-  const [x, y] = await page.evaluate(() => { const r = document.getElementById('dbody').getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; });
   if (v.touch) {
-    const cdp = await page.createCDPSession();
-    for (let i = 0; i < times; i++) await cdp.send('Input.synthesizeScrollGesture', { x, y, yDistance: -500 * down, gestureSourceType: 'touch', speed: 2000 });
-    await cdp.detach();
+    const [x, top, bottom] = await bodySpan(page);
+    const mid = (top + bottom) / 2, half = Math.min(250, (bottom - top) / 2);
+    for (let i = 0; i < times; i++) await touchSwipe(page, x, mid + half * down, mid - half * down, 2000, true);
   } else {
+    const [x, y] = await page.evaluate(() => { const r = document.getElementById('dbody').getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; });
     await page.mouse.move(x, y);
     for (let i = 0; i < times; i++) { await page.mouse.wheel({ deltaY: 300 * down }); await new Promise(r => setTimeout(r, 30)); }
   }
@@ -458,21 +485,24 @@ async function scrollThenOpen(ctx, v, corpus, groupName) {
     if (!at) { ctx.check(`${tag}: a row to open`, false); continue; }
     const before = await page.evaluate(() => __plumbView.selected());
     if (v.touch) {
-      const cdp = await page.createCDPSession();
-      await cdp.send('Input.synthesizeScrollGesture', { x: at[0], y: at[1], yDistance: -amount, gestureSourceType: 'touch', speed: 6000 });
-      await cdp.detach();
+      // flicks up over the panel at 6000 px/s, `amount` px in all, the finger lifted while
+      // moving: the last fling is still running at the tap
+      const [x, top, bottom] = await bodySpan(page);
+      for (let left = amount; left > 0; left -= bottom - top) await touchSwipe(page, x, top + Math.min(left, bottom - top), top, 6000, false);
     } else {
       await page.mouse.move(at[0], at[1]);
       for (let i = 0; i < 4; i++) await page.mouse.wheel({ deltaY: amount });
     }
     if (delay) await ctx.sleep(delay);
+    // the swipe really scrolled the list (on the phone its fling is still under way)
+    const swiped = await page.evaluate(() => document.getElementById('dbody').scrollTop);
     // the row now under the pointer or finger (the list may have moved)
     await press(page, v, at[0], at[1]);
     let max = 0;
     for (let i = 0; i < 15; i++) { await ctx.sleep(60); max = Math.max(max, await page.evaluate(() => document.getElementById('dbody').scrollTop)); }
     const after = await page.evaluate(() => __plumbView.selected());
     const opened = JSON.stringify(after) !== JSON.stringify(before) && after !== null;
-    ctx.check(`${tag}: ${v.touch ? `swipe ${amount} px` : `4 wheel ticks of ${amount}`}, ${delay} ms, then open: new content opened and held at the top`, opened && max === 0, { opened, before, after, max });
+    ctx.check(`${tag}: ${v.touch ? `swipe ${amount} px` : `4 wheel ticks of ${amount}`}, ${delay} ms, then open: new content opened and held at the top`, swiped > 0 && opened && max === 0, { swiped, opened, before, after, max });
   }
   await ctx.shot(page, `ui-${corpus}-scroll-then-open-${v.name}`);
   ctx.check(`${tag}: no script error`, errors.length === 0, errors);
