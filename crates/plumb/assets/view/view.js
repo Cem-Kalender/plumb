@@ -18,6 +18,10 @@ const cv = $('#c'), ctx = cv.getContext('2d');
 let V = null;                 /* the view data (ViewData) */
 let D = [], Lk = [], GR = [], GL = [], out = [], inn = [], color = [];
 let W = 0, H = 0, dpr = 1, k = 1, tx = 0, ty = 0, kFit = 1, bounds = null;
+/* Deviation 19: the bar's measured height (the prototype assumed 56 px; on phones the meta line
+   and the notices wrap, so the bar grows); re-measured on resize, when the panel opens or
+   closes and when the fonts load. */
+let barH = 56, fitted = null;
 let hover = null, selDoc = -1, selGroup = -1, anim = null;
 let drawn = [], drawnLines = [];  /* labels and group lines of the last frame, for the test hook */
 const frameTimes = [];        /* redraw durations in ms, the last 512 (research R10, R12) */
@@ -116,12 +120,15 @@ function empty() {
 }
 
 /* ---- geometry ---- */
-function resize() { dpr = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
+function resize() { dpr = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; measureBar(); }
+/* The bar's bottom edge (it can wrap differently while the panel is open). */
+function measureBar() { barH = $('.bar').getBoundingClientRect().bottom; }
+if (window.ResizeObserver) new ResizeObserver(() => refit()).observe($('.bar'));
 /* Deviation 17: the graph area the open panel leaves uncovered (below the bar; left of the side
    panel, or above the bottom sheet), as `fitTo` reckons it. */
 function uncovered() {
   const right = W > 640 ? Math.min(480, W) : 0, bottom = W <= 640 ? H * 0.62 : 0;
-  return { x0: 0, x1: W - right, y0: 56, y1: H - bottom };
+  return { x0: 0, x1: W - right, y0: barH, y1: H - bottom };
 }
 /* Opening a group keeps it in sight: when its centre is outside the uncovered area, or closer
    to its edge than half the circle's radius, the view flies (450 ms) so that the circle is
@@ -141,13 +148,13 @@ function revealDoc(i) {
   flyTo({ k, tx: (u.x0 + u.x1) / 2 - k * n.x, ty: (u.y0 + u.y1) / 2 - k * n.y });
 }
 function fitTo(x0, x1, y0, y1, padFrac = 0.1) {
-  const top = 56, right = $('#drawer').classList.contains('open') && W > 640 ? Math.min(480, W) : 0;
+  const top = barH, right = $('#drawer').classList.contains('open') && W > 640 ? Math.min(480, W) : 0;
   const bottom = $('#drawer').classList.contains('open') && W <= 640 ? H * 0.62 : 0;
   const aw = W - right, ah = H - top - bottom;
   const s = Math.min(aw * (1 - 2 * padFrac) / Math.max(1, x1 - x0), ah * (1 - 2 * padFrac) / Math.max(1, y1 - y0));
   return { k: s, tx: aw / 2 - s * (x0 + x1) / 2, ty: top + ah / 2 - s * (y0 + y1) / 2 };
 }
-function fit() { const f = fitTo(bounds.x0, bounds.x1, bounds.y0, bounds.y1, 0.06); k = f.k; tx = f.tx; ty = f.ty; kFit = k; }
+function fit() { const f = fitTo(bounds.x0, bounds.x1, bounds.y0, bounds.y1, 0.06); k = f.k; tx = f.tx; ty = f.ty; kFit = k; fitted = { ...f, bar: barH }; }
 /* Fly-to: 450 ms ease-in-out, none with reduced motion. */
 function flyTo(f) {
   const s = { k, tx, ty }, t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450;
@@ -276,9 +283,16 @@ function tipFor(h, mx, my) {
 }
 
 /* ---- the panel: folder view and document view ---- */
-function openDrawer() { $('#drawer').classList.add('open'); requestAnimationFrame(moreHint); }
+/* Every newly opened folder or document starts at the top (FR-028). A touch fling still running
+   in the panel would carry on into the new content, so it is stopped first (a scroll box that
+   briefly cannot scroll drops its momentum), and the top is set again on the next frame. */
+function toTop(body) {
+  body.style.overflowY = 'hidden'; body.scrollTop = 0; void body.offsetHeight; body.style.overflowY = '';
+  requestAnimationFrame(() => { body.scrollTop = 0; moreHint(); });
+}
+function openDrawer() { $('#drawer').classList.add('open'); measureBar(); requestAnimationFrame(moreHint); }
 function moreHint() { const b = $('#dbody'); $('#more').hidden = b.scrollHeight - b.clientHeight - b.scrollTop < 8; }
-function closeDrawer(silent) { $('#drawer').classList.remove('open'); selDoc = -1; selGroup = -1; if (!silent) draw(); }
+function closeDrawer(silent) { $('#drawer').classList.remove('open'); measureBar(); selDoc = -1; selGroup = -1; if (!silent) draw(); }
 /* Breadcrumb of a folder (`dir` group) or a document path: every segment whose folder is a
    group opens it, except the folder itself in its own folder view. */
 function crumbsFor(path, isFile) {
@@ -324,7 +338,7 @@ function openGroup(i) {
   const list = el('div', 'list');
   ms.forEach(m => list.append(row(m, g.key === 'dir' ? D[m].path.split('/').pop() : D[m].path)));
   rel.append(list); body.append(rel);
-  body.scrollTop = 0; openDrawer();
+  toTop(body); openDrawer();
   draw();
   revealGroup(i);
 }
@@ -413,11 +427,11 @@ function openDoc(i, fly = true) {
   body.append(doc);
   relList(body, 'Links to', out[i].slice().sort(byLink));
   relList(body, 'Linked from', inn[i].slice().sort(byLink));
-  body.scrollTop = 0; openDrawer(); draw();
+  toTop(body); openDrawer(); draw();
   if (fly) {
     const want = Math.max(k, (T1 + 1.2) * kFit);
     const right = W > 640 ? Math.min(480, W) : 0, bottom = W <= 640 ? H * 0.62 : 0;
-    flyTo({ k: want, tx: (W - right) / 2 - want * n.x, ty: (56 + (H - bottom)) / 2 - want * n.y });
+    flyTo({ k: want, tx: (W - right) / 2 - want * n.x, ty: (barH + (H - bottom)) / 2 - want * n.y });
   } else revealDoc(i);
 }
 
@@ -452,6 +466,9 @@ $('#zout').addEventListener('click', () => zoomAt(1 / 1.5, W / 2, H / 2));
 $('#zfit').addEventListener('click', () => { const f = fitTo(bounds.x0, bounds.x1, bounds.y0, bounds.y1, 0.06); flyTo(f); });
 $('#close').addEventListener('click', () => closeDrawer());
 $('#dbody').addEventListener('scroll', moreHint, { passive: true });
+/* Wheel and touch events over the panel stop at the panel: they scroll it and never reach the
+   graph (FR-028). */
+for (const type of ['wheel', 'touchstart', 'touchmove']) $('#drawer').addEventListener(type, e => e.stopPropagation(), { passive: true });
 new MutationObserver(() => { moreHint(); requestAnimationFrame(moreHint); }).observe($('#dbody'), { childList: true, subtree: true });
 if (window.ResizeObserver) new ResizeObserver(moreHint).observe($('#dbody'));
 $('#drawer').addEventListener('transitionend', moreHint);
@@ -481,6 +498,13 @@ Object.defineProperty(window, '__plumbView', {
 });
 
 load();
+/* When the bar's height changes (the fonts load, a resize) before anyone moved the view, the
+   starting fit is made again with the measured height. */
+function refit() {
+  if (!V) return;
+  measureBar();
+  if (fitted && fitted.bar !== barH && k === fitted.k && tx === fitted.tx && ty === fitted.ty && selDoc < 0 && selGroup < 0) { fit(); draw(); }
+}
 /* The canvas draws with the embedded faces: redraw once they are loaded. Source Serif 4 (the
    document text) is loaded now too, so the panel never reflows when it opens. */
 if (document.fonts) {
@@ -489,6 +513,6 @@ if (document.fonts) {
     document.fonts.load('400 11.5px Inter'),
     document.fonts.load('16px "Source Serif 4"'),
     document.fonts.load('600 16px "Source Serif 4"'),
-  ]).then(() => draw(), () => draw());
+  ]).then(() => { refit(); draw(); }, () => { refit(); draw(); });
 }
 })();

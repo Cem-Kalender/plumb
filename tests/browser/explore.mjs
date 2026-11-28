@@ -150,14 +150,18 @@ async function pressSel(page, v, sel) {
 const settle = () => new Promise(r => setTimeout(r, 650));
 
 // Deviation 17 (contracts/html.md): the graph area an open panel leaves uncovered, written by
-// hand from the page geometry: below the 56 px bar; on the laptop (width > 640) left of the
+// hand from the page geometry: below the bar (its measured bottom); on the laptop (width > 640) left of the
 // 480 px side panel, on the phone above the bottom sheet (62 % of the height).
+// The bar's bottom is measured (deviation 19: it grows when its texts wrap).
+let barBottom = 56;
+const measureBar = page => page.evaluate(() => document.querySelector('.bar').getBoundingClientRect().bottom).then(b => { barBottom = b; });
 const uncovered = v => v.vp.width > 640
-  ? { x0: 0, x1: v.vp.width - 480, y0: 56, y1: v.vp.height }
-  : { x0: 0, x1: v.vp.width, y0: 56, y1: v.vp.height - 0.62 * v.vp.height };
+  ? { x0: 0, x1: v.vp.width - 480, y0: barBottom, y1: v.vp.height }
+  : { x0: 0, x1: v.vp.width, y0: barBottom, y1: v.vp.height - 0.62 * v.vp.height };
 // Where an opened group's circle is: its centre inside the uncovered area, and the share of the
 // circle's area inside it (sampled on a 41 × 41 grid).
 async function groupInView(page, v, i) {
+  await measureBar(page);
   const u = uncovered(v);
   return page.evaluate((i, u) => {
     const h = window.__plumbView, g = h.groups()[i], [cx, cy] = h.toScreen(g.x, g.y), r = g.r * h.zoom();
@@ -178,6 +182,7 @@ async function checkGroupInView(ctx, page, v, tag, i) {
 }
 async function checkDocInView(ctx, page, v, tag, i) {
   await settle();
+  await measureBar(page);
   const u = uncovered(v);
   const [x, y] = await page.evaluate(i => { const h = window.__plumbView, d = h.documents()[i]; return h.toScreen(d.x, d.y); }, i);
   ctx.check(`${tag}: the opened dot is in sight (beside the panel)`, x >= u.x0 && x <= u.x1 && y >= u.y0 && y <= u.y1, { x, y, u });
@@ -305,7 +310,7 @@ export default async function explore(ctx) {
     // bright exactly when it is in the neighbourhood. Zoomed out a little (still at the document
     // level) and moved by a drag into the middle of the area beside the panel, so that more
     // dots are visible; neither changes the selection.
-    const freeX = W > 640 ? (W - Math.min(480, W)) / 2 : W / 2, freeY = W > 640 ? H / 2 : (56 + H * 0.38) / 2;
+    const freeX = W > 640 ? (W - Math.min(480, W)) / 2 : W / 2, freeY = W > 640 ? H / 2 : (barBottom + H * 0.38) / 2;
     const [px, py] = await docScreen(page, dInv);
     if (Math.abs(freeX - px) + Math.abs(freeY - py) > 10) await dragBy(page, v, 60, 200, freeX - px, freeY - py);
     await wheelTo(page, freeX, freeY, 2.35);
@@ -342,7 +347,7 @@ export default async function explore(ctx) {
     const sl = await view(page);
     const [tx2, ty2] = await docScreen(page, dTerms);
     const areaW = v.vp.width > 640 ? W - Math.min(480, W) : W, areaB = v.vp.width > 640 ? H : H - H * 0.62;
-    ctx.check(`${tag}: flew to it (zoom ≥ 3.5 × fit, centred in the free area)`, sl.k / sl.fit >= T1 + 1.2 - 1e-9 && near(tx2, areaW / 2, 1) && near(ty2, (56 + areaB) / 2, 1), { k: sl.k / sl.fit, at: [tx2, ty2] });
+    ctx.check(`${tag}: flew to it (zoom ≥ 3.5 × fit, centred in the free area)`, sl.k / sl.fit >= T1 + 1.2 - 1e-9 && near(tx2, areaW / 2, 1) && near(ty2, (barBottom + areaB) / 2, 1), { k: sl.k / sl.fit, at: [tx2, ty2] });
     await ctx.shot(page, `explore-followed-${v.name}`);
 
     // Breadcrumb folder button → folder view.
