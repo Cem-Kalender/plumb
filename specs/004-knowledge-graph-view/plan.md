@@ -52,7 +52,7 @@ fixtures:
 - `tests/fixtures/view-errors/`: one `plumb.toml` per `[view]` error code of contracts/config.md;
 - `tests/fixtures/view-edge/`: root-level files, a `(no …)` group, untyped document, two
   reference types between one pair, intra-document references, a document with no links, a
-  group with no links, a folder named `(no family)`, non-ASCII titles, a document without title
+  group with no links, a long folder and a long document (panel scrolling), a folder named `(no family)`, non-ASCII titles, a document without title
   and heading;
 - the generated 2,000-file corpus (`plumb-fixtures generate --seed 1 --files 2000`).
 
@@ -67,7 +67,8 @@ other current browsers (standard features only, untested).
 
 **Constraints**: byte-identical file on every platform (R4); no network, server, CDN or
 third-party script; the file works from disk; document text inert (R5, R6); no change to any
-existing output, finding, fixture or golden.
+existing output, finding, fixture or golden, except the generated guide and plugin outputs,
+which gain the fixed `plumb view` paragraph (FR-038).
 
 **Scale/Scope**:
 - 1 new subcommand (22 in total), no MCP tool;

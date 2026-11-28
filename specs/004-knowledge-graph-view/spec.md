@@ -177,8 +177,8 @@ at the top, and on a phone the panel is a bottom sheet I can use with touch.
 attempts failed on exactly these points.
 
 **Independent Test**: The browser interaction tests run on a laptop viewport (1280×700, mouse)
-and a phone viewport (390×844, touch), with scrollbars shown, on the invoicing view and the
-NIST-like view: open a long folder, scroll the panel with the real device (wheel / touch swipe),
+and a phone viewport (390×844, touch), with scrollbars shown, on the invoicing view, an edge-case
+view with a long folder and a long document, and the 2,000-file view: open a long folder, scroll the panel with the real device (wheel / touch swipe),
 check the panel content moved, the zoom did not change and the page did not scroll; open a
 document from the list and check it starts at the top; scroll to its end and check the last line
 is visible and the hint is gone; close the panel.
@@ -382,7 +382,7 @@ says otherwise.
   (exit 5); plumb does not create directories for the view.
 - **FR-004**: The command's stdout MUST report, in text and in JSON (envelope `command: "view"`,
   explicit format version, committed JSON Schema): the path written (relative to the corpus root,
-  with leading `..` segments when outside it, as `guide`), the byte size, the counts of
+  with leading `..` segments when outside it, as `guide`), the byte size, the title, the counts of
   documents, links and groups, the grouping as resolved, whether text is included, the excluded
   documents (count per `exclude` selector), the hidden reference types, the `(no …)` groups with
   their document counts, and the findings and input errors that kept items out of the view.
@@ -607,10 +607,10 @@ says otherwise.
   as literal text.
 - **SC-009**: Every malformed `[view]` table in the error fixture yields exit 3 with the expected
   key, code and suggestion (100% match).
-- **SC-010**: The owner can answer, from the view of the invoicing fixture alone, which folder
-  holds the most documents, which document most others rely on, and which folders are linked —
-  checked by the browser test reading the same facts from the page (largest circle, largest dot,
-  drawn group lines).
+- **SC-010**: The owner can answer, from the view of the invoicing fixture alone, how the folders
+  compare in size, which document most others rely on, and which folders are linked — checked by
+  the browser test reading the same facts from the page (circle areas ordered as the member counts,
+  the largest dot is `def-invoice`, the drawn group lines are exactly the linked folder pairs).
 
 ## Assumptions
 
