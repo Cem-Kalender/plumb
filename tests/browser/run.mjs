@@ -97,6 +97,18 @@ const corpora = {
     // `type.missing` of the (hidden) untyped document is still a finding.
     exit: 1,
   },
+  // Group identity (US2): `view-edge` plus a real folder named `(top level)`, whose group has
+  // the same display name as the root folder's group.
+  'view-edge-top-level': {
+    root: () => {
+      const dir = copyCorpus(path.join(fixtures, 'view-edge'), path.join(tmp, 'corpus-view-edge-top-level'));
+      fs.mkdirSync(path.join(dir, '(top level)'));
+      fs.writeFileSync(path.join(dir, '(top level)', 'real.md'), '---\nid: note-real-top\ntype: note\ntitle: In a folder named top level\n---\n\n# Real\n\nA document in a folder literally named `(top level)`.\n');
+      return dir;
+    },
+    // `type.missing` of `untyped.md`, as `view-edge`.
+    exit: 1,
+  },
   // A corpus without documents: `view-edge`'s schema and no file.
   empty: {
     root: () => {

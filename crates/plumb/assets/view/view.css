@@ -55,6 +55,9 @@ canvas.pointing { cursor: pointer; }
 .drawer { position: fixed; z-index: 5; top: 0; right: 0; bottom: 0; height: 100%; max-height: 100vh; max-height: 100dvh; width: min(480px, 100vw); overflow: hidden; background: var(--panel); border-left: 1px solid var(--line);
   display: flex; flex-direction: column; transform: translateX(100%); transition: transform .22s ease; box-shadow: -12px 0 40px rgba(0,0,0,.35); }
 .drawer.open { transform: none; }
+/* Deviation 15: the closed panel is hidden once it has slid out, so its shadow leaves no strip
+   at the edge of the window (and its controls take no focus); it shows at once when opened. */
+.drawer:not(.open) { visibility: hidden; box-shadow: none; transition: transform .22s ease, visibility 0s linear .22s, box-shadow 0s linear .22s; }
 .dhead { display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 14px) max(16px, env(safe-area-inset-right, 0px)) 10px 20px; border-bottom: 1px solid var(--line); }
 .crumbs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; font-size: 12.5px; color: var(--ink-3); font-family: var(--mono); }
 .crumbs button { border: 0; background: none; padding: 0; color: var(--ink-2); cursor: pointer; font-family: var(--mono); font-size: 12.5px; }
@@ -74,12 +77,18 @@ canvas.pointing { cursor: pointer; }
 .more[hidden] { display: none !important; }
 .kind { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); font-weight: 600; }
 .dbody h2 { font-size: 22px; line-height: 1.25; margin: 4px 0 12px; font-weight: 600; text-wrap: balance; }
+/* Deviation 9: the document ID under the title. */
+.docid { font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); margin: -6px 0 14px; overflow-wrap: anywhere; }
 .fields { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; margin: 0 0 16px; padding: 10px 12px; background: var(--panel-2); border-radius: 10px; }
 .fields dt { color: var(--ink-3); } .fields dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .doc { font-family: var(--read); font-size: 16px; line-height: 1.6; color: #dde1ea; }
 .doc h1 { display: none; }
 .doc h2, .doc h3, .doc h4 { font-family: var(--font); font-size: 15px; font-weight: 600; margin: 20px 0 6px; color: var(--ink); }
 .doc p { margin: 0 0 12px; }
+/* Deviation 3: hard line breaks of the block tree are line ends in the text; code blocks are
+   `pre`, wrapped inside the panel. */
+.doc p, .doc li { white-space: pre-line; }
+.doc pre { font-family: var(--mono); font-size: 13px; line-height: 1.5; background: var(--panel-2); padding: 8px 10px; border-radius: 6px; margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .doc ul, .doc ol { margin: 0 0 12px; padding-left: 22px; }
 .doc code { font-family: var(--mono); font-size: 13px; background: var(--panel-2); padding: 1px 4px; border-radius: 4px; }
 .rel { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
@@ -99,4 +108,4 @@ canvas.pointing { cursor: pointer; }
   .drawer { top: 38vh; height: auto; max-height: 62dvh; width: 100vw; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; transform: translateY(100%); }
   .bar .level { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .drawer, .drawer:not(.open) { transition: none; } }

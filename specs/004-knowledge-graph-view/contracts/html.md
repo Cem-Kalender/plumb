@@ -83,7 +83,11 @@ One HTML document, UTF-8, `\n` line endings, no external reference of any kind:
   line "The text was left out of this view."), then `Links to (n)` and `Linked from (n)` lists:
   rows with swatch, label, path and reference type; hard links first, then by label.
 - **Breadcrumb**: for `dir` grouping the path segments, each segment that is a group a button
-  opening its folder view; for other keys `<key> / <group name>`.
+  opening its folder view; for other keys `<key> / <group name>` (in the document view the group
+  name is a button opening its group). A file at the corpus root starts with its group's name
+  `(top level)` as a button (FR-025: a breadcrumb back to its group). Segments are matched to
+  groups by identity (key `dir` and the folder), never by display name, so the root folder's
+  `(top level)` and a real folder named `(top level)` each open their own group.
 - **Scrolling**: the body scrolls on its own (`overflow-y: auto`, `overscroll-behavior: contain`),
   always-visible 12 px scrollbar (`::-webkit-scrollbar` styles; `scrollbar-width`/`-color` where
   unsupported), `scrollbar-gutter: stable`. The "Scroll for more ↓" hint shows while more than
@@ -161,6 +165,7 @@ indices) — the last two so the tests read what was drawn (US1 T024).
 | 12 | Linear picking scan; every item drawn each frame. | Spatial grid for picking, viewport culling, redraw timing ring buffer. | FR-036 (no visible difference). |
 | 13 | `window.__kg` test hook. | `window.__plumbView` (R12). | Naming. |
 | 14 | No `<noscript>`, no CSP. | Both. | Edge case "no JavaScript"; defence in depth. |
+| 15 | The closed drawer keeps its shadow, which shows as a dark strip at the window's right edge (bottom edge on phones). | The closed drawer is hidden (`visibility: hidden`, no shadow) once it has slid out; it shows at once when opened. | Defect in the prototype (lead, US2). |
 
 ## Test obligations (SC-003)
 
