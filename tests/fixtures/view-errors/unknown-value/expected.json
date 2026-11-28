@@ -1,0 +1,12 @@
+[
+  {
+    "key": "view.exclude[0].eq",
+    "code": "unknown-value",
+    "message": "`withdrawnn` is not a value of field `status` (did you mean `withdrawn`?)"
+  },
+  {
+    "key": "view.exclude[1].ne",
+    "code": "unknown-value",
+    "message": "`actve` is not a value of field `status` (did you mean `active`?)"
+  }
+]

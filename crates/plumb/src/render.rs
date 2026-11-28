@@ -1101,6 +1101,107 @@ pub fn ref_profile_summary(p: &plumb_core::profile::Profile, ref_type: Option<&s
     s
 }
 
+/// The grouping phrase of `plumb view`'s second line (004 contracts/cli.md): `by folder`,
+/// `by type` or `by <field>`, for the first key.
+fn view_grouping_phrase(key: &str) -> String {
+    match key {
+        "dir" => "by folder".to_string(),
+        other => format!("by {other}"),
+    }
+}
+
+/// The text report of `plumb view` (004 contracts/cli.md "Text output"): the written file, the
+/// counts, then (only when they apply) the grouping order, the hidden documents, the hidden
+/// reference types, the `(no <key>)` groups, `--no-text`, the not-shown line, the findings and the
+/// input errors.
+/// On a refused or failed write the first line says so and the counts line is left out.
+pub fn view_lines(
+    r: &plumb_core::output::ViewReport,
+    write_error: Option<&OutputError>,
+    errors: &[OutputError],
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    match write_error {
+        Some(e) => lines.push(format!("plumb view: nothing written: {}", esc(&e.message))),
+        None => {
+            lines.push(format!(
+                "plumb view: wrote {} ({})",
+                esc(&r.path),
+                plural(r.bytes as usize, "byte", "bytes")
+            ));
+            lines.push(format!(
+                "{}: {}, {}, {} {}",
+                esc(&r.title),
+                plural(r.documents as usize, "document", "documents"),
+                plural(r.links as usize, "link", "links"),
+                plural(r.groups as usize, "group", "groups"),
+                view_grouping_phrase(r.grouping.first().map_or("dir", String::as_str)),
+            ));
+        }
+    }
+    // US5: the `[view]` lines, only when they apply, in the contract's order.
+    if r.grouping.len() > 1 {
+        let keys: Vec<String> = r
+            .grouping
+            .iter()
+            .map(|k| match k.as_str() {
+                "dir" => "folder".to_string(),
+                other => esc(other),
+            })
+            .collect();
+        lines.push(format!("grouped by {}", keys.join(", then ")));
+    }
+    if r.excluded.documents > 0 {
+        let by: Vec<String> = r
+            .excluded
+            .by
+            .iter()
+            .map(|b| {
+                let op = match b.op {
+                    plumb_core::coverage::Op::Eq => "=",
+                    plumb_core::coverage::Op::Ne => "!=",
+                };
+                format!("{} {op} {}: {}", esc(&b.field), esc(&b.value), b.documents)
+            })
+            .collect();
+        lines.push(format!(
+            "hidden: {} ({})",
+            plural(r.excluded.documents as usize, "document", "documents"),
+            by.join(", ")
+        ));
+    }
+    if !r.hidden_ref_types.is_empty() {
+        let types: Vec<String> = r.hidden_ref_types.iter().map(|t| esc(t)).collect();
+        lines.push(format!("hidden reference types: {}", types.join(", ")));
+    }
+    for u in &r.ungrouped {
+        lines.push(format!(
+            "{}: {}",
+            esc(&u.group),
+            plural(u.documents as usize, "document", "documents")
+        ));
+    }
+    // US7: the bodies were left out (`--no-text`).
+    if !r.text {
+        lines.push("text left out (--no-text)".to_string());
+    }
+    let n = r.not_shown;
+    if n.documents + n.references > 0 {
+        lines.push(format!(
+            "not shown: {} and {} with validation findings (run `plumb validate`)",
+            plural(n.documents as usize, "document", "documents"),
+            plural(n.references as usize, "reference", "references"),
+        ));
+    }
+    for f in &r.findings {
+        lines.push(finding_line(f));
+    }
+    for e in errors {
+        lines.push(error_line(e));
+    }
+    lines
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

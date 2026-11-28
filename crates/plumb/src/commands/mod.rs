@@ -17,3 +17,4 @@ pub mod requirements;
 pub mod stale;
 pub mod status;
 pub mod validate;
+pub mod view;

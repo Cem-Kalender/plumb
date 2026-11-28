@@ -59,6 +59,7 @@ read, and report which files were replaced if a rename fails partway.
 | `new`, `link`, `rename-id` | done | refused | — | corpus input errors (a malformed `plumb.acks` or `plumb.lock` included); write failures |
 | `guide`, `guide --check` | written / match | mismatch | — | the guide file cannot be read (`--check`) or written, or the default target is a symbolic link |
 | `graph` | complete export | export incomplete (findings left references out) | — | corpus input errors |
+| `view` (004) | written; no findings | written; findings (as `graph`; `complete: false` only when they kept documents or references out) | — | corpus input errors (the file is still written from the rest); the write refused (`symlink`, `not-a-file`, `missing-parent`, `plumb-file`) or failed (`write`), nothing written |
 | `check` | complete: nothing is open (exit 6 instead when every open item is escalated: waiting on the user) | blocked: unresolved dependents or non-escalated findings in changed files | — | corpus input errors (no outcome is computed; `result` is `null`) |
 | `status` | the overview was computed, whatever the state (no lock included) | — | — | corpus input errors (the overview is still printed, with the next step "fix the error") |
 | `plugin`, `plugin --check` | written or unchanged / match | refused (`root-outside-project`, `plugin-in-corpus`, `marketplace-name`) / mismatch | — | a generated or shared file cannot be read, parsed (invalid JSON) or written, or a path contains a symbolic link (nothing is written) |

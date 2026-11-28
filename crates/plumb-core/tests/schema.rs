@@ -128,7 +128,15 @@ fn example_schema_matches_contract() {
 /// Fixture schemas (relative to `tests/fixtures`) that deliberately do not extend the example
 /// schema, with the reason. Each must exist and must really deviate (checked below), so this
 /// list cannot hide drift or go stale.
-const DELIBERATE_DEVIATIONS: [(&str, &str); 8] = [
+const DELIBERATE_DEVIATIONS: [(&str, &str); 10] = [
+    (
+        "view-nist/plumb.toml",
+        "a copy of nist-slice's schema plus `[view]` (004 T009)",
+    ),
+    (
+        "view-hostile/plumb.toml",
+        "a small schema whose folder and enum values hold hostile text on purpose (004 T011)",
+    ),
     (
         "mentions-names/plumb.toml",
         "control codes and string-list aliases as `[mentions] names`, a NIST-like domain (003 \
@@ -227,4 +235,135 @@ fn fixture_schemas_extend_the_example_schema() {
         checked += 1;
     }
     assert!(checked >= 12, "{checked}");
+}
+
+/// 004 T007: every `[view]` schema-error fixture produces exactly its hand-written errors
+/// (contracts/config.md), and the valid tables parse into the configuration the README states.
+#[test]
+fn view_schema_error_fixtures() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/view-errors");
+    let mut dirs: Vec<_> = fs::read_dir(&root)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            p.is_dir()
+                && !p
+                    .file_name()
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .starts_with("valid")
+        })
+        .collect();
+    dirs.sort();
+    let names: Vec<&str> = dirs
+        .iter()
+        .map(|d| d.file_name().unwrap().to_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "duplicate",
+            "invalid-exclude-entry",
+            "invalid-exclude-type",
+            "invalid-group-by-empty",
+            "invalid-group-by-type",
+            "invalid-hide-ref-types-type",
+            "invalid-title-empty",
+            "invalid-title-type",
+            "list-field",
+            "not-a-table",
+            "several",
+            "unknown-field",
+            "unknown-key",
+            "unknown-ref-type",
+            "unknown-value",
+        ]
+    );
+    for dir in dirs {
+        let text = fs::read_to_string(dir.join("plumb.toml")).unwrap();
+        let expected: Value =
+            serde_json::from_str(&fs::read_to_string(dir.join("expected.json")).unwrap()).unwrap();
+        let expected: Vec<(String, String, String)> = expected
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                (
+                    e["key"].as_str().unwrap().to_string(),
+                    e["code"].as_str().unwrap().to_string(),
+                    e["message"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+        let errors = parse_schema(&text).expect_err(&format!("{} must fail", dir.display()));
+        let got: Vec<(String, String, String)> = errors
+            .iter()
+            .map(|e| (e.key.clone(), e.code.to_string(), e.message.clone()))
+            .collect();
+        assert_eq!(got, expected, "fixture {}", dir.display());
+    }
+}
+
+#[test]
+fn view_table_parses_all_keys() {
+    use plumb_core::coverage::{Condition, Op};
+    use plumb_core::schema::{GroupKey, ViewConfig};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/view-errors");
+    let s = parse_schema(&fs::read_to_string(root.join("valid/plumb.toml")).unwrap()).unwrap();
+    assert_eq!(
+        s.view,
+        ViewConfig {
+            title: "Invoicing".into(),
+            group_by: vec![
+                GroupKey::Field("family".into()),
+                GroupKey::Type,
+                GroupKey::Dir
+            ],
+            exclude: vec![
+                Condition {
+                    field: "status".into(),
+                    op: Op::Eq,
+                    value: "withdrawn".into()
+                },
+                Condition {
+                    field: "tags".into(),
+                    op: Op::Ne,
+                    value: "core".into()
+                },
+            ],
+            hide_ref_types: vec!["requires".into(), "see-also".into()],
+            configured: true,
+        }
+    );
+    let s =
+        parse_schema(&fs::read_to_string(root.join("valid-string-group-by/plumb.toml")).unwrap())
+            .unwrap();
+    assert_eq!(
+        s.view,
+        ViewConfig {
+            title: "Knowledge graph".into(),
+            group_by: vec![GroupKey::Type],
+            exclude: vec![],
+            hide_ref_types: vec![],
+            configured: true,
+        }
+    );
+    // Without the table: the defaults, not configured.
+    let example = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/schema/plumb.toml"),
+    )
+    .unwrap();
+    let s = parse_schema(&example).unwrap();
+    assert_eq!(
+        s.view,
+        ViewConfig {
+            title: "Knowledge graph".into(),
+            group_by: vec![GroupKey::Dir],
+            exclude: vec![],
+            hide_ref_types: vec![],
+            configured: false,
+        }
+    );
+    assert_eq!(s.view, ViewConfig::default());
 }

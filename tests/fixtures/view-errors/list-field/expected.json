@@ -1,0 +1,12 @@
+[
+  {
+    "key": "view.group_by[0]",
+    "code": "list-field",
+    "message": "field `tags` is declared with kind `string-list` and cannot group documents"
+  },
+  {
+    "key": "view.group_by[1]",
+    "code": "list-field",
+    "message": "`defines` is the terms field, a list, and cannot group documents"
+  }
+]

@@ -1,0 +1,428 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ViewReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "ViewReport": {
+      "description": "004 data-model.md `ViewReport`: the `result` of `plumb view` (contracts/output-json.md).",
+      "type": "object",
+      "properties": {
+        "written": {
+          "description": "`ViewReport.written`: `false` when the write failed or was refused.",
+          "type": "boolean"
+        },
+        "path": {
+          "description": "`ViewReport.path`: the view file relative to the corpus root (`..` segments allowed).",
+          "type": "string"
+        },
+        "bytes": {
+          "description": "`ViewReport.bytes`: size of the written file; 0 when not written.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "title": {
+          "description": "`ViewReport.title`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "documents": {
+          "description": "`ViewReport.documents`: shown documents.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "links": {
+          "description": "`ViewReport.links`: shown links.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "groups": {
+          "description": "`ViewReport.groups`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "grouping": {
+          "description": "`ViewReport.grouping`: the keys as resolved (default `[\"dir\"]`).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "text": {
+          "description": "`ViewReport.text`: whether bodies are included.",
+          "type": "boolean"
+        },
+        "excluded": {
+          "description": "`ViewReport.excluded`.",
+          "$ref": "#/$defs/Excluded"
+        },
+        "hidden_ref_types": {
+          "description": "`ViewReport.hidden_ref_types`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ungrouped": {
+          "description": "`ViewReport.ungrouped`: one entry per `(no <key>)` group, sorted by key.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UngroupedEntry"
+          }
+        },
+        "not_shown": {
+          "description": "`ViewReport.not_shown`.",
+          "$ref": "#/$defs/NotShown"
+        },
+        "findings": {
+          "description": "`ViewReport.findings`: the export's findings, sorted as 001.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        }
+      },
+      "required": [
+        "written",
+        "path",
+        "bytes",
+        "title",
+        "documents",
+        "links",
+        "groups",
+        "grouping",
+        "text",
+        "excluded",
+        "hidden_ref_types",
+        "ungrouped",
+        "not_shown",
+        "findings"
+      ]
+    },
+    "Excluded": {
+      "description": "`ViewReport.excluded`: hidden documents (each counted once) and the documents matching each\n`[view] exclude` selector, in configuration order.",
+      "type": "object",
+      "properties": {
+        "documents": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "by": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExcludedBy"
+          }
+        }
+      },
+      "required": [
+        "documents",
+        "by"
+      ]
+    },
+    "ExcludedBy": {
+      "description": "One `[view] exclude` selector and the number of documents it matches (data-model.md\n`ViewData.hidden`, `ViewReport.excluded`).",
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "op": {
+          "description": "`=` or `!=`.",
+          "$ref": "#/$defs/Op"
+        },
+        "value": {
+          "type": "string"
+        },
+        "documents": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "field",
+        "op",
+        "value",
+        "documents"
+      ]
+    },
+    "Op": {
+      "description": "`=` or `!=` (data-model.md `Selector.where`).",
+      "oneOf": [
+        {
+          "description": "The field's value is the value; for a list field, the list contains it. A missing field\nnever satisfies it.",
+          "type": "string",
+          "const": "="
+        },
+        {
+          "description": "The negation of `=`: a missing field always satisfies it.",
+          "type": "string",
+          "const": "!="
+        }
+      ]
+    },
+    "UngroupedEntry": {
+      "description": "`ViewReport.ungrouped`: a `(no <key>)` group and its size.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "documents": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "key",
+        "group",
+        "documents"
+      ]
+    },
+    "NotShown": {
+      "description": "data-model.md `NotShown`: documents and references kept out of the view by findings or\ninput errors (FR-031); zeros when the view is complete.",
+      "type": "object",
+      "properties": {
+        "documents": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "references": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "documents",
+        "references"
+      ]
+    },
+    "Finding": {
+      "description": "A validation finding (data-model.md `Finding`). `fix` is always present (FR-010);\n`suggestion` is a deterministic hint added after findings are final (Principle I).\nAll findings are errors.",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/RuleCode"
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "value": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "suggestion": {
+          "description": "Omitted from JSON when absent (contracts/findings.md: \"present when\").",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "related": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Location"
+          }
+        },
+        "escalation_question": {
+          "description": "002 (FR-004b): the question of the escalation for this finding's (path, rule, value), or\n`null`. An escalated finding is still a finding: counts and exit codes are unchanged.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "path",
+        "line",
+        "value",
+        "message",
+        "fix",
+        "related"
+      ]
+    },
+    "RuleCode": {
+      "type": "string",
+      "enum": [
+        "file.encoding",
+        "frontmatter.missing",
+        "frontmatter.malformed",
+        "frontmatter.unsupported",
+        "frontmatter.duplicate-key",
+        "field.missing",
+        "field.invalid",
+        "field.unknown",
+        "id.missing",
+        "id.format",
+        "id.duplicate",
+        "type.missing",
+        "type.unknown",
+        "ref.unknown-target",
+        "ref.ambiguous-target",
+        "ref.deleted-target",
+        "ref.unknown-anchor",
+        "ref.unknown-type",
+        "ref.malformed",
+        "ref.self",
+        "marker.malformed",
+        "marker.misplaced",
+        "marker.level1",
+        "anchor.format",
+        "anchor.multiple",
+        "anchor.required",
+        "anchor.duplicate",
+        "constraint.min",
+        "constraint.max",
+        "constraint.forbid",
+        "cycle",
+        "term.duplicate",
+        "acks.not-canonical",
+        "acks.conflict",
+        "acks.malformed",
+        "escalations.not-canonical",
+        "escalations.conflict",
+        "escalations.malformed"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "Location": {
+      "description": "A position in the corpus: corpus-relative path and 1-based line.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "line"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

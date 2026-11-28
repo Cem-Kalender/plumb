@@ -20,8 +20,8 @@ use crate::fs::{LoadError, load_schema, read_optional};
 use crate::{Env, emit_errors, render, resolve_root};
 
 /// `path` with symbolic links resolved as far as it exists; the missing rest appended
-/// lexically. `None` if no ancestor can be resolved.
-fn resolve(path: &Path) -> Option<PathBuf> {
+/// lexically. `None` if no ancestor can be resolved. (Also used by `plumb view`.)
+pub(crate) fn resolve(path: &Path) -> Option<PathBuf> {
     let components: Vec<Component> = path.components().collect();
     for k in (1..=components.len()).rev() {
         let prefix: PathBuf = components[..k].iter().collect();

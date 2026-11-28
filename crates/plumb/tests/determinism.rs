@@ -1601,3 +1601,64 @@ fn sweep_003() {
         }
     }
 }
+
+/// 004 T023 (SC-004, FR-006): `plumb view` on invoicing, `view-nist`, `view-edge`,
+/// `view-hostile` and the generated 1,000-file corpus, text and JSON, with and without
+/// `--no-text` (US7 T061), with `--out` into the run's temporary directory: stdout, exit code
+/// and the written file's bytes are identical under the real and shuffled listings and with 1
+/// and 8 threads.
+#[test]
+fn view_outputs() {
+    use plumb::fs::WalkdirLister;
+    let generated = common::generated_corpus(1, 1000);
+    let corpora = [
+        fixture_dir("invoicing"),
+        fixture_dir("view-nist"),
+        fixture_dir("view-edge"),
+        fixture_dir("view-hostile"),
+        generated.path().to_path_buf(),
+    ];
+    let out_dir = tempfile::tempdir().unwrap();
+    let file = out_dir.path().join("view.html");
+    let file_arg = file.to_string_lossy().into_owned();
+    for root in &corpora {
+        for (format, no_text) in [
+            ("text", false),
+            ("json", false),
+            ("text", true),
+            ("json", true),
+        ] {
+            let mut args = vec!["--format", format, "view", "--out", file_arg.as_str()];
+            if no_text {
+                args.push("--no-text");
+            }
+            let runs: Vec<(i32, String, Vec<u8>)> = [
+                (0usize, Some(1usize)),
+                (1, Some(8)),
+                (2, Some(1)),
+                (0, Some(8)),
+            ]
+            .iter()
+            .map(|&(l, threads)| {
+                let listers: [&dyn plumb::fs::Lister; 3] = [
+                    &WalkdirLister,
+                    &common::ShuffledLister { seed: 0x9e37_79b9 },
+                    &common::ShuffledLister { seed: 42 },
+                ];
+                let _ = std::fs::remove_file(&file);
+                let out = common::run_cli(&args, root, listers[l], threads);
+                assert!(out.code == 0 || out.code == 1, "{root:?}: {}", out.stdout);
+                (out.code, out.stdout, std::fs::read(&file).unwrap())
+            })
+            .collect();
+            for r in &runs[1..] {
+                assert_eq!(runs[0].0, r.0, "{root:?} {format} {no_text}: exit code");
+                assert_eq!(runs[0].1, r.1, "{root:?} {format} {no_text}: stdout");
+                assert!(
+                    runs[0].2 == r.2,
+                    "{root:?} {format} {no_text}: the view file differs"
+                );
+            }
+        }
+    }
+}

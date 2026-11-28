@@ -1,0 +1,7 @@
+[
+  {
+    "key": "view.hide_ref_types[0]",
+    "code": "unknown-ref-type",
+    "message": "unknown reference type `see-als` (did you mean `see-also`?)"
+  }
+]

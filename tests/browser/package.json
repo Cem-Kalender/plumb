@@ -1,0 +1,12 @@
+{
+  "name": "plumb-view-browser-tests",
+  "private": true,
+  "type": "module",
+  "description": "Browser interaction tests of the page written by `plumb view` (run outside cargo test).",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "25.17.0"
+  }
+}

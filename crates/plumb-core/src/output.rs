@@ -10,6 +10,61 @@ use crate::schema::RefClass;
 /// computation in [`crate::coverage`], as impact and requirements define theirs).
 pub use crate::coverage::{CoverageEntry, CoverageResult, CoveredEntry};
 
+/// 004 data-model.md `ViewReport`: the `result` of `plumb view` (contracts/output-json.md).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct ViewReport {
+    /// `ViewReport.written`: `false` when the write failed or was refused.
+    pub written: bool,
+    /// `ViewReport.path`: the view file relative to the corpus root (`..` segments allowed).
+    pub path: String,
+    /// `ViewReport.bytes`: size of the written file; 0 when not written.
+    pub bytes: u64,
+    /// `ViewReport.title`.
+    #[cfg_attr(feature = "json-schema", schemars(length(min = 1)))]
+    pub title: String,
+    /// `ViewReport.documents`: shown documents.
+    pub documents: u32,
+    /// `ViewReport.links`: shown links.
+    pub links: u32,
+    /// `ViewReport.groups`.
+    pub groups: u32,
+    /// `ViewReport.grouping`: the keys as resolved (default `["dir"]`).
+    #[cfg_attr(feature = "json-schema", schemars(length(min = 1)))]
+    pub grouping: Vec<String>,
+    /// `ViewReport.text`: whether bodies are included.
+    pub text: bool,
+    /// `ViewReport.excluded`.
+    pub excluded: Excluded,
+    /// `ViewReport.hidden_ref_types`.
+    pub hidden_ref_types: Vec<String>,
+    /// `ViewReport.ungrouped`: one entry per `(no <key>)` group, sorted by key.
+    pub ungrouped: Vec<UngroupedEntry>,
+    /// `ViewReport.not_shown`.
+    pub not_shown: crate::view::NotShown,
+    /// `ViewReport.findings`: the export's findings, sorted as 001.
+    pub findings: Vec<crate::validate::finding::Finding>,
+}
+
+/// `ViewReport.excluded`: hidden documents (each counted once) and the documents matching each
+/// `[view] exclude` selector, in configuration order.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct Excluded {
+    pub documents: u32,
+    pub by: Vec<crate::view::ExcludedBy>,
+}
+
+/// `ViewReport.ungrouped`: a `(no <key>)` group and its size.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct UngroupedEntry {
+    pub key: String,
+    pub group: String,
+    #[cfg_attr(feature = "json-schema", schemars(range(min = 1)))]
+    pub documents: u32,
+}
+
 /// Major output format version. Changes within a version are additive only.
 pub const PLUMB_FORMAT: u32 = 1;
 

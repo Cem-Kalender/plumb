@@ -453,3 +453,100 @@ graph 15.18 ms; (n) index 1.70 ms; (o) full scan with statuses 59.93 ms; (p) inb
 and `post_edit_with_mentions` (the hook's core work with the mention block, for the rule edit and
 the definition edit). As before, the reference machine has no Valgrind: `cargo bench --workspace
 --no-run` only confirms they build; the first `bench-gate` run on Linux CI records their baselines.
+
+## View (004)
+
+### T004 — layout spike (2026-11-28)
+
+Reference machine: Apple M5 Pro, macOS 26.7.3, rustc 1.100.0, release profile (as T027).
+
+Corpora: `plumb_fixtures::generate(1, 2000)` (2,000 documents, 4 folders, 9,248 document links,
+5 folder pairs with links) and `generate(1, 1000)` (1,000 documents, 4 folders, 4,511 links).
+The generated corpora put about 500 documents into each folder circle, the dense case the
+Barnes–Hut repulsion is for (research R2).
+
+`cargo bench -p plumb-core --bench wallclock -- t004` (criterion, 10 samples; median):
+
+| Step | 1,000 files | 2,000 files | Stop above |
+|------|-------------|-------------|------------|
+| (t) `view_layout`: layout alone (three phases, 400 + 400 + 500 ticks, and the guarantee) | 143.9 ms | 363.8 ms | 600 ms |
+| (u) `view_build`: parse, graph, validation, export, view input, layout | 160.1 ms | 396.5 ms | 1.5 s |
+
+Of the 2,000-file layout, the document phase takes most of the time; split by force (one
+instrumented run, not committed): many-body 245 ms, collision 67 ms, links 50 ms.
+
+Result: **pass**, under both stop-and-report limits; no fallback (fewer ticks, θ = 1.2, coarser
+grid) is needed. The layout is slower than research R2's estimate (50–150 ms) because about
+500 documents share each circle and the many-body cut-off of 160 units covers most of a circle,
+so the quadtree is opened deeper than in a spread-out graph.
+
+`view_build` does not yet contain the body trees and the data block (US1/US2); the command end
+to end (load from disk, build, page assembly, write) is measured once `plumb view` exists (task
+T030) and in T067: `plumb-fixtures generate --seed 1 --files 2000 <dir>`, then the release binary
+`plumb view --cwd <dir>` repeated, median of 21 runs.
+
+### T004 re-run with `plumb view` (US1, 2026-11-28)
+
+Same machine and profile. `view_build` is now `view::build` (the view data with labels, groups,
+links, not-shown counts, and the layout; the body trees follow in US2):
+
+| Step | 1,000 files | 2,000 files | Stop above |
+|------|-------------|-------------|------------|
+| (t) `view_layout` | 144.9 ms | 369.0 ms | 600 ms |
+| (u) `view_build` | 160.8 ms | 397.8 ms | 1.5 s |
+| `plumb view` end to end (release binary: load from disk, build, page assembly, atomic write), median of 21 runs | 177.9 ms | 470.2 ms | 1.5 s (budget 2 s, SC-006) |
+| File size (no bodies yet; fonts 227,468 bytes of it) | 706,311 bytes | 1,191,870 bytes | — |
+
+End-to-end commands: `plumb-fixtures generate --seed 1 --files <n> --out <dir>`, then
+`plumb --cwd <dir> view --out <file>` 21 times, wall clock per run. Result: **pass**. The
+full timing with document text and `--no-text` is task T067 (US7).
+
+### T067 — end to end with document text, `--no-text`, frame times (US7, 2026-11-28)
+
+Same reference machine (Apple M5 Pro, 18 cores, 48 GiB, macOS 26.7.3, rustc 1.100.0, release
+profile). The view now carries the body trees (US2) and the page has the picking grid and
+viewport culling (research R10).
+
+`plumb view` end to end with the release binary (load from disk, build, page assembly, atomic
+write): `plumb --cwd <dir> view --out <file> [--no-text]`, 22 runs, the first dropped, median of
+21 (min–max in brackets):
+
+| Corpus | With text | `--no-text` | Budget |
+|--------|-----------|-------------|--------|
+| `generate --seed 1 --files 1000` | 203.3 ms (196.8–232.9), 1,734,527 bytes | 192.4 ms (183.7–198.8), 726,739 bytes | — |
+| `generate --seed 1 --files 2000` | 511.7 ms (493.5–587.9), 3,211,318 bytes | 487.9 ms (470.5–521.9), 1,212,298 bytes | 2 s (SC-006) |
+
+The file sizes include the embedded fonts (227,468 bytes) and the page (41,402 bytes); the rest
+is the data block (2,000 files: 2,942,448 bytes with text, 943,428 without). Result: **pass**,
+about a quarter of the budget.
+
+`cargo bench -p plumb-core --bench wallclock -- t004` (criterion, 10 samples, median), now with
+the body trees in `view_build`:
+
+| Step | 1,000 files | 2,000 files |
+|------|-------------|-------------|
+| (t) `view_layout` | 137.8 ms | 359.2 ms |
+| (u) `view_build` (with body trees) | 156.4 ms | 417.4 ms |
+
+Instruction counts: `crates/plumb-core/benches/instructions.rs` gained `view_2000` (the view
+build with layout, body trees and the data block's serialization, in memory). The reference
+machine has no Valgrind; `cargo bench --workspace --no-run` only confirms it builds, and the
+first `bench-gate` run on Linux CI records its baseline.
+
+Browser frame times (SC-007): `tests/browser/perf.mjs` on the 2,000-file view with
+`PLUMB_REFERENCE_HW=1`, headless Chrome 158 on the same machine; the scripted sequence of 40
+wheel zoom steps through both levels, 20 drags at the group level, 20 at the document level and
+a fly-to; `__plumbView.frames()` (the duration of each redraw, `draw()`), three runs:
+
+| Viewport | Redraws | Max | Median | p95 | Bound (strict) |
+|----------|---------|-----|--------|-----|----------------|
+| laptop 1280×700, DPR 1 | 368 | 3.8–4.8 ms | 0.3–0.9 ms | 1.5–2.3 ms | 50 ms / 16 ms |
+| phone 390×844, DPR 2 | 426 | 4.1–7.9 ms | 0.8–1.0 ms | 2.3–3.2 ms | 50 ms / 16 ms |
+
+Result: **pass**. `frames()` measures the script time of a redraw (the canvas commands); the
+rasterization runs afterwards in the browser. A separate one-off check (not committed): one wheel
+step per animation frame for 120 frames at both viewports gave a frame interval of 16.7–16.8 ms
+throughout (60 frames per second, no dropped frame), with and without the picking grid and
+culling. The grid and culling leave the picture unchanged: 54 canvas states (load, zoom steps,
+drag, hovers, a selection, zooming out; both viewports; the 2,000-file and invoicing views)
+were byte-identical (`toDataURL`) between the renderer before and after the change.

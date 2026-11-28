@@ -1,0 +1,98 @@
+{
+  "title": "Control catalogue",
+  "grouping": ["family", "dir"],
+  "hidden": {
+    "documents": 5,
+    "by": [
+      { "field": "status", "op": "=", "value": "withdrawn", "documents": 5 }
+    ],
+    "ref_types": []
+  },
+  "not_shown": { "documents": 0, "references": 0 },
+  "groups": [
+    {
+      "key": "family",
+      "name": "QX",
+      "explicit": false,
+      "members": [
+        "controls/qx/qx-17-1.md",
+        "controls/qx/qx-17-2.md",
+        "controls/qx/qx-17-3.md",
+        "controls/qx/qx-17.md",
+        "controls/qx/qx-18-1.md",
+        "controls/qx/qx-18-2.md",
+        "controls/qx/qx-18.md",
+        "controls/qx/qx-19-1.md",
+        "controls/qx/qx-19.md",
+        "families/qx.md"
+      ],
+      "top": "ctl-qx-17"
+    },
+    {
+      "key": "family",
+      "name": "WK",
+      "explicit": false,
+      "members": [
+        "controls/wk/wk-40-2.md",
+        "controls/wk/wk-40-8.md",
+        "controls/wk/wk-40.md",
+        "controls/wk/wk-54-11.md",
+        "controls/wk/wk-54-3.md",
+        "controls/wk/wk-54.md",
+        "controls/wk/wk-68.md",
+        "controls/wk/wk-70.md",
+        "families/wk.md"
+      ],
+      "top": "ctl-wk-54"
+    }
+  ],
+  "docs": [
+    { "path": "controls/qx/qx-17-1.md", "id": "enh-qx-17-1", "label": "Automated Review", "type": "enhancement", "group": ["family", "QX"], "incoming": 0 },
+    { "path": "controls/qx/qx-17-2.md", "id": "enh-qx-17-2", "label": "Privileged Accounts", "type": "enhancement", "group": ["family", "QX"], "incoming": 0 },
+    { "path": "controls/qx/qx-17-3.md", "id": "enh-qx-17-3", "label": "Privacy Review", "type": "enhancement", "group": ["family", "QX"], "incoming": 0 },
+    { "path": "controls/qx/qx-17.md", "id": "ctl-qx-17", "label": "Account Review", "type": "control", "group": ["family", "QX"], "incoming": 4 },
+    { "path": "controls/qx/qx-18-1.md", "id": "enh-qx-18-1", "label": "Pattern-hiding Displays", "type": "enhancement", "group": ["family", "QX"], "incoming": 0 },
+    { "path": "controls/qx/qx-18-2.md", "id": "enh-qx-18-2", "label": "Lock on Disconnect", "type": "enhancement", "group": ["family", "QX"], "incoming": 0 },
+    { "path": "controls/qx/qx-18.md", "id": "ctl-qx-18", "label": "Session Lock", "type": "control", "group": ["family", "QX"], "incoming": 3 },
+    { "path": "controls/qx/qx-19-1.md", "id": "enh-qx-19-1", "label": "User-initiated Logouts", "type": "enhancement", "group": ["family", "QX"], "incoming": 0 },
+    { "path": "controls/qx/qx-19.md", "id": "ctl-qx-19", "label": "Session Termination", "type": "control", "group": ["family", "QX"], "incoming": 2 },
+    { "path": "controls/wk/wk-40-2.md", "id": "enh-wk-40-2", "label": "Central Review", "type": "enhancement", "group": ["family", "WK"], "incoming": 0 },
+    { "path": "controls/wk/wk-40-8.md", "id": "enh-wk-40-8", "label": "Event Correlation", "type": "enhancement", "group": ["family", "WK"], "incoming": 0 },
+    { "path": "controls/wk/wk-40.md", "id": "ctl-wk-40", "label": "Event Logging", "type": "control", "group": ["family", "WK"], "incoming": 3 },
+    { "path": "controls/wk/wk-54-11.md", "id": "enh-wk-54-11", "label": "Off-site Storage", "type": "enhancement", "group": ["family", "WK"], "incoming": 0 },
+    { "path": "controls/wk/wk-54-3.md", "id": "enh-wk-54-3", "label": "Storage Capacity Warning", "type": "enhancement", "group": ["family", "WK"], "incoming": 0 },
+    { "path": "controls/wk/wk-54.md", "id": "ctl-wk-54", "label": "Audit Log Storage", "type": "control", "group": ["family", "WK"], "incoming": 4 },
+    { "path": "controls/wk/wk-68.md", "id": "ctl-wk-68", "label": "Time Stamps", "type": "control", "group": ["family", "WK"], "incoming": 0 },
+    { "path": "controls/wk/wk-70.md", "id": "ctl-wk-70", "label": "Audit Record Reduction", "type": "control", "group": ["family", "WK"], "incoming": 0 },
+    { "path": "families/qx.md", "id": "fam-qx", "label": "Session Control", "type": "family", "group": ["family", "QX"], "incoming": 3 },
+    { "path": "families/wk.md", "id": "fam-wk", "label": "Audit and Accountability", "type": "family", "group": ["family", "WK"], "incoming": 4 }
+  ],
+  "links": [
+    ["enh-qx-17-1", "ctl-qx-17", "enhances", true],
+    ["enh-qx-17-2", "ctl-qx-17", "enhances", true],
+    ["enh-qx-17-3", "ctl-qx-17", "enhances", true],
+    ["enh-qx-17-3", "ctl-wk-54", "related", false],
+    ["ctl-qx-17", "ctl-wk-40", "related", false],
+    ["ctl-qx-17", "fam-qx", "part-of", false],
+    ["enh-qx-18-1", "ctl-qx-18", "enhances", true],
+    ["enh-qx-18-2", "ctl-qx-18", "enhances", true],
+    ["ctl-qx-18", "ctl-qx-19", "related", false],
+    ["ctl-qx-18", "fam-qx", "part-of", false],
+    ["enh-qx-19-1", "ctl-qx-19", "enhances", true],
+    ["ctl-qx-19", "ctl-qx-18", "related", false],
+    ["ctl-qx-19", "fam-qx", "part-of", false],
+    ["enh-wk-40-2", "ctl-wk-40", "enhances", true],
+    ["enh-wk-40-8", "ctl-wk-40", "enhances", true],
+    ["ctl-wk-40", "ctl-qx-17", "related", false],
+    ["ctl-wk-40", "fam-wk", "part-of", false],
+    ["enh-wk-54-11", "ctl-wk-54", "enhances", true],
+    ["enh-wk-54-3", "ctl-wk-54", "enhances", true],
+    ["ctl-wk-54", "fam-wk", "part-of", false],
+    ["ctl-wk-68", "fam-wk", "part-of", false],
+    ["ctl-wk-70", "ctl-wk-54", "related", false],
+    ["ctl-wk-70", "fam-wk", "part-of", false]
+  ],
+  "group_links": [
+    [["family", "QX"], ["family", "WK"], 3]
+  ]
+}

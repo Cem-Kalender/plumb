@@ -1,0 +1,22 @@
+[
+  {
+    "key": "view.group_by[0]",
+    "code": "unknown-field",
+    "message": "field `famly` is not declared for any doc type (did you mean `family`?)"
+  },
+  {
+    "key": "view.hide_ref_types[0]",
+    "code": "unknown-ref-type",
+    "message": "unknown reference type `nope`"
+  },
+  {
+    "key": "view.title",
+    "code": "invalid-value",
+    "message": "must not be empty"
+  },
+  {
+    "key": "view.zzz",
+    "code": "unknown-key",
+    "message": "unknown key `zzz`"
+  }
+]

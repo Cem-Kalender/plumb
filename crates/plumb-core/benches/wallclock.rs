@@ -469,5 +469,42 @@ fn t051(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, t027, t088, t095, t003, t051);
+/// 004 T003 (research R2, R13; stop-and-report: layout > 600 ms or view build > 1.5 s), on
+/// the generated corpora `plumb_fixtures::generate(1, 2000)` and `(1, 1000)`:
+/// (t) `view_layout`: the layout alone, on the folder-grouping input of the export;
+/// (u) `view_build`: the view build without the page, from the in-memory corpus: parse, graph,
+/// validation and export, the view data, and the layout (`view::build`; the body trees are added
+/// with US2). The page assembly is constant concatenation in the CLI and is timed end
+/// to end with the release binary (`plumb view` on the generated corpus written to disk with
+/// `plumb-fixtures generate --seed 1 --files 2000`, median of repeated runs; docs/benchmarks.md
+/// "View (004)").
+fn t004(c: &mut Criterion) {
+    use plumb_core::view::{ViewInput, build, layout, layout_input};
+    let mut group = c.benchmark_group("t004");
+    group.sample_size(10);
+    for files in [1000, 2000] {
+        let g = plumb_fixtures::generate(1, files);
+        let mut corpus = Corpus::new(parse_schema(&g.schema).unwrap());
+        for (p, content) in &g.files {
+            corpus.insert_file(RelPath::new(p).unwrap(), content);
+        }
+        let input = layout_input(&build(&corpus, &ViewInput { text: true }).data);
+        eprintln!(
+            "T004 corpus ({files} files): {} documents, {} groups, {} links, {} group links",
+            input.docs.len(),
+            input.groups,
+            input.links.len(),
+            input.group_links.len()
+        );
+        group.bench_function(format!("t_view_layout_{files}"), |b| {
+            b.iter(|| std::hint::black_box(layout(&input)))
+        });
+        group.bench_function(format!("u_view_build_{files}"), |b| {
+            b.iter(|| std::hint::black_box(build(&corpus, &ViewInput { text: true })))
+        });
+    }
+    group.finish();
+}
+
+criterion_group!(benches, t027, t088, t095, t003, t051, t004);
 criterion_main!(benches);

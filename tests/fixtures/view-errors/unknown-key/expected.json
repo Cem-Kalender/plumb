@@ -1,0 +1,12 @@
+[
+  {
+    "key": "view.exclude[0].eqq",
+    "code": "unknown-key",
+    "message": "unknown key `eqq` (did you mean `eq`?)"
+  },
+  {
+    "key": "view.group-by",
+    "code": "unknown-key",
+    "message": "unknown key `group-by` (did you mean `group_by`?)"
+  }
+]

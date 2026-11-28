@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:">
+<title>{{title}}</title>
+<style>
+/* Inter and Source Serif 4, Latin subset, embedded unmodified (SIL Open Font License 1.1; the
+   licence texts ship with plumb's source in crates/plumb/assets/fonts/). */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(data:font/woff2;base64,{{inter}}) format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-style: normal; font-weight: 200 900; font-display: swap; src: url(data:font/woff2;base64,{{source-serif}}) format("woff2"); }
+{{css}}</style>
+</head>
+<body>
+<noscript><p class="nojs">This view needs JavaScript.</p></noscript>
+<div class="bar">
+  <h1 class="title" id="title"></h1>
+  <span class="meta" id="meta">Loading…</span>
+  <input class="find" id="find" type="search" placeholder="Find a document" aria-label="Find a document" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="found">
+  <span class="level" id="level"></span>
+  <div class="notshown" id="notshown" hidden></div>
+</div>
+<canvas id="c" aria-label="Knowledge graph. Zoomed out, each circle is a folder; zoomed in, each dot is a document."></canvas>
+<div class="empty" id="empty" hidden><p id="empty-what"></p><p id="empty-why" hidden></p></div>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show everything">⤢</button>
+  <span class="lg" id="legend"></span></div>
+<div class="tip" id="tip" hidden></div>
+<div class="found" id="found" role="listbox" aria-label="Documents found" hidden></div>
+<aside class="drawer" id="drawer" aria-label="Details"><div class="dhead"><div class="crumbs" id="crumbs"></div><button class="x" id="close" aria-label="Close">✕</button></div><div class="dbody" id="dbody" tabindex="0"></div><div class="more" id="more" hidden>Scroll for more ↓</div></aside>
+<script type="application/json" id="plumb-view-data">{{data}}</script>
+<script>
+{{js}}</script>
+</body>
+</html>

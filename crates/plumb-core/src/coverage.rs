@@ -89,6 +89,26 @@ impl Condition {
             value: value.to_string(),
         })
     }
+
+    /// Whether a document with these field values (the export's `fields`) satisfies the
+    /// condition (003/FR-015): `=` holds when the value equals it, or a list contains it; a
+    /// missing field never satisfies `=`; `!=` is its negation. Shared by `coverage` and the
+    /// `[view] exclude` selectors (004 research R7).
+    pub fn matches_fields(&self, fields: &BTreeMap<String, crate::export::FieldValue>) -> bool {
+        crate::work::lookup(fields.len());
+        let has = match fields.get(&self.field) {
+            None => false,
+            Some(crate::export::FieldValue::One(v)) => *v == self.value,
+            Some(crate::export::FieldValue::Many(vs)) => {
+                crate::work::step(vs.len());
+                vs.contains(&self.value)
+            }
+        };
+        match self.op {
+            Op::Eq => has,
+            Op::Ne => !has,
+        }
+    }
 }
 
 /// data-model.md `Selector`: document types (none = all, untyped documents included), node
@@ -426,22 +446,7 @@ fn matches(s: &Selector, n: &Info<'_>) -> bool {
     let typed = s.doc_types.is_empty()
         || n.doc_type
             .is_some_and(|t| s.doc_types.iter().any(|d| d == t));
-    kind && typed
-        && s.where_.iter().all(|c| {
-            crate::work::lookup(n.fields.len());
-            let has = match n.fields.get(&c.field) {
-                None => false,
-                Some(crate::export::FieldValue::One(v)) => *v == c.value,
-                Some(crate::export::FieldValue::Many(vs)) => {
-                    crate::work::step(vs.len());
-                    vs.contains(&c.value)
-                }
-            };
-            match c.op {
-                Op::Eq => has,
-                Op::Ne => !has,
-            }
-        })
+    kind && typed && s.where_.iter().all(|c| c.matches_fields(n.fields))
 }
 
 /// A label: `witness` reaches (or is reached from) the node at `dist` references. `pred` is the

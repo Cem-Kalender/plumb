@@ -1,0 +1,145 @@
+/* The style sheet of the page `plumb view` writes: a port of the approved prototype
+   (specs/004-knowledge-graph-view/reference/knowledge-graph.html, contracts/html.md "Look").
+   Layout: a full-screen graph with semantic zoom (folders when far, documents when near) and
+   a reading drawer on the right for a folder or a document. Deliberately one dark look. */
+:root {
+  --bg: #0d1017;
+  --ink: #e8ebf2;
+  --ink-2: #a9b0c0;
+  --ink-3: #737b8d;
+  --panel: #141821;
+  --panel-2: #1b2030;
+  --line: #2a303d;
+  --accent: #8fb0ff;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --read: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+/* `margin: 0`: the canvas fills the window exactly, so the page never scrolls (FR-028). */
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; overflow: hidden; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bar { position: fixed; top: 0; left: 0; right: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-bottom: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: linear-gradient(var(--bg) 55%, transparent); pointer-events: none; }
+.bar > * { pointer-events: auto; }
+/* Deviation 1: the configured title where the prototype had the corpus selector (same face,
+   size and weight as the selector's text; its box takes the selector's height). */
+.bar .title { margin: 0; font-size: 16px; font-weight: 600; line-height: normal; padding: 6px 0; }
+.bar .meta { color: var(--ink-2); }
+.bar .level { color: var(--ink-3); font-size: 12.5px; margin-left: auto; pointer-events: none; }
+/* Deviation 6: the incompleteness line (FR-031), one neutral line under the meta line. */
+.bar .notshown { flex-basis: 100%; color: var(--ink-3); font-size: 12.5px; margin-top: -2px; }
+.bar .notshown[hidden] { display: none; }
+/* Without JavaScript only this message is readable (spec edge case "Browser without JavaScript"). */
+.nojs { position: fixed; inset: 0; z-index: 9; margin: 0; padding: 72px 24px; background: var(--bg); font-size: 16px; }
+canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+canvas.dragging { cursor: grabbing; }
+canvas.pointing { cursor: pointer; }
+/* The empty view (spec edge case "Empty corpus"). */
+.empty { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: 0 24px; text-align: center; color: var(--ink-2); font-size: 15px; pointer-events: none; }
+.empty[hidden] { display: none; }
+.empty p { margin: 0; }
+.empty p + p { color: var(--ink-3); font-size: 13px; }
+/* Deviation 18: the tooltip lies above the open panel (z-index 6), never under it. */
+.tip { position: fixed; z-index: 6; pointer-events: none; background: rgba(20,24,33,.95); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; max-width: 300px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.tip b { display: block; font-weight: 600; }
+.tip span { color: var(--ink-2); }
+.zoom { position: fixed; z-index: 3; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); display: flex; gap: 6px; align-items: center; }
+.zoom button { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); font-size: 16px; cursor: pointer; }
+.zoom .lg { color: var(--ink-3); font-size: 12px; margin-left: 8px; }
+
+.drawer { position: fixed; z-index: 5; top: 0; right: 0; bottom: 0; height: 100%; max-height: 100vh; max-height: 100dvh; width: min(480px, 100vw); overflow: hidden; background: var(--panel); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; transform: translateX(100%); transition: transform .22s ease; box-shadow: -12px 0 40px rgba(0,0,0,.35); }
+.drawer.open { transform: none; }
+/* Deviation 15: the closed panel is hidden once it has slid out, so its shadow leaves no strip
+   at the edge of the window (and its controls take no focus); it shows at once when opened. */
+.drawer:not(.open) { visibility: hidden; box-shadow: none; transition: transform .22s ease, visibility 0s linear .22s, box-shadow 0s linear .22s; }
+.dhead { display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 14px) max(16px, env(safe-area-inset-right, 0px)) 10px 20px; border-bottom: 1px solid var(--line); }
+.crumbs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; font-size: 12.5px; color: var(--ink-3); font-family: var(--mono); }
+.crumbs button { border: 0; background: none; padding: 0; color: var(--ink-2); cursor: pointer; font-family: var(--mono); font-size: 12.5px; }
+.crumbs button:hover { color: var(--accent); text-decoration: underline; }
+.x { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; width: 30px; height: 30px; cursor: pointer; flex: none; }
+.dbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable; padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 28px) 20px; }
+/* Always-visible scrollbar: Chrome and Safari draw these custom bars permanently (no overlay that hides
+   until you scroll). Firefox, which has no ::-webkit-scrollbar, gets the standard properties instead. */
+@supports not selector(::-webkit-scrollbar) { .dbody { scrollbar-width: auto; scrollbar-color: #56607a transparent; } }
+.dbody::-webkit-scrollbar { width: 12px; }
+.dbody::-webkit-scrollbar-track { background: #191e29; }
+.dbody::-webkit-scrollbar-thumb { background: #5a6580; border-radius: 6px; border: 3px solid var(--panel); min-height: 48px; }
+.dbody::-webkit-scrollbar-thumb:hover { background: #7a86a3; }
+.more { position: absolute; left: 0; right: 12px; bottom: 0; height: 56px; pointer-events: none; background: linear-gradient(transparent, var(--panel) 80%);
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); color: var(--ink-3); font-size: 12px; transition: opacity .15s; }
+.more[hidden] { display: none !important; }
+.kind { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); font-weight: 600; }
+.dbody h2 { font-size: 22px; line-height: 1.25; margin: 4px 0 12px; font-weight: 600; text-wrap: balance; }
+/* Deviation 9: the document ID under the title. */
+.docid { font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); margin: -6px 0 14px; overflow-wrap: anywhere; }
+.fields { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; margin: 0 0 16px; padding: 10px 12px; background: var(--panel-2); border-radius: 10px; }
+.fields dt { color: var(--ink-3); } .fields dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.doc { font-family: var(--read); font-size: 16px; line-height: 1.6; color: #dde1ea; }
+.doc h1 { display: none; }
+.doc h2, .doc h3, .doc h4 { font-family: var(--font); font-size: 15px; font-weight: 600; margin: 20px 0 6px; color: var(--ink); }
+.doc p { margin: 0 0 12px; }
+/* Deviation 3: hard line breaks of the block tree are line ends in the text; code blocks are
+   `pre`, wrapped inside the panel. */
+.doc p, .doc li { white-space: pre-line; }
+.doc pre { font-family: var(--mono); font-size: 13px; line-height: 1.5; background: var(--panel-2); padding: 8px 10px; border-radius: 6px; margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.doc ul, .doc ol { margin: 0 0 12px; padding-left: 22px; }
+.doc code { font-family: var(--mono); font-size: 13px; background: var(--panel-2); padding: 1px 4px; border-radius: 4px; }
+.rel { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
+.rel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 0 0 8px; font-weight: 600; }
+.rel + .rel { border-top: 0; padding-top: 0; }
+.list { display: flex; flex-direction: column; gap: 1px; margin-bottom: 14px; }
+.row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; border: 0; background: none; text-align: left; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.row:hover { background: var(--panel-2); }
+.row .sw { width: 9px; height: 9px; border-radius: 50%; }
+.row .t { min-width: 0; }
+.row .t div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .t small { display: block; color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .n { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.folderstats { color: var(--ink-2); font-size: 13.5px; margin: 0 0 14px; }
+.btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+/* Deviation 8: the "find a document" box (contracts/html.md "Search"), in the look of the
+   prototype's bar select (panel background, line border, 8 px radius, 16 px text: no zoom on
+   focus on phones). Its results are a list outside the bar, above the panel and the sheet
+   (z-index 7), placed under the box and kept inside the window and above the sheet by the
+   renderer; a long list scrolls itself with the panel's always-visible scrollbar. */
+.bar .find { box-sizing: border-box; width: 260px; min-width: 0; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 5px 8px; font: inherit; font-size: 16px; color: var(--ink); }
+.bar .find::placeholder { color: var(--ink-3); }
+.bar .find:focus { outline: none; border-color: var(--accent); }
+/* While the side panel is open (laptops), the bar's items wrap within the area the panel leaves
+   uncovered, so the box is never under the panel; the level text, which the panel covered in
+   the prototype, is not shown meanwhile. */
+@media (min-width: 641px) {
+  body:has(.drawer.open) .bar { padding-right: calc(min(480px, 100vw) + 16px); }
+  body:has(.drawer.open) .bar .level { display: none; }
+}
+.found { position: fixed; z-index: 7; box-sizing: border-box; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.45); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.found[hidden] { display: none; }
+@supports not selector(::-webkit-scrollbar) { .found { scrollbar-width: auto; scrollbar-color: #56607a transparent; } }
+.found::-webkit-scrollbar { width: 12px; }
+.found::-webkit-scrollbar-track { background: #191e29; border-radius: 6px; }
+.found::-webkit-scrollbar-thumb { background: #5a6580; border-radius: 6px; border: 3px solid var(--panel); min-height: 32px; }
+.found::-webkit-scrollbar-thumb:hover { background: #7a86a3; }
+.found .res { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; border: 0; background: none;
+  text-align: left; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.found .res.on { background: var(--panel-2); }
+.found .sw { width: 9px; height: 9px; border-radius: 50%; }
+.found .t { min-width: 0; }
+.found .l { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.found small { display: block; color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.found .note { padding: 7px 8px; color: var(--ink-3); font-size: 12.5px; }
+@media (max-width: 640px) {
+  .drawer { top: 38vh; height: auto; max-height: 62dvh; width: 100vw; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; transform: translateY(100%); }
+  .bar .level { display: none; }
+  .bar .find { flex: 1 1 100%; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .drawer, .drawer:not(.open) { transition: none; } }

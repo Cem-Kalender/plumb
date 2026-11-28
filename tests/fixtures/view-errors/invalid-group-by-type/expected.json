@@ -1,0 +1,7 @@
+[
+  {
+    "key": "view.group_by",
+    "code": "invalid-value",
+    "message": "must be a string or a list of strings"
+  }
+]
