@@ -12,6 +12,7 @@ use serde_json::Value;
 use super::{HookInput, HookOutput};
 
 pub mod claude;
+pub mod cursor;
 pub mod gemini;
 
 #[cfg(test)]
@@ -148,11 +149,32 @@ impl Host {
 
 /// Every host, in HostId order (data-model.md `HostId`).
 #[cfg(not(test))]
-pub static HOSTS: &[&Host] = &[&claude::HOST, &gemini::HOST];
+pub static HOSTS: &[&Host] = &[&claude::HOST, &gemini::HOST, &cursor::HOST];
 
 /// Every host, in HostId order, plus the dummy host of the FR-033 structural test.
 #[cfg(test)]
-pub static HOSTS: &[&Host] = &[&claude::HOST, &gemini::HOST, &test_host::HOST];
+pub static HOSTS: &[&Host] = &[
+    &claude::HOST,
+    &gemini::HOST,
+    &cursor::HOST,
+    &test_host::HOST,
+];
+
+/// The double-run guard of the Claude adapter's stop (FR-013, research R10,
+/// contracts/hosts/claude-code.md §2): the host whose marker the payload carries at the top
+/// level and whose own plumb stop hook is configured below `project`. `None`: the Claude
+/// adapter acts as in 002.
+pub fn double_run_owner(input: &Result<String, String>, project: &Path) -> Option<&'static Host> {
+    let payload = serde_json::from_str::<Value>(input.as_ref().ok()?).ok()?;
+    let payload = payload.as_object()?;
+    HOSTS
+        .iter()
+        .copied()
+        .find(|h| match (h.marker, h.own_stop_probe) {
+            (Some(marker), Some(probe)) => payload.contains_key(marker) && probe(project),
+            _ => false,
+        })
+}
 
 /// The `--host` value `all`.
 pub const ALL: &str = "all";
@@ -362,13 +384,16 @@ mod tests {
         let mut lines = t.lines();
         assert_eq!(
             lines.next(),
-            Some("| Capability | Claude Code | Gemini CLI | Test host |")
+            Some("| Capability | Claude Code | Gemini CLI | Cursor | Test host |")
         );
-        assert_eq!(lines.next(), Some("|------------|---|---|---|"));
-        assert_eq!(lines.next(), Some("| C1 | confirmed | confirmed | gap |"));
+        assert_eq!(lines.next(), Some("|------------|---|---|---|---|"));
         assert_eq!(
             lines.next(),
-            Some("| C2 | confirmed | confirmed | confirmed |")
+            Some("| C1 | confirmed | confirmed | gap | gap |")
+        );
+        assert_eq!(
+            lines.next(),
+            Some("| C2 | confirmed | confirmed | confirmed | confirmed |")
         );
         assert_eq!(t.lines().count(), 9);
     }
@@ -440,7 +465,7 @@ mod tests {
         assert!(matches!(parse_host("all"), Ok(HostSel::All)));
         assert_eq!(
             parse_host("vim").unwrap_err(),
-            "unknown host `vim`; valid hosts: claude-code, gemini, test-host, all"
+            "unknown host `vim`; valid hosts: claude-code, gemini, cursor, test-host, all"
         );
         let both = resolve(&[
             HostSel::One(&test_host::HOST),

@@ -1,0 +1,12 @@
+{
+  "plumb_format": 1,
+  "command": "hook cursor stop",
+  "complete": true,
+  "result": {
+    "output": {},
+    "truncated": false,
+    "omitted": 0,
+    "outcome": "complete"
+  },
+  "errors": []
+}

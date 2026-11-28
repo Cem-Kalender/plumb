@@ -128,21 +128,6 @@ fn hook_command(root: &str, version: &str, event: &str) -> String {
     )
 }
 
-/// The pointer block's shared head (FR-021): the corpus root and the skill. The same two lines
-/// as the `AGENTS.md` head of the other hosts (lead ruling: one head text for every pointer
-/// block, `plumb_core::plugin::pointer_head` on the integration branch).
-fn pointer_head(root: &str) -> Vec<String> {
-    vec![
-        format!(
-            "The plumb corpus root is `{root}`, relative to the project directory (the repository root)."
-        ),
-        format!(
-            "Read `{}` before creating, editing, moving or deleting knowledge base files; use the `plumb` MCP tools.",
-            plumb_core::plugin::AGENTS_SKILL_FILE
-        ),
-    ]
-}
-
 /// This host's pointer lines (FR-021, FR-025): the conditions (contracts/hosts/gemini.md), then
 /// one line per parity entry that names a gap or caveat, taken from [`PARITY`].
 pub fn pointer_lines() -> Vec<String> {
@@ -200,7 +185,7 @@ fn files(req: &FileRequest<'_>) -> PluginBundle {
         blocks: vec![BlockEdit {
             path: POINTER_FILE.to_string(),
             style: Style::Markdown,
-            head: pointer_head(root),
+            head: plumb_core::plugin::pointer_head(root),
             lines: pointer_lines(),
         }],
     }
