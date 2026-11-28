@@ -1112,7 +1112,8 @@ fn view_grouping_phrase(key: &str) -> String {
 
 /// The text report of `plumb view` (004 contracts/cli.md "Text output"): the written file, the
 /// counts, then (only when they apply) the grouping order, the hidden documents, the hidden
-/// reference types, the `(no <key>)` groups, the not-shown line, the findings and the input errors.
+/// reference types, the `(no <key>)` groups, `--no-text`, the not-shown line, the findings and the
+/// input errors.
 /// On a refused or failed write the first line says so and the counts line is left out.
 pub fn view_lines(
     r: &plumb_core::output::ViewReport,
@@ -1179,6 +1180,10 @@ pub fn view_lines(
             esc(&u.group),
             plural(u.documents as usize, "document", "documents")
         ));
+    }
+    // US7: the bodies were left out (`--no-text`).
+    if !r.text {
+        lines.push("text left out (--no-text)".to_string());
     }
     let n = r.not_shown;
     if n.documents + n.references > 0 {
