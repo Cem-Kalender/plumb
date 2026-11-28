@@ -22,21 +22,30 @@ const invoicing = {
   title: 'Knowledge graph',
 };
 
-// view-nist as US1 draws it: the [view] title is used; `group_by` and `exclude` are applied by
-// US5 (T053/T056 replace this table with the `QX`/`WK` expectation). Folder grouping, all 24
-// documents (tests/fixtures/view-nist/README.md table, withdrawn ones included). Top documents
-// by distinct incoming documents, withdrawn sources counted:
-// controls/qx: ctl-qx-17 6 (qx-17-1, qx-17-2, qx-17-3, wk-40, qx-21-1, qx-21) "Account Review";
-// controls/wk: ctl-wk-40 4 (wk-40-2, wk-40-8, qx-17, wk-40-9) ties ctl-wk-54 4 (wk-54-11,
-// wk-54-3, qx-17-3, wk-70), the smaller ID wins: "Event Logging";
-// families: fam-qx 4 (qx-17, qx-18, qx-19, qx-21) ties fam-wk 4: "Session Control".
+// view-nist with its [view] table (tests/fixtures/view-nist/README.md, T009): grouped by
+// `family` (every document has one, so `dir` is never used), the 5 withdrawn documents hidden.
+// Groups `QX` (10) and `WK` (9); tops ctl-qx-17 "Account Review" (4) and ctl-wk-54 "Audit Log
+// Storage" (4, tie with fam-wk, smaller ID); one group line (weight 3). Every group is a value
+// of `family`, so the meta line says "family values"; the level and legend texts say "groups"
+// (deviation 5).
 const nist = {
   groups: [
-    ['controls/qx', 12, 'Account Review'],
-    ['controls/wk', 10, 'Event Logging'],
-    ['families', 2, 'Session Control'],
+    ['QX', 10, 'Account Review'],
+    ['WK', 9, 'Audit Log Storage'],
   ],
+  lines: [[0, 1]],
   title: 'Control catalogue',
+  meta: '19 documents in 2 family values · 23 links · hiding 5 documents: status = withdrawn',
+  level: 'Showing groups · zoom in for documents',
+  legend: 'Circle: a group, sized by its documents · line: links between groups',
+};
+
+// view-edge variants (tests/fixtures/view-edge/README.md "Variants"): `family` has the explicit
+// `(no family)` group of 47 documents among 5 groups (not all values of one key: "groups");
+// `hide-ref-types` drops the 7 `see-also` links (16 − 7 = 9) and keeps the 8 folders.
+const edgeMeta = {
+  'view-edge-family': '52 documents in 5 groups · 16 links · (no family): 47 documents',
+  'view-edge-hide-ref-types': '52 documents in 8 folders · 9 links · hiding reference types: see-also',
 };
 
 const forbiddenWords = ['stale', 'acknowledg', 'escalat', 'plumb.lock', 'changed'];
@@ -89,6 +98,9 @@ async function common(ctx, v, name, file) {
       light: [...document.styleSheets].flatMap(sh => [...sh.cssRules]).filter(r => r instanceof CSSMediaRule && /prefers-color-scheme/.test(r.conditionText)).length,
       pageScroll: [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth],
       title: document.title,
+      meta: document.getElementById('meta').textContent,
+      levelText: document.getElementById('level').textContent,
+      legend: document.getElementById('legend').textContent,
       header: document.querySelector('.bar').textContent,
       own: ['.bar', '.zoom', '#more', '.dhead', '#empty', 'noscript'].map(q => document.querySelector(q)?.textContent || '').join(' ')
         + ' ' + [...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).join(' '),
@@ -166,8 +178,12 @@ export default async function load(ctx) {
       const file = ctx.view('view-nist');
       const { page, s, tag } = await common(ctx, v, 'view-nist', file);
       const labels = await page.evaluate(() => __plumbView.labels());
+      const lines = await page.evaluate(() => __plumbView.groupLines().map(l => [l.a, l.b]));
       checkGroups(ctx, tag, s, labels, nist.groups);
       ctx.check(`${tag}: configured title in <title> and header`, s.title === nist.title && s.header.trim().startsWith(nist.title), { title: s.title, header: s.header });
+      ctx.check(`${tag}: meta line`, s.meta === nist.meta, s.meta);
+      ctx.check(`${tag}: level and legend say "groups"`, s.legend === nist.legend && s.levelText === nist.level, { level: s.levelText, legend: s.legend });
+      ctx.check(`${tag}: one group line between QX and WK`, JSON.stringify(lines) === JSON.stringify(nist.lines), lines);
       await ctx.shot(page, `load-view-nist-${v.name}`);
       await page.close();
     }
@@ -198,7 +214,24 @@ export default async function load(ctx) {
       await page.close();
     }
   }
-  // The all-excluded variant (`[view] exclude` matching every document) shows the empty view
-  // with "All documents are hidden by [view] exclude." once US5 applies `exclude` (T054); its
-  // check is added there (T053).
+  for (const v of ctx.viewports) {
+    // US5: the `(no …)` count and the hidden reference types in the header.
+    for (const [name, meta] of Object.entries(edgeMeta)) {
+      const file = ctx.view(name);
+      const { page, s, tag } = await common(ctx, v, name, file);
+      ctx.check(`${tag}: meta line`, s.meta === meta, s.meta);
+      await page.close();
+    }
+    // The all-excluded variant (`[view] exclude` matching all 52 documents): the empty view
+    // says why.
+    {
+      const file = ctx.view('view-edge-all-excluded');
+      const { page, tag } = await common(ctx, v, 'view-edge-all-excluded', file);
+      const e = await page.evaluate(() => ({ shown: !document.getElementById('empty').hidden, what: document.getElementById('empty-what').textContent, why: document.getElementById('empty-why').hidden ? null : document.getElementById('empty-why').textContent, meta: document.getElementById('meta').textContent }));
+      ctx.check(`${tag}: the empty view says all documents are excluded`, e.shown && e.what === 'This knowledge base has no documents to show.' && e.why === 'All documents are hidden by [view] exclude.', e);
+      ctx.check(`${tag}: meta line`, e.meta === '0 documents in 0 folders · 0 links · hiding 52 documents: status != archived', e.meta);
+      await ctx.shot(page, `load-all-excluded-${v.name}`);
+      await page.close();
+    }
+  }
 }

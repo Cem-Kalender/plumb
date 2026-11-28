@@ -53,10 +53,28 @@ function setup() {
   } else {
     bounds = { x0: -1, x1: 1, y0: -1, y1: 1 };
   }
-  $('#meta').textContent = `${plural(D.length, 'document', 'documents')} in ${byFolder() ? plural(GR.length, 'folder', 'folders') : plural(GR.length, 'group', 'groups')} · ${plural(Lk.length, 'link', 'links')}`;
+  $('#meta').textContent = meta();
   notShown();
   empty();
   resize(); fit(); draw();
+}
+
+/* The header's meta line (contracts/html.md "Header", deviations 5 and 6): the groups are
+   "folders" when every group is a folder, "<key> values" when every group is a value of one
+   key (no "(no …)" group among them), else "groups"; then what is hidden and the "(no …)"
+   groups, each only when it applies. */
+function meta() {
+  const keys = new Set(GR.length ? GR.map(g => g.key) : V.grouping);
+  const one = keys.size === 1 && !GR.some(g => g.explicit) ? [...keys][0] : null;
+  const groups = one === 'dir' ? plural(GR.length, 'folder', 'folders')
+    : one !== null ? plural(GR.length, `${one} value`, `${one} values`)
+    : plural(GR.length, 'group', 'groups');
+  let m = `${plural(D.length, 'document', 'documents')} in ${groups} · ${plural(Lk.length, 'link', 'links')}`;
+  const h = V.hidden;
+  if (h.documents > 0) m += ` · hiding ${plural(h.documents, 'document', 'documents')}: ${h.by.filter(b => b.documents > 0).map(b => `${b.field} ${b.op} ${b.value}`).join(', ')}`;
+  if (h.ref_types.length) m += ` · hiding reference types: ${h.ref_types.join(', ')}`;
+  for (const g of GR) if (g.explicit) m += ` · ${g.name}: ${plural(g.members.length, 'document', 'documents')}`;
+  return m;
 }
 
 /* FR-031: one neutral line when findings or unreadable files kept items out of the view. */

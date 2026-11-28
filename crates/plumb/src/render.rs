@@ -1111,7 +1111,8 @@ fn view_grouping_phrase(key: &str) -> String {
 }
 
 /// The text report of `plumb view` (004 contracts/cli.md "Text output"): the written file, the
-/// counts, then (only when they apply) the not-shown line, the findings and the input errors.
+/// counts, then (only when they apply) the grouping order, the hidden documents, the hidden
+/// reference types, the `(no <key>)` groups, the not-shown line, the findings and the input errors.
 /// On a refused or failed write the first line says so and the counts line is left out.
 pub fn view_lines(
     r: &plumb_core::output::ViewReport,
@@ -1136,6 +1137,48 @@ pub fn view_lines(
                 view_grouping_phrase(r.grouping.first().map_or("dir", String::as_str)),
             ));
         }
+    }
+    // US5: the `[view]` lines, only when they apply, in the contract's order.
+    if r.grouping.len() > 1 {
+        let keys: Vec<String> = r
+            .grouping
+            .iter()
+            .map(|k| match k.as_str() {
+                "dir" => "folder".to_string(),
+                other => esc(other),
+            })
+            .collect();
+        lines.push(format!("grouped by {}", keys.join(", then ")));
+    }
+    if r.excluded.documents > 0 {
+        let by: Vec<String> = r
+            .excluded
+            .by
+            .iter()
+            .map(|b| {
+                let op = match b.op {
+                    plumb_core::coverage::Op::Eq => "=",
+                    plumb_core::coverage::Op::Ne => "!=",
+                };
+                format!("{} {op} {}: {}", esc(&b.field), esc(&b.value), b.documents)
+            })
+            .collect();
+        lines.push(format!(
+            "hidden: {} ({})",
+            plural(r.excluded.documents as usize, "document", "documents"),
+            by.join(", ")
+        ));
+    }
+    if !r.hidden_ref_types.is_empty() {
+        let types: Vec<String> = r.hidden_ref_types.iter().map(|t| esc(t)).collect();
+        lines.push(format!("hidden reference types: {}", types.join(", ")));
+    }
+    for u in &r.ungrouped {
+        lines.push(format!(
+            "{}: {}",
+            esc(&u.group),
+            plural(u.documents as usize, "document", "documents")
+        ));
     }
     let n = r.not_shown;
     if n.documents + n.references > 0 {

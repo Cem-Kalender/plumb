@@ -414,3 +414,26 @@ fn check_fails_on_a_guide_without_the_003_sections() {
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     assert_eq!(v["result"]["check"], "mismatch");
 }
+
+/// 004 US5 (T052, FR-038): the written guide holds the fixed `plumb view` paragraph right after
+/// the scripting section's field list; a guide written before it is out of date (`--check`
+/// exits 1 with `mismatch`).
+#[test]
+fn guide_has_the_view_paragraph_and_check_covers_it() {
+    const PARAGRAPH: &str = "\n\n**Seeing the whole knowledge base.** `plumb view` writes one self-contained HTML file (`plumb-view.html`, or `--out <path>`) that shows the knowledge base as a graph for the human owner: groups (folders by default) zoomed out, documents and their declared references zoomed in. It is for people, not for you: use `plumb graph --format json`, `requirements`, `impact` and `coverage` for questions. Grouping, hidden documents and hidden reference types are set in the optional `[view]` table of `plumb.toml` (`title`, `group_by`, `exclude`, `hide_ref_types`); never infer categories yourself — if the owner wants a grouping the schema does not have, propose a field.\n\n## Frontmatter\n";
+    let (_top, root) = corpus("example");
+    let (code, v) = json(&[], &root);
+    assert_eq!(code, 0, "{v}");
+    let written = fs::read_to_string(root.join(DEFAULT)).unwrap();
+    assert!(
+        written.contains(&format!("fix findings first.{PARAGRAPH}")),
+        "{written}"
+    );
+    let old = written.replace(PARAGRAPH, "\n\n## Frontmatter\n");
+    assert_ne!(old, written);
+    fs::write(root.join(DEFAULT), &old).unwrap();
+    let (code, v) = json(&["--check"], &root);
+    assert_eq!(code, 1, "{v}");
+    assert_eq!(v["result"]["check"], "mismatch");
+    assert_eq!(fs::read_to_string(root.join(DEFAULT)).unwrap(), old);
+}

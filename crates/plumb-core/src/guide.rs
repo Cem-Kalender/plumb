@@ -363,6 +363,20 @@ node (follow `parent` to the node whose `kind` is `file`); containment is `paren
 
 ";
 
+/// 004 FR-038 (contracts/config.md "Guidance"): the fixed paragraph about `plumb view`,
+/// independent of the schema's values; it closes the "Scripting against the graph" section.
+const VIEW: &str = "\
+**Seeing the whole knowledge base.** `plumb view` writes one self-contained HTML file \
+(`plumb-view.html`, or `--out <path>`) that shows the knowledge base as a graph for the human \
+owner: groups (folders by default) zoomed out, documents and their declared references zoomed \
+in. It is for people, not for you: use `plumb graph --format json`, `requirements`, `impact` and \
+`coverage` for questions. Grouping, hidden documents and hidden reference types are set in the \
+optional `[view]` table of `plumb.toml` (`title`, `group_by`, `exclude`, `hide_ref_types`); \
+never infer categories yourself — if the owner wants a grouping the schema does not have, \
+propose a field.
+
+";
+
 /// What a mention can name under `schema` (003 contracts/guide.md): documents and sections,
 /// plus configured names with `[mentions] names` and defined terms with `[mentions] terms`.
 fn mention_kinds(schema: &Schema) -> &'static str {
@@ -521,6 +535,7 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
         Access::Mcp => "; no tool returns the graph, so this needs a shell:\n\n",
     });
     s.push_str(GRAPH_FIELDS);
+    s.push_str(VIEW);
     s.push_str(FRONTMATTER_SYNTAX);
     let _ = writeln!(
         s,

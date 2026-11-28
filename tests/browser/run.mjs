@@ -77,6 +77,12 @@ function copyCorpus(src, dst) {
   fs.cpSync(src, dst, { recursive: true });
   return dst;
 }
+// A temporary copy of `view-edge` with `variants/<name>.toml` as its `plumb.toml`.
+function edgeVariant(name) {
+  const dir = copyCorpus(path.join(fixtures, 'view-edge'), path.join(tmp, `corpus-view-edge-${name}`));
+  fs.copyFileSync(path.join(dir, 'variants', `${name}.toml`), path.join(dir, 'plumb.toml'));
+  return dir;
+}
 // name → { root (corpus directory), exit (expected exit code), prepare? }
 const corpora = {
   invoicing: { root: () => path.join(fixtures, 'invoicing'), exit: 0 },
@@ -97,6 +103,9 @@ const corpora = {
     // `type.missing` of the (hidden) untyped document is still a finding.
     exit: 1,
   },
+  // US5: `view-edge` variants (README "Variants"); exit 1 for the untyped document's finding.
+  'view-edge-family': { root: () => edgeVariant('family'), exit: 1 },
+  'view-edge-hide-ref-types': { root: () => edgeVariant('hide-ref-types'), exit: 1 },
   // A corpus without documents: `view-edge`'s schema and no file.
   empty: {
     root: () => {

@@ -571,3 +571,32 @@ fn import_never_stops_because_scripts_cannot_run() {
         );
     }
 }
+
+// ---- 004 US5 (T052, FR-038): the fixed "Seeing the whole knowledge base" paragraph ----
+
+/// contracts/config.md "Guidance (FR-038)", written by hand as one line.
+const VIEW_PARAGRAPH: &str = "**Seeing the whole knowledge base.** `plumb view` writes one self-contained HTML file (`plumb-view.html`, or `--out <path>`) that shows the knowledge base as a graph for the human owner: groups (folders by default) zoomed out, documents and their declared references zoomed in. It is for people, not for you: use `plumb graph --format json`, `requirements`, `impact` and `coverage` for questions. Grouping, hidden documents and hidden reference types are set in the optional `[view]` table of `plumb.toml` (`title`, `group_by`, `exclude`, `hide_ref_types`); never infer categories yourself — if the owner wants a grouping the schema does not have, propose a field.\n";
+
+/// The paragraph closes the "Scripting against the graph" section, right after its field
+/// list and before "## Frontmatter", in every guide (CLI and MCP access), with the same text
+/// whatever the schema (Principle II).
+#[test]
+fn view_paragraph_closes_the_scripting_section() {
+    let mcp = generate_for(&schema(RULES), &CorpusRoot::default_location(), Access::Mcp);
+    for text in [
+        generate(&schema("guide/example")),
+        generate(&schema("guide/kinds")),
+        generate(&schema("guide/mentions")),
+        generate(&schema("view-nist")),
+        mcp,
+    ] {
+        assert_eq!(text.matches(VIEW_PARAGRAPH).count(), 1, "{text}");
+        let expected = format!(
+            "- references with findings are missing (`complete` is `false`): fix findings \
+             first.\n\n{VIEW_PARAGRAPH}\n## Frontmatter"
+        );
+        assert!(text.contains(&expected), "{text}");
+        let scripting = text.find("## Scripting against the graph\n").unwrap();
+        assert!(scripting < text.find(VIEW_PARAGRAPH).unwrap());
+    }
+}
