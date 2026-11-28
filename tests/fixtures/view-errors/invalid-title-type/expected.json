@@ -1,0 +1,7 @@
+[
+  {
+    "key": "view.title",
+    "code": "invalid-value",
+    "message": "must be a string"
+  }
+]

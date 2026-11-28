@@ -1,0 +1,27 @@
+[
+  {
+    "key": "view.exclude[0]",
+    "code": "invalid-value",
+    "message": "needs exactly one of `eq` and `ne`"
+  },
+  {
+    "key": "view.exclude[1]",
+    "code": "invalid-value",
+    "message": "needs exactly one of `eq` and `ne`"
+  },
+  {
+    "key": "view.exclude[2]",
+    "code": "invalid-value",
+    "message": "needs a `field`"
+  },
+  {
+    "key": "view.exclude[3]",
+    "code": "invalid-value",
+    "message": "must be a table with `field` and one of `eq` or `ne`"
+  },
+  {
+    "key": "view.exclude[4].eq",
+    "code": "invalid-value",
+    "message": "must be a string"
+  }
+]

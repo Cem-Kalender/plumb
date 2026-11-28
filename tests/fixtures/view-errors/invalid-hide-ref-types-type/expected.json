@@ -1,0 +1,7 @@
+[
+  {
+    "key": "view.hide_ref_types",
+    "code": "invalid-value",
+    "message": "must be a list of strings"
+  }
+]

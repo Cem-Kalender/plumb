@@ -22,7 +22,68 @@ pub struct Schema {
     pub constraints: Vec<Constraint>,
     /// 003 `[mentions]` (data-model.md `MentionsConfig`); the default when the table is absent.
     pub mentions: MentionsConfig,
+    /// 004 `[view]` (data-model.md `ViewConfig`); the default when the table is absent.
+    pub view: ViewConfig,
 }
+
+/// 004 data-model.md `ViewConfig` (`[view]`, contracts/config.md): how `plumb view` names,
+/// groups and filters the knowledge base.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewConfig {
+    /// `ViewConfig.title`: non-empty after trimming; default [`ViewConfig::DEFAULT_TITLE`].
+    pub title: String,
+    /// `ViewConfig.group_by`: grouping keys tried in order; non-empty, no duplicates; default
+    /// `[Dir]`.
+    pub group_by: Vec<GroupKey>,
+    /// `ViewConfig.exclude`: a document is hidden when any selector matches (FR-013); in
+    /// configuration order.
+    pub exclude: Vec<ExcludeSelector>,
+    /// `ViewConfig.hide_ref_types`: reference types of the schema, sorted, no duplicates.
+    pub hide_ref_types: Vec<String>,
+    /// `ViewConfig.configured`: whether a `[view]` table was present.
+    pub configured: bool,
+}
+
+impl ViewConfig {
+    /// The title of a view without a configured one.
+    pub const DEFAULT_TITLE: &'static str = "Knowledge graph";
+}
+
+impl Default for ViewConfig {
+    fn default() -> ViewConfig {
+        ViewConfig {
+            title: ViewConfig::DEFAULT_TITLE.to_string(),
+            group_by: vec![GroupKey::Dir],
+            exclude: Vec::new(),
+            hide_ref_types: Vec::new(),
+            configured: false,
+        }
+    }
+}
+
+/// data-model.md `GroupKey`: `dir` (the file's folder), `type` (the declared document type) or
+/// a frontmatter field. `dir` and `type` are keywords: a field named `dir` cannot be a key.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GroupKey {
+    Dir,
+    Type,
+    Field(String),
+}
+
+impl GroupKey {
+    /// The key as written in `plumb.toml` (`dir`, `type` or the field name).
+    pub fn as_str(&self) -> &str {
+        match self {
+            GroupKey::Dir => "dir",
+            GroupKey::Type => "type",
+            GroupKey::Field(f) => f,
+        }
+    }
+}
+
+/// data-model.md `ExcludeSelector`: `{ field, op, value }` with 003's field-condition meaning
+/// (`coverage::Condition`, research R7).
+pub type ExcludeSelector = crate::coverage::Condition;
 
 /// 003 data-model.md `MentionsConfig` (`[mentions]`, contracts/syntax.md). Without the table
 /// only address mentions are reported, with no suggested type.

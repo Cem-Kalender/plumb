@@ -1,0 +1,7 @@
+[
+  {
+    "key": "view.exclude",
+    "code": "invalid-value",
+    "message": "must be a list of tables such as { field = \"status\", eq = \"withdrawn\" }"
+  }
+]

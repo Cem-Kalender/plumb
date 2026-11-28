@@ -188,6 +188,12 @@ SHA-256 of each file. The prototype's fallback stacks are kept unchanged.
 - **Size cost**: about 45–50 KB (Inter, Latin, variable) + 55–70 KB (Source Serif 4, Latin,
   variable) ≈ 100–120 KB of `woff2`, ≈ 135–160 KB base64 per view file and the same in the binary
   (measured and recorded in task T005).
+  **Measured (T005)**: `Inter-latin.woff2` 48,432 bytes (base64 64,576) and
+  `SourceSerif4-latin.woff2` 122,168 bytes (base64 162,892): 170,600 bytes of `woff2` in the
+  binary and 227,468 bytes of base64 per view file. Source Serif 4 is about twice the estimate:
+  the served file carries the whole `wght` 200–900 and `opsz` 8–60 design space (Inter's
+  `wght` 100–900). Google Fonts serves the full weight range of each family, not only the
+  requested weights; the files are kept unmodified (no subsetter, R8 alternatives).
 - **Licence**: OFL 1.1 permits bundling and embedding with software, including commercial
   software, provided the licence text accompanies the fonts and the fonts are not sold on their
   own; the names "Inter" and "Source Serif" are not Reserved Font Names that would forbid use of
@@ -268,3 +274,11 @@ against "test what ships").
 
 To be filled by task T004 (layout spike on the generated 2,000-file corpus) and task T067 (end to
 end): the numbers go to `docs/benchmarks.md` "View (004)", the outcome here.
+
+**Measured (T004, 2026-11-28, reference machine, release)**: on `generate(1, 2000)` (2,000
+documents in 4 folders of about 500, 9,248 links) the layout alone takes 363.8 ms and the view
+build without the page (parse, graph, validation, export, view input, layout) 396.5 ms; on
+`generate(1, 1000)` 143.9 ms and 160.1 ms. Both are under the stop-and-report limits (600 ms,
+1.5 s); no fallback is used. The layout is above R2's estimate of 50–150 ms because the dense
+folders open the quadtree deeply (many-body 245 ms of the 2,000-file layout). The command end
+to end is measured when `plumb view` exists (T030, T067).

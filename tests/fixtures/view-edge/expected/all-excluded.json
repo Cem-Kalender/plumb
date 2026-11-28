@@ -1,0 +1,10 @@
+{
+  "title": "Knowledge graph",
+  "grouping": ["dir"],
+  "hidden": { "documents": 52, "by": [{ "field": "status", "op": "!=", "value": "archived", "documents": 52 }], "ref_types": [] },
+  "not_shown": { "documents": 0, "references": 0 },
+  "groups": [],
+  "docs": [],
+  "links": [],
+  "group_links": []
+}

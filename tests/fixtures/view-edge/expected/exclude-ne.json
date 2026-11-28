@@ -1,0 +1,22 @@
+{
+  "title": "Knowledge graph",
+  "grouping": ["dir"],
+  "hidden": { "documents": 49, "by": [{ "field": "status", "op": "!=", "value": "active", "documents": 49 }], "ref_types": [] },
+  "not_shown": { "documents": 0, "references": 0 },
+  "groups": [
+    { "key": "dir", "name": "(top level)", "explicit": false, "members": ["index.md"], "top": null },
+    { "key": "dir", "name": "Zoo", "explicit": false, "members": ["Zoo/keeper.md"], "top": "guide-zoo-keeper" },
+    { "key": "dir", "name": "zeta", "explicit": false, "members": ["zeta/source.md"], "top": null }
+  ],
+  "docs": [
+    { "path": "Zoo/keeper.md", "id": "guide-zoo-keeper", "label": "Zoo keeper", "type": "guide", "group": ["dir", "Zoo"], "incoming": 1 },
+    { "path": "index.md", "id": "guide-index", "label": "Start here", "type": "guide", "group": ["dir", "(top level)"], "incoming": 0 },
+    { "path": "zeta/source.md", "id": "guide-zeta-source", "label": "Zeta source", "type": "guide", "group": ["dir", "zeta"], "incoming": 0 }
+  ],
+  "links": [
+    ["guide-index", "guide-zoo-keeper", "see-also", false]
+  ],
+  "group_links": [
+    [["dir", "(top level)"], ["dir", "Zoo"], 1]
+  ]
+}

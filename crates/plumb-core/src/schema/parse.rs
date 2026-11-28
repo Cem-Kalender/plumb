@@ -7,9 +7,10 @@ use serde::Serialize;
 use toml::{Table, Value};
 
 use super::{
-    AnchorFormat, Constraint, ConstraintKind, CorpusDef, DocType, FieldDef, FieldKind, IdFormat,
-    MentionsConfig, RefClass, RefType, Schema, Selector, TermsDef,
+    AnchorFormat, Constraint, ConstraintKind, CorpusDef, DocType, FieldDef, FieldKind, GroupKey,
+    IdFormat, MentionsConfig, RefClass, RefType, Schema, Selector, TermsDef, ViewConfig,
 };
+use crate::coverage::{Condition, Op};
 use crate::model::is_slug;
 
 /// One problem in `plumb.toml`. `key` is the dotted path of the offending key; `code` is a
@@ -221,6 +222,7 @@ impl Cx {
                 "ref_types",
                 "constraints",
                 "mentions",
+                "view",
             ],
         );
         let version = match root.get("schema_version") {
@@ -301,6 +303,7 @@ impl Cx {
         let ref_types = self.ref_types(root);
         let constraints = self.constraints(root, &doc_types, &ref_types);
         let mentions = self.mentions(root, terms.as_ref(), &doc_types, &ref_types);
+        let view = self.view(root, terms.as_ref(), &doc_types, &ref_types);
 
         Schema {
             version,
@@ -312,6 +315,279 @@ impl Cx {
             ref_types,
             constraints,
             mentions,
+            view,
+        }
+    }
+
+    /// 004 `[view]` (contracts/config.md). Every problem is a schema error; the returned
+    /// configuration keeps the valid parts (it is only used when there is no error).
+    fn view(
+        &mut self,
+        root: &Table,
+        terms: Option<&TermsDef>,
+        doc_types: &BTreeMap<String, DocType>,
+        ref_types: &BTreeMap<String, RefType>,
+    ) -> ViewConfig {
+        let mut out = ViewConfig::default();
+        let Some(t) = self.table("", root, "view") else {
+            return out;
+        };
+        out.configured = true;
+        self.unknown_keys_hinted(
+            "view",
+            t,
+            &["title", "group_by", "exclude", "hide_ref_types"],
+        );
+        // The fields declared by some doc type, with their kinds.
+        let mut declared: BTreeMap<&str, Vec<&FieldKind>> = BTreeMap::new();
+        for d in doc_types.values() {
+            for (name, f) in &d.fields {
+                declared.entry(name.as_str()).or_default().push(&f.kind);
+            }
+        }
+        let hint = |value: &str, candidates: &mut dyn Iterator<Item = &str>| {
+            crate::hints::closest(value, candidates)
+                .map(|s| format!(" (did you mean `{s}`?)"))
+                .unwrap_or_default()
+        };
+
+        match t.get("title") {
+            None => {}
+            Some(Value::String(s)) if s.trim().is_empty() => {
+                self.err("view.title", "invalid-value", "must not be empty");
+            }
+            Some(Value::String(s)) => out.title = s.clone(),
+            Some(_) => self.err("view.title", "invalid-value", "must be a string"),
+        }
+
+        let group_by: Option<Vec<&Value>> = match t.get("group_by") {
+            None => None,
+            Some(v @ Value::String(_)) => Some(vec![v]),
+            Some(Value::Array(items)) if items.iter().all(Value::is_str) => {
+                if items.is_empty() {
+                    self.err("view.group_by", "invalid-value", "must not be empty");
+                    None
+                } else {
+                    Some(items.iter().collect())
+                }
+            }
+            Some(_) => {
+                self.err(
+                    "view.group_by",
+                    "invalid-value",
+                    "must be a string or a list of strings",
+                );
+                None
+            }
+        };
+        if let Some(items) = group_by {
+            let mut keys: Vec<GroupKey> = Vec::new();
+            for (i, item) in items.iter().enumerate() {
+                let name = item.as_str().unwrap_or_default();
+                let key = format!("view.group_by[{i}]");
+                let parsed = match name {
+                    "dir" => Some(GroupKey::Dir),
+                    "type" => Some(GroupKey::Type),
+                    f if terms.is_some_and(|tt| tt.field == f) => {
+                        self.err(
+                            &key,
+                            "list-field",
+                            format!("`{f}` is the terms field, a list, and cannot group documents"),
+                        );
+                        None
+                    }
+                    f => match declared.get(f) {
+                        None => {
+                            let h = hint(f, &mut declared.keys().copied());
+                            self.err(
+                                &key,
+                                "unknown-field",
+                                format!("field `{f}` is not declared for any doc type{h}"),
+                            );
+                            None
+                        }
+                        Some(kinds) if kinds.iter().any(|k| **k == FieldKind::StringList) => {
+                            self.err(
+                                &key,
+                                "list-field",
+                                format!(
+                                    "field `{f}` is declared with kind `string-list` and cannot group documents"
+                                ),
+                            );
+                            None
+                        }
+                        Some(_) => Some(GroupKey::Field(f.to_string())),
+                    },
+                };
+                if let Some(k) = parsed {
+                    if keys.contains(&k) {
+                        self.err(
+                            &key,
+                            "duplicate",
+                            format!("`{name}` is listed more than once"),
+                        );
+                    } else {
+                        keys.push(k);
+                    }
+                }
+            }
+            if !keys.is_empty() {
+                out.group_by = keys;
+            }
+        }
+
+        match t.get("exclude") {
+            None => {}
+            Some(Value::Array(items)) => {
+                for (i, item) in items.iter().enumerate() {
+                    let key = format!("view.exclude[{i}]");
+                    let Value::Table(e) = item else {
+                        self.err(
+                            &key,
+                            "invalid-value",
+                            "must be a table with `field` and one of `eq` or `ne`",
+                        );
+                        continue;
+                    };
+                    if let Some(c) = self.exclude_entry(&key, e, terms, &declared) {
+                        out.exclude.push(c);
+                    }
+                }
+            }
+            Some(_) => self.err(
+                "view.exclude",
+                "invalid-value",
+                "must be a list of tables such as { field = \"status\", eq = \"withdrawn\" }",
+            ),
+        }
+
+        match t.get("hide_ref_types") {
+            None => {}
+            Some(Value::Array(items)) if items.iter().all(Value::is_str) => {
+                let mut seen: BTreeSet<&str> = BTreeSet::new();
+                for (i, item) in items.iter().enumerate() {
+                    let name = item.as_str().unwrap_or_default();
+                    let key = format!("view.hide_ref_types[{i}]");
+                    if !ref_types.contains_key(name) {
+                        let h = hint(name, &mut ref_types.keys().map(String::as_str));
+                        self.err(
+                            &key,
+                            "unknown-ref-type",
+                            format!("unknown reference type `{name}`{h}"),
+                        );
+                    } else if !seen.insert(name) {
+                        self.err(
+                            &key,
+                            "duplicate",
+                            format!("`{name}` is listed more than once"),
+                        );
+                    }
+                }
+                out.hide_ref_types = seen.into_iter().map(str::to_string).collect();
+            }
+            Some(_) => self.err(
+                "view.hide_ref_types",
+                "invalid-value",
+                "must be a list of strings",
+            ),
+        }
+        out
+    }
+
+    /// One `[view] exclude` entry: exactly `field` and one of `eq`/`ne`, all strings; the field
+    /// declared by some doc type (or the terms field, as 003's field conditions); for a field
+    /// that every declaring doc type declares as an enum, a value of the union of their values.
+    fn exclude_entry(
+        &mut self,
+        key: &str,
+        e: &Table,
+        terms: Option<&TermsDef>,
+        declared: &BTreeMap<&str, Vec<&FieldKind>>,
+    ) -> Option<Condition> {
+        self.unknown_keys_hinted(key, e, &["field", "eq", "ne"]);
+        let strings = |cx: &mut Cx, k: &str| match e.get(k) {
+            None => None,
+            Some(Value::String(s)) => Some(s.clone()),
+            Some(_) => {
+                cx.err(join(key, k), "invalid-value", "must be a string");
+                None
+            }
+        };
+        let field = strings(self, "field");
+        let eq = strings(self, "eq");
+        let ne = strings(self, "ne");
+        if !e.contains_key("field") {
+            self.err(key, "invalid-value", "needs a `field`");
+        }
+        if e.contains_key("eq") == e.contains_key("ne") {
+            self.err(key, "invalid-value", "needs exactly one of `eq` and `ne`");
+        }
+        let field = field?;
+        let (op, op_key, value) = match (eq, ne) {
+            (Some(v), None) => (Op::Eq, "eq", Some(v)),
+            (None, Some(v)) => (Op::Ne, "ne", Some(v)),
+            _ => (Op::Eq, "eq", None),
+        };
+        let is_terms = terms.is_some_and(|tt| tt.field == field);
+        let kinds = declared.get(field.as_str());
+        if kinds.is_none() && !is_terms {
+            let h = crate::hints::closest(
+                &field,
+                declared
+                    .keys()
+                    .copied()
+                    .chain(terms.map(|t| t.field.as_str())),
+            )
+            .map(|s| format!(" (did you mean `{s}`?)"))
+            .unwrap_or_default();
+            self.err(
+                join(key, "field"),
+                "unknown-field",
+                format!("field `{field}` is not declared for any doc type{h}"),
+            );
+            return None;
+        }
+        let value = value?;
+        // Enum-only fields: the union of the declared values.
+        let enum_values: Option<BTreeSet<&str>> = kinds.filter(|_| !is_terms).and_then(|kinds| {
+            kinds
+                .iter()
+                .map(|kind| match kind {
+                    FieldKind::Enum(values) => Some(values.iter().map(String::as_str)),
+                    _ => None,
+                })
+                .collect::<Option<Vec<_>>>()
+                .map(|vs| vs.into_iter().flatten().collect())
+        });
+        if let Some(values) = enum_values
+            && !values.contains(value.as_str())
+        {
+            let h = crate::hints::closest(&value, values.iter().copied())
+                .map(|s| format!(" (did you mean `{s}`?)"))
+                .unwrap_or_default();
+            self.err(
+                join(key, op_key),
+                "unknown-value",
+                format!("`{value}` is not a value of field `{field}`{h}"),
+            );
+            return None;
+        }
+        Some(Condition { field, op, value })
+    }
+
+    /// As [`Cx::unknown_keys`], with the closest allowed key as a suggestion.
+    fn unknown_keys_hinted(&mut self, prefix: &str, table: &Table, allowed: &[&str]) {
+        for key in table.keys() {
+            if !allowed.contains(&key.as_str()) {
+                let h = crate::hints::closest(key, allowed.iter().copied())
+                    .map(|s| format!(" (did you mean `{s}`?)"))
+                    .unwrap_or_default();
+                self.err(
+                    join(prefix, key),
+                    "unknown-key",
+                    format!("unknown key `{key}`{h}"),
+                );
+            }
         }
     }
 

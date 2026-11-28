@@ -453,3 +453,34 @@ graph 15.18 ms; (n) index 1.70 ms; (o) full scan with statuses 59.93 ms; (p) inb
 and `post_edit_with_mentions` (the hook's core work with the mention block, for the rule edit and
 the definition edit). As before, the reference machine has no Valgrind: `cargo bench --workspace
 --no-run` only confirms they build; the first `bench-gate` run on Linux CI records their baselines.
+
+## View (004)
+
+### T004 — layout spike (2026-11-28)
+
+Reference machine: Apple M5 Pro, macOS 26.7.3, rustc 1.100.0, release profile (as T027).
+
+Corpora: `plumb_fixtures::generate(1, 2000)` (2,000 documents, 4 folders, 9,248 document links,
+5 folder pairs with links) and `generate(1, 1000)` (1,000 documents, 4 folders, 4,511 links).
+The generated corpora put about 500 documents into each folder circle, the dense case the
+Barnes–Hut repulsion is for (research R2).
+
+`cargo bench -p plumb-core --bench wallclock -- t004` (criterion, 10 samples; median):
+
+| Step | 1,000 files | 2,000 files | Stop above |
+|------|-------------|-------------|------------|
+| (t) `view_layout`: layout alone (three phases, 400 + 400 + 500 ticks, and the guarantee) | 143.9 ms | 363.8 ms | 600 ms |
+| (u) `view_build`: parse, graph, validation, export, view input, layout | 160.1 ms | 396.5 ms | 1.5 s |
+
+Of the 2,000-file layout, the document phase takes most of the time; split by force (one
+instrumented run, not committed): many-body 245 ms, collision 67 ms, links 50 ms.
+
+Result: **pass**, under both stop-and-report limits; no fallback (fewer ticks, θ = 1.2, coarser
+grid) is needed. The layout is slower than research R2's estimate (50–150 ms) because about
+500 documents share each circle and the many-body cut-off of 160 units covers most of a circle,
+so the quadtree is opened deeper than in a spread-out graph.
+
+`view_build` does not yet contain the body trees and the data block (US1/US2); the command end
+to end (load from disk, build, page assembly, write) is measured once `plumb view` exists (task
+T030) and in T067: `plumb-fixtures generate --seed 1 --files 2000 <dir>`, then the release binary
+`plumb view --cwd <dir>` repeated, median of 21 runs.
