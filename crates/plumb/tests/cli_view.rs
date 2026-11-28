@@ -1133,3 +1133,65 @@ fn renderer_scan_finds_each_forbidden_form() {
         Vec::<String>::new()
     );
 }
+
+/// US7 (T061; spec US7 scenario 3, FR-034, contracts/cli.md): `--no-text` on invoicing. The
+/// file contains no sentence of any body (three hand-picked from `definitions/invoice.md`,
+/// `rules/payment-terms.md` and `procedures/dunning.md`; each is in the file with text), the
+/// report says `text: false` (JSON) and `text left out (--no-text)` (text, after the counts),
+/// and the file is smaller than with text.
+#[test]
+fn no_text_leaves_the_bodies_out() {
+    let sentences = [
+        "is a document we issue to a customer requesting payment for goods or services",
+        "These terms apply to every invoice we issue to business customers.",
+        "Accounts receivable runs this procedure every working day for all open invoices.",
+    ];
+    let dir = corpus_copy("invoicing");
+    let out = plumb(&["view", "--out", "with.html"], dir.path());
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    let with = std::fs::read_to_string(dir.path().join("with.html")).unwrap();
+    for s in sentences {
+        assert!(with.contains(s), "with text: {s:?} missing");
+    }
+
+    let out = plumb(&["view", "--no-text", "--out", "without.html"], dir.path());
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    let file = dir.path().join("without.html");
+    let bytes = std::fs::metadata(&file).unwrap().len();
+    assert_eq!(
+        out.stdout,
+        format!(
+            "plumb view: wrote without.html ({bytes} bytes)\n\
+             Knowledge graph: 20 documents, 38 links, 4 groups by folder\n\
+             text left out (--no-text)\n"
+        )
+    );
+    assert_eq!(out.stderr, "");
+    let without = std::fs::read_to_string(&file).unwrap();
+    for s in sentences {
+        assert!(!without.contains(s), "--no-text: {s:?} is in the file");
+    }
+    assert!(
+        bytes < with.len() as u64,
+        "{bytes} >= {} (with text)",
+        with.len()
+    );
+
+    let out = plumb(
+        &[
+            "--format",
+            "json",
+            "view",
+            "--no-text",
+            "--out",
+            "without.html",
+        ],
+        dir.path(),
+    );
+    assert_eq!(out.code, 0);
+    let v = json_of(&out);
+    let mut want = invoicing_report("without.html", bytes);
+    want["result"]["text"] = json!(false);
+    assert_eq!(v, want);
+    assert_schema_valid(&v);
+}

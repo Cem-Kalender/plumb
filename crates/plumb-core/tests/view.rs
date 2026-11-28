@@ -896,3 +896,32 @@ fn hostile_path_names_stay_data() {
     assert_eq!(back["groups"][0]["key"], "dir");
     assert_eq!(back["groups"][0]["name"], folder);
 }
+
+/// US7 (T061, FR-034, data-model.md): with `text: false` every `ViewDoc.body` is `None` and
+/// `ViewData.text` / `ViewReport.text` are false; with `text: true` every document of the
+/// invoicing fixture has a body (each file has text below its frontmatter). Nothing else of the
+/// view changes.
+#[test]
+fn no_text_leaves_every_body_out() {
+    for name in ["invoicing", "view-edge", "view-nist"] {
+        let corpus = load_fixture(name);
+        let with = build(&corpus, &ViewInput { text: true });
+        let without = build(&corpus, &ViewInput { text: false });
+        assert!(with.data.text && with.report.text, "{name}");
+        assert!(!without.data.text && !without.report.text, "{name}");
+        assert!(!without.data.docs.is_empty(), "{name}");
+        assert!(
+            without.data.docs.iter().all(|d| d.body.is_none()),
+            "{name}: a body was kept"
+        );
+        // Apart from the bodies and the flag, the same view.
+        let mut stripped = with.data.clone();
+        stripped.text = false;
+        for d in &mut stripped.docs {
+            d.body = None;
+        }
+        assert_eq!(stripped, without.data, "{name}");
+    }
+    let with = build(&load_fixture("invoicing"), &ViewInput { text: true });
+    assert!(with.data.docs.iter().all(|d| d.body.is_some()));
+}

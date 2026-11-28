@@ -20,7 +20,7 @@ node run.mjs            # every suite; or name suites: node run.mjs load ui
 | `PLUMB_CHROME` | yes | An installed Chrome or Chromium binary (puppeteer-core downloads none). |
 | `PLUMB_FIXTURES_BIN` | no | The `plumb-fixtures` binary for the generated 2,000-file corpus; default: next to `PLUMB_BIN`. |
 | `PLUMB_SHOTS` | no | A directory; suites save screenshots there. |
-| `PLUMB_REFERENCE_HW` | no | `1` on reference hardware: strict frame-time bounds in `perf.mjs`. |
+| `PLUMB_REFERENCE_HW` | no | `1` on reference hardware: strict frame-time bounds in `perf.mjs` (no redraw over 50 ms, median under 16 ms, SC-007); without it `perf.mjs` prints the numbers and fails only when a redraw takes over 100 ms. |
 
 `run.mjs` exits 2 when a required variable is missing, 1 when any check fails, 0 otherwise. It
 prints one `PASS`/`FAIL` line per check.

@@ -290,3 +290,17 @@ the release binary (load from disk, build, page assembly, atomic write; median o
 470.2 ms on the 2,000-file corpus (1,191,870 bytes written, no bodies yet) and 177.9 ms on the
 1,000-file one; the layout alone 369.0 ms and `view::build` 397.8 ms (2,000 files). Under the
 1.5 s stop-and-report limit and the 2 s budget.
+
+**Measured (T067, 2026-11-28, same machine)**: with the body trees (US2), `plumb view` end to
+end on the 2,000-file corpus takes 511.7 ms (3,211,318 bytes written) and 487.9 ms with
+`--no-text` (1,212,298 bytes); on 1,000 files 203.3 ms and 192.4 ms (median of 21 runs). SC-006
+holds with a wide margin. In the browser (`perf.mjs`, `PLUMB_REFERENCE_HW=1`, headless Chrome)
+the longest redraw of the scripted pan and zoom sequence is at most 7.9 ms and the median at
+most 1.0 ms on both viewports over three runs (SC-007: 50 ms, 16 ms). The prototype's renderer
+was already inside the bound at this size, as the rationale of R10 expected; the picking grid and
+the culling are kept (pixel-identical, checked) for the linear pointer-move work and the
+off-screen drawing. File sizes against R9's estimate: the data block is 2.94 MB with text
+(estimate 2–4 MB) and 0.94 MB with `--no-text` (estimate ≈ 0.4 MB: labels, paths, fields and
+coordinates of 2,000 documents and 9,248 links take more than estimated); fonts and page add
+268,870 bytes.
+Numbers in docs/benchmarks.md "View (004)".

@@ -1603,9 +1603,10 @@ fn sweep_003() {
 }
 
 /// 004 T023 (SC-004, FR-006): `plumb view` on invoicing, `view-nist`, `view-edge`,
-/// `view-hostile` and the generated 1,000-file corpus, text and JSON, with `--out` into the
-/// run's temporary directory: stdout, exit code and the written file's bytes are identical under
-/// the real and shuffled listings and with 1 and 8 threads.
+/// `view-hostile` and the generated 1,000-file corpus, text and JSON, with and without
+/// `--no-text` (US7 T061), with `--out` into the run's temporary directory: stdout, exit code
+/// and the written file's bytes are identical under the real and shuffled listings and with 1
+/// and 8 threads.
 #[test]
 fn view_outputs() {
     use plumb::fs::WalkdirLister;
@@ -1621,8 +1622,16 @@ fn view_outputs() {
     let file = out_dir.path().join("view.html");
     let file_arg = file.to_string_lossy().into_owned();
     for root in &corpora {
-        for format in ["text", "json"] {
-            let args = ["--format", format, "view", "--out", file_arg.as_str()];
+        for (format, no_text) in [
+            ("text", false),
+            ("json", false),
+            ("text", true),
+            ("json", true),
+        ] {
+            let mut args = vec!["--format", format, "view", "--out", file_arg.as_str()];
+            if no_text {
+                args.push("--no-text");
+            }
             let runs: Vec<(i32, String, Vec<u8>)> = [
                 (0usize, Some(1usize)),
                 (1, Some(8)),
@@ -1643,9 +1652,12 @@ fn view_outputs() {
             })
             .collect();
             for r in &runs[1..] {
-                assert_eq!(runs[0].0, r.0, "{root:?} {format}: exit code");
-                assert_eq!(runs[0].1, r.1, "{root:?} {format}: stdout");
-                assert!(runs[0].2 == r.2, "{root:?} {format}: the view file differs");
+                assert_eq!(runs[0].0, r.0, "{root:?} {format} {no_text}: exit code");
+                assert_eq!(runs[0].1, r.1, "{root:?} {format} {no_text}: stdout");
+                assert!(
+                    runs[0].2 == r.2,
+                    "{root:?} {format} {no_text}: the view file differs"
+                );
             }
         }
     }
