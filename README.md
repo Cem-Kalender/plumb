@@ -15,14 +15,72 @@ gives byte-identical output.
 
 ## Install
 
-From a release: download the archive for your platform (Linux musl, macOS, Windows; built by
-`.github/workflows/release.yml`) and put `plumb` on your `PATH`.
+### From a release
 
-From source (developed and tested with Rust 1.100):
+Each release on the [GitHub release page](https://github.com/Cem-Kalender/plumb/releases) has one
+archive per platform, named `plumb-<version>-<target>`, and a `SHA256SUMS` file:
+
+| Platform | Archive |
+|----------|---------|
+| Linux x86_64 (static, musl) | `plumb-<version>-x86_64-unknown-linux-musl.tar.gz` |
+| Linux aarch64 (static, musl) | `plumb-<version>-aarch64-unknown-linux-musl.tar.gz` |
+| macOS Intel | `plumb-<version>-x86_64-apple-darwin.tar.gz` |
+| macOS Apple silicon | `plumb-<version>-aarch64-apple-darwin.tar.gz` |
+| Windows x86_64 | `plumb-<version>-x86_64-pc-windows-msvc.zip` |
+
+1. Download your platform's archive and `SHA256SUMS` from the release page into one directory.
+2. Verify the archive (only the line for the file you downloaded is checked):
+
+   ```sh
+   sha256sum -c --ignore-missing SHA256SUMS          # Linux
+   shasum -a 256 -c --ignore-missing SHA256SUMS      # macOS
+   ```
+
+   ```powershell
+   # Windows: compare with the archive's line in SHA256SUMS
+   (Get-FileHash .\plumb-<version>-x86_64-pc-windows-msvc.zip -Algorithm SHA256).Hash.ToLower()
+   ```
+
+3. Unpack it; the binary is in the directory of the same name:
+
+   ```sh
+   tar xzf plumb-<version>-<target>.tar.gz           # Linux, macOS
+   ```
+
+   ```powershell
+   Expand-Archive .\plumb-<version>-x86_64-pc-windows-msvc.zip -DestinationPath .   # Windows
+   ```
+
+4. Put `plumb` (`plumb.exe` on Windows) in a directory on your `PATH`, for example
+   `install -m 755 plumb-<version>-<target>/plumb ~/.local/bin/` on Linux or macOS.
+5. macOS only: the binary is not signed, so Gatekeeper blocks the first start. Remove the
+   quarantine flag with `xattr -d com.apple.quarantine ~/.local/bin/plumb` (the path you
+   installed it to), or start it once and allow it under System Settings → Privacy & Security →
+   Open Anyway.
+6. Check: `plumb --version`.
+
+### From source
+
+Developed and tested with Rust 1.100:
 
 ```sh
 cargo install --path crates/plumb --locked
 ```
+
+## Set up
+
+1. Write `plumb.toml` at the root of your knowledge base: start from
+   [examples/schema/plumb.toml](examples/schema/plumb.toml) and describe your document types,
+   reference types and fields (every entry needs a description; agents read them).
+2. `plumb validate`: fix every finding it reports (each comes with a fix).
+3. `plumb lock`: records the reviewed state in `plumb.lock` and `plumb.snapshot`; commit both.
+4. Connect your agent: `plumb plugin` for Claude Code ([docs/claude-code.md](docs/claude-code.md)),
+   or `plumb plugin --host codex`, `--host gemini`, `--host copilot`, `--host cursor` or
+   `--host all` for other hosts. Commit the generated files. Not every host can deliver every
+   plumb feature; [docs/hosts.md](docs/hosts.md) lists the gaps and what stands in for them.
+5. Add the CI checks ([docs/ci.md](docs/ci.md)).
+6. For people: `plumb view` writes one HTML file that shows the corpus as a knowledge graph
+   ([docs/view.md](docs/view.md)).
 
 ## Quickstart
 
@@ -88,6 +146,7 @@ escalations that no longer apply are listed with `plumb escalate --prune` as the
 - [Corpus files: `plumb.lock`, `plumb.snapshot`, `plumb.acks`, `plumb.escalations`](docs/lock-format.md)
 - [Claude Code: plugin, MCP tools and guide](docs/claude-code.md),
   [hooks](docs/hooks.md) and [example settings](examples/claude-code/settings.json)
+- [Other agent hosts: Codex CLI, Gemini CLI, GitHub Copilot, Cursor](docs/hosts.md)
 - [CI](docs/ci.md) and [example workflow](examples/github-actions/plumb.yml)
 - [Benchmarks and the performance gate](docs/benchmarks.md)
 - Contracts (authoritative): [CLI](specs/001-plumb-consistency-cli/contracts/cli.md),

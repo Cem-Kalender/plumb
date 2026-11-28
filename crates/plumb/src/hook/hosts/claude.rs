@@ -128,7 +128,7 @@ static PARITY: &[ParityEntry] = &[
         tests: &["hooks.rs"],
         sources: &[R0],
         gap: Some("host cap (docs/hooks.md)"),
-        fallback: None,
+        fallback: Some(super::CI_CHECKS),
     },
     ParityEntry {
         capability: "C3",

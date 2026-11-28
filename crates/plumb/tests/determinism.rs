@@ -1941,3 +1941,112 @@ fn codex_hooks() {
         }
     }
 }
+
+/// Spec 005 T065: `plumb plugin --host all` (write, then `--check`, plugin and project layouts)
+/// and `plumb hook cursor stop` (blocked, complete, input error) in both formats: byte-identical
+/// output, exit code and written files under shuffled listings and 1 and 8 threads, repeated on
+/// fresh copies. (Gemini and Copilot have their own sweeps above.)
+#[test]
+fn all_hosts_and_cursor_stop() {
+    use plumb::fs::{Lister, WalkdirLister};
+    let payloads =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/hosts/cursor/payloads");
+    let shuffled = [
+        common::ShuffledLister { seed: 0x9e37_79b9 },
+        common::ShuffledLister { seed: 42 },
+    ];
+    let listers: [(&dyn Lister, usize); 5] = [
+        (&WalkdirLister, 1),
+        (&shuffled[0], 8),
+        (&shuffled[1], 1),
+        (&WalkdirLister, 8),
+        (&WalkdirLister, 1),
+    ];
+    // (edit applied to the locked invoicing copy, arguments after `--root kb`, payload file,
+    // whether `plugin --host all` runs first)
+    type Case<'a> = (Option<&'a str>, &'a [&'a str], Option<&'a str>, bool);
+    let cases: [Case; 8] = [
+        (None, &["plugin", "--host", "all"], None, false),
+        (None, &["plugin", "--host", "all", "--check"], None, true),
+        (
+            None,
+            &["plugin", "--host", "all", "--layout", "project", "--check"],
+            None,
+            true,
+        ),
+        (
+            Some("payment-terms-limits"),
+            &["hook", "cursor", "stop"],
+            Some("stop_completed.json"),
+            false,
+        ),
+        (
+            Some("new-file"),
+            &["hook", "cursor", "stop"],
+            Some("stop_completed.json"),
+            false,
+        ),
+        (
+            None,
+            &["hook", "cursor", "stop"],
+            Some("not_json.txt"),
+            false,
+        ),
+        (
+            Some("new-file"),
+            &["hook", "claude", "stop"],
+            Some("claude_stop_from_cursor.json"),
+            true,
+        ),
+        (
+            Some("payment-terms-limits"),
+            &["hook", "cursor", "stop"],
+            Some("stop_continued.json"),
+            true,
+        ),
+    ];
+    for (edit, args, payload, generate_first) in cases {
+        for fmt in ["text", "json"] {
+            let runs: Vec<(i32, String, std::collections::BTreeMap<String, String>)> = listers
+                .iter()
+                .map(|&(lister, threads)| {
+                    let p = common::hosts::project(edit);
+                    if generate_first {
+                        let out = common::run_cli(
+                            &["--root", "kb", "plugin", "--host", "all"],
+                            &p.root,
+                            &WalkdirLister,
+                            None,
+                        );
+                        assert_eq!(out.code, 0, "{}", out.stdout);
+                    }
+                    let root = p.root.to_string_lossy().to_string();
+                    let stdin = payload.map_or(String::new(), |f| {
+                        std::fs::read_to_string(payloads.join(f))
+                            .unwrap()
+                            .replace("{CWD}", &root)
+                            .replace("{ROOT}", &root)
+                    });
+                    let env = plumb::Env {
+                        cwd: p.root.clone(),
+                        lister,
+                        threads: Some(threads),
+                        claude_project_dir: None,
+                    };
+                    let mut full = vec!["plumb", "--format", fmt, "--root", "kb"];
+                    full.extend_from_slice(args);
+                    let (mut out, mut err) = (Vec::new(), Vec::new());
+                    let code = plumb::run_io(full, &env, &mut stdin.as_bytes(), &mut out, &mut err);
+                    let mut t = tree(&p.root);
+                    t.retain(|k, _| !k.starts_with(".git/"));
+                    let text = String::from_utf8(out).unwrap();
+                    (code, text.replace(&root, "<root>"), t)
+                })
+                .collect();
+            assert!(!runs[0].1.is_empty() || args[0] == "hook", "{args:?} {fmt}");
+            for r in &runs[1..] {
+                assert_eq!(&runs[0], r, "{edit:?} {args:?} {payload:?} {fmt}");
+            }
+        }
+    }
+}

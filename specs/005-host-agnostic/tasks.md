@@ -186,9 +186,9 @@ byte-identical; `--host claude-code` equals no `--host`.
 
 **Goal**: FR-015–FR-019 across hosts. **Independent Test**: `cargo test --test cli_plugin_hosts all`.
 
-- [ ] T049 [P] [US5] Hand-written golden `examples/hosts/all/` for `--host all` (Claude Code default layout plus the four hosts; one skill; one `AGENTS.md` block with the Codex, Copilot and Cursor lines in host order; `GEMINI.md` block) and the result in 002's format, in `crates/plumb/tests/cli_plugin_hosts.rs`
-- [ ] T050 [P] [US5] Tests: `--check` after a schema change → exit 1 naming every out-of-date path, exit 0 after regeneration; user text outside a block → still `match`; a symlink on a planned path → nothing written, exit 5; corpus root = project directory with `**/*.md` included → `plugin-in-corpus` naming `AGENTS.md`; byte-identical across runs, in `crates/plumb/tests/cli_plugin_hosts.rs`
-- [ ] T051 [US5] Path merging across hosts, ordered output, `--check` for managed blocks and owned files, `plugin-in-corpus` for every planned path, in `crates/plumb-core/src/plugin.rs` and `crates/plumb/src/commands/plugin.rs`
+- [X] T049 [P] [US5] Hand-written golden `examples/hosts/all/` for `--host all` (Claude Code default layout plus the four hosts; one skill; one `AGENTS.md` block with the Codex, Copilot and Cursor lines in host order; `GEMINI.md` block) and the result in 002's format, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [X] T050 [P] [US5] Tests: `--check` after a schema change → exit 1 naming every out-of-date path, exit 0 after regeneration; user text outside a block → still `match`; a symlink on a planned path → nothing written, exit 5; corpus root = project directory with `**/*.md` included → `plugin-in-corpus` naming `AGENTS.md`; byte-identical across runs, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [X] T051 [US5] Path merging across hosts, ordered output, `--check` for managed blocks and owned files, `plugin-in-corpus` for every planned path, in `crates/plumb-core/src/plugin.rs` and `crates/plumb/src/commands/plugin.rs`
 
 **Checkpoint**: one command for a mixed team; CI can check all hosts.
 
@@ -198,16 +198,16 @@ byte-identical; `--host claude-code` equals no `--host`.
 
 **Goal**: FR-002, FR-025–FR-027, FR-030. **Independent Test**: `cargo test --test parity_doc`.
 
-- [ ] T052 [P] [US6] Extend `crates/plumb/tests/parity_doc.rs`: the section of `docs/hosts.md` between `<!-- plumb:parity:begin -->` and `<!-- plumb:parity:end -->` equals the table rendered from the host modules; every `ParityEntry.tests` name exists as a test in `crates/plumb/tests/`; every gap line appears in the generated pointer block of its host; every host has `tests/e2e/hosts/<host>/run.sh`, `README.md` and a "not yet run" row in `tests/e2e/hosts/STATUS.md`; docs contain the unmeasured-model sentence and docs/ci.md the "stands in for" column
-- [ ] T053 [US6] Markdown renderer of the parity table from the host modules in `crates/plumb/src/hook/hosts/mod.rs` (used by T052)
-- [ ] T054 [US6] Write `docs/hosts.md`: per host setup (`plumb plugin --host …`), trust steps, minimum versions (research R17), the gap list with the CI fallback, the generated parity section, the guard (FR-013) as a correctness note, and the unmeasured-model statement; link it from `docs/hooks.md`, `docs/claude-code.md` and `README.md` (links only)
-- [ ] T055 [P] [US6] Add the "stands in for" column to `docs/ci.md` (documentation only; the workflow `examples/github-actions/plumb.yml` unchanged)
-- [ ] T056 [P] [US6] `tests/e2e/hosts/codex/run.sh` + `README.md` (scratch repo, `plumb plugin --host codex`, trust steps, `codex exec` task editing `rules/payment-terms.md` and finishing; checks: plumb text after the patch, the block, the lock; target 0.172.0)
-- [ ] T057 [P] [US6] `tests/e2e/hosts/gemini/run.sh` + `README.md` (`gemini -p … --skip-trust`; target v0.71.1)
-- [ ] T058 [P] [US6] `tests/e2e/hosts/copilot/run.sh` + `README.md` (`copilot -p`, CLI 1.0.117; records the `edit` tool's hook payload; manual VS Code checklist incl. `.github/mcp.json` and `.agents/skills`)
-- [ ] T059 [P] [US6] `tests/e2e/hosts/cursor/run.sh` + `README.md` (`cursor-agent -p`, CLI v2026.11.19; records the edit tool's `postToolUse` payload; manual IDE checklist)
-- [ ] T060 [P] [US6] `tests/e2e/hosts/claude-code/run.sh` + `README.md` re-checking the reference (`claude -p`, 2.1.332) and the guard's marker assumption (no `timestamp` or `cursor_version` in Claude Code's payload)
-- [ ] T061 [US6] `tests/e2e/hosts/STATUS.md`: one row per script, "not yet run", target host version, and what a pass changes (contracts/parity.md "Changing an entry")
+- [X] T052 [P] [US6] Extend `crates/plumb/tests/parity_doc.rs`: the section of `docs/hosts.md` between `<!-- plumb:parity:begin -->` and `<!-- plumb:parity:end -->` equals the table rendered from the host modules; every `ParityEntry.tests` name exists as a test in `crates/plumb/tests/`; every gap line appears in the generated pointer block of its host; every host has `tests/e2e/hosts/<host>/run.sh`, `README.md` and a "not yet run" row in `tests/e2e/hosts/STATUS.md`; docs contain the unmeasured-model sentence and docs/ci.md the "stands in for" column
+- [X] T053 [US6] Markdown renderer of the parity table from the host modules in `crates/plumb/src/hook/hosts/mod.rs` (used by T052)
+- [X] T054 [US6] Write `docs/hosts.md`: per host setup (`plumb plugin --host …`), trust steps, minimum versions (research R17), the gap list with the CI fallback, the generated parity section, the guard (FR-013) as a correctness note, and the unmeasured-model statement; link it from `docs/hooks.md`, `docs/claude-code.md` and `README.md` (links only)
+- [X] T055 [P] [US6] Add the "stands in for" column to `docs/ci.md` (documentation only; the workflow `examples/github-actions/plumb.yml` unchanged)
+- [X] T056 [P] [US6] `tests/e2e/hosts/codex/run.sh` + `README.md` (scratch repo, `plumb plugin --host codex`, trust steps, `codex exec` task editing `rules/payment-terms.md` and finishing; checks: plumb text after the patch, the block, the lock; target 0.172.0)
+- [X] T057 [P] [US6] `tests/e2e/hosts/gemini/run.sh` + `README.md` (`gemini -p … --skip-trust`; target v0.71.1)
+- [X] T058 [P] [US6] `tests/e2e/hosts/copilot/run.sh` + `README.md` (`copilot -p`, CLI 1.0.117; records the `edit` tool's hook payload; manual VS Code checklist incl. `.github/mcp.json` and `.agents/skills`)
+- [X] T059 [P] [US6] `tests/e2e/hosts/cursor/run.sh` + `README.md` (`cursor-agent -p`, CLI v2026.11.19; records the edit tool's `postToolUse` payload; manual IDE checklist)
+- [X] T060 [P] [US6] `tests/e2e/hosts/claude-code/run.sh` + `README.md` re-checking the reference (`claude -p`, 2.1.332) and the guard's marker assumption (no `timestamp` or `cursor_version` in Claude Code's payload)
+- [X] T061 [US6] `tests/e2e/hosts/STATUS.md`: one row per script, "not yet run", target host version, and what a pass changes (contracts/parity.md "Changing an entry")
 
 **Checkpoint**: everything stated; nothing claimed beyond the evidence.
 
@@ -225,10 +225,10 @@ byte-identical; `--host claude-code` equals no `--host`.
 
 ## Phase 10: Polish & Cross-Cutting
 
-- [ ] T065 [P] Extend `crates/plumb/tests/determinism.rs` to `--host all` and every adapter's outputs (shuffled listing, 1 and 8 threads, repeated runs)
-- [ ] T066 [P] Update `docs/exit-codes.md` (exit 5 for damaged managed blocks, unparseable TOML, a foreign `.cursor/hooks.json` version) and `CHANGELOG.md`
-- [ ] T067 Scope review: confirm no task added plumb behaviour beyond translation and packaging (owner instruction; research R18) and record it in `specs/005-host-agnostic/plan.md`; constitution review against the plan's checklist
-- [ ] T068 Run quickstart.md steps 1–4 on a release build and record a dated "Validation" note in `specs/005-host-agnostic/quickstart.md`
+- [X] T065 [P] Extend `crates/plumb/tests/determinism.rs` to `--host all` and every adapter's outputs (shuffled listing, 1 and 8 threads, repeated runs)
+- [X] T066 [P] Update `docs/exit-codes.md` (exit 5 for damaged managed blocks, unparseable TOML, a foreign `.cursor/hooks.json` version) and `CHANGELOG.md`
+- [X] T067 Scope review: confirm no task added plumb behaviour beyond translation and packaging (owner instruction; research R18) and record it in `specs/005-host-agnostic/plan.md`; constitution review against the plan's checklist
+- [X] T068 Run quickstart.md steps 1–4 on a release build and record a dated "Validation" note in `specs/005-host-agnostic/quickstart.md`
 - [ ] T069 [LEAD] Final Claude Code guard: T001–T003 and every existing golden unchanged on the merged branch before merging to main
 
 ---

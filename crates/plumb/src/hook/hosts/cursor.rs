@@ -184,7 +184,7 @@ static PARITY: &[ParityEntry] = &[
         tests: &[],
         sources: &[HOOKS_DOC],
         gap: Some(
-            "no feedback after edits: `afterFileEdit` has no output and `postToolUse` documents no edited path; the Claude Code post-edit hook in `.claude/settings.json`, if present, is also run by Cursor (unverified whether its text reaches the agent)",
+            "no feedback after edits: `afterFileEdit` has no output and `postToolUse` documents no edited path; the Claude Code post-edit hook in `.claude/settings.json`, if present, is also run by Cursor, and whether its text reaches the agent is unverified",
         ),
         fallback: Some(CI),
     },
@@ -199,9 +199,9 @@ static PARITY: &[ParityEntry] = &[
         ],
         sources: &[HOOKS_DOC],
         gap: Some(
-            "`loop_limit` 5; `aborted`/`error` behaviour unverified; `cursor-agent` CLI per-event support unverified",
+            "Cursor lets the agent finish after 5 follow-ups in one turn (`loop_limit` 5); the behaviour on `aborted`/`error` stops and the `cursor-agent` CLI's per-event support are unverified",
         ),
-        fallback: None,
+        fallback: Some(CI),
     },
     ParityEntry {
         capability: "C3",
@@ -213,7 +213,7 @@ static PARITY: &[ParityEntry] = &[
         ],
         sources: &[HOOKS_DOC],
         gap: Some(
-            "no message to the user: the waiting-on-user message and caveats are not shown; the guide tells the agent to tell the user the questions",
+            "`stop` has no field for the user: the waiting-on-user message and the caveats are not shown",
         ),
         fallback: Some(super::CI_WAITING),
     },
@@ -223,7 +223,7 @@ static PARITY: &[ParityEntry] = &[
         level: Level::Confirmed,
         tests: &["cli_plugin_hosts::cursor_files"],
         sources: &[MCP_DOC],
-        gap: Some("CLI asks to approve project servers"),
+        gap: Some("the CLI asks to approve project servers"),
         fallback: None,
     },
     ParityEntry {
@@ -249,13 +249,13 @@ static PARITY: &[ParityEntry] = &[
     ParityEntry {
         capability: "C7",
         route: "MCP; notice in follow-up texts",
-        level: Level::Confirmed,
+        level: Level::Gap,
         tests: &[
             "host_cursor::version_mismatch_block",
             "host_cursor::version_mismatch_silent_not_shown",
         ],
         sources: &[HOOKS_DOC],
-        gap: Some("notice on a silent stop not shown"),
-        fallback: None,
+        gap: Some("the version notice on a silent stop is not shown"),
+        fallback: Some(super::CI_PLUGIN),
     },
 ];

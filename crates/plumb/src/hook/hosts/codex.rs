@@ -342,9 +342,9 @@ static PARITY: &[ParityEntry] = &[
         tests: &["cli_plugin_hosts::codex_golden"],
         sources: &[MCP_DOC],
         gap: Some(
-            "the server's working directory is not documented (relative --root, unverified); trusted projects only",
+            "the MCP server's working directory is not documented (the relative `--root` is unverified); project servers load only in a trusted project",
         ),
-        fallback: Some(CI),
+        fallback: None,
     },
     ParityEntry {
         capability: "C5",
@@ -396,10 +396,7 @@ mod tests {
             let found: Vec<&String> = lines.iter().filter(|l| l.starts_with(&line)).collect();
             assert_eq!(found.len(), 1, "{line}");
             match e.fallback {
-                Some(f) => assert!(found[0].ends_with(&format!(
-                    "; CI stand-in: {}.",
-                    f.strip_prefix("CI: ").unwrap_or(f)
-                ))),
+                Some(f) => assert!(found[0].ends_with(&format!("; CI stand-in: {f}."))),
                 None => assert!(found[0].ends_with("; no CI stand-in.")),
             }
         }

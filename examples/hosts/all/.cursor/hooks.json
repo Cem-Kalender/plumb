@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      {
+        "command": "plumb --expect-version 0.1.0 --root \"kb\" hook cursor stop",
+        "timeout": 60,
+        "loop_limit": 5
+      }
+    ]
+  }
+}

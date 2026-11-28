@@ -8,6 +8,8 @@ the post-edit and stop hooks ([hooks.md](hooks.md)), the schema guide as a skill
 generated from `plumb.toml`, the corpus root and the plumb version only, committed with the
 repository, and checked in CI with `--check` (spec FR-045–FR-047, contracts/plugin.md).
 
+Other agent hosts (Codex CLI, Gemini CLI, GitHub Copilot, Cursor): [hosts.md](hosts.md).
+
 ## Install the plumb binary first
 
 The plugin does not contain plumb. Install the binary separately on every machine that runs

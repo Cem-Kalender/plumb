@@ -87,6 +87,35 @@ Pre-design check (2026-11-28):
 Post-design re-check (after Phase 1): all items still pass; no dependency, no state file, no new
 behaviour; every new output has a contract and a golden plan.
 
+Scope and constitution review (T067, 2026-11-28, after US1–US6): against the owner's instruction
+(research R18) every change of the spec translates or packages existing behaviour:
+
+- Host adapters (`hook gemini|codex|copilot|cursor …`) render the Claude Code texts and decisions
+  of the shared hook logic in each host's documented format; the only Claude Code change is the
+  FR-013 guard, which makes a stop that would run twice print nothing (no new outcome).
+- `plumb plugin --host` plans each host's files from the same inputs as 002 (schema, root,
+  version); US5 needed no code beyond what Phases 2–6 built (`plugin::merge`: each path once in
+  host order; `--check` for managed blocks and owned files; `plugin-in-corpus` over every planned
+  path); US5 added goldens and tests only.
+- US6 added documentation (docs/hosts.md, docs/ci.md "Stands in for", links), a Markdown
+  renderer of the parity entries used only by docs and tests (`hosts::parity_section`), the
+  `parity_doc.rs` checks, and e2e scripts under `tests/e2e/hosts/` (test tooling, never shipped or
+  run in CI; the recording hooks they add exist only in their scratch repositories).
+- Removed items stay removed (R18): no `--git-hook`, no post-edit digest, no delivery
+  continuation, no relayed user messages, no `--git-project-dir`, no `GEMINI_PROJECT_DIR` /
+  `CURSOR_PROJECT_DIR` / `workspace_roots` reading, no per-host fields in the `plumb plugin`
+  result, no Copilot byte cap, no Copilot or Cursor post-edit hook (checked by searching the
+  sources).
+
+Constitution re-check: I determinism (BTree collections; every new output in determinism.rs with
+shuffled listings and 1/8 threads, `--host all` included); II schema single source (the guide is
+still generated; the parity text comes from the host modules only); III fail loudly (every gap
+in docs/hosts.md and the pointer blocks, checked by `parity_doc.rs`; refusals exit 5);
+IV machine-first (result and envelopes unchanged); V explicit (no inference added);
+VI performance (hook paths unchanged); VII realistic corpora (the invoicing fixture throughout);
+VIII minimal footprint (no new dependency). Evidence honesty: no e2e run, so no entry is
+"verified e2e" and STATUS.md says "not yet run" for every host.
+
 ## Project Structure
 
 ### Documentation (this feature)

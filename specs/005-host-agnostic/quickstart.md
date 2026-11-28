@@ -75,3 +75,23 @@ EVAL_SETUP=neutral evals/agent/run.sh target/release/plumb S1 0 evals/agent/runs
 
 Expected: results for S1, S4, S5, S7 × 2 per setup in `evals/agent/results/neutral.md`; reported,
 not a gate.
+
+## Validation (2026-11-28, T068)
+
+Steps 1–4 run on a release build (`cargo build --release`, `plumb 0.1.0` on `PATH`) after Codex
+(US2) and US5/US6 were merged:
+
+1. The Claude Code tests pass (`hooks` 18, `hooks_cwd` 11, `hook_cap` 1, `cli_plugin` 37,
+   `claude_guard` 8); `examples/claude-code/` unchanged (`git diff --exit-code`).
+2. `host_gemini`, `host_codex`, `host_copilot`, `host_cursor`, `claude_guard` pass. By hand, the
+   payload files need their `{CWD}` and `{ROOT}` placeholders replaced by the scratch directory
+   first (`sed "s|{CWD}|$PWD|g; s|{ROOT}|$PWD|g"`); then the Gemini post-edit context equals
+   `plumb hook claude post-edit`'s `additionalContext` byte for byte, and the Cursor stop prints
+   `{"followup_message":"plumb: you cannot finish yet.…"}`.
+3. `cli_plugin_hosts` passes; in a scratch copy `plumb --root kb plugin --host all` writes 14
+   paths, `--check` exits 0, and still 0 after `# my notes` is appended to `AGENTS.md`; one
+   `AGENTS.md` block with the Codex, Copilot and Cursor lines; a `GEMINI.md` block; no root
+   `.mcp.json`.
+4. `parity_doc` passes (10 tests).
+
+Step 5 (e2e) not run: no host installed. Step 6 is the lead's.

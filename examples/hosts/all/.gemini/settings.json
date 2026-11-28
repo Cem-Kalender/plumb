@@ -1,0 +1,41 @@
+{
+  "hooks": {
+    "AfterTool": [
+      {
+        "matcher": "write_file|replace",
+        "hooks": [
+          {
+            "name": "plumb-post-edit",
+            "type": "command",
+            "command": "plumb --expect-version 0.1.0 --root \"kb\" hook gemini post-edit",
+            "timeout": 30000
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "name": "plumb-stop",
+            "type": "command",
+            "command": "plumb --expect-version 0.1.0 --root \"kb\" hook gemini stop",
+            "timeout": 60000
+          }
+        ]
+      }
+    ]
+  },
+  "mcpServers": {
+    "plumb": {
+      "command": "plumb",
+      "args": [
+        "--expect-version",
+        "0.1.0",
+        "--root",
+        "kb",
+        "mcp"
+      ]
+    }
+  }
+}

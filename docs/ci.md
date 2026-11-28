@@ -44,6 +44,28 @@ It runs, in order:
 
 Exit codes are listed in [exit-codes.md](exit-codes.md); exit 4 from `stale` means no baseline.
 
+## What each check stands in for on a host with a gap
+
+On Claude Code (and on Gemini CLI, by its documentation; not yet run end to end) the hooks
+deliver plumb's feedback during the session. On a host where a hook capability is a gap or
+unverified ([hosts.md](hosts.md): Codex CLI post-edit feedback and messages for the user; GitHub
+Copilot and Cursor post-edit feedback, messages for the user and the version notice on a silent
+stop), the same checks run in CI instead. They catch at review time what the missing hook would
+have caught during the session; they are **not** equivalent: the agent has already finished, and
+the fix is a new commit. The workflow is the same for every host
+(`examples/github-actions/plumb.yml` is unchanged).
+
+| Check | Stands in for | Not equivalent because |
+|-------|---------------|------------------------|
+| `plumb validate` | the findings in the edited file that the post-edit hook (C1) reports, and the stop hook's block on findings in changed files (C2) | it reports after the push, for the whole corpus, not after each edit |
+| `plumb stale --baseline <target branch lock>` | the dependents to review that the post-edit hook (C1) lists, the stop hook's block on unresolved dependents (C2), and the waiting-on-user message (C3: exit 6 while questions are escalated) | the agent is not told during the session; on a host without C3 the user learns of escalated questions only from CI or from the agent |
+| `plumb lock --check` | the stop hook writing `plumb.lock` and `plumb.snapshot` when nothing is open (C2) | a missing or outdated lock fails the build instead of being written with the change |
+| `plumb plugin --check` | the version notice (C7) on GitHub Copilot and Cursor, where a stop that says nothing cannot carry it; pass the hosts the integration was generated for in `PLUMB_PLUGIN_ARGS`, for example `--host all` | it fails when the committed files were generated for another plumb version than the one CI installs, not when a developer's local plumb differs |
+
+No CI check stands in for the caveats of the MCP server, the skill and the guide (C4–C6: folder
+trust, the server's working directory, VS Code support, size caps): CI checks the committed
+files, not whether the host loaded them.
+
 ## Recommended `.gitattributes`
 
 ```text
