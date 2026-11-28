@@ -221,10 +221,10 @@ post-edit dependents block.
 
 ## Phase 9: Acceptance — targeted agent-eval re-run ([LEAD], eval repository branch `002-agent-eval`)
 
-- [ ] T071 [LEAD] In `evals/agent/kb/` change `proc-dunning#step-2`'s text to name `rule-payment-terms#standard-term` (declared references unchanged), re-lock with the 003 release build, and regenerate the plugin setup for parts 1–3 with that build (`evals/agent/run.sh`, `run-qa-all.sh`, `nist/build.sh`).
-- [ ] T072 [LEAD] Compute `plumb ref-profile` suggestions on the NIST reference conversion of all families except AU, add them to a 3a AU schema variant, and add a deterministic replay check (`evals/agent/nist/`) that applies the two recorded wrong `enhances` links to the AU answer key and expects one `constraint.forbid` finding each.
-- [ ] T073 [LEAD] Run: L3 × 2 (part 2 variant A, scripts blocked), cov-* × 3 (part 3 variant `plugin`, scripts blocked), S1 × 2, Q1 × 2, Q2 × 2, and 3a AU × 3 with the constraint variant.
-- [ ] T074 [LEAD] Grade with the earlier scorers, rubric and independent graders; evaluate SC-001–SC-005; write `evals/agent/results/after-003.md`; mark T071–T074 done here.
+- [X] T071 [LEAD] In `evals/agent/kb/` change `proc-dunning#step-2`'s text to name `rule-payment-terms#standard-term` (declared references unchanged), re-lock with the 003 release build, and regenerate the plugin setup for parts 1–3 with that build (`evals/agent/run.sh`, `run-qa-all.sh`, `nist/build.sh`).
+- [X] T072 [LEAD] Compute `plumb ref-profile` suggestions on the NIST reference conversion of all families except AU, add them to a 3a AU schema variant, and add a deterministic replay check (`evals/agent/nist/`) that applies the two recorded wrong `enhances` links to the AU answer key and expects one `constraint.forbid` finding each.
+- [X] T073 [LEAD] Run: L3 × 2 (part 2 variant A, scripts blocked), cov-* × 3 (part 3 variant `plugin`, scripts blocked), S1 × 2, Q1 × 2, Q2 × 2, and 3a AU × 3 with the constraint variant.
+- [X] T074 [LEAD] Grade with the earlier scorers, rubric and independent graders; evaluate SC-001–SC-005; write `evals/agent/results/after-003.md`; mark T071–T074 done here.
 
 ---
 
