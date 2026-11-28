@@ -64,6 +64,14 @@ One HTML document, UTF-8, `\n` line endings, no external reference of any kind:
 - Fly-to: 450 ms ease-in-out (0 ms with `prefers-reduced-motion`). Opening a document from the
   panel or search flies to it at zoom `max(k, 3.5 × kFit)`, centred in the area not covered by the
   panel; "zoom in on this folder" fits the group circle with at least `2.6 × kFit`.
+- Keeping the opened item in sight (deviation 17): the uncovered area is the canvas below the
+  56 px bar and left of the side panel (laptop) or above the bottom sheet (phone, 62 % of the
+  height). Opening a group (circle, breadcrumb or link) flies, as fly-to, so that its circle is
+  centred in the uncovered area when its centre is outside that area or closer to its edge than
+  half the circle's on-screen radius; the zoom is kept unless the circle does not fit, then it
+  zooms out just enough (the fit with 8 % padding). Opening a document by clicking its dot flies
+  at the same zoom to centre the dot when it is within 12 px of the area's edge or outside it.
+  Scrolling the panel never moves the view.
 - Hover: tooltip with label and `path · n link(s) to it` (document) or `name` and
   `n documents · click to open the folder` (group); pointer cursor over items, grab/grabbing for
   the canvas.
@@ -76,14 +84,19 @@ One HTML document, UTF-8, `\n` line endings, no external reference of any kind:
 - **Folder view**: kind line (`Folder`, or the grouping key, or `Group` for `(no …)`), name (h2),
   stats line `n documents (<count> <type>, …) · linked with m other folders|groups`, button
   `Zoom in on this folder|group`, heading `Documents`, rows: colour swatch, label, file name
-  (`dir`) or path (other keys), incoming count `n ←` (blank for 0); rows sorted by path.
+  (`dir`) or path (other keys), incoming count `n ←` (blank for 0); rows sorted by path in byte
+  order (the data order of the members).
 - **Document view**: kind line (document type, or `document` when untyped), label (h2), ID in
   the monospace face (deviation 9), fields as a definition grid (all declared fields except
   `title`, lists joined with `, `, empty lists as `—`), rendered body (or, with `--no-text`, the
   line "The text was left out of this view."), then `Links to (n)` and `Linked from (n)` lists:
   rows with swatch, label, path and reference type; hard links first, then by label.
 - **Breadcrumb**: for `dir` grouping the path segments, each segment that is a group a button
-  opening its folder view; for other keys `<key> / <group name>`.
+  opening its folder view; for other keys `<key> / <group name>` (in the document view the group
+  name is a button opening its group). A file at the corpus root starts with its group's name
+  `(top level)` as a button (FR-025: a breadcrumb back to its group). Segments are matched to
+  groups by identity (key `dir` and the folder), never by display name, so the root folder's
+  `(top level)` and a real folder named `(top level)` each open their own group.
 - **Scrolling**: the body scrolls on its own (`overflow-y: auto`, `overscroll-behavior: contain`),
   always-visible 12 px scrollbar (`::-webkit-scrollbar` styles; `scrollbar-width`/`-color` where
   unsupported), `scrollbar-gutter: stable`. The "Scroll for more ↓" hint shows while more than
@@ -161,6 +174,10 @@ indices) — the last two so the tests read what was drawn (US1 T024).
 | 12 | Linear picking scan; every item drawn each frame. | Spatial grid for picking, viewport culling, redraw timing ring buffer. | FR-036 (no visible difference). |
 | 13 | `window.__kg` test hook. | `window.__plumbView` (R12). | Naming. |
 | 14 | No `<noscript>`, no CSP. | Both. | Edge case "no JavaScript"; defence in depth. |
+| 15 | The closed drawer keeps its shadow, which shows as a dark strip at the window's right edge (bottom edge on phones). | The closed drawer is hidden (`visibility: hidden`, no shadow) once it has slid out; it shows at once when opened. | Defect in the prototype (lead, US2). |
+| 16 | Counts always plural ("1 documents", "linked with 1 other folders", "1 link to it"). | A count of 1 is singular in the stats line, the tooltip and the header ("1 document", "1 other folder", "1 link to it"). | Grammar; the header rule "Counts of 1 are singular" applied everywhere. |
+| 17 | Opening a folder does not move the view; the opened circle can be under the drawer (laptop) or the sheet (phone), and a clicked dot can end up under the drawer. | The view flies so that the opened circle (or clicked dot) is centred in the area the panel leaves uncovered, zooming out only when the circle does not fit (see "Levels of detail and picking"). | Usability (owner, lead T041 review). |
+| 18 | The tooltip (z-index 4) can be drawn under the open drawer (z-index 5). | The tooltip lies above the drawer (z-index 6). | Usability (lead T041 review). |
 
 ## Test obligations (SC-003)
 

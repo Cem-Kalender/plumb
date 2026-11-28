@@ -103,6 +103,18 @@ const corpora = {
     // `type.missing` of the (hidden) untyped document is still a finding.
     exit: 1,
   },
+  // Group identity (US2): `view-edge` plus a real folder named `(top level)`, whose group has
+  // the same display name as the root folder's group.
+  'view-edge-top-level': {
+    root: () => {
+      const dir = copyCorpus(path.join(fixtures, 'view-edge'), path.join(tmp, 'corpus-view-edge-top-level'));
+      fs.mkdirSync(path.join(dir, '(top level)'));
+      fs.writeFileSync(path.join(dir, '(top level)', 'real.md'), '---\nid: note-real-top\ntype: note\ntitle: In a folder named top level\n---\n\n# Real\n\nA document in a folder literally named `(top level)`.\n\n3. third step\n4. fourth step\n');
+      return dir;
+    },
+    // `type.missing` of `untyped.md`, as `view-edge`.
+    exit: 1,
+  },
   // US5: `view-edge` variants (README "Variants"); exit 1 for the untyped document's finding.
   'view-edge-family': { root: () => edgeVariant('family'), exit: 1 },
   'view-edge-hide-ref-types': { root: () => edgeVariant('hide-ref-types'), exit: 1 },

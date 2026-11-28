@@ -4,6 +4,7 @@
 //! file nodes, links its edges mapped to the documents that hold their ends. This module is
 //! IO-free; the CLI assembles the page around the data.
 
+pub mod body;
 pub mod data;
 pub mod layout;
 
@@ -153,7 +154,8 @@ pub struct ViewLink {
 }
 
 /// data-model.md `Block` (research R6), serialized compactly as an array:
-/// `["h", level, inlines]`, `["p", inlines]`, `["ul" | "ol", [blocks, …]]`, `["pre", text]`.
+/// `["h", level, inlines]`, `["p", inlines]`, `["ul" | "ol", [blocks, …]]` (an ordered list
+/// that does not start at 1: `["ol", [blocks, …], start]`), `["pre", text]`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Block {
     /// Level 2..=4.
@@ -166,6 +168,9 @@ pub enum Block {
     },
     List {
         ordered: bool,
+        /// The number of the first item of an ordered list as written (`None` for an
+        /// unordered list); serialized only when it is not 1.
+        start: Option<u64>,
         items: Vec<Vec<Block>>,
     },
     Pre {
@@ -189,9 +194,14 @@ impl Serialize for Block {
         match self {
             Block::Heading { level, inlines } => ("h", level, inlines).serialize(s),
             Block::Para { inlines } => ("p", inlines).serialize(s),
-            Block::List { ordered, items } => {
-                (if *ordered { "ol" } else { "ul" }, items).serialize(s)
-            }
+            Block::List {
+                ordered,
+                start,
+                items,
+            } => match start {
+                Some(n) if *ordered && *n != 1 => ("ol", items, n).serialize(s),
+                _ => (if *ordered { "ol" } else { "ul" }, items).serialize(s),
+            },
             Block::Pre { text } => ("pre", text).serialize(s),
         }
     }
@@ -525,7 +535,12 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
                 y: 0.0,
                 r: 0.0,
                 fields: fields.into_iter().collect(),
-                body: None,
+                body: input.text.then(|| {
+                    files
+                        .get(&n.path)
+                        .map(|c| body::blocks(c))
+                        .unwrap_or_default()
+                }),
             }
         })
         .collect();
@@ -672,12 +687,18 @@ mod tests {
             },
             Block::List {
                 ordered: true,
+                start: Some(1),
                 items: vec![vec![Block::Pre { text: "a\n".into() }]],
+            },
+            Block::List {
+                ordered: true,
+                start: Some(3),
+                items: vec![vec![]],
             },
         ];
         assert_eq!(
             serde_json::to_string(&b).unwrap(),
-            r#"[["h",2,[["t","Terms"]]],["p",[["t","Pay within "],["strong",[["t","30 days"]]],["br"],["em",[["code","x"]]]]],["ol",[[["pre","a\n"]]]]]"#
+            r#"[["h",2,[["t","Terms"]]],["p",[["t","Pay within "],["strong",[["t","30 days"]]],["br"],["em",[["code","x"]]]]],["ol",[[["pre","a\n"]]]],["ol",[[]],3]]"#
         );
     }
 
