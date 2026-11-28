@@ -1,39 +1,32 @@
-# Contract: Cursor adapter (`plumb hook cursor …`, `--host cursor`)
+# Contract: Cursor adapter (`plumb hook cursor stop`, `--host cursor`)
 
-Facts: research R4 (sources checked 2026-11-28). Routes: C1 **unconfirmed** (`afterFileEdit` is
-observe-only; `postToolUse` `additional_context` is documented, but only `Write` is a listed tool
-and its `tool_input` shape is not documented) → digest rules on; C3 **none** (no user-message field
-for `stop`) → relay rules on.
+Facts: research R4 (sources checked 2026-11-28). C1 is a **gap**: `afterFileEdit` is observe-only
+(no output reaches the agent) and `postToolUse` documents no edited path, so no post-edit hook is
+generated (owner option B). C3 is a **gap**: `stop` has no user-message field.
 
 ## Events and registration
 
-| plumb event | Cursor event | Matcher | Options |
-|-------------|--------------|---------|---------|
-| post-edit | `postToolUse` | `Write` | `timeout: 30` |
-| stop | `stop` | none | `timeout: 60`, `loop_limit: 5` (written explicitly; lead Q4) |
+| plumb event | Cursor event | Options |
+|-------------|--------------|---------|
+| stop | `stop` | `timeout: 60`, `loop_limit: 5` (written explicitly; lead Q4) |
 
 ## Input mapping
 
-| HookRequest | Cursor payload |
-|-------------|----------------|
-| `edited` | always `Unknown` (FR-012 fallback with its head line) |
-| `cwd` | `cwd` where present, else the process working directory (project hooks run in the project root) |
-| `continued` | `loop_count > 0` |
-| `status` | `status` (`completed`, `aborted`, `error`) |
-| project directory | `CURSOR_PROJECT_DIR`, else the first of `workspace_roots` |
+Stdin must be a JSON object (else input error). `loop_count` and `status` are not read: the existing
+check decides (FR-012). Project directory: `CLAUDE_PROJECT_DIR`, which Cursor sets as an alias
+(existing rule; R9); project hooks run in the project root.
 
 ## Output (one JSON object; exit 0)
 
-| HookResult | stdout |
-|------------|--------|
-| post-edit `agent_text` | `{"additional_context":<agent_text>}` |
-| post-edit nothing to say | `{}` |
-| stop, `status` not `completed` | `{}`; nothing written (the user stopped the agent or it failed; follow-up behaviour for these is not documented) |
-| stop `block` | `{"followup_message":<block reason + digest>}` — Cursor submits it as the next user message |
-| stop `deliver` (`loop_count` 0) | `{"followup_message":<delivery text with the digest and the user messages to relay>}` |
-| stop continued, would finish | `{}` (complete: lock and snapshot written) |
+| Existing result | stdout |
+|-----------------|--------|
+| blocked (or error) | `{"followup_message":<the Claude Code block reason>}` — Cursor submits it as the next user message |
+| waiting on the user / caveats | `{}` — the agent finishes; no route to the user (gap) |
+| complete | `{}` (lock and snapshot written) |
+| version notice | first line of a follow-up; on a silent outcome not shown (gap) |
 
-Caps: 9,000 characters. Cursor stops after `loop_limit` (5) follow-ups; stated in parity.md.
+Cursor stops after `loop_limit` (5) follow-ups. With `status` `aborted` or `error` the same output
+is produced; whether Cursor submits a follow-up then is not documented (unverified).
 
 ## Example
 
@@ -41,36 +34,34 @@ Caps: 9,000 characters. Cursor stops after `loop_limit` (5) follow-ups; stated i
 {"conversation_id":"c1","generation_id":"g1","model":"m","hook_event_name":"stop","cursor_version":"3.31","workspace_roots":["/work/project"],"user_email":null,"transcript_path":null,"status":"completed","loop_count":0}
 ```
 
-With an unresolved dependent: `{"followup_message":"<the Claude Code block reason>\n\n<digest>"}`.
+With an unresolved dependent: `{"followup_message":"<the Claude Code block reason>"}`.
 
 ## Generated files (`plumb plugin --host cursor`)
 
 | Path | Kind | Content |
 |------|------|---------|
-| `.cursor/hooks.json` | shared JSON | `version` set to 1 when absent (refused when another value); `hooks.postToolUse`: plumb's entry `{"command":"plumb --expect-version <v> --root \"<kb>\" hook cursor post-edit","matcher":"Write","timeout":30}`; `hooks.stop`: `{"command":"plumb --expect-version <v> --root \"<kb>\" hook cursor stop","timeout":60,"loop_limit":5}` (an entry is plumb's when its `command` starts with `plumb ` and contains `hook cursor `; replaced in place, others kept) |
+| `.cursor/hooks.json` | shared JSON | `version` set to 1 when absent (another value → exit 5); `hooks.stop`: plumb's entry `{"command":"plumb --expect-version <v> --root \"<kb>\" hook cursor stop","timeout":60,"loop_limit":5}` (an entry is plumb's when its `command` starts with `plumb ` and contains `hook cursor `; replaced in place, others kept) |
 | `.cursor/mcp.json` | shared JSON | `mcpServers.plumb` = `{"type":"stdio","command":"plumb","args":["--expect-version","<v>","--project-dir","${workspaceFolder}","--root","<kb>","mcp"]}` |
-| `.agents/skills/plumb/SKILL.md` | owned (shared) | host-neutral guide |
+| `.agents/skills/plumb/SKILL.md` | owned (shared) | the existing guide, host-neutral wording |
 | `AGENTS.md` | managed block | pointer with the Cursor lines |
 
-Pointer lines (Cursor): `Cursor: post-edit feedback is delayed to stop (the edit hook cannot
-reach you; postToolUse is unverified for edits) — plumb's stop check gives you the impact of every
-file changed since the lock.` / `Cursor: messages for the user come back to you at stop; relay them
-in your final message.` / `Cursor: after 5 follow-ups in one turn Cursor lets you finish; run
-plumb check before finishing.`
+Pointer lines (Cursor): `Cursor: no plumb feedback after edits (Cursor's edit hook cannot reach
+you); run plumb impact --changed <file> and plumb requirements <id> yourself after each edit.` /
+`Cursor: plumb's message for the user when you finish is not shown; when plumb check reports
+waiting on the user, tell the user the questions.` / `Cursor: after 5 follow-ups in one turn Cursor
+lets you finish; run plumb check before finishing.`
 
 ## Gaps (parity.md)
 
-C1 delayed to stop; C3 relayed by the agent; C7 silent-outcome notice relayed; loop limit 5;
-`aborted`/`error` stops unchecked (pre-commit and CI cover them); the `cursor-agent` CLI's hook
-support per event is unverified; Claude-file double run handled by FR-015 (marker
-`cursor_version`).
+C1 gap; C3 gap; C7 notice on a silent stop not shown; `loop_limit` 5; `aborted`/`error` behaviour
+unverified; `cursor-agent` CLI per-event hook support unverified. Fallback: CI. Claude-file double
+run handled by FR-013 (marker `cursor_version`).
 
 ## Contract tests (`host_cursor.rs`)
 
-`post_edit_changed_since_lock`, `post_edit_nothing_changed`, `post_edit_input_errors`,
-`stop_blocks_with_digest`, `stop_deliver_loop_count_zero`, `stop_deliver_waiting_on_user_relay`,
-`stop_loop_count_positive_complete_writes_lock`, `stop_loop_count_positive_still_blocks`,
-`stop_aborted_silent_no_lock`, `stop_caveat_relayed`, `stop_input_error_blocks`,
-`project_dir_from_workspace_roots`, `version_mismatch_post_edit`,
-`version_mismatch_stop_silent_relayed`, `text_identical_to_claude`, `truncation_cap`,
-`json_envelope`; plugin: `cursor_hooks_version_conflict_refused`.
+`stop_blocks_unresolved`, `stop_blocks_unescalated_finding`, `stop_allows_complete_writes_lock`,
+`stop_waiting_on_user_silent`, `stop_caveat_silent`, `stop_loop_count_positive_still_blocks`,
+`stop_aborted_same_output`, `stop_input_error_blocks`,
+`root_from_claude_project_dir_in_subdirectory`, `version_mismatch_block`,
+`version_mismatch_silent_not_shown`, `text_identical_to_claude`, `json_envelope`; generation:
+`cursor_files`, `cursor_hooks_user_entries_kept`, `cursor_hooks_version_conflict_refused`.

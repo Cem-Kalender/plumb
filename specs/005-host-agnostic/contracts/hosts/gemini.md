@@ -1,7 +1,6 @@
 # Contract: Gemini CLI adapter (`plumb hook gemini …`, `--host gemini`)
 
-Facts: research R2 (sources checked 2026-11-28). All of C1–C3 have confirmed routes, so the digest
-and the delivery continuation never apply (FR-041–FR-043 off).
+Facts: research R2 (sources checked 2026-11-28). All of C1–C7 have confirmed routes.
 
 ## Events and registration
 
@@ -19,8 +18,7 @@ still sees every change).
 |-------------|----------------|
 | `edited` | `tool_input.file_path` (string); missing or not a string → input error `the hook input has no tool_input.file_path` (as 002) |
 | `cwd` | `cwd` (the hook process also runs there) |
-| `continued` | `stop_hook_active` (only recorded; Gemini needs no delivery continuation) |
-| project directory | `GEMINI_PROJECT_DIR` (FR-011 order) |
+| project directory | `CLAUDE_PROJECT_DIR`, which Gemini sets for hooks (existing rule; research R9) |
 
 Stdin that is not a JSON object → input error.
 
@@ -35,8 +33,8 @@ Stdin that is not a JSON object → input error.
 | stop complete, no caveats | `{}` (lock and snapshot written) |
 | version notice on a silent outcome | post-edit: `additionalContext` = the notice; stop: `systemMessage` = the notice |
 
-Caps: 9,000 characters (no documented limit). `stop_hook_active: true` does not change the
-decision (FR-014); Gemini documents no cap on retries.
+Caps: the existing 9,000 characters (no documented limit). `stop_hook_active` is not read: the
+existing check decides (FR-012); Gemini documents no cap on retries.
 
 ## Examples (invoicing fixture, edit to `rules/payment-terms.md#limits`)
 
@@ -54,8 +52,8 @@ Stop with an unresolved dependent: `{"decision":"deny","reason":"<the Claude Cod
 
 | Path | Kind | Content |
 |------|------|---------|
-| `.gemini/settings.json` | shared JSON | `hooks.AfterTool`: plumb's group `{"matcher":"write_file\|replace","hooks":[{"name":"plumb-post-edit","type":"command","command":"plumb --expect-version <v> --root \"<kb>\" hook gemini post-edit","timeout":30000}]}`; `hooks.AfterAgent`: `{"hooks":[{"name":"plumb-stop","type":"command","command":"plumb --expect-version <v> --root \"<kb>\" hook gemini stop","timeout":60000}]}` (plumb's groups replaced, others kept, as 002's UpsertHook); `mcpServers.plumb`: `{"command":"plumb","args":["--expect-version","<v>","--git-project-dir","--root","<kb>","mcp"]}` |
-| `.agents/skills/plumb/SKILL.md` | owned (shared) | the host-neutral guide (R14) |
+| `.gemini/settings.json` | shared JSON | `hooks.AfterTool`: plumb's group `{"matcher":"write_file\|replace","hooks":[{"name":"plumb-post-edit","type":"command","command":"plumb --expect-version <v> --root \"<kb>\" hook gemini post-edit","timeout":30000}]}`; `hooks.AfterAgent`: `{"hooks":[{"name":"plumb-stop","type":"command","command":"plumb --expect-version <v> --root \"<kb>\" hook gemini stop","timeout":60000}]}` (plumb's groups replaced, others kept, as 002's UpsertHook); `mcpServers.plumb`: `{"command":"plumb","args":["--expect-version","<v>","--root","<kb>","mcp"]}` (relative root against the server's working directory: unverified, R9) |
+| `.agents/skills/plumb/SKILL.md` | owned (shared) | the existing guide, host-neutral wording (R12) |
 | `GEMINI.md` | managed block | pointer (below) |
 
 Pointer block (Markdown markers): the corpus root, "Read `.agents/skills/plumb/SKILL.md` before
@@ -65,13 +63,16 @@ servers and skills are skipped in untrusted folders).`
 
 ## Gaps (parity.md)
 
-None for C1–C7. Stated conditions: folder trust; minimum version not stated by the sources.
+None for C1–C3, C5–C7. C4: the MCP server's working directory is not documented (unverified,
+R9). Stated conditions: folder trust; minimum version not stated by the sources.
 
 ## Contract tests (`host_gemini.rs`)
 
 `post_edit_changed_section`, `post_edit_outside_corpus`, `post_edit_no_lock_yet`,
 `post_edit_input_errors` (not JSON, no `tool_input.file_path`), `stop_blocks_unresolved`,
 `stop_blocks_unescalated_finding`, `stop_allows_complete_writes_lock`, `stop_waiting_on_user`,
-`stop_caveat`, `stop_continued_still_blocks`, `stop_input_error_blocks`,
-`version_mismatch_post_edit`, `version_mismatch_stop_silent`, `text_identical_to_claude`,
+`stop_caveat`, `stop_continued_still_blocks` (payload `stop_hook_active: true`), `stop_input_error_blocks`,
+`version_mismatch_post_edit`, `version_mismatch_stop_silent`,
+`root_from_claude_project_dir_in_subdirectory` (working directory `kb/rules`, `CLAUDE_PROJECT_DIR`
+set, relative `--root kb`), `text_identical_to_claude`,
 `truncation_cap`, `json_envelope`.

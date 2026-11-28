@@ -33,5 +33,7 @@
 
 - Like 002–004, this spec names host file formats and plumb commands: for this feature the hosts'
   hook formats are the user-facing contract, so they are requirements, not implementation detail.
-- The three [NEEDS CLARIFICATION] markers (FR-012, FR-015, FR-030) were resolved by the lead
-  in `/speckit-clarify` (session 2026-11-28).
+- The three [NEEDS CLARIFICATION] markers of the first draft were resolved by the lead in
+  `/speckit-clarify` (session 2026-11-28); the owner's instruction of the same day ("don't come up
+  with new functionality") then narrowed the spec to porting only (spec Clarifications; research
+  R18). Re-validated after that rewrite: all items pass.

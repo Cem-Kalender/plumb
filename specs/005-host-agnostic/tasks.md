@@ -22,7 +22,7 @@ files, exit codes — never generated from the implementation and then accepted.
   threads, repeated runs) for the new hook outputs and the generated files.
 
 **Claude Code guard**: from T003 on, every existing Claude Code golden, hook test and plugin
-output must stay byte-identical (FR-025). A task that would change one stops and reports to the
+output must stay byte-identical (FR-024). A task that would change one stops and reports to the
 lead.
 
 **Phase exit gate** (every phase): `cargo fmt --all --check`,
@@ -30,12 +30,16 @@ lead.
 `cargo test -p plumb-core --features json-schema` (committed `schemas/` match),
 `cargo bench --workspace --no-run`.
 
-**Organization**: tasks are grouped by user story (spec.md US1–US8).
+**Scope rule** (owner, 2026-11-28): port existing functionality only. A task that would add plumb
+behaviour beyond translating a host's input/output or packaging existing files stops and reports to
+the lead.
+
+**Organization**: tasks are grouped by user story (spec.md US1–US7).
 
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: can run in parallel (different files, no dependency on an incomplete task)
-- **[Story]**: user story from spec.md (US1–US8)
+- **[Story]**: user story from spec.md (US1–US7)
 - **[LEAD]**: run or reviewed by the project lead, not by a builder
 
 ## Path Conventions
@@ -50,266 +54,205 @@ As 002–004: `crates/plumb-core/` (IO-free core), `crates/plumb/` (CLI), `tests
 ## Phase 1: Setup — Claude Code guard and contract-test harness (Shared)
 
 **Purpose**: freeze today's Claude Code behaviour before anything moves (research R6), and create
-the harness every host story uses (R16).
+the harness every host story uses (R14).
 
-- [ ] T001 Inventory every Claude Code output under test (hook stdout for each input in `crates/plumb/tests/hooks.rs`, `hooks_cwd.rs`, `hook_cap.rs`; `plumb plugin` outputs in `crates/plumb/tests/cli_plugin.rs` and `examples/claude-code/`) and list the ones without a byte-exact assertion in `crates/plumb/tests/claude_guard.rs` (module doc comment)
-- [ ] T002 Add byte-exact golden assertions for every listed output without one (insta snapshots of current stdout, taken on the unchanged code at the phase-1 commit) in `crates/plumb/tests/claude_guard.rs`
-- [ ] T003 Add a test that runs `plumb plugin` with no `--host` on the `examples/claude-code/` projects and asserts zero diff against the committed files in `crates/plumb/tests/claude_guard.rs`
-- [ ] T004 [P] Create the contract-test harness: a helper that copies `tests/fixtures/invoicing` to a temp project (`kb/` below a `git init` directory), writes the lock, applies a named edit (`payment-terms-limits`, `new-file`, `delete-file`, `outside-corpus`), feeds a payload file to `plumb hook <host> <event>` with given env vars, and returns stdout, exit code and the files written, in `crates/plumb/tests/common/hosts.rs`
-- [ ] T005 [P] Add a helper `claude_text(stdout)` / `host_text(host, stdout)` that extracts the agent and user texts from each host's documented output shape, for the "text identical to Claude Code" assertions (FR-006), in `crates/plumb/tests/common/hosts.rs`
+- [ ] T001 Inventory every Claude Code output under test (hook stdout for each input in `crates/plumb/tests/hooks.rs`, `hooks_cwd.rs`, `hook_cap.rs`; `plumb plugin` outputs in `crates/plumb/tests/cli_plugin.rs` and `examples/claude-code/`) and list those without a byte-exact assertion in the module doc of `crates/plumb/tests/claude_guard.rs`
+- [ ] T002 Add byte-exact golden assertions (insta snapshots taken on the unchanged code) for every listed output in `crates/plumb/tests/claude_guard.rs`
+- [ ] T003 Add a test that runs `plumb plugin` with no `--host` on the `examples/claude-code/` projects and asserts zero diff against the committed files, in `crates/plumb/tests/claude_guard.rs`
+- [ ] T004 [P] Create the contract-test harness: copy `tests/fixtures/invoicing` to a temp project (`kb/` below a `git init` directory), write the lock, apply a named edit (`payment-terms-limits`, `two-files`, `new-file`, `delete-file`, `outside-corpus`), feed a payload file to `plumb hook <host> <event>` with given env vars, return stdout, exit code and written files, in `crates/plumb/tests/common/hosts.rs`
+- [ ] T005 [P] Add `host_text(host, stdout)` extracting the agent and user texts from each host's documented output shape, for the "identical to Claude Code" assertions (FR-005), in `crates/plumb/tests/common/hosts.rs`
 
-**Checkpoint**: Claude Code fully pinned; harness ready.
+**Checkpoint**: Claude Code pinned; harness ready.
 
 ---
 
-## Phase 2: Foundational — hook core, host table, digest, editors, options (Blocking)
+## Phase 2: Foundational — hook output refactor, managed blocks, `--host` (Blocking)
 
-**Purpose**: the host-neutral core (R5), the single host table (R12), the digest (R9), managed
-blocks (R13), `--git-project-dir` (R11) and `--host` plumbing. No user-visible change yet: Claude
-Code stays byte-identical, `--host claude-code` equals no `--host`.
+**Purpose**: research R5, R12, R13 and `--host` plumbing. No user-visible change: Claude Code stays
+byte-identical; `--host claude-code` equals no `--host`.
 
-### Tests for the foundation (write first)
+### Tests (write first)
 
-- [ ] T006 [P] Unit tests for `managed_block`: absent → created, no block → appended after one blank line, block → replaced, damaged (begin without end, end without begin, two begins, end before begin) → error; bytes outside the block unchanged for CRLF files, files without a final newline and non-ASCII text; Markdown and `#` styles; hand-written inputs and outputs in `crates/plumb-core/src/managed_block.rs` (test module), per data-model.md `ManagedBlock.style` and its states
-- [ ] T007 [P] Unit tests for the host table: every `HostDefinition` has seven parity entries C1–C7 in order; every non-confirmed route has `ParityEntry.gap` and `ParityEntry.fallback`; every `Confirmed` entry has at least one `ParityEntry.tests` name and one `ParityEntry.sources` URL with a date; `HostDefinition.cap`, `HostDefinition.continued_flag`, `HostDefinition.marker` match contracts/hosts/*.md, in `crates/plumb-core/src/hosts.rs` (test module), per data-model.md `HostDefinition` and `ParityEntry`
-- [ ] T008 [P] Tests for the digest on the invoicing fixture: nothing changed → empty; two changed files → entries in path order, each equal to `plumb hook claude post-edit`'s text for that file; over the cap → whole-entry cut with the truncation line naming `plumb impact --changed <file>` for each cut file, in `crates/plumb/tests/hook_digest.rs`, per data-model.md `PostEditDigest`
-- [ ] T009 [P] Tests for `--git-project-dir`: from the repository root, `kb/` and `kb/rules/` a relative `--root kb` resolves to the same corpus; a `.git` file (worktree) counts; no `.git` up to the root → the root error naming the working directory and `--git-project-dir` (contracts/cli.md); with `--project-dir` → exit 2, in `crates/plumb/tests/cli_paths.rs`
-- [ ] T010 [P] Tests for `--host` parsing in `plumb plugin`: unknown name → exit 2 listing the valid names; `all` expands to the five hosts; duplicates merged; `--layout`/`--project`/`--out` without `claude-code` selected → exit 2 `host-options`; `--host claude-code` output byte-identical to no `--host`, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [ ] T006 [P] Unit tests for `managed_block` per data-model.md `ManagedBlock.style` and its file states: absent → created; no block → appended after one blank line; block → replaced; damaged (begin without end, end without begin, two begins, end before begin) → error; bytes outside the block unchanged for CRLF files, no final newline, non-ASCII text; hand-written inputs and outputs, in `crates/plumb-core/src/managed_block.rs` (test module)
+- [ ] T007 [P] Tests for `--host` parsing in `plumb plugin`: unknown name → exit 2 listing valid names; `all` → five hosts; duplicates merged; `--layout`/`--project`/`--out` without `claude-code` → exit 2; `--host claude-code` byte-identical to no `--host`, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [ ] T008 [P] Test that the host-neutral guide equals the Claude Code guide except for the wording of research R12, and that the Claude Code guide is byte-identical to today's, in `crates/plumb/tests/cli_guide.rs`
+- [ ] T009 [P] Parity-entry validation test per data-model.md `ParityEntry` (seven entries C1–C7 per host in order; `ParityEntry.gap` and `ParityEntry.fallback` set unless `ParityEntry.level` is `Confirmed`; confirmed entries have `ParityEntry.tests` and `ParityEntry.sources`), in `crates/plumb/tests/parity_doc.rs`
 
 ### Implementation
 
-- [ ] T011 Split `crates/plumb/src/hook.rs` into `crates/plumb/src/hook/mod.rs`, `hook/core.rs` (post-edit and stop returning `HookResult` per data-model.md `HookResult.agent_text`, `HookResult.user_text`, `HookResult.block`, `HookResult.outcome`, `HookResult.truncated`, `HookResult.omitted`, `HookResult.complete`, `HookResult.errors`) and `hook/hosts/claude.rs` (renders today's JSON); `crates/plumb/src/commands/hook.rs` dispatches through it; T001–T003 stay green unchanged
-- [ ] T012 Make the text cap a parameter of `hook::cap` (`Chars(n)` or `Bytes(n)`, data-model.md `HostDefinition.cap`), Claude Code keeping 9,000 characters, in `crates/plumb/src/hook/core.rs`
-- [ ] T013 [P] Implement `crates/plumb-core/src/managed_block.rs` (T006) and export it from `crates/plumb-core/src/lib.rs`
-- [ ] T014 [P] Implement the host table `crates/plumb-core/src/hosts.rs` with all five `HostDefinition`s and their `ParityEntry`s exactly as contracts/parity.md and contracts/hosts/*.md (T007); `HostDefinition.post_edit_route`, `HostDefinition.user_route`, `HostDefinition.project_dir_env`, `HostDefinition.own_hook_probe`, `HostDefinition.min_versions` per data-model.md
-- [ ] T015 Implement the digest in `crates/plumb/src/hook/digest.rs` reusing the post-edit path per file and the changed-file rule of `plumb stale` (T008); expose `HookResult.digest` and `HookResult.deliver` computation per data-model.md rules (`deliver` ⇔ …; lock only when complete ∧ ¬deliver ∧ ¬silent) in `crates/plumb/src/hook/core.rs`
-- [ ] T016 Implement `--git-project-dir` in `crates/plumb/src/cli.rs` and `crates/plumb/src/context.rs` (nearest ancestor with a `.git` entry; error text per contracts/cli.md) (T009)
-- [ ] T017 Implement the FR-011 project-directory order for adapters (option, host variable from `HostDefinition.project_dir_env`, `CLAUDE_PROJECT_DIR`, payload-provided directory, working directory) in `crates/plumb/src/context.rs`; Claude Code behaviour unchanged
-- [ ] T018 Add `--host <list>` and `--git-hook` to `plumb plugin` (clap, `PluginHost` enum, `host-options` refusal) in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/plugin.rs`; with only `claude-code`, call today's bundle unchanged (T010)
-- [ ] T019 Extend the bundle model: `PluginFile`/`JsonEdit` carry the hosts that need them; add a `ManagedBlockEdit` kind and an `UpsertEntry` JSON op (array entry identified by a command marker, for Cursor and Gemini arrays) in `crates/plumb-core/src/plugin.rs`; merging of a path selected by several hosts per data-model.md "FileSpec and edits"
-- [ ] T020 Extend `crates/plumb/src/settings.rs` with managed-block read/check/write through the shared atomic writer (symlink refusal unchanged) and `managed-block` errors (exit 5)
-- [ ] T021 Extend `PluginResult` additively with `paths[].hosts` and `hosts[]` (data-model.md `PluginResult`), omitted without `--host`/`--git-hook`; regenerate `schemas/` in `crates/plumb-core/src/output.rs`; text rendering of host brackets and gap lines in `crates/plumb/src/render.rs`
-- [ ] T022 Add the host-neutral guide wording `Wording::Neutral` (research R14) in `crates/plumb-core/src/guide.rs`; a test asserts the Claude Code guide is byte-identical and the neutral guide differs only in the R14 phrases, in `crates/plumb/tests/cli_guide.rs`
-- [ ] T023 Add the hook JSON envelope for new hosts (`result.output`, `deliver`, `silent`; `hook claude` keeps `result.claude`) in `crates/plumb-core/src/output.rs` and `crates/plumb/src/commands/hook.rs`, per data-model.md "Hook envelope"
+- [ ] T010 Refactor `crates/plumb/src/hook.rs` into `crates/plumb/src/hook/mod.rs` (the existing post-edit and stop logic returning `HookOutput`: data-model.md `HookOutput.agent_text`, `HookOutput.user_text`, `HookOutput.block`, `HookOutput.outcome`) and `crates/plumb/src/hook/hosts/claude.rs` (renders today's JSON); `crates/plumb/src/commands/hook.rs` renders through the host module, including the existing version notice; T001–T003 stay green unchanged
+- [ ] T011 [P] Implement `crates/plumb-core/src/managed_block.rs` (T006) and export it from `crates/plumb-core/src/lib.rs`
+- [ ] T012 Add `--host <list>` to `plumb plugin` (clap enum, exit-2 rules) in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/plugin.rs`; with only `claude-code`, call today's bundle unchanged (T007)
+- [ ] T013 Extend the bundle model with a managed-block edit kind and the Cursor flat-array entry upsert (data-model.md "Generated files"), and one-time planning of a path selected by several hosts, in `crates/plumb-core/src/plugin.rs`
+- [ ] T014 Managed-block read/check/write through the shared atomic writer (symlink refusal unchanged; damaged markers → exit 5) in `crates/plumb/src/settings.rs`
+- [ ] T015 Host-neutral guide wording (research R12) in `crates/plumb-core/src/guide.rs` (T008)
+- [ ] T016 Parity-entry type and the per-host module skeleton (`parse`, `render`, `parity`, `min_versions`, `marker`, `own_stop_probe` per data-model.md "Host module") in `crates/plumb/src/hook/hosts/mod.rs`; Claude Code's entries from contracts/parity.md (T009)
+- [ ] T017 Hook JSON envelope for the new commands (`result.output`, data-model.md "Unchanged") in `crates/plumb/src/commands/hook.rs`
 
-**Checkpoint**: core refactored, Claude Code byte-identical (T001–T003 green), host table and
-editors ready. User stories can start.
+**Checkpoint**: Claude Code byte-identical; editors and plumbing ready.
 
 ---
 
 ## Phase 3: User Story 1 — Gemini CLI (Priority: P1) 🎯 MVP
 
-**Goal**: post-edit feedback, completion block, user messages, MCP, skill and pointer for Gemini
-CLI with no gap (contracts/hosts/gemini.md).
+**Goal**: contracts/hosts/gemini.md. **Independent Test**: `cargo test --test host_gemini --test cli_plugin_hosts gemini`.
 
-**Independent Test**: `cargo test --test host_gemini --test cli_plugin_hosts gemini`.
+### Tests (write first)
 
-### Tests for User Story 1 (write first)
+- [ ] T018 [P] [US1] Payload fixtures from the documented schema (research R2): `after_tool_replace.json`, `after_tool_write_file.json`, `after_tool_outside_corpus.json`, `after_tool_no_file_path.json`, `after_agent.json`, `after_agent_continued.json`, `not_json.txt`, and `SOURCE.md` (URLs, 2026-11-28, "documented") in `crates/plumb/tests/hosts/gemini/payloads/`
+- [ ] T019 [P] [US1] Hand-written expected outputs per contracts/hosts/gemini.md in `crates/plumb/tests/hosts/gemini/expected/`
+- [ ] T020 [US1] Contract tests listed in contracts/hosts/gemini.md, including `text_identical_to_claude` (T005), in `crates/plumb/tests/host_gemini.rs`
+- [ ] T021 [P] [US1] Hand-written generation goldens `examples/hosts/gemini/` (`.gemini/settings.json`, `.agents/skills/plumb/SKILL.md`, `GEMINI.md`) and the existing-content case (user hooks, MCP servers and other keys in `.gemini/settings.json`; user text in `GEMINI.md`) asserting zero bytes changed outside plumb's keys and block, in `crates/plumb/tests/cli_plugin_hosts.rs`
 
-- [ ] T024 [P] [US1] Record Gemini payload fixtures from the documented schema (research R2): `after_tool_replace.json`, `after_tool_write_file.json`, `after_tool_outside_corpus.json`, `after_tool_no_file_path.json`, `after_agent_first.json`, `after_agent_continued.json`, `not_json.txt`, and `SOURCE.md` (URLs, 2026-11-28, "documented") in `crates/plumb/tests/hosts/gemini/payloads/`
-- [ ] T025 [P] [US1] Write the expected outputs by hand per contracts/hosts/gemini.md (one JSON object each; `hookSpecificOutput.hookEventName: "AfterTool"`; `decision: "deny"`; `systemMessage`; `{}`) in `crates/plumb/tests/hosts/gemini/expected/`
-- [ ] T026 [US1] Write the contract tests listed in contracts/hosts/gemini.md (`post_edit_changed_section` … `json_envelope`), including `text_identical_to_claude` (T005) and the lock being written only on complete, in `crates/plumb/tests/host_gemini.rs`
-- [ ] T027 [P] [US1] Write the generation goldens by hand: `examples/hosts/gemini/` (`.gemini/settings.json`, `.agents/skills/plumb/SKILL.md`, `GEMINI.md`) for the invoicing project with corpus root `kb`; and the existing-content case (a `.gemini/settings.json` with the user's own hooks, MCP servers and other keys; a `GEMINI.md` with user text) asserting zero bytes changed outside plumb's keys and block, in `crates/plumb/tests/cli_plugin_hosts.rs`
+### Implementation
 
-### Implementation for User Story 1
+- [ ] T022 [US1] Gemini module (parse, render, parity entries, versions) in `crates/plumb/src/hook/hosts/gemini.rs`; `hook gemini post-edit|stop` in `crates/plumb/src/cli.rs`
+- [ ] T023 [US1] Gemini files in `crates/plumb-core/src/plugin.rs`
+- [ ] T024 [US1] Gemini outputs and files in `crates/plumb/tests/determinism.rs`; write `examples/hosts/gemini/` with `plumb plugin --host gemini` and confirm equality with T021 (fix code, never the goldens, unless the contract was wrong — then fix the contract first)
 
-- [ ] T028 [US1] Implement the Gemini adapter (parse per contracts/hosts/gemini.md "Input mapping", render per "Output") in `crates/plumb/src/hook/hosts/gemini.rs`; add `HookAgent::Gemini` in `crates/plumb/src/cli.rs`
-- [ ] T029 [US1] Version notice for Gemini (agent text, else `systemMessage`) via the shared notice function in `crates/plumb/src/commands/hook.rs`
-- [ ] T030 [US1] Generate Gemini's files (`.gemini/settings.json` hooks and `mcpServers.plumb`, the neutral skill, the `GEMINI.md` block with the Gemini lines) from the host table in `crates/plumb-core/src/plugin.rs`
-- [ ] T031 [US1] Add Gemini outputs and generated files to the determinism test in `crates/plumb/tests/determinism.rs`
-- [ ] T032 [US1] Write `examples/hosts/gemini/` via `plumb plugin --host gemini` and confirm it equals the hand-written goldens of T027 (fix code, never the goldens, unless the contract was wrong — then fix the contract first)
-
-**Checkpoint**: Gemini at parity; the one-core design is proven.
+**Checkpoint**: Gemini at parity.
 
 ---
 
 ## Phase 4: User Story 2 — Codex CLI (Priority: P1)
 
-**Goal**: contracts/hosts/codex.md, including multi-file patches, the digest in every block, the
-one delivery continuation and the TOML managed block.
+**Goal**: contracts/hosts/codex.md. **Independent Test**: `cargo test --test host_codex --test cli_plugin_hosts codex`.
 
-**Independent Test**: `cargo test --test host_codex --test cli_plugin_hosts codex`.
+### Tests (write first)
 
-### Tests for User Story 2 (write first)
+- [ ] T025 [P] [US2] Payload fixtures (research R1, R8): `post_tool_apply_patch_update.json`, `…_two_files.json`, `…_add_and_move.json`, `…_delete_only.json`, `…_outside_corpus.json`, `…_command_not_string.json`, `…_no_header.json`, `stop.json`, `stop_continued.json`, `not_json.txt`, `SOURCE.md` in `crates/plumb/tests/hosts/codex/payloads/`
+- [ ] T026 [P] [US2] Hand-written expected outputs per contracts/hosts/codex.md in `crates/plumb/tests/hosts/codex/expected/`
+- [ ] T027 [P] [US2] Unit tests for the patch-header reader (trimmed headers; order of first appearance; move gives the target only; deletions give nothing; hunk lines never read as headers) in `crates/plumb/src/hook/hosts/codex.rs` (test module)
+- [ ] T028 [US2] Contract tests listed in contracts/hosts/codex.md in `crates/plumb/tests/host_codex.rs`
+- [ ] T029 [P] [US2] Hand-written generation goldens `examples/hosts/codex/` (`.codex/hooks.json` with `additionalContextLimit: 9000`, `.codex/config.toml` block, skill, `AGENTS.md` block) and existing-content cases (user hooks in `.codex/hooks.json`; `.codex/config.toml` with other tables and comments; `mcp_servers.plumb` outside the block → exit 5; unparseable TOML → exit 5) in `crates/plumb/tests/cli_plugin_hosts.rs`
 
-- [ ] T033 [P] [US2] Payload fixtures (research R1, R8): `post_tool_apply_patch_update.json`, `…_multi_file.json` (update + add, order), `…_move_delete.json`, `…_outside_corpus.json`, `…_command_not_string.json`, `…_no_header.json`, `stop_first.json`, `stop_continued.json`, `not_json.txt`, `SOURCE.md` in `crates/plumb/tests/hosts/codex/payloads/`
-- [ ] T034 [P] [US2] Hand-written expected outputs per contracts/hosts/codex.md (digest after the block options; delivery text of research R9; `systemMessage` on continued waiting-on-user) in `crates/plumb/tests/hosts/codex/expected/`
-- [ ] T035 [US2] Contract tests listed in contracts/hosts/codex.md (`post_edit_patch_update` … `json_envelope`) in `crates/plumb/tests/host_codex.rs`
-- [ ] T036 [P] [US2] Unit tests for the patch-header parser (headers trimmed; order of first appearance; move gives old and new; non-header lines starting with `***` inside hunks ignored only when not one of the four headers) in `crates/plumb/src/hook/hosts/codex.rs` (test module)
-- [ ] T037 [P] [US2] Generation goldens by hand: `examples/hosts/codex/` (`.codex/hooks.json` with `additionalContextLimit: 9000`, `.codex/config.toml` block, skill, `AGENTS.md` block with the Codex lines); existing-content cases (user hooks in `.codex/hooks.json`; a `.codex/config.toml` with other tables and comments; `mcp_servers.plumb` outside the block → exit 5; unparseable TOML → exit 5) in `crates/plumb/tests/cli_plugin_hosts.rs`
+### Implementation
 
-### Implementation for User Story 2
+- [ ] T030 [US2] Codex module with the patch-header reader in `crates/plumb/src/hook/hosts/codex.rs`; `hook codex post-edit|stop` in `crates/plumb/src/cli.rs`; joining several files' existing post-edit texts under the one cap (FR-011) in `crates/plumb/src/hook/mod.rs`
+- [ ] T031 [US2] Codex files, the TOML block parsed with the existing `toml` dependency before and after the edit, in `crates/plumb-core/src/plugin.rs` and `crates/plumb/src/settings.rs`
+- [ ] T032 [US2] Codex outputs and files in `crates/plumb/tests/determinism.rs`; write `examples/hosts/codex/` and confirm equality with T029
 
-- [ ] T038 [US2] Implement the Codex adapter with the patch-header parser and the FR-012 fallback in `crates/plumb/src/hook/hosts/codex.rs`; `HookAgent::Codex` in `crates/plumb/src/cli.rs`
-- [ ] T039 [US2] Implement the stop rendering for unconfirmed routes (block reason + digest; delivery continuation keyed on `HookRequest.continued`; relay text; Codex `systemMessage` copy), shared by US2–US4, in `crates/plumb/src/hook/core.rs` (rules of data-model.md `HookResult.deliver`)
-- [ ] T040 [US2] Generate Codex's files, with the TOML block parsed by the existing `toml` dependency before and after the edit, in `crates/plumb-core/src/plugin.rs` and `crates/plumb/src/settings.rs`
-- [ ] T041 [US2] Add Codex outputs and files to `crates/plumb/tests/determinism.rs`; write `examples/hosts/codex/` and confirm it equals T037's goldens
-
-**Checkpoint**: Codex delivers everything; post-edit stated as "delayed to stop".
+**Checkpoint**: Codex ported; C1 stated as unverified.
 
 ---
 
 ## Phase 5: User Story 3 — GitHub Copilot (Priority: P1)
 
-**Goal**: contracts/hosts/copilot.md; FR-015 no-op for Copilot in the Claude adapter.
-
+**Goal**: contracts/hosts/copilot.md and the guard (contracts/hosts/claude-code.md §2) for Copilot.
 **Independent Test**: `cargo test --test host_copilot --test claude_guard copilot --test cli_plugin_hosts copilot`.
 
-### Tests for User Story 3 (write first)
+### Tests (write first)
 
-- [ ] T042 [P] [US3] Payload fixtures (research R3): camelCase `post_tool_use_edit.json`, `post_tool_use_create.json`, PascalCase `post_tool_use_pascal.json`, `agent_stop_first.json`, `agent_stop_continued.json`, `not_json.txt`, `SOURCE.md` in `crates/plumb/tests/hosts/copilot/payloads/`
-- [ ] T043 [P] [US3] Hand-written expected outputs (top-level `additionalContext` with the FR-012 head line; `decision: block` + digest; delivery text; `{}`), including a non-ASCII corpus edit that hits the 9,000-byte cap, in `crates/plumb/tests/hosts/copilot/expected/`
-- [ ] T044 [US3] Contract tests listed in contracts/hosts/copilot.md in `crates/plumb/tests/host_copilot.rs`
-- [ ] T045 [P] [US3] Claude-adapter tests for Copilot (contracts/hosts/claude-code.md §2: `copilot_marker_with_copilot_hooks_is_silent`, `copilot_marker_without_copilot_hooks_acts`, `marker_with_unparseable_probe_acts`, and `claude_payload_acts` with Copilot's hook file present) in `crates/plumb/tests/claude_guard.rs`
-- [ ] T046 [P] [US3] Generation goldens by hand: `examples/hosts/copilot/` (`.github/hooks/plumb.json`, `.github/mcp.json`, skill, `AGENTS.md` block); root `.mcp.json` untouched (asserted absent / unchanged), in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [ ] T033 [P] [US3] Payload fixtures (research R3): camelCase `agent_stop.json`, `agent_stop_continued.json`, PascalCase `stop_pascal.json`, `not_json.txt`, plus Claude-format payloads carrying `timestamp` for the guard, `SOURCE.md`, in `crates/plumb/tests/hosts/copilot/payloads/`
+- [ ] T034 [P] [US3] Hand-written expected outputs per contracts/hosts/copilot.md in `crates/plumb/tests/hosts/copilot/expected/`
+- [ ] T035 [US3] Contract tests listed in contracts/hosts/copilot.md in `crates/plumb/tests/host_copilot.rs`
+- [ ] T036 [P] [US3] Guard tests for Copilot (`copilot_marker_with_copilot_stop_hook_is_silent`, `copilot_marker_without_copilot_hook_acts`, `marker_post_edit_always_acts`, `marker_with_unparseable_probe_acts`, `claude_payload_acts` with Copilot's hook file present) in `crates/plumb/tests/claude_guard.rs`
+- [ ] T037 [P] [US3] Hand-written generation goldens `examples/hosts/copilot/` (`.github/hooks/plumb.json` with the `bash` command, `.github/mcp.json`, skill, `AGENTS.md` block); root `.mcp.json` unchanged, in `crates/plumb/tests/cli_plugin_hosts.rs`
 
-### Implementation for User Story 3
+### Implementation
 
-- [ ] T047 [US3] Implement the Copilot adapter (camelCase and PascalCase; byte cap) in `crates/plumb/src/hook/hosts/copilot.rs`; `HookAgent::Copilot` in `crates/plumb/src/cli.rs`
-- [ ] T048 [US3] Implement the FR-015 probe and no-op (`HookRequest.foreign_marker`, `HookResult.silent`; probe per `HostDefinition.own_hook_probe`) in `crates/plumb/src/hook/hosts/claude.rs`; T001–T003 stay green
-- [ ] T049 [US3] Generate Copilot's files in `crates/plumb-core/src/plugin.rs`; add outputs to `crates/plumb/tests/determinism.rs`; write `examples/hosts/copilot/` and confirm it equals T046's goldens
+- [ ] T038 [US3] Copilot module in `crates/plumb/src/hook/hosts/copilot.rs`; `hook copilot stop` in `crates/plumb/src/cli.rs`
+- [ ] T039 [US3] The guard (data-model.md "Guard state": host `marker`, `own_stop_probe`) in `crates/plumb/src/hook/hosts/claude.rs`; T001–T003 stay green
+- [ ] T040 [US3] Copilot files in `crates/plumb-core/src/plugin.rs`; outputs in `crates/plumb/tests/determinism.rs`; write `examples/hosts/copilot/` and confirm equality with T037
 
-**Checkpoint**: Copilot delivers everything; double runs via `.claude/settings.json` prevented.
+**Checkpoint**: Copilot block ported; gaps stated; no double run.
 
 ---
 
 ## Phase 6: User Story 4 — Cursor (Priority: P1)
 
-**Goal**: contracts/hosts/cursor.md; FR-015 no-op for Cursor.
-
+**Goal**: contracts/hosts/cursor.md and the guard for Cursor.
 **Independent Test**: `cargo test --test host_cursor --test claude_guard cursor --test cli_plugin_hosts cursor`.
 
-### Tests for User Story 4 (write first)
+### Tests (write first)
 
-- [ ] T050 [P] [US4] Payload fixtures (research R4): `post_tool_use_write.json`, `stop_completed_first.json` (`loop_count` 0), `stop_completed_continued.json` (`loop_count` 2), `stop_aborted.json`, `stop_error.json`, `not_json.txt`, `SOURCE.md` in `crates/plumb/tests/hosts/cursor/payloads/`
-- [ ] T051 [P] [US4] Hand-written expected outputs (`additional_context`; `followup_message` with digest; delivery text; `{}` for aborted/error and continued finish) in `crates/plumb/tests/hosts/cursor/expected/`
-- [ ] T052 [US4] Contract tests listed in contracts/hosts/cursor.md in `crates/plumb/tests/host_cursor.rs`
-- [ ] T053 [P] [US4] Claude-adapter tests for Cursor (`cursor_marker_with_cursor_hooks_is_silent`, `cursor_marker_without_cursor_hooks_acts`) in `crates/plumb/tests/claude_guard.rs`
-- [ ] T054 [P] [US4] Generation goldens by hand: `examples/hosts/cursor/` (`.cursor/hooks.json` with `version: 1` and `loop_limit: 5`, `.cursor/mcp.json` with `${workspaceFolder}`, skill, `AGENTS.md` block); existing `.cursor/hooks.json` with user hooks kept; `version: 2` → refused, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [ ] T041 [P] [US4] Payload fixtures (research R4): `stop_completed.json` (`loop_count` 0), `stop_continued.json` (`loop_count` 2), `stop_aborted.json`, `not_json.txt`, Claude-format payloads carrying `cursor_version`, `SOURCE.md`, in `crates/plumb/tests/hosts/cursor/payloads/`
+- [ ] T042 [P] [US4] Hand-written expected outputs per contracts/hosts/cursor.md in `crates/plumb/tests/hosts/cursor/expected/`
+- [ ] T043 [US4] Contract tests listed in contracts/hosts/cursor.md in `crates/plumb/tests/host_cursor.rs`
+- [ ] T044 [P] [US4] Guard tests for Cursor (`cursor_marker_with_cursor_stop_hook_is_silent`, `cursor_marker_without_cursor_hook_acts`) in `crates/plumb/tests/claude_guard.rs`
+- [ ] T045 [P] [US4] Hand-written generation goldens `examples/hosts/cursor/` (`.cursor/hooks.json` with `version: 1` and `loop_limit: 5`, `.cursor/mcp.json` with `${workspaceFolder}`, skill, `AGENTS.md` block); user entries kept; `version: 2` → exit 5, in `crates/plumb/tests/cli_plugin_hosts.rs`
 
-### Implementation for User Story 4
+### Implementation
 
-- [ ] T055 [US4] Implement the Cursor adapter (`loop_count`, `status`, `workspace_roots`) in `crates/plumb/src/hook/hosts/cursor.rs`; `HookAgent::Cursor` in `crates/plumb/src/cli.rs`; Cursor marker probe in `crates/plumb/src/hook/hosts/claude.rs`
-- [ ] T056 [US4] Generate Cursor's files in `crates/plumb-core/src/plugin.rs`; add outputs to `crates/plumb/tests/determinism.rs`; write `examples/hosts/cursor/` and confirm it equals T054's goldens
+- [ ] T046 [US4] Cursor module in `crates/plumb/src/hook/hosts/cursor.rs`; `hook cursor stop` in `crates/plumb/src/cli.rs`; Cursor marker and probe in the guard
+- [ ] T047 [US4] Cursor files in `crates/plumb-core/src/plugin.rs`; outputs in `crates/plumb/tests/determinism.rs`; write `examples/hosts/cursor/` and confirm equality with T045
 
-**Checkpoint**: all four hosts at the parity of contracts/parity.md.
-
----
-
-## Phase 7: User Story 5 — Pre-commit and CI fallback (Priority: P1)
-
-**Goal**: `plumb plugin --git-hook` (contracts/cli.md, research R15) and the CI documentation.
-
-**Independent Test**: `cargo test --test git_hook`.
-
-### Tests for User Story 5 (write first)
-
-- [ ] T057 [P] [US5] Tests in a scratch git repository with the invoicing fixture (skipped with a message when `git` is missing): blocked → `git commit` refused and stderr holds `plumb check`'s items and options; waiting on the user → allowed and the questions printed; complete with an outdated lock → refused with the `plumb lock` / `git add` instruction; complete with a current lock → allowed; plumb error (broken `plumb.toml`) → refused, in `crates/plumb/tests/git_hook.rs`
-- [ ] T058 [P] [US5] Generation tests: absent hook file → created with `#!/bin/sh`, the block of research R15 (hand-written expected text) and mode 0755; existing user hook → block appended, user bytes unchanged, executable bit added; damaged block → exit 5; `.git` as a file (worktree) → `git-hook-location`; `core.hooksPath` in `.git/config` → `git-hook-location`; `--check` states, in `crates/plumb/tests/git_hook.rs`
-
-### Implementation for User Story 5
-
-- [ ] T059 [US5] Implement `--git-hook` (block text from the host table's corpus root and version, `git-hook-location` refusals, mode handling) in `crates/plumb/src/commands/plugin.rs`, `crates/plumb/src/settings.rs` and `crates/plumb-core/src/plugin.rs`
-- [ ] T060 [P] [US5] Update `docs/ci.md` with the "stands in for" column per check (FR-032) and add `examples/ci/github-actions.yml` (documentation; `plumb validate`, `plumb lock --check`, `plumb stale --baseline` against the target branch's lock)
-
-**Checkpoint**: every host has the commit-time and CI fallback.
+**Checkpoint**: all four hosts ported as in contracts/parity.md.
 
 ---
 
-## Phase 8: User Story 6 — Several hosts at once, kept in sync (Priority: P2)
+## Phase 7: User Story 5 — Several hosts at once, kept in sync (Priority: P2)
 
-**Goal**: `--host all`, shared files written once, `--check` across hosts (FR-016–FR-020, FR-024).
+**Goal**: FR-015–FR-019 across hosts. **Independent Test**: `cargo test --test cli_plugin_hosts all`.
 
-**Independent Test**: `cargo test --test cli_plugin_hosts all`.
+- [ ] T048 [P] [US5] Hand-written golden `examples/hosts/all/` for `--host all` (Claude Code default layout plus the four hosts; one skill; one `AGENTS.md` block with the Codex, Copilot and Cursor lines in host order; `GEMINI.md` block) and the result in 002's format, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [ ] T049 [P] [US5] Tests: `--check` after a schema change → exit 1 naming every out-of-date path, exit 0 after regeneration; user text outside a block → still `match`; a symlink on a planned path → nothing written, exit 5; corpus root = project directory with `**/*.md` included → `plugin-in-corpus` naming `AGENTS.md`; byte-identical across runs, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [ ] T050 [US5] Path merging across hosts, ordered output, `--check` for managed blocks and owned files, `plugin-in-corpus` for every planned path, in `crates/plumb-core/src/plugin.rs` and `crates/plumb/src/commands/plugin.rs`
 
-### Tests for User Story 6 (write first)
-
-- [ ] T061 [P] [US6] Hand-written golden `examples/hosts/all/` for `--host all` (Claude Code default layout plus the four hosts; one skill; one `AGENTS.md` block with the Codex, Copilot and Cursor lines in host order; `GEMINI.md` block) and the text and JSON result (every path with its hosts, every host's gaps) in `crates/plumb/tests/cli_plugin_hosts.rs`
-- [ ] T062 [P] [US6] Tests: `--check` after a schema change → exit 1 naming every out-of-date path, after regeneration exit 0; user text added outside a block → still `match`; a symlink on any planned path → nothing written, exit 5; corpus root = project directory with `**/*.md` included → `plugin-in-corpus` naming `AGENTS.md`; byte-identical across repeated runs, in `crates/plumb/tests/cli_plugin_hosts.rs`
-
-### Implementation for User Story 6
-
-- [ ] T063 [US6] Implement path merging across hosts (pointer block from the union of selected hosts, single skill write), ordered output, and `--check` for managed blocks and owned files in `crates/plumb-core/src/plugin.rs` and `crates/plumb/src/commands/plugin.rs`
-- [ ] T064 [US6] Extend `plugin-in-corpus` to every planned path in `crates/plumb/src/commands/plugin.rs`
-
-**Checkpoint**: one command sets up a mixed team; CI can check all hosts.
+**Checkpoint**: one command for a mixed team; CI can check all hosts.
 
 ---
 
-## Phase 9: User Story 7 — Parity table, docs, end-to-end scripts (Priority: P2)
+## Phase 8: User Story 6 — Parity table, docs, end-to-end scripts (Priority: P2)
 
-**Goal**: one honest parity table, per-host docs with gaps, trust and versions, and runnable e2e
-scripts marked "not yet run" (FR-002, FR-003, FR-027–FR-029, FR-036).
+**Goal**: FR-002, FR-025–FR-027, FR-030. **Independent Test**: `cargo test --test parity_doc`.
 
-**Independent Test**: `cargo test --test parity_doc`.
+- [ ] T051 [P] [US6] Extend `crates/plumb/tests/parity_doc.rs`: the section of `docs/hosts.md` between `<!-- plumb:parity:begin -->` and `<!-- plumb:parity:end -->` equals the table rendered from the host modules; every `ParityEntry.tests` name exists as a test in `crates/plumb/tests/`; every gap line appears in the generated pointer block of its host; every host has `tests/e2e/hosts/<host>/run.sh`, `README.md` and a "not yet run" row in `tests/e2e/hosts/STATUS.md`; docs contain the unmeasured-model sentence and docs/ci.md the "stands in for" column
+- [ ] T052 [US6] Markdown renderer of the parity table from the host modules in `crates/plumb/src/hook/hosts/mod.rs` (used by T051)
+- [ ] T053 [US6] Write `docs/hosts.md`: per host setup (`plumb plugin --host …`), trust steps, minimum versions (research R17), the gap list with the CI fallback, the generated parity section, the guard (FR-013) as a correctness note, and the unmeasured-model statement; link it from `docs/hooks.md`, `docs/claude-code.md` and `README.md` (links only)
+- [ ] T054 [P] [US6] Add the "stands in for" column to `docs/ci.md` (documentation only; the workflow `examples/github-actions/plumb.yml` unchanged)
+- [ ] T055 [P] [US6] `tests/e2e/hosts/codex/run.sh` + `README.md` (scratch repo, `plumb plugin --host codex`, trust steps, `codex exec` task editing `rules/payment-terms.md` and finishing; checks: plumb text after the patch, the block, the lock; target 0.172.0)
+- [ ] T056 [P] [US6] `tests/e2e/hosts/gemini/run.sh` + `README.md` (`gemini -p … --skip-trust`; target v0.71.1)
+- [ ] T057 [P] [US6] `tests/e2e/hosts/copilot/run.sh` + `README.md` (`copilot -p`, CLI 1.0.117; records the `edit` tool's hook payload; manual VS Code checklist incl. `.github/mcp.json` and `.agents/skills`)
+- [ ] T058 [P] [US6] `tests/e2e/hosts/cursor/run.sh` + `README.md` (`cursor-agent -p`, CLI v2026.11.19; records the edit tool's `postToolUse` payload; manual IDE checklist)
+- [ ] T059 [P] [US6] `tests/e2e/hosts/claude-code/run.sh` + `README.md` re-checking the reference (`claude -p`, 2.1.332) and the guard's marker assumption (no `timestamp` or `cursor_version` in Claude Code's payload)
+- [ ] T060 [US6] `tests/e2e/hosts/STATUS.md`: one row per script, "not yet run", target host version, and what a pass changes (contracts/parity.md "Changing an entry")
 
-### Tests for User Story 7 (write first)
-
-- [ ] T065 [P] [US7] Test that the section of `docs/hosts.md` between `<!-- plumb:parity:begin -->` and `<!-- plumb:parity:end -->` equals the table rendered from `plumb_core::hosts` (data-model.md `ParityEntry`); every `ParityEntry.tests` name exists as a test function in `crates/plumb/tests/`; every host has `tests/e2e/hosts/<host>/run.sh` and `README.md` and a "not yet run" row in `tests/e2e/hosts/STATUS.md`; the docs contain the unmeasured-model sentence (FR-029), in `crates/plumb/tests/parity_doc.rs`
-
-### Implementation for User Story 7
-
-- [ ] T066 [US7] Write `docs/hosts.md`: per host setup (`plumb plugin --host …`), trust steps, minimum versions (research R19), the gap list with fallbacks, the generated parity section, the double-run note (FR-015), "delayed to stop" and "relayed by the agent" explained, and the statement that non-Anthropic model behaviour is not measured; link it from `docs/hooks.md`, `docs/claude-code.md` and `README.md` (links only)
-- [ ] T067 [P] [US7] Add a parity-table renderer (Markdown) in `crates/plumb-core/src/hosts.rs` used by T065 and by a `cargo xtask`-free regeneration test helper
-- [ ] T068 [P] [US7] Write `tests/e2e/hosts/codex/run.sh` and `README.md` (scratch repo from the invoicing fixture, `plumb plugin --host codex`, trust steps, `codex exec` task editing `rules/payment-terms.md` and finishing, checks: plumb text in the transcript after the patch or at stop, the block, the lock; target version 0.172.0)
-- [ ] T069 [P] [US7] Write `tests/e2e/hosts/gemini/run.sh` and `README.md` (`gemini -p … --skip-trust`; target v0.71.1)
-- [ ] T070 [P] [US7] Write `tests/e2e/hosts/copilot/run.sh` and `README.md` (`copilot -p`, CLI 1.0.117; a manual VS Code checklist for the agent-mode surface, including `.github/mcp.json` and `.agents/skills`)
-- [ ] T071 [P] [US7] Write `tests/e2e/hosts/cursor/run.sh` and `README.md` (`cursor-agent -p`, CLI v2026.11.19; a manual IDE checklist, including whether `postToolUse` fires for edits)
-- [ ] T072 [P] [US7] Write `tests/e2e/hosts/claude-code/run.sh` and `README.md` re-checking the reference (`claude -p`, 2.1.332) including the FR-015 marker assumption (no `timestamp`, no `cursor_version` in Claude Code's payload)
-- [ ] T073 [US7] Write `tests/e2e/hosts/STATUS.md`: one row per script, "not yet run", target host version, what a pass changes in the parity table (contracts/parity.md "Changing an entry")
-
-**Checkpoint**: everything stated, nothing claimed beyond the evidence.
+**Checkpoint**: everything stated; nothing claimed beyond the evidence.
 
 ---
 
-## Phase 10: User Story 8 — Vendor-neutral path measured with Claude (Priority: P3)
+## Phase 9: User Story 7 — Vendor-neutral path measured with Claude (Priority: P3)
 
-**Goal**: research R18 on branch `002-agent-eval`; reported, not a gate (FR-037).
+**Goal**: research R16 on branch `002-agent-eval`; reported, not a gate (FR-031).
 
-- [ ] T074 [LEAD] [US8] On branch `002-agent-eval`: add `EVAL_SETUP=neutral` to `evals/agent/run.sh` (no hooks; the neutral guide as `.claude/skills/plumb/SKILL.md`; `.mcp.json`; the pointer block text in `CLAUDE.md`; `plumb plugin --git-hook` installed) and document it in `evals/agent/README.md` "Setup variants"
-- [ ] T075 [LEAD] [US8] Run S1, S4, S5, S7 × 2 with `EVAL_SETUP=neutral` and the same scenarios with `EVAL_SETUP=plugin` on the same plumb build (16 runs, ≤ $6 each); write `evals/agent/results/neutral.md` with per-scenario outcomes, the rubric scores and what the agent kept or lost without hooks
-- [ ] T076 [LEAD] Re-run the full existing scenario set on the Claude Code `plugin` setup with the 005 build and confirm no regression against the last recorded results (FR-026); record in `evals/agent/results/`
+- [ ] T061 [LEAD] [US7] On `002-agent-eval`: add `EVAL_SETUP=neutral` to `evals/agent/run.sh` (no hooks; the host-neutral guide as `.claude/skills/plumb/SKILL.md`; `.mcp.json`; the pointer block text in `CLAUDE.md`; after the session record `plumb validate`, `plumb check`, `plumb lock --check`) and document it in `evals/agent/README.md`
+- [ ] T062 [LEAD] [US7] Run S1, S4, S5, S7 × 2 with `EVAL_SETUP=neutral` and with `EVAL_SETUP=plugin` on the same build (16 runs, ≤ $6 each); write `evals/agent/results/neutral.md` with per-scenario outcomes, rubric scores and what the agent kept or lost without hooks
+- [ ] T063 [LEAD] Re-run the full existing scenario set on the Claude Code `plugin` setup with the 005 build and confirm no regression against the last recorded results (FR-024); record in `evals/agent/results/`
 
 ---
 
-## Phase 11: Polish & Cross-Cutting
+## Phase 10: Polish & Cross-Cutting
 
-- [ ] T077 [P] Instruction-count benchmark: stop hook with digest on the 2,000-file corpus with 10 changed files, in `crates/plumb-core/benches/instructions.rs` (or the CLI bench harness used by 002's hooks); record in `docs/benchmarks.md`
-- [ ] T078 [P] Extend `crates/plumb/tests/determinism.rs` to `--host all` generation and every host's stop outputs with shuffled listing, 1 and 8 threads
-- [ ] T079 [P] Update `docs/exit-codes.md` (new refusal codes `managed-block`, `git-hook-location`, `host-options`) and `CHANGELOG.md`
-- [ ] T080 Constitution review of the whole feature against plan.md "Constitution Check" (including the "Under strain" items) and record the result in `specs/005-host-agnostic/plan.md`
-- [ ] T081 Run quickstart.md steps 1–6 end to end on a release build and record the outcome in `specs/005-host-agnostic/quickstart.md` (a dated "Validation" note)
-- [ ] T082 [LEAD] Final Claude Code guard: confirm T001–T003 and every existing golden unchanged on the merged branch before merging to main
+- [ ] T064 [P] Extend `crates/plumb/tests/determinism.rs` to `--host all` and every adapter's outputs (shuffled listing, 1 and 8 threads, repeated runs)
+- [ ] T065 [P] Update `docs/exit-codes.md` (exit 5 for damaged managed blocks, unparseable TOML, a foreign `.cursor/hooks.json` version) and `CHANGELOG.md`
+- [ ] T066 Scope review: confirm no task added plumb behaviour beyond translation and packaging (owner instruction; research R18) and record it in `specs/005-host-agnostic/plan.md`; constitution review against the plan's checklist
+- [ ] T067 Run quickstart.md steps 1–4 on a release build and record a dated "Validation" note in `specs/005-host-agnostic/quickstart.md`
+- [ ] T068 [LEAD] Final Claude Code guard: T001–T003 and every existing golden unchanged on the merged branch before merging to main
 
 ---
 
 ## Dependencies & Execution Order
 
 - **Phase 1** → **Phase 2** (blocking) → user stories.
-- **US1 (Gemini)** first (MVP; proves the core). **US2** introduces the shared unconfirmed-route
-  stop rendering (T039) that **US3** and **US4** reuse, so US3/US4 start after T039; their other
-  tasks are independent of each other.
-- **US5** depends only on Phase 2 (T016, T018, T020) and can run in parallel with US1–US4.
-- **US6** after US1–US4 (needs every host's files).
-- **US7** after US1–US6 (the parity table names their tests; e2e scripts use `--host`).
-- **US8** after US5 and US6 (lead, on `002-agent-eval`).
-- **Polish** last; T082 at the very end.
+- **US1 (Gemini)** first (MVP; proves the refactor and the packaging). **US2–US4** are independent
+  of each other after Phase 2; US3 introduces the guard (T039), which US4 extends (T046).
+- **US5** after US1–US4. **US6** after US1–US5. **US7** after US5 (lead, on `002-agent-eval`).
+- **Polish** last; T068 at the very end.
 
 ## Parallel Examples
 
-- Phase 2 tests: T006, T007, T008, T009, T010 together; then T013 and T014 in parallel.
-- US1: T024, T025, T027 in parallel, then T026; implementation T028 → T029/T030.
-- US2: T033, T034, T036, T037 in parallel.
-- US3 and US4 test tasks (T042–T046, T050–T054) in parallel once T039 is done.
-- US7: T068–T072 in parallel.
+- Phase 2 tests T006–T009 together; then T011 alongside T010.
+- US1: T018, T019, T021 together, then T020.
+- US2: T025, T026, T027, T029 together.
+- US3 and US4 test tasks together once Phase 2 is done.
+- US6: T054–T059 together.
 
 ## Implementation Strategy
 
-1. **MVP**: Phases 1–3 (guard, core, Gemini): one host at full parity, Claude Code unchanged.
+1. **MVP**: Phases 1–3 (guard, refactor, Gemini).
 2. **All hosts**: US2–US4, each a review-loop checkpoint with an independent reviewer.
-3. **Fallback and sync**: US5, US6.
-4. **Honesty layer**: US7 (docs, parity table, e2e scripts not yet run).
-5. **Measurement**: US8 (lead).
+3. **Sync**: US5. **Honesty layer**: US6. **Measurement**: US7 (lead).
 
 Each story ends at its checkpoint with the phase exit gate green and is reviewed before the next
 starts (build-review loop, decision 5).

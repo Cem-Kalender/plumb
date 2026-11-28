@@ -6,7 +6,8 @@ bug reports contradict it is marked **unverified**; the spec treats it as a gap 
 end-to-end run proves it (decision 6). Hosts change quickly: every fact names its source.
 
 R0 is the reference (Claude Code, from 002 research and docs/hooks.md). R1–R4 are the four hosts.
-R5 onwards are the design decisions taken from these facts.
+R5 onwards are the design decisions taken from these facts, within the owner's instruction of
+2026-11-28: port existing functionality only, add no new behaviour (R18 lists what was removed).
 
 ## R0 Claude Code (reference)
 
@@ -134,230 +135,170 @@ Sources:
 
 ## Host capability matrix (summary; details and evidence in contracts/parity.md)
 
-"delayed to stop" and "relayed by the agent" are the lead's no-loss rule (spec FR-041–FR-044):
-the information still reaches the agent, later or through the agent; they are gaps, not
-equivalents.
-
 | Capability | Claude Code | Codex | Gemini | Copilot | Cursor |
 |------------|-------------|-------|--------|---------|--------|
-| C1 post-edit feedback | `additionalContext` | `additionalContext` **unverified** (apply_patch reports) → gap: delayed to stop | `additionalContext` appended to tool result | `additionalContext` appended to tool result; edited path not documented → all files changed since lock, **unverified** → gap: delayed to stop | `postToolUse` `additional_context` for `Write` only, edit tool **unverified** → gap: delayed to stop |
+| C1 post-edit feedback | `additionalContext` | `additionalContext` — **unverified** (open reports: not fired for `apply_patch`) | `additionalContext` appended to tool result | **gap**: edited path not documented, no post-edit hook | **gap**: `afterFileEdit` cannot reach the agent; `postToolUse` documents no edited path |
 | C2 block finishing | `decision: block` | `decision: block` → continuation prompt; no cap documented | `decision: deny` → new prompt; no cap documented | `decision: block` → new turn; cap 8 | `followup_message`; `loop_limit` 5 |
-| C3 message to the user | `systemMessage` | `systemMessage` display **unverified** → gap: relayed by the agent (and `systemMessage`) | `systemMessage` (user only) | none → gap: relayed by the agent | none → gap: relayed by the agent |
-| C4 MCP tools | `.mcp.json` / plugin | `.codex/config.toml` (trusted project) | `.gemini/settings.json` (trusted folder) | `.github/mcp.json` (CLI ≥ 1.0.61; VS Code **unverified**) | `.cursor/mcp.json` |
-| C5 skill | `.claude/skills` / plugin | `.agents/skills` | `.agents/skills` (trusted folder) | `.agents/skills` (CLI); VS Code **unverified** | `.agents/skills` |
+| C3 message to the user | `systemMessage` | `systemMessage` — display **unverified** | `systemMessage` (user only) | **gap**: no route | **gap**: no route |
+| C4 MCP tools | `.mcp.json` / plugin | `.codex/config.toml` (trusted); server cwd **unverified** | `.gemini/settings.json` (trusted); server cwd **unverified** | `.github/mcp.json` (CLI ≥ 1.0.61); VS Code **unverified**; server cwd **unverified** | `.cursor/mcp.json` with `${workspaceFolder}` |
+| C5 skill | `.claude/skills` / plugin | `.agents/skills` | `.agents/skills` (trusted) | `.agents/skills` (CLI); VS Code **unverified** | `.agents/skills` |
 | C6 guide | skill | skill + `AGENTS.md` pointer | skill + `GEMINI.md` pointer | skill + `AGENTS.md` pointer | skill + `AGENTS.md` pointer |
-| C7 status / next step / version notice | MCP + hooks | MCP + hooks; silent-outcome notice relayed by the agent | MCP + hooks (`systemMessage`) | MCP + hooks; silent-outcome notice relayed by the agent | MCP + hooks; silent-outcome notice relayed by the agent |
+| C7 status / next step / version notice | MCP + hooks | MCP + hooks | MCP + hooks | MCP + stop texts; notice on a silent stop: **gap** | MCP + stop texts; notice on a silent stop: **gap** |
 | Minimum version | 2.1.143 | 0.124.0 | not stated (v0.26.0 floor for skills) | CLI 1.0.72; VS Code 1.143 (**unverified**) | 2.4 |
 
-## R5 Design: one hook core, host adapters (FR-004–FR-010, FR-039)
+Fallback for every gap: the existing CI checks (docs/ci.md, `examples/github-actions/plumb.yml`).
 
-- **Decision**: split today's `crates/plumb/src/hook.rs` into
-  - `hook/core.rs`: `post_edit_result(request) -> HookResult` and `stop_result(request) ->
-    HookResult`, which call exactly the code paths of today's `post_edit` and `stop` (impact,
-    requirements, mentions, change text, completion check, lock write) and return texts plus
-    flags, not Claude JSON;
-  - `hook/digest.rs`: the post-edit digest over every corpus file changed since the last lock
-    (FR-012 fallback and FR-041);
-  - `hook/hosts/{claude,codex,gemini,copilot,cursor}.rs`: `parse(stdin) -> HookRequest` and
-    `render(HookResult) -> String`, nothing else.
-  The host facts that drive behaviour (caps, whether C1/C3 routes are confirmed, markers,
-  continued-stop flag) live in one IO-free table in `plumb-core` (`hosts.rs`), which also carries
-  the parity entries (R12).
-- **Rationale**: decision 7; the Claude Code adapter becomes one renderer of the same result, so
-  byte identity is testable (R6).
-- **Alternatives**: a generic "JSON template" per host (rejected: blocking semantics differ in
-  structure, e.g. Cursor's `followup_message`, not only field names); a separate binary per host
-  (rejected: Principle VIII).
+## R5 Design: one hook logic, per-host adapters (FR-003, FR-033)
 
-## R6 Claude Code byte identity (FR-025)
+- **Decision**: move today's Claude JSON construction out of `crates/plumb/src/hook.rs` into a
+  renderer, so the existing post-edit and stop functions return their texts and outcome
+  (`HookOutput`: agent text, user text, block flag, outcome, truncation, errors) and each host
+  module renders that: `hook/hosts/{claude,codex,gemini,copilot,cursor}.rs` with `parse(stdin)`
+  and `render(output)` only. No decision moves into an adapter.
+- **Rationale**: decision 7; the Claude Code adapter becomes one renderer of the same output, so
+  its byte identity is testable (R6).
+- **Alternatives**: a JSON template per host (rejected: blocking differs in structure, e.g.
+  Cursor's `followup_message`); a separate binary per host (rejected: Principle VIII).
 
-- **Decision**: before the refactor, record the stdout of `plumb hook claude post-edit|stop` for
-  every existing hook test input and the `plumb plugin` outputs as goldens (most already exist in
-  `crates/plumb/tests/hooks*.rs`, `hook_cap.rs`, `cli_plugin.rs`, `examples/claude-code/`); the
-  refactor must leave them unchanged. The FR-015 no-op is the only behaviour added to the Claude
-  adapter, and it triggers only on a foreign marker that Claude Code payloads do not carry.
-- **Rationale**: decision 9.
+## R6 Claude Code byte identity (FR-024)
 
-## R7 Text caps per host (FR-008)
+- **Decision**: before the refactor, pin the stdout of `plumb hook claude post-edit|stop` for every
+  existing hook test input and every `plumb plugin` output (`hooks.rs`, `hooks_cwd.rs`,
+  `hook_cap.rs`, `cli_plugin.rs`, `examples/claude-code/`); the refactor must leave them unchanged.
+  The FR-013 guard is the only addition to the Claude adapter, and it triggers only on a foreign
+  marker that Claude Code payloads do not carry.
 
-| Host | Documented limit | plumb cap | Notes |
-|------|------------------|-----------|-------|
-| Claude Code | 10,000 characters | 9,000 characters | unchanged |
-| Codex | `additionalContextLimit`, default ≈ 2,500 tokens; larger output is saved to disk with a preview | 9,000 characters; generated handlers set `additionalContextLimit` to 9,000 so 9,000 characters always fit (a token is at least one character) | stop `reason`: no limit documented → 9,000 |
-| Gemini | none documented | 9,000 characters | |
-| Copilot | `additionalContext` capped at 10 KB | 9,000 **bytes** (UTF-8), cut at whole entries | stop `reason`: none documented → 9,000 bytes for symmetry |
-| Cursor | none documented | 9,000 characters | |
+## R7 Text caps (FR-007)
 
-The version notice line is added after capping, as today (it fits in the reserve).
+The existing cap (9,000 characters, 002's truncation line) is used for every host. Hosts'
+documented limits: Codex `additionalContextLimit` (default ≈ 2,500 tokens; larger output is saved
+to disk and replaced by a preview) — the generated Codex post-edit handler sets
+`additionalContextLimit: 9000` so plumb's 9,000 characters always fit (a token is at least one
+character); Copilot caps `additionalContext` at 10 KB, but plumb sends Copilot no post-edit text,
+and no limit is documented for stop reasons; Gemini and Cursor document none.
 
-## R8 Edited paths per host (FR-012, FR-013)
+## R8 Edited paths (FR-010, FR-011)
 
+- **Gemini**: `tool_input.file_path` for `write_file` and `replace` (tool declarations in
+  `packages/core/src/tools/definitions/`); relative paths against the payload `cwd`, which is also
+  the hook's working directory. Missing → input error, as 002 for Claude's `tool_input.file_path`.
 - **Codex**: `tool_input.command` holds the patch text. Grammar from the Codex source
   (https://github.com/openai/codex/blob/main/codex-rs/apply-patch/src/parser.rs, checked
-  2026-11-28): `*** Begin Patch`, then hunks `*** Add File: <path>`, `*** Delete File: <path>`,
-  `*** Update File: <path>` optionally followed by `*** Move to: <path>`, then `*** End Patch`;
-  the parser is lenient about surrounding whitespace. plumb reads only these header lines (trimmed),
-  in order, de-duplicated by first appearance; a move yields the old and the new path. If
-  `command` is not a string, or no header is found, the FR-012 fallback applies (the payload
-  shape is not documented beyond "uses `tool_input.command`").
-- **Gemini**: `tool_input.file_path` for `write_file` and `replace` (tool declarations in
-  `packages/core/src/tools/definitions/`). Relative paths resolve against the payload `cwd`.
-- **Copilot**: the `edit`/`create` argument shape is not documented → always the FR-012
-  fallback (every corpus file changed since the lock, with the head line).
-- **Cursor**: `postToolUse` for `Write`: the `tool_input` shape is not documented → FR-012
-  fallback. `afterFileEdit` (which has `file_path`) is not used: its output never reaches the
-  agent.
-- **Fallback ordering**: path order (bytes), the same order as `plumb stale`.
+  2026-11-28): `*** Begin Patch`, hunks `*** Add File: <path>`, `*** Delete File: <path>`,
+  `*** Update File: <path>` optionally followed by `*** Move to: <path>`, `*** End Patch`;
+  lenient about surrounding whitespace. plumb reads only these header lines (trimmed), in order,
+  de-duplicated by first appearance: added and updated files, and the target of a move; deleted
+  files and moved-from paths no longer exist and get no entry (as a missing file gets none in
+  Claude Code). Not a string or no header → no feedback (`{}`).
+- **Copilot**: the `edit`/`create` argument shape is not documented → no post-edit hook is
+  generated (owner instruction, option B); C1 is a gap. The e2e script records the real payload
+  for a later decision.
+- **Cursor**: `afterFileEdit` (with `file_path`) cannot send text to the agent; `postToolUse`
+  documents no edited path → no post-edit hook; C1 is a gap.
 
-## R9 Nothing lost where a route is missing (FR-041–FR-044)
+## R9 Project directory and corpus root (FR-014)
 
-- **Decision**: a host definition carries `post_edit_route: Confirmed | Unconfirmed` and
-  `user_route: Confirmed | Unconfirmed | None`. When unconfirmed, the stop adapter appends the
-  digest to every block reason and performs **one delivery continuation** when the check alone
-  would let the agent finish, keyed on the host's documented continued-stop flag (Codex, Gemini,
-  Copilot `stop_hook_active`; Cursor `loop_count`). The flag is part of the hook input, so the
-  output stays a pure function of input, corpus and arguments (Principle I).
-- **Delivery continuation text**: `plumb: before you finish, review what changed since the last
-  lock (this host does not show plumb's feedback after each edit):` + the digest; then, when
-  there are user messages, `plumb: tell the user in your final message:` + the waiting-on-user
-  text and caveats (and the version notice on an otherwise silent outcome).
-- **Lock**: written only on the deciding attempt (the continued one) when complete — the same
-  check runs again then, so a change made during the continuation is seen.
-- **Rationale**: the lead's binding no-loss rule; it reuses the host's own loop guard instead of
-  state files.
-- **Alternatives**: a delivered-marker file (rejected: hidden state, non-deterministic across
-  sessions); blocking at every stop while files changed since lock exist (rejected: would never
-  let the agent finish without locking, which a waiting-on-user outcome forbids).
+No new option and no new environment variable in plumb; generated commands use what exists:
 
-## R10 Duplicate runs through `.claude/settings.json` (FR-015)
+| Host | Hooks | MCP server |
+|------|-------|------------|
+| Claude Code | unchanged (`${CLAUDE_PROJECT_DIR}` in the command) | unchanged |
+| Gemini | relative `--root` resolves against `CLAUDE_PROJECT_DIR`, which Gemini sets for hooks "for compatibility" (source `hookRunner.ts`) | relative `--root` against the server's working directory (not documented: **unverified**) |
+| Cursor | relative `--root` against `CLAUDE_PROJECT_DIR` (documented alias) | `--project-dir ${workspaceFolder}` (documented interpolation) |
+| Codex | `--project-dir "$(git rev-parse --show-toplevel)"`: Codex runs hook commands through a shell, and its own documentation uses exactly this form; needs git and a POSIX shell | relative `--root` against the server's working directory (**unverified**) |
+| Copilot | the same `--project-dir "$(git rev-parse --show-toplevel)"` in the entry's documented `bash` field; Windows (`powershell`) not generated: stated gap | relative `--root` (**unverified**) |
 
-- **Markers** (documented payload fields that Claude Code's documented hook input does not
-  have): Cursor `cursor_version` (common field, R4); Copilot `timestamp` (present in both of its
-  payload formats, R3; Claude Code's documented input has no `timestamp`).
-- **Own hooks present**: Cursor — `.cursor/hooks.json` has a hook whose command contains
-  `hook cursor `; Copilot — `.github/hooks/plumb.json` exists and has a command containing
-  `hook copilot `. Read below the project directory with the shared reader (no symlinks).
-- **Risk** (stated in parity.md): if Claude Code ever adds a `timestamp` field, the Claude
-  adapter could go silent in a repository that also has Copilot's plumb hooks; the contract test
-  with Claude Code's documented payload guards this, and the e2e scripts re-check it.
+Every error about locating the corpus names the directories used (002/FR-030), so a wrong
+working directory is visible to the agent.
 
-## R11 Project directory and corpus root per host (FR-011)
+## R10 Double runs through `.claude/settings.json` (FR-013; correctness guard)
 
-- Hooks: Gemini `GEMINI_PROJECT_DIR`; Cursor `CURSOR_PROJECT_DIR`; Codex and Copilot document no
-  project-dir variable (Codex runs hooks with the session cwd; Copilot gives `cwd` in the
-  payload).
-- **Decision**: a new global option `--git-project-dir`: the project directory is the top level
-  of the git work tree containing the working directory (the nearest ancestor with a `.git`
-  entry, file or directory). Generated Codex and Copilot hooks and every non-Claude MCP entry
-  pass it; Gemini and Cursor hooks rely on their documented variables (FR-011 order), Cursor's
-  MCP entry uses the documented `${workspaceFolder}`. The search is deterministic (filesystem
-  only) and its result is named in every root error (002/FR-030).
-- **Rationale**: no documented variable exists for MCP servers in any of the four hosts, and the
-  server's working directory is not documented either; the repository root is the one anchor
-  every host shares (all four read project files from it).
-- **Alternatives**: `sh -c` wrappers with `$(git rev-parse --show-toplevel)` (rejected: needs
-  git and a POSIX shell at run time, and Windows); relative `--root` against the cwd (rejected:
-  breaks after `cd`, the bug 002 fixed).
+- **Markers** (documented payload fields that Claude Code's documented hook input does not have):
+  Cursor `cursor_version` (common field, R4); Copilot `timestamp` (present in both of its payload
+  formats, R3).
+- **Own hook present, per event**: Cursor — `.cursor/hooks.json` has a `stop` hook whose command
+  contains `hook cursor stop`; Copilot — `.github/hooks/plumb.json` has an `agentStop` command
+  containing `hook copilot stop`. Neither host gets a plumb post-edit hook (R8), so the Claude
+  post-edit hook never goes silent: it runs under those hosts exactly as today.
+- **Risk**: should Claude Code add a top-level `timestamp`, its stop adapter would go silent in a
+  repository with Copilot's plumb hook; the contract test with Claude Code's documented payload and
+  the Claude Code e2e script guard this.
 
-## R12 Parity source (FR-002, FR-003, FR-027)
+## R11 Parity source (FR-002, FR-025)
 
-- **Decision**: `plumb_core::hosts::HOSTS` holds, per host, the parity entries (capability,
-  route, level, contract test names, source URL and date, gap text, fallback). `docs/hosts.md`
-  contains the parity table between generated markers; a test regenerates it from `HOSTS` and
-  fails on a difference; the pointer blocks and the `plumb plugin` result use the same entries.
-  A test checks that every contract test name in an entry exists.
+- **Decision**: each host module carries its parity entries; `docs/hosts.md` contains the table
+  between `<!-- plumb:parity:begin -->` / `<!-- plumb:parity:end -->`, and the pointer block lines
+  come from the same entries; `parity_doc.rs` regenerates the table and fails on a difference, and
+  checks that every named contract test exists. The `plumb plugin` result is unchanged (FR-023).
 
-## R13 Generated files and editing (FR-016–FR-024)
+## R12 Host-neutral guide wording (FR-020)
+
+- **Decision**: the guide generator gets a second wording for the copy at
+  `.agents/skills/plumb/SKILL.md`: "the project directory (the repository root, the directory that
+  contains `.agents/`)" instead of "the directory that contains `.claude/`". Everything else is the
+  same text. The Claude Code guide is unchanged.
+
+## R13 Generated files and editing (FR-015–FR-022)
 
 | Host | Hooks | MCP | Skill | Pointer |
 |------|-------|-----|-------|---------|
-| codex | `.codex/hooks.json` (shared JSON; plumb's matcher groups in `PostToolUse` `apply_patch|Edit|Write` and `Stop`) | `.codex/config.toml` managed block `[mcp_servers.plumb]` | `.agents/skills/plumb/SKILL.md` | `AGENTS.md` block |
-| gemini | `.gemini/settings.json` (shared JSON; `hooks.AfterTool` `write_file|replace`, `hooks.AfterAgent`) | same file, `mcpServers.plumb` | same | `GEMINI.md` block |
-| copilot | `.github/hooks/plumb.json` (owned) | `.github/mcp.json` (shared JSON, `mcpServers.plumb`) | same | `AGENTS.md` block |
-| cursor | `.cursor/hooks.json` (shared JSON; `version` 1 set when absent; plumb's entries in `postToolUse` (matcher `Write`) and `stop` (`loop_limit` 5)) | `.cursor/mcp.json` (shared JSON) | same | `AGENTS.md` block |
+| codex | `.codex/hooks.json` (shared JSON; plumb's matcher groups in `PostToolUse` `apply_patch\|Edit\|Write` and `Stop`) | `.codex/config.toml` managed block `[mcp_servers.plumb]` | `.agents/skills/plumb/SKILL.md` | `AGENTS.md` block |
+| gemini | `.gemini/settings.json` (shared JSON; `hooks.AfterTool` `write_file\|replace`, `hooks.AfterAgent`) | same file, `mcpServers.plumb` | same | `GEMINI.md` block |
+| copilot | `.github/hooks/plumb.json` (owned; `agentStop` only) | `.github/mcp.json` (shared JSON) | same | `AGENTS.md` block |
+| cursor | `.cursor/hooks.json` (shared JSON; `version` 1 set when absent; plumb's `stop` entry with `loop_limit` 5) | `.cursor/mcp.json` (shared JSON) | same | `AGENTS.md` block |
 | claude-code | unchanged (002) | unchanged | unchanged | none |
 
-- **Managed blocks**: Markdown `<!-- >>> plumb (generated by plumb plugin; edit plumb.toml, not this block) >>> -->` … `<!-- <<< plumb <<< -->`;
-  TOML and shell `# >>> plumb (generated by plumb plugin; edit plumb.toml, not this block) >>>` …
-  `# <<< plumb <<<`. New blocks are appended at the end of the file after one blank line. Exactly
-  one begin and one end marker, in order, or the file is refused (exit 5, `managed-block`).
-- **TOML**: `.codex/config.toml` is parsed with the existing `toml` dependency before and after
-  the edit; refused when it does not parse, or when `mcp_servers.plumb` is defined outside the
-  block. `--check` compares the block text.
-- **Gemini settings with comments**: Gemini's settings loader may accept comments (not confirmed
-  in the docs); plumb's JSON editor refuses a file it cannot parse, naming it (exit 5), as 002.
-- **Owned files** (`.github/hooks/plumb.json`, `.agents/skills/plumb/SKILL.md`) are written whole;
-  JSON has no comments, so their "do not edit" note is the `description`-style text where the
-  format has one (the skill's description), else the pointer block names them.
+- **Managed blocks**: Markdown `<!-- >>> plumb (generated by plumb plugin; edit plumb.toml, not
+  this block) >>> -->` … `<!-- <<< plumb <<< -->`; TOML `# >>> plumb (generated by plumb plugin;
+  edit plumb.toml, not this block) >>>` … `# <<< plumb <<<`. A new block is appended after one
+  blank line. Exactly one begin and one end marker, in order, or the file is refused (exit 5).
+- **TOML**: `.codex/config.toml` is parsed with the existing `toml` dependency before and after the
+  edit; refused when it does not parse or when `mcp_servers.plumb` is defined outside the block.
+- **Gemini settings with comments**: plumb's JSON editor refuses a file it cannot parse, naming it
+  (exit 5), as 002.
 - **Timeouts**: Codex and Cursor seconds (30/60), Gemini milliseconds (30000/60000), Copilot
-  `timeoutSec` (30/60).
+  `timeoutSec` (60).
 
-## R14 Host-neutral guide (FR-021)
+## R14 Contract test layout (FR-028, decision 4)
 
-- **Decision**: `plumb_core::guide` gains a `Wording::Neutral` used for `.agents/skills`: "the
-  project directory (the repository root, the directory that contains `.agents/`)" instead of
-  "`.claude/`"; and "the `plumb` MCP server is configured for this project in your agent host"
-  (the tool names are host-specific prefixes, so the guide names the plain tool names, as today).
-  Everything else is the same text. The Claude Code guide is unchanged.
+`crates/plumb/tests/hosts/<host>/payloads/*.json` — documented payloads, each listed in a sibling
+`SOURCE.md` (URL, date, "documented" or "recorded"); `expected/*.out` — hand-written expected
+stdout; one test file `crates/plumb/tests/host_<host>.rs` per host; `claude_guard.rs` for R6 and
+R10. The invoicing fixture is the corpus. "Text identical to Claude Code" is a separate assertion
+that extracts the text from both outputs.
 
-## R15 Pre-commit fallback (FR-030–FR-033)
+## R15 End-to-end scripts (FR-030)
 
-- **Decision**: `--git-hook` writes a managed block into `.git/hooks/pre-commit` under the
-  project directory; the file is created with `#!/bin/sh` and mode 0755 when absent, and kept
-  executable. The block:
+`tests/e2e/hosts/<host>/run.sh` + `README.md`: a scratch repository from the invoicing fixture,
+`plumb plugin --host <host>`, the trust steps, the host headless where it has a headless mode
+(`codex exec`, `gemini -p` with `--skip-trust`, `copilot -p`, `cursor-agent -p`) with a task that
+edits `rules/payment-terms.md` and tries to finish, and checks for the plumb text, the block and
+the lock; for Copilot and Cursor the script also records the edit tool's payload (for a later
+decision on C1). `tests/e2e/hosts/STATUS.md`: every script "not yet run" with its target version.
+Never run in CI.
 
-  ```sh
-  # >>> plumb (generated by plumb plugin; edit plumb.toml, not this block) >>>
-  plumb --expect-version <v> --git-project-dir --root "<kb>" check
-  plumb_status=$?
-  case $plumb_status in
-    0) plumb --git-project-dir --root "<kb>" lock --check || { echo "plumb: the knowledge base is complete but plumb.lock is out of date: run plumb --root <kb> lock, then git add <kb>/plumb.lock <kb>/plumb.snapshot" >&2; exit 1; } ;;
-    6) ;;
-    *) exit 1 ;;
-  esac
-  # <<< plumb <<<
-  ```
-
-  (`plumb check` prints the items and options; exit 6 is waiting on the user.) Refused
-  (`git-hook-location`, exit 1) when `.git` at the project directory is not a directory (a
-  worktree or submodule) or `.git/config` sets `core.hooksPath` (git would ignore the file); the
-  fix names the manual installation in docs/hosts.md.
-- **CI**: docs/ci.md gains the "stands in for" column and a GitHub Actions example
-  (`examples/ci/github-actions.yml`, documentation only).
-
-## R16 Contract test layout (FR-034, decision 4)
-
-- `crates/plumb/tests/hosts/<host>/payloads/*.json` — documented payloads (each with a sibling
-  `SOURCE.md` line: URL, date, "documented" or "recorded"); `expected/*.out` — hand-written
-  expected stdout; one test file `crates/plumb/tests/host_<host>.rs` per host with the seven
-  situations of FR-034 plus host-specific ones (Codex multi-file patch, Copilot byte cap, Cursor
-  `loop_count`, the delivery continuation). The invoicing fixture is the corpus.
-- Expected texts are hand-written; the "text identical to Claude Code" property is a separate
-  assertion that extracts the text from both outputs.
-
-## R17 End-to-end scripts (FR-036)
-
-- `tests/e2e/hosts/<host>/run.sh` + `README.md`: builds a scratch repository from the invoicing
-  fixture, runs `plumb plugin --host <host>`, starts the host headless where it has a headless
-  mode (`codex exec`, `gemini -p` with `--skip-trust`, `copilot -p`, `cursor-agent -p`) with a
-  task that edits `rules/payment-terms.md` and tries to finish, and checks the transcript or the
-  host's output for the plumb text, the block and the lock. `tests/e2e/hosts/STATUS.md` lists each
-  script as "not yet run" with the host version it targets. Never run in CI (needs the host and an
-  account).
-
-## R18 Vendor-neutral Claude eval (FR-037, decision 10)
+## R16 Vendor-neutral Claude eval (FR-031, decision 10)
 
 - **Decision**: on `002-agent-eval`, a new `EVAL_SETUP=neutral`: no hooks; the host-neutral guide
-  as the skill (`.claude/skills/plumb/SKILL.md`, because Claude Code does not read
-  `.agents/skills`), the MCP server in `.mcp.json`, the pointer block's text in `CLAUDE.md`
-  (Claude Code's instructions file), and the generated pre-commit check installed. Reduced set:
-  S1 (cascade), S4 (inherited stale state), S5 (conflict with a regulation), S7 (rename), two
-  repetitions each (8 runs, ≤ $6 each), plus the same 8 on the `plugin` setup with the same
-  build for comparison (16 runs, ≤ $96). Reported in `evals/agent/results/neutral.md`; not a gate. The second option of decision 10 (adapters through a
-  generic harness) is not run: it measures the adapters, which the contract tests already cover.
+  as the skill (`.claude/skills/plumb/SKILL.md`, because Claude Code does not read `.agents/skills`),
+  the MCP server in `.mcp.json`, the pointer block's text in `CLAUDE.md`; after the session the CI
+  checks (`plumb validate`, `plumb check`, `plumb lock --check`) are recorded as the result (the
+  "CI check instead of hooks" option of decision 10; no generated pre-commit hook exists any more).
+  Reduced set: S1 (cascade), S4 (inherited stale state), S5 (conflict with a regulation), S7
+  (rename), two repetitions each (8 runs, ≤ $6 each), plus the same 8 on the `plugin` setup with
+  the same build (16 runs, ≤ $96). Reported in `evals/agent/results/neutral.md`; not a gate.
 
-## R19 Minimum versions (FR-002)
+## R17 Minimum versions
 
-Stated per host in docs/hosts.md from R1–R4: Codex 0.124.0; Gemini: none stated by the sources
-(skills v0.26.0, folder trust v0.24.0; the docs say "unverified" for hooks); Copilot CLI 1.0.72,
-VS Code 1.143 (unverified for hooks); Cursor 2.4. plumb does not check host versions.
+Stated per host in docs/hosts.md from R1–R4: Codex 0.124.0; Gemini: not stated by the sources
+(skills v0.26.0, folder trust v0.24.0); Copilot CLI 1.0.72, VS Code 1.143 (unverified for hooks);
+Cursor 2.4. plumb does not check host versions.
+
+## R18 Removed by the owner's instruction (2026-11-28)
+
+New behaviour drafted earlier and removed: `plumb plugin --git-hook` (generated pre-commit hook);
+the post-edit digest of every file changed since the lock (in stop reasons and as feedback when the
+edited file is unknown); the one delivery continuation at stop; relaying user messages through the
+agent; a `--git-project-dir` global option; reading `GEMINI_PROJECT_DIR`, `CURSOR_PROJECT_DIR` or
+Cursor's `workspace_roots`; per-host gap and host fields in the `plumb plugin` result; a byte-based
+cap for Copilot; post-edit hooks for Copilot and Cursor.
