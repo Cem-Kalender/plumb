@@ -500,3 +500,53 @@ links, not-shown counts, and the layout; the body trees follow in US2):
 End-to-end commands: `plumb-fixtures generate --seed 1 --files <n> --out <dir>`, then
 `plumb --cwd <dir> view --out <file>` 21 times, wall clock per run. Result: **pass**. The
 full timing with document text and `--no-text` is task T067 (US7).
+
+### T067 — end to end with document text, `--no-text`, frame times (US7, 2026-11-28)
+
+Same reference machine (Apple M5 Pro, 18 cores, 48 GiB, macOS 26.7.3, rustc 1.100.0, release
+profile). The view now carries the body trees (US2) and the page has the picking grid and
+viewport culling (research R10).
+
+`plumb view` end to end with the release binary (load from disk, build, page assembly, atomic
+write): `plumb --cwd <dir> view --out <file> [--no-text]`, 22 runs, the first dropped, median of
+21 (min–max in brackets):
+
+| Corpus | With text | `--no-text` | Budget |
+|--------|-----------|-------------|--------|
+| `generate --seed 1 --files 1000` | 203.3 ms (196.8–232.9), 1,734,527 bytes | 192.4 ms (183.7–198.8), 726,739 bytes | — |
+| `generate --seed 1 --files 2000` | 511.7 ms (493.5–587.9), 3,211,318 bytes | 487.9 ms (470.5–521.9), 1,212,298 bytes | 2 s (SC-006) |
+
+The file sizes include the embedded fonts (227,468 bytes) and the page (41,402 bytes); the rest
+is the data block (2,000 files: 2,942,448 bytes with text, 943,428 without). Result: **pass**,
+about a quarter of the budget.
+
+`cargo bench -p plumb-core --bench wallclock -- t004` (criterion, 10 samples, median), now with
+the body trees in `view_build`:
+
+| Step | 1,000 files | 2,000 files |
+|------|-------------|-------------|
+| (t) `view_layout` | 137.8 ms | 359.2 ms |
+| (u) `view_build` (with body trees) | 156.4 ms | 417.4 ms |
+
+Instruction counts: `crates/plumb-core/benches/instructions.rs` gained `view_2000` (the view
+build with layout, body trees and the data block's serialization, in memory). The reference
+machine has no Valgrind; `cargo bench --workspace --no-run` only confirms it builds, and the
+first `bench-gate` run on Linux CI records its baseline.
+
+Browser frame times (SC-007): `tests/browser/perf.mjs` on the 2,000-file view with
+`PLUMB_REFERENCE_HW=1`, headless Chrome 158 on the same machine; the scripted sequence of 40
+wheel zoom steps through both levels, 20 drags at the group level, 20 at the document level and
+a fly-to; `__plumbView.frames()` (the duration of each redraw, `draw()`), three runs:
+
+| Viewport | Redraws | Max | Median | p95 | Bound (strict) |
+|----------|---------|-----|--------|-----|----------------|
+| laptop 1280×700, DPR 1 | 368 | 3.8–4.8 ms | 0.3–0.9 ms | 1.5–2.3 ms | 50 ms / 16 ms |
+| phone 390×844, DPR 2 | 426 | 4.1–7.9 ms | 0.8–1.0 ms | 2.3–3.2 ms | 50 ms / 16 ms |
+
+Result: **pass**. `frames()` measures the script time of a redraw (the canvas commands); the
+rasterization runs afterwards in the browser. A separate one-off check (not committed): one wheel
+step per animation frame for 120 frames at both viewports gave a frame interval of 16.7–16.8 ms
+throughout (60 frames per second, no dropped frame), with and without the picking grid and
+culling. The grid and culling leave the picture unchanged: 54 canvas states (load, zoom steps,
+drag, hovers, a selection, zooming out; both viewports; the 2,000-file and invoicing views)
+were byte-identical (`toDataURL`) between the renderer before and after the change.

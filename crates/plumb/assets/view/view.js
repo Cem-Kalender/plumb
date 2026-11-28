@@ -192,11 +192,15 @@ function draw() {
   /* document links: hard ones in the source group's colour, soft ones grey */
   if (a > 0.01) {
     for (const l of Lk) {
-      const A = D[l.s], B = D[l.t]; const on = near && (l.s === focus || l.t === focus);
+      const A = D[l.s], B = D[l.t], ax = sx(A.x), ay = sy(A.y), bx = sx(B.x), by = sy(B.y);
+      /* culling (research R10): a line whose bounding box (with its width) lies wholly outside
+         the canvas draws nothing */
+      if ((ax < -2 && bx < -2) || (ax > W + 2 && bx > W + 2) || (ay < -2 && by < -2) || (ay > H + 2 && by > H + 2)) continue;
+      const on = near && (l.s === focus || l.t === focus);
       let al = l.hard ? 0.3 : 0.08; if (near) al = on ? 0.85 : 0.025;
       ctx.strokeStyle = on ? `rgba(235,240,255,${al * a})` : (l.hard && !near ? groupColor(A.group, al * a) : `rgba(150,165,195,${al * a})`);
       ctx.lineWidth = on ? 1.3 : l.hard ? 0.9 : 0.6;
-      ctx.beginPath(); ctx.moveTo(sx(A.x), sy(A.y)); ctx.lineTo(sx(B.x), sy(B.y)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
     }
   }
   /* group circles */
@@ -209,9 +213,12 @@ function draw() {
   /* documents (a faint texture at the group level) */
   const rs = Math.max(0.7, Math.min(2.4, Math.sqrt(k / kFit) * 0.9));
   for (let i = 0; i < D.length; i++) {
-    const n = D[i]; let al = 0.28 * ga + a; if (near && !near.has(i)) al = 0.12;
+    const n = D[i], x = sx(n.x), y = sy(n.y), m = n.r * rs + 2;
+    /* culling (research R10): a dot (with its 2 px focus ring) wholly outside the canvas draws nothing */
+    if (x < -m || x > W + m || y < -m || y > H + m) continue;
+    let al = 0.28 * ga + a; if (near && !near.has(i)) al = 0.12;
     ctx.globalAlpha = Math.min(1, al); ctx.fillStyle = color[n.group];
-    ctx.beginPath(); ctx.arc(sx(n.x), sy(n.y), n.r * rs, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, n.r * rs, 0, Math.PI * 2); ctx.fill();
     if (i === focus) { ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
   }
   ctx.globalAlpha = 1;
@@ -255,11 +262,35 @@ function draw() {
 }
 
 /* ---- picking: only the dominant level (contracts/html.md "Levels of detail and picking") ---- */
+/* The picking grid (research R10): the screen positions of the documents in square cells as
+   wide as the largest pick radius, rebuilt on the first pick after the zoom, the pan or the
+   window changed. A pick looks at the 3 × 3 cells around the pointer, so it finds every dot a
+   scan of all documents would; nearest wins, the lower index on a tie (as that scan). */
+let grid = null;
+function pickGrid(rs) {
+  if (grid && grid.k === k && grid.tx === tx && grid.ty === ty && grid.W === W && grid.H === H) return grid;
+  let c = 8;
+  for (const n of D) c = Math.max(c, n.r * rs + 3);
+  const cells = new Map();
+  for (let i = 0; i < D.length; i++) {
+    const n = D[i], x = sx(n.x), y = sy(n.y);
+    if (x < -c || x > W + c || y < -c || y > H + c) continue;
+    const key = Math.floor(x / c) + ',' + Math.floor(y / c);
+    let cell = cells.get(key); if (!cell) { cell = []; cells.set(key, cell); }
+    cell.push(i);
+  }
+  grid = { k, tx, ty, W, H, c, cells };
+  return grid;
+}
 function pick(mx, my) {
   if (docAlpha() >= 0.5) {
-    const rs = Math.max(0.7, Math.min(2.4, Math.sqrt(k / kFit) * 0.9));
+    const rs = Math.max(0.7, Math.min(2.4, Math.sqrt(k / kFit) * 0.9)), g = pickGrid(rs);
+    const cx = Math.floor(mx / g.c), cy = Math.floor(my / g.c);
     let best = -1, bd = Infinity;
-    for (let i = 0; i < D.length; i++) { const n = D[i]; const d = Math.hypot(sx(n.x) - mx, sy(n.y) - my); if (d < Math.max(8, n.r * rs + 3) && d < bd) { bd = d; best = i; } }
+    for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) {
+      const cell = g.cells.get(gx + ',' + gy); if (!cell) continue;
+      for (const i of cell) { const n = D[i]; const d = Math.hypot(sx(n.x) - mx, sy(n.y) - my); if (d < Math.max(8, n.r * rs + 3) && (d < bd || (d === bd && i < best))) { bd = d; best = i; } }
+    }
     return best >= 0 ? { kind: 'doc', i: best } : null;
   }
   let best = -1, bd = Infinity;

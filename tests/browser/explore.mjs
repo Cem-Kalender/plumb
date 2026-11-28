@@ -1,6 +1,7 @@
 // 004 US2 (T034): semantic zoom, picking, the folder and document views, following links,
 // crossfade picking and navigation (contracts/html.md "Test obligations", rows 2, 4 and 6;
-// spec US2). Invoicing, both viewports: mouse on the laptop, taps on the phone.
+// spec US2). Invoicing, both viewports: mouse on the laptop, taps on the phone. US7 (T062):
+// the invoicing view written with `--no-text`.
 //
 // Every expectation below is written by hand from the files of tests/fixtures/invoicing:
 // - `rules/` holds 6 documents (all of type `rule`); incoming counts, distinct linking
@@ -425,7 +426,42 @@ export default async function explore(ctx) {
     await page.close();
     await identity(ctx, v);
     await nonFolder(ctx, v);
+    await noText(ctx, v);
   }
+}
+
+// US7 (T062, FR-034; contracts/html.md "Panel"): the invoicing view written with `--no-text`.
+// The document view of `def-invoice` (opened from the definitions folder's row "Invoice") shows
+// its kind, label, ID, fields and links as with text (hand-written above: `invoice`), and in
+// place of the body the line "The text was left out of this view."
+async function noText(ctx, v) {
+  const file = ctx.view('invoicing', ['--no-text']);
+  ctx.check(`explore ${v.name} --no-text: the report says text false`, file.report?.result?.text === false, file.report?.result);
+  const page = await ctx.newPage(v);
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(file.url, { waitUntil: 'load' });
+  await page.evaluate(() => document.fonts.ready);
+  await ctx.sleep(300);
+  const tag = `explore ${v.name} --no-text`;
+  const gDefs = await groupIndex(page, 'definitions');
+  const [x, y] = await groupScreen(page, gDefs);
+  await press(page, v, x, y);
+  const rows = await page.$$('#dbody .row');
+  const labels = await Promise.all(rows.map(r => r.evaluate(e => e.querySelector('.t div').textContent)));
+  const at = labels.indexOf('Invoice');
+  if (!ctx.check(`${tag}: the definitions folder lists Invoice`, at >= 0, labels)) { await page.close(); return; }
+  await pressEl(page, v, rows[at]);
+  await settle();
+  const p = await panel(page);
+  const dInv = await docIndex(page, 'def-invoice');
+  ctx.check(`${tag}: document view of def-invoice`, same(p.selected, { kind: 'doc', index: dInv }) && p.kind === 'definition' && p.name === 'Invoice' && p.id === 'def-invoice', p);
+  ctx.check(`${tag}: fields shown`, same(p.fields, invoice.fields), p.fields);
+  ctx.check(`${tag}: links shown`, same(p.rels, ['Linked from (8)', ...invoice.from]), p.rels);
+  ctx.check(`${tag}: the line "The text was left out of this view." in place of the body`, p.body === 'The text was left out of this view.' && p.strong.length === 0, p.body);
+  await ctx.shot(page, `explore-no-text-${v.name}`);
+  ctx.check(`${tag}: no script error`, errors.length === 0, errors);
+  await page.close();
 }
 
 // Two groups named "(top level)": the root folder's (key `dir`, value '') and a real folder
