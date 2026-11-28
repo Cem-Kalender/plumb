@@ -31,8 +31,11 @@ prints one `PASS`/`FAIL` line per check.
    `plumb --cwd <corpus> --format json view --out <file>`: `tests/fixtures/invoicing`,
    `view-nist`, `view-hostile`, `view-edge`, a temporary copy of `validate-broken` (incomplete
    view, exit 1 expected), the `all-excluded` variant of `view-edge` (a temporary copy with
-   `variants/all-excluded.toml` as its `plumb.toml`; an empty view) and the generated corpus
-   `plumb-fixtures generate --seed 1 --files 2000` (`gen-2000`).
+   `variants/all-excluded.toml` as its `plumb.toml`; an empty view once `exclude` is applied,
+   US5), `empty` (`view-edge`'s schema and no document) and the generated corpus
+   `plumb-fixtures generate --seed 1 --files 2000` (`gen-2000`). `view-edge` and its variant
+   exit 1: the untyped document's `type.missing` is a finding that hides nothing (the view is
+   complete, as `plumb graph` exits 1 on any finding).
 2. Launches headless Chrome with `ignoreDefaultArgs: ['--hide-scrollbars']`, so scrollbars are
    drawn as on a desktop, and checks that itself (a styled scroll box has a scrollbar at least
    8 px wide in both viewports; with Chrome's default flags it has none).

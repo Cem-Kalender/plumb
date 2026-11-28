@@ -16,7 +16,19 @@ The view file's embedded data block is **not** part of this contract (FR-037).
 | `view` | `schemas/view.schema.json` | `ViewReport`: `{ "written", "path", "bytes", "title", "documents", "links", "groups", "grouping", "text", "excluded": { "documents", "by": [{ "field", "op", "value", "documents" }] }, "hidden_ref_types", "ungrouped": [{ "key", "group", "documents" }], "not_shown": { "documents", "references" }, "findings": [Finding] }` |
 
 - `complete` is `false` exactly when `not_shown.documents + not_shown.references > 0` or `errors`
-  holds input errors.
+  holds input errors (a file that cannot be read, or a refused or failed write). Findings that
+  hide nothing leave it `true`; the exit code is still 1 (contracts/cli.md).
+- `not_shown.documents`: corpus files that are not documents of the graph (no usable,
+  unambiguous ID: `frontmatter.missing`, `frontmatter.malformed`, `frontmatter.unsupported`,
+  `id.missing`, `id.format`, `id.duplicate`); files that could not be read are input errors, not
+  counted here. `not_shown.references`: the declared references of the **shown** documents
+  that a finding keeps out of the graph — every reference that is not an edge (the `ref.*`
+  findings: unknown, ambiguous, deleted or malformed target, unknown anchor or type, self
+  reference), the references under a heading without a usable anchor (`anchor.required`,
+  `anchor.format`) and the reference declarations the parser ignores (`marker.misplaced`,
+  `marker.level1`, a reference marker malformed only in layout, frontmatter `refs` entries of
+  the wrong shape or under a duplicate key). A document that is not shown counts once in
+  `documents`; its references are not counted.
 - `findings`: the findings that keep items out of the graph (as `graph`'s `findings`), sorted by
   (`path`, `line`, `rule`, `value`).
 - `excluded.by` follows the order of `[view] exclude`; `op` is `=` or `!=`.

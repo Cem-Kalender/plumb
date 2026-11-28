@@ -101,7 +101,9 @@ One HTML document, UTF-8, `\n` line endings, no external reference of any kind:
   ` · (no <key>): n documents`.
 - When incomplete, one extra neutral line under the meta line:
   `Not shown: n documents and m references with validation findings (run plumb validate)`, or for
-  input errors `Not shown: some files could not be read (run plumb validate)`.
+  input errors `Not shown: some files could not be read (run plumb validate)`; when both apply,
+  `Not shown: n documents and m references with validation findings, and some files could not be
+  read (run plumb validate)`. Counts of 1 are singular. Findings that hide nothing show no line.
 - Nothing else: no change, staleness, acknowledgement or escalation state anywhere (FR-026).
 - Empty view: the canvas area shows "This knowledge base has no documents to show." (plus
   "All documents are hidden by [view] exclude." when that is why).
@@ -135,8 +137,11 @@ One HTML document, UTF-8, `\n` line endings, no external reference of any kind:
 ## Test hook (R12)
 
 `window.__plumbView`, frozen, read-only: `zoom()`, `fitZoom()`, `translate()`, `level()`,
-`groups()` (`{name, x, y, r, members}`), `documents()` (`{id, x, y, group}`), `toScreen(x, y)`,
-`selected()` (`{kind, index}` or `null`), `frames()` (redraw durations in ms, last 512).
+`groups()` (`{name, x, y, r, members}`, `members` the count), `documents()` (`{id, x, y, r,
+group}`), `toScreen(x, y)`, `selected()` (`{kind, index}` or `null`), `frames()` (redraw
+durations in ms, last 512), `labels()` (the labels of the last frame: `{text, sub, x, y}`, screen
+coordinates) and `groupLines()` (the group lines of the last frame: `{a, b, width}`, group
+indices) — the last two so the tests read what was drawn (US1 T024).
 
 ## Deviations from the prototype
 

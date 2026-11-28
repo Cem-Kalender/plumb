@@ -125,8 +125,13 @@ pub struct Export {
 
 /// Export the graph of `corpus`. One parse; O(n log n) in nodes and edges.
 pub fn export(corpus: &Corpus) -> Export {
-    let parsed = corpus.parse();
-    let validation = validate_parsed(corpus, &parsed);
+    export_parsed(corpus, &corpus.parse())
+}
+
+/// [`export`] of a corpus that is already parsed (`parsed` must come from `corpus.parse()`),
+/// for callers that also need the parse (004 `view`).
+pub fn export_parsed(corpus: &Corpus, parsed: &crate::Parsed) -> Export {
+    let validation = validate_parsed(corpus, parsed);
     let graph = &parsed.graph;
 
     // Address → (path, line, type) of every file and section, from the documents, and the

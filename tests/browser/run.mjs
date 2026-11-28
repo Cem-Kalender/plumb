@@ -82,7 +82,9 @@ const corpora = {
   invoicing: { root: () => path.join(fixtures, 'invoicing'), exit: 0 },
   'view-nist': { root: () => path.join(fixtures, 'view-nist'), exit: 0 },
   'view-hostile': { root: () => path.join(fixtures, 'view-hostile'), exit: 0 },
-  'view-edge': { root: () => path.join(fixtures, 'view-edge'), exit: 0 },
+  // The untyped document's `type.missing` hides nothing (the view is complete) but is a
+  // finding: exit 1, as `plumb graph`.
+  'view-edge': { root: () => path.join(fixtures, 'view-edge'), exit: 1 },
   // Incomplete view: validation findings keep items out; the file is still written.
   'validate-broken': { root: () => copyCorpus(path.join(fixtures, 'validate-broken'), path.join(tmp, 'corpus-validate-broken')), exit: 1 },
   // Empty view: an `exclude` selector that matches every document.
@@ -90,6 +92,17 @@ const corpora = {
     root: () => {
       const dir = copyCorpus(path.join(fixtures, 'view-edge'), path.join(tmp, 'corpus-view-edge-all-excluded'));
       fs.copyFileSync(path.join(dir, 'variants', 'all-excluded.toml'), path.join(dir, 'plumb.toml'));
+      return dir;
+    },
+    // `type.missing` of the (hidden) untyped document is still a finding.
+    exit: 1,
+  },
+  // A corpus without documents: `view-edge`'s schema and no file.
+  empty: {
+    root: () => {
+      const dir = path.join(tmp, 'corpus-empty');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.copyFileSync(path.join(fixtures, 'view-edge', 'plumb.toml'), path.join(dir, 'plumb.toml'));
       return dir;
     },
     exit: 0,

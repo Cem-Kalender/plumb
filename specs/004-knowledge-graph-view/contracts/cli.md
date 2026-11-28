@@ -16,7 +16,9 @@ plumb [--root <dir>] [--cwd <dir>] [--format text|json] view [--out <path>] [--n
 | `--no-text` | off | Leave every document body out of the file (FR-034). |
 
 Reads `plumb.toml` (including `[view]`, [config.md](config.md)) and the corpus; never reads or
-writes `plumb.lock`, `plumb.acks`, `plumb.snapshot` or `plumb.escalations`. Never calls git, the
+writes `plumb.lock`, `plumb.acks`, `plumb.snapshot` or `plumb.escalations`. (So findings that
+need the lock are reported as without it: a reference to a deleted document is
+`ref.unknown-target`, not `ref.deleted-target`.) Never calls git, the
 network or a browser.
 
 ## Writing (FR-003)
@@ -32,6 +34,8 @@ network or a browser.
    - the target, after resolving the parent directory's symbolic links, is under the corpus root
      and is `plumb.toml`, `plumb.lock`, `plumb.acks`, `plumb.snapshot` or `plumb.escalations` at
      the root, or a corpus file (any path discovery would load) (`plumb-file`).
+   The reported `path` is the target with its parent's links resolved (a corpus file reached
+   through a linked folder is reported by its corpus path).
 4. Write with the shared atomic writer (`crate::fs::write_atomic`: exclusive temporary file next
    to the target, sync, rename). A failure leaves the target untouched (exit 5, code `write`).
 
@@ -44,7 +48,7 @@ root, with leading `..` segments when the target lies outside it (as `guide`, vi
 | Code | When |
 |------|------|
 | 0 | Written; no findings and no input errors. |
-| 1 | Written; validation findings kept documents or references out (`complete: false`). |
+| 1 | Written; validation reported findings (as `plumb graph`). `complete` is `false` only when they kept documents or references out (`not_shown`); a finding that hides nothing (e.g. `type.missing` on a document that still has an ID) exits 1 with `complete: true` and no "not shown" line. |
 | 2 | Usage error (clap). |
 | 3 | Schema error, including any `[view]` error; nothing written. |
 | 5 | Input error (the file is still written from what was read, `complete: false`), or the write was refused or failed (`written: false`). |

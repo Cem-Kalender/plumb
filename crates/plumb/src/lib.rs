@@ -11,6 +11,7 @@ pub mod hook;
 pub mod mcp;
 pub mod render;
 pub mod settings;
+pub mod view_page;
 
 use std::ffi::OsString;
 use std::io::Write;
@@ -215,6 +216,10 @@ pub(crate) fn dispatch(
             err,
         ),
         Command::Graph => commands::graph::run(cli, env, out),
+        Command::View {
+            out: out_arg,
+            no_text,
+        } => commands::view::run(cli, env, out_arg.as_deref(), *no_text, out),
         Command::RefProfile { ref_type } => {
             commands::ref_profile::run(cli, env, ref_type.as_deref(), out)
         }

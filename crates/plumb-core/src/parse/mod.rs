@@ -151,6 +151,9 @@ pub struct Document {
     /// on a line, other content on the line, spread over lines), frontmatter `refs` entries of the wrong
     /// shape, and references inside a duplicate key that YAML parsing dropped. In line order.
     pub ignored_declarations: Vec<u32>,
+    /// 004: how many of `ignored_declarations` declare a reference (a reference marker, or a
+    /// frontmatter `refs` entry), the rest being anchor markers.
+    pub ignored_references: usize,
     /// Syntax-level findings from parsing; semantic rules come from validation.
     pub findings: Vec<Finding>,
     /// False when part of the file could not be processed (malformed or unsupported frontmatter).
@@ -222,6 +225,11 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
             .filter(|(kind, _)| !matches!(kind, MarkerKind::Mention(_)))
             .map(|(_, line)| *line)
             .collect(),
+        ignored_references: md
+            .ignored_markers
+            .iter()
+            .filter(|(kind, _)| matches!(kind, MarkerKind::Ref { .. }))
+            .count(),
         findings: Vec::new(),
         complete: true,
         fingerprint: String::new(),
@@ -309,6 +317,7 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
             ignored.extend(refs.into_iter().map(|(_, _, line)| line));
         }
     }
+    doc.ignored_references += ignored.len();
     doc.ignored_declarations.extend(ignored);
     doc.ignored_declarations.sort_unstable();
     let loc = |line: u32| Location {

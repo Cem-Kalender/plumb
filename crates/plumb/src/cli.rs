@@ -184,6 +184,15 @@ pub enum Command {
     },
     /// Export the full graph.
     Graph,
+    /// Write the knowledge graph view: one self-contained HTML file (004).
+    View {
+        /// The view file, relative to the working directory (default plumb-view.html).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Leave every document's text out of the file.
+        #[arg(long)]
+        no_text: bool,
+    },
     /// Reference profile: which (source type -> target type) pairs occur per reference type,
     /// and constraint suggestions to copy into plumb.toml (never applied).
     RefProfile {
@@ -244,6 +253,7 @@ impl Command {
             Command::RenameId { .. } => "rename-id",
             Command::Guide { .. } => "guide",
             Command::Graph => "graph",
+            Command::View { .. } => "view",
             Command::RefProfile { .. } => "ref-profile",
             Command::Mcp => "mcp",
             Command::Plugin { .. } => "plugin",
