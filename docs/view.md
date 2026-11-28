@@ -90,7 +90,88 @@ standard web features, so other current browsers are expected to work; they are 
 
 ## The `[view]` table
 
-Optional, in `plumb.toml`: `title` (the name on the page, default `Knowledge graph`),
-`group_by`, `exclude` and `hide_ref_types`. The full description follows with grouping by
-category (spec 004, user story 5); errors in the table are schema errors (exit 3) for every
-command.
+Optional, in `plumb.toml`. Without it the view is titled `Knowledge graph`, grouped by folder,
+and shows every document and every reference.
+
+```toml
+[view]
+title = "Control catalogue"                          # default "Knowledge graph"
+group_by = ["family", "dir"]                         # a key or a list of keys; default "dir"
+exclude = [{ field = "status", eq = "withdrawn" }]   # default: nothing excluded
+hide_ref_types = ["related"]                         # default: none
+```
+
+| Key | Value | Meaning |
+|-----|-------|---------|
+| `title` | non-empty string | The name in the page's title and header and in the report. |
+| `group_by` | a key, or a non-empty list of keys without duplicates | How documents are grouped. A key is `dir` (the file's folder), `type` (the declared document type) or the name of a frontmatter field that some document type declares. A field declared as a list (`string-list`) by any document type cannot be a key. |
+| `exclude` | list of `{ field = "<field>", eq = "<value>" }` or `{ field = "<field>", ne = "<value>" }` | Documents to leave out. `eq` holds when the field's value is the value (for a list field: the list contains it); `ne` holds when it does not, also when the field is missing. A document is left out when **any** entry holds. For a field that is an enum in every document type that declares it, the value must be one of its values. |
+| `hide_ref_types` | list of reference types of the schema, without duplicates | References of these types are removed from the view entirely: not drawn, not counted, not listed, and not used for the layout. |
+
+### How a document is grouped
+
+The keys of `group_by` are tried in order; the first that **applies** groups the document:
+
+- `dir` always applies: the file's folder, `(top level)` for files at the corpus root;
+- `type` applies when the document has a declared document type;
+- a field applies when the document's value for it is a non-empty string.
+
+When no key applies (possible only when the list does not end with `dir`), the document goes to
+the group `(no <last key>)`, for example `(no family)` or `(no type)`. The page header and the
+report say how many documents it holds (`(no family): 2 documents`), so a grouping that does not
+fit the knowledge base shows.
+
+A group is identified by its key and value: a folder literally named `(no family)` and the
+`(no family)` group are two groups, and so are the folder `rules` and a field value `rules`.
+
+plumb never infers categories. If the grouping you want is not in the schema (a family, an area,
+a team), add a field to the document types, fill it in the documents and group by it.
+
+### Examples
+
+By folder (the default; the same as no `[view]` table):
+
+```toml
+[view]
+group_by = "dir"
+```
+
+By document type; untyped documents go to `(no type)`:
+
+```toml
+[view]
+group_by = "type"
+```
+
+By a field, falling back to the folder for documents without it, with withdrawn documents left
+out and the informational `related` references hidden:
+
+```toml
+[view]
+title = "Control catalogue"
+group_by = ["family", "dir"]
+exclude = [{ field = "status", eq = "withdrawn" }]
+hide_ref_types = ["related"]
+```
+
+Left-out documents take their references with them: a reference from or to an excluded
+document is not drawn and does not count towards any document's size. The report says what is
+hidden (`hidden: 5 documents (status = withdrawn: 5)`, `hidden reference types: related`), and so
+does the page header (`hiding 5 documents: status = withdrawn`). Hidden documents are not
+findings: they never make the view incomplete. When every document is excluded, the page says
+so ("All documents are hidden by [view] exclude.").
+
+### Errors
+
+Every error in the table is a schema error (exit 3) for **every** command, like any other error
+in `plumb.toml`; nothing is written. Each names its key (`view.group_by[0]`) and code:
+
+| Code | When |
+|------|------|
+| `unknown-key` | A key other than `title`, `group_by`, `exclude`, `hide_ref_types`, or an `exclude` entry key other than `field`, `eq`, `ne`. |
+| `invalid-value` | A value of the wrong TOML type; an empty `title`; an empty `group_by` list; an `exclude` entry without `field` or without exactly one of `eq` and `ne`. |
+| `unknown-field` | A field that no document type declares (with the closest declared field as a suggestion). |
+| `list-field` | A `group_by` field declared as a list by some document type. |
+| `unknown-value` | An `exclude` value outside the values of an enum-only field (with a suggestion). |
+| `unknown-ref-type` | A `hide_ref_types` entry that is not a reference type (with a suggestion). |
+| `duplicate` | A repeated `group_by` key or `hide_ref_types` entry. |
