@@ -229,7 +229,7 @@ byte-identical; `--host claude-code` equals no `--host`.
 - [X] T066 [P] Update `docs/exit-codes.md` (exit 5 for damaged managed blocks, unparseable TOML, a foreign `.cursor/hooks.json` version) and `CHANGELOG.md`
 - [X] T067 Scope review: confirm no task added plumb behaviour beyond translation and packaging (owner instruction; research R18) and record it in `specs/005-host-agnostic/plan.md`; constitution review against the plan's checklist
 - [X] T068 Run quickstart.md steps 1–4 on a release build and record a dated "Validation" note in `specs/005-host-agnostic/quickstart.md`
-- [ ] T069 [LEAD] Final Claude Code guard: T001–T003 and every existing golden unchanged on the merged branch before merging to main
+- [X] T069 [LEAD] Final Claude Code guard: T001–T003 and every existing golden unchanged on the merged branch before merging to main
 
 ---
 
