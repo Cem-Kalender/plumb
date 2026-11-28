@@ -544,3 +544,30 @@ fn new_sections_name_no_schema_item() {
     assert!(new.contains("Choose hard or soft by decision rule 5.\n"));
     assert!(new.contains("Text that names a document or section without"));
 }
+
+/// Amended after the 003 agent eval: when scripts cannot run, the import continues by hand in
+/// validated batches; no guide tells the agent to stop an import because scripts cannot run.
+#[test]
+fn import_never_stops_because_scripts_cannot_run() {
+    let mcp = generate_for(&schema(RULES), &CorpusRoot::default_location(), Access::Mcp);
+    for text in [
+        generate(&schema("guide/example")),
+        generate(&schema("guide/kinds")),
+        generate(&schema("guide/mentions")),
+        mcp,
+    ] {
+        let start = text.find("## Importing existing material\n").unwrap();
+        let end = text.find("## Scripting against the graph\n").unwrap();
+        let import = &text[start..end];
+        assert!(!import.contains("stop"), "{import}");
+        assert!(!import.contains("silently"), "{import}");
+        assert!(
+            import.contains(
+                "If scripts cannot run here, convert by hand in small batches: run \
+                 `plumb validate` after each batch, do step 3 by hand against the source, and \
+                 say in your report that you converted by hand.\n"
+            ),
+            "{import}"
+        );
+    }
+}

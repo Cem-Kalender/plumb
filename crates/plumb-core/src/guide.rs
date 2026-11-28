@@ -340,7 +340,9 @@ const IMPORT: &str = "\
 
 1. For a structured source (a catalogue, a table, a numbered document), write a conversion \
 script that creates the files with frontmatter, markers and references; do not write many files \
-by hand. If scripts cannot run here, tell the user and stop; do not continue by hand silently.
+by hand. If scripts cannot run here, convert by hand in small batches: run `plumb validate` \
+after each batch, do step 3 by hand against the source, and say in your report that you converted \
+by hand.
 2. Run the script, then `plumb validate` and fix every finding (in the script, then re-run it).
 3. Compare the declared references with the source: count references per type and list missing \
 or extra ones from `plumb graph --format json` (see \"Scripting against the graph\").
