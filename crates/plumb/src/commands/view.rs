@@ -72,7 +72,9 @@ fn refusal(
         });
     }
     if let Some(rel) = rel {
-        if PLUMB_FILES.contains(&rel) {
+        // ASCII case is ignored: on a case-insensitive filesystem `PLUMB.SNAPSHOT` written now
+        // would be read later as `plumb.snapshot`.
+        if PLUMB_FILES.iter().any(|f| f.eq_ignore_ascii_case(rel)) {
             return Some(Refusal {
                 code: "plumb-file",
                 message: format!("`{shown}` is plumb's own file; choose another --out"),
@@ -86,6 +88,29 @@ fn refusal(
         }
     }
     None
+}
+
+/// Whether the existing `target` is the same file as one of plumb's files at the root or a
+/// loaded corpus file, by file identity (device and inode) on unix: this also catches a hard
+/// link and any spelling a case-insensitive filesystem accepts. Elsewhere the canonical path
+/// comparison in [`refusal`] decides.
+#[cfg(unix)]
+fn same_file_as_protected(target: &Path, root: &Path, corpus: &plumb_core::Corpus) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(t) = std::fs::metadata(target) else {
+        return false;
+    };
+    let id = (t.dev(), t.ino());
+    PLUMB_FILES
+        .iter()
+        .map(|f| root.join(f))
+        .chain(corpus.files().keys().map(|p| root.join(p.as_str())))
+        .any(|p| std::fs::metadata(p).is_ok_and(|m| (m.dev(), m.ino()) == id))
+}
+
+#[cfg(not(unix))]
+fn same_file_as_protected(_: &Path, _: &Path, _: &plumb_core::Corpus) -> bool {
+    false
 }
 
 /// Exit 0 when written and there are no findings and no input errors; 1 when written with
@@ -113,10 +138,20 @@ pub fn run(
     let canonical_root = root.canonicalize().unwrap_or_else(|_| root.clone());
     // The target with its parent's links resolved (the target itself may be a link, which is
     // refused, so it is not followed).
-    let resolved = match (target.parent(), target.file_name()) {
+    // An existing regular file is resolved with its own on-disk name (`canonicalize`), so a
+    // case variant of plumb's files or of a corpus file on a case-insensitive filesystem
+    // (`PLUMB.TOML`, `invoice.MD`) is recognised as that file. A missing target: its parent's
+    // links resolved, the name as typed. (A link target is refused, so it is not followed.)
+    let existing = std::fs::symlink_metadata(&target).is_ok_and(|m| m.is_file());
+    let resolved = if existing {
+        target.canonicalize().ok()
+    } else {
+        None
+    }
+    .or_else(|| match (target.parent(), target.file_name()) {
         (Some(parent), Some(name)) => crate::commands::guide::resolve(parent).map(|p| p.join(name)),
         _ => None,
-    };
+    });
     let shown = match &resolved {
         Some(r) => relative_path(r, &canonical_root),
         None => target.to_string_lossy().into_owned(),
@@ -133,14 +168,23 @@ pub fn run(
 
     let mut report = view.report;
     report.path = shown.clone();
-    let failure = refusal(&target, &shown, inside.as_deref(), &corpus.schema).or_else(|| {
-        crate::fs::write_atomic(&target, &page)
-            .err()
-            .map(|message| Refusal {
-                code: "write",
-                message,
+    let failure = refusal(&target, &shown, inside.as_deref(), &corpus.schema)
+        .or_else(|| {
+            (existing && same_file_as_protected(&target, &root, &corpus)).then(|| Refusal {
+                code: "plumb-file",
+                message: format!(
+                    "`{shown}` is plumb's own file or a corpus file; choose another --out"
+                ),
             })
-    });
+        })
+        .or_else(|| {
+            crate::fs::write_atomic(&target, &page)
+                .err()
+                .map(|message| Refusal {
+                    code: "write",
+                    message,
+                })
+        });
     if failure.is_none() {
         report.written = true;
         report.bytes = page.len() as u64;

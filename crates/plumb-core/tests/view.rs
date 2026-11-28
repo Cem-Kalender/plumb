@@ -124,10 +124,14 @@ fn view_edge_default_grouping_matches_the_hand_written_view() {
 /// file nodes of the graph (by hand: `misc/malformed.md` frontmatter.malformed,
 /// `misc/no-frontmatter.md` frontmatter.missing, `misc/no-id.md` id.missing,
 /// `misc/unsupported.md` frontmatter.unsupported, `procedures/bad-id.md` id.format,
-/// `procedures/dup-a.md` and `procedures/dup-b.md` id.duplicate) and 8 references have a
-/// reference finding (`procedures/refs.md`: unknown-target, unknown-anchor, unknown-type,
-/// malformed, self, deleted-target and two ambiguous-target). The report carries the export's
-/// findings (the fixture's hand-written `expected-errors.json`).
+/// `procedures/dup-a.md` and `procedures/dup-b.md` id.duplicate), and 10 declared references of
+/// shown documents are kept out by findings: 8 in `procedures/refs.md` (lines 14, 18, 22, 26,
+/// 30, 34, 38, 42: unknown-target, unknown-anchor, unknown-type, malformed, self,
+/// deleted-target and two ambiguous-target) and 2 in `rules/markers.md` (line 15, the misplaced
+/// `see-also def-invoice` marker; line 22, `requires reg-act#a2` under the heading `C` without
+/// an anchor, anchor.required). Not counted: line 12's `<!-- plumb:requires -->` declares no
+/// reference, and the references of the 7 files that are not shown. The report carries the
+/// export's findings (the fixture's hand-written `expected-errors.json`).
 #[test]
 fn corpus_with_findings_counts_what_is_not_shown() {
     let v = view(&load_fixture("validate-broken"));
@@ -135,7 +139,7 @@ fn corpus_with_findings_counts_what_is_not_shown() {
         v.data.not_shown,
         NotShown {
             documents: 7,
-            references: 8
+            references: 10
         }
     );
     assert_eq!(v.report.not_shown, v.data.not_shown);
@@ -243,4 +247,36 @@ fn configured_title_is_used() {
     let v = view(&load_fixture("view-nist"));
     assert_eq!(v.data.title, "Control catalogue");
     assert_eq!(v.report.title, "Control catalogue");
+}
+
+/// Lead ruling (review r1): references are counted only for shown documents; a document that
+/// is not shown counts once as a document, its references not at all. A reference marker the
+/// parser ignores (misplaced: not directly under a heading) counts.
+#[test]
+fn not_shown_counts_references_of_shown_documents_only() {
+    let schema = std::fs::read_to_string(fixture_dir("view-edge").join("plumb.toml")).unwrap();
+    let mut corpus = Corpus::new(parse_schema(&schema).unwrap());
+    // No `id`: not shown; its frontmatter reference to a missing document is not counted.
+    corpus.insert_file(
+        RelPath::new("a.md").unwrap(),
+        "---\ntype: note\ntitle: A\nrefs:\n  see-also:\n    - note-nowhere\n---\n\nText.\n",
+    );
+    // Shown, with one misplaced reference marker (after a paragraph).
+    corpus.insert_file(
+        RelPath::new("b.md").unwrap(),
+        "---\nid: note-b\ntype: note\ntitle: B\n---\n\n## Part\n<!-- plumb:anchor part -->\n\nText.\n<!-- plumb:see-also note-c -->\n",
+    );
+    corpus.insert_file(
+        RelPath::new("c.md").unwrap(),
+        "---\nid: note-c\ntype: note\ntitle: C\n---\n\nText.\n",
+    );
+    let v = view(&corpus);
+    assert_eq!(
+        v.data.not_shown,
+        NotShown {
+            documents: 1,
+            references: 1
+        }
+    );
+    assert!(v.data.links.is_empty());
 }

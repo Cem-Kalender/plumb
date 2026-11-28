@@ -323,21 +323,47 @@ fn first_heading(content: &str) -> Option<String> {
     None
 }
 
-/// The reference rules of 001 whose finding means that one declared reference is not an edge
-/// of the graph (contracts/findings.md): these are the references a view does not show
-/// (`ViewData.not_shown.references`).
-fn is_reference_rule(rule: crate::validate::finding::RuleCode) -> bool {
-    use crate::validate::finding::RuleCode as R;
-    matches!(
-        rule,
-        R::RefUnknownTarget
-            | R::RefAmbiguousTarget
-            | R::RefDeletedTarget
-            | R::RefUnknownAnchor
-            | R::RefUnknownType
-            | R::RefMalformed
-            | R::RefSelf
-    )
+/// The declared references of the shown documents that are not edges of the graph
+/// (`ViewData.not_shown.references`, FR-031): every reference of a document with a file node
+/// that a finding keeps out — matched one by one against the edges on (location, type, target),
+/// so the `ref.*` findings (unknown, ambiguous, deleted or malformed target, unknown anchor or
+/// type, self reference) count; plus the references under a heading that did not become a
+/// section (`anchor.required`, `anchor.format`) and the reference declarations the parser
+/// ignored (`marker.misplaced`, `marker.level1`, a reference made malformed by its layout,
+/// frontmatter `refs` entries of the wrong shape or under a duplicate key). References of
+/// documents that are not shown are not counted (the document is).
+fn references_not_shown(parsed: &crate::Parsed, shown: &BTreeSet<&str>) -> usize {
+    use crate::graph::EdgeKind;
+    use crate::model::Location;
+    let mut edges: BTreeMap<(&Location, &str, &str), usize> = BTreeMap::new();
+    for (_, to, kind) in parsed.graph.edges() {
+        crate::work::step(1);
+        if let EdgeKind::Ref { loc, ref_type, .. } = kind {
+            crate::work::lookup(edges.len());
+            *edges
+                .entry((loc, ref_type.as_str(), to.as_str()))
+                .or_default() += 1;
+        }
+    }
+    let mut count = 0;
+    for d in &parsed.documents {
+        crate::work::lookup(shown.len());
+        if !shown.contains(d.path.as_str()) {
+            continue;
+        }
+        for r in d.references() {
+            crate::work::lookup(edges.len());
+            match edges
+                .get_mut(&(&r.loc, r.ref_type.as_str(), r.target.as_str()))
+                .filter(|n| **n > 0)
+            {
+                Some(n) => *n -= 1,
+                None => count += 1,
+            }
+        }
+        count += d.unsourced_refs.len() + d.ignored_references;
+    }
+    count
 }
 
 /// Build the view of `corpus` (research R1, R7; data-model.md `View`). One export (one parse),
@@ -347,14 +373,16 @@ fn is_reference_rule(rule: crate::validate::finding::RuleCode) -> bool {
 /// folder. Links: one per (source document, target document, reference type), section ends
 /// mapped to their document, references inside one document dropped. Incoming count: distinct
 /// other documents linking to a document (FR-008). `not_shown`: corpus files that are not file
-/// nodes (no usable, unambiguous ID) and references with a reference finding (FR-031);
+/// nodes (no usable, unambiguous ID) and the shown documents' references that findings keep
+/// out ([`references_not_shown`], FR-031);
 /// `unread`: corpus inputs that could not be read (`corpus.input_errors`). `complete` is false
 /// exactly when something is not shown or an input could not be read.
 ///
 /// The `[view]` table's `title` is used; `group_by`, `exclude` and `hide_ref_types` are
 /// applied by US5 (tasks T054); until then the grouping is the default `dir`.
 pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
-    let export = crate::export::export(corpus);
+    let parsed = corpus.parse();
+    let export = crate::export::export_parsed(corpus, &parsed);
     let config = &corpus.schema.view;
 
     // Documents: the file nodes in path order.
@@ -481,12 +509,7 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
             !shown.contains(p.as_str())
         })
         .count();
-    let references = export
-        .result
-        .findings
-        .iter()
-        .filter(|f| is_reference_rule(f.rule))
-        .count();
+    let references = references_not_shown(&parsed, &shown);
     let not_shown = NotShown {
         documents: missing as u32,
         references: references as u32,
@@ -505,27 +528,11 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
         links,
         group_links: Vec::new(),
     };
-    let layout_docs: Vec<LayoutDoc> = data
-        .docs
-        .iter()
-        .map(|d| LayoutDoc {
-            group: d.group,
-            incoming: d.incoming,
-        })
-        .collect();
-    let layout_links: Vec<LayoutLink> = data
-        .links
-        .iter()
-        .map(|l| LayoutLink {
-            s: l.s,
-            t: l.t,
-            hard: l.hard,
-        })
-        .collect();
-    data.group_links = group_links(&layout_docs, &layout_links);
-
-    // Positions and radii (FR-015–FR-017).
-    let placed = layout(&layout_input(&data));
+    // Group links, then positions and radii (FR-015–FR-017), from one layout input.
+    let mut input = layout_input(&data);
+    input.group_links = group_links(&input.docs, &input.links);
+    data.group_links = input.group_links.clone();
+    let placed = layout(&input);
     for (g, c) in data.groups.iter_mut().zip(&placed.groups) {
         (g.x, g.y, g.r) = (c.x, c.y, c.r);
     }

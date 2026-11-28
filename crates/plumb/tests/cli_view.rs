@@ -433,6 +433,61 @@ fn refusals_of_links_and_fifos() {
     );
 }
 
+/// T020 (review r1): case variants of plumb's files and of corpus files are the same files on a
+/// case-insensitive filesystem (macOS, Windows) and are refused; they are reported by their
+/// on-disk name. A missing case variant of plumb's files is refused everywhere (it would be read
+/// as that file on such a filesystem).
+#[test]
+fn case_variants_are_refused() {
+    let dir = corpus_copy("invoicing");
+    let d = dir.path();
+    assert_refused(
+        d,
+        "PLUMB.ESCALATIONS",
+        "plumb-file",
+        "PLUMB.ESCALATIONS",
+        &d.join("PLUMB.ESCALATIONS"),
+    );
+    let insensitive = d.join("PLUMB.TOML").exists();
+    if !insensitive {
+        eprintln!("case-sensitive filesystem: the case-variant cases do not apply");
+        return;
+    }
+    for (out, path) in [
+        ("PLUMB.TOML", "plumb.toml"),
+        ("Plumb.Lock", "plumb.lock"),
+        ("definitions/invoice.MD", "definitions/invoice.md"),
+        ("Definitions/Invoice.md", "definitions/invoice.md"),
+    ] {
+        assert_refused(d, out, "plumb-file", path, &d.join(path));
+    }
+}
+
+/// T020 (review r1): a hard link to plumb's file, outside the corpus, is that file and refused
+/// (file identity, unix).
+#[cfg(unix)]
+#[test]
+fn hard_link_to_a_protected_file_is_refused() {
+    let base = tempfile::tempdir().unwrap();
+    let b = base.path();
+    copy_dir(&fixture_dir("invoicing"), &b.join("kb"));
+    std::fs::hard_link(b.join("kb/plumb.toml"), b.join("toml.html")).unwrap();
+    std::fs::hard_link(b.join("kb/rules/payment-terms.md"), b.join("terms.html")).unwrap();
+    for (out, target) in [
+        ("toml.html", "kb/plumb.toml"),
+        ("terms.html", "kb/rules/payment-terms.md"),
+    ] {
+        assert_refused_in(
+            b,
+            &["--root", "kb"],
+            out,
+            "plumb-file",
+            &format!("../{out}"),
+            &b.join(target),
+        );
+    }
+}
+
 /// T020: an existing regular file is replaced atomically (no temporary file left).
 #[test]
 fn existing_file_is_replaced() {
@@ -448,7 +503,9 @@ fn existing_file_is_replaced() {
 
 /// T021 (US1 scenario 5, FR-031): validation findings keep documents and references out; the
 /// file is written, exit 1, `complete: false`, `not_shown` and `findings` as derived by hand
-/// (7 files without a usable ID, 8 references with a reference finding; the findings are the
+/// (7 files without a usable ID, 10 references of shown documents kept out: 8 with a `ref.*`
+/// finding in `procedures/refs.md`, the misplaced marker and the marker under the unanchored
+/// heading `C` in `rules/markers.md`, as derived in plumb-core's `tests/view.rs`; the findings are the
 /// fixture's hand-written `expected-errors.json`, with one change: `plumb view` never reads
 /// `plumb.lock` (contracts/cli.md), so the reference to `reg-gone`, which only the lock knows
 /// as deleted, is `ref.unknown-target` instead of `ref.deleted-target`, 001 contracts/findings.md).
@@ -463,7 +520,7 @@ fn findings_make_the_view_incomplete() {
     let r = &v["result"];
     assert_eq!(r["written"], true);
     assert_eq!(r["documents"], 18);
-    assert_eq!(r["not_shown"], json!({ "documents": 7, "references": 8 }));
+    assert_eq!(r["not_shown"], json!({ "documents": 7, "references": 10 }));
     assert_eq!(v["errors"], json!([]));
     let key = |f: &Value| {
         (
@@ -511,7 +568,7 @@ fn findings_make_the_view_incomplete() {
     );
     assert_eq!(
         lines[2],
-        "not shown: 7 documents and 8 references with validation findings (run `plumb validate`)"
+        "not shown: 7 documents and 10 references with validation findings (run `plumb validate`)"
     );
     assert_eq!(lines.len(), 3 + 36);
     // The finding lines are `plumb validate`'s for the same corpus without the lock.

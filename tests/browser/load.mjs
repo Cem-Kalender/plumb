@@ -182,7 +182,7 @@ export default async function load(ctx) {
     {
       const file = ctx.view('validate-broken');
       const { page, s, tag } = await common(ctx, v, 'validate-broken', file);
-      const want = 'Not shown: 7 documents and 8 references with validation findings (run plumb validate)';
+      const want = 'Not shown: 7 documents and 10 references with validation findings (run plumb validate)';
       ctx.check(`${tag}: the "Not shown" line`, s.notShown === want, s.notShown);
       await ctx.shot(page, `load-validate-broken-${v.name}`);
       await page.close();
