@@ -1,0 +1,385 @@
+<title>Knowledge Graph</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: a full-screen graph with semantic zoom (folders when far, documents when near) and
+   a reading drawer on the right for a folder or a document. Deliberately one dark look. */
+:root {
+  --bg: #0d1017;
+  --ink: #e8ebf2;
+  --ink-2: #a9b0c0;
+  --ink-3: #737b8d;
+  --panel: #141821;
+  --panel-2: #1b2030;
+  --line: #2a303d;
+  --accent: #8fb0ff;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --read: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; overflow: hidden; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bar { position: fixed; top: 0; left: 0; right: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-bottom: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: linear-gradient(var(--bg) 55%, transparent); pointer-events: none; }
+.bar > * { pointer-events: auto; }
+.bar select { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-weight: 600; font-size: 16px; }
+.bar .meta { color: var(--ink-2); }
+.bar .level { color: var(--ink-3); font-size: 12.5px; margin-left: auto; pointer-events: none; }
+canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+canvas.dragging { cursor: grabbing; }
+canvas.pointing { cursor: pointer; }
+.tip { position: fixed; z-index: 4; pointer-events: none; background: rgba(20,24,33,.95); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; max-width: 300px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.tip b { display: block; font-weight: 600; }
+.tip span { color: var(--ink-2); }
+.zoom { position: fixed; z-index: 3; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); display: flex; gap: 6px; align-items: center; }
+.zoom button { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); font-size: 16px; cursor: pointer; }
+.zoom .lg { color: var(--ink-3); font-size: 12px; margin-left: 8px; }
+
+.drawer { position: fixed; z-index: 5; top: 0; right: 0; bottom: 0; height: 100%; max-height: 100vh; max-height: 100dvh; width: min(480px, 100vw); overflow: hidden; background: var(--panel); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; transform: translateX(100%); transition: transform .22s ease; box-shadow: -12px 0 40px rgba(0,0,0,.35); }
+.drawer.open { transform: none; }
+.dhead { display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 14px) max(16px, env(safe-area-inset-right, 0px)) 10px 20px; border-bottom: 1px solid var(--line); }
+.crumbs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; font-size: 12.5px; color: var(--ink-3); font-family: var(--mono); }
+.crumbs button { border: 0; background: none; padding: 0; color: var(--ink-2); cursor: pointer; font-family: var(--mono); font-size: 12.5px; }
+.crumbs button:hover { color: var(--accent); text-decoration: underline; }
+.x { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; width: 30px; height: 30px; cursor: pointer; flex: none; }
+.dbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable; padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 28px) 20px; }
+/* Always-visible scrollbar: Chrome and Safari draw these custom bars permanently (no overlay that hides
+   until you scroll). Firefox, which has no ::-webkit-scrollbar, gets the standard properties instead. */
+@supports not selector(::-webkit-scrollbar) { .dbody { scrollbar-width: auto; scrollbar-color: #56607a transparent; } }
+.dbody::-webkit-scrollbar { width: 12px; }
+.dbody::-webkit-scrollbar-track { background: #191e29; }
+.dbody::-webkit-scrollbar-thumb { background: #5a6580; border-radius: 6px; border: 3px solid var(--panel); min-height: 48px; }
+.dbody::-webkit-scrollbar-thumb:hover { background: #7a86a3; }
+.more { position: absolute; left: 0; right: 12px; bottom: 0; height: 56px; pointer-events: none; background: linear-gradient(transparent, var(--panel) 80%);
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); color: var(--ink-3); font-size: 12px; transition: opacity .15s; }
+.more[hidden] { display: none !important; }
+.kind { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); font-weight: 600; }
+.dbody h2 { font-size: 22px; line-height: 1.25; margin: 4px 0 12px; font-weight: 600; text-wrap: balance; }
+.fields { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13px; margin: 0 0 16px; padding: 10px 12px; background: var(--panel-2); border-radius: 10px; }
+.fields dt { color: var(--ink-3); } .fields dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.doc { font-family: var(--read); font-size: 16px; line-height: 1.6; color: #dde1ea; }
+.doc h1 { display: none; }
+.doc h2, .doc h3, .doc h4 { font-family: var(--font); font-size: 15px; font-weight: 600; margin: 20px 0 6px; color: var(--ink); }
+.doc p { margin: 0 0 12px; }
+.doc ul, .doc ol { margin: 0 0 12px; padding-left: 22px; }
+.doc code { font-family: var(--mono); font-size: 13px; background: var(--panel-2); padding: 1px 4px; border-radius: 4px; }
+.rel { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
+.rel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 0 0 8px; font-weight: 600; }
+.rel + .rel { border-top: 0; padding-top: 0; }
+.list { display: flex; flex-direction: column; gap: 1px; margin-bottom: 14px; }
+.row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; border: 0; background: none; text-align: left; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.row:hover { background: var(--panel-2); }
+.row .sw { width: 9px; height: 9px; border-radius: 50%; }
+.row .t { min-width: 0; }
+.row .t div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .t small { display: block; color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .n { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.folderstats { color: var(--ink-2); font-size: 13.5px; margin: 0 0 14px; }
+.btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+@media (max-width: 640px) {
+  .drawer { top: 38vh; height: auto; max-height: 62dvh; width: 100vw; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; transform: translateY(100%); }
+  .bar .level { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
+</style>
+
+<div class="bar">
+  <select id="corpus" aria-label="Knowledge base">
+    <option value="nist">Control catalogue</option>
+    <option value="invoicing">Invoicing</option>
+  </select>
+  <span class="meta" id="meta">Loading…</span>
+  <span class="level" id="level"></span>
+</div>
+<canvas id="c" aria-label="Knowledge graph. Zoomed out, each circle is a folder; zoomed in, each dot is a document."></canvas>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show everything">⤢</button>
+  <span class="lg" id="legend"></span></div>
+<div class="tip" id="tip" hidden></div>
+<aside class="drawer" id="drawer" aria-label="Details"><div class="dhead"><div class="crumbs" id="crumbs"></div><button class="x" id="close" aria-label="Close">✕</button></div><div class="dbody" id="dbody" tabindex="0"></div><div class="more" id="more" hidden>Scroll for more ↓</div></aside>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cv = $('#c'), ctx = cv.getContext('2d');
+let G = null, DOCS = null, docsP = null, corpus = '';
+let D = [], Lk = [], GR = [], GL = [], out = [], inn = [], color = [];
+let W = 0, H = 0, dpr = 1, k = 1, tx = 0, ty = 0, kFit = 1, bounds;
+let hover = null, selDoc = -1, selGroup = -1, anim = null;
+
+/* level of detail: 0 = folders, 1 = documents; crossfade between */
+const T0 = 1.5, T1 = 2.3;
+const docAlpha = () => Math.max(0, Math.min(1, (k / kFit - T0) / (T1 - T0)));
+
+function load(name) {
+  corpus = name; $('#corpus').value = name; closeDrawer(true);
+  $('#meta').textContent = 'Loading…'; G = null; DOCS = null; docsP = null;
+  fetch(name + '/graph.json').then(r => r.json()).then(g => { G = g; setup(); }).catch(() => { $('#meta').textContent = 'This knowledge base could not be loaded. Reload the page.'; });
+}
+function getDocs() { if (!docsP) docsP = fetch(corpus + '/docs.json').then(r => r.json()).then(d => (DOCS = d)); return docsP; }
+
+function setup() {
+  D = G.docs.map(([id, title, type, path, i, x, y, deg, g]) => ({ id, title, type, path, x, y, deg, g, r: 2 + Math.sqrt(deg) * 1.4 }));
+  Lk = G.links; GR = G.groups; GL = G.groupLinks;
+  out = D.map(() => []); inn = D.map(() => []);
+  for (const [s, t, type, hard] of Lk) { out[s].push([t, type, hard]); inn[t].push([s, type, hard]); }
+  color = GR.map((_, i) => `hsl(${(i * 137.508 + 205) % 360} 60% 64%)`);
+  const xs = GR.flatMap(g => [g.x - g.r, g.x + g.r]), ys = GR.flatMap(g => [g.y - g.r, g.y + g.r]);
+  bounds = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  const grouping = G.grouping === 'dir' ? 'folders' : G.grouping === 'type' ? 'document types' : `“${G.grouping.slice(6)}” values`;
+  $('#meta').textContent = `${D.length.toLocaleString('en-US')} documents in ${GR.length} ${grouping} · ${Lk.length.toLocaleString('en-US')} links${G.excluded ? ' · hiding ' + G.excluded : ''}`;
+  resize(); fit(); draw();
+}
+function resize() { dpr = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
+function fitTo(x0, x1, y0, y1, padFrac = 0.1) {
+  const top = 56, right = $('#drawer').classList.contains('open') && W > 640 ? Math.min(480, W) : 0;
+  const bottom = $('#drawer').classList.contains('open') && W <= 640 ? H * 0.62 : 0;
+  const aw = W - right, ah = H - top - bottom;
+  const s = Math.min(aw * (1 - 2 * padFrac) / Math.max(1, x1 - x0), ah * (1 - 2 * padFrac) / Math.max(1, y1 - y0));
+  return { k: s, tx: aw / 2 - s * (x0 + x1) / 2, ty: top + ah / 2 - s * (y0 + y1) / 2 };
+}
+function fit() { const f = fitTo(bounds.x0, bounds.x1, bounds.y0, bounds.y1, 0.06); k = f.k; tx = f.tx; ty = f.ty; kFit = k; }
+function flyTo(f) {
+  const s = { k, tx, ty }, t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450;
+  cancelAnimationFrame(anim);
+  const step = now => {
+    const p = dur ? Math.min(1, (now - t0) / dur) : 1, e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    k = s.k + (f.k - s.k) * e; tx = s.tx + (f.tx - s.tx) * e; ty = s.ty + (f.ty - s.ty) * e; draw();
+    if (p < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+const sx = x => x * k + tx, sy = y => y * k + ty;
+
+function draw() {
+  if (!G) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0d1017'; ctx.fillRect(0, 0, W, H);
+  const a = docAlpha(), ga = 1 - a;
+  $('#level').textContent = a < 0.5 ? 'Showing folders · zoom in for documents' : 'Showing documents · zoom out for folders';
+  $('#legend').textContent = a < 0.5 ? 'Circle: a folder, sized by its documents · line: links between folders' : 'Dot: a document, sized by how many link to it';
+  const focus = selDoc >= 0 ? selDoc : (hover && hover.kind === 'doc' ? hover.i : -1);
+  const near = focus >= 0 ? new Set([focus, ...out[focus].map(x => x[0]), ...inn[focus].map(x => x[0])]) : null;
+  const gfocus = selGroup >= 0 ? selGroup : (hover && hover.kind === 'group' ? hover.i : -1);
+
+  // folder level: links between folders
+  if (ga > 0.01) {
+    const maxW = Math.max(1, ...GL.map(l => l[2]));
+    for (const [p, q, w] of GL) {
+      const A = GR[p], B = GR[q]; const on = gfocus === p || gfocus === q;
+      ctx.strokeStyle = on ? `rgba(220,228,255,${0.6 * ga})` : `rgba(150,165,195,${(0.08 + 0.25 * w / maxW) * ga * (gfocus >= 0 ? 0.4 : 1)})`;
+      ctx.lineWidth = 0.6 + 7 * Math.sqrt(w / maxW);
+      ctx.beginPath(); ctx.moveTo(sx(A.x), sy(A.y)); ctx.lineTo(sx(B.x), sy(B.y)); ctx.stroke();
+    }
+  }
+  // document links
+  if (a > 0.01) {
+    for (const [s, t, type, hard] of Lk) {
+      const A = D[s], B = D[t]; const on = near && (s === focus || t === focus);
+      let al = hard ? 0.3 : 0.08; if (near) al = on ? 0.85 : 0.025;
+      ctx.strokeStyle = on ? `rgba(235,240,255,${al * a})` : (hard && !near ? color[A.g].replace(')', ` / ${al * a})`) : `rgba(150,165,195,${al * a})`);
+      ctx.lineWidth = on ? 1.3 : hard ? 0.9 : 0.6;
+      ctx.beginPath(); ctx.moveTo(sx(A.x), sy(A.y)); ctx.lineTo(sx(B.x), sy(B.y)); ctx.stroke();
+    }
+  }
+  // folder circles
+  for (let i = 0; i < GR.length; i++) {
+    const g = GR[i]; const on = i === gfocus;
+    ctx.beginPath(); ctx.arc(sx(g.x), sy(g.y), g.r * k, 0, Math.PI * 2);
+    ctx.fillStyle = color[i].replace(')', ` / ${(on ? 0.24 : 0.13) * ga + 0.025 * a})`); ctx.fill();
+    ctx.strokeStyle = color[i].replace(')', ` / ${(on ? 0.95 : 0.55) * ga + 0.18 * a})`); ctx.lineWidth = on ? 2 : 1.2; ctx.stroke();
+  }
+  // documents (faint texture at folder level)
+  const rs = Math.max(0.7, Math.min(2.4, Math.sqrt(k / kFit) * 0.9));
+  for (let i = 0; i < D.length; i++) {
+    const n = D[i]; let al = 0.28 * ga + a; if (near && !near.has(i)) al = 0.12;
+    ctx.globalAlpha = Math.min(1, al); ctx.fillStyle = color[n.g];
+    ctx.beginPath(); ctx.arc(sx(n.x), sy(n.y), n.r * rs, 0, Math.PI * 2); ctx.fill();
+    if (i === focus) { ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1;
+  // labels
+  const placed = [];
+  const label = (text, x, y, size, weight, col, force, sub) => {
+    ctx.font = `${weight} ${size}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width, h = size + (sub ? 16 : 0);
+    const box = [x - w / 2 - 3, y - size / 2 - 2, x + w / 2 + 3, y + h - size / 2 + 2];
+    if (!force && placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return;
+    placed.push(box);
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(13,16,23,0.9)'; ctx.strokeText(text, x, y); ctx.fillStyle = col; ctx.fillText(text, x, y);
+    if (sub) { ctx.font = `400 11.5px Inter, system-ui, sans-serif`; ctx.strokeText(sub, x, y + 15); ctx.fillStyle = 'rgba(200,206,220,.75)'; ctx.fillText(sub, x, y + 15); }
+  };
+  if (near) {
+    const n = D[focus]; label(n.title, sx(n.x), sy(n.y) - n.r * rs - 13, 15, 600, '#fff', true);
+    [...near].filter(i => i !== focus).sort((p, q) => D[q].deg - D[p].deg).forEach(i => { const m = D[i]; label(m.title, sx(m.x), sy(m.y) - m.r * rs - 10, 11.5, 500, '#dfe3ec'); });
+  }
+  if (ga > 0.5) {
+    GR.map((g, i) => i).sort((p, q) => GR[q].members.length - GR[p].members.length).forEach(i => {
+      const g = GR[i]; const sub = g.r * k > 50 ? trim(g.top[0], 34) : '';
+      label(g.name, sx(g.x), sy(g.y) - (sub ? 8 : 0), 13.5, 600, color[i], false, sub);
+    });
+  } else if (!near) {
+    D.map((n, i) => i).sort((p, q) => D[q].deg - D[p].deg).slice(0, 200).forEach(i => {
+      const n = D[i]; const x = sx(n.x), y = sy(n.y); if (x < -50 || x > W + 50 || y < -20 || y > H + 20) return;
+      if (n.deg >= 3 || k / kFit > 4) label(n.title, x, y - n.r * rs - 10, 11.5, 500, '#cfd5e2');
+    });
+    GR.forEach((g, i) => { const y = sy(g.y - g.r) - 10; label(g.name, sx(g.x), y, 12.5, 600, color[i]); });
+  }
+}
+const trim = (s, n) => s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s;
+
+/* picking depends on the level of detail */
+function pick(mx, my) {
+  if (docAlpha() >= 0.5) {
+    const rs = Math.max(0.7, Math.min(2.4, Math.sqrt(k / kFit) * 0.9));
+    let best = -1, bd = Infinity;
+    for (let i = 0; i < D.length; i++) { const n = D[i]; const d = Math.hypot(sx(n.x) - mx, sy(n.y) - my); if (d < Math.max(8, n.r * rs + 3) && d < bd) { bd = d; best = i; } }
+    return best >= 0 ? { kind: 'doc', i: best } : null;
+  }
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < GR.length; i++) { const g = GR[i]; const d = Math.hypot(sx(g.x) - mx, sy(g.y) - my); if (d <= g.r * k && d / (g.r * k) < bd) { bd = d / (g.r * k); best = i; } }
+  return best >= 0 ? { kind: 'group', i: best } : null;
+}
+function tipFor(h, mx, my) {
+  const tip = $('#tip'); if (!h) { tip.hidden = true; return; }
+  if (h.kind === 'doc') { const n = D[h.i]; tip.innerHTML = `<b>${esc(n.title)}</b><span>${esc(n.path)} · ${n.deg} link to it</span>`; }
+  else { const g = GR[h.i]; tip.innerHTML = `<b>${esc(g.name)}</b><span>${g.members.length} documents · click to open the folder</span>`; }
+  tip.hidden = false;
+  tip.style.left = Math.min(W - tip.offsetWidth - 12, mx + 14) + 'px'; tip.style.top = Math.min(H - tip.offsetHeight - 12, my + 14) + 'px';
+}
+
+/* drawer: folder view and document view */
+function openDrawer() { $('#drawer').classList.add('open'); requestAnimationFrame(moreHint); }
+function moreHint() { const b = $('#dbody'); $('#more').hidden = b.scrollHeight - b.clientHeight - b.scrollTop < 8; }
+function closeDrawer(silent) { $('#drawer').classList.remove('open'); selDoc = -1; selGroup = -1; if (!silent) draw(); }
+function crumbsFor(path, isFile) {
+  const parts = path.split('/'); let html = '';
+  parts.forEach((p, i) => {
+    const sofar = parts.slice(0, i + 1).join('/');
+    const gIdx = GR.findIndex(g => g.name === sofar);
+    const last = i === parts.length - 1;
+    html += (i ? '<span>/</span>' : '') + (gIdx >= 0 && !(last && !isFile) ? `<button data-group="${gIdx}">${esc(p)}</button>` : `<span>${esc(p)}</span>`);
+  });
+  return html;
+}
+function openGroup(i, fly = true) {
+  selGroup = i; selDoc = -1; const g = GR[i];
+  $('#crumbs').innerHTML = G.grouping === 'dir' ? crumbsFor(g.name, false) : `<span>${esc(G.grouping.replace('field:', ''))}</span><span>/</span><span>${esc(g.name)}</span>`;
+  const ms = g.members.slice().sort((a, b) => D[a].path.localeCompare(D[b].path, 'en', { numeric: true }));
+  const types = {}; ms.forEach(m => types[D[m].type] = (types[D[m].type] || 0) + 1);
+  const outside = new Set(); ms.forEach(m => { for (const [t] of out[m]) if (D[t].g !== i) outside.add(D[t].g); for (const [s] of inn[m]) if (D[s].g !== i) outside.add(D[s].g); });
+  $('#dbody').innerHTML = `
+    <div class="kind">${G.grouping === 'dir' ? 'Folder' : 'Group'}</div>
+    <h2>${esc(g.name)}</h2>
+    <p class="folderstats">${ms.length} documents (${Object.entries(types).map(([t, c]) => `${c} ${esc(t)}`).join(', ')}) · linked with ${outside.size} other ${G.grouping === 'dir' ? 'folders' : 'groups'}</p>
+    <button class="btn" id="zoomg">Zoom in on this ${G.grouping === 'dir' ? 'folder' : 'group'}</button>
+    <div class="rel"><h3>Documents</h3><div class="list">${ms.map(m => row(m, D[m].path.split('/').pop())).join('')}</div></div>`;
+  $('#dbody').scrollTop = 0; openDrawer(); bindRows();
+  $('#zoomg').onclick = () => zoomGroup(i);
+  if (fly) { /* keep the view, just highlight */ }
+  draw();
+}
+function zoomGroup(i) {
+  const g = GR[i]; const f = fitTo(g.x - g.r, g.x + g.r, g.y - g.r, g.y + g.r, 0.08);
+  if (f.k / kFit < T1 + 0.3) { const s = (T1 + 0.3) * kFit / f.k; f.tx = f.tx; f.k *= s; const c = fitTo(g.x - g.r / s, g.x + g.r / s, g.y - g.r / s, g.y + g.r / s, 0.08); f.tx = c.tx; f.ty = c.ty; f.k = c.k; }
+  flyTo(f);
+}
+function row(i, sub) {
+  const n = D[i];
+  return `<button class="row" data-doc="${i}"><span class="sw" style="background:${color[n.g]}"></span><span class="t"><div>${esc(n.title)}</div><small>${esc(sub ?? n.path)}</small></span><span class="n">${n.deg ? n.deg + ' ←' : ''}</span></button>`;
+}
+function relRow(i, type, dir) {
+  const n = D[i];
+  return `<button class="row" data-doc="${i}"><span class="sw" style="background:${color[n.g]}"></span><span class="t"><div>${esc(n.title)}</div><small>${esc(n.path)}</small></span><span class="n">${esc(type)}</span></button>`;
+}
+function openDoc(i, fly = true) {
+  selDoc = i; selGroup = -1; const n = D[i];
+  $('#crumbs').innerHTML = crumbsFor(n.path, true);
+  $('#dbody').innerHTML = `<div class="kind">${esc(n.type)}</div><h2>${esc(n.title)}</h2><p class="folderstats">Loading the text…</p>`;
+  openDrawer(); bindRows(); draw();
+  if (fly) {
+    const want = Math.max(k, (T1 + 1.2) * kFit);
+    const right = W > 640 ? Math.min(480, W) : 0, bottom = W <= 640 ? H * 0.62 : 0;
+    flyTo({ k: want, tx: (W - right) / 2 - want * n.x, ty: (56 + (H - bottom)) / 2 - want * n.y });
+  }
+  getDocs().then(docs => {
+    if (selDoc !== i) return;
+    const [fields, body] = docs[i];
+    const f = Object.entries(fields).filter(([key]) => key !== 'title');
+    const outs = out[i].slice().sort((a, b) => b[2] - a[2] || D[a[0]].title.localeCompare(D[b[0]].title));
+    const ins = inn[i].slice().sort((a, b) => b[2] - a[2] || D[a[0]].title.localeCompare(D[b[0]].title));
+    $('#dbody').innerHTML = `<div class="kind">${esc(n.type)}</div><h2>${esc(n.title)}</h2>
+      ${f.length ? `<dl class="fields">${f.map(([key, v]) => `<dt>${esc(key)}</dt><dd>${esc(Array.isArray(v) ? (v.length ? v.join(', ') : '—') : v)}</dd>`).join('')}</dl>` : ''}
+      <div class="doc">${md(body)}</div>
+      ${outs.length ? `<div class="rel"><h3>Links to (${outs.length})</h3><div class="list">${outs.map(([t, type]) => relRow(t, type)).join('')}</div></div>` : ''}
+      ${ins.length ? `<div class="rel"><h3>Linked from (${ins.length})</h3><div class="list">${ins.map(([s, type]) => relRow(s, type)).join('')}</div></div>` : ''}`;
+    $('#dbody').scrollTop = 0; bindRows(); requestAnimationFrame(moreHint);
+  }).catch(() => { $('#dbody').querySelector('.folderstats').textContent = 'The text could not be loaded.'; });
+}
+function bindRows() {
+  document.querySelectorAll('#drawer [data-doc]').forEach(b => b.onclick = () => openDoc(+b.dataset.doc));
+  document.querySelectorAll('#drawer [data-group]').forEach(b => b.onclick = () => openGroup(+b.dataset.group));
+}
+function md(src) {
+  const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|\W)_([^_]+)_(?=\W|$)/g, '$1<em>$2</em>');
+  const out = []; let para = [], list = null;
+  const flush = () => { if (para.length) { out.push(`<p>${inline(para.join(' '))}</p>`); para = []; } if (list) { out.push(`<${list.t}>${list.items.map(x => `<li>${inline(x)}</li>`).join('')}</${list.t}>`); list = null; } };
+  for (const line of src.split('\n')) {
+    const h = line.match(/^(#{1,6})\s+(.*)/), ul = line.match(/^\s*[-*]\s+(.*)/), ol = line.match(/^\s*\d+[.)]\s+(.*)/);
+    if (h) { flush(); const lv = Math.min(4, h[1].length); out.push(`<h${lv}>${inline(h[2])}</h${lv}>`); }
+    else if (ul || ol) { if (para.length) { out.push(`<p>${inline(para.join(' '))}</p>`); para = []; } const t = ul ? 'ul' : 'ol'; if (!list || list.t !== t) { if (list) flush(); list = { t, items: [] }; } list.items.push((ul || ol)[1]); }
+    else if (!line.trim()) flush();
+    else if (list && /^\s{2,}/.test(line)) list.items[list.items.length - 1] += ' ' + line.trim();
+    else { if (list) flush(); para.push(line.trim()); }
+  }
+  flush(); return out.join('');
+}
+
+/* pointer and wheel */
+let drag = null, moved = false;
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, tx, ty }; moved = false; cv.setPointerCapture(e.pointerId); cancelAnimationFrame(anim); });
+cv.addEventListener('pointermove', e => {
+  if (!G) return;
+  if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; cv.classList.add('dragging'); } if (moved) { tx = drag.tx + dx; ty = drag.ty + dy; $('#tip').hidden = true; draw(); return; } }
+  const h = pick(e.clientX, e.clientY);
+  const same = (h && hover && h.kind === hover.kind && h.i === hover.i) || (!h && !hover);
+  hover = h; cv.classList.toggle('pointing', !!h); if (!same) draw(); tipFor(h, e.clientX, e.clientY);
+});
+cv.addEventListener('pointerup', e => {
+  cv.classList.remove('dragging');
+  if (drag && !moved && G) { const h = pick(e.clientX, e.clientY); if (!h) closeDrawer(); else if (h.kind === 'doc') openDoc(h.i, false); else openGroup(h.i); }
+  drag = null;
+});
+cv.addEventListener('pointerleave', () => { hover = null; $('#tip').hidden = true; draw(); });
+function zoomAt(f, mx, my) { cancelAnimationFrame(anim); const nk = Math.max(kFit * 0.4, Math.min(kFit * 40, k * f)); tx = mx - (mx - tx) * nk / k; ty = my - (my - ty) * nk / k; k = nk; draw(); }
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+// two-finger pinch
+const pts = new Map(); let pinch = null;
+cv.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); drag = null; } });
+cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; } });
+const endPt = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+cv.addEventListener('pointerup', endPt); cv.addEventListener('pointercancel', endPt);
+
+$('#zin').onclick = () => zoomAt(1.5, W / 2, H / 2);
+$('#zout').onclick = () => zoomAt(1 / 1.5, W / 2, H / 2);
+$('#zfit').onclick = () => { const f = fitTo(bounds.x0, bounds.x1, bounds.y0, bounds.y1, 0.06); flyTo(f); };
+$('#close').onclick = () => closeDrawer();
+$('#dbody').addEventListener('scroll', moreHint, { passive: true });
+new MutationObserver(() => { moreHint(); requestAnimationFrame(moreHint); }).observe($('#dbody'), { childList: true, subtree: true });
+if (window.ResizeObserver) new ResizeObserver(moreHint).observe($('#dbody'));
+$('#drawer').addEventListener('transitionend', moreHint);
+addEventListener('resize', () => requestAnimationFrame(moreHint));
+addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+addEventListener('resize', () => { if (!G) return; resize(); draw(); });
+$('#corpus').onchange = () => { location.hash = $('#corpus').value; };
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if ((h === 'nist' || h === 'invoicing') && h !== corpus) load(h); });
+load(location.hash.slice(1) === 'invoicing' ? 'invoicing' : 'nist');
+})();
+</script>
