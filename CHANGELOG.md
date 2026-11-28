@@ -18,6 +18,10 @@ to other hosts; no new plumb behaviour.
 - **New hook adapters**: `plumb hook codex post-edit|stop`, `hook gemini post-edit|stop`,
   `hook copilot stop`, `hook cursor stop`: the Claude Code texts in each host's documented
   format; exit 0 always. With `--format json` the payload is in `result.output`.
+- **Fix, `plumb plugin --layout project`**: the MCP entry in the project `.mcp.json` now has the
+  relative `--root <kb>` instead of `--root ${CLAUDE_PROJECT_DIR}/<kb>`, which Claude Code does
+  not expand in a project `.mcp.json` (every tool call failed with `no-corpus`). The plugin
+  layout is unchanged. Regenerate with `plumb plugin --layout project`.
 - **`plumb hook claude stop`** stays silent (JSON: `result.silent: true`) when Cursor or Copilot
   runs it from `.claude/settings.json` and that host's own plumb stop hook is present, so the stop
   check does not run twice (FR-013).

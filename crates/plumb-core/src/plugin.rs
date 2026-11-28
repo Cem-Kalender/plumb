@@ -291,11 +291,20 @@ fn hook_groups(root: &str, version: &str) -> (Value, Value) {
     )
 }
 
-/// The MCP server entry.
-fn mcp_server(root: &str, version: &str) -> Value {
+/// The MCP server entry. Inside the plugin (`.claude/plumb/.mcp.json`) the root is
+/// `${CLAUDE_PROJECT_DIR}/<root>`, which Claude Code expands in plugin files. In the project
+/// `.mcp.json` of `--layout project` Claude Code does not expand `${CLAUDE_PROJECT_DIR}` (found
+/// by the agent eval with Claude Code 2.1.332), so the root is the relative `<root>`, resolved
+/// by plumb against the project directory as for the other hosts' MCP entries.
+fn mcp_server(root: &str, version: &str, in_plugin: bool) -> Value {
+    let root = if in_plugin {
+        root_arg(root, false)
+    } else {
+        root.to_string()
+    };
     json!({
         "command": "plumb",
-        "args": ["--expect-version", version, "--root", root_arg(root, false), "mcp"]
+        "args": ["--expect-version", version, "--root", root, "mcp"]
     })
 }
 
@@ -330,7 +339,7 @@ pub fn bundle(req: &PluginRequest<'_>) -> PluginBundle {
                 PluginFile {
                     path: at(".mcp.json"),
                     content: pretty(
-                        &json!({"mcpServers": {"plumb": mcp_server(req.root, req.version)}}),
+                        &json!({"mcpServers": {"plumb": mcp_server(req.root, req.version, true)}}),
                     ),
                 },
                 PluginFile {
@@ -404,7 +413,7 @@ pub fn bundle(req: &PluginRequest<'_>) -> PluginBundle {
                     path: PROJECT_MCP_FILE.to_string(),
                     ops: vec![JsonOp::Set {
                         keys: keys(&["mcpServers", "plumb"]),
-                        value: mcp_server(req.root, req.version),
+                        value: mcp_server(req.root, req.version, false),
                     }],
                 },
                 JsonEdit {

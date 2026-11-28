@@ -143,9 +143,11 @@ static PARITY: &[ParityEntry] = &[
         capability: "C4",
         route: "`.mcp.json` / plugin `.mcp.json`",
         level: Level::Confirmed,
-        tests: &["mcp.rs"],
+        tests: &["mcp.rs", "cli_plugin::project_layout"],
         sources: &[R0],
-        gap: None,
+        gap: Some(
+            "project layout: `${CLAUDE_PROJECT_DIR}` is not expanded in a project `.mcp.json` (Claude Code 2.1.332), so the entry has the relative `--root`, resolved against `CLAUDE_PROJECT_DIR` or the server's working directory (unverified which)",
+        ),
         fallback: None,
     },
     ParityEntry {

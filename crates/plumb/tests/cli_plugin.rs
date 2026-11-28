@@ -452,7 +452,7 @@ fn project_layout() {
     );
     assert_eq!(
         read(&project, ".mcp.json"),
-        "{\"mcpServers\": {\"other\": {\"command\": \"other\"}, \"plumb\": {\"command\": \"plumb\", \"args\": [\"--expect-version\", \"0.1.0\", \"--root\", \"${CLAUDE_PROJECT_DIR}/kb\", \"mcp\"]}}}\n"
+        "{\"mcpServers\": {\"other\": {\"command\": \"other\"}, \"plumb\": {\"command\": \"plumb\", \"args\": [\"--expect-version\", \"0.1.0\", \"--root\", \"kb\", \"mcp\"]}}}\n"
     );
     assert_eq!(read(&project, ".claude/skills/plumb/SKILL.md"), guide("kb"));
     assert!(!project.join(".claude/plumb").exists());

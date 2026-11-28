@@ -58,7 +58,13 @@ git add .claude .mcp.json && git commit -m "Add plumb for Claude Code"
 
 This writes the same hooks into the project `.claude/settings.json`, the MCP server into the
 project `.mcp.json` and the guide into `.claude/skills/plumb/SKILL.md`, without a plugin
-wrapper. Example output: `examples/claude-code/project/`.
+wrapper. Example output: `examples/claude-code/project/`. The MCP server's entry in the project
+`.mcp.json` names the corpus root relatively (`--root kb`): Claude Code expands
+`${CLAUDE_PROJECT_DIR}` in a plugin's `.mcp.json` but not in a project `.mcp.json` (found with
+Claude Code 2.1.332), where the literal text made every tool call fail. plumb resolves the
+relative root against `CLAUDE_PROJECT_DIR` when the server gets it, otherwise against the
+server's working directory; which of the two Claude Code provides to a project server is not
+yet verified by a run.
 
 ### What plumb changes in your files
 
@@ -97,8 +103,9 @@ skill and the tools are simply not active; the CLI and CI are unaffected (FR-045
 claude --plugin-dir .claude/plumb -p "…"
 ```
 
-The hooks and the MCP server find the corpus through `${CLAUDE_PROJECT_DIR}`, so they work from
-any working directory and also when Claude Code runs the plugin from a copy.
+In the plugin layout the hooks and the MCP server find the corpus through
+`${CLAUDE_PROJECT_DIR}`, so they work from any working directory and also when Claude Code runs
+the plugin from a copy.
 
 ## The MCP tools
 
