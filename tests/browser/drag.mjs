@@ -119,7 +119,7 @@ export default async function dragSuite(ctx) {
     await fit();
     [cx, cy] = await circle();
     if (v.touch) await page.touchscreen.tap(cx, cy); else await page.mouse.click(cx, cy);
-    await sleep(150);
+    await sleep(650);   /* the opened circle may fly into sight (deviation 17) */
     s = await state(page);
     ctx.check(`${tag}: a press without movement on the circle opens its folder view`, s.open && s.selected?.kind === 'group', s.selected);
     // ... and a drag from another circle (or, when none is beside the panel, from empty space)

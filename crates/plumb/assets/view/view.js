@@ -117,6 +117,29 @@ function empty() {
 
 /* ---- geometry ---- */
 function resize() { dpr = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
+/* Deviation 17: the graph area the open panel leaves uncovered (below the bar; left of the side
+   panel, or above the bottom sheet), as `fitTo` reckons it. */
+function uncovered() {
+  const right = W > 640 ? Math.min(480, W) : 0, bottom = W <= 640 ? H * 0.62 : 0;
+  return { x0: 0, x1: W - right, y0: 56, y1: H - bottom };
+}
+/* Opening a group keeps it in sight: when its centre is outside the uncovered area, or closer
+   to its edge than half the circle's radius, the view flies (450 ms) so that the circle is
+   centred there, at the same zoom unless the circle is larger than the area. */
+function revealGroup(i) {
+  const g = GR[i], u = uncovered(), aw = u.x1 - u.x0, ah = u.y1 - u.y0;
+  const cx = sx(g.x), cy = sy(g.y), rr = g.r * k, m = Math.min(rr / 2, aw / 4, ah / 4);
+  if (cx >= u.x0 + m && cx <= u.x1 - m && cy >= u.y0 + m && cy <= u.y1 - m) return;
+  const nk = Math.min(k, fitTo(g.x - g.r, g.x + g.r, g.y - g.r, g.y + g.r, 0.08).k);
+  flyTo({ k: nk, tx: u.x0 + aw / 2 - nk * g.x, ty: u.y0 + ah / 2 - nk * g.y });
+}
+/* Opening a document by its dot keeps the dot in sight: when it would be covered, the view
+   flies at the same zoom so that the dot is centred in the uncovered area. */
+function revealDoc(i) {
+  const n = D[i], u = uncovered(), x = sx(n.x), y = sy(n.y), m = 12;
+  if (x >= u.x0 + m && x <= u.x1 - m && y >= u.y0 + m && y <= u.y1 - m) return;
+  flyTo({ k, tx: (u.x0 + u.x1) / 2 - k * n.x, ty: (u.y0 + u.y1) / 2 - k * n.y });
+}
 function fitTo(x0, x1, y0, y1, padFrac = 0.1) {
   const top = 56, right = $('#drawer').classList.contains('open') && W > 640 ? Math.min(480, W) : 0;
   const bottom = $('#drawer').classList.contains('open') && W <= 640 ? H * 0.62 : 0;
@@ -303,6 +326,7 @@ function openGroup(i) {
   rel.append(list); body.append(rel);
   body.scrollTop = 0; openDrawer();
   draw();
+  revealGroup(i);
 }
 function zoomGroup(i) {
   const g = GR[i]; let f = fitTo(g.x - g.r, g.x + g.r, g.y - g.r, g.y + g.r, 0.08);
@@ -394,7 +418,7 @@ function openDoc(i, fly = true) {
     const want = Math.max(k, (T1 + 1.2) * kFit);
     const right = W > 640 ? Math.min(480, W) : 0, bottom = W <= 640 ? H * 0.62 : 0;
     flyTo({ k: want, tx: (W - right) / 2 - want * n.x, ty: (56 + (H - bottom)) / 2 - want * n.y });
-  }
+  } else revealDoc(i);
 }
 
 /* ---- navigation: pointer, wheel, pinch, buttons, keys ---- */

@@ -149,6 +149,40 @@ async function pressSel(page, v, sel) {
 }
 const settle = () => new Promise(r => setTimeout(r, 650));
 
+// Deviation 17 (contracts/html.md): the graph area an open panel leaves uncovered, written by
+// hand from the page geometry: below the 56 px bar; on the laptop (width > 640) left of the
+// 480 px side panel, on the phone above the bottom sheet (62 % of the height).
+const uncovered = v => v.vp.width > 640
+  ? { x0: 0, x1: v.vp.width - 480, y0: 56, y1: v.vp.height }
+  : { x0: 0, x1: v.vp.width, y0: 56, y1: v.vp.height - 0.62 * v.vp.height };
+// Where an opened group's circle is: its centre inside the uncovered area, and the share of the
+// circle's area inside it (sampled on a 41 × 41 grid).
+async function groupInView(page, v, i) {
+  const u = uncovered(v);
+  return page.evaluate((i, u) => {
+    const h = window.__plumbView, g = h.groups()[i], [cx, cy] = h.toScreen(g.x, g.y), r = g.r * h.zoom();
+    let all = 0, inside = 0;
+    for (let a = -20; a <= 20; a++) for (let b = -20; b <= 20; b++) {
+      const x = cx + (r * a) / 20, y = cy + (r * b) / 20;
+      if ((a * a + b * b) > 400) continue;
+      all++;
+      if (x >= u.x0 && x <= u.x1 && y >= u.y0 && y <= u.y1) inside++;
+    }
+    return { centre: cx >= u.x0 && cx <= u.x1 && cy >= u.y0 && cy <= u.y1, share: inside / all, at: [cx, cy, r] };
+  }, i, u);
+}
+async function checkGroupInView(ctx, page, v, tag, i) {
+  await settle();
+  const g = await groupInView(page, v, i);
+  ctx.check(`${tag}: the opened circle is in sight (centre and most of it beside the panel)`, g.centre && g.share > 0.5, g);
+}
+async function checkDocInView(ctx, page, v, tag, i) {
+  await settle();
+  const u = uncovered(v);
+  const [x, y] = await page.evaluate(i => { const h = window.__plumbView, d = h.documents()[i]; return h.toScreen(d.x, d.y); }, i);
+  ctx.check(`${tag}: the opened dot is in sight (beside the panel)`, x >= u.x0 && x <= u.x1 && y >= u.y0 && y <= u.y1, { x, y, u });
+}
+
 export default async function explore(ctx) {
   for (const v of ctx.viewports) {
     const file = ctx.view('invoicing');
@@ -179,9 +213,31 @@ export default async function explore(ctx) {
     ctx.check(`${tag}: folder stats line`, p.stats === rules.stats, p.stats);
     ctx.check(`${tag}: folder rows in path order with file name, label, incoming count`, same(p.rels, ['Documents', ...rules.rows]), p.rels);
     ctx.check(`${tag}: zoom button`, p.button === 'Zoom in on this folder', p.button);
-    ctx.check(`${tag}: the graph did not move on a click`, same((await view(page)).t, s0.t));
-    await ctx.sleep(300);   /* the panel has slid in */
+    await checkGroupInView(ctx, page, v, tag, gRules);
+    ctx.check(`${tag}: the zoom is kept when the circle fits`, (await view(page)).k === s0.k);
     await ctx.shot(page, `explore-folder-${v.name}`);
+
+    // Deviation 18 (laptop): a tooltip next to the open panel lies above it, not under it.
+    if (!v.touch) {
+      const [gx0, gy0] = await groupScreen(page, gRules);
+      await dragBy(page, v, gx0, gy0, Math.round(W - 480 - 20 - gx0), 0);
+      const [hx, hy] = (await groupScreen(page, gRules)).map(Math.round);
+      await page.mouse.move(hx - 1, hy);
+      await page.mouse.move(hx, hy);
+      await ctx.sleep(80);
+      const t = await page.evaluate(() => {
+        const tip = document.getElementById('tip'), r = tip.getBoundingClientRect(), d = document.getElementById('drawer').getBoundingClientRect();
+        // The tooltip takes no pointer events, so hit testing cannot see it: both are fixed
+        // children of <body> (one stacking context), so the larger z-index is drawn on top.
+        const ts = getComputedStyle(tip), ds = getComputedStyle(document.getElementById('drawer'));
+        const onTop = tip.parentElement === document.body && document.getElementById('drawer').parentElement === document.body
+          && ts.position === 'fixed' && ds.position === 'fixed' && Number(ts.zIndex) > Number(ds.zIndex);
+        return { shown: !tip.hidden, overDrawer: r.right > d.left, onTop, z: [ts.zIndex, ds.zIndex], r: [r.left, r.right] };
+      });
+      ctx.check(`${tag}: a tooltip reaching over the open panel is drawn above it`, t.shown && t.overDrawer && t.onTop, t);
+      await ctx.shot(page, `explore-tooltip-over-panel-${v.name}`);
+      await page.mouse.move(2, H - 2);
+    }
 
     // The zoom button flies to the group at the document level.
     await pressEl(page, v, await page.$('#zoomg'));
@@ -235,6 +291,7 @@ export default async function explore(ctx) {
 
     // Click the dot → document view.
     await press(page, v, ix, iy);
+    await checkDocInView(ctx, page, v, tag, dInv);
     p = await panel(page);
     ctx.check(`${tag}: click on a dot selects the document`, same(p.selected, { kind: 'doc', index: dInv }), p.selected);
     ctx.check(`${tag}: document view kind, label, ID`, p.open && p.kind === 'definition' && p.name === 'Invoice' && p.id === 'def-invoice', p);
@@ -250,7 +307,7 @@ export default async function explore(ctx) {
     // dots are visible; neither changes the selection.
     const freeX = W > 640 ? (W - Math.min(480, W)) / 2 : W / 2, freeY = W > 640 ? H / 2 : (56 + H * 0.38) / 2;
     const [px, py] = await docScreen(page, dInv);
-    await dragBy(page, v, 60, 200, freeX - px, freeY - py);
+    if (Math.abs(freeX - px) + Math.abs(freeY - py) > 10) await dragBy(page, v, 60, 200, freeX - px, freeY - py);
     await wheelTo(page, freeX, freeY, 2.35);
     await page.mouse.move(2, H - 2);
     await ctx.sleep(80);
@@ -299,7 +356,7 @@ export default async function explore(ctx) {
     await ctx.sleep(350);
     await pressSel(page, v, '#zfit');
     await settle();
-    const [cx, cy] = await docScreen(page, dInv);
+    let [cx, cy] = await docScreen(page, dInv);
     const gDefs = await groupIndex(page, 'definitions');
     const mid = T0 + (T1 - T0) * 0.5;
     await wheelTo(page, cx, cy, mid - 0.02);
@@ -307,8 +364,11 @@ export default async function explore(ctx) {
     await press(page, v, cx, cy);
     p = await panel(page);
     ctx.check(`${tag}: just below the midpoint (level ${below.level.toFixed(3)}) the group is picked`, below.level < 0.5 && same(p.selected, { kind: 'group', index: gDefs }), { level: below.level, sel: p.selected });
+    await checkGroupInView(ctx, page, v, tag, gDefs);
     await page.keyboard.press('Escape');
     await ctx.sleep(350);
+    // Opening the group may have moved it into sight: the dot's new place.
+    [cx, cy] = (await docScreen(page, dInv)).map(Math.round);
     await wheelTo(page, cx, cy, mid + 0.02);
     const above = await view(page);
     await press(page, v, cx, cy);
@@ -391,6 +451,7 @@ async function identity(ctx, v) {
   async function openCircle(i) {
     const [x, y] = await groupScreen(page, i);
     await press(page, v, x, y);
+    await checkGroupInView(ctx, page, v, tag, i);
     return panel(page);
   }
   let p = await openCircle(root);
@@ -465,7 +526,7 @@ async function nonFolder(ctx, v) {
       ctx.check(`${tag}: hover tooltip names the group and says "group"`, same(tip, c.tip), tip);
     }
     await press(page, v, x, y);
-    await ctx.sleep(300);
+    await checkGroupInView(ctx, page, v, tag, gi);
     let p = await panel(page);
     ctx.check(`${tag}: folder view of a non-folder group: kind, name, breadcrumb`, same(p.selected, { kind: 'group', index: gi }) && p.kind === c.kind && p.name === c.group && p.crumbs === c.crumbs && p.crumbButtons.length === 0, p);
     ctx.check(`${tag}: zoom button says group`, p.button === 'Zoom in on this group', p.button);

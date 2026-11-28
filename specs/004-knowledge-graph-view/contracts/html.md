@@ -64,6 +64,14 @@ One HTML document, UTF-8, `\n` line endings, no external reference of any kind:
 - Fly-to: 450 ms ease-in-out (0 ms with `prefers-reduced-motion`). Opening a document from the
   panel or search flies to it at zoom `max(k, 3.5 × kFit)`, centred in the area not covered by the
   panel; "zoom in on this folder" fits the group circle with at least `2.6 × kFit`.
+- Keeping the opened item in sight (deviation 17): the uncovered area is the canvas below the
+  56 px bar and left of the side panel (laptop) or above the bottom sheet (phone, 62 % of the
+  height). Opening a group (circle, breadcrumb or link) flies, as fly-to, so that its circle is
+  centred in the uncovered area when its centre is outside that area or closer to its edge than
+  half the circle's on-screen radius; the zoom is kept unless the circle does not fit, then it
+  zooms out just enough (the fit with 8 % padding). Opening a document by clicking its dot flies
+  at the same zoom to centre the dot when it is within 12 px of the area's edge or outside it.
+  Scrolling the panel never moves the view.
 - Hover: tooltip with label and `path · n link(s) to it` (document) or `name` and
   `n documents · click to open the folder` (group); pointer cursor over items, grab/grabbing for
   the canvas.
@@ -168,6 +176,8 @@ indices) — the last two so the tests read what was drawn (US1 T024).
 | 14 | No `<noscript>`, no CSP. | Both. | Edge case "no JavaScript"; defence in depth. |
 | 15 | The closed drawer keeps its shadow, which shows as a dark strip at the window's right edge (bottom edge on phones). | The closed drawer is hidden (`visibility: hidden`, no shadow) once it has slid out; it shows at once when opened. | Defect in the prototype (lead, US2). |
 | 16 | Counts always plural ("1 documents", "linked with 1 other folders", "1 link to it"). | A count of 1 is singular in the stats line, the tooltip and the header ("1 document", "1 other folder", "1 link to it"). | Grammar; the header rule "Counts of 1 are singular" applied everywhere. |
+| 17 | Opening a folder does not move the view; the opened circle can be under the drawer (laptop) or the sheet (phone), and a clicked dot can end up under the drawer. | The view flies so that the opened circle (or clicked dot) is centred in the area the panel leaves uncovered, zooming out only when the circle does not fit (see "Levels of detail and picking"). | Usability (owner, lead T041 review). |
+| 18 | The tooltip (z-index 4) can be drawn under the open drawer (z-index 5). | The tooltip lies above the drawer (z-index 6). | Usability (lead T041 review). |
 
 ## Test obligations (SC-003)
 
