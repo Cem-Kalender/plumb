@@ -105,8 +105,10 @@ async function drawerText(page, bad, layout) {
     if (b.scrollWidth > b.clientWidth) out.push(`panel ${b.scrollWidth} > ${b.clientWidth}`);
     if (c.scrollWidth > c.clientWidth) out.push(`breadcrumb ${c.scrollWidth} > ${c.clientWidth}`);
     for (const dd of b.querySelectorAll('.fields dd')) {
-      const xs = [...dd.querySelectorAll('.iso')].map(e => e.getBoundingClientRect().left);
-      if (xs.some((x, i) => i && !(x > xs[i - 1]))) out.push(`field items out of order: ${dd.textContent}`);
+      // in reading order: each item starts right of where the one before ends on that line,
+      // or on a later line (an item may itself wrap over several lines)
+      const rs = [...dd.querySelectorAll('.iso')].map(e => { const l = e.getClientRects(); return { first: l[0], last: l[l.length - 1] }; });
+      if (rs.some((r, i) => { if (!i) return false; const a = rs[i - 1].last, f = r.first; return !(f.top >= a.bottom - 1 || (Math.abs(f.top - a.top) < 2 && f.left >= a.right - 1)); })) out.push(`field items out of order: ${dd.textContent}`);
     }
     return { text: document.getElementById('drawer').textContent, bad: [...document.querySelectorAll(sel)].map(e => e.outerHTML.slice(0, 120)), out };
   }, CONTENT);
