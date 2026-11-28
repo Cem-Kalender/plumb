@@ -50,6 +50,32 @@ the file attached to a pull request or published by CI, and agents or CI that ru
 - **Dominant level**: the level whose opacity is at least one half at the current zoom; picking
   follows it (FR-021).
 
+## Clarifications
+
+### Session 2026-11-28 (product lead)
+
+- Q: When findings or input errors keep documents or references out of the view, does the page
+  say so? → A: Yes. The file is still written (exit 1 for findings, 5 for input errors, as
+  `graph`), and the page header carries one neutral line "Not shown: <n> documents and <m>
+  references with validation findings (run `plumb validate`)" (FR-005, FR-031).
+- Q: What if `group_by` names a list-valued field? → A: A configuration error (exit 3) when any
+  document type declares that field with a list kind (FR-012).
+- Q: Are `hide_ref_types` removed entirely or only not drawn? → A: Removed entirely: not drawn,
+  not counted, not listed, not used by the layout; the header names them (FR-014).
+- Q: What does a dot's size count? → A: Distinct other documents linking to it (also the folder
+  view's incoming count); group line weights count document-level links (FR-008, FR-019).
+- Q: Does `[view]` get a page title? → A: Yes, an optional `title` string, default "Knowledge
+  graph", used in the page's `<title>` and header; approved as an addition to the lead's key list
+  (FR-012, FR-026).
+- Lead confirmations of the draft's own choices: write refusals exit 5 and missing parents are not
+  created; reported path relative to the root as `guide`; `(top level)` group; groups identified
+  by (key, value); `exclude` entries `{field, eq|ne}` matched with OR, enum values checked; subtitle
+  and label rules; body subset rendering; search order; no MCP tool. The interactivity bound
+  (SC-007) is strict only on reference hardware (opt-in by an environment flag); in CI it is
+  measured and reported and fails only above 100 ms for a single redraw. The NIST-like view
+  fixture is a separate copy (`view-nist`), so no existing fixture or golden changes. The
+  production browser tests take the Chrome path from an environment variable.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Generate the view of a corpus with no configuration (Priority: P1) 🎯 MVP
@@ -213,7 +239,8 @@ silently empty view.
 **Why this priority**: Folder grouping already gives a sensible view of most corpora (US1); some
 corpora (the NIST-like catalogue) need categories.
 
-**Independent Test**: On the NIST-like fixture with `group_by = ["family", "dir"]` and
+**Independent Test**: On the NIST-like view fixture (a copy of 003's `nist-slice` with a
+`[view]` table) with `group_by = ["family", "dir"]` and
 `exclude = [{ field = "status", eq = "withdrawn" }]`, the report and the page show one group per
 family code, the withdrawn controls and enhancements are absent with their links, and the header
 states how many documents are hidden and why; each malformed `[view]` table of the error fixture
@@ -221,7 +248,7 @@ exits 3 with the expected key, code and suggestion.
 
 **Acceptance Scenarios**:
 
-1. **Given** `group_by = "family"` on the NIST-like fixture, **Then** documents are grouped by
+1. **Given** `group_by = "family"` on the NIST-like view fixture, **Then** documents are grouped by
    their `family` value (`QX`, `WK`); the family documents themselves carry the field and join
    their family's group.
 2. **Given** `group_by = ["family", "dir"]` and a document without a `family` value, **Then** it
@@ -399,7 +426,9 @@ says otherwise.
     (003/FR-015: a list field contains the value; a missing field never satisfies `eq` and always
     satisfies `ne`); the field must be declared by some document type; for an enum field the
     value must be one of its declared values;
-  - `hide_ref_types`: a list of reference type names of the schema.
+  - `hide_ref_types`: a list of reference type names of the schema;
+  - `title`: a non-empty string naming the knowledge base on the page (default
+    `Knowledge graph`).
   Unknown keys, unknown names and wrong value types are errors.
 - **FR-013**: A document is excluded when any `exclude` selector matches it. Excluded documents
   and their links are absent from the data, the counts, the layout and the search; the page header
@@ -448,7 +477,8 @@ says otherwise.
   fields (field-name order, as `plumb graph`'s `fields`), the rendered text (FR-033), "links to"
   and "linked from" lists (each entry: label, path, reference type; clicking flies to and opens
   that document), and a breadcrumb back to its group.
-- **FR-026**: The page header MUST state the number of documents, links and groups and the
+- **FR-026**: The page's title and header MUST show the configured `title` (FR-012). The header
+  MUST state the number of documents, links and groups and the
   grouping, plus the hidden documents (FR-013), the hidden reference types (FR-014), the
   `(no …)` group counts (FR-011) and incompleteness (FR-031) when they apply. It shows nothing
   else about state: no change, staleness, acknowledgement or escalation information anywhere.
@@ -518,9 +548,10 @@ says otherwise.
   byte-identical for the same inputs.
 - **FR-039**: The browser interaction tests MUST run as a separate script with node, a pinned
   `puppeteer-core` and an installed Chrome, outside `cargo test`, documented and runnable locally
-  and in CI, never a dependency of the binary. They really click, tap, scroll, swipe and drag,
+  and in CI, never a dependency of the binary; the Chrome executable is given by an environment
+  variable. They really click, tap, scroll, swipe and drag,
   with scrollbars shown, on the laptop (1280×700) and phone (390×844, touch) viewports, on: the
-  invoicing fixture (no configuration), the NIST-like fixture with `group_by` and `exclude`, the
+  invoicing fixture (no configuration), the NIST-like view fixture with `group_by` and `exclude`, the
   2,000-file generated corpus (performance), and the hostile-content fixture.
 - **FR-040**: No part of this feature may use an LLM, embeddings, fuzzy matching, a network, a
   server, file watching, git, or randomness.
@@ -536,7 +567,8 @@ says otherwise.
 
 ### Key Entities
 
-- **View configuration**: grouping keys (ordered), exclude selectors, hidden reference types.
+- **View configuration**: page title, grouping keys (ordered), exclude selectors, hidden reference
+  types.
 - **View document**: ID, label, type, path, group, incoming count, position, size, fields, body
   (unless `--no-text`).
 - **View link**: source and target document, reference type, class.
@@ -552,7 +584,7 @@ says otherwise.
 - **SC-001**: On the invoicing fixture with no configuration, the view shows exactly 4 groups and
   20 documents, with the hand-counted links and incoming counts (100% match with the hand-written
   expectation).
-- **SC-002**: On the NIST-like fixture with `group_by = ["family", "dir"]` and the withdrawn
+- **SC-002**: On the NIST-like view fixture with `group_by = ["family", "dir"]` and the withdrawn
   exclusion, the view shows one group per family and none of the withdrawn items (hand-written
   expectation, 100%).
 - **SC-003**: Each owner decision 1–9 is checked by at least one automated browser interaction
@@ -566,7 +598,10 @@ says otherwise.
 - **SC-006**: `plumb view` on the 2,000-file corpus completes in under 2 seconds on reference
   hardware (recorded in the benchmark documentation) and is under the instruction-count gate.
 - **SC-007**: In the 2,000-file browser test on reference hardware, no redraw during the scripted
-  pan and zoom sequence takes longer than 50 ms, and the median is under 16 ms.
+  pan and zoom sequence takes longer than 50 ms, and the median is under 16 ms. This bound is
+  asserted only when the run is marked as reference hardware (an environment flag); elsewhere
+  (CI) the times are measured and reported, and the test fails only when a single redraw exceeds
+  100 ms.
 - **SC-008**: On the hostile-content fixture, 0 injected scripts run and 0 elements derived from
   document markup exist in the page after opening every document; every hostile string is shown
   as literal text.
