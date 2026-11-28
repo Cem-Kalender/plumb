@@ -48,6 +48,22 @@ pub fn agents_skill(schema: &Schema, root: &str) -> PluginFile {
     }
 }
 
+/// The instructions file of Codex, Copilot and Cursor (plumb's managed block).
+pub const AGENTS_FILE: &str = "AGENTS.md";
+
+/// The lines every host's pointer block starts with (spec 005 FR-021): the corpus root and the
+/// skill path; each host adds its own lines.
+pub fn pointer_head(root: &str) -> Vec<String> {
+    vec![
+        format!(
+            "The plumb corpus root is `{root}`, relative to the project directory (the repository root)."
+        ),
+        format!(
+            "Read `{AGENTS_SKILL_FILE}` before creating, editing, moving or deleting knowledge base files; use the `plumb` MCP tools."
+        ),
+    ]
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layout {
     Plugin,
