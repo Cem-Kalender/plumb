@@ -30,6 +30,7 @@ pub mod status;
 pub mod text_change;
 pub mod textdiff;
 pub mod validate;
+pub mod view;
 mod work;
 
 /// The lock file at the corpus root (contracts/lock-format.md).
