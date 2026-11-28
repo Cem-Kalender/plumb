@@ -13,6 +13,7 @@ use super::{HookInput, HookOutput};
 
 pub mod claude;
 pub mod codex;
+pub mod cursor;
 
 #[cfg(test)]
 mod test_host;
@@ -148,11 +149,27 @@ impl Host {
 
 /// Every host, in HostId order (data-model.md `HostId`).
 #[cfg(not(test))]
-pub static HOSTS: &[&Host] = &[&claude::HOST, &codex::HOST];
+pub static HOSTS: &[&Host] = &[&claude::HOST, &codex::HOST, &cursor::HOST];
 
 /// Every host, in HostId order, plus the dummy host of the FR-033 structural test.
 #[cfg(test)]
-pub static HOSTS: &[&Host] = &[&claude::HOST, &codex::HOST, &test_host::HOST];
+pub static HOSTS: &[&Host] = &[&claude::HOST, &codex::HOST, &cursor::HOST, &test_host::HOST];
+
+/// The double-run guard of the Claude adapter's stop (FR-013, research R10,
+/// contracts/hosts/claude-code.md §2): the host whose marker the payload carries at the top
+/// level and whose own plumb stop hook is configured below `project`. `None`: the Claude
+/// adapter acts as in 002.
+pub fn double_run_owner(input: &Result<String, String>, project: &Path) -> Option<&'static Host> {
+    let payload = serde_json::from_str::<Value>(input.as_ref().ok()?).ok()?;
+    let payload = payload.as_object()?;
+    HOSTS
+        .iter()
+        .copied()
+        .find(|h| match (h.marker, h.own_stop_probe) {
+            (Some(marker), Some(probe)) => payload.contains_key(marker) && probe(project),
+            _ => false,
+        })
+}
 
 /// The `--host` value `all`.
 pub const ALL: &str = "all";
@@ -197,6 +214,41 @@ pub fn resolve(sel: &[HostSel]) -> Vec<&'static Host> {
             })
         })
         .collect()
+}
+
+/// FR-025: the pointer-block lines generated from `host`'s parity entries and minimum versions:
+/// one line with the minimum version of each surface, then one line per entry with a gap or
+/// caveat, naming the host, the capability, the gap and the existing CI check that stands in
+/// for it (or, where there is none, saying so).
+pub fn gap_lines(host: &Host) -> Vec<String> {
+    let versions: Vec<String> = host
+        .min_versions
+        .iter()
+        .map(|m| match m.version {
+            "not stated" => format!("{} not stated by the sources", m.surface),
+            v => format!("{} {v}", m.surface),
+        })
+        .collect();
+    let mut lines = Vec::new();
+    if !versions.is_empty() {
+        lines.push(format!(
+            "{}: minimum version: {}.",
+            host.display,
+            versions.join("; ")
+        ));
+    }
+    lines.extend(host.parity.iter().filter_map(|e| {
+        e.gap.map(|g| match e.fallback {
+            Some(f) => format!(
+                "{} ({}): {g}; CI stand-in: {}.",
+                host.display,
+                e.capability,
+                f.strip_prefix("CI: ").unwrap_or(f)
+            ),
+            None => format!("{} ({}): {g}; no CI stand-in.", host.display, e.capability),
+        })
+    }));
+    lines
 }
 
 /// The parity summary table (contracts/parity.md "Summary"): one row per capability, one column
@@ -362,13 +414,16 @@ mod tests {
         let mut lines = t.lines();
         assert_eq!(
             lines.next(),
-            Some("| Capability | Claude Code | Codex CLI | Test host |")
+            Some("| Capability | Claude Code | Codex CLI | Cursor | Test host |")
         );
-        assert_eq!(lines.next(), Some("|------------|---|---|---|"));
-        assert_eq!(lines.next(), Some("| C1 | confirmed | unverified | gap |"));
+        assert_eq!(lines.next(), Some("|------------|---|---|---|---|"));
         assert_eq!(
             lines.next(),
-            Some("| C2 | confirmed | confirmed | confirmed |")
+            Some("| C1 | confirmed | unverified | gap | gap |")
+        );
+        assert_eq!(
+            lines.next(),
+            Some("| C2 | confirmed | confirmed | confirmed | confirmed |")
         );
         assert_eq!(t.lines().count(), 9);
     }
@@ -435,12 +490,70 @@ mod tests {
         );
     }
 
+    /// FR-025: the generated lines name the host, capability, gap and CI stand-in (or its
+    /// absence) of every entry with a gap, and the minimum versions.
+    #[test]
+    fn gap_lines_name_gap_and_stand_in() {
+        assert_eq!(
+            gap_lines(&test_host::HOST),
+            [
+                "Test host: minimum version: Test host not stated by the sources.",
+                "Test host (C1): no post-edit hook; CI stand-in: CI.",
+            ]
+        );
+        static PARITY: [ParityEntry; 2] = [
+            ParityEntry {
+                capability: "C2",
+                route: "r",
+                level: Level::Confirmed,
+                tests: &[],
+                sources: &[],
+                gap: Some("a cap"),
+                fallback: None,
+            },
+            ParityEntry {
+                capability: "C3",
+                route: "r",
+                level: Level::Gap,
+                tests: &[],
+                sources: &[],
+                gap: Some("no route"),
+                fallback: Some("CI: plumb stale"),
+            },
+        ];
+        static VERSIONS: [MinVersion; 2] = [
+            MinVersion {
+                surface: "A CLI",
+                version: "1.2",
+                source: "s",
+            },
+            MinVersion {
+                surface: "An IDE",
+                version: "not stated",
+                source: "s",
+            },
+        ];
+        let h = Host {
+            parity: &PARITY,
+            min_versions: &VERSIONS,
+            ..test_host::HOST
+        };
+        assert_eq!(
+            gap_lines(&h),
+            [
+                "Test host: minimum version: A CLI 1.2; An IDE not stated by the sources.",
+                "Test host (C2): a cap; no CI stand-in.",
+                "Test host (C3): no route; CI stand-in: plumb stale.",
+            ]
+        );
+    }
+
     #[test]
     fn host_values_and_unknown_names() {
         assert!(matches!(parse_host("all"), Ok(HostSel::All)));
         assert_eq!(
             parse_host("vim").unwrap_err(),
-            "unknown host `vim`; valid hosts: claude-code, codex, test-host, all"
+            "unknown host `vim`; valid hosts: claude-code, codex, cursor, test-host, all"
         );
         let both = resolve(&[
             HostSel::One(&test_host::HOST),

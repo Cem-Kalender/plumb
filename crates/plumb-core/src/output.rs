@@ -187,6 +187,10 @@ pub struct HookResult {
     /// and when the check could not run (errors).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub outcome: Option<crate::completion::Outcome>,
+    /// Spec 005 (FR-013): `true` when `hook claude stop` stayed silent because the host running
+    /// it (Cursor, Copilot) has its own plumb stop hook; absent otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub silent: bool,
 }
 
 /// The `result` of `hook <host> <event>` for the hosts added in spec 005 with `--format json`

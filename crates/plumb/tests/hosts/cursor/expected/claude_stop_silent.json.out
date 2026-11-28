@@ -1,0 +1,12 @@
+{
+  "plumb_format": 1,
+  "command": "hook claude stop",
+  "complete": true,
+  "result": {
+    "claude": null,
+    "truncated": false,
+    "omitted": 0,
+    "silent": true
+  },
+  "errors": []
+}

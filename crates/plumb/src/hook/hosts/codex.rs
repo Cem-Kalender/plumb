@@ -64,17 +64,14 @@ pub const POINTER_LINES: [&str; 4] = [
     "Codex CLI: the hooks need git and a POSIX shell (the project directory comes from git rev-parse --show-toplevel).",
 ];
 
-/// The Codex lines of the `AGENTS.md` block (FR-021, FR-025): [`POINTER_LINES`], then every gap
-/// or caveat of the parity entries, one line each.
+/// The Codex lines of the `AGENTS.md` block (FR-021, FR-025): [`POINTER_LINES`], then the
+/// minimum version and every gap or caveat of the parity entries with its CI stand-in
+/// ([`super::gap_lines`]).
 fn pointer_lines() -> Vec<String> {
     POINTER_LINES
         .iter()
         .map(|l| l.to_string())
-        .chain(
-            PARITY
-                .iter()
-                .filter_map(|e| e.gap.map(|g| format!("Codex CLI ({}): {g}.", e.capability))),
-        )
+        .chain(super::gap_lines(&HOST))
         .collect()
 }
 
@@ -293,8 +290,7 @@ const AGENTS_DOC: (&str, &str) = (
 );
 
 /// The fallback of every Codex gap (contracts/parity.md, docs/ci.md).
-const CI: &str =
-    "CI: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check";
+const CI: &str = "plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check";
 
 /// contracts/parity.md "Codex CLI".
 static PARITY: &[ParityEntry] = &[
@@ -312,7 +308,7 @@ static PARITY: &[ParityEntry] = &[
             "unverified: issues 26751 (open) and 26729 report PostToolUse not firing for apply_patch; when it does not fire the agent gets no feedback after edits (e2e: tests/e2e/hosts/codex/run.sh)",
         ),
         fallback: Some(
-            "the guide's own steps (plumb impact, plumb requirements), the stop check, CI: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check",
+            "plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check; before that, the guide's own steps (plumb impact, plumb requirements) and the stop check",
         ),
     },
     ParityEntry {
@@ -339,7 +335,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "unverified: whether systemMessage is shown to the user (e2e: tests/e2e/hosts/codex/run.sh)",
         ),
-        fallback: Some("CI: plumb stale (exit 6 while items wait on the user)"),
+        fallback: Some("plumb stale (exit 6 while items wait on the user)"),
     },
     ParityEntry {
         capability: "C4",
@@ -389,23 +385,35 @@ mod tests {
     use super::{PARITY, POINTER_LINES, patch_paths, pointer_lines};
 
     /// FR-025: the `AGENTS.md` lines state every gap of the Codex parity entries, one line
-    /// each, and the conditions (trust, git and a POSIX shell).
+    /// each with its CI stand-in (or that there is none), the minimum version, and the
+    /// conditions (trust, git and a POSIX shell).
     #[test]
     fn pointer_lines_state_every_gap() {
         let lines = pointer_lines();
-        let gaps: Vec<&str> = PARITY.iter().filter_map(|e| e.gap).collect();
-        assert_eq!(gaps.len(), 5, "C1, C2, C3, C4, C6");
-        for g in gaps {
-            assert_eq!(lines.iter().filter(|l| l.contains(g)).count(), 1, "{g}");
+        let mut gaps = 0;
+        for e in PARITY {
+            let Some(g) = e.gap else { continue };
+            gaps += 1;
+            let line = format!("Codex CLI ({}): {g}; ", e.capability);
+            let found: Vec<&String> = lines.iter().filter(|l| l.starts_with(&line)).collect();
+            assert_eq!(found.len(), 1, "{line}");
+            match e.fallback {
+                Some(f) => assert!(found[0].ends_with(&format!(
+                    "; CI stand-in: {}.",
+                    f.strip_prefix("CI: ").unwrap_or(f)
+                ))),
+                None => assert!(found[0].ends_with("; no CI stand-in.")),
+            }
         }
+        assert_eq!(gaps, 5, "C1, C2, C3, C4, C6");
+        assert!(lines.contains(&"Codex CLI: minimum version: Codex CLI 0.124.0.".to_string()));
         for condition in [
             "trusted again after plumb plugin regenerates them",
             "need git and a POSIX shell",
         ] {
             assert!(lines.iter().any(|l| l.contains(condition)), "{condition}");
         }
-        assert_eq!(lines.len(), POINTER_LINES.len() + 5);
-        assert!(lines.iter().all(|l| l.starts_with("Codex CLI")));
+        assert_eq!(lines.len(), POINTER_LINES.len() + 1 + 5);
     }
 
     fn paths(patch: &str) -> Vec<String> {
