@@ -129,3 +129,78 @@ pub fn generated_broken_corpus(seed: u64, files: usize) -> tempfile::TempDir {
     write("manifest.json", &m);
     dir
 }
+
+/// `text` with every occurrence of the directories `dirs` replaced by `placeholder`: the path as
+/// written, and as it appears inside a JSON string and inside a JSON string within a JSON string
+/// (an MCP tool result's text). On Windows the path also appears without the `\\?\` prefix a
+/// canonicalized path carries, the path separators after the placeholder are written `/` (as
+/// the goldens, made on Unix, have them), and the filesystem root a search reached
+/// ("up to `C:\`") is written `/`. On Unix only the directories are replaced.
+pub fn redact_dir(text: &str, dirs: &[&Path], placeholder: &str) -> String {
+    let esc = |s: &str| {
+        let q = serde_json::to_string(s).unwrap();
+        q[1..q.len() - 1].to_string()
+    };
+    // (form, separator as it appears in that form), longest first
+    let mut forms: Vec<(String, String)> = Vec::new();
+    let mut roots: Vec<String> = Vec::new();
+    for d in dirs {
+        let raw = d.to_string_lossy().into_owned();
+        let mut variants = vec![raw.clone()];
+        if let Some(short) = raw.strip_prefix(r"\\?\") {
+            variants.push(short.to_string());
+        }
+        for v in variants {
+            if cfg!(windows)
+                && let Some(root) = Path::new(&v).ancestors().last()
+            {
+                roots.push(root.to_string_lossy().into_owned());
+            }
+            let (mut f, mut sep) = (v, std::path::MAIN_SEPARATOR.to_string());
+            for _ in 0..3 {
+                forms.push((f.clone(), sep.clone()));
+                f = esc(&f);
+                sep = esc(&sep);
+            }
+        }
+    }
+    forms.sort_by_key(|f| std::cmp::Reverse(f.0.len()));
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    'scan: while !rest.is_empty() {
+        for (form, sep) in &forms {
+            if let Some(after) = rest.strip_prefix(form.as_str()) {
+                out.push_str(placeholder);
+                rest = after;
+                // the rest of the path, with `/` for the separator (Windows only; on Unix it
+                // already is `/`)
+                if cfg!(windows) {
+                    while let Some(after) = rest.strip_prefix(sep.as_str()) {
+                        let n = after
+                            .find(|c: char| !(c.is_alphanumeric() || "._-~".contains(c)))
+                            .unwrap_or(after.len());
+                        if n == 0 {
+                            break;
+                        }
+                        out.push('/');
+                        out.push_str(&after[..n]);
+                        rest = &after[n..];
+                    }
+                }
+                continue 'scan;
+            }
+        }
+        let c = rest.chars().next().unwrap();
+        out.push(c);
+        rest = &rest[c.len_utf8()..];
+    }
+    for root in roots {
+        let (mut f, mut i) = (root, 0);
+        while i < 3 {
+            out = out.replace(&format!("up to `{f}`"), "up to `/`");
+            f = esc(&f);
+            i += 1;
+        }
+    }
+    out
+}

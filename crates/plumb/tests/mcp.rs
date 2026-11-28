@@ -3,6 +3,7 @@
 //! tool with the CLI's JSON (SC-017), and the process-level lifecycle (exit 0 on end of input,
 //! never blocking on a closed stdin). Every test that runs the server has a timeout.
 
+mod common;
 mod mcp_session;
 
 use std::collections::BTreeMap;
@@ -22,7 +23,7 @@ fn assert_session(name: &str, args: &[&str], dir: &Path, subst: &[(&str, Value)]
     let s = serve(args, dir, steps, Some(1), &WalkdirLister);
     assert_eq!(s.code, 0, "{name}: {}", s.stderr);
     assert_eq!(s.stderr, "", "{name}");
-    let got = s.stdout.replace(dir.to_str().unwrap(), "<DIR>");
+    let got = common::redact_dir(&s.stdout, &[dir], "<DIR>");
     let (g, e): (Vec<&str>, Vec<&str>) = (got.lines().collect(), expected.lines().collect());
     for (i, (a, b)) in g.iter().zip(&e).enumerate() {
         assert_eq!(a, b, "{name}: message {} differs", i + 1);

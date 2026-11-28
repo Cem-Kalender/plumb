@@ -214,10 +214,7 @@ fn one(fmt: &str, args: &[&str], setup: &dyn Fn() -> Setup) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ");
-    let clean = |t: &str| {
-        t.replace(&*root.to_string_lossy(), "<dir>")
-            .replace(&*s.dir.path().to_string_lossy(), "<dir>")
-    };
+    let clean = |t: &str| common::redact_dir(t, &[&root, s.dir.path()], "<dir>");
     format!(
         "== {fmt}: exit {}; locks: {lock}\n-- stdout\n{}\n-- stderr\n{}\n",
         out.code,

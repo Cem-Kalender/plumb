@@ -23,13 +23,19 @@ fn project() -> tempfile::TempDir {
     dir
 }
 
+/// `s` as the inside of a JSON string (a Windows path's `\` escaped).
+fn js(s: &str) -> String {
+    let q = serde_json::to_string(s).unwrap();
+    q[1..q.len() - 1].to_string()
+}
+
 /// `plumb [--expect-version v] --root kb hook claude <event>` with the recorded stdin.
 fn hook(dir: &Path, version: Option<&str>, event: &str, stdin_file: &str, file: &str) -> String {
     let stdin = std::fs::read_to_string(fixture_dir("hooks/stdin").join(stdin_file))
         .unwrap()
-        .replace("{CWD}", dir.to_str().unwrap())
+        .replace("{CWD}", &js(dir.to_str().unwrap()))
         .replace("{TRANSCRIPT}", "transcript.jsonl")
-        .replace("{FILE_PATH}", dir.join(file).to_str().unwrap());
+        .replace("{FILE_PATH}", &js(dir.join(file).to_str().unwrap()));
     let env = Env {
         cwd: dir.to_path_buf(),
         lister: &WalkdirLister,
