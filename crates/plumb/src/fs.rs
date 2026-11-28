@@ -224,9 +224,30 @@ pub fn load_schema(root: &Path) -> Result<Schema, LoadError> {
     Ok(schema)
 }
 
+/// Whether discovery would load the corpus-relative path `rel` (`/`-separated) as a corpus
+/// file: included by `corpus.include`, not excluded by `corpus.exclude` nor inside a pruned
+/// directory (004: `plumb view` never writes onto a corpus file, contracts/cli.md).
+pub fn is_corpus_path(schema: &plumb_core::schema::Schema, rel: &str) -> bool {
+    let mut errors = Vec::new();
+    let include = globset(&schema.corpus.include, "corpus.include", &mut errors);
+    let exclude = globset(&schema.corpus.exclude, "corpus.exclude", &mut errors);
+    let pruner = Pruner::new(&schema.corpus.exclude);
+    let parent = Path::new(rel).parent().unwrap_or(Path::new(""));
+    include.is_match(rel) && !exclude.is_match(rel) && !pruner.prunes(parent)
+}
+
 /// Load the corpus under `root`: schema, matching files (sorted by `RelPath`), lock, acks and
 /// escalations.
 pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError> {
+    let mut corpus = load_corpus_files(root, lister)?;
+    load_state_files(root, &mut corpus);
+    Ok(corpus)
+}
+
+/// Load the schema and the corpus files under `root` only, without plumb's state files
+/// (`plumb.lock`, `plumb.acks`, `plumb.escalations`, `plumb.snapshot`): for `plumb view`,
+/// which never reads them (004 contracts/cli.md).
+pub fn load_corpus_files(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError> {
     let schema = load_schema(root)?;
     let mut glob_errors = Vec::new();
     let include = globset(&schema.corpus.include, "corpus.include", &mut glob_errors);
@@ -319,7 +340,12 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
             },
         }
     }
+    corpus.input_errors.sort();
+    Ok(corpus)
+}
 
+/// Read plumb's state files into `corpus` (part of [`load_corpus`]).
+fn load_state_files(root: &Path, corpus: &mut Corpus) {
     match read_optional(&root.join(LOCK_FILE)) {
         Ok(None) => {}
         Ok(Some(text)) => {
@@ -379,7 +405,6 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
         }),
     }
     corpus.input_errors.sort();
-    Ok(corpus)
 }
 
 /// The snapshot supplied with an explicit baseline (002 FR-017, contracts/cli.md `stale`):
