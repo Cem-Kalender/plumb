@@ -352,8 +352,8 @@ The version notice line is added after capping, as today (it fits in the reserve
   `.agents/skills`), the MCP server in `.mcp.json`, the pointer block's text in `CLAUDE.md`
   (Claude Code's instructions file), and the generated pre-commit check installed. Reduced set:
   S1 (cascade), S4 (inherited stale state), S5 (conflict with a regulation), S7 (rename), two
-  repetitions each (8 runs, ≤ $6 each). Reported in `evals/agent/results/neutral.md` next to the
-  `plugin` setup's numbers; not a gate. The second option of decision 10 (adapters through a
+  repetitions each (8 runs, ≤ $6 each), plus the same 8 on the `plugin` setup with the same
+  build for comparison (16 runs, ≤ $96). Reported in `evals/agent/results/neutral.md`; not a gate. The second option of decision 10 (adapters through a
   generic harness) is not run: it measures the adapters, which the contract tests already cover.
 
 ## R19 Minimum versions (FR-002)
