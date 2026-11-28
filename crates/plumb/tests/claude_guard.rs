@@ -974,6 +974,182 @@ fn host_text_reads_each_documented_shape() {
     }
 }
 
+// ---- the duplicate-run guard: GitHub Copilot (T037, contracts/hosts/claude-code.md §2) ----
+
+/// Copilot's own plumb stop hook as `plumb plugin --host copilot` writes it for the root `.`.
+const COPILOT_HOOK: &str = "{\n  \"version\": 1,\n  \"hooks\": {\n    \"agentStop\": [\n      {\n        \"type\": \"command\",\n        \"bash\": \"plumb --expect-version 0.1.0 --project-dir \\\"$(git rev-parse --show-toplevel)\\\" --root \\\".\\\" hook copilot stop\",\n        \"timeoutSec\": 60\n      }\n    ]\n  }\n}\n";
+
+/// `.github/hooks/plumb.json` below the setup's directory with `content`.
+fn with_copilot_hook(s: Setup, content: &str) -> Setup {
+    let dir = s.dir.path().join(".github/hooks");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("plumb.json"), content).unwrap();
+    s
+}
+
+/// A Copilot payload fixture (`tests/hosts/copilot/payloads/`) with `{CWD}` and `{FILE_PATH}`.
+fn copilot_payload(name: &str, cwd: &Path, file: &str) -> String {
+    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/hosts/copilot/payloads")
+        .join(name);
+    std::fs::read_to_string(p)
+        .unwrap()
+        .replace("{FILE_PATH}", &js(file))
+        .replace("{CWD}", &js(&cwd.to_string_lossy()))
+        .trim_end()
+        .to_string()
+}
+
+/// A stop setup with Copilot's Claude-format stop payload (top-level `timestamp`).
+fn copilot_marked_stop(c: (tempfile::TempDir, PathBuf)) -> Setup {
+    let (d, p) = c;
+    let stdin = copilot_payload("claude_stop_with_timestamp.json", &p, "");
+    setup_at(d, p, stdin)
+}
+
+/// The small-impact corpus with every stale pair acknowledged: the stop is complete and writes
+/// the lock (as `stop_pass`).
+fn passing_corpus() -> (tempfile::TempDir, PathBuf) {
+    let c = corpus("hooks", Some("small-impact"));
+    for (dependent, dependency) in [
+        ("proc-approval#step-1", "rule-payment-terms#limits"),
+        ("proc-archive", "rule-payment-terms"),
+    ] {
+        cli_ok(
+            &c.1,
+            &[
+                "ack",
+                dependent,
+                "--on",
+                dependency,
+                "--reason",
+                "Reviewed.",
+            ],
+        );
+    }
+    c
+}
+
+/// A silent run: no stdout, no lock written; `--format json` says `silent: true`.
+const SILENT: &str = "== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged\n-- stdout\n\n-- stderr\n\n== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged\n-- stdout\n{\n  \"plumb_format\": 1,\n  \"command\": \"hook claude stop\",\n  \"complete\": true,\n  \"result\": {\n    \"claude\": null,\n    \"truncated\": false,\n    \"omitted\": 0,\n    \"silent\": true\n  },\n  \"errors\": []\n}\n\n-- stderr\n\n";
+
+fn silent(args: &[&str], setup: impl Fn() -> Setup) -> String {
+    format!("{}{}", one("text", args, &setup), one("json", args, &setup))
+}
+
+/// Copilot runs `.claude/settings.json` too: with its own plumb stop hook present, the Claude
+/// stop adapter stays silent and writes nothing, blocked or complete.
+#[test]
+fn copilot_marker_with_copilot_stop_hook_is_silent() {
+    let blocked = || {
+        with_copilot_hook(
+            copilot_marked_stop(corpus("hooks", Some("small-impact"))),
+            COPILOT_HOOK,
+        )
+    };
+    assert_eq!(silent(&STOP, blocked), SILENT);
+    let complete = || with_copilot_hook(copilot_marked_stop(passing_corpus()), COPILOT_HOOK);
+    assert_eq!(silent(&STOP, complete), SILENT);
+    // With a version notice too: nothing is printed.
+    let mut args = vec!["--expect-version", "9.9.9"];
+    args.extend_from_slice(&STOP);
+    let text = one("text", &args, &complete);
+    assert_eq!(
+        text,
+        "== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged\n-- stdout\n\n-- stderr\n\n"
+    );
+}
+
+/// Copilot's documented command fields (`bash`, `powershell`, `command`): each one holding
+/// plumb's stop command is Copilot's own plumb stop hook.
+#[test]
+fn copilot_probe_accepts_every_command_field() {
+    for field in ["bash", "powershell", "command"] {
+        let probe = format!(
+            "{{\"version\": 1, \"hooks\": {{\"agentStop\": [{{\"type\": \"command\", \"{field}\": \"plumb --root . hook copilot stop\"}}]}}}}\n"
+        );
+        let setup = || {
+            with_copilot_hook(
+                copilot_marked_stop(corpus("hooks", Some("small-impact"))),
+                &probe,
+            )
+        };
+        assert_eq!(silent(&STOP, setup), SILENT, "{field}");
+    }
+}
+
+/// The marker without Copilot's own hook: the 002 behaviour, byte for byte (the pinned
+/// `stop_block` and `stop_pass` outputs).
+#[test]
+fn copilot_marker_without_copilot_hook_acts() {
+    guard("stop_block", &STOP, || {
+        copilot_marked_stop(corpus("hooks", Some("small-impact")))
+    });
+    guard("stop_pass", &STOP, || copilot_marked_stop(passing_corpus()));
+}
+
+/// The post-edit adapter is never silenced: no host has a plumb post-edit hook of its own.
+#[test]
+fn marker_post_edit_always_acts() {
+    guard("post_small", &POST, || {
+        let (d, p) = corpus("hooks", Some("small-impact"));
+        let file = abs(&p, "rules/payment-terms.md");
+        let stdin = copilot_payload("claude_post_tool_use_with_timestamp.json", &p, &file);
+        with_copilot_hook(setup_at(d, p, stdin), COPILOT_HOOK)
+    });
+}
+
+/// An unreadable, unparseable or unrelated probe file counts as "not present": the adapter acts.
+#[test]
+fn marker_with_unparseable_probe_acts() {
+    for probe in [
+        "{",
+        "[]",
+        "{\"version\": 1, \"hooks\": {}}\n",
+        "{\"version\": 1, \"hooks\": {\"agentStop\": {\"bash\": \"plumb hook copilot stop\"}}}\n",
+        // Another event, or another command, is not Copilot's plumb stop hook.
+        "{\"version\": 1, \"hooks\": {\"sessionEnd\": [{\"type\": \"command\", \"bash\": \"plumb hook copilot stop\"}]}}\n",
+        "{\"version\": 1, \"hooks\": {\"agentStop\": [{\"type\": \"command\", \"bash\": \"plumb hook claude stop\"}]}}\n",
+    ] {
+        guard("stop_block", &STOP, || {
+            with_copilot_hook(
+                copilot_marked_stop(corpus("hooks", Some("small-impact"))),
+                probe,
+            )
+        });
+    }
+    // A directory where the file should be: unreadable.
+    guard("stop_block", &STOP, || {
+        let s = copilot_marked_stop(corpus("hooks", Some("small-impact")));
+        std::fs::create_dir_all(s.dir.path().join(".github/hooks/plumb.json")).unwrap();
+        s
+    });
+}
+
+/// Claude Code's documented payloads (no `timestamp`) with Copilot's plumb hook present: the
+/// 002 outputs, byte for byte (the pinned `post_small`, `stop_block`, `stop_pass`).
+#[test]
+fn claude_payload_acts() {
+    guard("post_small", &POST, || {
+        with_copilot_hook(
+            post(
+                corpus("hooks", Some("small-impact")),
+                "rules/payment-terms.md",
+            ),
+            COPILOT_HOOK,
+        )
+    });
+    guard("stop_block", &STOP, || {
+        with_copilot_hook(
+            stop(corpus("hooks", Some("small-impact")), "stop.json"),
+            COPILOT_HOOK,
+        )
+    });
+    guard("stop_pass", &STOP, || {
+        with_copilot_hook(stop(passing_corpus(), "stop.json"), COPILOT_HOOK)
+    });
+}
+
 // ---- the double-run guard for Cursor (spec 005 T045, FR-013, research R10) ----
 
 /// A Cursor payload fixture (`hosts/cursor/payloads/`).

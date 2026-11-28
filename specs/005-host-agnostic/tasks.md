@@ -144,17 +144,17 @@ byte-identical; `--host claude-code` equals no `--host`.
 
 ### Tests (write first)
 
-- [ ] T034 [P] [US3] Payload fixtures (research R3): camelCase `agent_stop.json`, `agent_stop_continued.json`, PascalCase `stop_pascal.json`, `not_json.txt`, plus Claude-format payloads carrying `timestamp` for the guard, `SOURCE.md`, in `crates/plumb/tests/hosts/copilot/payloads/`
-- [ ] T035 [P] [US3] Hand-written expected outputs per contracts/hosts/copilot.md in `crates/plumb/tests/hosts/copilot/expected/`
-- [ ] T036 [US3] Contract tests listed in contracts/hosts/copilot.md in `crates/plumb/tests/host_copilot.rs`
-- [ ] T037 [P] [US3] Guard tests for Copilot (`copilot_marker_with_copilot_stop_hook_is_silent`, `copilot_marker_without_copilot_hook_acts`, `marker_post_edit_always_acts`, `marker_with_unparseable_probe_acts`, `claude_payload_acts` with Copilot's hook file present) in `crates/plumb/tests/claude_guard.rs`
-- [ ] T038 [P] [US3] Hand-written generation goldens `examples/hosts/copilot/` (`.github/hooks/plumb.json` with the `bash` command, `.github/mcp.json`, skill, `AGENTS.md` block); root `.mcp.json` unchanged, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [X] T034 [P] [US3] Payload fixtures (research R3): camelCase `agent_stop.json`, `agent_stop_continued.json`, PascalCase `stop_pascal.json`, `not_json.txt`, plus Claude-format payloads carrying `timestamp` for the guard, `SOURCE.md`, in `crates/plumb/tests/hosts/copilot/payloads/`
+- [X] T035 [P] [US3] Hand-written expected outputs per contracts/hosts/copilot.md in `crates/plumb/tests/hosts/copilot/expected/`
+- [X] T036 [US3] Contract tests listed in contracts/hosts/copilot.md in `crates/plumb/tests/host_copilot.rs`
+- [X] T037 [P] [US3] Guard tests for Copilot (`copilot_marker_with_copilot_stop_hook_is_silent`, `copilot_marker_without_copilot_hook_acts`, `marker_post_edit_always_acts`, `marker_with_unparseable_probe_acts`, `claude_payload_acts` with Copilot's hook file present) in `crates/plumb/tests/claude_guard.rs`
+- [X] T038 [P] [US3] Hand-written generation goldens `examples/hosts/copilot/` (`.github/hooks/plumb.json` with the `bash` command, `.github/mcp.json`, skill, `AGENTS.md` block); root `.mcp.json` unchanged, in `crates/plumb/tests/cli_plugin_hosts.rs`
 
 ### Implementation
 
-- [ ] T039 [US3] Copilot module in `crates/plumb/src/hook/hosts/copilot.rs`; registered in `HOSTS`; the `hook <host> <event>` dispatch comes from the registry (no host literal in `crates/plumb/src/cli.rs`)
-- [ ] T040 [US3] The guard (data-model.md "Guard state": host `marker`, `own_stop_probe`) in `crates/plumb/src/hook/hosts/claude.rs`; T001–T003 stay green
-- [ ] T041 [US3] Copilot file specs in `crates/plumb/src/hook/hosts/copilot.rs`; outputs in `crates/plumb/tests/determinism.rs`; write `examples/hosts/copilot/` and confirm equality with T038
+- [X] T039 [US3] Copilot module in `crates/plumb/src/hook/hosts/copilot.rs`; registered in `HOSTS`; the `hook <host> <event>` dispatch comes from the registry (no host literal in `crates/plumb/src/cli.rs`)
+- [X] T040 [US3] The guard (data-model.md "Guard state": host `marker`, `own_stop_probe`) in `crates/plumb/src/hook/hosts/claude.rs`; T001–T003 stay green
+- [X] T041 [US3] Copilot file specs in `crates/plumb/src/hook/hosts/copilot.rs`; outputs in `crates/plumb/tests/determinism.rs`; write `examples/hosts/copilot/` and confirm equality with T038
 
 **Checkpoint**: Copilot block ported; gaps stated; no double run.
 
