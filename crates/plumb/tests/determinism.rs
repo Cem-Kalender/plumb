@@ -1678,3 +1678,117 @@ fn view_outputs() {
         }
     }
 }
+
+/// Spec 005 US1 (T025): `plumb hook gemini post-edit|stop` in each outcome and `plumb plugin
+/// --host gemini` (write, then `--check`), in both formats: byte-identical output, exit code
+/// and written files under shuffled listings and 1 and 8 threads, each run on a fresh copy.
+#[test]
+fn gemini_host() {
+    use common::ShuffledLister;
+    use plumb::fs::{Lister, WalkdirLister};
+    // (setup, global options, command, stdin)
+    type Setup = fn(&std::path::Path);
+    let invoicing_edited: Setup = |d| {
+        copy_dir(&fixture_dir("invoicing"), &mkdir(&d.join("kb")));
+        let f = d.join("kb/rules/payment-terms.md");
+        let t = std::fs::read_to_string(&f).unwrap();
+        std::fs::write(&f, t.replace("within 30 days", "within 14 days")).unwrap();
+    };
+    let invoicing_no_lock: Setup = |d| {
+        copy_dir(&fixture_dir("invoicing"), &mkdir(&d.join("kb")));
+        std::fs::remove_file(d.join("kb/plumb.lock")).unwrap();
+    };
+    let s5_blocked: Setup = |d| s5_copy(d, "blocked-mixed");
+    let s5_waiting: Setup = |d| s5_copy(d, "finding-escalated");
+    let s5_caveat: Setup = |d| s5_copy(d, "complete-caveat");
+    let example: Setup = |d| {
+        mkdir(&d.join("kb"));
+        std::fs::write(d.join("kb/plumb.toml"), plumb_fixtures::EXAMPLE_SCHEMA).unwrap();
+    };
+    let post = |d: &std::path::Path| {
+        serde_json::json!({
+            "cwd": d,
+            "hook_event_name": "AfterTool",
+            "tool_name": "replace",
+            "tool_input": {"file_path": d.join("kb/rules/payment-terms.md")}
+        })
+        .to_string()
+    };
+    let stop = |_: &std::path::Path| {
+        "{\"hook_event_name\":\"AfterAgent\",\"stop_hook_active\":false}".to_string()
+    };
+    let none = |_: &std::path::Path| String::new();
+    type Stdin = fn(&std::path::Path) -> String;
+    let kb: &[&str] = &["--root", "kb"];
+    let cases: Vec<(Setup, &[&str], &[&str], Stdin)> = vec![
+        (invoicing_edited, kb, &["hook", "gemini", "post-edit"], post),
+        (
+            invoicing_no_lock,
+            kb,
+            &["hook", "gemini", "post-edit"],
+            post,
+        ),
+        (invoicing_edited, kb, &["hook", "gemini", "stop"], stop),
+        (invoicing_no_lock, kb, &["hook", "gemini", "stop"], stop),
+        (s5_blocked, &[], &["hook", "gemini", "stop"], stop),
+        (s5_waiting, &[], &["hook", "gemini", "stop"], stop),
+        (s5_caveat, &[], &["hook", "gemini", "stop"], stop),
+        (example, kb, &["plugin", "--host", "gemini"], none),
+        (
+            example,
+            kb,
+            &["plugin", "--host", "gemini", "--check"],
+            none,
+        ),
+    ];
+    for (setup, global, args, stdin) in cases {
+        for fmt in ["json", "text"] {
+            let run = |lister: &dyn Lister, threads: usize| {
+                let tmp = tempfile::tempdir().unwrap();
+                let d = tmp.path().canonicalize().unwrap();
+                setup(&d);
+                let env = plumb::Env {
+                    cwd: d.clone(),
+                    lister,
+                    threads: Some(threads),
+                    claude_project_dir: None,
+                };
+                let mut full = vec!["plumb", "--format", fmt];
+                full.extend_from_slice(global);
+                full.extend_from_slice(args);
+                let (mut o, mut e) = (Vec::new(), Vec::new());
+                let input = stdin(&d);
+                let code = plumb::run_io(full, &env, &mut input.as_bytes(), &mut o, &mut e);
+                let clean = |b: Vec<u8>| {
+                    String::from_utf8(b)
+                        .unwrap()
+                        .replace(&*d.to_string_lossy(), "<dir>")
+                };
+                (code, clean(o), clean(e), tree(&d))
+            };
+            let base = run(&WalkdirLister, 1);
+            assert!(!base.1.is_empty(), "{args:?} {fmt}: no output");
+            for (lister, threads) in [
+                (&ShuffledLister { seed: 0x9e37_79b9 } as &dyn Lister, 8),
+                (&ShuffledLister { seed: 42 }, 1),
+                (&WalkdirLister, 8),
+            ] {
+                assert_eq!(
+                    run(lister, threads),
+                    base,
+                    "{args:?} {fmt} ({threads} threads)"
+                );
+            }
+        }
+    }
+}
+
+fn mkdir(p: &std::path::Path) -> std::path::PathBuf {
+    std::fs::create_dir_all(p).unwrap();
+    p.to_path_buf()
+}
+
+fn s5_copy(d: &std::path::Path, variant: &str) {
+    copy_dir(&fixture_dir("escalate-s5/base"), d);
+    copy_dir(&fixture_dir("escalate-s5").join(variant), d);
+}

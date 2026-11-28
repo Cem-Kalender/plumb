@@ -100,16 +100,16 @@ byte-identical; `--host claude-code` equals no `--host`.
 
 ### Tests (write first)
 
-- [ ] T019 [P] [US1] Payload fixtures from the documented schema (research R2): `after_tool_replace.json`, `after_tool_write_file.json`, `after_tool_outside_corpus.json`, `after_tool_no_file_path.json`, `after_agent.json`, `after_agent_continued.json`, `not_json.txt`, and `SOURCE.md` (URLs, 2026-11-28, "documented") in `crates/plumb/tests/hosts/gemini/payloads/`
-- [ ] T020 [P] [US1] Hand-written expected outputs per contracts/hosts/gemini.md in `crates/plumb/tests/hosts/gemini/expected/`
-- [ ] T021 [US1] Contract tests listed in contracts/hosts/gemini.md, including `text_identical_to_claude` (T005), in `crates/plumb/tests/host_gemini.rs`
-- [ ] T022 [P] [US1] Hand-written generation goldens `examples/hosts/gemini/` (`.gemini/settings.json`, `.agents/skills/plumb/SKILL.md`, `GEMINI.md`) and the existing-content case (user hooks, MCP servers and other keys in `.gemini/settings.json`; user text in `GEMINI.md`) asserting zero bytes changed outside plumb's keys and block, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [X] T019 [P] [US1] Payload fixtures from the documented schema (research R2): `after_tool_replace.json`, `after_tool_write_file.json`, `after_tool_outside_corpus.json`, `after_tool_no_file_path.json`, `after_agent.json`, `after_agent_continued.json`, `not_json.txt`, and `SOURCE.md` (URLs, 2026-11-28, "documented") in `crates/plumb/tests/hosts/gemini/payloads/`
+- [X] T020 [P] [US1] Hand-written expected outputs per contracts/hosts/gemini.md in `crates/plumb/tests/hosts/gemini/expected/`
+- [X] T021 [US1] Contract tests listed in contracts/hosts/gemini.md, including `text_identical_to_claude` (T005), in `crates/plumb/tests/host_gemini.rs`
+- [X] T022 [P] [US1] Hand-written generation goldens `examples/hosts/gemini/` (`.gemini/settings.json`, `.agents/skills/plumb/SKILL.md`, `GEMINI.md`) and the existing-content case (user hooks, MCP servers and other keys in `.gemini/settings.json`; user text in `GEMINI.md`) asserting zero bytes changed outside plumb's keys and block, in `crates/plumb/tests/cli_plugin_hosts.rs`
 
 ### Implementation
 
-- [ ] T023 [US1] Gemini module (parse, render, parity entries, versions) in `crates/plumb/src/hook/hosts/gemini.rs`; registered in `HOSTS`; the `hook <host> <event>` dispatch comes from the registry (no host literal in `crates/plumb/src/cli.rs`)
-- [ ] T024 [US1] Gemini file specs (`.gemini/settings.json` ops, skill, `GEMINI.md` block) in `crates/plumb/src/hook/hosts/gemini.rs`, built with the generic bundle helpers of `crates/plumb-core/src/plugin.rs`
-- [ ] T025 [US1] Gemini outputs and files in `crates/plumb/tests/determinism.rs`; write `examples/hosts/gemini/` with `plumb plugin --host gemini` and confirm equality with T022 (fix code, never the goldens, unless the contract was wrong — then fix the contract first)
+- [X] T023 [US1] Gemini module (parse, render, parity entries, versions) in `crates/plumb/src/hook/hosts/gemini.rs`; registered in `HOSTS`; the `hook <host> <event>` dispatch comes from the registry (no host literal in `crates/plumb/src/cli.rs`)
+- [X] T024 [US1] Gemini file specs (`.gemini/settings.json` ops, skill, `GEMINI.md` block) in `crates/plumb/src/hook/hosts/gemini.rs`, built with the generic bundle helpers of `crates/plumb-core/src/plugin.rs`
+- [X] T025 [US1] Gemini outputs and files in `crates/plumb/tests/determinism.rs`; write `examples/hosts/gemini/` with `plumb plugin --host gemini` and confirm equality with T022 (fix code, never the goldens, unless the contract was wrong — then fix the contract first)
 
 **Checkpoint**: Gemini at parity.
 

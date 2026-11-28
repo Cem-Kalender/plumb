@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"AfterTool","additionalContext":"plumb: ERROR — impact could not be computed: the hook input has no tool_input.file_path"}}
