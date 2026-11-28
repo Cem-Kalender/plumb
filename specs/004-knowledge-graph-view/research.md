@@ -120,9 +120,9 @@ renderer reads it with `JSON.parse(element.textContent)`. Every document-derived
 inserted with `textContent` / `createTextNode`; the renderer never assigns `innerHTML`,
 `outerHTML`, `insertAdjacentHTML`, `document.write` or event-handler attributes, and never sets
 `href`, `src` or `style` from data. Colours are derived from group indices, never from data.
-A Content-Security-Policy `<meta>` (`default-src 'none'; script-src 'unsafe-inline'; style-src
-'unsafe-inline'; font-src data:; img-src data:`) blocks any network access as a second line of
-defence.
+A Content-Security-Policy `<meta>` (`default-src 'none'; script-src 'sha256-<hash of the
+renderer>'; style-src 'unsafe-inline'; font-src data:; img-src data:`) blocks any network access
+and any script but the renderer (no event-handler attribute runs) as a second line of defence.
 
 **Rationale**: `<` is the only character that can end a script element's raw text
 (`</script>`); escaping it inside JSON strings keeps the JSON valid. Text-only insertion makes the

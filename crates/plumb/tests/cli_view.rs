@@ -722,13 +722,22 @@ fn written_file_is_self_contained() {
             "{name}"
         );
         assert_eq!(page.matches("<script").count(), 2, "{name}");
+        // The policy allows the one inline renderer by its SHA-256 hash (base64, 44 characters)
+        // and no other script: no 'unsafe-inline' for scripts (review fix, polish).
+        let csp_head = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; \
+                        script-src 'sha256-";
+        let csp_tail = "'; style-src 'unsafe-inline'; font-src data:; img-src data:\">";
+        let at = page.find(csp_head).expect("CSP meta") + csp_head.len();
+        let hash = &page[at..at + 44];
         assert!(
-            page.contains(
-                "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; \
-                 script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:\">"
-            ),
-            "{name}"
+            hash.ends_with('=')
+                && hash[..43]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/'),
+            "{name}: {hash}"
         );
+        assert!(page[at + 44..].starts_with(csp_tail), "{name}");
+        assert!(!page.contains("'unsafe-inline'; style-src"), "{name}");
         assert!(
             page.contains(&format!("<title>{title}</title>")),
             "{name}: title"

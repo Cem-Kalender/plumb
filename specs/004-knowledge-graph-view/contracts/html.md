@@ -17,8 +17,11 @@ One HTML document, UTF-8, `\n` line endings, no external reference of any kind:
 
 1. `<!doctype html>`, `<html lang="en">`, `<meta charset="utf-8">`, viewport
    `width=device-width, initial-scale=1, viewport-fit=cover`.
-2. Content-Security-Policy meta: `default-src 'none'; script-src 'unsafe-inline';
-   style-src 'unsafe-inline'; font-src data:; img-src data:`.
+2. Content-Security-Policy meta: `default-src 'none'; script-src 'sha256-<hash>';
+   style-src 'unsafe-inline'; font-src data:; img-src data:`, where `<hash>` is the base64
+   SHA-256 of the text of the renderer's `<script>` element (item 7), computed when the page is
+   assembled (review fix, polish: no `'unsafe-inline'` for scripts, so an event-handler
+   attribute or any other inline script in the file never runs).
 3. `<title>`: the configured title (default `Knowledge graph`), HTML-escaped.
 4. `<style>`: `@font-face` rules with the embedded fonts (R8), then the prototype's style sheet
    with the deviations below.

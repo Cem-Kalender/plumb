@@ -110,7 +110,9 @@ example one attached to an outside contribution) is safe to open.
   `JSON.parse` and inserts strings only as text, never as markup (no `innerHTML`, no `eval`, no
   attribute taken from the data). A Content-Security-Policy in the file forbids every network
   request and every external resource (`default-src 'none'`; fonts and images only from
-  `data:`), so the page can load nothing even by mistake. Tests open a corpus full of
+  `data:`), so the page can load nothing even by mistake, and it allows exactly one script, the
+  page's own renderer (by its SHA-256 hash): an inline event handler or any other script
+  added to the file does not run. Tests open a corpus full of
   `<script>`, `</script>`, `onerror=` and `javascript:` text in a real browser and check that
   nothing runs, nothing is loaded and every string is shown as written.
 

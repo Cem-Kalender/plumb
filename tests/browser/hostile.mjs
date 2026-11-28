@@ -64,6 +64,11 @@ const hostileText = [
   '[^1]: The note <b>x</b>.',
 ];
 
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
 const settle = () => new Promise(r => setTimeout(r, 650));
 
 async function press(page, v, x, y) {
@@ -256,7 +261,54 @@ async function suite(ctx, v, corpus, extra) {
   await page.close();
 }
 
+// Review fix (polish): the policy allows the renderer by its hash only, so markup injected
+// into the file itself cannot run. A test-only copy of the `view-hostile` page gets an
+// `<img onerror>` (an image that fails to decode, allowed by `img-src data:`) and an inline
+// `<script>` at the start of the body: neither runs, the renderer does, and the browser
+// reports the blocked attempts. The control copy has the same injection under the former
+// policy (`script-src 'unsafe-inline'`): there the handler does run, so the check can fail.
+async function injected(ctx) {
+  const file = ctx.view('view-hostile');
+  const src = fs.readFileSync(file.file, 'utf8');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plumb-view-csp-'));
+  const inject = '<body>\n<img src="data:," onerror="window.__pwned=1"><script>window.__pwned2=1</script>';
+  const csp = /script-src 'sha256-[A-Za-z0-9+\/]{43}=';/;
+  ctx.check('csp: the written page allows one script hash', csp.test(src) && !src.includes("script-src 'unsafe-inline'"), null);
+  const copies = {
+    hashed: src.replace('<body>', inject),
+    control: src.replace('<body>', inject).replace(csp, "script-src 'unsafe-inline';"),
+  };
+  const v = ctx.viewports[0];
+  const seen = {};
+  for (const [name, text] of Object.entries(copies)) {
+    const f = path.join(dir, `${name}.html`);
+    fs.writeFileSync(f, text);
+    const page = await ctx.newPage(v);
+    await page.evaluateOnNewDocument(() => {
+      window.__csp = [];
+      document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective));
+    });
+    await page.goto(pathToFileURL(f).href, { waitUntil: 'load' });
+    await ctx.sleep(300);
+    seen[name] = await page.evaluate(() => ({
+      pwned: typeof window.__pwned,
+      pwned2: typeof window.__pwned2,
+      renderer: typeof window.__plumbView === 'object' && __plumbView.groups().length > 0,
+      csp: window.__csp.slice(),
+    }));
+    await page.close();
+  }
+  const h = seen.hashed, c = seen.control;
+  ctx.check('csp: an injected onerror handler does not run', h.pwned === 'undefined', h);
+  ctx.check('csp: an injected inline script does not run', h.pwned2 === 'undefined', h);
+  ctx.check('csp: the renderer runs (its hash is allowed)', h.renderer, h);
+  ctx.check('csp: the browser reports the blocked handler and script', h.csp.includes('script-src-attr') && h.csp.includes('script-src-elem'), h.csp);
+  ctx.check("csp: control: under 'unsafe-inline' the same injection runs", c.pwned === 'number' && c.pwned2 === 'number' && c.renderer, c);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 export default async function hostile(ctx) {
+  await injected(ctx);
   for (const v of ctx.viewports) {
     await suite(ctx, v, 'view-hostile', []);
     if (ctx.corpora.includes('view-hostile-names')) await suite(ctx, v, 'view-hostile-names', [hostileNames.folder, hostileNames.file]);
