@@ -1,0 +1,9 @@
+{
+  "args": ["--from", "need", "--from-kind", "section", "--to", "src", "--via", "relates"],
+  "from_count": 8,
+  "to_count": 9,
+  "uncovered": ["need-a#s1", "need-a#s1a", "need-a#s2", "need-a#s3", "need-b#s1", "need-c#s1", "need-d#s2"],
+  "covered": [
+    {"address": "need-d#s1", "witness": "src-r#art-1", "distance": 3, "path": ["need-d#s1 -relates-> mid-m#x (needs/d.md:12)", "mid-m#x -relates-> mid-n#y (mids/m.md:13)", "mid-n#y -relates-> src-r#art-1 (mids/n.md:11)"]}
+  ]
+}

@@ -115,7 +115,9 @@ expression: "golden(\"impact-cycles\", \"rule-a\", false)"
     "validation_findings": 2,
     "graph_findings": 0,
     "refused": null,
-    "queried": true
+    "queried": true,
+    "mentions": [],
+    "covers": "declared"
   },
   "errors": []
 }

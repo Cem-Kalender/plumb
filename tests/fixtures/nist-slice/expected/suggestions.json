@@ -1,0 +1,178 @@
+[
+  {
+    "rule": "forbid",
+    "ref_type": "enhances",
+    "from": "control",
+    "to": "control",
+    "description": "No document of type control has a reference of type enhances to a document of type control (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type control has a reference of type enhances to a document of type control (observed by plumb ref-profile).\"\nfrom = \"control\"\nto = \"control\"\nselector = \"enhances\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "enhances",
+    "from": "enhancement",
+    "to": "enhancement",
+    "description": "No document of type enhancement has a reference of type enhances to a document of type enhancement (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type enhancement has a reference of type enhances to a document of type enhancement (observed by plumb ref-profile).\"\nfrom = \"enhancement\"\nto = \"enhancement\"\nselector = \"enhances\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "enhances",
+    "from": "enhancement",
+    "to": "family",
+    "description": "No document of type enhancement has a reference of type enhances to a document of type family (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type enhancement has a reference of type enhances to a document of type family (observed by plumb ref-profile).\"\nfrom = \"enhancement\"\nto = \"family\"\nselector = \"enhances\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "enhances",
+    "from": "family",
+    "to": "control",
+    "description": "No document of type family has a reference of type enhances to a document of type control (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type family has a reference of type enhances to a document of type control (observed by plumb ref-profile).\"\nfrom = \"family\"\nto = \"control\"\nselector = \"enhances\"\nforbid = true\n"
+  },
+  {
+    "rule": "max",
+    "ref_type": "incorporated-into",
+    "from": "control",
+    "to": "control",
+    "description": "No document of type control has more than one reference of type incorporated-into to a document of type control (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type control has more than one reference of type incorporated-into to a document of type control (observed by plumb ref-profile).\"\nfrom = \"control\"\nto = \"control\"\nselector = \"incorporated-into\"\nmax = 1\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "incorporated-into",
+    "from": "control",
+    "to": "enhancement",
+    "description": "No document of type control has a reference of type incorporated-into to a document of type enhancement (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type control has a reference of type incorporated-into to a document of type enhancement (observed by plumb ref-profile).\"\nfrom = \"control\"\nto = \"enhancement\"\nselector = \"incorporated-into\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "incorporated-into",
+    "from": "control",
+    "to": "family",
+    "description": "No document of type control has a reference of type incorporated-into to a document of type family (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type control has a reference of type incorporated-into to a document of type family (observed by plumb ref-profile).\"\nfrom = \"control\"\nto = \"family\"\nselector = \"incorporated-into\"\nforbid = true\n"
+  },
+  {
+    "rule": "max",
+    "ref_type": "incorporated-into",
+    "from": "enhancement",
+    "to": "control",
+    "description": "No document of type enhancement has more than one reference of type incorporated-into to a document of type control (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type enhancement has more than one reference of type incorporated-into to a document of type control (observed by plumb ref-profile).\"\nfrom = \"enhancement\"\nto = \"control\"\nselector = \"incorporated-into\"\nmax = 1\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "incorporated-into",
+    "from": "enhancement",
+    "to": "enhancement",
+    "description": "No document of type enhancement has a reference of type incorporated-into to a document of type enhancement (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type enhancement has a reference of type incorporated-into to a document of type enhancement (observed by plumb ref-profile).\"\nfrom = \"enhancement\"\nto = \"enhancement\"\nselector = \"incorporated-into\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "incorporated-into",
+    "from": "enhancement",
+    "to": "family",
+    "description": "No document of type enhancement has a reference of type incorporated-into to a document of type family (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type enhancement has a reference of type incorporated-into to a document of type family (observed by plumb ref-profile).\"\nfrom = \"enhancement\"\nto = \"family\"\nselector = \"incorporated-into\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "incorporated-into",
+    "from": "family",
+    "to": "control",
+    "description": "No document of type family has a reference of type incorporated-into to a document of type control (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type family has a reference of type incorporated-into to a document of type control (observed by plumb ref-profile).\"\nfrom = \"family\"\nto = \"control\"\nselector = \"incorporated-into\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "part-of",
+    "from": "control",
+    "to": "control",
+    "description": "No document of type control has a reference of type part-of to a document of type control (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type control has a reference of type part-of to a document of type control (observed by plumb ref-profile).\"\nfrom = \"control\"\nto = \"control\"\nselector = \"part-of\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "part-of",
+    "from": "control",
+    "to": "enhancement",
+    "description": "No document of type control has a reference of type part-of to a document of type enhancement (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type control has a reference of type part-of to a document of type enhancement (observed by plumb ref-profile).\"\nfrom = \"control\"\nto = \"enhancement\"\nselector = \"part-of\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "part-of",
+    "from": "enhancement",
+    "to": "family",
+    "description": "No document of type enhancement has a reference of type part-of to a document of type family (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type enhancement has a reference of type part-of to a document of type family (observed by plumb ref-profile).\"\nfrom = \"enhancement\"\nto = \"family\"\nselector = \"part-of\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "part-of",
+    "from": "family",
+    "to": "family",
+    "description": "No document of type family has a reference of type part-of to a document of type family (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type family has a reference of type part-of to a document of type family (observed by plumb ref-profile).\"\nfrom = \"family\"\nto = \"family\"\nselector = \"part-of\"\nforbid = true\n"
+  },
+  {
+    "rule": "max",
+    "ref_type": "related",
+    "from": "control",
+    "to": "control",
+    "description": "No document of type control has more than one reference of type related to a document of type control (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type control has more than one reference of type related to a document of type control (observed by plumb ref-profile).\"\nfrom = \"control\"\nto = \"control\"\nselector = \"related\"\nmax = 1\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "related",
+    "from": "control",
+    "to": "enhancement",
+    "description": "No document of type control has a reference of type related to a document of type enhancement (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type control has a reference of type related to a document of type enhancement (observed by plumb ref-profile).\"\nfrom = \"control\"\nto = \"enhancement\"\nselector = \"related\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "related",
+    "from": "control",
+    "to": "family",
+    "description": "No document of type control has a reference of type related to a document of type family (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type control has a reference of type related to a document of type family (observed by plumb ref-profile).\"\nfrom = \"control\"\nto = \"family\"\nselector = \"related\"\nforbid = true\n"
+  },
+  {
+    "rule": "max",
+    "ref_type": "related",
+    "from": "enhancement",
+    "to": "control",
+    "description": "No document of type enhancement has more than one reference of type related to a document of type control (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type enhancement has more than one reference of type related to a document of type control (observed by plumb ref-profile).\"\nfrom = \"enhancement\"\nto = \"control\"\nselector = \"related\"\nmax = 1\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "related",
+    "from": "enhancement",
+    "to": "enhancement",
+    "description": "No document of type enhancement has a reference of type related to a document of type enhancement (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type enhancement has a reference of type related to a document of type enhancement (observed by plumb ref-profile).\"\nfrom = \"enhancement\"\nto = \"enhancement\"\nselector = \"related\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "related",
+    "from": "enhancement",
+    "to": "family",
+    "description": "No document of type enhancement has a reference of type related to a document of type family (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type enhancement has a reference of type related to a document of type family (observed by plumb ref-profile).\"\nfrom = \"enhancement\"\nto = \"family\"\nselector = \"related\"\nforbid = true\n"
+  },
+  {
+    "rule": "forbid",
+    "ref_type": "related",
+    "from": "family",
+    "to": "control",
+    "description": "No document of type family has a reference of type related to a document of type control (observed by plumb ref-profile).",
+    "toml": "[[constraints]]\ndescription = \"No document of type family has a reference of type related to a document of type control (observed by plumb ref-profile).\"\nfrom = \"family\"\nto = \"control\"\nselector = \"related\"\nforbid = true\n"
+  }
+]

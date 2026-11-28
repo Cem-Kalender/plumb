@@ -21,8 +21,9 @@ use crate::fs::SCHEMA_FILE;
 /// The pinned protocol version, answered whatever the client requests (research R1).
 pub const PROTOCOL_VERSION: &str = "2025-11-25";
 
-/// The two fixed sentences of `initialize.instructions` (contracts/mcp.md).
-pub const INSTRUCTIONS: &str = "Before changing an item of the knowledge base, call `requirements` to see what it must stay consistent with. Before you finish, call `check` and resolve what it reports.";
+/// The fixed sentences of `initialize.instructions` (002 contracts/mcp.md, plus 003
+/// contracts/mcp.md: coverage, and what impact, requirements and stale cover).
+pub const INSTRUCTIONS: &str = "Before changing an item of the knowledge base, call `requirements` to see what it must stay consistent with. Before you finish, call `check` and resolve what it reports. For 'which X have no path to any Y' questions call coverage; impact, requirements and stale cover declared references only.";
 
 /// What a tool call runs with: the server's options and environment.
 pub struct Ctx<'a, 'e> {

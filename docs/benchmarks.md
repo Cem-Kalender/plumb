@@ -291,3 +291,165 @@ single 480 ms run is the first run after the build), `status`, `check` and `stal
 instruction counts were measured**: `cargo bench --workspace --no-run` only confirms that they
 build. Their baselines are recorded by the first `bench-gate` run on Linux CI, which then
 compares every pull request against the merge base (threshold 3% `ir`, as above).
+
+## Mentions (003) — T003 early performance check (2026-11-27)
+
+Reference machine as above (Apple M5 Pro, macOS 26.7.3, rustc 1.100.0, release profile). Other
+builds ran on the machine at the same time (load average 5–10 on 18 cores); medians below are
+from the quietest of several rounds.
+
+### Corpus
+
+`plumb_fixtures::with_mentions(1, 2000)` (also `plumb-fixtures generate --seed 1 --files 2000
+--mentions --out <dir>`): the seed-1 generated corpus plus a required `code` field in every
+document (`RG-1`, `RL-201`, …), `[mentions] names = ["code"]`, `terms = "uses-term"`, and in 30%
+of the sections (own seeded stream) a paragraph naming document IDs, section addresses, codes and
+declared terms; some names are in code spans, some repeat a declared reference. 23,269 text
+blocks; the full scan finds 2,186 mentions (1,320 address, 452 name, 414 term). `plumb validate`
+reports no findings and `plumb lock --check` matches.
+
+### In-memory (criterion, 20 samples, median)
+
+`cargo bench -p plumb-core --bench wallclock -- t003`:
+
+| Benchmark | Median | Target |
+|-----------|--------|--------|
+| (m) parse + graph build, including text-block extraction | 14.61 ms | — |
+| (n) mention index build (addresses, names, terms) | 1.71 ms | — |
+| (o) full mention scan (every document) | 41.52 ms | < 150 ms |
+| (p) inbound scan with prefilter, items of `rules/access-tax-0331.md` (5 inbound mentions, equal to the full scan's) | 0.57 ms | — |
+| (p2) inbound scan with prefilter, items of `definitions/expense-safety-1759.md` (8 inbound; its terms need the lowercase prefilter) | 9.73 ms | — |
+| (q) post-edit core work of (g) plus index, outbound scan of the edited file and inbound scan of its changed items (a paragraph appended to the first section of `rules/access-tax-0331.md`) | 39.13 ms | — |
+
+Text-block extraction runs inside the existing markdown pass. Its cost, measured as T027 (a)
+parse + graph on the unchanged seed-1 corpus before and after the change, alternating builds:
+13.75 → 15.98 ms and 14.66 → 15.06 ms, about 0.4–2 ms.
+
+### End to end, release binary
+
+The corpus on disk, the same edit to `rules/access-tax-0331.md`, stdin the recorded Edit hook
+input for that file, warm page cache, 21 runs per round, three alternating rounds:
+
+| Binary | Medians of the rounds |
+|--------|-----------------------|
+| `plumb hook claude post-edit` (this commit: extraction in the parse, no mention block yet) | 101.0 / 100.1 / 101.3 ms |
+| same, with the mention work of (q) added to the hook (index, outbound, inbound; a measurement-only build, not committed) | 103.2 / 102.6 / 100.5 ms |
+
+Result: **pass** — full scan 41.5 ms (stop rule: 150 ms), post-edit hook with the mention work
+about 103 ms end to end (stop rule: 120 ms; budget 200 ms). No aho-corasick fallback is needed
+(research R2, R13). Under heavy machine load (load average 15) single rounds of both binaries
+rose to 180–210 ms medians alike; the difference between them stayed within noise.
+
+
+## Coverage (003) — T051 (2026-11-27)
+
+FR-018: `plumb coverage` answers in time linear in the graph whatever the size of X, under 2 s on
+the 2,000-file corpus. Measured on the development machine (macOS, arm64).
+
+### In-memory (criterion `t051`, 10 samples, median; `plumb_fixtures::generate(1, 2000)`)
+
+| Case | Median |
+|------|--------|
+| (r) L3 shape with `--covered` (908 regulation sections → 3,597 procedure nodes, downstream, `class:hard`; 56 uncovered): parse, graph, findings count, search, lists | 27.3 ms |
+| (s) every node → every node, `class:hard` + `class:soft`, `--covered`, upstream | 32.4 ms |
+| (s) the same, downstream | 29.1 ms |
+
+### End to end, release binary
+
+`plumb coverage --from regulation --from-kind section --to procedure --direction downstream
+--covered` on the eval's corpus (`generate --seed 2026 --files 2000`, the L3 truth set of 42):
+0.12–0.13 s warm (0.57 s on the first, cold run).
+
+The work count (`coverage::tests::coverage_work_is_linear_in_the_graph`, a 500 → 2,000 rule
+chain where every X node's traversal spans the rest of the chain) grows 4.7× for 4× the input;
+a per-item traversal on the same corpora grows 16.0× and fails the same bound. With `--covered`
+the listed witness paths are output (their total length is quadratic on such a chain); the work
+besides one step per listed path step stays linear. The instruction-count bench
+`coverage_l3_covered` (gungraun) covers the L3 shape with `--covered`.
+
+## Mentions (003) — US1 (mention block in the post-edit hook), 2026-11-27
+
+Same corpus and edit as T003; the machine was under heavy load from other builds (load average
+13–22 on 18 cores), so absolute numbers are higher than T003's quiet-machine ones.
+
+In-memory (`cargo bench -p plumb-core --bench wallclock -- t003`, criterion, 20 samples, median):
+(m) parse + graph 21.0 ms; (n) index 2.3 ms; (o) full scan **with statuses** (linked/marked rule,
+unused markers) 65.8 ms (target < 150 ms); (p) inbound, rule file 3.0 ms; (p2) inbound,
+definition file 14.6 ms; (q) post-edit core work including `mentions::post_edit` (unlinked
+outbound and inbound mentions, classified) 45.2 ms.
+
+End to end, release binaries, 21 runs per round, alternating with the integration-branch binary
+(phases 1–2, no mention block):
+
+| Binary | Medians of the rounds |
+|--------|-----------------------|
+| `plumb hook claude post-edit`, this story | 130.8 / 138.6 / 147.3 ms (load 22); 115.6 / 117.8 / 115.0 ms (load 13–15) |
+| same, integration branch without the mention block | 125.7 / 139.8 / 129.3 ms (load 22); 111.8 / 117.2 / 107.8 ms (load 13–15) |
+
+The mention block adds about 3–5 ms over the same binary without it; under this load both
+binaries are near or above the 120 ms stop rule, which T003 measured at about 103 ms on a quiet
+machine. Re-measured in the 003 Polish section below (T067).
+
+## 003 Polish — SC-011 on reference hardware (T067), 2026-11-28
+
+Reference machine: Apple M5 Pro, 18 cores, 48 GiB RAM, macOS 26.7.3, release profile (thin LTO,
+`codegen-units = 1`). Other work ran on the machine at the same time (load average 3–8 on 18
+cores). Corpus: `plumb-fixtures generate --seed 1 --files 2000 --mentions` (the T003 corpus:
+2,186 mentions; lock and snapshot committed).
+
+### Post-edit hook end to end, against the integration binary
+
+The Polish change to the inbound prefilter (`fold_lower`: block text and terms' first words
+lowercased with `ς` read as `σ`, so `ΝΌΜΟΣ.Α` is found as the full scan finds it) runs on every
+post-edit with term mentions. Measured against the integration-branch binary (all stories, before
+Polish) under the same load: each edit is a paragraph appended to the end of the file in a fresh
+copy of the corpus, stdin the Edit hook input for that file, 21 runs per round, three rounds
+alternating the binaries. Both binaries print byte-identical hook output for both edits.
+
+| Edit | Binary | Medians of the rounds | Min | Max |
+|------|--------|-----------------------|-----|-----|
+| `rules/access-tax-0331.md` (rule) | Polish | 99.9 / 99.9 / 99.3 ms | 95.5 ms | 153.2 ms |
+| | integration | 99.9 / 98.7 / 100.4 ms | 96.2 ms | 109.1 ms |
+| `definitions/expense-safety-1759.md` (definition; its terms need the lowercase prefilter) | Polish | 115.2 / 114.6 / 116.9 ms | 110.5 ms | 128.6 ms |
+| | integration | 114.4 / 115.1 / 114.1 ms | 110.5 ms | 123.1 ms |
+
+Result: **pass** (budget 200 ms); the difference is within run-to-run noise. A first version that
+lowercased character by character (no ASCII fast path) measured 117.8–119.2 ms against
+114.1–116.0 ms for the definition edit (about 3 ms slower); the committed version lowercases with
+`str::to_lowercase` and replaces `ς` only when present. A cache of the lowercased block text was
+not added: the hook runs the prefilter once per process, so a cache could not save anything.
+
+### Commands end to end (< 2 s)
+
+Release binary, same corpus with the rule edit applied (so `--touched` and `status` have a touched
+file), 21 runs each:
+
+| Command | Median | Min | Max | Exit |
+|---------|--------|-----|-----|------|
+| `plumb mentions` | 145.2 ms | 140.7 ms | 194.9 ms | 0 |
+| `plumb mentions --all` | 144.4 ms | 142.4 ms | 161.5 ms | 0 |
+| `plumb mentions --touched` | 142.8 ms | 135.7 ms | 151.5 ms | 0 |
+| `plumb coverage --from regulation --from-kind section --to procedure --direction downstream --covered` | 84.0 ms | 81.7 ms | 90.7 ms | 0 |
+| `plumb ref-profile` | 79.7 ms | 78.0 ms | 86.1 ms | 0 |
+| `plumb impact rule-access-tax-0331` | 93.0 ms | 90.3 ms | 99.6 ms | 0 |
+| `plumb impact --soft def-expense-safety-1759` | 102.8 ms | 100.1 ms | 111.8 ms | 0 |
+| `plumb requirements rule-access-tax-0331` | 78.0 ms | 73.7 ms | 82.3 ms | 0 |
+| `plumb status` | 168.9 ms | 160.6 ms | 203.3 ms | 0 |
+| `plumb graph --format json` | 95.9 ms | 91.9 ms | 102.3 ms | 0 |
+
+Result: **pass**, all far below 2 s.
+
+### In-memory (criterion, 20 samples, median)
+
+`cargo bench -p plumb-core --bench wallclock -- 't003|t051'` after the Polish change: (m) parse +
+graph 15.18 ms; (n) index 1.70 ms; (o) full scan with statuses 59.93 ms; (p) inbound, rule file
+2.37 ms; (p2) inbound, definition file 14.97 ms; (q) post-edit core work with mentions 39.89 ms;
+(r) coverage L3 with `--covered` 24.52 ms; (s) every node → every node 28.02 ms upstream,
+26.12 ms downstream.
+
+### Instruction counts: not measured here
+
+`crates/plumb-core/benches/instructions.rs` gained `mentions_full` (`mentions --all` core work)
+and `post_edit_with_mentions` (the hook's core work with the mention block, for the rule edit and
+the definition edit). As before, the reference machine has no Valgrind: `cargo bench --workspace
+--no-run` only confirms they build; the first `bench-gate` run on Linux CI records their baselines.

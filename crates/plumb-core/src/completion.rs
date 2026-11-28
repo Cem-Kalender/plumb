@@ -119,13 +119,29 @@ pub fn completion_parsed(corpus: &Corpus, parsed: &Parsed) -> Completion {
         crate::text_change::fill(&mut pairs, corpus, parsed, l, &old);
         pairs
     });
+    let untouched_files = untouched_files(corpus, parsed);
+    let (mut touched, mut untouched) = (Vec::new(), Vec::new());
+    for f in validation.result.findings {
+        crate::work::lookup(untouched_files.len());
+        if untouched_files.get(&f.path).copied().unwrap_or(false) {
+            untouched.push(f);
+        } else {
+            touched.push(f);
+        }
+    }
+    Completion::new(pairs, touched, untouched, new_caveats(corpus))
+}
+
+/// Per parsed corpus file: whether it is untouched (its `src` equals the committed lock's;
+/// module docs). Without a lock every file is touched.
+pub fn untouched_files<'a>(corpus: &Corpus, parsed: &'a Parsed) -> BTreeMap<&'a RelPath, bool> {
     let lock_nodes = corpus.lock.as_ref().map(|l| &l.nodes);
     let by_path: BTreeMap<&RelPath, &str> = lock_nodes
         .into_iter()
         .flat_map(|n| n.values())
         .filter_map(|n| Some((&n.path, n.src.as_deref()?)))
         .collect();
-    let untouched_files: BTreeMap<&RelPath, bool> = parsed
+    parsed
         .documents
         .iter()
         .map(|d| {
@@ -142,17 +158,7 @@ pub fn completion_parsed(corpus: &Corpus, parsed: &Parsed) -> Completion {
             };
             (&d.path, locked == Some(d.src.as_str()))
         })
-        .collect();
-    let (mut touched, mut untouched) = (Vec::new(), Vec::new());
-    for f in validation.result.findings {
-        crate::work::lookup(untouched_files.len());
-        if untouched_files.get(&f.path).copied().unwrap_or(false) {
-            untouched.push(f);
-        } else {
-            touched.push(f);
-        }
-    }
-    Completion::new(pairs, touched, untouched, new_caveats(corpus))
+        .collect()
 }
 
 /// Acknowledgements with a caveat whose `fp` differs from the committed lock's fingerprint of

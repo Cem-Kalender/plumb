@@ -1,0 +1,17 @@
+[
+  {
+    "key": "mentions.names",
+    "code": "unknown-field",
+    "message": "`defines` is the terms field, not a name field; term mentions are enabled with `mentions.terms`"
+  },
+  {
+    "key": "mentions.names",
+    "code": "unknown-field",
+    "message": "field `code` is not declared for any doc type"
+  },
+  {
+    "key": "mentions.names",
+    "code": "unknown-field",
+    "message": "field `titles` is not declared for any doc type (did you mean `title`?)"
+  }
+]

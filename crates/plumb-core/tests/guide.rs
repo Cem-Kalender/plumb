@@ -368,7 +368,11 @@ fn golden_with_mcp() {
         .filter(|(a, b)| a != b)
         .collect();
     assert_eq!(cli.lines().count(), mcp.lines().count());
-    assert_eq!(differing.len(), 1);
+    // The access paragraph, and (003) the intro and the three whole-corpus tool lines, which
+    // name tools instead of commands, the scope paragraph, which names the `mentions` tool, the
+    // link line of "Unlinked mentions", which names the `link` tool, and the scripting
+    // paragraph, which says the graph needs a shell.
+    assert_eq!(differing.len(), 8, "{differing:#?}");
     assert!(
         differing[0]
             .0
@@ -378,6 +382,48 @@ fn golden_with_mcp() {
         differing[0]
             .1
             .starts_with("The `plumb` MCP server is configured")
+    );
+    assert_eq!(
+        differing[1],
+        (
+            "Three more commands answer questions about the whole knowledge base in one call:",
+            "Three more tools answer questions about the whole knowledge base in one call:"
+        )
+    );
+    for (i, (cli_name, mcp_name)) in [
+        ("`plumb coverage`", "`coverage`"),
+        ("`plumb mentions`", "`mentions`"),
+        ("`plumb ref-profile`", "`ref_profile` (for `ref-profile`)"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (c, m) = differing[i + 2];
+        assert!(c.starts_with(&format!("- {cli_name}: ")), "{c}");
+        assert!(m.starts_with(&format!("- {mcp_name}: ")), "{m}");
+    }
+    let (c, m) = differing[5];
+    assert!(
+        c.contains("is listed by `plumb mentions`; never tell"),
+        "{c}"
+    );
+    assert!(
+        m.contains("is listed by `plumb mentions` (MCP: `mentions`); never tell"),
+        "{m}"
+    );
+    assert_eq!(
+        differing[6],
+        (
+            "- If the text depends on the named item or refers to it, declare the reference: `plumb link <source> <type> <target>`. Choose hard or soft by decision rule 5.",
+            "- If the text depends on the named item or refers to it, declare the reference with the `link` tool (`source`, `ref_type`, `target`). Choose hard or soft by decision rule 5."
+        )
+    );
+    assert_eq!(
+        differing[7],
+        (
+            "Use `requirements`, `impact` and `coverage` first; they answer closure and coverage questions in one call. For other questions, script against `plumb graph --format json`:",
+            "Use `requirements`, `impact` and `coverage` first; they answer closure and coverage questions in one call. For other questions, script against `plumb graph --format json`; no tool returns the graph, so this needs a shell:"
+        )
     );
     // Byte-identical across runs.
     assert_eq!(mcp, generate_for(&s, &root, Access::Mcp));
@@ -459,4 +505,69 @@ fn check_covers_the_rules() {
         check(&s, Some(&read(RULES, "mcp-SKILL.md"))),
         CheckStatus::Mismatch
     );
+}
+
+// ---- 003 US5 (T062, FR-030–FR-034): scope, mentions, import and scripting ----
+
+/// With `[mentions]` the guide names the configured mention types and what a mention can name;
+/// the four new sections follow the decision rules in contract order.
+#[test]
+fn golden_with_mentions_config() {
+    let text = generate(&schema("guide/mentions"));
+    assert_text_eq(&text, &read("guide/mentions", "expected-SKILL.md"));
+    let order = [
+        "## Decision rules",
+        "## What plumb's results cover",
+        "## Unlinked mentions",
+        "## Importing existing material",
+        "## Scripting against the graph",
+        "## Frontmatter",
+    ];
+    let at: Vec<usize> = order
+        .iter()
+        .map(|h| text.find(&format!("\n{h}\n")).expect(h))
+        .collect();
+    assert!(at.windows(2).all(|w| w[0] < w[1]), "{at:?}");
+}
+
+/// Principle II: the new fixed text names no document or reference type; without `[mentions]`
+/// no mention type is suggested.
+#[test]
+fn new_sections_name_no_schema_item() {
+    let text = generate(&schema("guide/kinds"));
+    let start = text.find("## What plumb's results cover").unwrap();
+    let end = text.find("## Frontmatter").unwrap();
+    let new = &text[start..end];
+    for name in ["note", "odd`name", "builds-on", "`mentions` (soft)"] {
+        assert!(!new.contains(&format!("`{name}`")), "{name}");
+    }
+    assert!(new.contains("Choose hard or soft by decision rule 5.\n"));
+    assert!(new.contains("Text that names a document or section without"));
+}
+
+/// Amended after the 003 agent eval: when scripts cannot run, the import continues by hand in
+/// validated batches; no guide tells the agent to stop an import because scripts cannot run.
+#[test]
+fn import_never_stops_because_scripts_cannot_run() {
+    let mcp = generate_for(&schema(RULES), &CorpusRoot::default_location(), Access::Mcp);
+    for text in [
+        generate(&schema("guide/example")),
+        generate(&schema("guide/kinds")),
+        generate(&schema("guide/mentions")),
+        mcp,
+    ] {
+        let start = text.find("## Importing existing material\n").unwrap();
+        let end = text.find("## Scripting against the graph\n").unwrap();
+        let import = &text[start..end];
+        assert!(!import.contains("stop"), "{import}");
+        assert!(!import.contains("silently"), "{import}");
+        assert!(
+            import.contains(
+                "If scripts cannot run here, convert by hand in small batches: run \
+                 `plumb validate` after each batch, do step 3 by hand against the source, and \
+                 say in your report that you converted by hand.\n"
+            ),
+            "{import}"
+        );
+    }
 }

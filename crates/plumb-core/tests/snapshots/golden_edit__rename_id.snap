@@ -9,6 +9,10 @@ expression: "golden(\"rename-id\", &c,\n&rename_id(&c, \"rule-payment-terms\", \
   "result": {
     "edits": [
       {
+        "path": "definitions/invoice.md",
+        "kind": "modify"
+      },
+      {
         "path": "plumb.acks",
         "kind": "modify"
       },
@@ -34,6 +38,16 @@ expression: "golden(\"rename-id\", &c,\n&rename_id(&c, \"rule-payment-terms\", \
   "errors": []
 }
 
+=== definitions/invoice.md (modify)
+---
+id: def-invoice
+type: definition
+title: Invoice
+---
+# Invoice
+
+An invoice states the payment term of rule-payment-terms<!-- plumb:mention rule-payment-conditions -->.
+
 === procedures/collect.md (modify)
 ---
 id: proc-collect
@@ -49,8 +63,11 @@ refs:
 <!-- plumb:anchor step-1 -->
 <!-- plumb:requires rule-late-fees#fees -->
 <!-- plumb:see-also rule-payment-conditions -->
+<!-- plumb:mention rule-payment-conditions#grace-period -->
 
 Collect the payment.
+
+After the grace period of rule-payment-terms<!-- plumb:mention rule-payment-conditions --> the fees of rule-late-fees<!-- plumb:mention rule-late-fees --> apply.
 
 === rules/late-fees.md (modify)
 ---
@@ -93,9 +110,9 @@ All suppliers.
 
 === plumb.lock
 {"plumb_lock":1}
-{"node":"def-invoice","path":"definitions/invoice.md","fp":"638df9ba10504d7fb8c93772a7f79aca","src":"affe4bcbddec7c4c773b37c8247f988b"}
-{"node":"proc-collect","path":"procedures/collect.md","fp":"13b88e1050b9f88188c3e6cf08c77334","src":"10d08d7184b5fc542bfd46633589c88b"}
-{"node":"proc-collect#step-1","path":"procedures/collect.md","fp":"0f67976cde37705921e2eb7bb38ee4ff"}
+{"node":"def-invoice","path":"definitions/invoice.md","fp":"3528a551dc161b1a7e6893577f5ca03a","src":"2f774ba21f8e730b3b88ef91ff40a7dc"}
+{"node":"proc-collect","path":"procedures/collect.md","fp":"9d4dac4364e56a3648082f3479cd7c65","src":"671ccee6029fc0629c4ea19f2b59b759"}
+{"node":"proc-collect#step-1","path":"procedures/collect.md","fp":"e6a12b7f34182d2795aba5daffcea7fa"}
 {"node":"reg-act","path":"regulations/act.md","fp":"69f7c8514e479a666061a7443a8eccc6","src":"8f5b64de1e70ba7794bb5061f6ac5c05"}
 {"node":"reg-act#a1","path":"regulations/act.md","fp":"37a062b344616abb5ef6bbdd834618a0"}
 {"node":"rule-late-fees","path":"rules/late-fees.md","fp":"d3589079f8e97d08a0f36aaed7e5217e","src":"c1392aa2c803596fe06a6764a731b706"}

@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use petgraph::graph::NodeIndex;
 use serde::Serialize;
 
-use crate::graph::{CycleComponent, EdgeKind, Graph};
+use crate::graph::{CycleComponent, EdgeKind, Graph, RefFilter};
 use crate::hints::NearIndex;
 use crate::model::{Address, Location};
 use crate::parse::{Document, RawScalar};
@@ -108,6 +108,31 @@ pub struct ImpactResult {
     /// queried items (the target and its containers), not items known to have changed; `false`
     /// with `--changed`.
     pub queried: bool,
+    /// 003 (additive, FR-011): unlinked mentions, in other documents, of the queried (or
+    /// changed) items and of every listed dependent, sorted by (path, line, column, target).
+    /// Advisory: computed after the result is final, never part of the dependents.
+    pub mentions: Vec<crate::mentions::Mention>,
+    /// 003 (additive, FR-026): always `declared`: only declared references are followed;
+    /// text that names an item without a reference is in `mentions`, never a dependent.
+    pub covers: &'static str,
+}
+
+/// FR-011: the unlinked mentions of `r`'s changed items and listed dependents (advisory; run
+/// after the result is final).
+pub fn mentions_of(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    r: &ImpactResult,
+) -> Vec<crate::mentions::Mention> {
+    let targets: BTreeSet<Address> = r
+        .changed
+        .iter()
+        .chain(r.direct.iter().map(|e| &e.address))
+        .chain(r.transitive.iter().map(|e| &e.address))
+        .chain(r.soft.iter().map(|e| &e.address))
+        .cloned()
+        .collect();
+    crate::mentions::unlinked_of(corpus, parsed, &targets)
 }
 
 /// FR-038: the number of declarations that did not make it into the graph, so impact may miss
@@ -128,7 +153,7 @@ pub struct ImpactResult {
 /// Problems that leave the graph as it is (fields, types, constraints, cycles, a malformed
 /// marker that declares nothing, an extra anchor marker, a duplicate key outside `refs`) count
 /// nothing. Linear in the parsed corpus (plus ordered lookups).
-fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
+pub(crate) fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
     let graph = &parsed.graph;
     // Reference edges as a multiset keyed by (location, type, target): several references can
     // share a line (a flow-style `refs` list), so a location alone does not identify one.
@@ -206,6 +231,8 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
         refused: None,
         changed_against: None,
         queried: true,
+        mentions: Vec::new(),
+        covers: "declared",
     };
     match resolve(corpus, &parsed, req.target) {
         Err(e) => result.refused = Some(e),
@@ -214,9 +241,12 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
             &validation.result.cycles,
             &seeds,
             req.soft,
+            &RefFilter::hard(&corpus.schema),
             &mut result,
         ),
     }
+    // 003: advisory, after the result is final (Principle V).
+    result.mentions = mentions_of(corpus, &parsed, &result);
     let mut errors = corpus.input_errors.clone();
     errors.sort();
     Impact {
@@ -257,7 +287,12 @@ pub struct ImpactChanged {
 /// always changes its file's fingerprint, and its enclosing sections', so the set is closed under
 /// FR-015. Nothing changed (formatting or markers only) → no changed items and no dependents.
 pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChanged {
-    impact_changed_parsed(corpus, &corpus.parse(), req)
+    let parsed = corpus.parse();
+    let mut run = impact_changed_parsed(corpus, &parsed, req);
+    // 003: advisory, after the result is final (Principle V). The post-edit hook, which calls
+    // `impact_changed_parsed`, shows its own mention block instead.
+    run.result.mentions = mentions_of(corpus, &parsed, &run.result);
+    run
 }
 
 /// [`impact_changed`] on an already parsed corpus (the post-edit hook shares the parse with
@@ -287,6 +322,8 @@ pub fn impact_changed_parsed(
         refused: None,
         changed_against: (!no_baseline).then_some(against),
         queried: false,
+        mentions: Vec::new(),
+        covers: "declared",
     };
     let mut file_findings = Vec::new();
     let section = Address::parse(req.target).is_some_and(|a| !a.is_file());
@@ -338,6 +375,7 @@ pub fn impact_changed_parsed(
                     &validation.result.cycles,
                     &changed,
                     req.soft,
+                    &RefFilter::hard(&corpus.schema),
                     &mut result,
                 );
             }
@@ -530,12 +568,14 @@ fn ambiguous(target: &str, addr: &Address) -> TargetError {
     )
 }
 
-/// The 0-1 BFS and the entry, soft and cycle lists (FR-015–FR-018).
+/// The 0-1 BFS and the entry, soft and cycle lists (FR-015–FR-018). `filter` selects the
+/// references the traversal follows besides containment (003 research R6; `class:hard` here).
 fn compute(
     g: &Graph,
     all_cycles: &[CycleComponent],
     seeds: &[NodeIndex],
     soft: bool,
+    filter: &RefFilter,
     out: &mut ImpactResult,
 ) {
     // dist: shortest number of hard references from the seeds; containment costs 0.
@@ -554,7 +594,7 @@ fn compute(
         }
         for (source, kind) in g.incoming(n) {
             crate::work::step(1);
-            if !kind.propagates() {
+            if !filter.follows(kind) {
                 continue;
             }
             let (nd, front) = match kind {
@@ -592,20 +632,14 @@ fn compute(
         let is_source = g.outgoing(n).into_iter().any(|(to, kind)| {
             crate::work::step(1);
             crate::work::lookup(dist.len());
-            matches!(
-                kind,
-                EdgeKind::Ref {
-                    class: RefClass::Hard,
-                    ..
-                }
-            ) && dist.contains_key(&to)
+            filter.selects(kind).is_some() && dist.contains_key(&to)
         });
         if is_source {
             hard.push(ImpactEntry {
                 address: g.address(n).clone(),
                 distance: d,
                 class: "hard",
-                via: shortest_via(g, &dist, n, &mut vias).to_vec(),
+                via: shortest_via(g, filter, &dist, n, &mut vias).to_vec(),
             });
         }
     }
@@ -671,6 +705,7 @@ fn compute(
 /// containment only, so its depth is the heading depth. Sorted by (path, line), no duplicates.
 fn shortest_via<'v>(
     g: &Graph,
+    filter: &RefFilter,
     dist: &BTreeMap<NodeIndex, u32>,
     n: NodeIndex,
     vias: &'v mut BTreeMap<NodeIndex, Vec<Location>>,
@@ -684,13 +719,13 @@ fn shortest_via<'v>(
             crate::work::lookup(dist.len());
             let Some(&td) = dist.get(&to) else { continue };
             match kind {
-                EdgeKind::Ref {
-                    class: RefClass::Hard,
-                    loc,
-                    ..
-                } if td + 1 == d => via.push(loc.clone()),
+                EdgeKind::Ref { .. } if td + 1 == d => {
+                    if let Some((_, loc)) = filter.selects(kind) {
+                        via.push(loc.clone());
+                    }
+                }
                 EdgeKind::Contains if td == d => {
-                    let child = shortest_via(g, dist, to, vias);
+                    let child = shortest_via(g, filter, dist, to, vias);
                     crate::work::step(child.len());
                     via.extend_from_slice(child);
                 }
@@ -797,9 +832,12 @@ mod tests {
                 refused: None,
                 changed_against: None,
                 queried: true,
+                mentions: vec![],
+                covers: "declared",
             };
             crate::work::take();
-            compute(&parsed.graph, &[], &seeds, true, &mut out);
+            let filter = RefFilter::hard(&c.schema);
+            compute(&parsed.graph, &[], &seeds, true, &filter, &mut out);
             let w = crate::work::take();
             assert_eq!(out.direct.len() + out.transitive.len(), n - 1);
             w

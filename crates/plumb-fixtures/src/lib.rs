@@ -10,6 +10,7 @@ pub mod scenario;
 
 pub use generate::{
     GenDoc, GenRef, Generated, Kind, cycle_heavy, cycle_heavy_components, generate,
+    mentions_schema, with_mentions,
 };
 pub use mutate::{Broken, Expected, broken, compare};
 pub use scenario::{Scenario, scenario};

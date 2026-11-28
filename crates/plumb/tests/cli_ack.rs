@@ -286,7 +286,7 @@ fn caveat_is_stored_and_shown_until_pruned() {
         format!(
             "acknowledged: proc-approval#step-1 depends on rule-payment-terms#limits (changed since the baseline) — caveat: {CAVEAT}\n\
              {LIMITS_DIFF}\
-             plumb stale: 0 unresolved, 0 escalated, 0 updated, 1 acknowledged (baseline: committed lock)\n"
+             plumb stale: 0 unresolved, 0 escalated, 0 updated, 1 acknowledged (baseline: committed lock)\nCovers declared hard references only; soft references never make anything stale.\n"
         )
     );
     let out = common::assert_deterministic(&["--format", "json", "stale"], dir.path());

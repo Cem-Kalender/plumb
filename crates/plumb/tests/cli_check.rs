@@ -312,3 +312,46 @@ fn no_lock_summary() {
         "plumb check: blocked — 0 unresolved dependents, 1 validation finding; 1 escalated item waiting on the user"
     );
 }
+
+/// 003 T025 (FR-008, FR-012): an unlinked mention in a touched file changes neither `check`
+/// nor the stop hook: the same edit with and without the name gives the same outputs (status
+/// alone proposes linking it).
+#[test]
+fn mentions_change_neither_check_nor_the_stop_hook() {
+    let edited = |sentence: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&fixture_dir("invoicing"), dir.path());
+        let p = dir.path().join("procedures/credit-note.md");
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(text.contains("needs no new approval.\n"));
+        std::fs::write(
+            &p,
+            text.replace(
+                "needs no new approval.\n",
+                &format!("needs no new approval.\n\n{sentence}\n"),
+            ),
+        )
+        .unwrap();
+        dir
+    };
+    let named = edited("See proc-dunning.");
+    let plain = edited("See the dunning.");
+    for args in [&["check"][..], &["--format", "json", "check"][..]] {
+        let (a, b) = (plumb(args, named.path()), plumb(args, plain.path()));
+        assert_eq!((a.code, &a.stdout), (b.code, &b.stdout), "{args:?}");
+        assert_eq!(a.code, 0, "{}", a.stdout);
+    }
+    let status = |d: &Path| json_of(&plumb(&["--format", "json", "status"], d));
+    assert_eq!(
+        status(named.path())["result"]["next_step"]["kind"],
+        "link-mentions"
+    );
+    assert_eq!(status(plain.path())["result"]["next_step"]["kind"], "lock");
+    // The stop hook (last: on `complete` it records the lock).
+    let (a, b) = (stop(&[], named.path()), stop(&[], plain.path()));
+    assert_eq!((a.code, &a.stdout), (b.code, &b.stdout));
+    assert_eq!(
+        std::fs::read(named.path().join("plumb.lock")).is_ok(),
+        std::fs::read(plain.path().join("plumb.lock")).is_ok()
+    );
+}

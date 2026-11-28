@@ -113,6 +113,17 @@
         "queried": {
           "description": "002 (additive, FR-037): `true` for a plain `impact`, whose `changed` list holds the\nqueried items (the target and its containers), not items known to have changed; `false`\nwith `--changed`.",
           "type": "boolean"
+        },
+        "mentions": {
+          "description": "003 (additive, FR-011): unlinked mentions, in other documents, of the queried (or\nchanged) items and of every listed dependent, sorted by (path, line, column, target).\nAdvisory: computed after the result is final, never part of the dependents.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Mention"
+          }
+        },
+        "covers": {
+          "description": "003 (additive, FR-026): always `declared`: only declared references are followed;\ntext that names an item without a reference is in `mentions`, never a dependent.",
+          "type": "string"
         }
       },
       "required": [
@@ -125,7 +136,9 @@
         "soft_requested",
         "validation_findings",
         "graph_findings",
-        "queried"
+        "queried",
+        "mentions",
+        "covers"
       ]
     },
     "Address": {
@@ -340,6 +353,91 @@
         "escalations.not-canonical",
         "escalations.conflict",
         "escalations.malformed"
+      ]
+    },
+    "Mention": {
+      "description": "One mention (data-model.md `Mention`; contracts/output-json.md). Sorted by (`path`, `line`,\n`column`, `target`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "File of the occurrence.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "description": "1-based line of the occurrence's first character.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "column": {
+          "description": "1-based column of the occurrence's first character, in Unicode scalar values.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The mentioning item: the innermost anchored section containing the occurrence, or the\nfile.",
+          "$ref": "#/$defs/Address"
+        },
+        "target": {
+          "description": "The mentioned item: the section or file the address names, the document carrying the\nname, or the file declaring the term.",
+          "$ref": "#/$defs/Address"
+        },
+        "kind": {
+          "$ref": "#/$defs/MentionKind"
+        },
+        "text": {
+          "description": "The matched text, with every whitespace run (a line break, several spaces) as one\nspace.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/MentionStatus"
+        },
+        "ref_type": {
+          "description": "The suggested reference type: `[mentions].addresses` for address and name mentions,\n`[mentions].terms` for term mentions; `null` when not configured.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link_command": {
+          "description": "Resolution 1: the `plumb link` command that declares the reference (with the suggested\ntype, or a placeholder naming the hard and soft reference types), shell-quoted.",
+          "type": "string"
+        },
+        "marker": {
+          "description": "Resolution 2: the mention marker stating that the mention is not a reference.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "column",
+        "source",
+        "target",
+        "kind",
+        "text",
+        "status",
+        "link_command",
+        "marker"
+      ]
+    },
+    "MentionKind": {
+      "description": "data-model.md `Mention.kind`. The order is the tie-break order at equal start and length.",
+      "type": "string",
+      "enum": [
+        "address",
+        "name",
+        "term"
+      ]
+    },
+    "MentionStatus": {
+      "description": "data-model.md `Mention.status`.",
+      "type": "string",
+      "enum": [
+        "unlinked",
+        "linked",
+        "marked"
       ]
     },
     "OutputError": {

@@ -442,6 +442,8 @@ fn rename_id_rewrites_everything_in_one_plan() {
     assert_eq!(
         edits(&e),
         [
+            // 003 T027: listed only for its inline mention marker.
+            ("definitions/invoice.md".to_string(), "modify"),
             ("plumb.acks".to_string(), "modify"),
             ("plumb.lock".to_string(), "modify"),
             ("procedures/collect.md".to_string(), "modify"),
@@ -450,6 +452,8 @@ fn rename_id_rewrites_everything_in_one_plan() {
         ]
     );
     let after = e.plan.apply(&c);
+    // 003 T027 (FR-038): mention markers, in the marker block and inline (two on one line), are
+    // rewritten in the same step as the reference markers; the text is not.
     assert_files(
         &after,
         "renames",
@@ -458,6 +462,7 @@ fn rename_id_rewrites_everything_in_one_plan() {
             "rules/payment-terms.md",
             "rules/late-fees.md",
             "procedures/collect.md",
+            "definitions/invoice.md",
         ],
     );
     assert_eq!(

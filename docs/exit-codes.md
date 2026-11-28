@@ -49,6 +49,7 @@ read, and report which files were replaced if a rename fails partway.
 | `validate` | no findings | findings | — | corpus input errors |
 | `impact <target>` | computed (even with findings in the corpus) | target refused | — | corpus input errors |
 | `requirements <target>` | computed | target refused (also a file outside the corpus root) | — | corpus input errors |
+| `mentions [<target>…]` (003) | computed (unlinked mentions are advisory, never a failure) | a narrowing target refused (unknown, ambiguous, malformed) | — | corpus input errors |
 | `impact --changed <file>` | computed | target refused | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
 | `stale` | no unresolved or escalated dependents | unresolved dependents (exit 6 instead when the only open pairs are escalated) | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
 | `lock` | written | refused (unresolved or escalated dependents, findings in touched files, escalated or not) | — | corpus input errors (a malformed or empty `plumb.lock` included: nothing is written); write failures |

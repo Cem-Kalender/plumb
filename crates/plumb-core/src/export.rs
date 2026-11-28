@@ -17,6 +17,9 @@ use serde::Serialize;
 
 use crate::graph::{CycleComponent, EdgeKind};
 use crate::model::{Address, RelPath};
+use crate::parse::Document;
+use crate::parse::frontmatter::YamlNode;
+use crate::schema::Schema;
 use crate::validate::finding::Finding;
 use crate::validate::validate_parsed;
 use crate::{Corpus, InputError};
@@ -35,6 +38,55 @@ pub struct ExportNode {
     pub line: u32,
     /// The containing node (enclosing section or file); `null` for a file.
     pub parent: Option<Address>,
+    /// For a file node, the document's frontmatter values of the fields its type declares in
+    /// plumb.toml and of the terms field, as written, keyed by field name in byte order; a list
+    /// is an array of its items. Keys that are not declared, and values that are neither a
+    /// scalar nor a list of scalars, are omitted. `null` for a section (sections share their
+    /// file's fields). Added in 003 (FR-028, research R10).
+    pub fields: Option<BTreeMap<String, FieldValue>>,
+}
+
+/// A frontmatter field value in the export (003 data-model.md `ExportNode.fields`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum FieldValue {
+    /// A scalar, as written.
+    One(String),
+    /// A list of scalars, as written, in order.
+    Many(Vec<String>),
+}
+
+/// The `fields` of a document's file node (see [`ExportNode::fields`]).
+pub(crate) fn doc_fields(d: &Document, schema: &Schema) -> BTreeMap<String, FieldValue> {
+    let mut out = BTreeMap::new();
+    let Some(root) = &d.frontmatter else {
+        return out;
+    };
+    let declared = d
+        .doc_type
+        .as_ref()
+        .and_then(|t| schema.doc_types.get(t))
+        .into_iter()
+        .flat_map(|t| t.fields.keys());
+    let terms = schema.terms.as_ref().map(|t| &t.field);
+    for name in declared.chain(terms) {
+        let Some(entry) = root.get(name) else {
+            continue;
+        };
+        let value = match &entry.value {
+            YamlNode::Seq { items, .. } => items
+                .iter()
+                .map(|i| i.as_str().map(str::to_string))
+                .collect::<Option<Vec<String>>>()
+                .map(FieldValue::Many),
+            other => other.as_str().map(|v| FieldValue::One(v.to_string())),
+        };
+        if let Some(v) = value {
+            out.insert(name.clone(), v);
+        }
+    }
+    out
 }
 
 /// One declared reference of the export.
@@ -77,8 +129,10 @@ pub fn export(corpus: &Corpus) -> Export {
     let validation = validate_parsed(corpus, &parsed);
     let graph = &parsed.graph;
 
-    // Address → (path, line, type) of every file and section, from the documents.
+    // Address → (path, line, type) of every file and section, from the documents, and the
+    // fields of every file node.
     let mut info: BTreeMap<Address, (&RelPath, u32, Option<String>)> = BTreeMap::new();
+    let mut fields: BTreeMap<Address, BTreeMap<String, FieldValue>> = BTreeMap::new();
     for d in &parsed.documents {
         let Some(id) = &d.id else { continue };
         let doc_type = d
@@ -88,6 +142,9 @@ pub fn export(corpus: &Corpus) -> Export {
             .cloned();
         info.entry(Address::file(id))
             .or_insert((&d.path, 1, doc_type.clone()));
+        fields
+            .entry(Address::file(id))
+            .or_insert_with(|| doc_fields(d, &corpus.schema));
         for s in &d.sections {
             info.entry(Address::section(id, &s.anchor)).or_insert((
                 &d.path,
@@ -141,6 +198,11 @@ pub fn export(corpus: &Corpus) -> Export {
                 path: (*path).clone(),
                 line: *line,
                 parent: parent.get(a).map(|p| (*p).clone()),
+                fields: if a.is_file() {
+                    fields.get(a).cloned()
+                } else {
+                    None
+                },
             })
         })
         .collect();
@@ -172,6 +234,7 @@ mod tests {
             "\"cycles\"",
             "\"findings\"",
             "\"parent\"",
+            "\"fields\"",
             "ExportNode",
             "ExportEdge",
         ] {

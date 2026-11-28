@@ -11,6 +11,12 @@ Added here: `plumb.lock`, written by `plumb lock` on this tree, so the corpus is
 "locked, nothing stale" state. `plumb validate` reports no findings, and `plumb lock --check`
 matches (tested in `crates/plumb/tests/fixture_invoicing.rs`).
 
+003 T015 changed two texts (declared references unchanged), then re-ran `plumb lock`:
+`proc-dunning#step-2` names `rule-payment-terms#standard-term` in its text and has one code span
+naming `rule-payment-terms` (the eval's knowledge base gets the same step-2 text, research R15),
+and `proc-credit-note#step-2` uses "grace period" without a reference to its definition. Both
+are mentions without a declared reference (003 US1).
+
 This README is excluded by the schema (`README.md`). It is the base fixture for 002 US1–US5 and
 US8: story fixtures copy it and change it. Keep it identical to the eval's knowledge base; if the
 eval's knowledge base changes, copy it again and re-run `plumb lock`.

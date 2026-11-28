@@ -67,6 +67,20 @@ pub enum Command {
         #[arg(long)]
         soft: bool,
     },
+    /// Which X nodes have no path to (upstream) or from (downstream) any Y node (003).
+    Coverage(crate::commands::coverage::CoverageArgs),
+    /// Text that names a document, section, configured name or defined term without a declared
+    /// reference (advisory; never a failure). Targets narrow to the mentioning items in a file
+    /// path, document ID or section address.
+    Mentions {
+        targets: Vec<String>,
+        /// Only mentioning items in files changed since the baseline lock.
+        #[arg(long)]
+        touched: bool,
+        /// Also list linked and marked mentions and unused mention markers.
+        #[arg(long)]
+        all: bool,
+    },
     /// Stale dependents and their status.
     Stale {
         #[arg(long)]
@@ -170,6 +184,13 @@ pub enum Command {
     },
     /// Export the full graph.
     Graph,
+    /// Reference profile: which (source type -> target type) pairs occur per reference type,
+    /// and constraint suggestions to copy into plumb.toml (never applied).
+    RefProfile {
+        /// Only this reference type.
+        #[arg(long)]
+        ref_type: Option<String>,
+    },
     /// MCP server over stdio for agent clients (002 contracts/mcp.md).
     Mcp,
     /// Agent hook adapters.
@@ -210,6 +231,8 @@ impl Command {
             Command::Validate => "validate",
             Command::Impact { .. } => "impact",
             Command::Requirements { .. } => "requirements",
+            Command::Coverage(_) => "coverage",
+            Command::Mentions { .. } => "mentions",
             Command::Stale { .. } => "stale",
             Command::Check => "check",
             Command::Status => "status",
@@ -221,6 +244,7 @@ impl Command {
             Command::RenameId { .. } => "rename-id",
             Command::Guide { .. } => "guide",
             Command::Graph => "graph",
+            Command::RefProfile { .. } => "ref-profile",
             Command::Mcp => "mcp",
             Command::Plugin { .. } => "plugin",
             Command::Hook {

@@ -21,6 +21,15 @@
 //! core work with the snapshot (budget < 200 ms), (h) `status`, (i) `check`, (j) `stale` with
 //! passed-on pairs and old → new texts, (k) `lock` writing lock and snapshot (each < 2 s). The
 //! sizes of the committed snapshot are printed (FR-019, research R2).
+//!
+//! 003 T002/T003 (research R13), on `plumb_fixtures::with_mentions(1, 2000)` (the generated
+//! corpus with `code` fields, `[mentions] names = ["code"]`, `terms = "uses-term"` and text naming
+//! other items): (m) parse + graph build including text-block extraction, (n) mention index
+//! build, (o) full mention scan, (p) inbound scan with prefilter for the items of one rule file
+//! (the rule file with the most inbound mentions; (p2) the same for the definition file with the
+//! most, whose terms need the lowercase prefilter), and (q) the post-edit core work of (g) plus
+//! index, outbound scan of the edited file and inbound scan of its changed items, after one
+//! paragraph was appended to that rule file's first section.
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use plumb_core::Corpus;
@@ -270,5 +279,195 @@ fn t095(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, t027, t088, t095);
+fn t003(c: &mut Criterion) {
+    use std::collections::BTreeSet;
+
+    use plumb_core::mentions::{MentionIndex, all as scan_all, inbound_positions as inbound};
+
+    let g = plumb_fixtures::with_mentions(1, 2000);
+    let mut corpus = Corpus::new(parse_schema(&g.schema).unwrap());
+    for (p, content) in &g.files {
+        corpus.insert_file(RelPath::new(p).unwrap(), content);
+    }
+    let parsed = corpus.parse();
+    let (all, _) = scan_all(&corpus, &parsed);
+    let blocks: usize = parsed.documents.iter().map(|d| d.text_blocks.len()).sum();
+    // The rule file with the most inbound mentions (ties: smallest ID).
+    let mut per_doc: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for m in &all {
+        if m.target.doc_id().starts_with("rule-") {
+            *per_doc.entry(m.target.doc_id()).or_default() += 1;
+        }
+    }
+    let (rule, n_in) = per_doc
+        .iter()
+        .max_by_key(|(id, n)| (**n, std::cmp::Reverse(**id)))
+        .map(|(id, n)| (id.to_string(), *n))
+        .unwrap();
+    let doc = parsed
+        .documents
+        .iter()
+        .find(|d| d.id.as_ref().is_some_and(|i| i.as_str() == rule))
+        .unwrap();
+    let path = doc.path.clone();
+    let targets: BTreeSet<Address> = std::iter::once(doc.file_address().unwrap())
+        .chain(
+            doc.sections
+                .iter()
+                .map(|s| Address::section(doc.id.as_ref().unwrap(), &s.anchor)),
+        )
+        .collect();
+    let inb = inbound(&corpus, &parsed, &targets);
+    // A definition file too: its terms need the lowercase prefilter (the worst case).
+    let def = parsed
+        .documents
+        .iter()
+        .filter(|d| !d.terms.is_empty())
+        .max_by_key(|d| {
+            let id = d.id.as_ref().unwrap().as_str();
+            (
+                all.iter().filter(|m| m.target.doc_id() == id).count(),
+                std::cmp::Reverse(id),
+            )
+        })
+        .unwrap();
+    let def_targets: BTreeSet<Address> = std::iter::once(def.file_address().unwrap())
+        .chain(
+            def.sections
+                .iter()
+                .map(|s| Address::section(def.id.as_ref().unwrap(), &s.anchor)),
+        )
+        .collect();
+    let def_in = all
+        .iter()
+        .filter(|m| m.target.doc_id() == def.id.as_ref().unwrap().as_str())
+        .count();
+    assert_eq!(inbound(&corpus, &parsed, &def_targets).len(), def_in);
+    eprintln!("T003 inbound of {}: {def_in} mentions", def.path);
+    let by_kind = |k: &str| all.iter().filter(|m| m.kind.as_str() == k).count();
+    eprintln!(
+        "T003 corpus: {} files, {} text blocks, {} mentions ({} address, {} name, {} term); edited {path}: {} inbound ({n_in} in the full scan)",
+        corpus.files().len(),
+        blocks,
+        all.len(),
+        by_kind("address"),
+        by_kind("name"),
+        by_kind("term"),
+        inb.len()
+    );
+    assert_eq!(inb.len(), n_in);
+
+    // The edit: a paragraph appended to the first section of the rule file.
+    let at = doc.sections[0].range.end;
+    let mut edited = Corpus::new(corpus.schema.clone());
+    for (p, text) in corpus.files() {
+        let text = if *p == path {
+            format!(
+                "{}\nEdited for the benchmark.\n\n{}",
+                &text[..at],
+                &text[at..]
+            )
+        } else {
+            text.clone()
+        };
+        edited.insert_file(p.clone(), &text);
+    }
+    edited.lock = Some(read_lock(&g.lock).0);
+    edited.snapshot = Some(g.snapshot.clone());
+    let post_edit = |c: &Corpus| {
+        let parsed = c.parse();
+        let r = plumb_core::impact::impact_changed_parsed(
+            c,
+            &parsed,
+            &plumb_core::impact::ChangedRequest {
+                target: path.as_str(),
+                soft: false,
+                fallback: true,
+            },
+        );
+        let changes = plumb_core::text_change::changes_in_file(c, &parsed, &path);
+        let changed: BTreeSet<Address> = r.result.changed.iter().cloned().collect();
+        let (outbound, inb) = plumb_core::mentions::post_edit(c, &parsed, &path, &changed);
+        (
+            r.result.changed.len(),
+            changes.len(),
+            outbound.len(),
+            inb.len(),
+        )
+    };
+    let (n_changed, n_changes, n_out, n_inb) = post_edit(&edited);
+    eprintln!(
+        "T003 post-edit {path}: {n_changed} changed items, {n_changes} text changes, {n_out} outbound and {n_inb} inbound mentions"
+    );
+
+    let mut group = c.benchmark_group("t003");
+    group.sample_size(20);
+    group.bench_function("m_parse_graph_with_blocks_2000", |b| {
+        b.iter(|| std::hint::black_box(corpus.parse()))
+    });
+    group.bench_function("n_mention_index_2000", |b| {
+        b.iter(|| std::hint::black_box(MentionIndex::new(&corpus, &parsed)))
+    });
+    group.bench_function("o_full_scan_2000", |b| {
+        b.iter(|| std::hint::black_box(scan_all(&corpus, &parsed)))
+    });
+    group.bench_function("p_inbound_one_file_2000", |b| {
+        b.iter(|| std::hint::black_box(inbound(&corpus, &parsed, &targets)))
+    });
+    group.bench_function("p2_inbound_one_definition_2000", |b| {
+        b.iter(|| std::hint::black_box(inbound(&corpus, &parsed, &def_targets)))
+    });
+    group.bench_function("q_post_edit_with_mentions_2000", |b| {
+        b.iter(|| std::hint::black_box(post_edit(&edited)))
+    });
+    group.finish();
+}
+
+/// 003 T051 (FR-018: < 2 s): the L3 coverage shape (regulation sections not reached downstream
+/// from any procedure node over hard references) with `--covered`, on the generated 2,000-file
+/// corpus (seed 1): (r) the whole query (parse, graph, findings count, search, lists), and (s)
+/// the same over every node to every node in both directions with `class:hard` and
+/// `class:soft` (the largest X and Y sets).
+fn t051(c: &mut Criterion) {
+    use plumb_core::coverage::{CoverageRequest, Direction, NodeKind, Selector, coverage};
+    let (corpus, _) = corpus_2000();
+    let l3 = CoverageRequest {
+        from: Selector {
+            doc_types: vec!["regulation".into()],
+            kind: NodeKind::Section,
+            where_: vec![],
+        },
+        to: Selector {
+            doc_types: vec!["procedure".into()],
+            ..Selector::default()
+        },
+        direction: Direction::Downstream,
+        covered: true,
+        ..CoverageRequest::default()
+    };
+    let r = coverage(&corpus, &l3).result;
+    eprintln!(
+        "T051: L3 shape: {} regulation sections, {} uncovered, {} procedure nodes",
+        r.from_count, r.uncovered_count, r.to_count
+    );
+    let mut group = c.benchmark_group("t051");
+    group.sample_size(10);
+    group.bench_function("r_coverage_l3_covered_2000", |b| {
+        b.iter(|| std::hint::black_box(coverage(&corpus, &l3)))
+    });
+    for direction in [Direction::Upstream, Direction::Downstream] {
+        let all = CoverageRequest {
+            via: vec!["class:hard".into(), "class:soft".into()],
+            direction,
+            covered: true,
+            ..CoverageRequest::default()
+        };
+        group.bench_function(format!("s_coverage_all_nodes_{direction:?}_2000"), |b| {
+            b.iter(|| std::hint::black_box(coverage(&corpus, &all)))
+        });
+    }
+    group.finish();
+}
+
+criterion_group!(benches, t027, t088, t095, t003, t051);
 criterion_main!(benches);

@@ -1,0 +1,12 @@
+[
+  {
+    "key": "mentions.addresses",
+    "code": "unknown-ref-type",
+    "message": "unknown reference type `see-allso` (did you mean `see-also`?)"
+  },
+  {
+    "key": "mentions.terms",
+    "code": "unknown-ref-type",
+    "message": "unknown reference type `uses_term` (did you mean `uses-term`?)"
+  }
+]

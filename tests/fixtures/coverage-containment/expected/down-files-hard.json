@@ -1,0 +1,9 @@
+{
+  "args": ["--from", "src", "--from-kind", "file", "--to", "need", "--direction", "downstream"],
+  "from_count": 3,
+  "to_count": 12,
+  "uncovered": ["src-q", "src-r"],
+  "covered": [
+    {"address": "src-p", "witness": "need-a", "distance": 1, "path": ["src-p contains src-p#art-1", "need-a#s1 -requires-> src-p#art-1 (needs/a.md:12)", "need-a contains need-a#s1"]}
+  ]
+}

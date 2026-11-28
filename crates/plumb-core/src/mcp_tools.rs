@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::schema::{RefClass, Schema};
 
 /// Every tool, in the contract's order (contracts/mcp.md "Tools").
-pub const TOOL_NAMES: [&str; 12] = [
+pub const TOOL_NAMES: [&str; 15] = [
     "status",
     "check",
     "validate",
@@ -24,6 +24,9 @@ pub const TOOL_NAMES: [&str; 12] = [
     "link",
     "rename_id",
     "lock",
+    "coverage",
+    "mentions",
+    "ref_profile",
 ];
 
 /// data-model.md `ToolDef`.
@@ -127,6 +130,65 @@ fn ref_type(schema: Option<&Schema>) -> Value {
     v
 }
 
+/// 003 `coverage`: a selector of nodes (contracts/mcp.md), document types restricted to the
+/// schema's, each with its description.
+fn selector(description: &str, schema: Option<&Schema>) -> Value {
+    let mut item = doc_type(schema);
+    if let Some(o) = item.as_object_mut() {
+        o.remove("description");
+    }
+    json!({
+        "type": "object",
+        "description": description,
+        "properties": {
+            "doc_types": {
+                "type": "array",
+                "description": "Document types (none or absent: every type).",
+                "items": item
+            },
+            "kind": {
+                "type": "string",
+                "enum": ["file", "section", "any"],
+                "description": "Node kind (default `any`)."
+            },
+            "where": {
+                "type": "array",
+                "description": "Field conditions on the document's frontmatter, all of which must hold; a section has its file's fields. `=`: the value (for a list field: the list contains it); `!=`: not so. A missing field never satisfies `=` and always satisfies `!=`. Field names are not checked here: an unknown one is refused with a suggestion.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "field": {"type": "string"},
+                        "op": {"type": "string", "enum": ["=", "!="]},
+                        "value": {"type": "string"}
+                    },
+                    "required": ["field", "op", "value"],
+                    "additionalProperties": false
+                }
+            }
+        },
+        "additionalProperties": false
+    })
+}
+
+/// 003 `coverage.via`: the schema's reference types (as [`ref_type`]) and the two classes.
+fn via(schema: Option<&Schema>) -> Value {
+    let mut item = ref_type(schema);
+    if let Some(o) = item.as_object_mut() {
+        o.remove("description");
+        if let Some(Value::Array(one_of)) = o.get_mut("oneOf") {
+            one_of
+                .push(json!({"const": "class:hard", "description": "Every hard reference type."}));
+            one_of
+                .push(json!({"const": "class:soft", "description": "Every soft reference type."}));
+        }
+    }
+    json!({
+        "type": "array",
+        "description": "The reference types to follow, besides containment (union; default `[\"class:hard\"]`). Selected soft types are followed transitively.",
+        "items": item
+    })
+}
+
 /// The committed output schema of a command (`schemas/<command>.schema.json`).
 fn committed(command: &str) -> &'static str {
     match command {
@@ -142,6 +204,9 @@ fn committed(command: &str) -> &'static str {
         "link" => include_str!("../../../schemas/link.schema.json"),
         "rename-id" => include_str!("../../../schemas/rename-id.schema.json"),
         "lock" => include_str!("../../../schemas/lock.schema.json"),
+        "coverage" => include_str!("../../../schemas/coverage.schema.json"),
+        "mentions" => include_str!("../../../schemas/mentions.schema.json"),
+        "ref-profile" => include_str!("../../../schemas/ref-profile.schema.json"),
         other => unreachable!("no committed schema for `{other}`"),
     }
 }
@@ -161,7 +226,7 @@ pub fn result_extension() -> Value {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "lock", "none"]
+                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "lock", "none"]
                 },
                 "message": {"type": "string"},
                 "command": {"type": ["string", "null"]}
@@ -225,6 +290,33 @@ pub fn tools(schema: Option<&Schema>) -> Vec<ToolDef> {
 /// The `tools/list` result: `{"tools": [...]}`.
 pub fn tools_list(schema: Option<&Schema>) -> Value {
     json!({"tools": tools(schema).iter().map(ToolDef::to_json).collect::<Vec<_>>()})
+}
+
+/// The `mentions` tool description (contracts/mcp.md): what a mention can name is derived from
+/// the schema's `[mentions]` as in the guide (documents and sections; configured names with
+/// `names`, defined terms with `terms`); without a schema, every kind plumb can report.
+fn mentions_description(schema: Option<&Schema>) -> &'static str {
+    macro_rules! text {
+        ($kinds:literal) => {
+            concat!(
+                "Lists text that names ",
+                $kinds,
+                " without a declared reference. For each one: declare the reference with `link` \
+                 when the text depends on or refers to it, or mark it as a plain mention with the \
+                 given marker. Advisory: never blocks."
+            )
+        };
+    }
+    let (names, terms) = match schema {
+        Some(s) => (!s.mentions.names.is_empty(), s.mentions.terms.is_some()),
+        None => (true, true),
+    };
+    match (names, terms) {
+        (false, false) => text!("a document or section"),
+        (true, false) => text!("a document, section or configured name"),
+        (false, true) => text!("a document, section or defined term"),
+        (true, true) => text!("a document, section, configured name or defined term"),
+    }
 }
 
 fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
@@ -435,6 +527,92 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
             "Write plumb.lock: record the current state as the reviewed baseline. Refused while dependents are unresolved or touched files have findings. Call when the change is reviewed and complete.",
             object(vec![], &[]),
             "lock",
+        ),
+        "coverage" => (
+            "Answers 'which X have no path to (or from) any Y' in one call: X and Y by document type, node kind and frontmatter field values, over the reference types you choose. Use it for coverage questions instead of many impact or requirements calls. Covers declared references only.",
+            object(
+                vec![
+                    (
+                        "from",
+                        selector(
+                            "X: the nodes to check (an empty object selects every node).",
+                            schema,
+                        ),
+                    ),
+                    (
+                        "to",
+                        selector(
+                            "Y: the nodes that cover (an empty object selects every node). A Y node in X's own document never covers it.",
+                            schema,
+                        ),
+                    ),
+                    ("via", via(schema)),
+                    (
+                        "direction",
+                        json!({
+                            "type": "string",
+                            "enum": ["upstream", "downstream"],
+                            "description": "`upstream` (default): X's references lead to Y, as requirements. `downstream`: Y's references lead to X, as impact."
+                        }),
+                    ),
+                    (
+                        "max_depth",
+                        json!({
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "At most this many references on a path (1 = direct references only; default: any length)."
+                        }),
+                    ),
+                    (
+                        "covered",
+                        boolean(
+                            "Also list the covered X nodes, each with its nearest Y node (ties by address) and the path to it.",
+                        ),
+                    ),
+                    ("limit", limit()),
+                ],
+                &["from", "to"],
+            ),
+            "coverage",
+        ),
+        "mentions" => (
+            mentions_description(schema),
+            object(
+                vec![
+                    (
+                        "targets",
+                        json!({
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "Only mentions in these files (corpus-relative paths), documents (IDs) or sections (`<id>#<anchor>`), their sections included."
+                        }),
+                    ),
+                    (
+                        "touched",
+                        boolean("Only mentions in files changed since the baseline lock."),
+                    ),
+                    (
+                        "all",
+                        boolean("Also list linked and marked mentions and unused mention markers."),
+                    ),
+                    ("limit", limit()),
+                ],
+                &[],
+            ),
+            "mentions",
+        ),
+        "ref_profile" => (
+            "Shows which (source type → target type) pairs occur per reference type, with counts and examples, and suggests constraints to copy into plumb.toml. Use before writing or reviewing constraints, and after importing material. Never writes.",
+            object(
+                vec![("ref_type", {
+                    let mut v = ref_type(schema);
+                    v["description"] =
+                        Value::from("Only this reference type (default: every reference type).");
+                    v
+                })],
+                &[],
+            ),
+            "ref-profile",
         ),
         other => unreachable!("unknown tool `{other}`"),
     };

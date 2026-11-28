@@ -57,7 +57,8 @@ fn plain_impact_lists_queried_items_not_changed_ones() {
          direct 1 rule-discounts (hard) via rules/discounts.md:7\n\
          transitive 2 proc-collections (hard) via procedures/collections.md:7\n\
          transitive 2 proc-refunds#step-1 (hard) via procedures/refunds.md:13\n\
-         plumb impact: review if `rule-payment-terms#limits` changes: 2 direct dependents, 2 transitive dependents\n"
+         plumb impact: review if `rule-payment-terms#limits` changes: 2 direct dependents, 2 transitive dependents\n\
+         Covers declared references only; text that names an item without a reference: plumb mentions.\n"
     );
     assert!(!out.stdout.contains("changed "), "{}", out.stdout);
 
@@ -76,6 +77,8 @@ fn plain_impact_lists_queried_items_not_changed_ones() {
         serde_json::json!(["rule-payment-terms", "rule-payment-terms#limits"])
     );
     assert!(r.get("changed_against").is_none());
+    // 003 FR-026: only declared references are followed.
+    assert_eq!(r["covers"], "declared");
 }
 
 /// FR-037: with `--changed`, the items whose fingerprint differs are still called changed, and
@@ -107,7 +110,8 @@ fn changed_impact_still_says_changed() {
          transitive 2 proc-collections (hard) via procedures/collections.md:7\n\
          transitive 2 proc-invoice-approval#step-2 (hard) via procedures/invoice-approval.md:16\n\
          transitive 2 proc-refunds#step-1 (hard) via procedures/refunds.md:13\n\
-         plumb impact: 3 direct dependents, 3 transitive dependents of `rules/payment-terms.md`\n"
+         plumb impact: 3 direct dependents, 3 transitive dependents of `rules/payment-terms.md`\n\
+         Covers declared references only; text that names an item without a reference: plumb mentions.\n"
     );
     let out = plumb(
         &[
@@ -148,7 +152,8 @@ fn new_document_constraint_min_does_not_warn() {
     assert_eq!(
         out.stdout,
         "queried proc-credit-notes\n\
-         plumb impact: review if `proc-credit-notes` changes: 0 direct dependents, 0 transitive dependents\n"
+         plumb impact: review if `proc-credit-notes` changes: 0 direct dependents, 0 transitive dependents\n\
+         Covers declared references only; text that names an item without a reference: plumb mentions.\n"
     );
     let out = plumb(
         &["--format", "json", "impact", "proc-credit-notes"],
@@ -184,7 +189,8 @@ fn dropped_reference_still_warns() {
          transitive 2 proc-collections (hard) via procedures/collections.md:7\n\
          plumb impact: review if `rule-payment-terms#limits` changes: 2 direct dependents, 1 transitive dependent; \
          1 declared document, section or reference is missing from the graph, \
-         so dependents may be missing: run `plumb validate`\n"
+         so dependents may be missing: run `plumb validate`\n\
+         Covers declared references only; text that names an item without a reference: plumb mentions.\n"
     );
     let out = plumb(
         &["--format", "json", "impact", "rule-payment-terms#limits"],
@@ -210,6 +216,10 @@ fn limits_plain(refunds_line: u32) -> String {
          plumb impact: review if `rule-payment-terms#limits` changes: 2 direct dependents, 2 transitive dependents"
     )
 }
+
+/// 003 FR-026: the last line of every impact text result.
+const DECLARED_ONLY: &str =
+    "Covers declared references only; text that names an item without a reference: plumb mentions.";
 
 const ONE_DROPPED: &str = "; 1 declared document, section or reference is missing from the graph, so dependents may be missing: run `plumb validate`";
 
@@ -437,9 +447,12 @@ fn warning_depends_on_what_the_finding_dropped() {
         let out = assert_deterministic(&["impact", "rule-payment-terms#limits"], dir.path());
         assert_eq!(out.code, 0, "{mutation}: {}", out.stdout);
         let want = if removes {
-            format!("{}{ONE_DROPPED}\n", limits_plain(refunds_line))
+            format!(
+                "{}{ONE_DROPPED}\n{DECLARED_ONLY}\n",
+                limits_plain(refunds_line)
+            )
         } else {
-            format!("{}\n", limits_plain(refunds_line))
+            format!("{}\n{DECLARED_ONLY}\n", limits_plain(refunds_line))
         };
         assert_eq!(out.stdout, want, "{mutation}");
         let out = plumb(
@@ -483,7 +496,8 @@ fn two_markers_on_one_line_count_both() {
          transitive 2 proc-collections (hard) via procedures/collections.md:7\n\
          plumb impact: review if `rule-payment-terms#limits` changes: 2 direct dependents, 1 transitive dependent; \
          2 declared documents, sections or references are missing from the graph, \
-         so dependents may be missing: run `plumb validate`\n"
+         so dependents may be missing: run `plumb validate`\n\
+         Covers declared references only; text that names an item without a reference: plumb mentions.\n"
     );
 }
 
@@ -535,4 +549,133 @@ fn target_file_outside_the_root_is_explained() {
         })
     );
     assert!(!out.stdout.contains(dir.path().to_str().unwrap()));
+}
+
+// ---- 003 T024: unlinked mentions of the queried items and dependents (FR-011) -------------
+
+/// The invoicing mention (`procedures/dunning.md` line 29, column 49) as impact's entry block.
+const DUNNING_MENTION: &str = "named without a declared reference: procedures/dunning.md:29:49  proc-dunning#step-2 names rule-payment-terms#standard-term (address), no declared reference
+  link:  plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term
+  or mark as a plain mention:  <!-- plumb:mention rule-payment-terms#standard-term -->
+";
+
+fn dunning_mention_json() -> serde_json::Value {
+    serde_json::json!([{
+        "path": "procedures/dunning.md",
+        "line": 29,
+        "column": 49,
+        "source": "proc-dunning#step-2",
+        "target": "rule-payment-terms#standard-term",
+        "kind": "address",
+        "text": "rule-payment-terms#standard-term",
+        "status": "unlinked",
+        "ref_type": null,
+        "link_command": "plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
+        "marker": "<!-- plumb:mention rule-payment-terms#standard-term -->"
+    }])
+}
+
+/// US1 scenario 3: the dependents are unchanged and the mention of the queried
+/// `#standard-term` follows them; exit 0.
+#[test]
+fn impact_lists_the_unlinked_mention_of_the_target() {
+    let dir = fixture_dir("invoicing");
+    let out = assert_deterministic(&["impact", "rule-payment-terms#standard-term"], &dir);
+    assert_eq!(out.code, 0);
+    assert_eq!(
+        out.stdout,
+        format!(
+            "queried rule-payment-terms\n\
+             queried rule-payment-terms#standard-term\n\
+             direct 1 proc-customer-onboarding#terms (hard) via procedures/customer-onboarding.md:21\n\
+             direct 1 proc-invoice-approval#step-1 (hard) via procedures/invoice-approval.md:16\n\
+             direct 1 proc-invoice-approval#step-2 (hard) via procedures/invoice-approval.md:23\n\
+             direct 1 rule-reminders#first-reminder (hard) via rules/reminders.md:15\n\
+             transitive 2 proc-dunning#step-1 (hard) via procedures/dunning.md:19\n\
+             {DUNNING_MENTION}\
+             plumb impact: review if `rule-payment-terms#standard-term` changes: 4 direct dependents, 1 transitive dependent; 1 unlinked mention of these items (advisory)\n\
+             Covers declared references only; text that names an item without a reference: plumb mentions.\n"
+        )
+    );
+    let out = assert_deterministic(
+        &[
+            "--format",
+            "json",
+            "impact",
+            "rule-payment-terms#standard-term",
+        ],
+        &dir,
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["result"]["mentions"], dunning_mention_json());
+    // The mention is not a dependent.
+    let dependents: Vec<&str> = ["direct", "transitive", "soft"]
+        .iter()
+        .flat_map(|k| v["result"][k].as_array().unwrap())
+        .map(|e| e["address"].as_str().unwrap())
+        .collect();
+    assert!(!dependents.contains(&"proc-dunning#step-2"));
+}
+
+/// Eval Q2 shape: the queried regulation article is not named, but its dependent
+/// `rule-payment-terms#standard-term` is.
+#[test]
+fn impact_lists_mentions_of_dependents() {
+    let dir = fixture_dir("invoicing");
+    let out = assert_deterministic(
+        &[
+            "--format",
+            "json",
+            "impact",
+            "reg-late-payment-act#article-3",
+        ],
+        &dir,
+    );
+    assert_eq!(out.code, 0);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(
+        v["result"]["direct"][0]["address"],
+        "rule-payment-terms#standard-term"
+    );
+    assert_eq!(v["result"]["mentions"], dunning_mention_json());
+    // Nothing names `rule-payment-terms#limits`'s dependents in impact-graph.
+    let out = plumb(
+        &["--format", "json", "impact", "rule-payment-terms#limits"],
+        &fixture_dir("impact-graph"),
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["result"]["mentions"], serde_json::json!([]));
+}
+
+/// With `--soft`, mentions of the soft referrers are listed too: `procedures/credit-note.md`
+/// (line 25, column 5) names `proc-dunning`, a soft referrer of `def-grace-period`.
+#[test]
+fn impact_soft_lists_mentions_of_soft_referrers() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("invoicing"), dir.path());
+    replace(
+        dir.path(),
+        "procedures/credit-note.md",
+        "needs no new approval.\n",
+        "needs no new approval.\n\nSee proc-dunning.\n",
+    );
+    let out = assert_deterministic(&["impact", "def-grace-period"], dir.path());
+    assert_eq!(
+        out.stdout,
+        "queried def-grace-period\nplumb impact: review if `def-grace-period` changes: 0 direct dependents, 0 transitive dependents\nCovers declared references only; text that names an item without a reference: plumb mentions.\n"
+    );
+    let out = assert_deterministic(&["impact", "--soft", "def-grace-period"], dir.path());
+    assert_eq!(out.code, 0);
+    assert_eq!(
+        out.stdout,
+        "queried def-grace-period\n\
+         soft 1 proc-dunning (soft) via procedures/dunning.md:8\n\
+         soft 1 rule-late-interest (soft) via rules/late-interest.md:7\n\
+         soft 1 rule-payment-terms#grace-period (soft) via rules/payment-terms.md:24\n\
+         named without a declared reference: procedures/credit-note.md:25:5  proc-credit-note#step-2 names proc-dunning (address), no declared reference\n  \
+         link:  plumb link proc-credit-note#step-2 '<requires|see-also|uses-term>' proc-dunning\n  \
+         or mark as a plain mention:  <!-- plumb:mention proc-dunning -->\n\
+         plumb impact: review if `def-grace-period` changes: 0 direct dependents, 0 transitive dependents, 3 soft referrers; 1 unlinked mention of these items (advisory)\n\
+         Covers declared references only; text that names an item without a reference: plumb mentions.\n"
+    );
 }

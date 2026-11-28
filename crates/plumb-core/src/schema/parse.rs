@@ -8,7 +8,7 @@ use toml::{Table, Value};
 
 use super::{
     AnchorFormat, Constraint, ConstraintKind, CorpusDef, DocType, FieldDef, FieldKind, IdFormat,
-    RefClass, RefType, Schema, Selector, TermsDef,
+    MentionsConfig, RefClass, RefType, Schema, Selector, TermsDef,
 };
 use crate::model::is_slug;
 
@@ -220,6 +220,7 @@ impl Cx {
                 "doc_types",
                 "ref_types",
                 "constraints",
+                "mentions",
             ],
         );
         let version = match root.get("schema_version") {
@@ -299,6 +300,7 @@ impl Cx {
         let doc_types = self.doc_types(root, terms.as_ref());
         let ref_types = self.ref_types(root);
         let constraints = self.constraints(root, &doc_types, &ref_types);
+        let mentions = self.mentions(root, terms.as_ref(), &doc_types, &ref_types);
 
         Schema {
             version,
@@ -309,6 +311,86 @@ impl Cx {
             doc_types,
             ref_types,
             constraints,
+            mentions,
+        }
+    }
+
+    /// 003 `[mentions]` (contracts/syntax.md): reference types must exist, `terms` needs
+    /// `[terms]`, name fields must be declared for at least one doc type, not be the terms
+    /// field, and not repeat.
+    fn mentions(
+        &mut self,
+        root: &Table,
+        terms: Option<&TermsDef>,
+        doc_types: &BTreeMap<String, DocType>,
+        ref_types: &BTreeMap<String, RefType>,
+    ) -> MentionsConfig {
+        let Some(t) = self.table("", root, "mentions") else {
+            return MentionsConfig::default();
+        };
+        self.unknown_keys("mentions", t, &["addresses", "terms", "names"]);
+        let ref_type = |cx: &mut Cx, key: &str| -> Option<String> {
+            let value = cx.string("mentions", t, key, false)?;
+            if ref_types.contains_key(&value) {
+                return Some(value);
+            }
+            let hint = crate::hints::closest(&value, ref_types.keys().map(String::as_str))
+                .map(|s| format!(" (did you mean `{s}`?)"))
+                .unwrap_or_default();
+            cx.err(
+                join("mentions", key),
+                "unknown-ref-type",
+                format!("unknown reference type `{value}`{hint}"),
+            );
+            None
+        };
+        let addresses = ref_type(self, "addresses");
+        let mut terms_type = ref_type(self, "terms");
+        if t.contains_key("terms") && terms.is_none() {
+            self.err(
+                "mentions.terms",
+                "terms-without-terms",
+                "term mentions need a `[terms]` table that declares the terms field",
+            );
+            terms_type = None;
+        }
+        let declared: BTreeSet<&str> = doc_types
+            .values()
+            .flat_map(|d| d.fields.keys().map(String::as_str))
+            .collect();
+        let mut names: Vec<String> = Vec::new();
+        for name in self.string_list("mentions", t, "names").unwrap_or_default() {
+            if terms.is_some_and(|tt| tt.field == name) {
+                self.err(
+                    "mentions.names",
+                    "unknown-field",
+                    format!(
+                        "`{name}` is the terms field, not a name field; term mentions are enabled with `mentions.terms`"
+                    ),
+                );
+            } else if !declared.contains(name.as_str()) {
+                let hint = crate::hints::closest(&name, declared.iter().copied())
+                    .map(|s| format!(" (did you mean `{s}`?)"))
+                    .unwrap_or_default();
+                self.err(
+                    "mentions.names",
+                    "unknown-field",
+                    format!("field `{name}` is not declared for any doc type{hint}"),
+                );
+            } else if names.contains(&name) {
+                self.err(
+                    "mentions.names",
+                    "duplicate-name-field",
+                    format!("field `{name}` is listed more than once"),
+                );
+            } else {
+                names.push(name);
+            }
+        }
+        MentionsConfig {
+            addresses,
+            terms: terms_type,
+            names,
         }
     }
 
@@ -504,6 +586,13 @@ impl Cx {
                     &key,
                     "reserved-name",
                     "`anchor` is reserved for anchor markers",
+                );
+            }
+            if name == "mention" {
+                self.err(
+                    &key,
+                    "reserved-name",
+                    "`mention` is reserved for mention markers",
                 );
             }
             let Value::Table(t) = value else {

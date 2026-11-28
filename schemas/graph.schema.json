@@ -106,6 +106,16 @@
               "type": "null"
             }
           ]
+        },
+        "fields": {
+          "description": "For a file node, the document's frontmatter values of the fields its type declares in\nplumb.toml and of the terms field, as written, keyed by field name in byte order; a list\nis an array of its items. Keys that are not declared, and values that are neither a\nscalar nor a list of scalars, are omitted. `null` for a section (sections share their\nfile's fields). Added in 003 (FR-028, research R10).",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldValue"
+          }
         }
       },
       "required": [
@@ -122,6 +132,22 @@
     "RelPath": {
       "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
       "type": "string"
+    },
+    "FieldValue": {
+      "description": "A frontmatter field value in the export (003 data-model.md `ExportNode.fields`).",
+      "anyOf": [
+        {
+          "description": "A scalar, as written.",
+          "type": "string"
+        },
+        {
+          "description": "A list of scalars, as written, in order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
     },
     "ExportEdge": {
       "description": "One declared reference of the export.",

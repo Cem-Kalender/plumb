@@ -1,0 +1,1324 @@
+//! 003 mentions: text that names an item without a declared reference (FR-001–FR-013;
+//! research R2, R3, R5).
+//!
+//! Advisory only (plan.md Constitution Check, Principle V): nothing in parsing, validation, the
+//! graph, impact entries, requirements entries, staleness or completion calls this module. It
+//! runs on the parsed documents after those results are final and its output goes only into
+//! separate advisory fields (`mentions` of impact and requirements, the `mentions` counts and
+//! the `link-mentions` next step of status, the post-edit hook's mention block, `plumb
+//! mentions`).
+//!
+//! Matching (contracts/syntax.md "What a mention is"):
+//! - **address**: at a token start (tokens are maximal runs of ASCII letters, digits, `-` and
+//!   `_`), a token equal to an unambiguous document ID; `#` plus the following token makes it a
+//!   section address when that anchor is an unambiguous section of the document (longest),
+//!   otherwise the file is meant;
+//! - **name**: a value of a `[mentions].names` field carried by exactly one document,
+//!   byte-exact. The token boundary applies at each outer end of the value whose own character
+//!   there is a token character; a value that starts or ends with another character (`§ 4`,
+//!   `(A)`) is its own boundary at that end;
+//! - **term**: at a word start (words are maximal runs of Unicode letters and digits), a term
+//!   declared in exactly one file, compared under 001's normalization (lowercase, whitespace runs
+//!   as one space), ending at a word boundary; only when `[mentions].terms` is set.
+//!
+//! Candidates at the same start are ranked by length, then address > name > term; the winner
+//! consumes its range (leftmost-longest). Mentions of the mentioning document itself (its file,
+//! its sections, its names and terms) are consumed but not reported (FR-004). Documents
+//! without a usable ID (missing, malformed or declared twice) have no mentioning item and are
+//! not scanned.
+//!
+//! Status (FR-005, FR-007; research R3): a mention of T in mentioning item N is **linked** when
+//! N, an enclosing section of N or N's file declares a reference (any type, resolved: an edge
+//! of the graph) to T, to a node enclosing T, or to a node inside T; else **marked** when a
+//! mention marker naming T or a node enclosing T applies to it (inline: the same text block;
+//! marker block: the heading's section range); else **unlinked**.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::Serialize;
+
+use crate::graph::EdgeKind;
+use crate::impact::TargetError;
+use crate::model::{Address, RelPath};
+use crate::parse::Document;
+use crate::parse::frontmatter::YamlNode;
+use crate::parse::lines::LineIndex;
+use crate::parse::markdown::{MentionMarker, MentionScope};
+use crate::schema::RefClass;
+use crate::validate::terms::normalize_term;
+use crate::{Corpus, InputError, Parsed};
+
+/// data-model.md `Mention.kind`. The order is the tie-break order at equal start and length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum MentionKind {
+    Address,
+    Name,
+    Term,
+}
+
+impl MentionKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MentionKind::Address => "address",
+            MentionKind::Name => "name",
+            MentionKind::Term => "term",
+        }
+    }
+}
+
+/// data-model.md `Mention.status`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum MentionStatus {
+    Unlinked,
+    Linked,
+    Marked,
+}
+
+impl MentionStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MentionStatus::Unlinked => "unlinked",
+            MentionStatus::Linked => "linked",
+            MentionStatus::Marked => "marked",
+        }
+    }
+}
+
+/// One mention (data-model.md `Mention`; contracts/output-json.md). Sorted by (`path`, `line`,
+/// `column`, `target`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct Mention {
+    /// File of the occurrence.
+    pub path: RelPath,
+    /// 1-based line of the occurrence's first character.
+    pub line: u32,
+    /// 1-based column of the occurrence's first character, in Unicode scalar values.
+    pub column: u32,
+    /// The mentioning item: the innermost anchored section containing the occurrence, or the
+    /// file.
+    pub source: Address,
+    /// The mentioned item: the section or file the address names, the document carrying the
+    /// name, or the file declaring the term.
+    pub target: Address,
+    pub kind: MentionKind,
+    /// The matched text, with every whitespace run (a line break, several spaces) as one
+    /// space.
+    pub text: String,
+    pub status: MentionStatus,
+    /// The suggested reference type: `[mentions].addresses` for address and name mentions,
+    /// `[mentions].terms` for term mentions; `null` when not configured.
+    pub ref_type: Option<String>,
+    /// Resolution 1: the `plumb link` command that declares the reference (with the suggested
+    /// type, or a placeholder naming the hard and soft reference types), shell-quoted.
+    pub link_command: String,
+    /// Resolution 2: the mention marker stating that the mention is not a reference.
+    pub marker: String,
+}
+
+/// data-model.md `UnusedMarker.scope`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum MarkerScope {
+    /// Inline form: the mentions of its text block.
+    Block,
+    /// Marker-block form: the mentions of its heading's section and subsections.
+    Section,
+}
+
+impl MarkerScope {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MarkerScope::Block => "block",
+            MarkerScope::Section => "section",
+        }
+    }
+}
+
+/// data-model.md `UnusedMarker.reason`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum UnusedReason {
+    /// The marker names no existing node.
+    UnknownTarget,
+    /// The marker names an ID or anchor declared more than once.
+    AmbiguousTarget,
+    /// No mention in its scope names the marker's target or a node inside it.
+    CoversNothing,
+    /// Every mention it covers is linked by a declared reference.
+    Redundant,
+}
+
+impl UnusedReason {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UnusedReason::UnknownTarget => "unknown-target",
+            UnusedReason::AmbiguousTarget => "ambiguous-target",
+            UnusedReason::CoversNothing => "covers-nothing",
+            UnusedReason::Redundant => "redundant",
+        }
+    }
+}
+
+/// data-model.md `UnusedMarker`: a mention marker that marks nothing (never a finding).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct UnusedMarker {
+    pub path: RelPath,
+    pub line: u32,
+    /// The marker's address as written.
+    pub target: String,
+    pub scope: MarkerScope,
+    pub reason: UnusedReason,
+}
+
+/// data-model.md `AmbiguousName`: a name value carried by more than one document (never
+/// matched). Sorted by (`name`, `field`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct AmbiguousName {
+    pub name: String,
+    pub field: String,
+    /// The documents carrying it, sorted.
+    pub documents: Vec<Address>,
+}
+
+/// data-model.md `MentionsResult.scope`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct MentionsScope {
+    /// The narrowing targets as given (empty: the whole corpus).
+    pub targets: Vec<String>,
+    /// Narrowed to files changed since the baseline lock.
+    pub touched: bool,
+    /// Linked and marked mentions and unused markers are listed too.
+    pub all: bool,
+}
+
+/// data-model.md `MentionsResult.counts`: over the whole scope, independent of `all`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct MentionCounts {
+    pub unlinked: usize,
+    pub linked: usize,
+    pub marked: usize,
+}
+
+/// data-model.md `MentionsResult.config`: the `[mentions]` table in force.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct MentionsConfigView {
+    pub addresses: Option<String>,
+    pub terms: Option<String>,
+    pub names: Vec<String>,
+}
+
+/// The `result` of `plumb mentions` (data-model.md `MentionsResult`).
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct MentionsResult {
+    pub scope: MentionsScope,
+    /// Unlinked mentions in the scope (with `all`: every mention), sorted.
+    pub entries: Vec<Mention>,
+    /// Unused mention markers in the scope, sorted by (path, line); only with `all`.
+    pub unused_markers: Vec<UnusedMarker>,
+    /// Name values carried by more than one document (never matched).
+    pub ambiguous_names: Vec<AmbiguousName>,
+    pub counts: MentionCounts,
+    pub config: MentionsConfigView,
+    /// 002 meaning: declared documents, sections and references missing from the graph (so
+    /// mentions of them may be missing); `complete` is `false` when it is not zero.
+    pub graph_findings: usize,
+    /// Set when a narrowing target was refused; the lists and counts are then empty.
+    pub refused: Option<TargetError>,
+}
+
+/// What `plumb mentions` lists.
+pub struct MentionsRequest<'a> {
+    /// Files (corpus-relative paths), document IDs or section addresses; empty: the corpus.
+    pub targets: &'a [String],
+    pub touched: bool,
+    pub all: bool,
+}
+
+/// A `plumb mentions` run.
+#[derive(Clone, Debug)]
+pub struct MentionsRun {
+    pub result: MentionsResult,
+    pub complete: bool,
+    pub errors: Vec<InputError>,
+}
+
+/// One occurrence found by the scanner, before its status is decided.
+#[derive(Clone, Debug)]
+struct Hit {
+    /// Index of the mentioning document in `Parsed.documents`.
+    doc: usize,
+    /// Index of the text block in that document.
+    block: usize,
+    /// Source byte offset of the occurrence.
+    at: usize,
+    line: u32,
+    column: u32,
+    source: Address,
+    target: Address,
+    kind: MentionKind,
+    text: String,
+}
+
+/// An unambiguous document: its index in `Parsed.documents` and its unambiguous anchors.
+struct IdEntry<'a> {
+    doc: usize,
+    anchors: BTreeSet<&'a str>,
+}
+
+/// The per-run lookup tables (research R2): addresses, names and terms.
+pub struct MentionIndex<'a> {
+    corpus: &'a Corpus,
+    parsed: &'a Parsed,
+    ids: BTreeMap<&'a str, IdEntry<'a>>,
+    /// Names that start with a token character, by their first token → (name, document
+    /// index), longest name first.
+    names: BTreeMap<&'a str, Vec<(&'a str, usize)>>,
+    /// Names that start with another character, by that character, longest first.
+    punct_names: BTreeMap<char, Vec<(&'a str, usize)>>,
+    /// First word of a normalized term → (normalized term, document index), longest first.
+    terms: BTreeMap<String, Vec<(String, usize)>>,
+    /// Name values carried by more than one document, sorted (never matched).
+    pub ambiguous_names: Vec<AmbiguousName>,
+    /// The placeholder for the reference type in a link command without a suggested type.
+    placeholder: String,
+}
+
+fn is_token_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '-' || c == '_'
+}
+
+/// The leading token of `s` (possibly empty).
+fn leading_token(s: &str) -> &str {
+    let end = s.find(|c: char| !is_token_char(c)).unwrap_or(s.len());
+    &s[..end]
+}
+
+/// The leading word of `s` (possibly empty).
+fn leading_word(s: &str) -> &str {
+    let end = s.find(|c: char| !c.is_alphanumeric()).unwrap_or(s.len());
+    &s[..end]
+}
+
+/// The values of a frontmatter field as written: a scalar, or the scalar items of a list.
+fn field_values<'a>(doc: &'a Document, field: &str) -> Vec<&'a str> {
+    let Some(entry) = doc.frontmatter.as_ref().and_then(|r| r.get(field)) else {
+        return Vec::new();
+    };
+    match &entry.value {
+        YamlNode::Seq { items, .. } => items.iter().filter_map(YamlNode::as_str).collect(),
+        other => other.as_str().into_iter().collect(),
+    }
+}
+
+/// A word of a shell command line, single-quoted when it contains anything but
+/// `[A-Za-z0-9#/._:=@+-]` (the quoting of the MCP tools' full commands): an address stays
+/// unquoted, a placeholder such as `<requires|see-also>` is quoted.
+fn shell_word(s: &str) -> String {
+    let plain = !s.is_empty()
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "#/._:=@+-".contains(c));
+    if plain {
+        s.to_string()
+    } else {
+        format!("'{}'", s.replace('\'', "'\\''"))
+    }
+}
+
+/// True if `m` is `t` or lies inside `t` (a section of file `t`, or a subsection of `t`).
+/// `doc` is the document of `m` (needed only when both are sections of one document).
+fn within(doc: &Document, m: &Address, t: &Address) -> bool {
+    if m == t {
+        return true;
+    }
+    if m.doc_id() != t.doc_id() {
+        return false;
+    }
+    let (Some(ma), ta) = (m.anchor(), t.anchor()) else {
+        return false;
+    };
+    match ta {
+        None => true,
+        Some(ta) => doc.ancestors.get(ma).is_some_and(|set| set.contains(ta)),
+    }
+}
+
+/// The innermost section of `doc` whose range contains source offset `at`, `None` for the
+/// file (sections are in source order with nested ranges).
+fn innermost(doc: &Document, at: usize) -> Option<usize> {
+    let before = doc.sections.partition_point(|s| s.range.start <= at);
+    (0..before)
+        .rev()
+        .find(|&i| doc.sections[i].range.contains(&at))
+}
+
+impl<'a> MentionIndex<'a> {
+    /// Build the index for a parsed corpus under `corpus.schema`'s `[mentions]`.
+    pub fn new(corpus: &'a Corpus, parsed: &'a Parsed) -> MentionIndex<'a> {
+        let config = &corpus.schema.mentions;
+        let mut ids: BTreeMap<&'a str, IdEntry<'a>> = BTreeMap::new();
+        for (i, doc) in parsed.documents.iter().enumerate() {
+            crate::work::step(1);
+            let Some(id) = &doc.id else { continue };
+            let file = Address::file(id);
+            if parsed.graph.node(&file).is_none() {
+                continue; // ambiguous ID
+            }
+            let anchors = doc
+                .sections
+                .iter()
+                .filter(|s| {
+                    parsed
+                        .graph
+                        .node(&Address::section(id, &s.anchor))
+                        .is_some()
+                })
+                .map(|s| s.anchor.as_str())
+                .collect();
+            ids.insert(id.as_str(), IdEntry { doc: i, anchors });
+        }
+
+        // Names: value → (field, document) for every unambiguous document.
+        let mut carriers: BTreeMap<&'a str, BTreeSet<(&'a str, usize)>> = BTreeMap::new();
+        if !config.names.is_empty() {
+            for entry in ids.values() {
+                let doc = &parsed.documents[entry.doc];
+                for field in &config.names {
+                    for v in field_values(doc, field) {
+                        if !v.is_empty() {
+                            carriers
+                                .entry(v)
+                                .or_default()
+                                .insert((field.as_str(), entry.doc));
+                        }
+                    }
+                }
+            }
+        }
+        let mut names: BTreeMap<&'a str, Vec<(&'a str, usize)>> = BTreeMap::new();
+        let mut punct_names: BTreeMap<char, Vec<(&'a str, usize)>> = BTreeMap::new();
+        let mut ambiguous_names = Vec::new();
+        for (value, set) in carriers {
+            let docs: BTreeSet<usize> = set.iter().map(|(_, d)| *d).collect();
+            if let [doc] = docs.iter().copied().collect::<Vec<_>>()[..] {
+                let first = leading_token(value);
+                if !first.is_empty() {
+                    names.entry(first).or_default().push((value, doc));
+                } else if let Some(c) = value.chars().next() {
+                    punct_names.entry(c).or_default().push((value, doc));
+                }
+            } else {
+                let documents: Vec<Address> = docs
+                    .iter()
+                    .filter_map(|d| parsed.documents[*d].file_address())
+                    .collect();
+                let fields: BTreeSet<&str> = set.iter().map(|(f, _)| *f).collect();
+                for field in fields {
+                    ambiguous_names.push(AmbiguousName {
+                        name: value.to_string(),
+                        field: field.to_string(),
+                        documents: documents.clone(),
+                    });
+                }
+            }
+        }
+        for v in names.values_mut().chain(punct_names.values_mut()) {
+            v.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(b.0)));
+        }
+        ambiguous_names.sort();
+
+        // Terms: declared in exactly one file, by an unambiguous document.
+        let mut terms: BTreeMap<String, Vec<(String, usize)>> = BTreeMap::new();
+        if config.terms.is_some() {
+            let mut declared: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
+            for (i, doc) in parsed.documents.iter().enumerate() {
+                for t in &doc.terms {
+                    crate::work::step(1);
+                    declared
+                        .entry(normalize_term(&t.term))
+                        .or_default()
+                        .insert(i);
+                }
+            }
+            for (term, docs) in declared {
+                let [doc] = docs.into_iter().collect::<Vec<_>>()[..] else {
+                    continue;
+                };
+                let id_known = parsed.documents[doc]
+                    .id
+                    .as_ref()
+                    .is_some_and(|id| ids.contains_key(id.as_str()));
+                let first = leading_word(&term).to_string();
+                if id_known && !first.is_empty() {
+                    terms.entry(first).or_default().push((term, doc));
+                }
+            }
+            for v in terms.values_mut() {
+                v.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
+            }
+        }
+
+        // `<hard types|soft types>`, each class by name (FR-009: a placeholder naming them).
+        let types: Vec<&str> = [RefClass::Hard, RefClass::Soft]
+            .iter()
+            .flat_map(|class| {
+                corpus
+                    .schema
+                    .ref_types
+                    .values()
+                    .filter(move |t| t.class == *class)
+                    .map(|t| t.name.as_str())
+            })
+            .collect();
+        MentionIndex {
+            corpus,
+            parsed,
+            ids,
+            names,
+            punct_names,
+            terms,
+            ambiguous_names,
+            placeholder: format!("<{}>", types.join("|")),
+        }
+    }
+
+    /// The document an address belongs to, if its ID is known (unambiguous).
+    fn doc_of(&self, addr: &Address) -> Option<usize> {
+        self.ids.get(addr.doc_id()).map(|e| e.doc)
+    }
+
+    /// The mentioning item for a position in `doc` whose innermost section is `owner`: that
+    /// section if it is a graph node, else the nearest enclosing section that is, else the
+    /// file.
+    fn item_at(&self, doc: &Document, owner: Option<usize>) -> Option<Address> {
+        let id = doc.id.as_ref()?;
+        if let Some(i) = owner {
+            let s = &doc.sections[i];
+            for anchor in std::iter::once(&s.anchor).chain(s.ancestors.iter()) {
+                let a = Address::section(id, anchor);
+                if self.parsed.graph.node(&a).is_some() {
+                    return Some(a);
+                }
+            }
+        }
+        Some(Address::file(id))
+    }
+
+    /// Every occurrence in document `di` (with content `content`), appended to `out` unsorted.
+    fn scan_document(&self, di: usize, content: &str, out: &mut Vec<Hit>) {
+        let doc = &self.parsed.documents[di];
+        let usable = doc
+            .file_address()
+            .is_some_and(|a| self.parsed.graph.node(&a).is_some());
+        if !usable {
+            return; // no usable ID: no mentioning item
+        }
+        let mut lines: Option<LineIndex> = None;
+        let mut word = String::new();
+        for (bi, block) in doc.text_blocks.iter().enumerate() {
+            crate::work::step(1);
+            let Some(source) = self.item_at(doc, block.owner) else {
+                continue;
+            };
+            let text = block.text.as_str();
+            let mut prev: Option<char> = None;
+            let mut skip_to = 0;
+            for (p, c) in text.char_indices() {
+                let before = prev;
+                prev = Some(c);
+                if p < skip_to {
+                    continue;
+                }
+                let token_start = is_token_char(c) && !before.is_some_and(is_token_char);
+                let word_start = c.is_alphanumeric() && !before.is_some_and(char::is_alphanumeric);
+                let punct = !is_token_char(c) && self.punct_names.contains_key(&c);
+                if !token_start && !word_start && !punct {
+                    continue;
+                }
+                let Some((end, kind, target)) =
+                    self.best_at(text, p, token_start, word_start, punct, &mut word)
+                else {
+                    continue;
+                };
+                skip_to = end;
+                if self.doc_of(&target) == Some(di) {
+                    continue; // own file, sections, names or terms (FR-004)
+                }
+                let lines = lines.get_or_insert_with(|| LineIndex::new(content));
+                let at = block.source_offset(p);
+                let line = lines.line(at);
+                let line_start = content[..at].rfind('\n').map_or(0, |i| i + 1);
+                out.push(Hit {
+                    doc: di,
+                    block: bi,
+                    at,
+                    line,
+                    column: content[line_start..at].chars().count() as u32 + 1,
+                    source: source.clone(),
+                    target,
+                    kind,
+                    text: collapse_ws(&text[p..end]),
+                });
+            }
+        }
+    }
+
+    /// The best candidate starting at `p`: (end, kind, target).
+    fn best_at(
+        &self,
+        text: &str,
+        p: usize,
+        token_start: bool,
+        word_start: bool,
+        punct: bool,
+        word: &mut String,
+    ) -> Option<(usize, MentionKind, Address)> {
+        let mut best: Option<(usize, MentionKind, Address)> = None;
+        let mut offer = |end: usize, kind: MentionKind, target: Address| {
+            if best
+                .as_ref()
+                .is_none_or(|(e, k, _)| end > *e || (end == *e && kind < *k))
+            {
+                best = Some((end, kind, target));
+            }
+        };
+        let rest = &text[p..];
+        // A name needs a token boundary after it only where its own last character is a
+        // token character; otherwise that character is the boundary (lead decision on `§ 4`).
+        let name_fits = |name: &str| {
+            rest.starts_with(name)
+                && (!name.ends_with(is_token_char)
+                    || !rest[name.len()..].starts_with(is_token_char))
+        };
+        if token_start {
+            let token = leading_token(rest);
+            crate::work::lookup(self.ids.len());
+            if let Some((id, entry)) = self.ids.get_key_value(token) {
+                let file_end = p + token.len();
+                let anchor = text[file_end..]
+                    .strip_prefix('#')
+                    .map(leading_token)
+                    .filter(|a| entry.anchors.contains(a));
+                let file = Address::parse(id).expect("an ID is an address");
+                match anchor {
+                    Some(a) => offer(
+                        file_end + 1 + a.len(),
+                        MentionKind::Address,
+                        Address::parse(&format!("{id}#{a}")).unwrap_or(file),
+                    ),
+                    None => offer(file_end, MentionKind::Address, file),
+                }
+            }
+            crate::work::lookup(self.names.len());
+            if let Some(cands) = self.names.get(token) {
+                for (name, doc) in cands {
+                    crate::work::step(1);
+                    if name_fits(name)
+                        && let Some(file) = self.parsed.documents[*doc].file_address()
+                    {
+                        offer(p + name.len(), MentionKind::Name, file);
+                        break; // longest first
+                    }
+                }
+            }
+        }
+        if punct {
+            let c = rest.chars().next().expect("a character at p");
+            crate::work::lookup(self.punct_names.len());
+            for (name, doc) in self.punct_names.get(&c).into_iter().flatten() {
+                crate::work::step(1);
+                if name_fits(name)
+                    && let Some(file) = self.parsed.documents[*doc].file_address()
+                {
+                    offer(p + name.len(), MentionKind::Name, file);
+                    break; // longest first
+                }
+            }
+        }
+        if word_start && !self.terms.is_empty() {
+            // 001 normalization (`str::to_lowercase`, so a final sigma reads as `ς`): the
+            // first word of a term is a whole word, lowercased as a whole.
+            word.clear();
+            word.push_str(&leading_word(rest).to_lowercase());
+            crate::work::lookup(self.terms.len());
+            if let Some(cands) = self.terms.get(word.as_str()) {
+                for (term, doc) in cands {
+                    crate::work::step(1);
+                    if let Some(len) = match_term(rest, term)
+                        && let Some(file) = self.parsed.documents[*doc].file_address()
+                    {
+                        offer(p + len, MentionKind::Term, file);
+                        break; // longest first
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    /// The occurrences in document `di` only.
+    fn scan_doc_hits(&self, di: usize) -> Vec<Hit> {
+        let mut out = Vec::new();
+        let doc = &self.parsed.documents[di];
+        if let Some(content) = self.corpus.files().get(&doc.path) {
+            self.scan_document(di, content, &mut out);
+        }
+        out
+    }
+
+    /// Research R5: the occurrences, anywhere in the corpus, whose target is one of `targets`.
+    /// A document is scanned only if its text blocks contain one of the targets' IDs or names,
+    /// or (terms enabled) the first word of one of their terms in the block text, both read
+    /// through [`fold_lower`]; that prefilter only skips documents that cannot contain a match,
+    /// so the result equals the full scan restricted to the targets.
+    fn inbound_hits(&self, targets: &BTreeSet<Address>) -> Vec<Hit> {
+        let target_docs: BTreeSet<usize> = targets.iter().filter_map(|t| self.doc_of(t)).collect();
+        if target_docs.is_empty() {
+            return Vec::new();
+        }
+        let mut needles: BTreeSet<&str> = BTreeSet::new();
+        let mut lower_needles: BTreeSet<String> = BTreeSet::new();
+        for cands in self.names.values().chain(self.punct_names.values()) {
+            for (name, d) in cands {
+                crate::work::step(1);
+                if target_docs.contains(d) {
+                    needles.insert(name);
+                }
+            }
+        }
+        for (first, cands) in &self.terms {
+            crate::work::step(1);
+            if cands.iter().any(|(_, d)| target_docs.contains(d)) {
+                lower_needles.insert(fold_lower(first));
+            }
+        }
+        for d in &target_docs {
+            if let Some(id) = &self.parsed.documents[*d].id {
+                needles.insert(id.as_str());
+            }
+        }
+        let mut out = Vec::new();
+        for (i, doc) in self.parsed.documents.iter().enumerate() {
+            crate::work::step(1);
+            let hit = doc.text_blocks.iter().any(|b| {
+                crate::work::step(1);
+                needles.iter().any(|n| b.text.contains(n))
+                    || (!lower_needles.is_empty() && {
+                        let lower = fold_lower(&b.text);
+                        lower_needles.iter().any(|n| lower.contains(n.as_str()))
+                    })
+            });
+            if !hit {
+                continue;
+            }
+            let Some(content) = self.corpus.files().get(&doc.path) else {
+                continue;
+            };
+            let mut found = Vec::new();
+            self.scan_document(i, content, &mut found);
+            out.extend(found.into_iter().filter(|h| {
+                crate::work::lookup(targets.len());
+                targets.contains(&h.target)
+            }));
+        }
+        out
+    }
+
+    /// How a mention marker resolves: its node, or why it names none.
+    fn resolve_marker(&self, m: &MentionMarker) -> Result<Address, UnusedReason> {
+        let Some(a) = Address::parse(&m.target) else {
+            return Err(UnusedReason::UnknownTarget);
+        };
+        if self.parsed.graph.node(&a).is_some() {
+            Ok(a)
+        } else if self.parsed.graph.is_ambiguous(&a) {
+            Err(UnusedReason::AmbiguousTarget)
+        } else {
+            Err(UnusedReason::UnknownTarget)
+        }
+    }
+
+    /// FR-005: whether `source` (in document `doc`), an enclosing section or its file declares
+    /// a reference (any type, resolved) to `target`, to a node enclosing it or to a node
+    /// inside it.
+    fn linked(&self, doc: &Document, source: &Address, target: &Address) -> bool {
+        let g = &self.parsed.graph;
+        let Some(id) = doc.id.as_ref() else {
+            return false;
+        };
+        let Some(td) = self.doc_of(target).map(|d| &self.parsed.documents[d]) else {
+            return false;
+        };
+        let mut chain = vec![source.clone()];
+        if let Some(a) = source.anchor() {
+            for up in doc.ancestors.get(a).into_iter().flatten() {
+                chain.extend(Address::parse(&format!("{id}#{up}")));
+            }
+            chain.push(Address::file(id));
+        }
+        for n in chain.iter().filter_map(|a| g.node(a)) {
+            for (to, kind) in g.outgoing(n) {
+                crate::work::step(1);
+                if !matches!(kind, EdgeKind::Ref { .. }) {
+                    continue;
+                }
+                let u = g.address(to);
+                if within(td, target, u) || within(td, u, target) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// The mention markers of document `di`: (marker, block index for inline markers).
+    fn markers(&self, di: usize) -> Vec<(&'a MentionMarker, Option<usize>)> {
+        let doc = &self.parsed.documents[di];
+        doc.text_blocks
+            .iter()
+            .enumerate()
+            .flat_map(|(bi, b)| b.inline_markers.iter().map(move |m| (m, Some(bi))))
+            .chain(doc.mention_markers.iter().map(|m| (m, None)))
+            .collect()
+    }
+
+    /// Decide the status of every occurrence of document `di` and render the suggestions.
+    /// Returns the mentions (in `hits` order) and, per marker of the document (in
+    /// [`Self::markers`] order), `None` when it covers no occurrence, else whether it covers
+    /// one that is not linked.
+    fn classify_doc(&self, di: usize, hits: &[Hit]) -> (Vec<Mention>, Vec<Option<bool>>) {
+        let doc = &self.parsed.documents[di];
+        let markers = self.markers(di);
+        let resolved: Vec<Option<Address>> = markers
+            .iter()
+            .map(|(m, _)| self.resolve_marker(m).ok())
+            .collect();
+        let mut used: Vec<Option<bool>> = vec![None; markers.len()];
+        let mut out = Vec::with_capacity(hits.len());
+        for h in hits {
+            let linked = self.linked(doc, &h.source, &h.target);
+            let mut marked = false;
+            if let Some(td) = self.doc_of(&h.target).map(|d| &self.parsed.documents[d]) {
+                for (i, ((m, block), node)) in markers.iter().zip(&resolved).enumerate() {
+                    crate::work::step(1);
+                    let Some(node) = node else { continue };
+                    let applies = match &m.scope {
+                        MentionScope::Block => *block == Some(h.block),
+                        MentionScope::Section { range, .. } => range.contains(&h.at),
+                    };
+                    if applies && within(td, &h.target, node) {
+                        marked = true;
+                        let u = used[i].get_or_insert(false);
+                        *u |= !linked;
+                    }
+                }
+            }
+            let status = if linked {
+                MentionStatus::Linked
+            } else if marked {
+                MentionStatus::Marked
+            } else {
+                MentionStatus::Unlinked
+            };
+            out.push(self.mention(doc, h, status));
+        }
+        (out, used)
+    }
+
+    /// The output form of an occurrence with its status and suggestions.
+    fn mention(&self, doc: &Document, h: &Hit, status: MentionStatus) -> Mention {
+        let config = &self.corpus.schema.mentions;
+        let ref_type = match h.kind {
+            MentionKind::Address | MentionKind::Name => config.addresses.clone(),
+            MentionKind::Term => config.terms.clone(),
+        };
+        let link_command = format!(
+            "plumb link {} {} {}",
+            shell_word(h.source.as_str()),
+            shell_word(ref_type.as_deref().unwrap_or(&self.placeholder)),
+            shell_word(h.target.as_str())
+        );
+        Mention {
+            path: doc.path.clone(),
+            line: h.line,
+            column: h.column,
+            source: h.source.clone(),
+            target: h.target.clone(),
+            kind: h.kind,
+            text: h.text.clone(),
+            status,
+            ref_type,
+            link_command,
+            marker: format!("<!-- plumb:mention {} -->", h.target),
+        }
+    }
+
+    /// The unused markers of document `di` (with their source offsets), given the `used`
+    /// flags of [`Self::classify_doc`] over every occurrence of the document.
+    fn unused(&self, di: usize, used: &[Option<bool>]) -> Vec<(UnusedMarker, usize)> {
+        let doc = &self.parsed.documents[di];
+        self.markers(di)
+            .into_iter()
+            .zip(used)
+            .filter_map(|((m, _), u)| {
+                let reason = match (self.resolve_marker(m), u) {
+                    (Err(r), _) => r,
+                    (Ok(_), None) => UnusedReason::CoversNothing,
+                    (Ok(_), Some(false)) => UnusedReason::Redundant,
+                    (Ok(_), Some(true)) => return None,
+                };
+                Some((
+                    UnusedMarker {
+                        path: doc.path.clone(),
+                        line: m.line,
+                        target: m.target.clone(),
+                        scope: match m.scope {
+                            MentionScope::Block => MarkerScope::Block,
+                            MentionScope::Section { .. } => MarkerScope::Section,
+                        },
+                        reason,
+                    },
+                    m.range.start,
+                ))
+            })
+            .collect()
+    }
+
+    /// Classify `hits` (of any documents) and keep the unlinked ones, sorted, each once.
+    fn unlinked(&self, mut hits: Vec<Hit>) -> Vec<Mention> {
+        hits.sort_by_key(|h| h.doc);
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < hits.len() {
+            let d = hits[i].doc;
+            let j = i + hits[i..].iter().take_while(|h| h.doc == d).count();
+            let (ms, _) = self.classify_doc(d, &hits[i..j]);
+            out.extend(
+                ms.into_iter()
+                    .filter(|m| m.status == MentionStatus::Unlinked),
+            );
+            i = j;
+        }
+        sort(&mut out);
+        out.dedup();
+        out
+    }
+
+    /// Every mention of the corpus with its status (sorted) and, per mention, its document
+    /// index; every unused marker (sorted) with its source offset.
+    fn everything(&self) -> Everything {
+        let mut mentions: Vec<(Mention, usize)> = Vec::new();
+        let mut unused = Vec::new();
+        for di in 0..self.parsed.documents.len() {
+            let hits = self.scan_doc_hits(di);
+            let (ms, used) = self.classify_doc(di, &hits);
+            mentions.extend(ms.into_iter().map(|m| (m, di)));
+            unused.extend(self.unused(di, &used));
+        }
+        mentions.sort_by(|(a, _), (b, _)| key(a).cmp(&key(b)));
+        unused.sort();
+        Everything { mentions, unused }
+    }
+}
+
+struct Everything {
+    mentions: Vec<(Mention, usize)>,
+    unused: Vec<(UnusedMarker, usize)>,
+}
+
+/// The byte length of the text at the start of `text` that matches the normalized `term`
+/// (001 `normalize_term`: `str::to_lowercase` of the words, a whitespace run for each space),
+/// ending at a word boundary. Each of the term's words is compared with the text's
+/// whitespace-free chunk (the last one with a prefix of it) lowercased as a whole string, as
+/// `normalize_term` lowercases it (context-dependent mappings such as a final sigma agree, since
+/// the chunk ends where the term's word ends). Lowercasing maps a character to one to three
+/// characters, so only chunks and prefixes of at most as many characters as the term's word are
+/// lowercased: the work is bounded by the term's length.
+fn match_term(text: &str, term: &str) -> Option<usize> {
+    let parts: Vec<&str> = term.split(' ').collect();
+    let mut pos = 0;
+    for (k, part) in parts.iter().enumerate() {
+        let want = part.chars().count();
+        let rest = &text[pos..];
+        // The chunk: the non-whitespace run here, read up to `want` characters (+1 to see
+        // whether it is longer).
+        let mut ends: Vec<usize> = Vec::with_capacity(want + 1);
+        for (i, c) in rest.char_indices() {
+            if c.is_whitespace() || ends.len() > want {
+                break;
+            }
+            ends.push(i + c.len_utf8());
+        }
+        let last = k + 1 == parts.len();
+        if !last {
+            // The whole chunk is the word.
+            let chunk_end = *ends.last()?;
+            if ends.len() > want
+                || !rest[chunk_end..].starts_with(char::is_whitespace)
+                || rest[..chunk_end].to_lowercase() != *part
+            {
+                return None;
+            }
+            let ws = rest[chunk_end..]
+                .find(|c: char| !c.is_whitespace())
+                .unwrap_or(rest.len() - chunk_end);
+            pos += chunk_end + ws;
+            continue;
+        }
+        // The last word: the shortest prefix of the chunk that lowercases to it and ends at a
+        // word boundary.
+        for &e in ends.iter().take(want) {
+            if rest[e..].starts_with(char::is_alphanumeric) {
+                continue;
+            }
+            if rest[..e].to_lowercase() == *part {
+                return Some(pos + e);
+            }
+        }
+        return None;
+    }
+    None
+}
+
+/// `s` lowercased, with `ς` read as `σ` (the per-character lowercase): the inbound prefilter's
+/// view of a term's first word and of a block's text. `str::to_lowercase` is context-dependent
+/// only for a final sigma: the scanner lowercases a word alone (`ΝΌΜΟΣ` → `νόμος`), while the
+/// same `Σ` in a longer string can read as `σ` (`ΝΌΜΟΣ.Α` → `νόμοσ.α`, a case-ignorable `.` and
+/// a letter follow). Every other mapping is per character, so whenever a word lowercases to a
+/// term's first word, the folded block text contains the folded first word.
+fn fold_lower(s: &str) -> String {
+    // `str::to_lowercase` (with its ASCII fast path) differs from the per-character mapping
+    // only where it writes `ς` for `Σ`; reading every `ς` as `σ` removes that difference.
+    let lower = s.to_lowercase();
+    if lower.contains('ς') {
+        lower.replace('ς', "σ")
+    } else {
+        lower
+    }
+}
+
+/// `s` with every whitespace run as one space (data-model.md `Mention.text`: a line break or
+/// several spaces inside a matched term read as one space).
+fn collapse_ws(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut ws = false;
+    for c in s.chars() {
+        if c.is_whitespace() {
+            ws = true;
+        } else {
+            if ws {
+                out.push(' ');
+                ws = false;
+            }
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn key(m: &Mention) -> (&RelPath, u32, u32, &Address) {
+    (&m.path, m.line, m.column, &m.target)
+}
+
+fn sort(out: &mut [Mention]) {
+    out.sort_by(|a, b| key(a).cmp(&key(b)));
+}
+
+/// Every mention of the corpus with its status, and every unused marker, each sorted.
+pub fn all(corpus: &Corpus, parsed: &Parsed) -> (Vec<Mention>, Vec<UnusedMarker>) {
+    let e = MentionIndex::new(corpus, parsed).everything();
+    (
+        e.mentions.into_iter().map(|(m, _)| m).collect(),
+        e.unused.into_iter().map(|(u, _)| u).collect(),
+    )
+}
+
+/// The ambiguous names of the corpus (data-model.md `AmbiguousName`), sorted.
+pub fn ambiguous_names(corpus: &Corpus, parsed: &Parsed) -> Vec<AmbiguousName> {
+    MentionIndex::new(corpus, parsed).ambiguous_names
+}
+
+/// `plumb mentions` (FR-009): the unlinked mentions of the corpus, or of the mentioning items
+/// in the given files and addresses (their sections included) or in touched files; with `all`
+/// also linked and marked ones and unused markers.
+pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
+    let parsed = corpus.parse();
+    let config = &corpus.schema.mentions;
+    let index = MentionIndex::new(corpus, &parsed);
+    let mut result = MentionsResult {
+        scope: MentionsScope {
+            targets: req.targets.to_vec(),
+            touched: req.touched,
+            all: req.all,
+        },
+        entries: Vec::new(),
+        unused_markers: Vec::new(),
+        ambiguous_names: index.ambiguous_names.clone(),
+        counts: MentionCounts::default(),
+        config: MentionsConfigView {
+            addresses: config.addresses.clone(),
+            terms: config.terms.clone(),
+            names: config.names.clone(),
+        },
+        graph_findings: crate::impact::dropped_declarations(corpus, &parsed),
+        refused: None,
+    };
+    let mut narrow: Vec<Address> = Vec::new();
+    for t in req.targets {
+        match crate::impact::resolve(corpus, &parsed, t) {
+            Ok(nodes) => narrow.extend(nodes.first().map(|n| parsed.graph.address(*n).clone())),
+            Err(mut e) => {
+                e.fix = e.fix.replace("run impact again", "run mentions again");
+                result.refused = Some(e);
+                break;
+            }
+        }
+    }
+    let mut errors = corpus.input_errors.clone();
+    errors.sort();
+    let complete = corpus.input_errors.is_empty()
+        && parsed.documents.iter().all(|d| d.complete)
+        && result.graph_findings == 0;
+    if result.refused.is_some() {
+        return MentionsRun {
+            result,
+            complete,
+            errors,
+        };
+    }
+    let touched: Option<BTreeSet<&RelPath>> = req.touched.then(|| {
+        crate::completion::untouched_files(corpus, &parsed)
+            .into_iter()
+            .filter(|(_, untouched)| !untouched)
+            .map(|(p, _)| p)
+            .collect()
+    });
+    // Whether item `item` of document `di` (a mention's source, or the item at a marker) is in
+    // the scope.
+    let in_scope = |di: usize, item: &Address| {
+        let doc = &parsed.documents[di];
+        touched.as_ref().is_none_or(|t| t.contains(&doc.path))
+            && (narrow.is_empty() || narrow.iter().any(|n| within(doc, item, n)))
+    };
+    let everything = index.everything();
+    for (m, di) in everything.mentions {
+        if !in_scope(di, &m.source) {
+            continue;
+        }
+        match m.status {
+            MentionStatus::Unlinked => result.counts.unlinked += 1,
+            MentionStatus::Linked => result.counts.linked += 1,
+            MentionStatus::Marked => result.counts.marked += 1,
+        }
+        if req.all || m.status == MentionStatus::Unlinked {
+            result.entries.push(m);
+        }
+    }
+    if req.all {
+        let by_path: BTreeMap<&RelPath, usize> = parsed
+            .documents
+            .iter()
+            .enumerate()
+            .map(|(i, d)| (&d.path, i))
+            .collect();
+        for (u, at) in everything.unused {
+            crate::work::lookup(by_path.len());
+            let Some(&di) = by_path.get(&u.path) else {
+                continue;
+            };
+            let doc = &parsed.documents[di];
+            let Some(item) = index.item_at(doc, innermost(doc, at)) else {
+                continue;
+            };
+            if in_scope(di, &item) {
+                result.unused_markers.push(u);
+            }
+        }
+    }
+    MentionsRun {
+        result,
+        complete,
+        errors,
+    }
+}
+
+/// FR-011 (impact): the unlinked mentions, in other documents, of exactly the addresses in
+/// `targets` (the queried items and every listed dependent), sorted.
+pub fn unlinked_of(corpus: &Corpus, parsed: &Parsed, targets: &BTreeSet<Address>) -> Vec<Mention> {
+    if targets.is_empty() {
+        return Vec::new();
+    }
+    let index = MentionIndex::new(corpus, parsed);
+    let hits = index.inbound_hits(targets);
+    index.unlinked(hits)
+}
+
+/// FR-011 (requirements): the unlinked mentions in the text of `item` (a file: the whole file;
+/// a section: the section and its subsections), sorted.
+pub fn unlinked_in(corpus: &Corpus, parsed: &Parsed, item: &Address) -> Vec<Mention> {
+    let index = MentionIndex::new(corpus, parsed);
+    let Some(di) = index.doc_of(item) else {
+        return Vec::new();
+    };
+    let doc = &parsed.documents[di];
+    let hits: Vec<Hit> = index
+        .scan_doc_hits(di)
+        .into_iter()
+        .filter(|h| within(doc, &h.source, item))
+        .collect();
+    index.unlinked(hits)
+}
+
+/// The post-edit hook's mention block (FR-010; contracts/cli.md): (a) the unlinked mentions in
+/// the edited file `path`, (b) the unlinked mentions, in other documents, of `items` (the
+/// innermost changed items of the edited file). Each sorted; (b) without the entries of (a).
+pub fn post_edit(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    path: &RelPath,
+    items: &BTreeSet<Address>,
+) -> (Vec<Mention>, Vec<Mention>) {
+    let index = MentionIndex::new(corpus, parsed);
+    let outbound = match parsed.documents.iter().position(|d| &d.path == path) {
+        Some(di) => index.unlinked(index.scan_doc_hits(di)),
+        None => Vec::new(),
+    };
+    let mut inbound = if items.is_empty() {
+        Vec::new()
+    } else {
+        index.unlinked(index.inbound_hits(items))
+    };
+    inbound.retain(|m| !outbound.contains(m));
+    (outbound, inbound)
+}
+
+/// FR-012: the number of unlinked mentions in touched files and in the whole corpus.
+pub fn unlinked_counts(corpus: &Corpus, parsed: &Parsed) -> (usize, usize) {
+    let index = MentionIndex::new(corpus, parsed);
+    let untouched = crate::completion::untouched_files(corpus, parsed);
+    let mut touched = 0;
+    let mut total = 0;
+    for (m, _) in index.everything().mentions {
+        if m.status != MentionStatus::Unlinked {
+            continue;
+        }
+        total += 1;
+        crate::work::lookup(untouched.len());
+        if !untouched.get(&m.path).copied().unwrap_or(false) {
+            touched += 1;
+        }
+    }
+    (touched, total)
+}
+
+/// Research R5 check (T033): the occurrences (any status) whose target is in `targets`, found
+/// with the prefilter, as (path, line, column, target), sorted. Equal to the full scan
+/// ([`all`]) restricted to the targets.
+pub fn inbound_positions(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    targets: &BTreeSet<Address>,
+) -> Vec<(RelPath, u32, u32, Address)> {
+    let index = MentionIndex::new(corpus, parsed);
+    let mut v: Vec<_> = index
+        .inbound_hits(targets)
+        .into_iter()
+        .map(|h| {
+            (
+                parsed.documents[h.doc].path.clone(),
+                h.line,
+                h.column,
+                h.target,
+            )
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+/// The innermost items of `changed` (a set closed under containers, impact FR-015): the
+/// addresses that contain no other address of the set (the post-edit hook's "changed items").
+pub fn innermost_items(parsed: &Parsed, changed: &[Address]) -> BTreeSet<Address> {
+    let docs: BTreeMap<&str, &Document> = parsed
+        .documents
+        .iter()
+        .filter_map(|d| Some((d.id.as_ref()?.as_str(), d)))
+        .collect();
+    let mut outer: BTreeSet<Address> = BTreeSet::new();
+    for a in changed {
+        crate::work::step(1);
+        let Some(anchor) = a.anchor() else { continue };
+        outer.insert(Address::parse(a.doc_id()).expect("the ID part of an address"));
+        crate::work::lookup(docs.len());
+        if let Some(doc) = docs.get(a.doc_id()) {
+            for up in doc.ancestors.get(anchor).into_iter().flatten() {
+                outer.extend(Address::parse(&format!("{}#{up}", a.doc_id())));
+            }
+        }
+    }
+    changed
+        .iter()
+        .filter(|a| !outer.contains(*a))
+        .cloned()
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use crate::Corpus;
+    use crate::model::RelPath;
+
+    fn generated(n: usize) -> Corpus {
+        let g = plumb_fixtures::with_mentions(1, n);
+        let mut c = Corpus::new(crate::schema::parse_schema(&g.schema).unwrap());
+        for (p, content) in &g.files {
+            c.insert_file(RelPath::new(p).unwrap(), content);
+        }
+        c
+    }
+
+    /// The full scan with statuses, the inbound scan and the unlinked counts are linear: 4× the
+    /// files cost less than 6× the counted work (scanned blocks and characters, candidates,
+    /// lookups, reference checks). Checked to fail when the linked rule scans every edge per
+    /// mention instead of the source chain's own references (quadratic: 5.3M → 67M).
+    #[test]
+    fn mention_work_is_linear() {
+        let measure = |n: usize| {
+            let c = generated(n);
+            let parsed = c.parse();
+            crate::work::take();
+            let (all, _) = super::all(&c, &parsed);
+            let full = crate::work::take();
+            let first = parsed.documents.iter().find(|d| d.id.is_some()).unwrap();
+            let targets = BTreeSet::from([first.file_address().unwrap()]);
+            let _ = super::unlinked_of(&c, &parsed, &targets);
+            let inbound = crate::work::take();
+            let _ = super::unlinked_counts(&c, &parsed);
+            let counts = crate::work::take();
+            assert!(all.len() > n / 4, "{} mentions", all.len());
+            (full, inbound, counts)
+        };
+        let (small, large) = (measure(500), measure(2000));
+        for (s, l, what) in [
+            (small.0, large.0, "full scan"),
+            (small.1, large.1, "inbound scan"),
+            (small.2, large.2, "counts"),
+        ] {
+            assert!(s > 0 && l < s * 6, "{what}: {s} → {l}");
+        }
+    }
+}

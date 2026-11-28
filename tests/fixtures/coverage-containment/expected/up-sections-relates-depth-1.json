@@ -1,0 +1,7 @@
+{
+  "args": ["--from", "need", "--from-kind", "section", "--to", "src", "--via", "relates", "--max-depth", "1"],
+  "from_count": 8,
+  "to_count": 9,
+  "uncovered": ["need-a#s1", "need-a#s1a", "need-a#s2", "need-a#s3", "need-b#s1", "need-c#s1", "need-d#s1", "need-d#s2"],
+  "covered": []
+}

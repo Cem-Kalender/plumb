@@ -121,3 +121,60 @@ pub fn corpus_from_files(files: &std::collections::BTreeMap<String, String>) -> 
     corpus.snapshot = files.get("plumb.snapshot").cloned();
     corpus
 }
+
+/// 003 T009: every fixture directory (at any depth) with a `plumb.toml` that parses, loaded
+/// without lock, acks or escalations (schema and markdown files only, as [`load_fixture`]),
+/// sorted by relative directory name.
+pub fn corpora_with_schema() -> Vec<(String, Corpus)> {
+    fn dirs(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) {
+        if dir.join("plumb.toml").is_file() {
+            out.push((rel.to_string(), dir.to_path_buf()));
+        }
+        let mut entries: Vec<PathBuf> = fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.is_dir())
+            .collect();
+        entries.sort();
+        for p in entries {
+            let name = p.file_name().unwrap().to_str().unwrap().to_string();
+            let rel = if rel.is_empty() {
+                name
+            } else {
+                format!("{rel}/{name}")
+            };
+            dirs(&p, &rel, out);
+        }
+    }
+    let mut found = Vec::new();
+    dirs(&fixture_dir(""), "", &mut found);
+    found.sort();
+    let mut out = Vec::new();
+    for (rel, root) in found {
+        let Ok(schema) = parse_schema(&fs::read_to_string(root.join("plumb.toml")).unwrap()) else {
+            continue;
+        };
+        let mut corpus = Corpus::new(schema);
+        let mut files = Vec::new();
+        walk(&root, &root, &mut files);
+        files.sort();
+        for f in files {
+            if !f.ends_with(".md") || f == "README.md" || f.starts_with("drafts/") {
+                continue;
+            }
+            // Nested fixture directories are their own corpora.
+            if f.contains('/') {
+                let top = f.split('/').next().unwrap();
+                if root.join(top).join("plumb.toml").is_file() {
+                    continue;
+                }
+            }
+            let Ok(text) = fs::read_to_string(root.join(&f)) else {
+                continue;
+            };
+            corpus.insert_file(RelPath::new(&f).unwrap(), &text);
+        }
+        out.push((rel, corpus));
+    }
+    out
+}

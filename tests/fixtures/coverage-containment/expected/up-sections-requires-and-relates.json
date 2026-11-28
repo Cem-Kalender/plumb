@@ -1,0 +1,14 @@
+{
+  "args": ["--from", "need", "--from-kind", "section", "--to", "src", "--via", "requires", "--via", "relates"],
+  "from_count": 8,
+  "to_count": 9,
+  "uncovered": ["need-a#s2", "need-d#s2"],
+  "covered": [
+    {"address": "need-a#s1", "witness": "src-p#art-1", "distance": 1, "path": ["need-a#s1 -requires-> src-p#art-1 (needs/a.md:12)"]},
+    {"address": "need-a#s1a", "witness": "src-p#art-1", "distance": 1, "path": ["need-a#s1 contains need-a#s1a", "need-a#s1 -requires-> src-p#art-1 (needs/a.md:12)"]},
+    {"address": "need-a#s3", "witness": "src-p#art-1", "distance": 2, "path": ["need-a#s3 -requires-> need-a#s1 (needs/a.md:28)", "need-a#s1 -requires-> src-p#art-1 (needs/a.md:12)"]},
+    {"address": "need-b#s1", "witness": "src-p", "distance": 1, "path": ["need-b contains need-b#s1", "need-b -requires-> src-p (needs/b.md:9)"]},
+    {"address": "need-c#s1", "witness": "src-r#art-1", "distance": 3, "path": ["need-c#s1 -requires-> mid-m#x (needs/c.md:11)", "mid-m#x -relates-> mid-n#y (mids/m.md:13)", "mid-n#y -relates-> src-r#art-1 (mids/n.md:11)"]},
+    {"address": "need-d#s1", "witness": "src-r#art-1", "distance": 3, "path": ["need-d#s1 -relates-> mid-m#x (needs/d.md:12)", "mid-m#x -relates-> mid-n#y (mids/m.md:13)", "mid-n#y -relates-> src-r#art-1 (mids/n.md:11)"]}
+  ]
+}

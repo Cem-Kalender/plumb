@@ -145,6 +145,12 @@ pub(crate) fn dispatch(
         Command::Requirements { target, soft } => {
             commands::requirements::run(cli, env, target, *soft, out)
         }
+        Command::Coverage(args) => commands::coverage::run(cli, env, args, out),
+        Command::Mentions {
+            targets,
+            touched,
+            all,
+        } => commands::mentions::run(cli, env, targets, *touched, *all, out),
         Command::Stale {
             baseline,
             baseline_snapshot,
@@ -209,6 +215,9 @@ pub(crate) fn dispatch(
             err,
         ),
         Command::Graph => commands::graph::run(cli, env, out),
+        Command::RefProfile { ref_type } => {
+            commands::ref_profile::run(cli, env, ref_type.as_deref(), out)
+        }
         Command::Plugin {
             layout,
             project,

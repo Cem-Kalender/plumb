@@ -175,6 +175,9 @@ fn once(v: Vec<&str>) -> Vec<&str> {
     v.into_iter().filter(|c| seen.insert(*c)).collect()
 }
 
+/// 003 (contracts/cli.md, research R9): the line that ends the post-edit dependents block.
+pub const DECLARED_ONLY: &str = render::DECLARED_ONLY;
+
 /// Lexically resolve `.` and `..` (the file may not exist any more).
 /// The corpus-relative path of the edited file, if it lies under `root`. Backslashes are
 /// accepted as separators (Windows); a relative path is relative to the working directory.
@@ -418,6 +421,12 @@ pub fn post_edit(
             .collect(),
         command: format!("plumb impact --changed {rel}"),
     });
+    // 003 (contracts/cli.md): the dependents block ends with the declared-only line.
+    blocks.push(Block {
+        head: Some(DECLARED_ONLY.to_string()),
+        entries: Vec::new(),
+        command: String::new(),
+    });
     if !run.requirements.is_empty() {
         // FR-028: what the changed content must stay consistent with, after the dependents.
         blocks.push(Block {
@@ -435,6 +444,39 @@ pub fn post_edit(
                 .map(|e| render::requirement_line("direct", e))
                 .collect(),
             command: format!("plumb requirements {rel}"),
+        });
+    }
+    // 003 FR-010: advisory, after the results are final. The last block, so the cap cuts its
+    // entries before the dependents and requirements.
+    let rel_path = plumb_core::model::RelPath::new(&rel).expect("a corpus file path");
+    let items = if r.changed_against == Some("none") {
+        r.changed.iter().cloned().collect()
+    } else {
+        plumb_core::mentions::innermost_items(&parsed, &r.changed)
+    };
+    let (outbound, inbound) = plumb_core::mentions::post_edit(&corpus, &parsed, &rel_path, &items);
+    if !outbound.is_empty() || !inbound.is_empty() {
+        blocks.push(Block {
+            head: Some(
+                "Named without a declared reference (advisory; link it or mark it as a plain mention):"
+                    .to_string(),
+            ),
+            entries: outbound
+                .iter()
+                .chain(&inbound)
+                .map(|m| {
+                    format!(
+                        "- {}:{} {} names {}\n  link: {}\n  or mark: {}",
+                        render::esc(m.path.as_str()),
+                        m.line,
+                        m.source,
+                        m.target,
+                        render::esc(&m.link_command),
+                        m.marker
+                    )
+                })
+                .collect(),
+            command: "plumb mentions".into(),
         });
     }
     let (text, omitted) = cap(&head, &blocks);

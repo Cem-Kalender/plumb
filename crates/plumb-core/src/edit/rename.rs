@@ -1,5 +1,6 @@
 //! `plumb rename-id <old> <new>` (FR-005a, FR-005b): one plan that rewrites the declaration,
-//! every reference (frontmatter `refs` and markers, of every document), the acknowledgements,
+//! every reference (frontmatter `refs` and markers, of every document), every mention marker
+//! (003 FR-038: inline and marker-block forms), the acknowledgements,
 //! the escalations (002 FR-055) and the lock — or nothing.
 //!
 //! Accepted forms (also the ones validation suggests):
@@ -256,6 +257,42 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
                 };
                 set_line(&mut le, text, &starts, line, &new_line);
             }
+        }
+        // 003 (FR-038, research R14): mention markers, inline and in marker blocks, by their
+        // recorded comment range; several inline markers may share a line.
+        let mut mention_lines: BTreeMap<u32, Vec<(std::ops::Range<usize>, String)>> =
+            BTreeMap::new();
+        let mentions = d
+            .text_blocks
+            .iter()
+            .flat_map(|b| b.inline_markers.iter())
+            .chain(d.mention_markers.iter());
+        for m in mentions {
+            let Some(n) = map_str(&m.target) else {
+                continue;
+            };
+            let comment = &text[m.range.clone()];
+            let Some(new_comment) = replace_marker_arg(comment, &m.target, &n) else {
+                return Edit::refused(cannot_rewrite(
+                    RuleCode::MarkerMalformed,
+                    &d.path,
+                    m.line,
+                    &m.target,
+                ));
+            };
+            mention_lines
+                .entry(m.line)
+                .or_default()
+                .push((m.range.clone(), new_comment));
+        }
+        for (line, mut markers) in mention_lines {
+            let (start, _) = super::lines_range(&starts, line, line);
+            let mut l = line_text(text, &starts, line);
+            markers.sort_by_key(|(r, _)| std::cmp::Reverse(r.start));
+            for (r, new_comment) in markers {
+                l.replace_range(r.start - start..r.end - start, &new_comment);
+            }
+            set_line(&mut le, text, &starts, line, &l);
         }
         if let Some(fe) = le.into_file_edit(&d.path, text) {
             files.push(fe);

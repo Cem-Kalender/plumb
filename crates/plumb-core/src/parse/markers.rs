@@ -2,8 +2,11 @@
 //!
 //! ```text
 //! marker  = "<!--" ws "plumb:" keyword ws1 argument ws "-->"
-//! keyword = "anchor" | ref-type-name        ; [a-z0-9]+ ( "-" [a-z0-9]+ )*
+//! keyword = "anchor" | "mention" | ref-type-name   ; [a-z0-9]+ ( "-" [a-z0-9]+ )*
 //! ```
+//!
+//! `mention` (003, contracts/syntax.md) is reserved like `anchor`: its argument must be an
+//! address (`doc-id ["#" anchor-id]`), else the comment is malformed.
 //!
 //! Detection works on HTML comments, not lines: every comment whose content (after trimming
 //! whitespace, including newlines) starts with `plumb:` is a *plumb comment*. A plumb comment
@@ -18,7 +21,13 @@ use crate::model::is_slug;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MarkerKind {
     Anchor(String),
-    Ref { ref_type: String, target: String },
+    Ref {
+        ref_type: String,
+        target: String,
+    },
+    /// 003 mention marker: the address as written (grammatical; whether it resolves is a
+    /// question for the mention rules, never a finding).
+    Mention(String),
 }
 
 /// The verdict on one plumb comment.
@@ -142,6 +151,14 @@ fn parse_inner(inner: &str) -> LineClass {
             }
             if *keyword == "anchor" {
                 LineClass::Marker(MarkerKind::Anchor((*argument).to_string()))
+            } else if *keyword == "mention" {
+                if crate::model::Address::parse(argument).is_some() {
+                    LineClass::Marker(MarkerKind::Mention((*argument).to_string()))
+                } else {
+                    LineClass::Malformed(format!(
+                        "a mention marker names `<doc-id>` or `<doc-id>#<anchor-id>`, not `{argument}`"
+                    ))
+                }
             } else {
                 LineClass::Marker(MarkerKind::Ref {
                     ref_type: (*keyword).to_string(),
@@ -187,6 +204,25 @@ mod tests {
                 target: "rule-a#b".into()
             })
         );
+    }
+
+    #[test]
+    fn mention_keyword() {
+        assert_eq!(
+            classify_line("<!-- plumb:mention rule-a#b -->"),
+            LineClass::Marker(MarkerKind::Mention("rule-a#b".into()))
+        );
+        for bad in [
+            "<!-- plumb:mention -->",
+            "<!-- plumb:mention Rule-a -->",
+            "<!-- plumb:mention rule-a#b#c -->",
+            "<!-- plumb:mention rule-a rule-b -->",
+        ] {
+            assert!(
+                matches!(classify_line(bad), LineClass::Malformed(_)),
+                "{bad}"
+            );
+        }
     }
 
     #[test]

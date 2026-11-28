@@ -33,7 +33,7 @@ use std::ops::Range;
 use petgraph::graph::NodeIndex;
 use serde::Serialize;
 
-use crate::graph::{CycleComponent, EdgeKind, Graph};
+use crate::graph::{CycleComponent, EdgeKind, Graph, RefFilter};
 use crate::impact::TargetError;
 use crate::model::{Address, RelPath};
 use crate::output::{RefSite, RequirementEntry};
@@ -71,6 +71,13 @@ pub struct RequirementsResult {
     pub soft_requested: bool,
     /// Set when the target was refused; the lists are then empty.
     pub refused: Option<TargetError>,
+    /// 003 (additive, FR-011): unlinked mentions in the target's own text (a file: the whole
+    /// file; a section: the section and its subsections), sorted by (path, line, column,
+    /// target). Advisory: computed after the result is final, never part of the requirements.
+    pub mentions: Vec<crate::mentions::Mention>,
+    /// 003 (additive, FR-026): always `declared`: only declared references are followed;
+    /// text that names an item without a reference is in `mentions`, never a requirement.
+    pub covers: &'static str,
 }
 
 /// A requirements run: the result, whether all input was processed, and the input errors.
@@ -93,13 +100,17 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
         cycles: Vec::new(),
         soft_requested: req.soft,
         refused: None,
+        mentions: Vec::new(),
+        covers: "declared",
     };
+    let mut queried: Option<Address> = None;
     match crate::impact::resolve(corpus, &parsed, req.target) {
         Err(mut e) => {
             e.fix = e.fix.replace("run impact again", "run requirements again");
             result.refused = Some(e);
         }
         Ok(nodes) => {
+            queried = nodes.first().map(|n| parsed.graph.address(*n).clone());
             let ctx = Ctx::new(corpus, &parsed);
             let addrs: Vec<&Address> = nodes.iter().map(|n| parsed.graph.address(*n)).collect();
             let walk = ctx.walk(&addrs, None);
@@ -123,6 +134,10 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
                 })
                 .collect();
         }
+    }
+    // 003: advisory, after the result is final (Principle V).
+    if let Some(item) = &queried {
+        result.mentions = crate::mentions::unlinked_in(corpus, &parsed, item);
     }
     let mut errors = corpus.input_errors.clone();
     errors.sort();
@@ -200,6 +215,8 @@ struct Ctx<'a> {
     /// of a changed section) costs its own references, not its whole adjacency: otherwise n
     /// changed sections of one file would each scan all n sections of the file.
     adj: BTreeMap<NodeIndex, Adj<'a>>,
+    /// The references the walk follows besides containment (003 research R6): `class:hard`.
+    filter: RefFilter,
 }
 
 #[derive(Default)]
@@ -227,17 +244,6 @@ impl Walk {
             .collect();
         v.sort();
         v
-    }
-}
-
-fn hard_ref(kind: &EdgeKind) -> Option<(&str, &crate::model::Location)> {
-    match kind {
-        EdgeKind::Ref {
-            class: RefClass::Hard,
-            ref_type,
-            loc,
-        } => Some((ref_type.as_str(), loc)),
-        _ => None,
     }
 }
 
@@ -298,6 +304,7 @@ impl<'a> Ctx<'a> {
             docs,
             spans,
             adj,
+            filter: RefFilter::hard(&corpus.schema),
         }
     }
 
@@ -361,7 +368,7 @@ impl<'a> Ctx<'a> {
             let refs = x
                 .refs
                 .iter()
-                .filter(|(_, k)| hard_ref(k).is_some())
+                .filter(|(_, k)| self.filter.selects(k).is_some())
                 .map(|(t, _)| (*t, false));
             for (to, contains) in children.chain(refs) {
                 crate::work::step(1);
@@ -405,7 +412,7 @@ impl<'a> Ctx<'a> {
             let Some(x) = self.adj(u) else { continue };
             for &(t, kind) in &x.refs {
                 crate::work::step(1);
-                let Some((ref_type, loc)) = hard_ref(kind) else {
+                let Some((ref_type, loc)) = self.filter.selects(kind) else {
                     continue;
                 };
                 crate::work::lookup(w.min.len());

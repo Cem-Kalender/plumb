@@ -1,0 +1,609 @@
+//! 003 T021 (SC-007, FR-008; plan.md Constitution Check, Principle V): mentions are advisory.
+//! On every fixture corpus, four variants are run through the CLI:
+//!
+//! - the `[mentions]` table off (removed when the fixture has one) or on (generated: every
+//!   declared field as a name field, terms enabled when the schema has `[terms]`);
+//! - the mention markers as the fixture has them, or with injected markers: after every mention
+//!   an inline marker naming its target (so it becomes marked), and in every section with a
+//!   blank line after its marker block, a marker-block line (naming a target mentioned in the
+//!   section, else an unknown address, an unused marker) in place of that blank line, so no line
+//!   number moves.
+//!
+//! The marker variant is "re-locked" in the only sense that keeps the fixture's state: a lock
+//! node's `src` and a snapshot entry's text that matched the file before the injection are
+//! replaced by the injected file's (the lock as `plumb lock` would have written it had the
+//! markers been there); fingerprints ignore markers and stay as committed.
+//!
+//! `validate`, `check`, `stale`, `lock --check`, `status`, `graph`, the stop hook, `impact` and
+//! `requirements` (with and without `--soft`, for the corpus's addresses) and `impact --changed`
+//! (for its files) must give the same exit codes and JSON results in all four variants, minus
+//! the advisory fields (`mentions`; status's `next_step` only when one side's is
+//! `link-mentions`) and the injected marker text inside
+//! returned texts. The test also checks that the variants really differ in their mentions
+//! (more mentions with the table, marked mentions with the markers), so it cannot pass because
+//! nothing changed.
+
+mod common;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use common::fixture_dir;
+use plumb::Env;
+use plumb::fs::{WalkdirLister, load_corpus};
+use plumb_core::model::Address;
+use serde_json::Value;
+
+/// Every fixture directory (at any depth) with a `plumb.toml` that parses, sorted.
+fn fixtures() -> Vec<(String, PathBuf)> {
+    fn walk(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf)>) {
+        if dir.join("plumb.toml").is_file()
+            && let Ok(t) = std::fs::read_to_string(dir.join("plumb.toml"))
+            && plumb_core::schema::parse_schema(&t).is_ok()
+        {
+            out.push((rel.to_string(), dir.to_path_buf()));
+        }
+        let mut subdirs: Vec<PathBuf> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.is_dir())
+            .collect();
+        subdirs.sort();
+        for p in subdirs {
+            let name = p.file_name().unwrap().to_str().unwrap().to_string();
+            let rel = if rel.is_empty() {
+                name
+            } else {
+                format!("{rel}/{name}")
+            };
+            walk(&p, &rel, out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(&fixture_dir(""), "", &mut out);
+    out
+}
+
+/// Every file below `dir`, relative path → bytes.
+fn read_tree(dir: &Path) -> BTreeMap<String, Vec<u8>> {
+    let mut rels = Vec::new();
+    fn walk(dir: &Path, root: &Path, out: &mut Vec<PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(&p, root, out);
+            } else {
+                out.push(p.strip_prefix(root).unwrap().to_path_buf());
+            }
+        }
+    }
+    walk(dir, dir, &mut rels);
+    rels.into_iter()
+        .map(|r| {
+            let s = r
+                .components()
+                .map(|c| c.as_os_str().to_str().unwrap())
+                .collect::<Vec<_>>()
+                .join("/");
+            let bytes = std::fs::read(dir.join(&r)).unwrap();
+            (s, bytes)
+        })
+        .collect()
+}
+
+fn write_tree(files: &BTreeMap<String, Vec<u8>>) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for (rel, bytes) in files {
+        let p = dir.path().join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, bytes).unwrap();
+    }
+    dir
+}
+
+/// `plumb.toml` without a `[mentions]` table.
+fn without_mentions(toml: &str) -> String {
+    let mut out = String::new();
+    let mut skip = false;
+    for line in toml.split_inclusive('\n') {
+        let t = line.trim();
+        if t.starts_with('[') {
+            skip = t == "[mentions]";
+        }
+        if !skip {
+            out.push_str(line);
+        }
+    }
+    out
+}
+
+/// A `[mentions]` table using every declared field (except the terms field) as a name field,
+/// the first reference type for addresses and, with `[terms]`, the last one for terms.
+fn with_mentions(toml: &str) -> String {
+    let base = without_mentions(toml);
+    let schema = plumb_core::schema::parse_schema(&base).unwrap();
+    let mut names: Vec<String> = schema
+        .doc_types
+        .values()
+        .flat_map(|d| d.fields.keys().cloned())
+        .filter(|f| !schema.is_reserved_field(f))
+        .collect();
+    names.sort();
+    names.dedup();
+    let types: Vec<&String> = schema.ref_types.keys().collect();
+    let mut t = String::from("\n[mentions]\n");
+    if let Some(first) = types.first() {
+        t.push_str(&format!("addresses = \"{first}\"\n"));
+    }
+    if schema.terms.is_some()
+        && let Some(last) = types.last()
+    {
+        t.push_str(&format!("terms = \"{last}\"\n"));
+    }
+    let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+    t.push_str(&format!("names = [{}]\n", quoted.join(", ")));
+    let mut out = base;
+    if !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str(&t);
+    out
+}
+
+/// The byte offset of 1-based `line` and `column` (Unicode scalar values) in `text`.
+fn offset(text: &str, line: u32, column: u32) -> usize {
+    let start: usize = text
+        .split_inclusive('\n')
+        .take(line as usize - 1)
+        .map(str::len)
+        .sum();
+    start
+        + text[start..]
+            .char_indices()
+            .nth(column as usize - 1)
+            .map_or(0, |(i, _)| i)
+}
+
+fn is_marker_line(l: &str) -> bool {
+    let t = l.trim();
+    t.starts_with("<!--") && t.ends_with("-->") && t[4..].trim_start().starts_with("plumb:")
+}
+
+/// The corpus files of `dir` (as the CLI loads them) that get injected mention markers, with
+/// their new text, and the number of markers injected.
+fn inject(dir: &Path) -> (BTreeMap<String, String>, usize) {
+    let corpus = load_corpus(dir, &WalkdirLister).unwrap();
+    let parsed = corpus.parse();
+    let (all, _) = plumb_core::mentions::all(&corpus, &parsed);
+    let snapshot = corpus
+        .snapshot
+        .as_deref()
+        .and_then(|t| plumb_core::snapshot::read(t).ok());
+    let mut out = BTreeMap::new();
+    let mut injected = 0;
+    for d in &parsed.documents {
+        let Some(text) = corpus.files().get(&d.path) else {
+            continue;
+        };
+        // Only files unchanged since the lock, whose snapshot texts are current: a marker added
+        // to changed text would (rightly) show in its old → new diff.
+        let src = plumb_core::canon::source_hash(text);
+        let untouched = corpus.lock.as_ref().is_none_or(|l| {
+            l.nodes
+                .values()
+                .any(|n| n.path == d.path && n.src.as_deref() == Some(src.as_str()))
+        });
+        let current = snapshot.as_ref().is_none_or(|s| {
+            s.entries.iter().all(|(a, e)| {
+                d.id.as_ref().is_none_or(|id| a.doc_id() != id.as_str())
+                    || plumb_core::snapshot::node_text(&corpus, &parsed, a).as_deref()
+                        == Some(e.text.as_str())
+            })
+        });
+        if !untouched || !current {
+            continue;
+        }
+        let mut inserts: BTreeMap<usize, String> = BTreeMap::new();
+        for m in all.iter().filter(|m| m.path == d.path) {
+            let at = offset(text, m.line, m.column);
+            let end = at + m.text.len();
+            if text.get(at..end) == Some(m.text.as_str()) {
+                inserts
+                    .entry(end)
+                    .or_insert_with(|| format!("<!-- plumb:mention {} -->", m.target));
+            }
+        }
+        // Marker-block lines in place of the blank line after a section's marker block.
+        let lines: Vec<&str> = text.split_inclusive('\n').collect();
+        let mut replace: BTreeMap<usize, String> = BTreeMap::new();
+        if let Some(id) = &d.id {
+            for s in &d.sections {
+                let mut i = s.heading_line as usize; // index of the line after the heading
+                while i < lines.len() && is_marker_line(lines[i]) {
+                    i += 1;
+                }
+                if i + 1 < lines.len() && lines[i].trim().is_empty() {
+                    let own = Address::section(id, &s.anchor);
+                    let target = all
+                        .iter()
+                        .find(|m| m.path == d.path && m.source == own)
+                        .map_or("zz-none".to_string(), |m| m.target.to_string());
+                    replace.insert(i, format!("<!-- plumb:mention {target} -->\n"));
+                }
+            }
+        }
+        if inserts.is_empty() && replace.is_empty() {
+            continue;
+        }
+        injected += inserts.len() + replace.len();
+        let mut new = String::new();
+        let mut pos = 0;
+        for (i, l) in lines.iter().enumerate() {
+            let end = pos + l.len();
+            if let Some(r) = replace.get(&i) {
+                new.push_str(r);
+            } else {
+                let mut last = pos;
+                for (at, ins) in inserts.range(pos..end) {
+                    // Never at a line start: a comment there would start an HTML block.
+                    if *at == pos {
+                        continue;
+                    }
+                    new.push_str(&text[last..*at]);
+                    new.push_str(ins);
+                    last = *at;
+                }
+                new.push_str(&text[last..end]);
+            }
+            pos = end;
+        }
+        out.insert(d.path.to_string(), new);
+    }
+    (out, injected)
+}
+
+/// The lock and snapshot of the marker variant: `src` and snapshot texts that matched the
+/// files before the injection now match the injected files.
+fn relock(
+    files: &mut BTreeMap<String, Vec<u8>>,
+    before: &plumb_core::Corpus,
+    injected: &BTreeMap<String, String>,
+    dir_after: &Path,
+) {
+    use plumb_core::canon::source_hash;
+    if let Some(lock) = files.get("plumb.lock").cloned() {
+        let text = String::from_utf8(lock).unwrap();
+        let mut out = String::new();
+        for line in text.split_inclusive('\n') {
+            let mut v: Value = match serde_json::from_str(line.trim_end()) {
+                Ok(v) => v,
+                Err(_) => {
+                    out.push_str(line);
+                    continue;
+                }
+            };
+            if let (Some(path), Some(src)) = (v["path"].as_str(), v["src"].as_str())
+                && let Some(new) = injected.get(path)
+                && let Some(old) = before
+                    .files()
+                    .get(&plumb_core::model::RelPath::new(path).unwrap())
+                && source_hash(old) == src
+            {
+                v["src"] = Value::String(source_hash(&plumb_core::normalize(new)));
+                out.push_str(&serde_json::to_string(&v).unwrap());
+                out.push('\n');
+                continue;
+            }
+            out.push_str(line);
+        }
+        files.insert("plumb.lock".into(), out.into_bytes());
+    }
+    if let Some(snap) = files.get("plumb.snapshot").cloned() {
+        let text = String::from_utf8(snap).unwrap();
+        if let Ok(mut s) = plumb_core::snapshot::read(&text) {
+            let after = load_corpus(dir_after, &WalkdirLister).unwrap();
+            let (pb, pa) = (before.parse(), after.parse());
+            for (a, e) in s.entries.iter_mut() {
+                if plumb_core::snapshot::node_text(before, &pb, a).as_deref() == Some(&e.text)
+                    && let Some(t) = plumb_core::snapshot::node_text(&after, &pa, a)
+                {
+                    e.text = t;
+                }
+            }
+            files.insert(
+                "plumb.snapshot".into(),
+                plumb_core::snapshot::render(&s).into_bytes(),
+            );
+        }
+    }
+}
+
+fn run(dir: &Path, args: &[&str], stdin: &str) -> (i32, String) {
+    let env = Env {
+        cwd: dir.to_path_buf(),
+        lister: &WalkdirLister,
+        threads: Some(1),
+        claude_project_dir: Some(dir.to_path_buf()),
+    };
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut full = vec!["plumb", "--format", "json"];
+    full.extend_from_slice(args);
+    let code = plumb::run_io(full, &env, &mut stdin.as_bytes(), &mut out, &mut err);
+    (code, String::from_utf8(out).unwrap())
+}
+
+/// Remove every `<!-- plumb:mention <x> -->` from `s`.
+fn strip_markers(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find("<!-- plumb:mention ") {
+        let Some(j) = rest[i..].find(" -->") else {
+            break;
+        };
+        out.push_str(&rest[..i]);
+        rest = &rest[i + j + 4..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn normalize(v: &mut Value) {
+    match v {
+        Value::String(s) => *s = strip_markers(s),
+        Value::Array(a) => a.iter_mut().for_each(normalize),
+        Value::Object(o) => o.values_mut().for_each(normalize),
+        _ => {}
+    }
+}
+
+/// The comparable form of one command's JSON output: advisory fields removed, injected marker
+/// text removed from strings, the temporary directory replaced.
+fn comparable(dir: &Path, out: &str) -> Value {
+    let out = out.replace(dir.to_str().unwrap(), "<DIR>");
+    let mut v: Value = serde_json::from_str(&out).unwrap_or(Value::String(out.clone()));
+    if let Some(r) = v.get_mut("result").and_then(Value::as_object_mut) {
+        r.remove("mentions");
+        r.remove("covers");
+    }
+    normalize(&mut v);
+    v
+}
+
+/// `status`'s next step is compared too, unless one side's is `link-mentions` (the one
+/// advisory step): then both sides' next steps are left out.
+fn next_step_unless_link_mentions(a: &Value, b: &Value) -> (Value, Value) {
+    let kind = |v: &Value| v["result"]["next_step"]["kind"].clone();
+    let (mut a, mut b) = (a.clone(), b.clone());
+    if kind(&a) == "link-mentions" || kind(&b) == "link-mentions" {
+        for v in [&mut a, &mut b] {
+            if let Some(r) = v.get_mut("result").and_then(Value::as_object_mut) {
+                r.remove("next_step");
+            }
+        }
+    }
+    (a, b)
+}
+
+/// Every command's (exit code, comparable JSON), keyed by the command line.
+type Outputs = BTreeMap<String, (i32, Value)>;
+
+fn outputs(dir: &Path) -> Outputs {
+    let mut out = BTreeMap::new();
+    let mut put = |args: &[&str], stdin: &str| {
+        let (code, text) = run(dir, args, stdin);
+        out.insert(args.join(" "), (code, comparable(dir, &text)));
+    };
+    for c in ["validate", "check", "stale", "status", "graph"] {
+        put(&[c], "");
+    }
+    put(&["lock", "--check"], "");
+    // The addresses and files of the graph (as the variant without anything injected has
+    // them; the graph is compared too).
+    let (_, graph) = run(dir, &["graph"], "");
+    let g: Value = serde_json::from_str(&graph).unwrap_or(Value::Null);
+    let mut addrs: Vec<String> = Vec::new();
+    let mut paths: Vec<String> = Vec::new();
+    for n in g["result"]["nodes"].as_array().into_iter().flatten() {
+        if let Some(a) = n["address"].as_str() {
+            addrs.push(a.to_string());
+        }
+        if n["kind"] == "file"
+            && let Some(p) = n["path"].as_str()
+        {
+            paths.push(p.to_string());
+        }
+    }
+    for a in addrs.iter().take(40) {
+        for cmd in ["impact", "requirements"] {
+            put(&[cmd, "--", a], "");
+            put(&[cmd, "--soft", "--", a], "");
+        }
+    }
+    for p in paths.iter().take(15) {
+        put(&["impact", "--changed", "--", p], "");
+    }
+    // Last: on `complete` the stop hook records the lock.
+    let stop = std::fs::read_to_string(fixture_dir("hooks/stdin/stop.json"))
+        .unwrap()
+        .replace("{CWD}", dir.to_str().unwrap())
+        .replace("{TRANSCRIPT}", "/dev/null");
+    put(&["hook", "claude", "stop"], &stop);
+    out
+}
+
+/// (mentions, marked) of `plumb mentions --all` in `dir`.
+fn mention_counts(dir: &Path) -> (u64, u64) {
+    let (_, out) = run(dir, &["mentions", "--all"], "");
+    let v: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
+    let c = &v["result"]["counts"];
+    let n = |k: &str| c[k].as_u64().unwrap_or(0);
+    (n("unlinked") + n("linked") + n("marked"), n("marked"))
+}
+
+#[test]
+fn mentions_change_no_result_and_no_exit_code() {
+    let (mut fixtures_run, mut compared) = (0, 0);
+    let (mut more_with_table, mut marked_with_markers) = (0, 0);
+    // Besides every fixture: invoicing without its snapshot, so the lock is out of date (next
+    // step `lock`) while the corpus has an unlinked mention; a leak of mentions into the
+    // lock-is-current decision turns it into `none` there.
+    let mut cases: Vec<(String, PathBuf, bool)> =
+        fixtures().into_iter().map(|(n, r)| (n, r, false)).collect();
+    cases.push((
+        "invoicing (no plumb.snapshot)".into(),
+        fixture_dir("invoicing"),
+        true,
+    ));
+    for (name, root, drop_snapshot) in cases {
+        let mut original = read_tree(&root);
+        if drop_snapshot {
+            original.remove("plumb.snapshot");
+        }
+        let toml = String::from_utf8(original["plumb.toml"].clone()).unwrap();
+        let tomls = [without_mentions(&toml), with_mentions(&toml)];
+        // Inject with the table on (most mentions); the same files for both tables.
+        let mut on = original.clone();
+        on.insert("plumb.toml".into(), tomls[1].clone().into_bytes());
+        let probe = write_tree(&on);
+        let (injected_files, injected) = inject(probe.path());
+        let before = load_corpus(probe.path(), &WalkdirLister).unwrap();
+        let mut variants: Vec<(String, BTreeMap<String, Vec<u8>>)> = Vec::new();
+        for (ti, t) in tomls.iter().enumerate() {
+            let mut files = original.clone();
+            files.insert("plumb.toml".into(), t.clone().into_bytes());
+            variants.push((format!("table {ti} markers 0"), files.clone()));
+            if injected > 0 {
+                for (p, text) in &injected_files {
+                    files.insert(p.clone(), text.clone().into_bytes());
+                }
+                let after = write_tree(&files);
+                relock(&mut files, &before, &injected_files, after.path());
+                variants.push((format!("table {ti} markers 1"), files));
+            }
+        }
+        let mut base: Option<(String, Outputs, (u64, u64))> = None;
+        for (label, files) in variants {
+            let dir = write_tree(&files);
+            let got = outputs(dir.path());
+            let counts = mention_counts(dir.path());
+            match &base {
+                None => base = Some((label, got, counts)),
+                Some((base_label, want, base_counts)) => {
+                    for (cmd, (code, value)) in &got {
+                        let (wcode, wvalue) = &want[cmd];
+                        let (value, wvalue) = &next_step_unless_link_mentions(value, wvalue);
+                        assert_eq!(
+                            code, wcode,
+                            "{name}: exit code of `{cmd}` differs ({label} vs {base_label})"
+                        );
+                        assert_eq!(
+                            value, wvalue,
+                            "{name}: result of `{cmd}` differs ({label} vs {base_label})"
+                        );
+                        compared += 1;
+                    }
+                    assert_eq!(got.len(), want.len(), "{name}");
+                    if label.starts_with("table 1") && counts.0 > base_counts.0 {
+                        more_with_table += 1;
+                    }
+                    if label.ends_with("markers 1") && counts.1 > base_counts.1 {
+                        marked_with_markers += 1;
+                    }
+                }
+            }
+        }
+        fixtures_run += 1;
+    }
+    eprintln!(
+        "{fixtures_run} fixtures, {compared} comparisons; more mentions with the table in {more_with_table}, marked mentions with the markers in {marked_with_markers}"
+    );
+    assert!(fixtures_run > 40, "{fixtures_run} fixtures");
+    assert!(compared > 5_000, "{compared} comparisons");
+    // The variants really differ in their mentions: the comparison is not vacuous.
+    assert!(more_with_table > 10, "{more_with_table}");
+    assert!(marked_with_markers > 10, "{marked_with_markers}");
+}
+
+/// The JSON entries of `v[key]` as comparable values.
+fn entries(v: &Value) -> Vec<Value> {
+    v.as_array().cloned().unwrap_or_default()
+}
+
+/// One list, three views (review follow-up to T033): on every fixture with the generated
+/// `[mentions]` table, `impact <a>`'s `mentions` (the inbound scan with its prefilter) equals
+/// `plumb mentions`' unlinked entries whose target is a queried item or a listed dependent, and
+/// `requirements <a>`'s equals `plumb mentions <a>`' (the mentions in the item's own text), for
+/// every graph address (up to 40 per fixture) and with and without `--soft`. Includes
+/// `terms/mentions`, whose `rules/sigma-dot.md` names a term only as `ΝΌΜΟΣ.Α` (a final sigma
+/// that lowercasing the whole text reads as `σ`).
+#[test]
+fn mentions_agree_with_impact_and_requirements() {
+    let (mut compared, mut nonempty) = (0, 0);
+    let mut sigma_seen = false;
+    for (name, root) in fixtures() {
+        let mut files = read_tree(&root);
+        let toml = String::from_utf8(files["plumb.toml"].clone()).unwrap();
+        files.insert("plumb.toml".into(), with_mentions(&toml).into_bytes());
+        let dir = write_tree(&files);
+        let dir = dir.path();
+        let (code, out) = run(dir, &["mentions"], "");
+        if code != 0 {
+            continue; // input or schema errors: nothing to compare
+        }
+        let all: Value = serde_json::from_str(&out).unwrap();
+        let all = entries(&all["result"]["entries"]);
+        let (_, graph) = run(dir, &["graph"], "");
+        let g: Value = serde_json::from_str(&graph).unwrap();
+        let addrs: Vec<String> = g["result"]["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|n| n["address"].as_str().map(str::to_string))
+            .collect();
+        for a in addrs.iter().take(40) {
+            for soft in [false, true] {
+                let mut args = vec!["impact"];
+                if soft {
+                    args.push("--soft");
+                }
+                args.extend(["--", a.as_str()]);
+                let (_, out) = run(dir, &args, "");
+                let r: Value = serde_json::from_str(&out).unwrap();
+                let r = &r["result"];
+                let changed = entries(&r["changed"]);
+                let deps: Vec<Value> = ["direct", "transitive", "soft"]
+                    .iter()
+                    .flat_map(|k| entries(&r[*k]))
+                    .collect();
+                let mut targets: Vec<&str> = changed.iter().filter_map(Value::as_str).collect();
+                targets.extend(deps.iter().filter_map(|e| e["address"].as_str()));
+                let want: Vec<Value> = all
+                    .iter()
+                    .filter(|m| targets.contains(&m["target"].as_str().unwrap()))
+                    .cloned()
+                    .collect();
+                let got = entries(&r["mentions"]);
+                assert_eq!(got, want, "{name}: {}", args.join(" "));
+                sigma_seen |= got.iter().any(|m| m["path"] == "rules/sigma-dot.md");
+                nonempty += usize::from(!got.is_empty());
+                compared += 1;
+            }
+            let (_, out) = run(dir, &["requirements", "--", a], "");
+            let r: Value = serde_json::from_str(&out).unwrap();
+            let (_, out) = run(dir, &["mentions", "--", a], "");
+            let m: Value = serde_json::from_str(&out).unwrap();
+            let got = entries(&r["result"]["mentions"]);
+            assert_eq!(
+                got,
+                entries(&m["result"]["entries"]),
+                "{name}: requirements {a}"
+            );
+            nonempty += usize::from(!got.is_empty());
+            compared += 1;
+        }
+    }
+    eprintln!("{compared} comparisons, {nonempty} with mentions");
+    assert!(sigma_seen, "the final-sigma case is compared");
+    assert!(compared > 1_000, "{compared}");
+    assert!(nonempty > 50, "{nonempty}");
+}

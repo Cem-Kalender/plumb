@@ -150,6 +150,127 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
     for c in &r.cycles {
         lines.push(cycle_line(c));
     }
+    // 003 FR-011: advisory, after the dependents.
+    for m in &r.mentions {
+        lines.extend(mention_lines(Some(IMPACT_MENTION), m));
+    }
+    lines
+}
+
+/// 003 FR-026 (contracts/guide.md "Output wording"): the last line of `impact`,
+/// `requirements` and `coverage` text, appended to their MCP guidance, and the last line of
+/// the post-edit dependents block.
+pub const DECLARED_ONLY: &str =
+    "Covers declared references only; text that names an item without a reference: plumb mentions.";
+/// 003 FR-026: the last line of `stale` text, appended to its MCP guidance.
+pub const DECLARED_HARD_ONLY: &str =
+    "Covers declared hard references only; soft references never make anything stale.";
+
+/// 003 contracts/cli.md: the label of impact's mention entries (unlinked mentions of the
+/// queried items and of every listed dependent).
+pub const IMPACT_MENTION: &str = "named without a declared reference:";
+/// 003 contracts/cli.md: the label of requirements' mention entries (unlinked mentions in the
+/// queried items' own text).
+pub const REQUIREMENTS_MENTION: &str = "mention in this text without a declared reference:";
+
+/// One mention as an entry block (contracts/cli.md `mentions` text output), optionally
+/// prefixed by `label`: `<path>:<line>:<column>  <source> names <target> (<kind>), no declared
+/// reference`, then the two resolutions on continuation lines; a linked or marked mention is
+/// one line ending in its status.
+pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> Vec<String> {
+    use plumb_core::mentions::MentionStatus;
+    let status = match m.status {
+        MentionStatus::Unlinked => "no declared reference",
+        other => other.as_str(),
+    };
+    let mut first = format!(
+        "{}:{}:{}  {} names {} ({}), {status}",
+        esc(m.path.as_str()),
+        m.line,
+        m.column,
+        m.source,
+        m.target,
+        m.kind.as_str()
+    );
+    if let Some(l) = label {
+        first = format!("{l} {first}");
+    }
+    let mut lines = vec![first];
+    if m.status == MentionStatus::Unlinked {
+        lines.push(format!("  link:  {}", esc(&m.link_command)));
+        lines.push(format!("  or mark as a plain mention:  {}", m.marker));
+    }
+    lines
+}
+
+/// `plumb mentions` (003 contracts/cli.md): every entry, then the unused markers and the
+/// ambiguous names, one line each.
+pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
+    if let Some(e) = &r.refused {
+        return vec![target_error_line(e)];
+    }
+    let mut lines: Vec<String> = r
+        .entries
+        .iter()
+        .flat_map(|m| mention_lines(None, m))
+        .collect();
+    for u in &r.unused_markers {
+        lines.push(format!(
+            "unused mention marker {}:{}  {} ({} scope): {}",
+            esc(u.path.as_str()),
+            u.line,
+            esc(&u.target),
+            u.scope.as_str(),
+            u.reason.as_str()
+        ));
+    }
+    for a in &r.ambiguous_names {
+        let docs: Vec<&str> = a.documents.iter().map(|d| d.as_str()).collect();
+        lines.push(format!(
+            "ambiguous name `{}` (field {}): carried by {}; never matched",
+            esc(&a.name),
+            esc(&a.field),
+            docs.join(", ")
+        ));
+    }
+    lines
+}
+
+/// The closing lines of `plumb mentions`: the 002 warning when declarations are missing from
+/// the graph, then the counts and the advisory sentence.
+pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
+    let r = &m.result;
+    if r.refused.is_some() {
+        return vec![format!(
+            "plumb mentions: target `{}` refused",
+            esc(&r
+                .refused
+                .as_ref()
+                .map(|e| e.value.clone())
+                .unwrap_or_default())
+        )];
+    }
+    let mut lines = Vec::new();
+    if r.graph_findings > 0 {
+        lines.push(format!(
+            "plumb mentions: {} missing from the graph, so mentions of them may be missing: run `plumb validate`",
+            plural(
+                r.graph_findings,
+                "declared document, section or reference is",
+                "declared documents, sections or references are"
+            )
+        ));
+    }
+    let mut s = format!(
+        "{} ({} linked, {} marked). Mentions are advisory: they never fail validate, check, lock or CI.",
+        plural(r.counts.unlinked, "unlinked mention", "unlinked mentions"),
+        r.counts.linked,
+        r.counts.marked
+    );
+    if !m.complete && r.graph_findings == 0 {
+        s.push_str(" (incomplete: some input could not be processed)");
+    }
+    lines.push(s);
     lines
 }
 
@@ -240,6 +361,10 @@ pub fn requirements_lines(r: &RequirementsResult) -> Vec<String> {
     );
     lines.extend(r.soft.iter().map(|e| requirement_line("soft", e)));
     lines.extend(r.cycles.iter().map(cycle_line));
+    // 003 FR-011: advisory, after the requirements.
+    for m in &r.mentions {
+        lines.extend(mention_lines(Some(REQUIREMENTS_MENTION), m));
+    }
     lines
 }
 
@@ -264,6 +389,12 @@ pub fn requirements_summary(q: &Requirements) -> String {
         s.push_str(&format!(
             ", {}",
             plural(r.soft.len(), "soft target", "soft targets")
+        ));
+    }
+    if !r.mentions.is_empty() {
+        s.push_str(&format!(
+            "; {} in this text (advisory)",
+            plural(r.mentions.len(), "unlinked mention", "unlinked mentions")
         ));
     }
     if !q.complete {
@@ -313,6 +444,12 @@ pub fn impact_summary(i: &Impact) -> String {
         s.push_str(&format!(
             ", {}",
             plural(r.soft.len(), "soft referrer", "soft referrers")
+        ));
+    }
+    if !r.mentions.is_empty() {
+        s.push_str(&format!(
+            "; {} of these items (advisory)",
+            plural(r.mentions.len(), "unlinked mention", "unlinked mentions")
         ));
     }
     // FR-038: only declarations missing from the graph can hide dependents.
@@ -782,6 +919,11 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
             r.touched_findings.len()
         ));
     }
+    // 003 FR-012.
+    lines.push(format!(
+        "Unlinked mentions: {} in touched files, {} in the corpus (plumb mentions --touched).",
+        r.mentions.touched, r.mentions.corpus
+    ));
     if !r.inert_escalations.is_empty() {
         lines.push(format!(
             "Escalations that no longer apply ({}); remove them with plumb escalate --prune:",
@@ -867,6 +1009,96 @@ pub fn plugin_summary(r: &plumb_core::plugin::PluginResult, errors: bool) -> Str
             r.layout
         ),
     }
+}
+
+/// The `ref-profile` result (003 contracts/cli.md): the refusal, or per reference type a header
+/// line, one line per (source type -> target type) pair with its examples below it, then the
+/// suggested constraints as TOML blocks to copy.
+pub fn ref_profile_lines(r: &plumb_core::profile::ProfileResult) -> Vec<String> {
+    if let Some(e) = &r.refused {
+        return vec![target_error_line(e)];
+    }
+    let mut lines = Vec::new();
+    for t in &r.ref_types {
+        lines.push(format!(
+            "{} ({}): {}",
+            t.ref_type,
+            t.class.as_str(),
+            plural(t.total, "reference", "references")
+        ));
+        for p in &t.pairs {
+            let mut line = format!(
+                "  {} -> {}  {}  ({}; per {} {}..{})",
+                p.from_type,
+                p.to_type,
+                p.count,
+                plural(p.sources, "document", "documents"),
+                if p.from_type == plumb_core::profile::NONE_TYPE {
+                    "untyped document"
+                } else {
+                    &p.from_type
+                },
+                p.per_document.min,
+                p.per_document.max
+            );
+            if !p.constraints.is_empty() {
+                let quoted: Vec<String> = p
+                    .constraints
+                    .iter()
+                    .map(|c| format!("\"{}\"", esc(c)))
+                    .collect();
+                line.push_str(&format!("  constraints: {}", quoted.join(", ")));
+            }
+            lines.push(line);
+            for e in &p.examples {
+                lines.push(format!("    {}:{}  {} -> {}", e.path, e.line, e.from, e.to));
+            }
+        }
+    }
+    if r.suggestions.is_empty() {
+        lines.push("Suggested constraints: none.".into());
+    } else {
+        lines.push(
+            "Suggested constraints (copy into plumb.toml if they state your intent; never applied by plumb):"
+                .into(),
+        );
+        for s in &r.suggestions {
+            lines.extend(s.toml.lines().map(str::to_string));
+        }
+    }
+    lines
+}
+
+/// The last line of `ref-profile` text output.
+pub fn ref_profile_summary(p: &plumb_core::profile::Profile, ref_type: Option<&str>) -> String {
+    let r = &p.result;
+    let mut s = match (&r.refused, ref_type) {
+        (Some(_), Some(t)) => format!("plumb ref-profile: reference type `{}` refused", esc(t)),
+        _ => format!(
+            "plumb ref-profile: {}, {}",
+            plural(r.ref_types.len(), "reference type", "reference types"),
+            plural(
+                r.suggestions.len(),
+                "suggested constraint",
+                "suggested constraints"
+            )
+        ),
+    };
+    // Only declarations missing from the graph can hide references from the profile.
+    if r.graph_findings > 0 {
+        s.push_str(&format!(
+            "; {} missing from the graph, so references may be missing from the profile: run `plumb validate`",
+            plural(
+                r.graph_findings,
+                "declared document, section or reference is",
+                "declared documents, sections or references are"
+            )
+        ));
+    }
+    if !p.complete {
+        s.push_str(" (incomplete: some input could not be processed)");
+    }
+    s
 }
 
 #[cfg(test)]

@@ -32,10 +32,17 @@ pub const JSON_CAP: usize = 40_000;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Str,
+    /// A list of strings (003 `coverage.via`, `mentions.targets`).
+    StrList,
     Bool,
     Limit,
     /// `{path, rule, value}`, all strings (escalate's `finding`).
     Finding,
+    /// 003 `coverage.from`/`to`: `{doc_types?: [string], kind?: string, where?: [{field, op,
+    /// value}]}` with `op` `=` or `!=`.
+    Selector,
+    /// An integer of at least 1 (`coverage.max_depth`).
+    Count,
 }
 
 /// Whether a list's entries are the first blocks of the text output: one line per entry plus
@@ -78,7 +85,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 12] = [
+const SPECS: [Spec; 15] = [
     Spec {
         name: "status",
         command: "status",
@@ -126,6 +133,7 @@ const SPECS: [Spec; 12] = [
             list("transitive", TextMap::Always),
             list("soft", TextMap::Always),
             list("cycles", TextMap::Always),
+            list("mentions", TextMap::Always),
         ],
         narrow: "call requirements with a narrower `target` or with `limit`",
         filter_text: false,
@@ -176,6 +184,7 @@ const SPECS: [Spec; 12] = [
             list("transitive", TextMap::Always),
             list("soft", TextMap::Always),
             list("cycles", TextMap::Always),
+            list("mentions", TextMap::Always),
         ],
         narrow: "call impact with a narrower `target` or with `limit`",
         filter_text: false,
@@ -263,6 +272,57 @@ const SPECS: [Spec; 12] = [
         narrow: "run the command below",
         filter_text: false,
     },
+    Spec {
+        name: "coverage",
+        command: "coverage",
+        params: &[
+            ("from", Kind::Selector, true),
+            ("to", Kind::Selector, true),
+            ("via", Kind::StrList, false),
+            ("direction", Kind::Str, false),
+            ("max_depth", Kind::Count, false),
+            ("covered", Kind::Bool, false),
+            ("limit", Kind::Limit, false),
+        ],
+        write: false,
+        // The text starts with a header line, so entries are matched by address (`filter_text`).
+        lists: &[
+            list("uncovered", TextMap::Never),
+            list("covered", TextMap::Never),
+        ],
+        narrow: "call coverage with narrower selectors or with `limit`",
+        filter_text: true,
+    },
+    // 003 (contracts/mcp.md "New tools").
+    Spec {
+        name: "mentions",
+        command: "mentions",
+        params: &[
+            ("targets", Kind::StrList, false),
+            ("touched", Kind::Bool, false),
+            ("all", Kind::Bool, false),
+            ("limit", Kind::Limit, false),
+        ],
+        write: false,
+        lists: &[
+            list("entries", TextMap::Always),
+            list("unused_markers", TextMap::Always),
+            list("ambiguous_names", TextMap::Always),
+        ],
+        narrow: "call mentions with `targets`, `touched` or `limit`",
+        filter_text: false,
+    },
+    // 003 US3: the profile is cut by its own rule (pairs inside each reference type, then
+    // whole suggestions): `super::ref_profile`.
+    Spec {
+        name: "ref_profile",
+        command: "ref-profile",
+        params: &[("ref_type", Kind::Str, false)],
+        write: false,
+        lists: &[],
+        narrow: "call ref_profile with `ref_type`",
+        filter_text: false,
+    },
 ];
 
 /// Checked arguments of one call.
@@ -309,6 +369,7 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
         };
         let ok = match kind {
             Kind::Str => v.is_string(),
+            Kind::StrList => v.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
             Kind::Bool => v.is_boolean(),
             Kind::Limit => v.as_u64().is_some_and(|n| n >= 1),
             Kind::Finding => v.as_object().is_some_and(|o| {
@@ -317,15 +378,31 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
                         .iter()
                         .all(|f| o.get(*f).is_some_and(Value::is_string))
             }),
+            Kind::Selector => v.as_object().is_some_and(selector_ok),
+            Kind::Count => v.as_u64().is_some_and(|n| n >= 1),
         };
         if !ok {
             let want = match kind {
                 Kind::Str => "a string",
+                Kind::StrList => "an array of strings",
                 Kind::Bool => "a boolean",
                 Kind::Limit => "an integer of at least 1",
                 Kind::Finding => "an object with exactly the strings `path`, `rule` and `value`",
+                Kind::Selector => {
+                    "an object with optional `doc_types` (array of strings), `kind` (`file`, `section` or `any`) and `where` (array of objects with exactly the strings `field` (a name without `=`), `op` (`=` or `!=`) and `value`)"
+                }
+                Kind::Count => "an integer of at least 1",
             };
             return Err(bad(k, format!("argument `{k}` must be {want}")));
+        }
+        // `via: []` follows nothing (an argument error); `targets: []` is the whole corpus.
+        if *kind == Kind::StrList && k == "via" && v.as_array().is_some_and(Vec::is_empty) {
+            return Err(bad(
+                k,
+                format!(
+                    "argument `{k}` must name at least one reference type or class; omit it to follow `class:hard`"
+                ),
+            ));
         }
     }
     for (k, _, required) in spec.params {
@@ -357,6 +434,61 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
         }
     }
     Ok(Args(args))
+}
+
+/// A `coverage` selector object (contracts/mcp.md): only `doc_types`, `kind` and `where`, of
+/// the right shapes. Type names and field names are checked by the command (refusals with
+/// suggestions), as for `new` and `link`.
+fn selector_ok(o: &Map<String, Value>) -> bool {
+    o.iter().all(|(k, v)| match k.as_str() {
+        "doc_types" => v.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
+        "kind" => matches!(v.as_str(), Some("file" | "section" | "any")),
+        "where" => v.as_array().is_some_and(|a| {
+            a.iter().all(|c| {
+                c.as_object().is_some_and(|c| {
+                    c.len() == 3
+                        && c.get("field")
+                            .and_then(Value::as_str)
+                            .is_some_and(|f| !f.contains('='))
+                        && c.get("value").is_some_and(Value::is_string)
+                        && matches!(c.get("op").and_then(Value::as_str), Some("=" | "!="))
+                })
+            })
+        }),
+        _ => false,
+    })
+}
+
+/// The `coverage` options of a selector (`from` or `to`): `--from=<types>` always (an empty
+/// list selects every type), then the kind and the conditions.
+fn selector_args(name: &str, v: Option<&Value>) -> Vec<String> {
+    let empty = Map::new();
+    let o = v.and_then(Value::as_object).unwrap_or(&empty);
+    let types: Vec<&str> = o
+        .get("doc_types")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let mut out = vec![format!("--{name}={}", types.join(","))];
+    if let Some(k) = o.get("kind").and_then(Value::as_str) {
+        out.push(format!("--{name}-kind={k}"));
+    }
+    for c in o
+        .get("where")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        // The unambiguous forms, split at the first `=`: a value may contain `!=` or `=`.
+        let f = |k: &str| c[k].as_str().unwrap_or_default();
+        let form = if f("op") == "!=" { "ne" } else { "eq" };
+        out.push(format!(
+            "--{name}-where-{form}={}={}",
+            f("field"),
+            f("value")
+        ));
+    }
+    out
 }
 
 /// A word of a shell command line, single-quoted when it contains anything but
@@ -467,6 +599,70 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             vec!["validate".into()],
         ),
         "lock" => (vec!["lock".into()], vec!["lock".into(), "--check".into()]),
+        "coverage" => {
+            let mut opts = selector_args("from", a.0.get("from"));
+            opts.extend(selector_args("to", a.0.get("to")));
+            for v in
+                a.0.get("via")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+            {
+                opts.push(format!("--via={}", v.as_str().unwrap_or_default()));
+            }
+            if let Some(d) = a.str("direction") {
+                opts.push(format!("--direction={d}"));
+            }
+            if let Some(n) = a.0.get("max_depth").and_then(Value::as_u64) {
+                opts.push(format!("--max-depth={n}"));
+            }
+            if a.flag("covered") {
+                opts.push("--covered".into());
+            }
+            let mut words = vec!["coverage".to_string()];
+            for o in &opts {
+                match o.split_once('=') {
+                    Some((k, v)) if k.starts_with("--") => {
+                        words.push(k.to_string());
+                        words.push(shell_word(v));
+                    }
+                    _ => words.push(o.clone()),
+                }
+            }
+            let mut argv = vec!["coverage".to_string()];
+            argv.extend(opts);
+            (argv, words)
+        }
+        "mentions" => {
+            let mut argv = vec!["mentions".to_string()];
+            for flag in ["touched", "all"] {
+                if a.flag(flag) {
+                    argv.push(format!("--{flag}"));
+                }
+            }
+            let mut words = argv.clone();
+            argv.push("--".to_string());
+            for t in
+                a.0.get("targets")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+            {
+                argv.push(t.to_string());
+                words.push(shell_word(t));
+            }
+            (argv, words)
+        }
+        "ref_profile" => {
+            let mut argv = vec!["ref-profile".to_string()];
+            let mut words = argv.clone();
+            if let Some(t) = a.str("ref_type") {
+                argv.push(format!("--ref-type={t}"));
+                words.extend(["--ref-type".to_string(), shell_word(t)]);
+            }
+            (argv, words)
+        }
         other => unreachable!("no tool `{other}`"),
     };
     (argv, format!("plumb {}", words.join(" ")))
@@ -622,7 +818,7 @@ fn usage_envelope(command: &str, message: &str) -> Value {
     serde_json::to_value(&env).expect("envelopes serialize")
 }
 
-fn chars(v: &Value) -> usize {
+pub(super) fn chars(v: &Value) -> usize {
     v.to_string().chars().count()
 }
 
@@ -723,6 +919,7 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "fix-findings" => "fix-findings",
                 "review" => "review",
                 "wait-on-user" => "wait-on-user",
+                "link-mentions" => "link-mentions",
                 "lock" => "lock",
                 _ => "none",
             },
@@ -846,6 +1043,48 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "Locked: plumb.lock records the reviewed baseline.".into(),
                 None,
             ),
+            "coverage" if code == 1 => (
+                "fix-error",
+                "The query was refused: correct the selector as `result.refused.fix` says, then call coverage again.".into(),
+                None,
+            ),
+            "coverage" if r["uncovered_count"].as_u64().unwrap_or(0) > 0 => (
+                "none",
+                "The uncovered items are the answer (`result.uncovered`).".into(),
+                None,
+            ),
+            "coverage" => (
+                "none",
+                "Every selected node is covered: there are no uncovered items.".into(),
+                None,
+            ),
+            // 003 (contracts/mcp.md "Guidance").
+            "mentions" if code == 1 => (
+                "fix-error",
+                "A target was refused: correct it as `result.refused.fix` says, then call mentions again.".into(),
+                None,
+            ),
+            "mentions" if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0 => (
+                "link-mentions",
+                "For each unlinked mention: declare the reference (`link_command`, or the link tool) when the text depends on or refers to the named item, otherwise mark it as a plain mention (`marker`). Mentions are advisory: they never block.".into(),
+                Some("plumb mentions".into()),
+            ),
+            "mentions" => ("none", "No unlinked mentions.".into(), None),
+            "ref_profile" if code == 1 => (
+                "fix-error",
+                "The reference type was refused: correct it as `result.refused.fix` says, then call ref_profile again.".into(),
+                None,
+            ),
+            "ref_profile" if len("suggestions") == 0 => (
+                "none",
+                "No constraints to suggest. plumb never changes plumb.toml.".into(),
+                None,
+            ),
+            "ref_profile" => (
+                "none",
+                "The suggestions are text to propose to the user for plumb.toml; plumb never applies them.".into(),
+                None,
+            ),
             other => unreachable!("no tool `{other}`"),
         },
     }
@@ -861,7 +1100,45 @@ fn result(
     full_command: &str,
     mismatch: Option<&crate::context::VersionMismatch>,
 ) -> Value {
-    let (kind, message, command) = guidance(spec, code, &envelope);
+    let (kind, mut message, command) = guidance(spec, code, &envelope);
+    // 003 FR-026 (contracts/mcp.md "Guidance"): impact, requirements, coverage and stale say
+    // what their result covers, in the fixed sentence of their text output, whenever there is a
+    // result (not for an argument, schema or input error before the command ran, nor for a
+    // refused target or selector).
+    let has_result = envelope["result"].is_object() && envelope["result"]["refused"].is_null();
+    match spec.name {
+        "impact" | "requirements" | "coverage" if has_result => {
+            message.push(' ');
+            message.push_str(render::DECLARED_ONLY);
+        }
+        "stale" if has_result => {
+            message.push(' ');
+            message.push_str(render::DECLARED_HARD_ONLY);
+        }
+        _ => {}
+    }
+    // 003 (contracts/mcp.md "Guidance"): impact and requirements say when they list unlinked
+    // mentions.
+    if matches!(spec.name, "impact" | "requirements")
+        && let Some(n) = envelope["result"]["mentions"]
+            .as_array()
+            .map(Vec::len)
+            .filter(|n| *n > 0)
+    {
+        message.push_str(&format!(
+            " {} listed in `mentions` (advisory): link each one or mark it as a plain mention.",
+            render::plural(n, "unlinked mention", "unlinked mentions")
+        ));
+    }
+    if spec.name == "ref_profile" && envelope["result"]["ref_types"].is_array() {
+        let g = super::ref_profile::Guidance {
+            kind,
+            message,
+            command,
+            narrow: spec.narrow,
+        };
+        return super::ref_profile::result(code, envelope, cli_text, full_command, &g, mismatch);
+    }
     let lists: Vec<Vec<Value>> = spec
         .lists
         .iter()
@@ -900,8 +1177,10 @@ fn result(
             for ((l, entries), (k, o)) in
                 spec.lists.iter().zip(&lists).zip(kept.iter().zip(omitted))
             {
+                // Only lists: a list that is `null` (coverage's `covered` when not requested) stays
+                // as it is.
                 if let Some(p) = parent_mut(result, l.parent)
-                    && p.contains_key(l.key)
+                    && p.get(l.key).is_some_and(Value::is_array)
                 {
                     p.insert(
                         l.key.to_string(),
@@ -1105,7 +1384,7 @@ fn occurs(data: &str, name: &str) -> bool {
     })
 }
 
-fn clip(line: &str) -> String {
+pub(super) fn clip(line: &str) -> String {
     if line.chars().count() <= MAX_LINE {
         line.to_string()
     } else {
@@ -1116,7 +1395,7 @@ fn clip(line: &str) -> String {
 }
 
 /// 001's truncation notice (hook contract; `crate::hook::cap`).
-fn notice(omitted: usize, full_command: &str) -> String {
+pub(super) fn notice(omitted: usize, full_command: &str) -> String {
     format!(
         "plumb: list truncated, {} omitted. Full list: {full_command}",
         render::plural(omitted, "more entry", "more entries")

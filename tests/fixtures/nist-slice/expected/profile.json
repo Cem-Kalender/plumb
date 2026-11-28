@@ -1,0 +1,118 @@
+{
+  "ref_types": [
+    {
+      "ref_type": "enhances",
+      "class": "hard",
+      "total": 14,
+      "pairs": [
+        {
+          "from_type": "enhancement",
+          "to_type": "control",
+          "count": 14,
+          "sources": 14,
+          "per_document": {"min": 1, "max": 1},
+          "by_kind": {"file_to_file": 14, "file_to_section": 0, "section_to_file": 0, "section_to_section": 0},
+          "examples": [
+            {"from": "enh-qx-17-1", "to": "ctl-qx-17", "path": "controls/qx/qx-17-1.md", "line": 11},
+            {"from": "enh-qx-17-2", "to": "ctl-qx-17", "path": "controls/qx/qx-17-2.md", "line": 11},
+            {"from": "enh-qx-17-3", "to": "ctl-qx-17", "path": "controls/qx/qx-17-3.md", "line": 11}
+          ],
+          "constraints": [
+            "Every enhancement enhances exactly one control (at least one).",
+            "Every enhancement enhances exactly one control (at most one)."
+          ]
+        }
+      ]
+    },
+    {
+      "ref_type": "incorporated-into",
+      "class": "soft",
+      "total": 5,
+      "pairs": [
+        {
+          "from_type": "control",
+          "to_type": "control",
+          "count": 1,
+          "sources": 1,
+          "per_document": {"min": 0, "max": 1},
+          "by_kind": {"file_to_file": 1, "file_to_section": 0, "section_to_file": 0, "section_to_section": 0},
+          "examples": [
+            {"from": "ctl-qx-21", "to": "ctl-qx-17", "path": "controls/qx/qx-21.md", "line": 13}
+          ],
+          "constraints": []
+        },
+        {
+          "from_type": "enhancement",
+          "to_type": "control",
+          "count": 4,
+          "sources": 4,
+          "per_document": {"min": 0, "max": 1},
+          "by_kind": {"file_to_file": 4, "file_to_section": 0, "section_to_file": 0, "section_to_section": 0},
+          "examples": [
+            {"from": "enh-qx-19-2", "to": "ctl-qx-19", "path": "controls/qx/qx-19-2.md", "line": 12},
+            {"from": "enh-qx-21-1", "to": "ctl-qx-17", "path": "controls/qx/qx-21-1.md", "line": 12},
+            {"from": "enh-wk-40-9", "to": "ctl-wk-40", "path": "controls/wk/wk-40-9.md", "line": 12}
+          ],
+          "constraints": []
+        }
+      ]
+    },
+    {
+      "ref_type": "part-of",
+      "class": "soft",
+      "total": 8,
+      "pairs": [
+        {
+          "from_type": "control",
+          "to_type": "family",
+          "count": 8,
+          "sources": 8,
+          "per_document": {"min": 1, "max": 1},
+          "by_kind": {"file_to_file": 8, "file_to_section": 0, "section_to_file": 0, "section_to_section": 0},
+          "examples": [
+            {"from": "ctl-qx-17", "to": "fam-qx", "path": "controls/qx/qx-17.md", "line": 11},
+            {"from": "ctl-qx-18", "to": "fam-qx", "path": "controls/qx/qx-18.md", "line": 11},
+            {"from": "ctl-qx-19", "to": "fam-qx", "path": "controls/qx/qx-19.md", "line": 11}
+          ],
+          "constraints": [
+            "Every control belongs to exactly one family (at least one).",
+            "Every control belongs to exactly one family (at most one)."
+          ]
+        }
+      ]
+    },
+    {
+      "ref_type": "related",
+      "class": "soft",
+      "total": 7,
+      "pairs": [
+        {
+          "from_type": "control",
+          "to_type": "control",
+          "count": 6,
+          "sources": 6,
+          "per_document": {"min": 0, "max": 1},
+          "by_kind": {"file_to_file": 4, "file_to_section": 0, "section_to_file": 2, "section_to_section": 0},
+          "examples": [
+            {"from": "ctl-qx-17", "to": "ctl-wk-40", "path": "controls/qx/qx-17.md", "line": 12},
+            {"from": "ctl-qx-18#statement", "to": "ctl-qx-19", "path": "controls/qx/qx-18.md", "line": 18},
+            {"from": "ctl-qx-19", "to": "ctl-qx-18", "path": "controls/qx/qx-19.md", "line": 12}
+          ],
+          "constraints": []
+        },
+        {
+          "from_type": "enhancement",
+          "to_type": "control",
+          "count": 1,
+          "sources": 1,
+          "per_document": {"min": 0, "max": 1},
+          "by_kind": {"file_to_file": 0, "file_to_section": 0, "section_to_file": 1, "section_to_section": 0},
+          "examples": [
+            {"from": "enh-qx-17-3#statement", "to": "ctl-wk-54", "path": "controls/qx/qx-17-3.md", "line": 18}
+          ],
+          "constraints": []
+        }
+      ]
+    }
+  ]
+}

@@ -199,8 +199,127 @@ fn expected_inputs() -> Value {
             "name": "lock",
             "description": "Write plumb.lock: record the current state as the reviewed baseline. Refused while dependents are unresolved or touched files have findings. Call when the change is reviewed and complete.",
             "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
+        },
+        {
+            "name": "coverage",
+            "description": "Answers 'which X have no path to (or from) any Y' in one call: X and Y by document type, node kind and frontmatter field values, over the reference types you choose. Use it for coverage questions instead of many impact or requirements calls. Covers declared references only.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "from": selector("X: the nodes to check (an empty object selects every node)."),
+                    "to": selector("Y: the nodes that cover (an empty object selects every node). A Y node in X's own document never covers it."),
+                    "via": {
+                        "type": "array",
+                        "description": "The reference types to follow, besides containment (union; default `[\"class:hard\"]`). Selected soft types are followed transitively.",
+                        "items": {
+                            "type": "string",
+                            "oneOf": [
+                                {"const": "requires", "description": "The source is only correct if the target stays as it is. Use when a change in the target may require changing the source. Hard: changes to the target must be reviewed."},
+                                {"const": "see-also", "description": "Related reading. Informational. Soft: informational."},
+                                {"const": "uses-term", "description": "The source uses a term defined by the target. Informational. Soft: informational."},
+                                {"const": "class:hard", "description": "Every hard reference type."},
+                                {"const": "class:soft", "description": "Every soft reference type."}
+                            ]
+                        }
+                    },
+                    "direction": {
+                        "type": "string",
+                        "enum": ["upstream", "downstream"],
+                        "description": "`upstream` (default): X's references lead to Y, as requirements. `downstream`: Y's references lead to X, as impact."
+                    },
+                    "max_depth": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "At most this many references on a path (1 = direct references only; default: any length)."
+                    },
+                    "covered": {"type": "boolean", "description": "Also list the covered X nodes, each with its nearest Y node (ties by address) and the path to it."},
+                    "limit": {"type": "integer", "minimum": 1, "description": LIMIT}
+                },
+                "required": ["from", "to"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "mentions",
+            "description": "Lists text that names a document or section without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "targets": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Only mentions in these files (corpus-relative paths), documents (IDs) or sections (`<id>#<anchor>`), their sections included."
+                    },
+                    "touched": {"type": "boolean", "description": "Only mentions in files changed since the baseline lock."},
+                    "all": {"type": "boolean", "description": "Also list linked and marked mentions and unused mention markers."},
+                    "limit": {"type": "integer", "minimum": 1, "description": "At most this many entries per list; the entries left out are counted in `omitted`, and `truncation` says so."}
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "ref_profile",
+            "description": "Shows which (source type → target type) pairs occur per reference type, with counts and examples, and suggests constraints to copy into plumb.toml. Use before writing or reviewing constraints, and after importing material. Never writes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "ref_type": {
+                        "type": "string",
+                        "description": "Only this reference type (default: every reference type).",
+                        "oneOf": [
+                            {"const": "requires", "description": "The source is only correct if the target stays as it is. Use when a change in the target may require changing the source. Hard: changes to the target must be reviewed."},
+                            {"const": "see-also", "description": "Related reading. Informational. Soft: informational."},
+                            {"const": "uses-term", "description": "The source uses a term defined by the target. Informational. Soft: informational."}
+                        ]
+                    }
+                },
+                "additionalProperties": false
+            }
         }
     ]})
+}
+
+/// A `coverage` selector on the example schema (contracts/mcp.md), written by hand.
+fn selector(description: &str) -> Value {
+    json!({
+        "type": "object",
+        "description": description,
+        "properties": {
+            "doc_types": {
+                "type": "array",
+                "description": "Document types (none or absent: every type).",
+                "items": {
+                    "type": "string",
+                    "oneOf": [
+                        {"const": "definition", "description": "The single authoritative definition of one or more terms."},
+                        {"const": "procedure", "description": "Step-by-step instructions that carry out rules."},
+                        {"const": "regulation", "description": "External law or regulation, quoted or summarized. Use for text the organization does not control."},
+                        {"const": "rule", "description": "An internal rule that implements one or more regulations."}
+                    ]
+                }
+            },
+            "kind": {
+                "type": "string",
+                "enum": ["file", "section", "any"],
+                "description": "Node kind (default `any`)."
+            },
+            "where": {
+                "type": "array",
+                "description": "Field conditions on the document's frontmatter, all of which must hold; a section has its file's fields. `=`: the value (for a list field: the list contains it); `!=`: not so. A missing field never satisfies `=` and always satisfies `!=`. Field names are not checked here: an unknown one is refused with a suggestion.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "field": {"type": "string"},
+                        "op": {"type": "string", "enum": ["=", "!="]},
+                        "value": {"type": "string"}
+                    },
+                    "required": ["field", "op", "value"],
+                    "additionalProperties": false
+                }
+            }
+        },
+        "additionalProperties": false
+    })
 }
 
 /// The MCP extension of every output schema (contracts/mcp.md "Results"), written by hand.
@@ -217,7 +336,7 @@ fn extension() -> Value {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "lock", "none"]
+                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "lock", "none"]
                 },
                 "message": {"type": "string"},
                 "command": {"type": ["string", "null"]}
@@ -286,15 +405,18 @@ fn tools_list_on_the_example_schema() {
             "new",
             "link",
             "rename_id",
-            "lock"
+            "lock",
+            "coverage",
+            "mentions",
+            "ref_profile"
         ]
     );
     assert_eq!(names, TOOL_NAMES);
     for (name, schema) in outputs {
-        let command = if name == "rename_id" {
-            "rename-id"
-        } else {
-            &name
+        let command = match name.as_str() {
+            "rename_id" => "rename-id",
+            "ref_profile" => "ref-profile",
+            other => other,
         };
         let base = committed(command);
         // Every key of the committed schema is kept, in order, except `result` (which may
@@ -375,9 +497,18 @@ fn enums_follow_the_schema() {
         new.input_schema["properties"]["doc_type"]["oneOf"][1]["description"],
         "An internal memo."
     );
+    // 003: `coverage` selects document types from the same enum.
+    let coverage = defs.iter().find(|t| t.name == "coverage").unwrap();
+    for side in ["from", "to"] {
+        assert_eq!(
+            coverage.input_schema["properties"][side]["properties"]["doc_types"]["items"]["oneOf"],
+            new.input_schema["properties"]["doc_type"]["oneOf"],
+            "{side}"
+        );
+    }
     let base = tools(Some(&example()));
     for (a, b) in defs.iter().zip(&base) {
-        if a.name != "new" {
+        if a.name != "new" && a.name != "coverage" {
             assert_eq!(a, b, "{}", a.name);
         }
     }
@@ -397,6 +528,20 @@ fn without_a_schema_the_type_parameters_are_plain_strings() {
         link.input_schema["properties"]["ref_type"],
         json!({"type": "string", "description": "The reference type (from the schema)."})
     );
+    let coverage = defs.iter().find(|t| t.name == "coverage").unwrap();
+    assert_eq!(
+        coverage.input_schema["properties"]["from"]["properties"]["doc_types"]["items"],
+        json!({"type": "string"})
+    );
+    assert_eq!(
+        coverage.input_schema["properties"]["via"]["items"],
+        json!({"type": "string"})
+    );
+    let profile = defs.iter().find(|t| t.name == "ref_profile").unwrap();
+    assert_eq!(
+        profile.input_schema["properties"]["ref_type"],
+        json!({"type": "string", "description": "Only this reference type (default: every reference type)."})
+    );
 }
 
 /// The cache key of the tool list: content changes change it, CRLF and a BOM do not.
@@ -415,4 +560,65 @@ fn schema_hash_is_over_normalized_content() {
         schema_hash(""),
         "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
     );
+}
+
+/// 003 (contracts/mcp.md, Principle II): the `mentions` description names what a mention can
+/// name under the schema's `[mentions]`, as the guide does: documents and sections, configured
+/// names only with `names`, defined terms only with `terms`; without a schema, every kind. No
+/// tool description names a document type, field or domain example.
+#[test]
+fn mentions_description_follows_the_schema() {
+    let base = include_str!("../../../examples/schema/plumb.toml");
+    let tail = " without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.";
+    let description = |schema: Option<&plumb_core::schema::Schema>| {
+        tools(schema)
+            .into_iter()
+            .find(|t| t.name == "mentions")
+            .unwrap()
+            .description
+    };
+    let with = |table: &str| parse_schema(&format!("{base}\n[mentions]\n{table}")).unwrap();
+    for (table, kinds) in [
+        ("", "a document or section"),
+        ("addresses = \"see-also\"\n", "a document or section"),
+        (
+            "names = [\"title\"]\n",
+            "a document, section or configured name",
+        ),
+        (
+            "terms = \"uses-term\"\n",
+            "a document, section or defined term",
+        ),
+        (
+            "names = [\"title\"]\nterms = \"uses-term\"\n",
+            "a document, section, configured name or defined term",
+        ),
+    ] {
+        assert_eq!(
+            description(Some(&with(table))),
+            format!("Lists text that names {kinds}{tail}"),
+            "{table}"
+        );
+    }
+    assert_eq!(
+        description(None),
+        format!("Lists text that names a document, section, configured name or defined term{tail}")
+    );
+    let schema = example();
+    for t in tools(Some(&schema)) {
+        for word in schema
+            .doc_types
+            .keys()
+            .chain(schema.ref_types.keys())
+            .map(String::as_str)
+            .chain(["regulation", "procedure"])
+        {
+            assert!(
+                !t.description.to_lowercase().contains(word),
+                "`{}` names `{word}`: {}",
+                t.name,
+                t.description
+            );
+        }
+    }
 }
