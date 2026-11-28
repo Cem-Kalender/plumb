@@ -736,3 +736,226 @@ fn written_file_is_self_contained() {
         assert!(!page.contains(&today), "{name}: today's date");
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// US5 (T051): the `[view]` lines of the report (contracts/cli.md "Text output")
+// ---------------------------------------------------------------------------------------------
+
+/// A temporary copy of `view-edge` with `variants/<name>.toml` as its `plumb.toml`.
+fn edge_variant(name: &str) -> tempfile::TempDir {
+    let dir = corpus_copy("view-edge");
+    std::fs::copy(
+        dir.path().join(format!("variants/{name}.toml")),
+        dir.path().join("plumb.toml"),
+    )
+    .unwrap();
+    dir
+}
+
+/// The one finding of `view-edge` as `plumb validate` writes it (README "Validation").
+fn edge_finding_line(dir: &Path) -> String {
+    let out = plumb(&["validate"], dir);
+    let lines: Vec<&str> = out
+        .stdout
+        .lines()
+        .filter(|l| !l.starts_with("plumb validate"))
+        .collect();
+    assert_eq!(lines.len(), 1, "{}", out.stdout);
+    assert!(lines[0].contains("type.missing"), "{}", lines[0]);
+    lines[0].to_string()
+}
+
+/// US5 scenario 1 on `view-nist` (hand-written from tests/fixtures/view-nist/README.md): the
+/// grouping line names the whole fallback order, the hidden line the selector and its count.
+#[test]
+fn view_nist_report_names_grouping_and_hidden_documents() {
+    let dir = corpus_copy("view-nist");
+    let out = plumb(&["view"], dir.path());
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    let bytes = std::fs::metadata(dir.path().join("plumb-view.html"))
+        .unwrap()
+        .len();
+    assert_eq!(
+        out.stdout,
+        format!(
+            "plumb view: wrote plumb-view.html ({bytes} bytes)\n\
+             Control catalogue: 19 documents, 23 links, 2 groups by family\n\
+             grouped by family, then folder\n\
+             hidden: 5 documents (status = withdrawn: 5)\n"
+        )
+    );
+    assert_eq!(out.stderr, "");
+
+    let out = plumb(&["--format", "json", "view"], dir.path());
+    assert_eq!(out.code, 0);
+    let v = json_of(&out);
+    assert_schema_valid(&v);
+    assert_eq!(
+        v,
+        json!({
+            "plumb_format": 1,
+            "command": "view",
+            "complete": true,
+            "result": {
+                "written": true,
+                "path": "plumb-view.html",
+                "bytes": bytes,
+                "title": "Control catalogue",
+                "documents": 19,
+                "links": 23,
+                "groups": 2,
+                "grouping": ["family", "dir"],
+                "text": true,
+                "excluded": { "documents": 5, "by": [
+                    { "field": "status", "op": "=", "value": "withdrawn", "documents": 5 }
+                ] },
+                "hidden_ref_types": [],
+                "ungrouped": [],
+                "not_shown": { "documents": 0, "references": 0 },
+                "findings": []
+            },
+            "errors": []
+        })
+    );
+}
+
+/// `view-edge` variant `family` (README "Variants"): 47 documents without a family form the
+/// explicit `(no family)` group; one line names it. The untyped document's finding follows
+/// (exit 1, complete).
+#[test]
+fn view_edge_family_report_names_the_ungrouped_documents() {
+    let dir = edge_variant("family");
+    let finding = edge_finding_line(dir.path());
+    let out = plumb(&["view"], dir.path());
+    assert_eq!(out.code, 1, "{}{}", out.stdout, out.stderr);
+    let bytes = std::fs::metadata(dir.path().join("plumb-view.html"))
+        .unwrap()
+        .len();
+    assert_eq!(
+        out.stdout,
+        format!(
+            "plumb view: wrote plumb-view.html ({bytes} bytes)\n\
+             Knowledge graph: 52 documents, 16 links, 5 groups by family\n\
+             (no family): 47 documents\n\
+             {finding}\n"
+        )
+    );
+
+    let out = plumb(&["--format", "json", "view"], dir.path());
+    assert_eq!(out.code, 1);
+    let mut v = json_of(&out);
+    assert_schema_valid(&v);
+    let findings = v["result"]["findings"].take();
+    assert_eq!(findings.as_array().unwrap().len(), 1);
+    assert_eq!(findings[0]["rule"], "type.missing");
+    assert_eq!(findings[0]["path"], "untyped.md");
+    assert_eq!(
+        v,
+        json!({
+            "plumb_format": 1,
+            "command": "view",
+            "complete": true,
+            "result": {
+                "written": true,
+                "path": "plumb-view.html",
+                "bytes": bytes,
+                "title": "Knowledge graph",
+                "documents": 52,
+                "links": 16,
+                "groups": 5,
+                "grouping": ["family"],
+                "text": true,
+                "excluded": { "documents": 0, "by": [] },
+                "hidden_ref_types": [],
+                "ungrouped": [{ "key": "family", "group": "(no family)", "documents": 47 }],
+                "not_shown": { "documents": 0, "references": 0 },
+                "findings": null
+            },
+            "errors": []
+        })
+    );
+}
+
+/// `view-edge` variants `hide-ref-types` (the 7 `see-also` links gone: 9 links) and
+/// `list-field` (two selectors, `Ärger/target` matching both: 3 documents, counted once in the
+/// total and in each selector).
+#[test]
+fn view_edge_hidden_types_and_several_selectors() {
+    let dir = edge_variant("hide-ref-types");
+    let finding = edge_finding_line(dir.path());
+    let out = plumb(&["view"], dir.path());
+    assert_eq!(out.code, 1, "{}{}", out.stdout, out.stderr);
+    let bytes = std::fs::metadata(dir.path().join("plumb-view.html"))
+        .unwrap()
+        .len();
+    assert_eq!(
+        out.stdout,
+        format!(
+            "plumb view: wrote plumb-view.html ({bytes} bytes)\n\
+             Knowledge graph: 52 documents, 9 links, 8 groups by folder\n\
+             hidden reference types: see-also\n\
+             {finding}\n"
+        )
+    );
+    let v = json_of(&plumb(&["--format", "json", "view"], dir.path()));
+    assert_schema_valid(&v);
+    assert_eq!(v["result"]["hidden_ref_types"], json!(["see-also"]));
+    assert_eq!(v["result"]["links"], 9);
+
+    let dir = edge_variant("list-field");
+    let out = plumb(&["view"], dir.path());
+    assert_eq!(out.code, 1, "{}{}", out.stdout, out.stderr);
+    let lines: Vec<&str> = out.stdout.lines().collect();
+    assert_eq!(
+        lines[1..3],
+        [
+            "Knowledge graph: 49 documents, 9 links, 6 groups by folder",
+            "hidden: 3 documents (tags = core: 3, status = retired: 1)",
+        ]
+    );
+    let v = json_of(&plumb(&["--format", "json", "view"], dir.path()));
+    assert_schema_valid(&v);
+    assert_eq!(
+        v["result"]["excluded"],
+        json!({ "documents": 3, "by": [
+            { "field": "tags", "op": "=", "value": "core", "documents": 3 },
+            { "field": "status", "op": "=", "value": "retired", "documents": 1 }
+        ] })
+    );
+}
+
+/// A grouping list of three keys (`dir` written as `folder`), and `(no type)` when the list
+/// ends with a field (contracts/cli.md: `<a>, then <b>, then …`).
+#[test]
+fn grouping_line_names_every_key() {
+    let dir = edge_variant("family");
+    let toml = std::fs::read_to_string(dir.path().join("plumb.toml")).unwrap();
+    std::fs::write(
+        dir.path().join("plumb.toml"),
+        toml.replace(
+            "group_by = \"family\"",
+            "group_by = [\"family\", \"dir\", \"type\"]",
+        ),
+    )
+    .unwrap();
+    let out = plumb(&["view"], dir.path());
+    let lines: Vec<&str> = out.stdout.lines().collect();
+    // Every document falls back to `dir` at the latest: the family-dir groups (10).
+    assert_eq!(
+        lines[1..3],
+        [
+            "Knowledge graph: 52 documents, 16 links, 10 groups by family",
+            "grouped by family, then folder, then type",
+        ]
+    );
+    let dir = edge_variant("type");
+    let out = plumb(&["view"], dir.path());
+    let lines: Vec<&str> = out.stdout.lines().collect();
+    assert_eq!(
+        lines[1..3],
+        [
+            "Knowledge graph: 52 documents, 16 links, 3 groups by type",
+            "(no type): 1 document",
+        ]
+    );
+}

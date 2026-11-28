@@ -100,6 +100,8 @@ Use `requirements`, `impact` and `coverage` first; they answer closure and cover
 - a section has its file's `doc_type`; its `fields` is `null`: read the fields from its file node (follow `parent` to the node whose `kind` is `file`); containment is `parent`, not an edge;
 - references with findings are missing (`complete` is `false`): fix findings first.
 
+**Seeing the whole knowledge base.** `plumb view` writes one self-contained HTML file (`plumb-view.html`, or `--out <path>`) that shows the knowledge base as a graph for the human owner: groups (folders by default) zoomed out, documents and their declared references zoomed in. It is for people, not for you: use `plumb graph --format json`, `requirements`, `impact` and `coverage` for questions. Grouping, hidden documents and hidden reference types are set in the optional `[view]` table of `plumb.toml` (`title`, `group_by`, `exclude`, `hide_ref_types`); never infer categories yourself — if the owner wants a grouping the schema does not have, propose a field.
+
 ## Frontmatter
 
 Every file starts with YAML frontmatter between `---` lines, beginning at the first byte:

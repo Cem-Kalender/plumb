@@ -26,7 +26,9 @@ hide_ref_types = ["related"]                         # optional; default []
 Applying a key:
 
 - **Applies** (FR-010): `dir` always; `type` when the document has a declared document type; a
-  field when the document's frontmatter value for it is a non-empty string.
+  field when the document's frontmatter value for it is a string that is not empty after trimming
+  whitespace (an empty or whitespace-only value does not apply; lead ruling, US5); the group is
+  named by the value as written.
 - **`(no <key>)` group** (FR-011): when no key applies (possible only when the list does not end
   with `dir`), the document goes to the group named `(no <last key>)`, e.g. `(no family)`,
   `(no type)`.

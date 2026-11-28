@@ -17,6 +17,7 @@ use crate::InputError;
 use crate::coverage::Op;
 use crate::export::FieldValue;
 use crate::output::ViewReport;
+use crate::schema::GroupKey;
 
 pub use layout::{Circle, Layout, LayoutDoc, LayoutInput, LayoutLink, layout};
 
@@ -253,6 +254,28 @@ impl GroupId {
     }
 }
 
+/// The group of a document (FR-010, FR-011; contracts/config.md "Applying a key"): the first
+/// key that applies — `dir` always, `type` when the document has a declared type, a field when
+/// its value is a string that is not empty or whitespace-only after trimming (the group is named
+/// by the value as written) — else the explicit `(no <last key>)` group.
+fn group_of(n: &crate::export::ExportNode, keys: &[GroupKey]) -> GroupId {
+    for key in keys {
+        let value = match key {
+            GroupKey::Dir => Some(dir_of(n.path.as_str())),
+            GroupKey::Type => n.doc_type.as_deref().filter(|t| !t.is_empty()),
+            GroupKey::Field(f) => match n.fields.as_ref().and_then(|fs| fs.get(f)) {
+                Some(FieldValue::One(v)) if !v.trim().is_empty() => Some(v.as_str()),
+                _ => None,
+            },
+        };
+        if let Some(v) = value {
+            return GroupId::new(key.as_str(), Some(v));
+        }
+    }
+    let last = keys.last().map_or("dir", GroupKey::as_str);
+    GroupId::new(last, None)
+}
+
 /// The weights of the links between different groups (data-model.md `ViewData.group_links`):
 /// `[a, b, weight]` with `a < b`, sorted, one entry per unordered pair of groups that has at
 /// least one link between them.
@@ -370,23 +393,25 @@ fn references_not_shown(parsed: &crate::Parsed, shown: &BTreeSet<&str>) -> usize
 /// Build the view of `corpus` (research R1, R7; data-model.md `View`). One export (one parse),
 /// then O(n log n) in documents and links, plus the layout.
 ///
-/// Documents are the export's file nodes in path order, labelled by FR-009 and grouped by
-/// folder. Links: one per (source document, target document, reference type), section ends
-/// mapped to their document, references inside one document dropped. Incoming count: distinct
-/// other documents linking to a document (FR-008). `not_shown`: corpus files that are not file
-/// nodes (no usable, unambiguous ID) and the shown documents' references that findings keep
-/// out ([`references_not_shown`], FR-031);
-/// `unread`: corpus inputs that could not be read (`corpus.input_errors`). `complete` is false
+/// Documents are the export's file nodes in path order without the ones an `[view] exclude`
+/// selector matches (FR-013), labelled by FR-009 and grouped by the first `[view] group_by` key
+/// that applies ([`group_of`], FR-010, FR-011). Links: one per (source document, target
+/// document, reference type) between shown documents, section ends mapped to their document,
+/// references inside one document dropped. Incoming count: distinct other shown documents
+/// linking to a document (FR-008). `not_shown`: corpus files that are not file nodes (no
+/// usable, unambiguous ID) and the shown documents' references that findings keep out
+/// ([`references_not_shown`], FR-031); excluded documents are not counted there. `unread`: corpus inputs that could not be read (`corpus.input_errors`). `complete` is false
 /// exactly when something is not shown or an input could not be read.
 ///
-/// The `[view]` table's `title` is used; `group_by`, `exclude` and `hide_ref_types` are
-/// applied by US5 (tasks T054); until then the grouping is the default `dir`.
+/// References of a `[view] hide_ref_types` type are dropped before anything is counted
+/// (FR-014): they are not links, not incoming, not group link weight, not layout input.
 pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
     let parsed = corpus.parse();
     let export = crate::export::export_parsed(corpus, &parsed);
     let config = &corpus.schema.view;
 
-    // Documents: the file nodes in path order.
+    // Documents: the file nodes in path order, without the ones an `exclude` selector
+    // matches (FR-013: any selector; each counts every document it matches).
     let mut nodes: Vec<&crate::export::ExportNode> = export
         .result
         .nodes
@@ -394,16 +419,45 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
         .filter(|n| n.kind == "file")
         .collect();
     nodes.sort_by(|a, b| a.path.cmp(&b.path));
+    let files_of_graph: BTreeSet<&str> = nodes.iter().map(|n| n.path.as_str()).collect();
+    let no_fields = BTreeMap::new();
+    let mut by: Vec<ExcludedBy> = config
+        .exclude
+        .iter()
+        .map(|c| ExcludedBy {
+            field: c.field.clone(),
+            op: c.op,
+            value: c.value.clone(),
+            documents: 0,
+        })
+        .collect();
+    let mut excluded = 0u32;
+    nodes.retain(|n| {
+        crate::work::step(1);
+        let fields = n.fields.as_ref().unwrap_or(&no_fields);
+        let mut hit = false;
+        for (c, b) in config.exclude.iter().zip(by.iter_mut()) {
+            if c.matches_fields(fields) {
+                b.documents += 1;
+                hit = true;
+            }
+        }
+        excluded += u32::from(hit);
+        !hit
+    });
     let index: BTreeMap<&str, u32> = nodes
         .iter()
         .enumerate()
         .map(|(i, n)| (n.address.as_str(), i as u32))
         .collect();
 
-    // Groups (US1: by folder).
+    // Groups (FR-010, FR-011): the first `group_by` key that applies, else `(no <last key>)`.
     let ids: Vec<GroupId> = nodes
         .iter()
-        .map(|n| GroupId::new("dir", Some(dir_of(n.path.as_str()))))
+        .map(|n| {
+            crate::work::step(config.group_by.len());
+            group_of(n, &config.group_by)
+        })
         .collect();
     let order: BTreeSet<&GroupId> = ids.iter().collect();
     let group_index: BTreeMap<&GroupId, u32> = order
@@ -413,9 +467,15 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
         .collect();
 
     // Links: one per (source, target, type); the class of the first edge (a type has one).
+    // Hidden reference types (FR-014, clarification Q3) are removed entirely: not drawn, not
+    // counted, not in the layout.
+    let hidden_types: BTreeSet<&str> = config.hide_ref_types.iter().map(String::as_str).collect();
     let mut hard: BTreeMap<(u32, u32, &str), bool> = BTreeMap::new();
     for e in &export.result.edges {
         crate::work::lookup(index.len());
+        if hidden_types.contains(e.ref_type.as_str()) {
+            continue;
+        }
         let (Some(&s), Some(&t)) = (index.get(e.from.doc_id()), index.get(e.to.doc_id())) else {
             continue;
         };
@@ -506,13 +566,15 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
         }
     }
 
-    // Not shown (FR-031): corpus files without a file node, references with a finding.
+    // Not shown (FR-031): corpus files without a file node, and the shown documents'
+    // references with a finding. Excluded documents are hidden by configuration, not by a
+    // finding: neither they nor their references count here.
     let shown: BTreeSet<&str> = nodes.iter().map(|n| n.path.as_str()).collect();
     let missing = files
         .keys()
         .filter(|p| {
-            crate::work::lookup(shown.len());
-            !shown.contains(p.as_str())
+            crate::work::lookup(files_of_graph.len());
+            !files_of_graph.contains(p.as_str())
         })
         .count();
     let references = references_not_shown(&parsed, &shown);
@@ -524,9 +586,17 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
     let mut data = ViewData {
         v: 1,
         title: config.title.clone(),
-        grouping: vec!["dir".to_string()],
+        grouping: config
+            .group_by
+            .iter()
+            .map(|k| k.as_str().to_string())
+            .collect(),
         text: input.text,
-        hidden: Hidden::default(),
+        hidden: Hidden {
+            documents: excluded,
+            by,
+            ref_types: config.hide_ref_types.clone(),
+        },
         not_shown,
         unread: corpus.input_errors.len() as u32,
         groups,
@@ -546,6 +616,18 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
         (d.x, d.y, d.r) = (c.x, c.y, c.r);
     }
 
+    // `ViewReport.ungrouped`: every `(no <key>)` group, sorted by key.
+    let mut ungrouped: Vec<crate::output::UngroupedEntry> = data
+        .groups
+        .iter()
+        .filter(|g| g.explicit)
+        .map(|g| crate::output::UngroupedEntry {
+            key: g.key.clone(),
+            group: g.name.clone(),
+            documents: g.members.len() as u32,
+        })
+        .collect();
+    ungrouped.sort_by(|a, b| a.key.cmp(&b.key));
     let complete =
         not_shown.documents + not_shown.references == 0 && corpus.input_errors.is_empty();
     let report = ViewReport {
@@ -558,9 +640,12 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
         groups: data.groups.len() as u32,
         grouping: data.grouping.clone(),
         text: data.text,
-        excluded: crate::output::Excluded::default(),
-        hidden_ref_types: Vec::new(),
-        ungrouped: Vec::new(),
+        excluded: crate::output::Excluded {
+            documents: data.hidden.documents,
+            by: data.hidden.by.clone(),
+        },
+        hidden_ref_types: data.hidden.ref_types.clone(),
+        ungrouped,
         not_shown,
         findings: export.result.findings,
     };
