@@ -99,18 +99,21 @@ async function touchSwipe(page, x, y0, y1, speed, hold) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
 }
-// The vertical extent of the panel body's visible part, less a margin: the length of a swipe.
+// The panel body's visible part, less a margin: [centre x, top y, bottom y].
 async function bodySpan(page) {
   return page.evaluate(() => { const r = document.getElementById('dbody').getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + 30), Math.round(r.bottom - 30)]; });
 }
-// Scroll the panel body with the real device: wheel ticks over it (laptop) or swipes up on it
-// (phone; each of up to 500 px, as far as the panel's height allows, without fling). `down` > 0
-// scrolls towards the end.
-async function devScroll(page, v, times, down = 1) {
+// Scroll the panel body with the real device: wheel ticks over it (laptop) or swipes of `len`
+// px on it (phone; the finger lands on the panel, len/2 from its middle or nearer its edge, may
+// leave it on the way, and rests before it lifts: no fling). `down` > 0 scrolls towards the end.
+async function devScroll(page, v, times, down = 1, len = 500) {
   if (v.touch) {
     const [x, top, bottom] = await bodySpan(page);
-    const mid = (top + bottom) / 2, half = Math.min(250, (bottom - top) / 2);
-    for (let i = 0; i < times; i++) await touchSwipe(page, x, mid + half * down, mid - half * down, 2000, true);
+    const vh = await page.evaluate(() => innerHeight);
+    const mid = (top + bottom) / 2;
+    const y0 = down > 0 ? Math.min(bottom, mid + len / 2) : Math.max(top, mid - len / 2);
+    const y1 = Math.max(2, Math.min(vh - 2, y0 - len * down));
+    for (let i = 0; i < times; i++) await touchSwipe(page, x, y0, y1, 2000, true);
   } else {
     const [x, y] = await page.evaluate(() => { const r = document.getElementById('dbody').getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; });
     await page.mouse.move(x, y);
@@ -231,11 +234,13 @@ async function longFolder(ctx, v, corpus, groupName, docName, otherName) {
     const visible = rows.filter(r => { const x = r.getBoundingClientRect(); return x.top >= b.top && x.bottom <= b.bottom - 56; });
     return (name && rows.find(r => r.querySelector('.t div').textContent === name)) || visible[Math.floor(visible.length / 2)];
   }, docName);
-  // A named row is brought into the panel's view with the device first.
+  // A named row is brought into the panel's view with the device first (on the phone with a
+  // swipe as long as the way the row still has into the panel's view, plus 20 px; 60 to 500 px).
   for (let i = 0; i < 40; i++) {
     const pos = await target.evaluate(rowPlace);
     if (pos === 0) break;
-    await devScroll(page, v, 1, pos);
+    const way = await target.evaluate(r => { const x = r.getBoundingClientRect(), b = document.getElementById('dbody').getBoundingClientRect(); return x.top < b.top ? b.top - x.top + 20 : x.bottom - (b.bottom - (document.getElementById('more').hidden ? 0 : 56)) + 20; });
+    await devScroll(page, v, 1, pos, Math.min(500, Math.max(60, Math.round(way))));
   }
   const scrolledBefore = (await state(page)).top;
   await pressVisible(page, v, target);
@@ -484,6 +489,7 @@ async function scrollThenOpen(ctx, v, corpus, groupName) {
     });
     if (!at) { ctx.check(`${tag}: a row to open`, false); continue; }
     const before = await page.evaluate(() => __plumbView.selected());
+    const scrollable = await page.evaluate(() => { const b = document.getElementById('dbody'); return b.scrollHeight > b.clientHeight; });
     if (v.touch) {
       // flicks up over the panel at 6000 px/s, `amount` px in all, the finger lifted while
       // moving: the last fling is still running at the tap
@@ -494,7 +500,7 @@ async function scrollThenOpen(ctx, v, corpus, groupName) {
       for (let i = 0; i < 4; i++) await page.mouse.wheel({ deltaY: amount });
     }
     if (delay) await ctx.sleep(delay);
-    // the swipe really scrolled the list (on the phone its fling is still under way)
+    // a list that can scroll really scrolled (on the phone its fling is still under way)
     const swiped = await page.evaluate(() => document.getElementById('dbody').scrollTop);
     // the row now under the pointer or finger (the list may have moved)
     await press(page, v, at[0], at[1]);
@@ -502,7 +508,7 @@ async function scrollThenOpen(ctx, v, corpus, groupName) {
     for (let i = 0; i < 15; i++) { await ctx.sleep(60); max = Math.max(max, await page.evaluate(() => document.getElementById('dbody').scrollTop)); }
     const after = await page.evaluate(() => __plumbView.selected());
     const opened = JSON.stringify(after) !== JSON.stringify(before) && after !== null;
-    ctx.check(`${tag}: ${v.touch ? `swipe ${amount} px` : `4 wheel ticks of ${amount}`}, ${delay} ms, then open: new content opened and held at the top`, swiped > 0 && opened && max === 0, { swiped, opened, before, after, max });
+    ctx.check(`${tag}: ${v.touch ? `swipe ${amount} px` : `4 wheel ticks of ${amount}`}, ${delay} ms, then open: new content opened and held at the top`, (swiped > 0 || !scrollable) && opened && max === 0, { scrollable, swiped, opened, before, after, max });
   }
   await ctx.shot(page, `ui-${corpus}-scroll-then-open-${v.name}`);
   ctx.check(`${tag}: no script error`, errors.length === 0, errors);
