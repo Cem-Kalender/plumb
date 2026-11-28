@@ -463,6 +463,32 @@ fn case_variants_are_refused() {
     }
 }
 
+/// Review fix (polish): a target that does not exist yet whose name is one of plumb's file
+/// names once Unicode compatibility forms and case are folded (a Kelvin sign for `K`, a long s
+/// for `s`, fullwidth letters) is refused on every filesystem: on a case-insensitive one it
+/// could be read later as plumb's file. Nothing is created.
+#[test]
+fn unicode_case_variants_of_missing_plumb_files_are_refused() {
+    let dir = corpus_copy("invoicing");
+    let d = dir.path();
+    for f in ["plumb.lock", "plumb.acks", "plumb.snapshot", "plumb.escalations"] {
+        let _ = std::fs::remove_file(d.join(f));
+    }
+    for out in [
+        "plumb.loc\u{212A}",
+        "plumb.\u{17F}napshot",
+        "plumb.e\u{17F}calations",
+        "\u{FF30}\u{FF2C}\u{FF35}\u{FF2D}\u{FF22}.acks",
+    ] {
+        assert!(!d.join(out).exists(), "{out:?} exists before the run");
+        assert_refused(d, out, "plumb-file", out, &d.join(out));
+    }
+    // A name that only looks alike (l with stroke) is an ordinary target.
+    let out = plumb(&["view", "--out", "plumb.tom\u{142}"], d);
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    assert!(d.join("plumb.tom\u{142}").is_file());
+}
+
 /// T020 (review r1): a hard link to plumb's file, outside the corpus, is that file and refused
 /// (file identity, unix).
 #[cfg(unix)]
