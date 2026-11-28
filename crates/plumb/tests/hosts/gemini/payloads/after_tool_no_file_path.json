@@ -1,0 +1,1 @@
+{"session_id":"s1","transcript_path":"/tmp/t.json","cwd":"{CWD}","hook_event_name":"AfterTool","timestamp":"2026-11-28T10:00:00Z","tool_name":"replace","tool_input":{"old_string":"within 30 days","new_string":"within 14 days"},"tool_response":{"llmContent":"ok","returnDisplay":"ok"}}
