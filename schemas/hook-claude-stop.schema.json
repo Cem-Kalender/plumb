@@ -56,6 +56,10 @@
               "type": "null"
             }
           ]
+        },
+        "silent": {
+          "description": "Spec 005 (FR-013): `true` when `hook claude stop` stayed silent because the host running\nit (Cursor, Copilot) has its own plumb stop hook; absent otherwise.",
+          "type": "boolean"
         }
       },
       "required": [

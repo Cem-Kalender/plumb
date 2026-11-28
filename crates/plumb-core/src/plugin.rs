@@ -32,6 +32,23 @@ pub const MARKETPLACE_FILE: &str = ".claude-plugin/marketplace.json";
 /// The skill every host other than Claude Code reads (spec 005 research R13).
 pub const AGENTS_SKILL_FILE: &str = ".agents/skills/plumb/SKILL.md";
 
+/// The instructions file of Codex, Copilot and Cursor with plumb's managed block (spec 005
+/// research R13).
+pub const AGENTS_FILE: &str = "AGENTS.md";
+
+/// The lines every pointer block starts with (spec 005 FR-021): the corpus root and the skill.
+/// The hosts' own lines (gaps, conditions) follow.
+pub fn pointer_head(root: &str) -> Vec<String> {
+    vec![
+        format!(
+            "The plumb corpus root is `{root}`, relative to the project directory (the repository root)."
+        ),
+        format!(
+            "Read `{AGENTS_SKILL_FILE}` before creating, editing, moving or deleting knowledge base files; use the `plumb` MCP tools."
+        ),
+    ]
+}
+
 /// The guide at [`AGENTS_SKILL_FILE`]: the existing guide with MCP access and the host-neutral
 /// wording of the project directory (spec 005 research R12).
 pub fn agents_skill(schema: &Schema, root: &str) -> PluginFile {
@@ -108,6 +125,9 @@ pub enum JsonOp {
         marker: String,
         value: Value,
     },
+    /// Set the value at the key path when the key is absent; a different existing value is an
+    /// error (spec 005: Cursor's `.cursor/hooks.json` `version`, which must be 1).
+    Require { keys: Vec<String>, value: Value },
     /// In the flat array at the key path (spec 005: Cursor's `hooks.<event>`), replace in place
     /// the first entry whose `command` starts with `plumb ` and contains `marker` (or append).
     UpsertEntry {
@@ -459,6 +479,22 @@ pub fn apply_ops(doc: &mut serde_json::Map<String, Value>, ops: &[JsonOp]) -> Re
                     o.insert(last.clone(), value.clone());
                 }
             }
+            JsonOp::Require { keys, value } => {
+                let (last, parents) = keys.split_last().expect("key paths are not empty");
+                let o = object_at(doc, parents)?;
+                match o.get(last) {
+                    None => {
+                        o.insert(last.clone(), value.clone());
+                    }
+                    Some(have) if have == value => {}
+                    Some(have) => {
+                        return Err(format!(
+                            "at `{}` {have}, but plumb's entries are written for {value}",
+                            keys.join(".")
+                        ));
+                    }
+                }
+            }
             JsonOp::UpsertNamed { keys, value, .. } | JsonOp::UpsertEntry { keys, value, .. } => {
                 let (last, parents) = keys.split_last().expect("key paths are not empty");
                 let o = object_at(doc, parents)?;
@@ -531,9 +567,9 @@ fn edit_text(text: &str, op: &JsonOp) -> Option<String> {
     use crate::json_text::{Style, append, items, member, parse, remove, replace, source};
     let style = Style::of(text);
     let (keys, value, missing): (Vec<String>, &Value, Value) = match op {
-        JsonOp::Set { keys, value } | JsonOp::Default { keys, value } => {
-            (keys.clone(), value, value.clone())
-        }
+        JsonOp::Set { keys, value }
+        | JsonOp::Default { keys, value }
+        | JsonOp::Require { keys, value } => (keys.clone(), value, value.clone()),
         JsonOp::UpsertNamed { keys, value, .. } | JsonOp::UpsertEntry { keys, value, .. } => {
             (keys.clone(), value, json!([value]))
         }
@@ -567,7 +603,8 @@ fn edit_text(text: &str, op: &JsonOp) -> Option<String> {
     let parsed = |n| serde_json::from_str::<Value>(source(text, n)).ok();
     match op {
         JsonOp::Set { .. } => Some(replace(text, &style, entry, node, value).apply(text)),
-        JsonOp::Default { .. } => Some(text.to_string()),
+        // An existing value is kept (`apply_ops` has refused a different one).
+        JsonOp::Default { .. } | JsonOp::Require { .. } => Some(text.to_string()),
         JsonOp::UpsertNamed { .. } | JsonOp::UpsertEntry { .. } => {
             if !crate::json_text::is_array(node) {
                 return None;
@@ -717,6 +754,31 @@ mod tests {
         assert_eq!(
             edit_json(Some(user), std::slice::from_ref(&op)).unwrap(),
             "{\"hooks\": {\"stop\": [{\"command\": \"echo a\"}, {\"command\": \"plumb --root kb hook cursor stop\", \"timeout\": 60}]}}\n"
+        );
+    }
+
+    /// Spec 005 (Cursor's `version`): set when absent, kept when equal, refused otherwise.
+    #[test]
+    fn require_sets_keeps_or_refuses() {
+        let op = JsonOp::Require {
+            keys: super::keys(&["version"]),
+            value: json!(1),
+        };
+        let ops = std::slice::from_ref(&op);
+        assert_eq!(
+            edit_json(Some("{\"hooks\": {}}\n"), ops).unwrap(),
+            "{\"hooks\": {}, \"version\": 1}\n"
+        );
+        assert_eq!(edit_json(None, ops).unwrap(), "{\n  \"version\": 1\n}\n");
+        let same = "{ \"version\":1 }";
+        assert_eq!(edit_json(Some(same), ops).unwrap(), same);
+        assert_eq!(
+            edit_json(Some("{\"version\": 2}"), ops).unwrap_err(),
+            "at `version` 2, but plumb's entries are written for 1"
+        );
+        assert_eq!(
+            edit_json(Some("{\"version\": \"1\"}"), ops).unwrap_err(),
+            "at `version` \"1\", but plumb's entries are written for 1"
         );
     }
 

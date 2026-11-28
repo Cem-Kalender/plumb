@@ -820,6 +820,18 @@ fn escalation_commands() {
             None,
             vec!["hook", "claude", "stop"],
         ),
+        // Spec 005 (T048): the Cursor stop adapter.
+        (
+            Some("finding-escalated"),
+            None,
+            vec!["hook", "cursor", "stop"],
+        ),
+        (Some("blocked-mixed"), None, vec!["hook", "cursor", "stop"]),
+        (
+            Some("complete-caveat"),
+            None,
+            vec!["hook", "cursor", "stop"],
+        ),
         // US8 (T075): check and status in every state.
         (None, None, vec!["check"]),
         (None, None, vec!["status"]),
@@ -1084,6 +1096,7 @@ fn plugin_bundle() {
         // Spec 005: through the host registry.
         &["plugin", "--host", "claude-code", "--project"][..],
         &["plugin", "--host", "all", "--layout", "project"][..],
+        &["plugin", "--host", "cursor"][..],
     ] {
         let trees: Vec<std::collections::BTreeMap<String, String>> = [
             (0usize, Some(1usize)),
