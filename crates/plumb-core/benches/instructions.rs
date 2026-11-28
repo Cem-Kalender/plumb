@@ -16,6 +16,9 @@
 //! 003 (T067, SC-011): `mentions` over the whole corpus and the post-edit hook's core work with
 //! the mention block, on `plumb_fixtures::with_mentions(1, 2000)` (a rule edit and a definition
 //! edit, whose terms need the lowercase prefilter).
+//!
+//! 004 (T064, SC-006): `view_2000`, the view build with layout, body trees and the data block, on
+//! `plumb_fixtures::generate(1, 2000)`.
 
 use std::hint::black_box;
 
@@ -301,6 +304,17 @@ fn post_edit_with_mentions((c, path): (Corpus, String)) -> usize {
     black_box(r.result.direct.len() + changes.len() + outbound.len() + inbound.len())
 }
 
+// 004 T064 (SC-006): `plumb view`'s core work on 2,000 files, in memory: the view build (parse,
+// graph, validation, export, view data with the body trees, layout) and the data block's
+// serialization. The page assembly around it is constant concatenation in the CLI, timed end to
+// end with the release binary (docs/benchmarks.md "View (004)").
+#[library_benchmark]
+#[bench::files_2000(corpus(&plumb_fixtures::generate(1, 2000)))]
+fn view_2000(c: Corpus) -> usize {
+    let v = plumb_core::view::build(black_box(&c), &plumb_core::view::ViewInput { text: true });
+    black_box(plumb_core::view::data::data_block(&v.data).len())
+}
+
 library_benchmark_group!(
     name = plumb,
     benchmarks = [
@@ -317,7 +331,8 @@ library_benchmark_group!(
         coverage_l3_covered,
         ref_profile,
         mentions_full,
-        post_edit_with_mentions
+        post_edit_with_mentions,
+        view_2000
     ]
 );
 
