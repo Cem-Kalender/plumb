@@ -286,10 +286,12 @@ fn default_filter_keeps_every_impact_result() {
             let mut both = String::new();
             for soft in [false, true] {
                 let r = impact(&corpus, &ImpactRequest { target: &a, soft });
-                // 003: the advisory `mentions` list is not part of the regression (T009 covers
-                // the reference filter; SC-007's test covers mentions).
+                // 003: the advisory `mentions` list and the constant `covers` (US4) are not part
+                // of the regression (T009 covers the reference filter; SC-007's test covers
+                // mentions).
                 let mut v = serde_json::to_value(&r.result).unwrap();
                 v.as_object_mut().unwrap().remove("mentions");
+                v.as_object_mut().unwrap().remove("covers");
                 both.push_str(&serde_json::to_string(&v).unwrap());
                 both.push('\n');
             }

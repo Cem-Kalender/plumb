@@ -43,6 +43,7 @@ pub fn run(
             entries: Vec::new(),
             counts: Default::default(),
             snapshot: s.result.snapshot,
+            covers: s.result.covers,
         };
         s.no_baseline = false;
         s.complete = false;
@@ -102,6 +103,8 @@ pub fn run(
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
             let _ = writeln!(out, "{}", render::stale_summary(&s));
+            // 003 FR-026: what the result covers.
+            let _ = writeln!(out, "{}", render::DECLARED_HARD_ONLY);
         }
     }
     code.code()

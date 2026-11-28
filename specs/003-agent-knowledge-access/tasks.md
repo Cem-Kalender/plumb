@@ -187,8 +187,8 @@ post-edit dependents block.
 
 **Independent Test**: spec US4 goldens.
 
-- [ ] T060 [P] [US4] Update by hand the impact, requirements, stale, post-edit and MCP goldens (`crates/plumb/tests/cli_impact.rs`, `cli_requirements.rs`, `cli_stale.rs`, `hooks.rs`, `mcp_session/`) with the fixed lines and `covers` values of contracts/guide.md "Output wording" (data-model.md `ImpactResult.covers`, `RequirementsResult.covers`, `StaleResult.covers`).
-- [ ] T061 [US4] Implement `covers` in `crates/plumb-core/src/impact.rs`, `requirements.rs`, `stale.rs`, the text lines in `crates/plumb/src/render.rs` and `hook.rs`, and the guidance sentence in `crates/plumb/src/mcp/tools.rs`; regenerate the three schemas.
+- [X] T060 [P] [US4] Update by hand the impact, requirements, stale, post-edit and MCP goldens (`crates/plumb/tests/cli_impact.rs`, `cli_requirements.rs`, `cli_stale.rs`, `hooks.rs`, `mcp_session/`) with the fixed lines and `covers` values of contracts/guide.md "Output wording" (data-model.md `ImpactResult.covers`, `RequirementsResult.covers`, `StaleResult.covers`).
+- [X] T061 [US4] Implement `covers` in `crates/plumb-core/src/impact.rs`, `requirements.rs`, `stale.rs`, the text lines in `crates/plumb/src/render.rs` and `hook.rs`, and the guidance sentence in `crates/plumb/src/mcp/tools.rs`; regenerate the three schemas.
 
 **Checkpoint**: US4 done; exit gate passes.
 
@@ -200,10 +200,10 @@ post-edit dependents block.
 
 **Independent Test**: spec US5 goldens; `guide --check` and `plugin --check`.
 
-- [ ] T062 [P] [US5] Write guide goldens by hand from contracts/guide.md: update `tests/fixtures/guide/*/.claude/skills/plumb/SKILL.md` and add `tests/fixtures/guide/mentions/` (schema with `[mentions]` addresses, terms and names) in `crates/plumb-core/tests/guide.rs`; `guide --check` fails on the old guides (`crates/plumb/tests/cli_guide.rs`); the tool-list golden with the three new tools and the instructions sentence in `crates/plumb-core/tests/mcp_tools.rs`.
-- [ ] T063 [US5] Implement the guide sections in `crates/plumb-core/src/guide.rs` ("What plumb's results cover", "Unlinked mentions", "Importing existing material", "Scripting against the graph", tool lines, marker syntax), schema-derived parts only from `MentionsConfig` (data-model.md).
-- [ ] T064 [US5] Update tool descriptions and `initialize.instructions` in `crates/plumb-core/src/mcp_tools.rs` (contracts/mcp.md).
-- [ ] T065 [US5] Regenerate `examples/claude-code/project/` and `examples/claude-code/plugin/` with `plumb plugin` and commit them; `plugin --check` passes; update `docs/claude-code.md` (new tools).
+- [X] T062 [P] [US5] Write guide goldens by hand from contracts/guide.md: update `tests/fixtures/guide/*/.claude/skills/plumb/SKILL.md` and add `tests/fixtures/guide/mentions/` (schema with `[mentions]` addresses, terms and names) in `crates/plumb-core/tests/guide.rs`; `guide --check` fails on the old guides (`crates/plumb/tests/cli_guide.rs`); the tool-list golden with the three new tools and the instructions sentence in `crates/plumb-core/tests/mcp_tools.rs`.
+- [X] T063 [US5] Implement the guide sections in `crates/plumb-core/src/guide.rs` ("What plumb's results cover", "Unlinked mentions", "Importing existing material", "Scripting against the graph", tool lines, marker syntax), schema-derived parts only from `MentionsConfig` (data-model.md).
+- [X] T064 [US5] Update tool descriptions and `initialize.instructions` in `crates/plumb-core/src/mcp_tools.rs` (contracts/mcp.md).
+- [X] T065 [US5] Regenerate `examples/claude-code/project/` and `examples/claude-code/plugin/` with `plumb plugin` and commit them; `plugin --check` passes; update `docs/claude-code.md` (new tools).
 
 **Checkpoint**: all stories done.
 

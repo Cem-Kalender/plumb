@@ -40,6 +40,7 @@ soft 1 reg-act (soft) via rules/terms.md:9 (rule-terms see-also) — text: # Act
 soft 1 reg-base#s2 (soft) via rules/terms.md:22 (rule-terms#late see-also) — text: ## S2\n<!-- plumb:anchor s2 -->\n\nScope.\n
 cycle 2 (rule-interest#rate, rule-pair#x): rule-interest#rate -> rule-pair#x -> rule-interest#rate (allowed)
 plumb requirements: 5 direct requirements, 1 transitive requirement of `rule-terms#late`, 2 soft targets
+Covers declared references only; text that names an item without a reference: plumb mentions.
 ";
 
 #[test]
@@ -125,7 +126,8 @@ const RATE_JSON: &str = r###"{
     ],
     "soft_requested": false,
     "refused": null,
-    "mentions": []
+    "mentions": [],
+    "covers": "declared"
   },
   "errors": []
 }
@@ -160,7 +162,8 @@ const REFUSED_JSON: &str = r#"{
       "fix": "pass a document ID, `<id>#<anchor>`, or the corpus-relative path of a knowledge file",
       "suggestion": "rule-terms#late"
     },
-    "mentions": []
+    "mentions": [],
+    "covers": "declared"
   },
   "errors": []
 }
@@ -223,8 +226,11 @@ fn path_relative_to_the_working_directory() {
         ]
     );
     assert_eq!(
-        out.stdout.lines().last().unwrap(),
-        "plumb requirements: 7 direct requirements, 1 transitive requirement of `rules/terms.md`"
+        out.stdout.lines().rev().take(2).collect::<Vec<_>>(),
+        [
+            "Covers declared references only; text that names an item without a reference: plumb mentions.",
+            "plumb requirements: 7 direct requirements, 1 transitive requirement of `rules/terms.md`"
+        ]
     );
 }
 
@@ -242,7 +248,8 @@ fn input_error_exits_5() {
     assert_eq!(out.code, 5, "{}", out.stdout);
     assert!(
         out.stdout.ends_with(
-            "plumb requirements: 3 direct requirements, 0 transitive requirements of `rule-terms#early` (incomplete: some input could not be processed)\n"
+            "plumb requirements: 3 direct requirements, 0 transitive requirements of `rule-terms#early` (incomplete: some input could not be processed)\n\
+             Covers declared references only; text that names an item without a reference: plumb mentions.\n"
         ),
         "{}",
         out.stdout
@@ -290,6 +297,7 @@ fn invoicing_s3_standard_term() {
 item rule-payment-terms#standard-term
 direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n
 plumb requirements: 1 direct requirement, 0 transitive requirements of `rule-payment-terms#standard-term`
+Covers declared references only; text that names an item without a reference: plumb mentions.
 "
     );
 }
@@ -324,7 +332,8 @@ fn invoicing_s5_stale_entry_requirements() {
             "unresolved: proc-archiving#step-1 depends on rule-retention#period (changed since the baseline)\n\
              {PERIOD_DIFF}  \
              direct 1 reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: {S5_ARTICLE_2}\n\
-             plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
+             plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n\
+             Covers declared hard references only; soft references never make anything stale.\n"
         )
     );
     let out = plumb(&["--format", "json", "stale"], dir.path());
@@ -393,7 +402,7 @@ fn requirements_lists_mentions_in_its_own_text() {
     let dir = fixture_dir("invoicing");
     let out = plumb(&["requirements", "proc-dunning#step-2"], &dir);
     assert_eq!(out.code, 0);
-    let tail: Vec<&str> = out.stdout.lines().rev().take(4).collect::<Vec<_>>();
+    let tail: Vec<&str> = out.stdout.lines().rev().take(5).collect::<Vec<_>>();
     assert_eq!(
         tail.into_iter().rev().collect::<Vec<_>>(),
         [
@@ -401,6 +410,7 @@ fn requirements_lists_mentions_in_its_own_text() {
             "  link:  plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
             "  or mark as a plain mention:  <!-- plumb:mention rule-payment-terms#standard-term -->",
             "plumb requirements: 2 direct requirements, 1 transitive requirement of `proc-dunning#step-2`; 1 unlinked mention in this text (advisory)",
+            "Covers declared references only; text that names an item without a reference: plumb mentions.",
         ]
     );
     let out = plumb(

@@ -24,7 +24,8 @@ expression: "golden(\"impact-errors\", \"rule-payment-terms#limitz\", false)"
       "suggestion": "rule-payment-terms#limits"
     },
     "queried": true,
-    "mentions": []
+    "mentions": [],
+    "covers": "declared"
   },
   "errors": []
 }

@@ -191,7 +191,8 @@
       "acknowledged": 1,
       "escalated": 0
     },
-    "snapshot": "committed"
+    "snapshot": "committed",
+    "covers": "declared-hard"
   },
   "errors": []
 }

@@ -157,6 +157,15 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
     lines
 }
 
+/// 003 FR-026 (contracts/guide.md "Output wording"): the last line of `impact`,
+/// `requirements` and `coverage` text, appended to their MCP guidance, and the last line of
+/// the post-edit dependents block.
+pub const DECLARED_ONLY: &str =
+    "Covers declared references only; text that names an item without a reference: plumb mentions.";
+/// 003 FR-026: the last line of `stale` text, appended to its MCP guidance.
+pub const DECLARED_HARD_ONLY: &str =
+    "Covers declared hard references only; soft references never make anything stale.";
+
 /// 003 contracts/cli.md: the label of impact's mention entries (unlinked mentions of the
 /// queried items and of every listed dependent).
 pub const IMPACT_MENTION: &str = "named without a declared reference:";

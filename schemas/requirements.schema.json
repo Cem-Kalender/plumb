@@ -97,6 +97,10 @@
           "items": {
             "$ref": "#/$defs/Mention"
           }
+        },
+        "covers": {
+          "description": "003 (additive, FR-026): always `declared`: only declared references are followed;\ntext that names an item without a reference is in `mentions`, never a requirement.",
+          "type": "string"
         }
       },
       "required": [
@@ -107,7 +111,8 @@
         "soft",
         "cycles",
         "soft_requested",
-        "mentions"
+        "mentions",
+        "covers"
       ]
     },
     "Address": {

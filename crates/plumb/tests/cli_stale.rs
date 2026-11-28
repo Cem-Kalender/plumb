@@ -57,7 +57,12 @@ fn no_baseline_exits_4_with_json() {
         1,
         "{}",
         text.stdout
+    ); // 003 FR-026: every stale result says what it covers, even without a baseline.
+    assert_eq!(
+        text.stdout.lines().last(),
+        Some("Covers declared hard references only; soft references never make anything stale.")
     );
+    assert_eq!(v["result"]["covers"], "declared-hard");
 }
 
 #[test]
@@ -444,7 +449,7 @@ fn stale_text_shows_the_diff() {
     assert_eq!(
         out.stdout,
         format!(
-            "unresolved: proc-dunning#step-2 depends on rule-late-interest#rate (changed since the baseline)\n{RATE_DIFF}plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\n"
+            "unresolved: proc-dunning#step-2 depends on rule-late-interest#rate (changed since the baseline)\n{RATE_DIFF}plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)\nCovers declared hard references only; soft references never make anything stale.\n"
         )
     );
 }
@@ -482,7 +487,8 @@ fn stale_json_carries_both_texts() {
                     "requirements": []
                 }],
                 "counts": {"unresolved": 1, "updated": 0, "acknowledged": 0, "escalated": 0},
-                "snapshot": "committed"
+                "snapshot": "committed",
+                "covers": "declared-hard"
             },
             "errors": []
         })
@@ -504,6 +510,7 @@ fn stale_without_snapshot_keeps_the_result() {
         "unresolved: proc-dunning#step-2 depends on rule-late-interest#rate (changed since the baseline)
   old text of rule-late-interest#rate unavailable (no-snapshot) — fix: no plumb.snapshot exists; run `plumb lock` once the current changes are resolved (it writes plumb.snapshot with plumb.lock); the new text is in `plumb stale --format json`
 plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)
+Covers declared hard references only; soft references never make anything stale.
 "
     );
     let v: serde_json::Value =
@@ -544,6 +551,7 @@ fn stale_with_malformed_snapshot_exits_5_and_lock_rewrites_it() {
         out.stdout,
         "error (input): plumb.snapshot:6: a line must start with `@ ` or `| ` (an empty text line is `|`); old texts are unavailable until plumb lock rewrites the snapshot
 plumb stale: 0 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock) (incomplete: some input could not be processed)
+Covers declared hard references only; soft references never make anything stale.
 "
     );
     let out = plumb(&["lock"], dir.path());
@@ -573,6 +581,7 @@ fn stale_deleted_dependency_shows_the_old_text() {
   -Interest is calculated daily.
   -
 plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: committed lock)
+Covers declared hard references only; soft references never make anything stale.
 "
     );
     let v: serde_json::Value =
@@ -596,7 +605,7 @@ fn baseline_snapshot_next_to_the_lock_or_explicit() {
     let pr = dir.path().join("pr");
     assert_eq!(plumb(&["stale"], &pr).code, 0, "the PR's own lock hides it");
     let want = format!(
-        "unresolved: proc-dunning#step-2 depends on rule-late-interest#rate (changed since the baseline)\n{RATE_DIFF}plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: explicit lock)\n"
+        "unresolved: proc-dunning#step-2 depends on rule-late-interest#rate (changed since the baseline)\n{RATE_DIFF}plumb stale: 1 unresolved, 0 escalated, 0 updated, 0 acknowledged (baseline: explicit lock)\nCovers declared hard references only; soft references never make anything stale.\n"
     );
     let out = plumb(&["stale", "--baseline", "../baseline/plumb.lock"], &pr);
     assert_eq!((out.code, out.stdout.as_str()), (1, want.as_str()));

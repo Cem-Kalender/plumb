@@ -120,6 +120,10 @@
           "items": {
             "$ref": "#/$defs/Mention"
           }
+        },
+        "covers": {
+          "description": "003 (additive, FR-026): always `declared`: only declared references are followed;\ntext that names an item without a reference is in `mentions`, never a dependent.",
+          "type": "string"
         }
       },
       "required": [
@@ -133,7 +137,8 @@
         "validation_findings",
         "graph_findings",
         "queried",
-        "mentions"
+        "mentions",
+        "covers"
       ]
     },
     "Address": {

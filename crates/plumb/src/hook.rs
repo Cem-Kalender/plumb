@@ -176,8 +176,7 @@ fn once(v: Vec<&str>) -> Vec<&str> {
 }
 
 /// 003 (contracts/cli.md, research R9): the line that ends the post-edit dependents block.
-pub const DECLARED_ONLY: &str =
-    "Covers declared references only; text that names an item without a reference: plumb mentions.";
+pub const DECLARED_ONLY: &str = render::DECLARED_ONLY;
 
 /// Lexically resolve `.` and `..` (the file may not exist any more).
 /// The corpus-relative path of the edited file, if it lies under `root`. Backslashes are

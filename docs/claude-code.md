@@ -3,7 +3,8 @@
 `plumb plugin` generates everything an agent in Claude Code needs to work with a plumb corpus:
 the post-edit and stop hooks ([hooks.md](hooks.md)), the schema guide as a skill, and the
 `plumb` MCP server with one tool per command (`status`, `check`, `validate`, `impact`,
-`requirements`, `stale`, `ack`, `escalate`, `new`, `link`, `rename_id`, `lock`). The files are
+`requirements`, `stale`, `ack`, `escalate`, `new`, `link`, `rename_id`, `lock`, and from 003
+`coverage`, `mentions`, `ref_profile`). The files are
 generated from `plumb.toml`, the corpus root and the plumb version only, committed with the
 repository, and checked in CI with `--check` (spec FR-045–FR-047, contracts/plugin.md).
 
@@ -105,6 +106,15 @@ Each tool runs the command of the same name and returns its `--format json` resu
 the model only `structuredContent`, so everything is there. Large results are cut at whole
 entries at 40,000 characters, never silently; `address`, `path` and `limit` narrow a call. A
 wrong argument comes back as a tool result with `isError: true` that names the argument.
+
+Three tools answer whole-corpus questions in one call (spec 003,
+[contracts/mcp.md](../specs/003-agent-knowledge-access/contracts/mcp.md)): `coverage` ("which X
+have no path to (or from) any Y", over the reference types you choose), `mentions` (text that
+names a document, section, configured name or defined term without a declared reference;
+advisory, never blocks) and `ref_profile` (which source type → target type pairs occur per
+reference type, with suggested constraints; never writes). `impact`, `requirements` and `stale`
+cover declared references only (hard ones for `stale`): their results say so in `covers`, in the
+text and in `guidance`, and `initialize.instructions` says it too.
 
 ## Validation
 

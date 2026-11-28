@@ -165,6 +165,9 @@ pub struct StaleResult {
     pub counts: StaleCounts,
     /// 002 (additive): where the old texts come from (FR-017).
     pub snapshot: SnapshotSource,
+    /// 003 (additive, FR-026): always `declared-hard`: only declared hard references make a
+    /// dependent stale; soft references never do.
+    pub covers: &'static str,
 }
 
 /// A staleness run.
@@ -211,6 +214,7 @@ pub fn stale(corpus: &Corpus) -> Staleness {
             entries,
             counts,
             snapshot: old.source,
+            covers: "declared-hard",
         },
         no_baseline: baseline.is_none(),
         complete: errors.is_empty() && parsed.documents.iter().all(|d| d.complete),

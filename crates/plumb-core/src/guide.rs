@@ -318,6 +318,147 @@ marker follows it. References from a section are markers in the same block:
 marker lines and blank lines. Each marker is alone on its line.
 ";
 
+/// 003 FR-033 / contracts/syntax.md: the mention marker, both scopes, and why an inline marker
+/// never starts a line (a line that starts with an HTML comment is an HTML block).
+const MENTION_MARKERS: &str = "\
+- A mention marker `<!-- plumb:mention <target id> -->` or \
+`<!-- plumb:mention <target id>#<anchor> -->` records that the text names the target without \
+depending on it; it is not a reference. Written inline after text in a paragraph, heading, list \
+item or table row, it covers the mentions in that block; as a line in a heading's marker block, \
+it covers the section and its subsections.
+- Never start a line of text with an inline mention marker: a line that starts with an HTML \
+comment is an HTML block, where the marker is misplaced (`marker.misplaced`). Write it after \
+text on the line.
+";
+
+/// 003 FR-030 and FR-031 (contracts/guide.md): fixed workflow text about plumb's own commands
+/// and the graph JSON (Principle II: no document or reference type is named).
+const IMPORT_AND_SCRIPTING: &str = "\
+## Importing existing material
+
+1. For a structured source (a catalogue, a table, a numbered document), write a conversion \
+script that creates the files with frontmatter, markers and references; do not write many files \
+by hand. If scripts cannot run here, tell the user and stop; do not continue by hand silently.
+2. Run the script, then `plumb validate` and fix every finding (in the script, then re-run it).
+3. Compare the declared references with the source: count references per type and list missing \
+or extra ones from `plumb graph --format json` (see \"Scripting against the graph\").
+4. Run `plumb ref-profile`: look for unexpected (source type → target type) pairs and propose \
+the suggested constraints to the user; plumb never adds them itself.
+5. Run `plumb check`, then `plumb lock`.
+
+## Scripting against the graph
+
+Use `requirements`, `impact` and `coverage` first; they answer closure and coverage questions in \
+one call. For other questions, script against `plumb graph --format json`:
+
+- `result.nodes[]`: `address`, `kind` (`file` or `section`), `doc_type`, `path`, `line`, \
+`parent` (the containing node), `fields` (frontmatter values of a file node; `null` for \
+sections);
+- `result.edges[]`: `from`, `to`, `type`, `class` (`hard` or `soft`), `path`, `line`;
+- a section has its file's `doc_type`; its `fields` is `null`: read the fields from its file \
+node (follow `parent` to the node whose `kind` is `file`); containment is `parent`, not an edge;
+- references with findings are missing (`complete` is `false`): fix findings first.
+
+";
+
+/// What a mention can name under `schema` (003 contracts/guide.md): documents and sections,
+/// plus configured names with `[mentions] names` and defined terms with `[mentions] terms`.
+fn mention_kinds(schema: &Schema) -> &'static str {
+    let m = &schema.mentions;
+    match (!m.names.is_empty(), m.terms.is_some()) {
+        (false, false) => "a document or section",
+        (true, false) => "a document, section or configured name",
+        (false, true) => "a document, section or defined term",
+        (true, true) => "a document, section, configured name or defined term",
+    }
+}
+
+/// 003 FR-034 (contracts/guide.md "How to reach plumb"): the three whole-corpus question tools
+/// (MCP) or commands (CLI), one line each with when to use it.
+fn question_tools(s: &mut String, schema: &Schema, access: Access) {
+    let (what, coverage, mentions, profile, impact, requirements) = match access {
+        Access::Mcp => (
+            "tools",
+            "`coverage`",
+            "`mentions`",
+            "`ref_profile` (for `ref-profile`)",
+            "`impact`",
+            "`requirements`",
+        ),
+        Access::Cli => (
+            "commands",
+            "`plumb coverage`",
+            "`plumb mentions`",
+            "`plumb ref-profile`",
+            "`plumb impact`",
+            "`plumb requirements`",
+        ),
+    };
+    let _ = write!(
+        s,
+        "Three more {what} answer questions about the whole knowledge base in one call:\n\n\
+         - {coverage}: answers \"which X have no path to (or from) any Y\" (X and Y by document \
+         type, node kind and field values, over the reference types you choose). Use it for \
+         coverage questions instead of many {impact} or {requirements} calls.\n\
+         - {mentions}: lists text that names {} without a declared reference (see \"Unlinked \
+         mentions\"). Advisory: it never blocks.\n\
+         - {profile}: shows which (source type → target type) pairs occur per reference type, \
+         with counts and examples, and suggests constraints to propose to the user. Use it \
+         before writing or reviewing constraints, and after importing material. It never \
+         writes.\n\n",
+        mention_kinds(schema)
+    );
+}
+
+/// 003 FR-032 and FR-033 (contracts/guide.md): what plumb's results cover, and how to handle an
+/// unlinked mention, naming the configured mention reference types (`[mentions]`), if any.
+fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
+    // The tool name only where the MCP server is configured; the CLI guide names the command.
+    let tool = match access {
+        Access::Mcp => " (MCP: `mentions`)",
+        Access::Cli => "",
+    };
+    let _ = write!(
+        s,
+        "## What plumb's results cover\n\n\
+         `impact`, `requirements` and `coverage` follow declared references only, and `stale` \
+         follows declared hard references only (soft references never make anything stale). \
+         plumb never flags a dependency that nobody declared. Text that names {} without a \
+         declared reference is listed by `plumb mentions`{tool}; never tell the user that plumb \
+         will flag an undeclared dependent.\n\n",
+        mention_kinds(schema)
+    );
+    let m = &schema.mentions;
+    let mut usual = Vec::new();
+    if let Some(t) = &m.addresses {
+        usual.push(format!(
+            "{} for IDs{}",
+            code(t),
+            if m.names.is_empty() { "" } else { " and names" }
+        ));
+    }
+    if let Some(t) = &m.terms {
+        usual.push(format!("{} for defined terms", code(t)));
+    }
+    let usually = if usual.is_empty() {
+        String::new()
+    } else {
+        format!("; usually {}", usual.join(", "))
+    };
+    let _ = write!(
+        s,
+        "## Unlinked mentions\n\n\
+         After an edit plumb lists text that names an item without a declared reference. For \
+         each one:\n\n\
+         - If the text depends on the named item or refers to it, declare the reference: \
+         `plumb link <source> <type> <target>`. Choose hard or soft by decision rule 5{usually}.\n\
+         - Otherwise mark it as a plain mention in the text itself, in the same paragraph: \
+         `<!-- plumb:mention <target> -->`, or once for a whole section as a line in the \
+         section's marker block.\n\
+         - Never mark a mention to silence a real dependency. Mentions never block finishing.\n\n"
+    );
+}
+
 const REF_TYPES_INTRO: &str = "\
 ## Reference types
 
@@ -356,8 +497,11 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
         Access::Cli => CLI_ACCESS,
         Access::Mcp => MCP_ACCESS,
     });
+    question_tools(&mut s, schema, access);
     s.push_str(WORKFLOW);
     rules(&mut s, schema);
+    scope_and_mentions(&mut s, schema, access);
+    s.push_str(IMPORT_AND_SCRIPTING);
     s.push_str(FRONTMATTER_SYNTAX);
     let _ = writeln!(
         s,
@@ -393,8 +537,10 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
          container does not. A marker anywhere else, or under a level-1 heading, is an error: \
          put references from the whole file in the frontmatter `refs`.\n\
          - Every HTML comment that starts with `plumb:` must be a valid marker. Comments in code \
-         spans and code blocks are not markers.\n\n## Document types\n",
+         spans and code blocks are not markers.\n",
     );
+    s.push_str(MENTION_MARKERS);
+    s.push_str("\n## Document types\n");
     for t in schema.doc_types.values() {
         doc_type(&mut s, t);
     }

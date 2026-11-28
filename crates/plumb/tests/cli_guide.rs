@@ -375,3 +375,42 @@ fn check_covers_the_decision_rules() {
     assert_eq!(v["result"]["check"], "mismatch");
     assert_eq!(fs::read_to_string(root.join(DEFAULT)).unwrap(), edited);
 }
+
+/// 003 US5 (T062): a guide written before the 003 sections is out of date: `guide --check`
+/// exits 1 with `mismatch`.
+#[test]
+fn check_fails_on_a_guide_without_the_003_sections() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(
+        common::fixture_dir("guide/example/plumb.toml"),
+        dir.path().join("plumb.toml"),
+    )
+    .unwrap();
+    let guide =
+        std::fs::read_to_string(common::fixture_dir("guide/example/expected-SKILL.md")).unwrap();
+    let (start, end) = (
+        guide.find("## What plumb's results cover").unwrap(),
+        guide.find("## Frontmatter").unwrap(),
+    );
+    let old = format!("{}{}", &guide[..start], &guide[end..]);
+    let skill = dir.path().join(".claude/skills/plumb");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), &guide).unwrap();
+    let out = common::run_cli(
+        &["guide", "--check"],
+        dir.path(),
+        &plumb::fs::WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    std::fs::write(skill.join("SKILL.md"), old).unwrap();
+    let out = common::run_cli(
+        &["--format", "json", "guide", "--check"],
+        dir.path(),
+        &plumb::fs::WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["result"]["check"], "mismatch");
+}

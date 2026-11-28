@@ -112,6 +112,9 @@ pub struct ImpactResult {
     /// changed) items and of every listed dependent, sorted by (path, line, column, target).
     /// Advisory: computed after the result is final, never part of the dependents.
     pub mentions: Vec<crate::mentions::Mention>,
+    /// 003 (additive, FR-026): always `declared`: only declared references are followed;
+    /// text that names an item without a reference is in `mentions`, never a dependent.
+    pub covers: &'static str,
 }
 
 /// FR-011: the unlinked mentions of `r`'s changed items and listed dependents (advisory; run
@@ -229,6 +232,7 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
         changed_against: None,
         queried: true,
         mentions: Vec::new(),
+        covers: "declared",
     };
     match resolve(corpus, &parsed, req.target) {
         Err(e) => result.refused = Some(e),
@@ -319,6 +323,7 @@ pub fn impact_changed_parsed(
         changed_against: (!no_baseline).then_some(against),
         queried: false,
         mentions: Vec::new(),
+        covers: "declared",
     };
     let mut file_findings = Vec::new();
     let section = Address::parse(req.target).is_some_and(|a| !a.is_file());
@@ -828,6 +833,7 @@ mod tests {
                 changed_against: None,
                 queried: true,
                 mentions: vec![],
+                covers: "declared",
             };
             crate::work::take();
             let filter = RefFilter::hard(&c.schema);
