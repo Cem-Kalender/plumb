@@ -914,7 +914,7 @@ fn mcp_sessions() {
         let (lister, threads) = variants[v];
         let s = serve(args, dir, steps, Some(threads), lister);
         assert_eq!(s.code, 0, "{}", s.stderr);
-        s.stdout.replace(dir.to_str().unwrap(), "<DIR>")
+        common::redact_dir(&s.stdout, &[dir], "<DIR>")
     };
     for (name, root) in [
         ("session-initialize", "kb"),
@@ -1356,7 +1356,7 @@ fn coverage_cases() {
                 *lister,
             );
             assert_eq!(s.code, 0, "{}", s.stderr);
-            s.stdout.replace(dir.path().to_str().unwrap(), "<DIR>")
+            common::redact_dir(&s.stdout, &[dir.path()], "<DIR>")
         })
         .collect();
     for o in &outputs[1..] {
@@ -1611,7 +1611,7 @@ fn sweep_003() {
                     *lister,
                 );
                 assert_eq!(s.code, 0, "{}", s.stderr);
-                s.stdout.replace(dir.path().to_str().unwrap(), "<DIR>")
+                common::redact_dir(&s.stdout, &[dir.path()], "<DIR>")
             })
             .collect();
         assert!(outputs[0].lines().count() > 2, "{name}");
@@ -1836,7 +1836,9 @@ fn copilot_stop_outputs() {
                         );
                         assert_eq!(out.code, 0, "{}", out.stdout);
                     }
-                    let stdin = read(payload).replace("{CWD}", &p.root.to_string_lossy());
+                    // the path as the inside of a JSON string (a Windows path's `\` escaped)
+                    let cwd = serde_json::to_string(&p.root.to_string_lossy()).unwrap();
+                    let stdin = read(payload).replace("{CWD}", &cwd[1..cwd.len() - 1]);
                     let env = plumb::Env {
                         cwd: p.root.clone(),
                         lister,

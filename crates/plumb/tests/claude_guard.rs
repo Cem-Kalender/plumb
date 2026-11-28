@@ -187,10 +187,11 @@ fn stop(c: (tempfile::TempDir, PathBuf), name: &str) -> Setup {
 fn one(fmt: &str, args: &[&str], setup: &dyn Fn() -> Setup) -> String {
     let s = setup();
     let root = s.dir.path().canonicalize().unwrap();
-    let locks = |root: &Path| -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+    // Keyed by the relative path as written (`/` on every platform), not the joined path.
+    let locks = |root: &Path| -> BTreeMap<&str, Option<Vec<u8>>> {
         ["plumb.lock", "kb/plumb.lock"]
             .iter()
-            .map(|l| (root.join(l), std::fs::read(root.join(l)).ok()))
+            .map(|l| (*l, std::fs::read(root.join(l)).ok()))
             .collect()
     };
     let before = locks(&root);
@@ -201,12 +202,7 @@ fn one(fmt: &str, args: &[&str], setup: &dyn Fn() -> Setup) -> String {
     let lock = before
         .iter()
         .zip(&after)
-        .map(|((p, b), (_, a))| {
-            let name = p
-                .strip_prefix(&root)
-                .unwrap()
-                .to_string_lossy()
-                .into_owned();
+        .map(|((name, b), (_, a))| {
             let state = match (b, a) {
                 (None, None) => "absent",
                 (None, Some(_)) => "created",
@@ -218,10 +214,7 @@ fn one(fmt: &str, args: &[&str], setup: &dyn Fn() -> Setup) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ");
-    let clean = |t: &str| {
-        t.replace(&*root.to_string_lossy(), "<dir>")
-            .replace(&*s.dir.path().to_string_lossy(), "<dir>")
-    };
+    let clean = |t: &str| common::redact_dir(t, &[&root, s.dir.path()], "<dir>");
     format!(
         "== {fmt}: exit {}; locks: {lock}\n-- stdout\n{}\n-- stderr\n{}\n",
         out.code,
