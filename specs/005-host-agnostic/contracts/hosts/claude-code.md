@@ -8,7 +8,7 @@ neither of which is new behaviour.
 
 `plumb hook claude post-edit|stop` renders `HookOutput` (data-model.md):
 
-| HookResult | stdout (unchanged from 002) |
+| HookOutput | stdout (unchanged from 002) |
 |------------|-----------------------------|
 | post-edit, `agent_text` | `{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":<agent_text>}}` |
 | post-edit, nothing to say | nothing |

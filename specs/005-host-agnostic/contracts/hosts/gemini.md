@@ -14,7 +14,7 @@ still sees every change).
 
 ## Input mapping
 
-| HookRequest | Gemini payload |
+| plumb input | Gemini payload |
 |-------------|----------------|
 | `edited` | `tool_input.file_path` (string); missing or not a string → input error `the hook input has no tool_input.file_path` (as 002) |
 | `cwd` | `cwd` (the hook process also runs there) |
@@ -24,7 +24,7 @@ Stdin that is not a JSON object → input error.
 
 ## Output (stdout is always one JSON object; exit 0)
 
-| HookResult | stdout |
+| HookOutput | stdout |
 |------------|--------|
 | post-edit `agent_text` | `{"hookSpecificOutput":{"hookEventName":"AfterTool","additionalContext":<agent_text>}}` |
 | post-edit nothing to say | `{}` |
