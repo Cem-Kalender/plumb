@@ -18,6 +18,10 @@ const cv = $('#c'), ctx = cv.getContext('2d');
 let V = null;                 /* the view data (ViewData) */
 let D = [], Lk = [], GR = [], GL = [], out = [], inn = [], color = [];
 let W = 0, H = 0, dpr = 1, k = 1, tx = 0, ty = 0, kFit = 1, bounds = null;
+/* Deviation 19: the bar's measured height (the prototype assumed 56 px; on phones the meta line
+   and the notices wrap, so the bar grows); re-measured on resize, when the panel opens or
+   closes and when the fonts load. */
+let barH = 56, fitted = null;
 let hover = null, selDoc = -1, selGroup = -1, anim = null;
 let drawn = [], drawnLines = [];  /* labels and group lines of the last frame, for the test hook */
 const frameTimes = [];        /* redraw durations in ms, the last 512 (research R10, R12) */
@@ -116,12 +120,15 @@ function empty() {
 }
 
 /* ---- geometry ---- */
-function resize() { dpr = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
+function resize() { dpr = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; measureBar(); }
+/* The bar's bottom edge (it can wrap differently while the panel is open). */
+function measureBar() { barH = $('.bar').getBoundingClientRect().bottom; }
+if (window.ResizeObserver) new ResizeObserver(() => refit()).observe($('.bar'));
 /* Deviation 17: the graph area the open panel leaves uncovered (below the bar; left of the side
    panel, or above the bottom sheet), as `fitTo` reckons it. */
 function uncovered() {
   const right = W > 640 ? Math.min(480, W) : 0, bottom = W <= 640 ? H * 0.62 : 0;
-  return { x0: 0, x1: W - right, y0: 56, y1: H - bottom };
+  return { x0: 0, x1: W - right, y0: barH, y1: H - bottom };
 }
 /* Opening a group keeps it in sight: when its centre is outside the uncovered area, or closer
    to its edge than half the circle's radius, the view flies (450 ms) so that the circle is
@@ -141,13 +148,13 @@ function revealDoc(i) {
   flyTo({ k, tx: (u.x0 + u.x1) / 2 - k * n.x, ty: (u.y0 + u.y1) / 2 - k * n.y });
 }
 function fitTo(x0, x1, y0, y1, padFrac = 0.1) {
-  const top = 56, right = $('#drawer').classList.contains('open') && W > 640 ? Math.min(480, W) : 0;
+  const top = barH, right = $('#drawer').classList.contains('open') && W > 640 ? Math.min(480, W) : 0;
   const bottom = $('#drawer').classList.contains('open') && W <= 640 ? H * 0.62 : 0;
   const aw = W - right, ah = H - top - bottom;
   const s = Math.min(aw * (1 - 2 * padFrac) / Math.max(1, x1 - x0), ah * (1 - 2 * padFrac) / Math.max(1, y1 - y0));
   return { k: s, tx: aw / 2 - s * (x0 + x1) / 2, ty: top + ah / 2 - s * (y0 + y1) / 2 };
 }
-function fit() { const f = fitTo(bounds.x0, bounds.x1, bounds.y0, bounds.y1, 0.06); k = f.k; tx = f.tx; ty = f.ty; kFit = k; }
+function fit() { const f = fitTo(bounds.x0, bounds.x1, bounds.y0, bounds.y1, 0.06); k = f.k; tx = f.tx; ty = f.ty; kFit = k; fitted = { ...f, bar: barH }; }
 /* Fly-to: 450 ms ease-in-out, none with reduced motion. */
 function flyTo(f) {
   const s = { k, tx, ty }, t0 = performance.now(), dur = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450;
@@ -229,6 +236,8 @@ function draw() {
     ctx.font = `${weight} ${size}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(text).width, h = size + (sub ? 16 : 0);
     const box = [x - w / 2 - 3, y - size / 2 - 2, x + w / 2 + 3, y + h - size / 2 + 2];
+    /* never under the header bar (its measured bottom edge), not even the focused label */
+    if (box[1] < barH) return;
     if (!force && placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return;
     placed.push(box);
     drawn.push({ text, sub: sub || '', x, y });
@@ -265,7 +274,9 @@ function draw() {
 /* The picking grid (research R10): the screen positions of the documents in square cells as
    wide as the largest pick radius, rebuilt on the first pick after the zoom, the pan or the
    window changed. A pick looks at the 3 × 3 cells around the pointer, so it finds every dot a
-   scan of all documents would; nearest wins, the lower index on a tie (as that scan). */
+   scan of all documents would; nearest wins, the lower index on a tie (as that scan). Dots up
+   to one cell plus 3 px outside the canvas are kept: a captured pointer (a press that moves at
+   most 3 px, then a release) can be up to 3 px outside it. */
 let grid = null;
 function pickGrid(rs) {
   if (grid && grid.k === k && grid.tx === tx && grid.ty === ty && grid.W === W && grid.H === H) return grid;
@@ -274,7 +285,7 @@ function pickGrid(rs) {
   const cells = new Map();
   for (let i = 0; i < D.length; i++) {
     const n = D[i], x = sx(n.x), y = sy(n.y);
-    if (x < -c || x > W + c || y < -c || y > H + c) continue;
+    if (x < -c - 3 || x > W + c + 3 || y < -c - 3 || y > H + c + 3) continue;
     const key = Math.floor(x / c) + ',' + Math.floor(y / c);
     let cell = cells.get(key); if (!cell) { cell = []; cells.set(key, cell); }
     cell.push(i);
@@ -300,16 +311,36 @@ function pick(mx, my) {
 function tipFor(h, mx, my) {
   const tip = $('#tip'); if (!h) { tip.hidden = true; return; }
   clear(tip);
-  if (h.kind === 'doc') { const n = D[h.i]; tip.append(el('b', null, n.label), el('span', null, `${n.path} · ${plural(n.incoming, 'link', 'links')} to it`)); }
+  if (h.kind === 'doc') { const n = D[h.i]; const sp = el('span'); sp.append(el('span', 'iso', n.path), ` · ${plural(n.incoming, 'link', 'links')} to it`); tip.append(el('b', null, n.label), sp); }
   else { const g = GR[h.i]; tip.append(el('b', null, g.name), el('span', null, `${plural(g.members.length, 'document', 'documents')} · click to open the ${byFolder() ? 'folder' : 'group'}`)); }
   tip.hidden = false;
   tip.style.left = Math.min(W - tip.offsetWidth - 12, mx + 14) + 'px'; tip.style.top = Math.min(H - tip.offsetHeight - 12, my + 14) + 'px';
 }
 
 /* ---- the panel: folder view and document view ---- */
-function openDrawer() { $('#drawer').classList.add('open'); requestAnimationFrame(moreHint); }
+/* Every newly opened folder or document starts at the top (FR-028). Scrolling still under way
+   in the panel when it opens (a touch fling, or the smooth scroll of wheel ticks just before a
+   click) would carry on into the new content: it is stopped (a scroll box that briefly cannot
+   scroll drops its momentum), and the panel is held at the top until that scrolling has died
+   down (no scroll for 300 ms, at most 2 s) or the reader starts to scroll or press keys. */
+let pin = null;
+function toTop(body) {
+  body.style.overflowY = 'hidden'; body.scrollTop = 0; void body.offsetHeight; body.style.overflowY = '';
+  const now = performance.now();
+  pin = { start: now, quiet: now };
+  const hold = () => {
+    if (!pin) return;
+    const t = performance.now();
+    if (body.scrollTop !== 0) { body.scrollTop = 0; pin.quiet = t; }
+    if (t - pin.quiet > 300 || t - pin.start > 2000) { pin = null; moreHint(); return; }
+    requestAnimationFrame(hold);
+  };
+  requestAnimationFrame(hold);
+}
+const unpin = () => { pin = null; };
+function openDrawer() { $('#drawer').classList.add('open'); measureBar(); requestAnimationFrame(moreHint); }
 function moreHint() { const b = $('#dbody'); $('#more').hidden = b.scrollHeight - b.clientHeight - b.scrollTop < 8; }
-function closeDrawer(silent) { $('#drawer').classList.remove('open'); selDoc = -1; selGroup = -1; if (!silent) draw(); }
+function closeDrawer(silent) { $('#drawer').classList.remove('open'); measureBar(); selDoc = -1; selGroup = -1; if (!silent) draw(); }
 /* Breadcrumb of a folder (`dir` group) or a document path: every segment whose folder is a
    group opens it, except the folder itself in its own folder view. */
 function crumbsFor(path, isFile) {
@@ -355,7 +386,7 @@ function openGroup(i) {
   const list = el('div', 'list');
   ms.forEach(m => list.append(row(m, g.key === 'dir' ? D[m].path.split('/').pop() : D[m].path)));
   rel.append(list); body.append(rel);
-  body.scrollTop = 0; openDrawer();
+  toTop(body); openDrawer();
   draw();
   revealGroup(i);
 }
@@ -436,7 +467,14 @@ function openDoc(i, fly = true) {
   const f = n.fields.filter(([key]) => key !== 'title');
   if (f.length) {
     const dl = el('dl', 'fields');
-    for (const [key, v] of f) dl.append(el('dt', null, key), el('dd', null, Array.isArray(v) ? (v.length ? v.join(', ') : '—') : v));
+    for (const [key, v] of f) {
+      /* list items each isolated, so a direction override in one cannot reorder the others */
+      const dd = el('dd');
+      if (!Array.isArray(v)) dd.textContent = v;
+      else if (!v.length) dd.textContent = '—';
+      else v.forEach((x, j) => { if (j) dd.append(', '); dd.append(el('span', 'iso', x)); });
+      dl.append(el('dt', null, key), dd);
+    }
     body.append(dl);
   }
   const doc = el('div', 'doc');
@@ -444,11 +482,11 @@ function openDoc(i, fly = true) {
   body.append(doc);
   relList(body, 'Links to', out[i].slice().sort(byLink));
   relList(body, 'Linked from', inn[i].slice().sort(byLink));
-  body.scrollTop = 0; openDrawer(); draw();
+  toTop(body); openDrawer(); draw();
   if (fly) {
     const want = Math.max(k, (T1 + 1.2) * kFit);
     const right = W > 640 ? Math.min(480, W) : 0, bottom = W <= 640 ? H * 0.62 : 0;
-    flyTo({ k: want, tx: (W - right) / 2 - want * n.x, ty: (56 + (H - bottom)) / 2 - want * n.y });
+    flyTo({ k: want, tx: (W - right) / 2 - want * n.x, ty: (barH + (H - bottom)) / 2 - want * n.y });
   } else revealDoc(i);
 }
 
@@ -482,7 +520,12 @@ $('#zin').addEventListener('click', () => zoomAt(1.5, W / 2, H / 2));
 $('#zout').addEventListener('click', () => zoomAt(1 / 1.5, W / 2, H / 2));
 $('#zfit').addEventListener('click', () => { const f = fitTo(bounds.x0, bounds.x1, bounds.y0, bounds.y1, 0.06); flyTo(f); });
 $('#close').addEventListener('click', () => closeDrawer());
-$('#dbody').addEventListener('scroll', moreHint, { passive: true });
+$('#dbody').addEventListener('scroll', () => { const b = $('#dbody'); if (pin && b.scrollTop !== 0) { b.scrollTop = 0; pin.quiet = performance.now(); } moreHint(); }, { passive: true });
+/* A new interaction with the panel ends the hold at the top (the reader scrolls on purpose). */
+for (const type of ['touchstart', 'wheel', 'keydown', 'pointerdown']) $('#drawer').addEventListener(type, unpin, { passive: true, capture: true });
+/* Wheel and touch events over the panel stop at the panel: they scroll it and never reach the
+   graph (FR-028). */
+for (const type of ['wheel', 'touchstart', 'touchmove']) $('#drawer').addEventListener(type, e => e.stopPropagation(), { passive: true });
 new MutationObserver(() => { moreHint(); requestAnimationFrame(moreHint); }).observe($('#dbody'), { childList: true, subtree: true });
 if (window.ResizeObserver) new ResizeObserver(moreHint).observe($('#dbody'));
 $('#drawer').addEventListener('transitionend', moreHint);
@@ -622,6 +665,13 @@ Object.defineProperty(window, '__plumbView', {
 });
 
 load();
+/* When the bar's height changes (the fonts load, a resize) before anyone moved the view, the
+   starting fit is made again with the measured height. */
+function refit() {
+  if (!V) return;
+  measureBar();
+  if (fitted && fitted.bar !== barH && k === fitted.k && tx === fitted.tx && ty === fitted.ty && selDoc < 0 && selGroup < 0) { fit(); draw(); }
+}
 /* The canvas draws with the embedded faces: redraw once they are loaded. Source Serif 4 (the
    document text) is loaded now too, so the panel never reflows when it opens. */
 if (document.fonts) {
@@ -630,6 +680,6 @@ if (document.fonts) {
     document.fonts.load('400 11.5px Inter'),
     document.fonts.load('16px "Source Serif 4"'),
     document.fonts.load('600 16px "Source Serif 4"'),
-  ]).then(() => draw(), () => draw());
+  ]).then(() => { refit(); draw(); }, () => { refit(); draw(); });
 }
 })();

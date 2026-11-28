@@ -2050,3 +2050,83 @@ fn all_hosts_and_cursor_stop() {
         }
     }
 }
+
+/// 004 T069 (SC-004): the determinism sweep of `plumb view` over every fixture corpus (each
+/// `tests/fixtures/<name>/` with a `plumb.toml`) and every `view-edge` variant schema, default
+/// and `--no-text`, text and JSON, with `--out` into the run's temporary directory: exit code,
+/// stdout and the written file (or its absence) are identical under the real and shuffled
+/// listings and with 1 and 8 threads.
+#[test]
+fn sweep_004() {
+    use plumb::fs::WalkdirLister;
+    let fixtures = fixture_dir("invoicing").parent().unwrap().to_path_buf();
+    let mut corpora: Vec<std::path::PathBuf> = std::fs::read_dir(&fixtures)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.join("plumb.toml").is_file())
+        .collect();
+    corpora.sort();
+    assert!(corpora.len() >= 29, "{} corpora", corpora.len());
+    // The `view-edge` variants: a copy with `variants/<name>.toml` as its `plumb.toml`.
+    let variants_dir = tempfile::tempdir().unwrap();
+    let mut variants: Vec<String> = std::fs::read_dir(fixture_dir("view-edge").join("variants"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    variants.sort();
+    assert!(variants.len() >= 7, "{variants:?}");
+    for v in &variants {
+        let to = variants_dir.path().join(v.trim_end_matches(".toml"));
+        copy_dir(&fixture_dir("view-edge"), &to);
+        std::fs::copy(
+            fixture_dir("view-edge").join("variants").join(v),
+            to.join("plumb.toml"),
+        )
+        .unwrap();
+        corpora.push(to);
+    }
+    let out_dir = tempfile::tempdir().unwrap();
+    let file = out_dir.path().join("view.html");
+    let file_arg = file.to_string_lossy().into_owned();
+    let mut written = 0;
+    for root in &corpora {
+        for format in ["text", "json"] {
+            for no_text in [false, true] {
+                let mut args = vec!["--format", format, "view", "--out", file_arg.as_str()];
+                if no_text {
+                    args.push("--no-text");
+                }
+                let runs: Vec<(i32, String, Option<Vec<u8>>)> =
+                    [(0usize, 1usize), (1, 8), (2, 1), (0, 8)]
+                        .iter()
+                        .map(|&(l, threads)| {
+                            let listers: [&dyn plumb::fs::Lister; 3] = [
+                                &WalkdirLister,
+                                &common::ShuffledLister { seed: 0x9e37_79b9 },
+                                &common::ShuffledLister { seed: 42 },
+                            ];
+                            let _ = std::fs::remove_file(&file);
+                            let out = common::run_cli(&args, root, listers[l], Some(threads));
+                            assert!([0, 1, 3, 5].contains(&out.code), "{root:?}: {}", out.stdout);
+                            (out.code, out.stdout, std::fs::read(&file).ok())
+                        })
+                        .collect();
+                for r in &runs[1..] {
+                    assert_eq!(runs[0].0, r.0, "{root:?} {format} {no_text}: exit code");
+                    assert_eq!(runs[0].1, r.1, "{root:?} {format} {no_text}: stdout");
+                    assert!(
+                        runs[0].2 == r.2,
+                        "{root:?} {format} {no_text}: the view file differs"
+                    );
+                }
+                written += usize::from(runs[0].2.is_some());
+            }
+        }
+    }
+    // Most corpora are views (a corpus with schema errors writes nothing, exit 3).
+    assert!(
+        written * 2 > corpora.len() * 4,
+        "{written} of {}",
+        corpora.len() * 4
+    );
+}
