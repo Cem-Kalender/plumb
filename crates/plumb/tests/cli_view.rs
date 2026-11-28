@@ -967,11 +967,14 @@ fn grouping_line_names_every_key() {
 const VIEW_JS: &str = include_str!("../assets/view/view.js");
 const VIEW_TEMPLATE: &str = include_str!("../assets/view/template.html");
 
-/// `.setAttribute(` names the renderer may use; each must be a string literal.
-const ATTRIBUTE_ALLOW_LIST: [&str; 7] = [
+/// `.setAttribute(` names the renderer may use; each must be a string literal. T046's list plus
+/// `aria-activedescendant`, which the search box (US6, an ARIA combobox) sets to the id of the
+/// highlighted result (`found-<index>`, never data).
+const ATTRIBUTE_ALLOW_LIST: [&str; 8] = [
     "aria-label",
     "aria-expanded",
     "aria-selected",
+    "aria-activedescendant",
     "role",
     "tabindex",
     "data-index",

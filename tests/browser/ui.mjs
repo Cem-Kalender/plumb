@@ -100,6 +100,15 @@ async function devScrollToEnd(page, v, max = 60) {
   }
   return max;
 }
+// Where a row of the panel is: -1 above the visible part, 1 below it (or under the shown hint,
+// which takes the bottom 56 px), 0 fully visible. 0 at the panel's end, which cannot scroll on.
+function rowPlace(r) {
+  const x = r.getBoundingClientRect(), body = document.getElementById('dbody'), b = body.getBoundingClientRect();
+  const hint = !document.getElementById('more').hidden ? 56 : 0;
+  if (x.top < b.top) return -1;
+  if (x.bottom > b.bottom - hint && body.scrollTop + body.clientHeight < body.scrollHeight - 1) return 1;
+  return 0;
+}
 // Bounding boxes in viewport coordinates.
 const boxes = (page, sels) => page.evaluate(sels => Object.fromEntries(sels.map(s => {
   const e = document.querySelector(s);
@@ -197,7 +206,7 @@ async function longFolder(ctx, v, corpus, groupName, docName, otherName) {
   }, docName);
   // A named row is brought into the panel's view with the device first.
   for (let i = 0; i < 40; i++) {
-    const pos = await target.evaluate(r => { const x = r.getBoundingClientRect(), b = document.getElementById('dbody').getBoundingClientRect(); return x.top < b.top ? -1 : x.bottom > b.bottom - 56 ? 1 : 0; });
+    const pos = await target.evaluate(rowPlace);
     if (pos === 0) break;
     await devScroll(page, v, 1, pos);
   }
@@ -234,7 +243,7 @@ async function longFolder(ctx, v, corpus, groupName, docName, otherName) {
   }, otherName);
   if (await link.evaluate(r => r !== null)) {
     for (let i = 0; i < 40; i++) {
-      const pos = await link.evaluate(r => { const x = r.getBoundingClientRect(), b = document.getElementById('dbody').getBoundingClientRect(); return x.top < b.top ? -1 : x.bottom > b.bottom - 56 ? 1 : 0; });
+      const pos = await link.evaluate(rowPlace);
       if (pos === 0) break;
       await devScroll(page, v, 1, pos);
     }
@@ -333,7 +342,8 @@ async function controls(ctx, v) {
     const z = b['.zoom'];
     ctx.check(`${tag}: ${name}: the zoom buttons are clear of the panel or entirely under the sheet`, v.touch ? within(z, dr) || !meets(z, dr) : !meets(z, dr), { z, dr });
     const lv = b['.bar .level'];
-    ctx.check(`${tag}: ${name}: the level text is clear of the panel or entirely under it (hidden on phones)`, v.touch ? lv === null : !meets(lv, dr) || within(lv, dr), { lv, dr });
+    // (Hidden on phones, and on laptops while the panel is open since the search box, US6.)
+    ctx.check(`${tag}: ${name}: the level text is hidden, or clear of the panel, or entirely under it`, lv === null || !meets(lv, dr) || within(lv, dr), { lv, dr });
     ctx.check(`${tag}: ${name}: the close button lies inside the viewport`, inside((await boxes(page, ['#close']))['#close'], W, H));
     await ctx.shot(page, `ui-invoicing-${name}-${v.name}`);
     // Open its first document: top, the page still.

@@ -178,14 +178,18 @@ async function suite(ctx, v, corpus, extra) {
   if (box) {
     for (const t of titles) {
       await reset(page, v);
-      await box.click({ clickCount: 3 });
+      // focus the box and clear it with the keyboard, then type the title
+      const b = await box.boundingBox();
+      await press(page, v, b.x + b.width / 2, b.y + b.height / 2);
+      await page.keyboard.press('End');
+      for (let n = await box.evaluate(e => e.value.length); n > 0; n--) await page.keyboard.press('Backspace');
       await page.keyboard.type(t);
       await ctx.sleep(80);
       await page.keyboard.press('Enter');
       await settle();
       seen.push(await drawerText(page, bad));
-      const found = await page.evaluate(() => __plumbView.selected());
-      ctx.check(`${tag}: search for ${JSON.stringify(t)} opens a document`, found && found.kind === 'doc', found);
+      const found = await page.evaluate(() => ({ sel: __plumbView.selected(), name: document.querySelector('#dbody h2')?.textContent ?? null }));
+      ctx.check(`${tag}: search for ${JSON.stringify(t)} opens that document`, found.sel && found.sel.kind === 'doc' && found.name === t, found);
     }
   } else {
     console.log(`NOTE ${tag}: no search box yet (US6); search step skipped`);
