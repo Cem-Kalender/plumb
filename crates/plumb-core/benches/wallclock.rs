@@ -473,14 +473,13 @@ fn t051(c: &mut Criterion) {
 /// the generated corpora `plumb_fixtures::generate(1, 2000)` and `(1, 1000)`:
 /// (t) `view_layout`: the layout alone, on the folder-grouping input of the export;
 /// (u) `view_build`: the view build without the page, from the in-memory corpus: parse, graph,
-/// validation and export, the view input, and the layout. (Until `view::build` exists, T025,
-/// this is `export` + `folder_layout_input` + `layout`; the body trees and the data block are
-/// added with US1/US2.) The page assembly is constant concatenation in the CLI and is timed end
+/// validation and export, the view data, and the layout (`view::build`; the body trees are added
+/// with US2). The page assembly is constant concatenation in the CLI and is timed end
 /// to end with the release binary (`plumb view` on the generated corpus written to disk with
 /// `plumb-fixtures generate --seed 1 --files 2000`, median of repeated runs; docs/benchmarks.md
 /// "View (004)").
 fn t004(c: &mut Criterion) {
-    use plumb_core::view::{folder_layout_input, layout};
+    use plumb_core::view::{ViewInput, build, layout, layout_input};
     let mut group = c.benchmark_group("t004");
     group.sample_size(10);
     for files in [1000, 2000] {
@@ -489,7 +488,7 @@ fn t004(c: &mut Criterion) {
         for (p, content) in &g.files {
             corpus.insert_file(RelPath::new(p).unwrap(), content);
         }
-        let input = folder_layout_input(&plumb_core::export::export(&corpus));
+        let input = layout_input(&build(&corpus, &ViewInput { text: true }).data);
         eprintln!(
             "T004 corpus ({files} files): {} documents, {} groups, {} links, {} group links",
             input.docs.len(),
@@ -501,10 +500,7 @@ fn t004(c: &mut Criterion) {
             b.iter(|| std::hint::black_box(layout(&input)))
         });
         group.bench_function(format!("u_view_build_{files}"), |b| {
-            b.iter(|| {
-                let export = plumb_core::export::export(&corpus);
-                std::hint::black_box(layout(&folder_layout_input(&export)))
-            })
+            b.iter(|| std::hint::black_box(build(&corpus, &ViewInput { text: true })))
         });
     }
     group.finish();

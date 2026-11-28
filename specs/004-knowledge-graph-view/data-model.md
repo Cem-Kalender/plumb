@@ -55,6 +55,7 @@ suggestion), `unknown-ref-type` (with suggestion), `duplicate` (repeated `group_
 | `text` | `bool` | Whether bodies are included. |
 | `hidden` | `Hidden` | `{ documents: n, by: [{ field, op, value, documents }], ref_types: [String] }`. |
 | `not_shown` | `NotShown` | `{ documents: n, references: n }` (FR-031; zeros when complete). |
+| `unread` | `u32` | Corpus inputs that could not be read (input errors); the page's "some files could not be read" line (added in US1). |
 | `groups` | `Vec<ViewGroup>` | Sorted (R7). |
 | `docs` | `Vec<ViewDoc>` | Sorted by path. |
 | `links` | `Vec<ViewLink>` | Sorted by (source index, target index, type). |
@@ -65,7 +66,7 @@ suggestion), `unknown-ref-type` (with suggestion), `duplicate` (repeated `group_
 | Field | Type | Notes |
 |-------|------|-------|
 | `key` | `String` | The grouping key that formed it (`dir`, `type` or the field). |
-| `name` | `String` | Display name: folder path, type, field value, `(top level)` or `(no <key>)`. |
+| `name` | `String` | Display name: folder path, type, field value, `(top level)` or `(no <key>)`. Identity is (key, value): the root folder is (`dir`, empty), shown as `(top level)`, so a real folder named `(top level)` is another group (sorted after it: groups with equal name and key are ordered by value). |
 | `explicit` | `bool` | `true` for a `(no <key>)` group. |
 | `x`, `y`, `r` | `f64` | `x`, `y` rounded to 0.1, `r` rounded up to 0.1, after adding 0.5 of slack, so containment holds with the rounded member values (R4). |
 | `members` | `Vec<u32>` | Document indices, sorted by path. |

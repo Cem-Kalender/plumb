@@ -4,6 +4,7 @@
 //! file nodes, links its edges mapped to the documents that hold their ends. This module is
 //! IO-free; the CLI assembles the page around the data.
 
+pub mod data;
 pub mod layout;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -13,7 +14,7 @@ use serde::{Serialize, Serializer};
 
 use crate::InputError;
 use crate::coverage::Op;
-use crate::export::{Export, FieldValue};
+use crate::export::FieldValue;
 use crate::output::ViewReport;
 
 pub use layout::{Circle, Layout, LayoutDoc, LayoutInput, LayoutLink, layout};
@@ -53,6 +54,9 @@ pub struct ViewData {
     pub hidden: Hidden,
     /// `ViewData.not_shown`: items kept out by findings or input errors (FR-031).
     pub not_shown: NotShown,
+    /// `ViewData.unread`: corpus inputs that could not be read (the page says "some files
+    /// could not be read", contracts/html.md "Header"); 0 when every file was read.
+    pub unread: u32,
     /// `ViewData.groups`: sorted by (name, key) in byte order (research R7).
     pub groups: Vec<ViewGroup>,
     /// `ViewData.docs`: sorted by path.
@@ -208,15 +212,43 @@ impl Serialize for Inline {
     }
 }
 
-/// The group name of documents at the corpus root under folder grouping (FR-010).
+/// The display name of the folder group of files at the corpus root (FR-010). Only the name:
+/// the group's identity is (`dir`, the empty folder), so a real folder literally named
+/// `(top level)` is a different group with the same name (spec edge cases, research R7).
 pub const TOP_LEVEL: &str = "(top level)";
 
-/// The folder of a corpus-relative path: everything before the last `/`, or
-/// [`TOP_LEVEL`] for a file at the root (research R7).
+/// The folder of a corpus-relative path: everything before the last `/`, or the empty string
+/// for a file at the corpus root (research R7).
 pub fn dir_of(path: &str) -> &str {
     match path.rfind('/') {
         Some(i) => &path[..i],
-        None => TOP_LEVEL,
+        None => "",
+    }
+}
+
+/// The identity of a group (research R7): the grouping key and the value; `None` is the
+/// explicit `(no <key>)` group. Ordered by (display name, key, value) in byte order, which
+/// fixes the group order and so the colour index; the value only separates groups whose name
+/// and key are equal (the root folder and a folder named `(top level)`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct GroupId {
+    name: String,
+    key: String,
+    value: Option<String>,
+}
+
+impl GroupId {
+    fn new(key: &str, value: Option<&str>) -> GroupId {
+        let name = match value {
+            None => format!("(no {key})"),
+            Some("") if key == "dir" => TOP_LEVEL.to_string(),
+            Some(v) => v.to_string(),
+        };
+        GroupId {
+            name,
+            key: key.to_string(),
+            value: value.map(str::to_string),
+        }
     }
 }
 
@@ -226,6 +258,7 @@ pub fn dir_of(path: &str) -> &str {
 pub fn group_links(docs: &[LayoutDoc], links: &[LayoutLink]) -> Vec<[u32; 3]> {
     let mut weights: BTreeMap<(u32, u32), u32> = BTreeMap::new();
     for l in links {
+        crate::work::step(1);
         let (a, b) = (docs[l.s as usize].group, docs[l.t as usize].group);
         if a == b {
             continue;
@@ -235,36 +268,125 @@ pub fn group_links(docs: &[LayoutDoc], links: &[LayoutLink]) -> Vec<[u32; 3]> {
     weights.into_iter().map(|((a, b), w)| [a, b, w]).collect()
 }
 
-/// The layout input of the default grouping (one group per folder), taken from the export: the
-/// file nodes sorted by path, grouped by [`dir_of`] with groups sorted by name in byte order;
-/// one link per (source document, target document, reference type), section ends mapped to
-/// their document, references inside one document dropped; incoming count = distinct other
-/// documents linking to a document (FR-008). The full view build (`view::build`, task T025)
-/// produces the same input for folder grouping.
-pub fn folder_layout_input(export: &Export) -> LayoutInput {
-    // Documents: file nodes in path order.
-    let mut files: Vec<(&str, &str)> = export
+/// The layout input of a view's data: groups, each document's group and incoming count, the
+/// links and the group link weights (research R2). [`build`] lays out exactly this input.
+pub fn layout_input(data: &ViewData) -> LayoutInput {
+    let docs: Vec<LayoutDoc> = data
+        .docs
+        .iter()
+        .map(|d| LayoutDoc {
+            group: d.group,
+            incoming: d.incoming,
+        })
+        .collect();
+    LayoutInput {
+        groups: data.groups.len(),
+        docs,
+        links: data
+            .links
+            .iter()
+            .map(|l| LayoutLink {
+                s: l.s,
+                t: l.t,
+                hard: l.hard,
+            })
+            .collect(),
+        group_links: data.group_links.clone(),
+    }
+}
+
+/// The plain text of a document's first heading with text (FR-009): its text and code spans,
+/// line breaks as spaces, trimmed. The scan stops at that heading.
+fn first_heading(content: &str) -> Option<String> {
+    use pulldown_cmark::{Event, Parser, Tag, TagEnd};
+    let mut inside = false;
+    let mut text = String::new();
+    for event in Parser::new_ext(content, crate::parse::markdown::options()) {
+        crate::work::step(1);
+        match event {
+            Event::Start(Tag::Heading { .. }) => {
+                inside = true;
+                text.clear();
+            }
+            Event::End(TagEnd::Heading(_)) => {
+                let t = text.trim();
+                if !t.is_empty() {
+                    return Some(t.to_string());
+                }
+                inside = false;
+            }
+            Event::Text(t) | Event::Code(t) if inside => text.push_str(&t),
+            Event::SoftBreak | Event::HardBreak if inside => text.push(' '),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The reference rules of 001 whose finding means that one declared reference is not an edge
+/// of the graph (contracts/findings.md): these are the references a view does not show
+/// (`ViewData.not_shown.references`).
+fn is_reference_rule(rule: crate::validate::finding::RuleCode) -> bool {
+    use crate::validate::finding::RuleCode as R;
+    matches!(
+        rule,
+        R::RefUnknownTarget
+            | R::RefAmbiguousTarget
+            | R::RefDeletedTarget
+            | R::RefUnknownAnchor
+            | R::RefUnknownType
+            | R::RefMalformed
+            | R::RefSelf
+    )
+}
+
+/// Build the view of `corpus` (research R1, R7; data-model.md `View`). One export (one parse),
+/// then O(n log n) in documents and links, plus the layout.
+///
+/// Documents are the export's file nodes in path order, labelled by FR-009 and grouped by
+/// folder. Links: one per (source document, target document, reference type), section ends
+/// mapped to their document, references inside one document dropped. Incoming count: distinct
+/// other documents linking to a document (FR-008). `not_shown`: corpus files that are not file
+/// nodes (no usable, unambiguous ID) and references with a reference finding (FR-031);
+/// `unread`: corpus inputs that could not be read (`corpus.input_errors`). `complete` is false
+/// exactly when something is not shown or an input could not be read.
+///
+/// The `[view]` table's `title` is used; `group_by`, `exclude` and `hide_ref_types` are
+/// applied by US5 (tasks T054); until then the grouping is the default `dir`.
+pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
+    let export = crate::export::export(corpus);
+    let config = &corpus.schema.view;
+
+    // Documents: the file nodes in path order.
+    let mut nodes: Vec<&crate::export::ExportNode> = export
         .result
         .nodes
         .iter()
         .filter(|n| n.kind == "file")
-        .map(|n| (n.path.as_str(), n.address.as_str()))
         .collect();
-    files.sort();
-    let index: BTreeMap<&str, u32> = files
+    nodes.sort_by(|a, b| a.path.cmp(&b.path));
+    let index: BTreeMap<&str, u32> = nodes
         .iter()
         .enumerate()
-        .map(|(i, (_, id))| (*id, i as u32))
-        .collect();
-    let names: BTreeSet<&str> = files.iter().map(|(p, _)| dir_of(p)).collect();
-    let group_of: BTreeMap<&str, u32> = names
-        .iter()
-        .enumerate()
-        .map(|(i, n)| (*n, i as u32))
+        .map(|(i, n)| (n.address.as_str(), i as u32))
         .collect();
 
+    // Groups (US1: by folder).
+    let ids: Vec<GroupId> = nodes
+        .iter()
+        .map(|n| GroupId::new("dir", Some(dir_of(n.path.as_str()))))
+        .collect();
+    let order: BTreeSet<&GroupId> = ids.iter().collect();
+    let group_index: BTreeMap<&GroupId, u32> = order
+        .iter()
+        .enumerate()
+        .map(|(i, g)| (*g, i as u32))
+        .collect();
+
+    // Links: one per (source, target, type); the class of the first edge (a type has one).
     let mut hard: BTreeMap<(u32, u32, &str), bool> = BTreeMap::new();
     for e in &export.result.edges {
+        crate::work::lookup(index.len());
         let (Some(&s), Some(&t)) = (index.get(e.from.doc_id()), index.get(e.to.doc_id())) else {
             continue;
         };
@@ -274,28 +396,166 @@ pub fn folder_layout_input(export: &Export) -> LayoutInput {
         hard.entry((s, t, e.ref_type.as_str()))
             .or_insert(e.class == "hard");
     }
-    let links: Vec<LayoutLink> = hard
+    let links: Vec<ViewLink> = hard
         .into_iter()
-        .map(|((s, t, _), hard)| LayoutLink { s, t, hard })
-        .collect();
-    let mut sources: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); files.len()];
-    for l in &links {
-        sources[l.t as usize].insert(l.s);
-    }
-    let docs: Vec<LayoutDoc> = files
-        .iter()
-        .zip(&sources)
-        .map(|((p, _), s)| LayoutDoc {
-            group: group_of[dir_of(p)],
-            incoming: s.len() as u32,
+        .map(|((s, t, ref_type), hard)| ViewLink {
+            s,
+            t,
+            ref_type: ref_type.to_string(),
+            hard,
         })
         .collect();
-    let group_links = group_links(&docs, &links);
-    LayoutInput {
-        groups: names.len(),
+    let mut sources: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); nodes.len()];
+    for l in &links {
+        crate::work::step(1);
+        sources[l.t as usize].insert(l.s);
+    }
+
+    let files = corpus.files();
+    let docs: Vec<ViewDoc> = nodes
+        .iter()
+        .zip(&ids)
+        .zip(&sources)
+        .map(|((n, g), s)| {
+            crate::work::step(1);
+            let fields = n.fields.clone().unwrap_or_default();
+            let label = match fields.get("title") {
+                Some(FieldValue::One(t)) if !t.trim().is_empty() => t.clone(),
+                _ => files
+                    .get(&n.path)
+                    .and_then(|c| first_heading(c))
+                    .unwrap_or_else(|| n.address.to_string()),
+            };
+            ViewDoc {
+                id: n.address.to_string(),
+                label,
+                doc_type: n.doc_type.clone(),
+                path: n.path.to_string(),
+                group: group_index[g],
+                incoming: s.len() as u32,
+                x: 0.0,
+                y: 0.0,
+                r: 0.0,
+                fields: fields.into_iter().collect(),
+                body: None,
+            }
+        })
+        .collect();
+
+    let mut groups: Vec<ViewGroup> = order
+        .iter()
+        .map(|g| ViewGroup {
+            key: g.key.clone(),
+            name: g.name.clone(),
+            explicit: g.value.is_none(),
+            x: 0.0,
+            y: 0.0,
+            r: 0.0,
+            members: Vec::new(),
+            top: None,
+        })
+        .collect();
+    for (i, d) in docs.iter().enumerate() {
+        crate::work::step(1);
+        let g = &mut groups[d.group as usize];
+        g.members.push(i as u32);
+        // Highest incoming count, ties by ID; none when every member has 0.
+        let better = match g.top {
+            None => d.incoming > 0,
+            Some(t) => {
+                let top = &docs[t as usize];
+                (d.incoming, std::cmp::Reverse(&d.id)) > (top.incoming, std::cmp::Reverse(&top.id))
+            }
+        };
+        if better {
+            g.top = Some(i as u32);
+        }
+    }
+
+    // Not shown (FR-031): corpus files without a file node, references with a finding.
+    let shown: BTreeSet<&str> = nodes.iter().map(|n| n.path.as_str()).collect();
+    let missing = files
+        .keys()
+        .filter(|p| {
+            crate::work::lookup(shown.len());
+            !shown.contains(p.as_str())
+        })
+        .count();
+    let references = export
+        .result
+        .findings
+        .iter()
+        .filter(|f| is_reference_rule(f.rule))
+        .count();
+    let not_shown = NotShown {
+        documents: missing as u32,
+        references: references as u32,
+    };
+
+    let mut data = ViewData {
+        v: 1,
+        title: config.title.clone(),
+        grouping: vec!["dir".to_string()],
+        text: input.text,
+        hidden: Hidden::default(),
+        not_shown,
+        unread: corpus.input_errors.len() as u32,
+        groups,
         docs,
         links,
-        group_links,
+        group_links: Vec::new(),
+    };
+    let layout_docs: Vec<LayoutDoc> = data
+        .docs
+        .iter()
+        .map(|d| LayoutDoc {
+            group: d.group,
+            incoming: d.incoming,
+        })
+        .collect();
+    let layout_links: Vec<LayoutLink> = data
+        .links
+        .iter()
+        .map(|l| LayoutLink {
+            s: l.s,
+            t: l.t,
+            hard: l.hard,
+        })
+        .collect();
+    data.group_links = group_links(&layout_docs, &layout_links);
+
+    // Positions and radii (FR-015–FR-017).
+    let placed = layout(&layout_input(&data));
+    for (g, c) in data.groups.iter_mut().zip(&placed.groups) {
+        (g.x, g.y, g.r) = (c.x, c.y, c.r);
+    }
+    for (d, c) in data.docs.iter_mut().zip(&placed.docs) {
+        (d.x, d.y, d.r) = (c.x, c.y, c.r);
+    }
+
+    let complete =
+        not_shown.documents + not_shown.references == 0 && corpus.input_errors.is_empty();
+    let report = ViewReport {
+        written: false,
+        path: String::new(),
+        bytes: 0,
+        title: data.title.clone(),
+        documents: data.docs.len() as u32,
+        links: data.links.len() as u32,
+        groups: data.groups.len() as u32,
+        grouping: data.grouping.clone(),
+        text: data.text,
+        excluded: crate::output::Excluded::default(),
+        hidden_ref_types: Vec::new(),
+        ungrouped: Vec::new(),
+        not_shown,
+        findings: export.result.findings,
+    };
+    View {
+        data,
+        report,
+        errors: export.errors,
+        complete,
     }
 }
 
@@ -329,9 +589,43 @@ mod tests {
         );
     }
 
+    /// Work (Principle VI): the counted work of `build` outside the layout (export,
+    /// documents, links, groups, labels, not-shown counts) grows linearly with the corpus, and
+    /// the layout's (a fixed number of ticks of Barnes–Hut many-body, grid collision and links)
+    /// as n log n. Doubling the generated corpus at most doubles the first (with a margin for
+    /// the logarithmic lookups) and at most multiplies the second by 2.6 (2 log 800 / log 400 is
+    /// 2.23).
+    #[test]
+    fn build_work_scales() {
+        fn work(files: usize) -> (u64, u64) {
+            let g = plumb_fixtures::generate(3, files);
+            let mut corpus = crate::Corpus::new(crate::schema::parse_schema(&g.schema).unwrap());
+            for (p, content) in &g.files {
+                corpus.insert_file(crate::model::RelPath::new(p).unwrap(), content);
+            }
+            crate::work::take();
+            let v = build(&corpus, &ViewInput { text: true });
+            let all = crate::work::take();
+            assert!(v.data.docs.len() + 10 >= files);
+            let _ = layout(&layout_input(&v.data));
+            let placing = crate::work::take();
+            (all - placing, placing)
+        }
+        let ((small, small_l), (large, large_l)) = (work(400), work(800));
+        assert!(small > 0 && small_l > 0);
+        assert!(
+            large * 10 <= small * 23,
+            "work {small} for 400 files, {large} for 800: not linear"
+        );
+        assert!(
+            large_l * 10 <= small_l * 26,
+            "layout work {small_l} for 400 files, {large_l} for 800: not n log n"
+        );
+    }
+
     #[test]
     fn dir_of_root_and_nested() {
-        assert_eq!(dir_of("a.md"), TOP_LEVEL);
+        assert_eq!(dir_of("a.md"), "");
         assert_eq!(dir_of("rules/a.md"), "rules");
         assert_eq!(dir_of("a/b/c.md"), "a/b");
     }
