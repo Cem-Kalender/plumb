@@ -253,16 +253,16 @@ the title, in the data, the report and the page; the guide paragraph.
 
 ### Tests first (hand-written expectations)
 
-- [ ] T061 [P] [US7] Write `--no-text` tests: in `crates/plumb-core/tests/view.rs` every `ViewDoc.body` is `None` and `ViewData.text` is false (data-model.md); in `crates/plumb/tests/cli_view.rs` the invoicing file contains no sentence of any body (three hand-picked sentences), the report says `text: false` and prints `text left out (--no-text)`, and the file is smaller than with text; add `--no-text` to T023's determinism cases
-- [ ] T062 [P] [US7] Extend `tests/browser/explore.mjs` with a `--no-text` invoicing view: the document view shows fields and links and the line "The text was left out of this view."
-- [ ] T063 [P] [US7] Write the browser suite `tests/browser/perf.mjs` on the generated 2,000-file view (laptop and phone): a scripted sequence of 40 wheel zoom steps through both levels, 20 drags at each level and a fly-to; read `__plumbView.frames()`; with `PLUMB_REFERENCE_HW=1` assert max ≤ 50 ms and median ≤ 16 ms (SC-007), otherwise print the numbers and fail only when a single redraw exceeds 100 ms; also check a click picks the dot under the pointer within one frame
-- [ ] T064 [P] [US7] Add an instruction-count benchmark `view_2000` (view build including layout, body trees and data-block serialization, in memory; page assembly is constant concatenation in the CLI and is covered by the end-to-end timing of T067) to `crates/plumb-core/benches/instructions.rs` under the existing gungraun gate
+- [X] T061 [P] [US7] Write `--no-text` tests: in `crates/plumb-core/tests/view.rs` every `ViewDoc.body` is `None` and `ViewData.text` is false (data-model.md); in `crates/plumb/tests/cli_view.rs` the invoicing file contains no sentence of any body (three hand-picked sentences), the report says `text: false` and prints `text left out (--no-text)`, and the file is smaller than with text; add `--no-text` to T023's determinism cases
+- [X] T062 [P] [US7] Extend `tests/browser/explore.mjs` with a `--no-text` invoicing view: the document view shows fields and links and the line "The text was left out of this view."
+- [X] T063 [P] [US7] Write the browser suite `tests/browser/perf.mjs` on the generated 2,000-file view (laptop and phone): a scripted sequence of 40 wheel zoom steps through both levels, 20 drags at each level and a fly-to; read `__plumbView.frames()`; with `PLUMB_REFERENCE_HW=1` assert max ≤ 50 ms and median ≤ 16 ms (SC-007), otherwise print the numbers and fail only when a single redraw exceeds 100 ms; also check a click picks the dot under the pointer within one frame
+- [X] T064 [P] [US7] Add an instruction-count benchmark `view_2000` (view build including layout, body trees and data-block serialization, in memory; page assembly is constant concatenation in the CLI and is covered by the end-to-end timing of T067) to `crates/plumb-core/benches/instructions.rs` under the existing gungraun gate
 
 ### Implementation
 
-- [ ] T065 [US7] Implement `--no-text` in `crates/plumb-core/src/view/mod.rs` (`ViewInput.text`, `ViewDoc.body`; data-model.md) and the panel line in `crates/plumb/assets/view/view.js` until T061 and T062 pass
-- [ ] T066 [US7] Add the screen-space picking grid, viewport culling and the redraw timing ring buffer to `view.js` (research R10) until T063 passes; verify T034 and T035 still pass
-- [ ] T067 [US7] Measure `plumb view` end to end on the generated 2,000-file corpus (release binary, reference hardware, with and without `--no-text`; file sizes) and the browser frame times with `PLUMB_REFERENCE_HW=1`; record in `docs/benchmarks.md` "View (004)" and research.md R13 (SC-006, SC-007)
+- [X] T065 [US7] Implement `--no-text` in `crates/plumb-core/src/view/mod.rs` (`ViewInput.text`, `ViewDoc.body`; data-model.md) and the panel line in `crates/plumb/assets/view/view.js` until T061 and T062 pass
+- [X] T066 [US7] Add the screen-space picking grid, viewport culling and the redraw timing ring buffer to `view.js` (research R10) until T063 passes; verify T034 and T035 still pass
+- [X] T067 [US7] Measure `plumb view` end to end on the generated 2,000-file corpus (release binary, reference hardware, with and without `--no-text`; file sizes) and the browser frame times with `PLUMB_REFERENCE_HW=1`; record in `docs/benchmarks.md` "View (004)" and research.md R13 (SC-006, SC-007)
 
 **Checkpoint**: all stories done.
 
