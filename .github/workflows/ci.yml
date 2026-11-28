@@ -86,7 +86,12 @@ jobs:
           export PLUMB_BIN="$GITHUB_WORKSPACE/bin/plumb"
           export PLUMB_FIXTURES_BIN="$GITHUB_WORKSPACE/bin/plumb-fixtures"
           export PLUMB_SHOTS="$RUNNER_TEMP/shots"
-          node run.mjs
+          google-chrome --version
+          node _diag.mjs
+          DIAG_ARGS="--touch-events=enabled" node _diag.mjs
+          DIAG_ARGS="--ozone-platform=headless" node _diag.mjs
+          DIAG_ARGS="--disable-gpu" node _diag.mjs
+          node run.mjs ui
       - uses: actions/upload-artifact@v4.6.2
         if: failure()
         with:
