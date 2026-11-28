@@ -132,24 +132,19 @@ fn duplicates_are_merged() {
     same_as_no_host(&["--host", "claude-code", "--host", "claude-code"]);
 }
 
-/// `all` selects every registered host in HostId order: the same output as naming each one
-/// (the five-host golden is US5's `examples/hosts/all/`).
+/// `all` selects every registered host in HostId order: the same as naming each of them (the
+/// five-host golden is US5's `examples/hosts/all/`).
 #[test]
 fn all_selects_every_registered_host() {
-    let every = plumb::hook::hosts::HOSTS
-        .iter()
-        .map(|h| h.id)
-        .collect::<Vec<_>>()
-        .join(",");
-    for prefix in [&["--root", "kb"][..], &["--root", "kb", "--format", "json"]] {
-        for rest in [&[][..], &["--check"]] {
-            let want = with(prefix, &["--host", &every], rest);
-            let want: Vec<&str> = want.iter().map(String::as_str).collect();
-            for host in ["all", "claude-code,all"] {
-                let have = with(prefix, &["--host", host], rest);
-                let have: Vec<&str> = have.iter().map(String::as_str).collect();
-                assert_eq!(outcome(&have), outcome(&want), "{have:?}");
-            }
+    let every: Vec<&str> = plumb::hook::hosts::HOSTS.iter().map(|h| h.id).collect();
+    let every = every.join(",");
+    for all in ["all", "claude-code,all"] {
+        for rest in [&[][..], &["--check"], &["--layout", "project"]] {
+            let a = with(&["--root", "kb"], &["--host", &every], rest);
+            let b = with(&["--root", "kb"], &["--host", all], rest);
+            let a: Vec<&str> = a.iter().map(String::as_str).collect();
+            let b: Vec<&str> = b.iter().map(String::as_str).collect();
+            assert_eq!(outcome(&b), outcome(&a), "{b:?} differs from {a:?}");
         }
     }
 }
@@ -165,7 +160,7 @@ fn unknown_host_is_a_usage_error_naming_the_valid_ones() {
         let bad = value.rsplit(',').next().unwrap();
         assert!(
             stderr.starts_with(&format!(
-                "error: invalid value '{bad}' for '--host <HOST>': unknown host `{bad}`; valid hosts: claude-code, copilot, all\n"
+                "error: invalid value '{bad}' for '--host <HOST>': unknown host `{bad}`; valid hosts: claude-code, copilot, cursor, all\n"
             )),
             "{value:?}: {stderr}"
         );
@@ -178,7 +173,15 @@ fn copilot_example() -> BTreeMap<String, Vec<u8>> {
     tree(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/hosts/copilot"))
 }
 
-/// A project with the example schema at `kb/plumb.toml` (as `examples/claude-code/`).
+// ---- Cursor (spec 005 T046, contracts/hosts/cursor.md "Generated files") ----
+
+fn examples(host: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/hosts")
+        .join(host)
+}
+
+/// A project with the example schema at `kb/plumb.toml` only (as `examples/claude-code/`).
 fn example_project() -> (tempfile::TempDir, PathBuf) {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().canonicalize().unwrap();
@@ -311,7 +314,7 @@ fn copilot_pointer_states_every_gap() {
         "GitHub Copilot in VS Code: the MCP server in .github/mcp.json and the skill in .agents/skills are unverified there; the folder must be trusted.",
         "after 8 consecutive blocks",
         "no `powershell`: Windows not covered",
-        "hooks are in preview in VS Code",
+        "hooks are in preview in VS Code and the block semantics there are unverified",
         "the server's working directory (relative `--root`) unverified",
         "`.agents/skills` in VS Code unverified",
         "the version notice on a silent stop is not shown",
@@ -327,5 +330,110 @@ fn copilot_pointer_states_every_gap() {
             let line = format!("GitHub Copilot ({}): {gap}.\n", e.capability);
             assert!(block.contains(&line), "{line}");
         }
+    }
+}
+
+const CURSOR_WRITTEN: &str = "written .agents/skills/plumb/SKILL.md\nwritten .cursor/hooks.json (plumb's keys)\nwritten .cursor/mcp.json (plumb's keys)\nwritten AGENTS.md (plumb's block)\nplumb plugin: 4 paths written, 0 unchanged (layout plugin)\n";
+
+/// `--host cursor` on a fresh project writes exactly `examples/hosts/cursor/` (hand-written):
+/// `.cursor/hooks.json` with `version` 1 and plumb's stop entry (`loop_limit` 5),
+/// `.cursor/mcp.json` with `${workspaceFolder}`, the host-neutral skill and the `AGENTS.md`
+/// block; a second run changes nothing; `--check` matches.
+#[test]
+fn cursor_files() {
+    let (_d, p) = example_project();
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "cursor"]);
+    assert_eq!(
+        (out.code, out.stdout.as_str(), out.stderr.as_str()),
+        (0, CURSOR_WRITTEN, "")
+    );
+    assert_eq!(tree(&p), tree(&examples("cursor")));
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "cursor"]);
+    assert_eq!(
+        out.stdout,
+        "unchanged .agents/skills/plumb/SKILL.md\nunchanged .cursor/hooks.json (plumb's keys)\nunchanged .cursor/mcp.json (plumb's keys)\nunchanged AGENTS.md (plumb's block)\nplumb plugin: 0 paths written, 4 unchanged (layout plugin)\n"
+    );
+    let out = run(
+        &p,
+        &["--root", "kb", "plugin", "--host", "cursor", "--check"],
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(out.stdout.starts_with("match .agents/skills/plumb/SKILL.md\nmatch .cursor/hooks.json (plumb's keys)\nmatch .cursor/mcp.json (plumb's keys)\nmatch AGENTS.md (plumb's block)\n"), "{}", out.stdout);
+    // The Claude Code options do not apply.
+    let out = run(
+        &p,
+        &["--root", "kb", "plugin", "--host", "cursor", "--project"],
+    );
+    assert_eq!(out.code, 2);
+}
+
+/// The user's entries and bytes in `.cursor/hooks.json`, `.cursor/mcp.json` and `AGENTS.md` are
+/// kept; plumb's old stop entry is replaced where it stands; `version` 1 is kept as written.
+#[test]
+fn cursor_hooks_user_entries_kept() {
+    let (_d, p) = example_project();
+    std::fs::create_dir_all(p.join(".cursor")).unwrap();
+    std::fs::write(
+        p.join(".cursor/hooks.json"),
+        "{\"version\": 1, \"hooks\": {\"afterFileEdit\": [{\"command\": \"./fmt.sh\"}], \"stop\": [{\"command\": \"./audit.sh\", \"loop_limit\": null}, {\"command\": \"plumb --expect-version 0.0.9 --root \\\"old\\\" hook cursor stop\"}]}}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        p.join(".cursor/mcp.json"),
+        "{\"mcpServers\": {\"other\": {\"command\": \"x\"}}}\n",
+    )
+    .unwrap();
+    std::fs::write(p.join("AGENTS.md"), "# Team rules\n\nBe kind.\n").unwrap();
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "cursor"]);
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    assert_eq!(
+        std::fs::read_to_string(p.join(".cursor/hooks.json")).unwrap(),
+        "{\"version\": 1, \"hooks\": {\"afterFileEdit\": [{\"command\": \"./fmt.sh\"}], \"stop\": [{\"command\": \"./audit.sh\", \"loop_limit\": null}, {\"command\": \"plumb --expect-version 0.1.0 --root \\\"kb\\\" hook cursor stop\", \"timeout\": 60, \"loop_limit\": 5}]}}\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(p.join(".cursor/mcp.json")).unwrap(),
+        "{\"mcpServers\": {\"other\": {\"command\": \"x\"}, \"plumb\": {\"type\": \"stdio\", \"command\": \"plumb\", \"args\": [\"--expect-version\", \"0.1.0\", \"--project-dir\", \"${workspaceFolder}\", \"--root\", \"kb\", \"mcp\"]}}}\n"
+    );
+    let agents = std::fs::read_to_string(p.join("AGENTS.md")).unwrap();
+    let block = std::fs::read_to_string(examples("cursor").join("AGENTS.md")).unwrap();
+    assert_eq!(agents, format!("# Team rules\n\nBe kind.\n\n{block}"));
+    // Without `version`: set to 1, the user's hooks kept.
+    std::fs::write(
+        p.join(".cursor/hooks.json"),
+        "{\"hooks\": {\"stop\": [{\"command\": \"./audit.sh\"}]}}\n",
+    )
+    .unwrap();
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "cursor"]);
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    assert_eq!(
+        std::fs::read_to_string(p.join(".cursor/hooks.json")).unwrap(),
+        "{\"hooks\": {\"stop\": [{\"command\": \"./audit.sh\"}, {\"command\": \"plumb --expect-version 0.1.0 --root \\\"kb\\\" hook cursor stop\", \"timeout\": 60, \"loop_limit\": 5}]}, \"version\": 1}\n"
+    );
+}
+
+/// A `.cursor/hooks.json` whose `version` is not 1: exit 5, nothing written (no other path
+/// either), the file named.
+#[test]
+fn cursor_hooks_version_conflict_refused() {
+    for version in ["2", "\"1\""] {
+        let (_d, p) = example_project();
+        std::fs::create_dir_all(p.join(".cursor")).unwrap();
+        let user = format!("{{\"version\": {version}, \"hooks\": {{}}}}\n");
+        std::fs::write(p.join(".cursor/hooks.json"), &user).unwrap();
+        let before = tree(&p);
+        let out = run(&p, &["--root", "kb", "plugin", "--host", "cursor"]);
+        assert_eq!(out.code, 5, "{}{}", out.stdout, out.stderr);
+        assert_eq!(
+            out.stdout,
+            format!(
+                "error (input): .cursor/hooks.json: `.cursor/hooks.json` is at `version` {version}, but plumb's entries are written for 1; fix or remove it, then run plumb plugin again\nplumb plugin: nothing written (errors above; layout plugin)\n"
+            )
+        );
+        assert_eq!(tree(&p), before, "nothing written");
+        let out = run(
+            &p,
+            &["--root", "kb", "plugin", "--host", "cursor", "--check"],
+        );
+        assert_eq!(out.code, 5, "{}", out.stdout);
     }
 }

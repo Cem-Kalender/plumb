@@ -13,6 +13,7 @@ use super::{HookInput, HookOutput};
 
 pub mod claude;
 pub mod copilot;
+pub mod cursor;
 
 #[cfg(test)]
 mod test_host;
@@ -148,11 +149,16 @@ impl Host {
 
 /// Every host, in HostId order (data-model.md `HostId`).
 #[cfg(not(test))]
-pub static HOSTS: &[&Host] = &[&claude::HOST, &copilot::HOST];
+pub static HOSTS: &[&Host] = &[&claude::HOST, &copilot::HOST, &cursor::HOST];
 
 /// Every host, in HostId order, plus the dummy host of the FR-033 structural test.
 #[cfg(test)]
-pub static HOSTS: &[&Host] = &[&claude::HOST, &copilot::HOST, &test_host::HOST];
+pub static HOSTS: &[&Host] = &[
+    &claude::HOST,
+    &copilot::HOST,
+    &cursor::HOST,
+    &test_host::HOST,
+];
 
 /// The double-run guard of the Claude adapter's stop (FR-013, research R10,
 /// contracts/hosts/claude-code.md §2): the host whose marker the payload carries at the top
@@ -378,13 +384,13 @@ mod tests {
         let mut lines = t.lines();
         assert_eq!(
             lines.next(),
-            Some("| Capability | Claude Code | GitHub Copilot | Test host |")
+            Some("| Capability | Claude Code | GitHub Copilot | Cursor | Test host |")
         );
-        assert_eq!(lines.next(), Some("|------------|---|---|---|"));
-        assert_eq!(lines.next(), Some("| C1 | confirmed | gap | gap |"));
+        assert_eq!(lines.next(), Some("|------------|---|---|---|---|"));
+        assert_eq!(lines.next(), Some("| C1 | confirmed | gap | gap | gap |"));
         assert_eq!(
             lines.next(),
-            Some("| C2 | confirmed | confirmed | confirmed |")
+            Some("| C2 | confirmed | confirmed | confirmed | confirmed |")
         );
         assert_eq!(t.lines().count(), 9);
     }
@@ -456,7 +462,7 @@ mod tests {
         assert!(matches!(parse_host("all"), Ok(HostSel::All)));
         assert_eq!(
             parse_host("vim").unwrap_err(),
-            "unknown host `vim`; valid hosts: claude-code, copilot, test-host, all"
+            "unknown host `vim`; valid hosts: claude-code, copilot, cursor, test-host, all"
         );
         let both = resolve(&[
             HostSel::One(&test_host::HOST),

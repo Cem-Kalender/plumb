@@ -1060,6 +1060,24 @@ fn copilot_marker_with_copilot_stop_hook_is_silent() {
     );
 }
 
+/// Copilot's documented command fields (`bash`, `powershell`, `command`): each one holding
+/// plumb's stop command is Copilot's own plumb stop hook.
+#[test]
+fn copilot_probe_accepts_every_command_field() {
+    for field in ["bash", "powershell", "command"] {
+        let probe = format!(
+            "{{\"version\": 1, \"hooks\": {{\"agentStop\": [{{\"type\": \"command\", \"{field}\": \"plumb --root . hook copilot stop\"}}]}}}}\n"
+        );
+        let setup = || {
+            with_copilot_hook(
+                copilot_marked_stop(corpus("hooks", Some("small-impact"))),
+                &probe,
+            )
+        };
+        assert_eq!(silent(&STOP, setup), SILENT, "{field}");
+    }
+}
+
 /// The marker without Copilot's own hook: the 002 behaviour, byte for byte (the pinned
 /// `stop_block` and `stop_pass` outputs).
 #[test]
@@ -1130,4 +1148,197 @@ fn claude_payload_acts() {
     guard("stop_pass", &STOP, || {
         with_copilot_hook(stop(passing_corpus(), "stop.json"), COPILOT_HOOK)
     });
+}
+
+// ---- the double-run guard for Cursor (spec 005 T045, FR-013, research R10) ----
+
+/// A Cursor payload fixture (`hosts/cursor/payloads/`).
+fn cursor_payload(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/hosts/cursor/payloads")
+        .join(name)
+}
+
+/// Cursor's own plumb stop hook in `.cursor/hooks.json` (as `plumb plugin --host cursor`
+/// writes it, plus a user entry).
+const CURSOR_HOOKS: &str = r#"{"version": 1, "hooks": {"stop": [{"command": "echo mine"}, {"command": "plumb --expect-version 0.1.0 --root \"kb\" hook cursor stop", "timeout": 60, "loop_limit": 5}]}}"#;
+
+fn cursor_project(hooks: Option<&str>) -> common::hosts::HostProject {
+    let p = common::hosts::project(Some("payment-terms-limits"));
+    if let Some(h) = hooks {
+        std::fs::create_dir_all(p.root.join(".cursor")).unwrap();
+        std::fs::write(p.root.join(".cursor/hooks.json"), h).unwrap();
+    }
+    p
+}
+
+fn claude_hook<'a>(
+    event: &'a str,
+    global: &'a [&'a str],
+    cpd: Option<&'a Path>,
+) -> common::hosts::Hook<'a> {
+    common::hosts::Hook {
+        global,
+        host: "claude",
+        event,
+        cwd: None,
+        claude_project_dir: cpd,
+    }
+}
+
+/// Cursor runs `plumb hook claude stop` from `.claude/settings.json` while its own plumb stop
+/// hook is configured: nothing printed, nothing written; `--format json` says `silent`.
+#[test]
+fn cursor_marker_with_cursor_stop_hook_is_silent() {
+    use common::hosts::run_hook;
+    let p = cursor_project(Some(CURSOR_HOOKS));
+    // A state in which the Claude adapter would block, and one in which it would write the lock.
+    for global in [
+        &["--root", "kb"][..],
+        &["--root", "kb", "--expect-version", "9.9.9"],
+    ] {
+        let run = run_hook(
+            &p,
+            &claude_hook("stop", global, None),
+            &cursor_payload("claude_stop_from_cursor.json"),
+        );
+        assert_eq!(
+            (run.code, run.stdout.as_str(), run.stderr.as_str()),
+            (0, "", "")
+        );
+        assert!(run.written.is_empty(), "{:?}", run.written.keys());
+    }
+    // The project directory from CLAUDE_PROJECT_DIR (run from kb/rules).
+    let rules = p.kb.join("rules");
+    let h = common::hosts::Hook {
+        cwd: Some(&rules),
+        ..claude_hook("stop", &["--root", "kb"], Some(&p.root))
+    };
+    let run = run_hook(&p, &h, &cursor_payload("claude_stop_from_cursor.json"));
+    assert_eq!(run.stdout, "");
+    let complete = cursor_project(Some(CURSOR_HOOKS));
+    std::fs::copy(
+        fixture_dir("invoicing/rules/payment-terms.md"),
+        complete.kb.join("rules/payment-terms.md"),
+    )
+    .unwrap();
+    std::fs::remove_file(complete.kb.join("plumb.snapshot")).unwrap();
+    let run = run_hook(
+        &complete,
+        &claude_hook("stop", &["--root", "kb"], None),
+        &cursor_payload("claude_stop_from_cursor.json"),
+    );
+    assert_eq!(run.stdout, "");
+    assert!(
+        run.written.is_empty(),
+        "no lock or snapshot written: {:?}",
+        run.written.keys()
+    );
+    let run = run_hook(
+        &p,
+        &claude_hook("stop", &["--root", "kb", "--format", "json"], None),
+        &cursor_payload("claude_stop_from_cursor.json"),
+    );
+    let want = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/hosts/cursor/expected/claude_stop_silent.json.out"),
+    )
+    .unwrap();
+    assert_eq!(run.stdout, want);
+    // The guard can fail: the same run with Claude Code's own payload (no marker) acts.
+    let run = common::hosts::run_hook_stdin(
+        &p,
+        &claude_hook("stop", &["--root", "kb"], None),
+        "{\"hook_event_name\":\"Stop\"}",
+    );
+    assert!(
+        run.stdout.starts_with("{\"decision\":\"block\""),
+        "{}",
+        run.stdout
+    );
+}
+
+/// The marker alone is not enough: without Cursor's own plumb stop hook the Claude adapter
+/// acts exactly as without the marker (byte-identical).
+#[test]
+fn cursor_marker_without_cursor_hook_acts() {
+    use common::hosts::{run_hook, run_hook_stdin};
+    let reference = |p: &common::hosts::HostProject| {
+        run_hook_stdin(
+            p,
+            &claude_hook("stop", &["--root", "kb"], None),
+            "{\"hook_event_name\":\"Stop\"}",
+        )
+    };
+    for hooks in [
+        None,
+        // Cursor hooks without plumb's stop entry.
+        Some(r#"{"version": 1, "hooks": {"stop": [{"command": "echo mine"}]}}"#),
+        // plumb's Cursor entry under another event.
+        Some(
+            r#"{"version": 1, "hooks": {"afterFileEdit": [{"command": "plumb hook cursor stop"}]}}"#,
+        ),
+    ] {
+        let p = cursor_project(hooks);
+        let want = reference(&p);
+        let run = run_hook(
+            &p,
+            &claude_hook("stop", &["--root", "kb"], None),
+            &cursor_payload("claude_stop_from_cursor.json"),
+        );
+        assert_eq!(run.stdout, want.stdout, "{hooks:?}");
+        assert!(
+            run.stdout.starts_with("{\"decision\":\"block\""),
+            "{hooks:?}"
+        );
+    }
+}
+
+/// An unreadable or unparseable `.cursor/hooks.json` counts as "not present": the adapter acts.
+#[test]
+fn cursor_marker_with_unparseable_probe_acts() {
+    use common::hosts::run_hook;
+    for hooks in [
+        "{\"version\": 1, \"hooks\": {\"stop\": [",
+        "plumb hook cursor stop",
+    ] {
+        let p = cursor_project(Some(hooks));
+        let run = run_hook(
+            &p,
+            &claude_hook("stop", &["--root", "kb"], None),
+            &cursor_payload("claude_stop_from_cursor.json"),
+        );
+        assert!(
+            run.stdout.starts_with("{\"decision\":\"block\""),
+            "{hooks:?}: {}",
+            run.stdout
+        );
+    }
+}
+
+/// The post-edit adapter is never silenced (Cursor gets no plumb post-edit hook of its own).
+#[test]
+fn cursor_marker_post_edit_always_acts() {
+    use common::hosts::{run_hook, run_hook_stdin};
+    let p = cursor_project(Some(CURSOR_HOOKS));
+    let run = run_hook(
+        &p,
+        &claude_hook("post-edit", &["--root", "kb"], None),
+        &cursor_payload("claude_post_edit_from_cursor.json"),
+    );
+    let file = p.kb.join("rules/payment-terms.md");
+    let plain = run_hook_stdin(
+        &p,
+        &claude_hook("post-edit", &["--root", "kb"], None),
+        &format!(
+            "{{\"tool_input\":{{\"file_path\":{}}}}}",
+            serde_json::to_string(&file.to_string_lossy()).unwrap()
+        ),
+    );
+    assert!(
+        run.stdout.starts_with("{\"hookSpecificOutput\""),
+        "{}",
+        run.stdout
+    );
+    assert_eq!(run.stdout, plain.stdout);
 }

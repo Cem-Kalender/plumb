@@ -5,7 +5,7 @@ GitHub Copilot: no plumb feedback after edits (Copilot's hook input does not nam
 GitHub Copilot: plumb's message for the user when you finish is not shown; when plumb check reports waiting on the user, tell the user the questions.
 GitHub Copilot in VS Code: the MCP server in .github/mcp.json and the skill in .agents/skills are unverified there; the folder must be trusted.
 GitHub Copilot (C1): no feedback after edits: the hook input does not document the edited file (the `edit`/`create` arguments), so no post-edit hook is generated; the Claude Code post-edit hook in `.claude/settings.json`, if present, is also run by Copilot, and whether its text reaches the agent is unverified.
-GitHub Copilot (C2): Copilot ends the turn after 8 consecutive blocks (CLI 1.0.72); hooks are in preview in VS Code; only the `bash` command is generated (no `powershell`: Windows not covered).
+GitHub Copilot (C2): Copilot ends the turn after 8 consecutive blocks (CLI 1.0.72); hooks are in preview in VS Code and the block semantics there are unverified; only the `bash` command is generated (no `powershell`: Windows not covered).
 GitHub Copilot (C3): `agentStop` has no field for the user: the waiting-on-user message and the caveats are not shown.
 GitHub Copilot (C4): Copilot CLI ≥ 1.0.61; `.github/mcp.json` in VS Code unverified; the server's working directory (relative `--root`) unverified; project servers only in a trusted folder.
 GitHub Copilot (C5): `.agents/skills` in VS Code unverified.

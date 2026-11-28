@@ -229,7 +229,7 @@ static PARITY: &[ParityEntry] = &[
         ],
         sources: &[HOOKS_REF, VSCODE_HOOKS, CHANGELOG],
         gap: Some(
-            "Copilot ends the turn after 8 consecutive blocks (CLI 1.0.72); hooks are in preview in VS Code; only the `bash` command is generated (no `powershell`: Windows not covered)",
+            "Copilot ends the turn after 8 consecutive blocks (CLI 1.0.72); hooks are in preview in VS Code and the block semantics there are unverified; only the `bash` command is generated (no `powershell`: Windows not covered)",
         ),
         fallback: None,
     },
