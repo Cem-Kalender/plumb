@@ -609,7 +609,8 @@ says otherwise.
   key, code and suggestion (100% match).
 - **SC-010**: The owner can answer, from the view of the invoicing fixture alone, how the folders
   compare in size, which document most others rely on, and which folders are linked — checked by
-  the browser test reading the same facts from the page (circle areas ordered as the member counts,
+  the browser test reading the same facts from the page (a folder's circle covers its members' dots, as in the prototype, so circle sizes follow member
+  counts wherever those differ by half or more;
   the largest dot is `def-invoice`, the drawn group lines are exactly the linked folder pairs).
 
 ## Assumptions
