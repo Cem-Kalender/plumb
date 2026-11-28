@@ -925,3 +925,49 @@ fn no_text_leaves_every_body_out() {
     let with = build(&load_fixture("invoicing"), &ViewInput { text: true });
     assert!(with.data.docs.iter().all(|d| d.body.is_some()));
 }
+
+/// Review fix (polish): a hidden reference type is removed entirely (FR-014, as an excluded
+/// document is for FR-013), so its references are not counted as not shown even when a
+/// finding would have kept them out: neither a broken frontmatter reference nor one under a
+/// heading without an anchor. A broken reference of a type that is not hidden still counts.
+#[test]
+fn references_of_hidden_types_are_not_counted_as_not_shown() {
+    let base = std::fs::read_to_string(fixture_dir("view-edge").join("plumb.toml")).unwrap();
+    let run = |view_table: &str| {
+        let mut corpus =
+            Corpus::new(parse_schema(&format!("{base}\n[view]\n{view_table}\n")).unwrap());
+        corpus.insert_file(
+            RelPath::new("notes/a.md").unwrap(),
+            "---\nid: note-a\ntype: note\ntitle: A\nrefs:\n  see-also:\n    - note-nowhere\n  requires:\n    - note-gone\n---\n\nText.\n\n## Loose\n<!-- plumb:see-also note-b -->\n\nMore.\n",
+        );
+        corpus.insert_file(
+            RelPath::new("notes/b.md").unwrap(),
+            "---\nid: note-b\ntype: note\ntitle: B\n---\n\nText.\n",
+        );
+        view(&corpus)
+    };
+    // Not hidden: the two broken references and the one under the heading without an anchor.
+    let v = run("title = \"All\"");
+    assert_eq!(
+        v.data.not_shown,
+        NotShown {
+            documents: 0,
+            references: 3
+        }
+    );
+    assert!(!v.complete);
+    // `see-also` hidden: only the broken `requires` reference is left.
+    let v = run("hide_ref_types = [\"see-also\"]");
+    assert_eq!(
+        v.data.not_shown,
+        NotShown {
+            documents: 0,
+            references: 1
+        }
+    );
+    assert_eq!(v.report.not_shown, v.data.not_shown);
+    // Both hidden: nothing is missing from the view.
+    let v = run("hide_ref_types = [\"see-also\", \"requires\"]");
+    assert_eq!(v.data.not_shown, NotShown::default());
+    assert!(v.complete);
+}
