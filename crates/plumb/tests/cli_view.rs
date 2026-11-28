@@ -959,3 +959,174 @@ fn grouping_line_names_every_key() {
         ]
     );
 }
+
+// ---------------------------------------------------------------------------------------------
+// US4 (T046): the renderer never interprets text as markup (contracts/html.md "Safety")
+// ---------------------------------------------------------------------------------------------
+
+const VIEW_JS: &str = include_str!("../assets/view/view.js");
+const VIEW_TEMPLATE: &str = include_str!("../assets/view/template.html");
+
+/// `.setAttribute(` names the renderer may use; each must be a string literal.
+const ATTRIBUTE_ALLOW_LIST: [&str; 7] = [
+    "aria-label",
+    "aria-expanded",
+    "aria-selected",
+    "role",
+    "tabindex",
+    "data-index",
+    "hidden",
+];
+
+fn is_ident(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_' || c == '$'
+}
+
+/// The byte offsets of `token` in `src`; a token that starts with an identifier character
+/// must not continue one (so `eval(` does not match `retrieval(`).
+fn token_at(src: &str, token: &str) -> Vec<usize> {
+    let starts_ident = token.chars().next().is_some_and(is_ident);
+    src.match_indices(token)
+        .map(|(i, _)| i)
+        .filter(|&i| !starts_ident || !src[..i].chars().next_back().is_some_and(is_ident))
+        .collect()
+}
+
+/// What the T046 scan finds in a renderer source: every forbidden API, and every
+/// `.setAttribute(` whose first argument is not an allowed string literal. Empty when clean.
+fn renderer_violations(js: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let line = |i: usize| js[..i].matches('\n').count() + 1;
+    for token in [
+        "innerHTML",
+        "outerHTML",
+        "insertAdjacentHTML",
+        "document.write",
+        "eval(",
+        "new Function",
+        "Function(",
+        "setTimeout(\"",
+        "setTimeout('",
+        "setTimeout(`",
+        "setInterval(\"",
+        "setInterval('",
+        "setInterval(`",
+        ".href =",
+        ".href=",
+        ".src =",
+        ".src=",
+        "fetch(",
+        "XMLHttpRequest",
+        "import(",
+        "setAttributeNS",
+    ] {
+        for i in token_at(js, token) {
+            found.push(format!("line {}: {token}", line(i)));
+        }
+    }
+    for (i, _) in js.match_indices(".setAttribute(") {
+        let args = js[i + ".setAttribute(".len()..].trim_start();
+        let name = ['\'', '"']
+            .into_iter()
+            .find(|&q| args.starts_with(q))
+            .and_then(|q| args[1..].find(q).map(|end| &args[1..=end]));
+        if !name.is_some_and(|n| ATTRIBUTE_ALLOW_LIST.contains(&n)) {
+            found.push(format!(
+                "line {}: setAttribute with {}",
+                line(i),
+                name.unwrap_or("a non-literal name")
+            ));
+        }
+    }
+    found
+}
+
+/// Inline event attributes (`on…=`) in an HTML template, case-insensitive. Empty when clean.
+fn inline_event_attributes(html: &str) -> Vec<String> {
+    let lower = html.to_ascii_lowercase();
+    let b = lower.as_bytes();
+    let mut found = Vec::new();
+    for (i, _) in lower.match_indices("on") {
+        let before = i.checked_sub(1).map(|j| b[j]);
+        if !matches!(before, Some(b' ' | b'\t' | b'\n' | b'/' | b'"' | b'\'')) {
+            continue;
+        }
+        let mut j = i + 2;
+        let name_start = j;
+        while j < b.len() && b[j].is_ascii_alphabetic() {
+            j += 1;
+        }
+        if j == name_start {
+            continue;
+        }
+        while j < b.len() && b[j].is_ascii_whitespace() {
+            j += 1;
+        }
+        // Only inside a tag: the last `<` before is after the last `>`.
+        let inside = lower[..i].rfind('<') > lower[..i].rfind('>');
+        if inside && j < b.len() && b[j] == b'=' {
+            found.push(lower[i..j].trim_end().to_string());
+        }
+    }
+    found
+}
+
+/// T046 (FR-032; contracts/html.md "Safety"): the renderer source uses none of the APIs that
+/// turn a string into markup or code, loads nothing, sets no link or source, and sets only
+/// allow-listed attributes by literal name; the template has no inline event attribute.
+#[test]
+fn renderer_never_interprets_text() {
+    assert_eq!(renderer_violations(VIEW_JS), Vec::<String>::new());
+    assert_eq!(inline_event_attributes(VIEW_TEMPLATE), Vec::<String>::new());
+}
+
+/// The scan of T046 can fail: each forbidden form in a sample source is found.
+#[test]
+fn renderer_scan_finds_each_forbidden_form() {
+    let samples = [
+        ("a.innerHTML = s;", "innerHTML"),
+        ("a.outerHTML", "outerHTML"),
+        ("a.insertAdjacentHTML('beforeend', s)", "insertAdjacentHTML"),
+        ("document.write(s)", "document.write"),
+        ("eval(s)", "eval("),
+        ("new Function(s)", "new Function"),
+        ("setTimeout(\"x()\", 1)", "setTimeout(\""),
+        ("setInterval('x()', 1)", "setInterval('"),
+        ("a.href = s", ".href ="),
+        ("img.src=s", ".src="),
+        ("fetch(u)", "fetch("),
+        ("new XMLHttpRequest()", "XMLHttpRequest"),
+        ("import(u)", "import("),
+        ("e.setAttribute(name, v)", "a non-literal name"),
+        ("e.setAttribute('style', v)", "setAttribute with style"),
+        (
+            "e.setAttribute(\"onclick\", v)",
+            "setAttribute with onclick",
+        ),
+        ("e.setAttributeNS(null, 'href', v)", "setAttributeNS"),
+    ];
+    for (src, what) in samples {
+        let v = renderer_violations(src);
+        assert!(v.iter().any(|f| f.contains(what)), "{src}: {v:?}");
+    }
+    // Clean forms are not flagged.
+    for src in [
+        "e.setAttribute('aria-label', 'Close')",
+        "e.setAttribute( \"role\", 'button')",
+        "retrieval(x); e.textContent = s; setTimeout(f, 10);",
+    ] {
+        assert_eq!(renderer_violations(src), Vec::<String>::new(), "{src}");
+    }
+    assert_eq!(
+        inline_event_attributes("<button id=\"x\" onclick=\"go()\">"),
+        vec!["onclick"]
+    );
+    assert_eq!(
+        inline_event_attributes("<img src=x\nONERROR = 'a'>"),
+        vec!["onerror"]
+    );
+    assert_eq!(
+        inline_event_attributes("<p>Click on = here</p><b data-x=\"ontop\">"),
+        Vec::<String>::new()
+    );
+}

@@ -647,3 +647,252 @@ fn blank_field_values_fall_through_to_the_next_key() {
         ]
     );
 }
+
+// ---------------------------------------------------------------------------------------------
+// US4 (T045): untrusted text stays data (FR-032, FR-033, SC-008; contracts/html.md "Safety")
+// ---------------------------------------------------------------------------------------------
+
+/// The data block of `d` parsed back as JSON, after the checks that it cannot end the
+/// `<script>` element it is embedded in: no `<` at all (so no `</script` and no `<!--`).
+fn data_block_round_trip(d: &ViewData, what: &str) -> Value {
+    let block = plumb_core::view::data::data_block(d);
+    assert!(!block.contains('<'), "{what}: `<` in the data block");
+    assert!(!block.contains('>'), "{what}: `>` in the data block");
+    assert!(!block.contains('&'), "{what}: `&` in the data block");
+    assert!(
+        !block.to_ascii_lowercase().contains("</script"),
+        "{what}: `</script` in the data block"
+    );
+    serde_json::from_str(&block).unwrap()
+}
+
+/// Every string of a JSON value, depth first.
+fn strings(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::String(s) => out.push(s.clone()),
+        Value::Array(a) => a.iter().for_each(|x| strings(x, out)),
+        Value::Object(o) => o.values().for_each(|x| strings(x, out)),
+        _ => {}
+    }
+}
+
+/// T045 on `tests/fixtures/view-hostile/` (its README, written by hand): the view data matches
+/// `expected/view.json`; the data block holds no `<`, `>` or `&` and parses back to the hostile
+/// strings exactly as written; every body is the block tree of the README's "Displayed" column
+/// (raw HTML as literal text, links as their text, images as their alt text, no destination or
+/// source, every HTML comment and so every plumb marker removed, the marker inside the fence
+/// kept as code).
+#[test]
+fn hostile_text_stays_data() {
+    let v = view(&load_fixture("view-hostile"));
+    let want = read_json(&fixture_dir("view-hostile").join("expected/view.json"));
+    assert_matches(&projected(&v.data), &want, "view-hostile");
+    assert!(v.complete);
+
+    let back = data_block_round_trip(&v.data, "view-hostile");
+    let doc = |id: &str| {
+        back["docs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["id"] == id)
+            .unwrap_or_else(|| panic!("{id}"))
+            .clone()
+    };
+    // Titles and field values, verbatim (README "Hostile strings in titles and field values").
+    let fields = |id: &str| doc(id)["fields"].clone();
+    let breakout = doc("rule-script-breakout");
+    assert_eq!(
+        breakout["label"],
+        "</script><script>window.__pwned=1</script>"
+    );
+    assert_eq!(
+        breakout["path"],
+        "Rules & 'Notes' #1 %ü/Café & 'Plan' #2 %ß.md"
+    );
+    assert_eq!(
+        fields("rule-script-breakout"),
+        json!([
+            ["owner", "<img src=x onerror=\"window.__pwned=1\">"],
+            ["status", "R&D <b>beta</b> 'x' #1"],
+            ["title", "</script><script>window.__pwned=1</script>"]
+        ])
+    );
+    assert_eq!(
+        doc("rule-script-tag")["label"],
+        "<script>window.__pwned=1</script>"
+    );
+    assert_eq!(
+        fields("rule-script-tag"),
+        json!([
+            ["owner", "\"Bob\" & 'Alice' <b>"],
+            ["status", "active"],
+            ["title", "<script>window.__pwned=1</script>"]
+        ])
+    );
+    assert_eq!(
+        fields("src-img"),
+        json!([
+            ["owner", "</script><script>window.__pwned=1</script>"],
+            ["tags", ["<svg onload=window.__pwned=1>", "&amp; &lt;"]],
+            ["title", "<img src=x onerror=\"window.__pwned=1\">"]
+        ])
+    );
+    assert_eq!(
+        fields("src-svg"),
+        json!([["title", "<svg onload=window.__pwned=1>"]])
+    );
+    assert_eq!(
+        doc("src-entities")["label"],
+        "Tom &amp; Jerry &lt;b&gt; \"double\" 'single'"
+    );
+    assert_eq!(
+        doc("src-entities")["path"],
+        "sources/Ünïcödé & 'Quote' #3 %.md"
+    );
+    assert_eq!(
+        fields("src-entities"),
+        json!([
+            ["owner", "Ünïcödé & 'Quote' #3 %"],
+            ["title", "Tom &amp; Jerry &lt;b&gt; \"double\" 'single'"]
+        ])
+    );
+    assert_eq!(back["groups"][0]["name"], "Rules & 'Notes' #1 %ü");
+
+    // Bodies (README "Hostile strings in headings and bodies"), in the serialized form of
+    // data-model.md `Block`/`Inline`. The level-1 heading is omitted.
+    let t = |s: &str| json!(["t", s]);
+    let p = |s: &str| json!(["p", [t(s)]]);
+    let h2 = |s: &str| json!(["h", 2, [t(s)]]);
+    let item = |s: &str| json!([p(s)]);
+    let bodies = [
+        (
+            "rule-script-breakout",
+            json!([
+                p("Paragraph with <script>window.__pwned=1</script> inline and click as a link."),
+                h2("<img src=x onerror=\"window.__pwned=1\">"),
+                [
+                    "ul",
+                    [
+                        item("list item <svg onload=window.__pwned=1>"),
+                        item("autolink javascript:window.__pwned=1"),
+                        item("image x")
+                    ]
+                ],
+                p("<div onclick=\"window.__pwned=1\"><b>raw div block</b></div>"),
+                p("<script>window.__pwned=1</script>"),
+                [
+                    "pre",
+                    "<script>window.__pwned=1</script>\n<img src=x onerror=\"window.__pwned=1\">\n<!-- plumb:requires src-svg -->"
+                ]
+            ]),
+        ),
+        (
+            "rule-script-tag",
+            json!([
+                h2("</script><script>window.__pwned=1</script>"),
+                p("Entities in text: Tom & Jerry <b> and \"double\" 'single' quotes."),
+                [
+                    "p",
+                    [
+                        t("Inline code: "),
+                        ["code", "<script>window.__pwned=1</script>"],
+                        t(" and "),
+                        ["code", "&amp; &lt;"],
+                        t(".")
+                    ]
+                ],
+                [
+                    "ol",
+                    [
+                        item("first <img src=x onerror=\"window.__pwned=1\">"),
+                        item("second click")
+                    ]
+                ]
+            ]),
+        ),
+        (
+            "src-img",
+            json!([
+                h2("x"),
+                [
+                    "p",
+                    [
+                        ["em", [t("Emphasis <script>window.__pwned=1</script>")]],
+                        t(" and "),
+                        ["strong", [t("strong <svg onload=window.__pwned=1>")]],
+                        t(".")
+                    ]
+                ],
+                [
+                    "pre",
+                    "<script>window.__pwned=1</script> in an indented code block"
+                ]
+            ]),
+        ),
+        (
+            "src-svg",
+            json!([
+                h2("click"),
+                p("<svg onload=window.__pwned=1> <circle r=\"1\"/> </svg>"),
+                p("Autolink javascript:window.__pwned=1 in a paragraph.")
+            ]),
+        ),
+        (
+            "src-entities",
+            json!([
+                h2("Tom & Jerry <b> \"double\" 'single'"),
+                p("Body text with an image x and a link click.")
+            ]),
+        ),
+    ];
+    for (id, want) in &bodies {
+        assert_eq!(&doc(id)["body"], want, "{id}: body");
+    }
+
+    // No link destination or image source anywhere in the data: the only `javascript:` text is
+    // the two autolinks' own text; no plumb marker in any body (the one in the fence is code).
+    let mut all = Vec::new();
+    strings(&back, &mut all);
+    let js: Vec<&String> = all.iter().filter(|s| s.contains("javascript:")).collect();
+    assert_eq!(
+        js,
+        vec![
+            "autolink javascript:window.__pwned=1",
+            "Autolink javascript:window.__pwned=1 in a paragraph."
+        ],
+        "javascript: only as autolink text"
+    );
+    for d in back["docs"].as_array().unwrap() {
+        let mut texts = Vec::new();
+        strings(&d["body"], &mut texts);
+        let markers: Vec<&String> = texts.iter().filter(|s| s.contains("plumb:")).collect();
+        let fenced = "<script>window.__pwned=1</script>\n<img src=x onerror=\"window.__pwned=1\">\n<!-- plumb:requires src-svg -->";
+        assert!(
+            markers.iter().all(|s| s.as_str() == fenced),
+            "{}: plumb marker in the body: {markers:?}",
+            d["id"]
+        );
+    }
+}
+
+/// T045: folder and file names with `<script>`-like text and quotes (which cannot be committed
+/// on every CI platform, so they exist here only in memory): the data block still holds no `<`
+/// and gives the names back exactly; the group is the folder, named as written.
+#[test]
+fn hostile_path_names_stay_data() {
+    let schema = std::fs::read_to_string(fixture_dir("view-edge").join("plumb.toml")).unwrap();
+    let mut corpus = Corpus::new(parse_schema(&schema).unwrap());
+    // `/` separates folders, so the names hold no closing tag.
+    let folder = "<script>window.__pwned=1<b onclick=\"window.__pwned=1\"> \"a\" 'b'";
+    let file = format!("{folder}/<img src=x onerror=\"window.__pwned=1\"> 'q'.md");
+    corpus.insert_file(
+        RelPath::new(&file).unwrap(),
+        "---\nid: note-path\ntype: note\ntitle: Path\n---\n\nText.\n",
+    );
+    let v = view(&corpus);
+    let back = data_block_round_trip(&v.data, "hostile path names");
+    assert_eq!(back["docs"][0]["path"], file.as_str());
+    assert_eq!(back["groups"][0]["key"], "dir");
+    assert_eq!(back["groups"][0]["name"], folder);
+}

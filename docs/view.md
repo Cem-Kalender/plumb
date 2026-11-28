@@ -88,6 +88,29 @@ view needs it.
 **Browser support**: the page is tested in Chrome (laptop and phone sizes) and uses only
 standard web features, so other current browsers are expected to work; they are not tested.
 
+## Safety
+
+The text of the documents is untrusted input: a view file of a corpus you do not trust (for
+example one attached to an outside contribution) is safe to open.
+
+- **What is rendered**: the body of a document is turned by plumb, with its CommonMark parser,
+  into a small tree of headings, paragraphs, lists, emphasis, strong text, inline code and code
+  blocks. Only that tree is in the file; the page builds it from a fixed set of elements (`h2`
+  to `h4`, `p`, `ul`, `ol`, `li`, `em`, `strong`, `code`, `pre`) with text nodes.
+- **What is shown as text**: everything else. Titles, IDs, paths, folder names, field values
+  and group names are always plain text, in the panel, the tooltip, the breadcrumb and the
+  canvas. HTML in a body (inline or as a block) is shown literally; a link shows only its text
+  and an image only its alternative text: link destinations and image sources are not in the
+  file at all. HTML comments, and so plumb's markers, are removed.
+- **Why the file is safe to open**: the data is a JSON block in which every `<`, `>` and `&`
+  is escaped, so no text can end the block or start an element; the page reads it with
+  `JSON.parse` and inserts strings only as text, never as markup (no `innerHTML`, no `eval`, no
+  attribute taken from the data). A Content-Security-Policy in the file forbids every network
+  request and every external resource (`default-src 'none'`; fonts and images only from
+  `data:`), so the page can load nothing even by mistake. Tests open a corpus full of
+  `<script>`, `</script>`, `onerror=` and `javascript:` text in a real browser and check that
+  nothing runs, nothing is loaded and every string is shown as written.
+
 ## The `[view]` table
 
 Optional, in `plumb.toml`. Without it the view is titled `Knowledge graph`, grouped by folder,
