@@ -280,3 +280,305 @@ fn not_shown_counts_references_of_shown_documents_only() {
     );
     assert!(v.data.links.is_empty());
 }
+
+// ---------------------------------------------------------------------------------------------
+// US5 (T050): `[view]` grouping, exclusion and hidden reference types
+// ---------------------------------------------------------------------------------------------
+
+/// `view-edge` with `variants/<name>.toml` as its `plumb.toml` (README "Variants").
+fn edge_variant(name: &str) -> Corpus {
+    let mut files = common::layered_files("view-edge", None);
+    let variant = files[&format!("variants/{name}.toml")].clone();
+    files.insert("plumb.toml".to_string(), variant);
+    common::corpus_from_files(&files)
+}
+
+/// The report's `[view]` parts, as JSON: `excluded`, `hidden_ref_types`, `ungrouped`.
+fn report_view_parts(v: &View) -> Value {
+    json!({
+        "excluded": v.report.excluded,
+        "hidden_ref_types": v.report.hidden_ref_types,
+        "ungrouped": v.report.ungrouped,
+    })
+}
+
+/// The data's own consistency rules (data-model.md "Validation rules"): every document in
+/// exactly one group, no empty group, links between shown documents only, incoming = distinct
+/// sources, group link weights = the links between different groups, and the layout input is
+/// exactly the shown documents and links.
+fn assert_consistent(d: &ViewData, what: &str) {
+    let mut seen = vec![0; d.docs.len()];
+    for (gi, g) in d.groups.iter().enumerate() {
+        assert!(!g.members.is_empty(), "{what}: empty group {}", g.name);
+        for &m in &g.members {
+            seen[m as usize] += 1;
+            assert_eq!(d.docs[m as usize].group, gi as u32, "{what}");
+        }
+    }
+    assert!(seen.iter().all(|&n| n == 1), "{what}: membership {seen:?}");
+    for (i, doc) in d.docs.iter().enumerate() {
+        let sources: std::collections::BTreeSet<u32> = d
+            .links
+            .iter()
+            .filter(|l| l.t == i as u32)
+            .map(|l| l.s)
+            .collect();
+        assert_eq!(doc.incoming as usize, sources.len(), "{what}: {}", doc.id);
+    }
+    let crossing = d
+        .links
+        .iter()
+        .filter(|l| d.docs[l.s as usize].group != d.docs[l.t as usize].group)
+        .count() as u32;
+    assert_eq!(
+        d.group_links.iter().map(|g| g[2]).sum::<u32>(),
+        crossing,
+        "{what}"
+    );
+    let input = plumb_core::view::layout_input(d);
+    assert_eq!(input.docs.len(), d.docs.len(), "{what}");
+    assert_eq!(input.links.len(), d.links.len(), "{what}");
+    assert_eq!(input.groups, d.groups.len(), "{what}");
+    assert_eq!(input.group_links, d.group_links, "{what}");
+}
+
+/// SC-005 (US5 scenario 1): `view-nist` with `group_by = ["family", "dir"]` and
+/// `exclude = [{ field = "status", eq = "withdrawn" }]`: groups `QX` (10) and `WK` (9), 5
+/// withdrawn documents hidden with their links, 23 links, group link weight 3, the title
+/// (hand-written `tests/fixtures/view-nist/expected/view.json`, T009).
+#[test]
+fn view_nist_matches_the_hand_written_view() {
+    let v = view(&load_fixture("view-nist"));
+    let want = read_json(&fixture_dir("view-nist").join("expected/view.json"));
+    assert_matches(&projected(&v.data), &want, "view-nist");
+    assert_consistent(&v.data, "view-nist");
+    let r = &v.report;
+    assert_eq!((r.documents, r.links, r.groups), (19, 23, 2));
+    assert_eq!(r.grouping, vec!["family".to_string(), "dir".to_string()]);
+    assert_eq!(r.title, "Control catalogue");
+    assert_eq!(
+        report_view_parts(&v),
+        json!({
+            "excluded": { "documents": 5, "by": [
+                { "field": "status", "op": "=", "value": "withdrawn", "documents": 5 }
+            ] },
+            "hidden_ref_types": [],
+            "ungrouped": [],
+        })
+    );
+    assert!(v.complete);
+    assert_eq!(v.data.not_shown, NotShown::default());
+    // The withdrawn documents are nowhere in the data.
+    for gone in [
+        "enh-qx-19-2",
+        "enh-qx-21-1",
+        "ctl-qx-21",
+        "enh-wk-40-9",
+        "enh-wk-70-1",
+    ] {
+        assert!(v.data.docs.iter().all(|d| d.id != gone), "{gone}");
+    }
+}
+
+/// Every `view-edge` variant against its hand-written expectation (README "Variants"), with
+/// the report's `excluded`, `hidden_ref_types` and `ungrouped` written by hand from the same
+/// tables.
+#[test]
+fn view_edge_variants_match_the_hand_written_views() {
+    let none = json!({ "documents": 0, "by": [] });
+    let cases = [
+        // `(no type)` holds the untyped document.
+        (
+            "type",
+            json!({ "excluded": none, "hidden_ref_types": [],
+                    "ungrouped": [{ "key": "type", "group": "(no type)", "documents": 1 }] }),
+        ),
+        // The explicit `(no family)` group (47) is not the folder `(no family)/`.
+        (
+            "family",
+            json!({ "excluded": none, "hidden_ref_types": [],
+                    "ungrouped": [{ "key": "family", "group": "(no family)", "documents": 47 }] }),
+        ),
+        // Fallback to `dir`: nothing ungrouped.
+        (
+            "family-dir",
+            json!({ "excluded": none, "hidden_ref_types": [], "ungrouped": [] }),
+        ),
+        // `ne` holds when the field is missing.
+        (
+            "exclude-ne",
+            json!({ "excluded": { "documents": 49, "by": [
+                        { "field": "status", "op": "!=", "value": "active", "documents": 49 }] },
+                    "hidden_ref_types": [], "ungrouped": [] }),
+        ),
+        // A list field containing the value; `Ärger/target` matches both selectors: once in
+        // `documents`, once in each `by` entry.
+        (
+            "list-field",
+            json!({ "excluded": { "documents": 3, "by": [
+                        { "field": "tags", "op": "=", "value": "core", "documents": 3 },
+                        { "field": "status", "op": "=", "value": "retired", "documents": 1 }] },
+                    "hidden_ref_types": [], "ungrouped": [] }),
+        ),
+        // `see-also` links removed from links, incoming counts, tops and group weights.
+        (
+            "hide-ref-types",
+            json!({ "excluded": none, "hidden_ref_types": ["see-also"], "ungrouped": [] }),
+        ),
+        // Every document excluded: the empty view.
+        (
+            "all-excluded",
+            json!({ "excluded": { "documents": 52, "by": [
+                        { "field": "status", "op": "!=", "value": "archived", "documents": 52 }] },
+                    "hidden_ref_types": [], "ungrouped": [] }),
+        ),
+    ];
+    for (name, report) in cases {
+        let v = view(&edge_variant(name));
+        let want = read_json(&fixture_dir("view-edge").join(format!("expected/{name}.json")));
+        assert_matches(&projected(&v.data), &want, name);
+        assert_consistent(&v.data, name);
+        assert_eq!(report_view_parts(&v), report, "{name}: report");
+        let r = &v.report;
+        assert_eq!(
+            (r.documents, r.links, r.groups),
+            (
+                v.data.docs.len() as u32,
+                v.data.links.len() as u32,
+                v.data.groups.len() as u32
+            ),
+            "{name}"
+        );
+        assert_eq!(r.grouping, v.data.grouping, "{name}");
+        // The excluded counts are the data's `hidden` ones.
+        assert_eq!(json!(r.excluded.by), json!(v.data.hidden.by), "{name}");
+        assert_eq!(r.excluded.documents, v.data.hidden.documents, "{name}");
+        assert_eq!(r.hidden_ref_types, v.data.hidden.ref_types, "{name}");
+        // Hiding never makes the view incomplete: the one finding hides nothing.
+        assert!(v.complete, "{name}");
+        assert_eq!(v.data.not_shown, NotShown::default(), "{name}");
+    }
+}
+
+/// Hidden reference types are gone from the layout input too (clarification Q3): the same
+/// corpus without `see-also` lays out from 9 links, not 16, and its incoming counts give the
+/// dot radii (`r = 2 + 1.4 · sqrt(incoming)`).
+#[test]
+fn hidden_reference_types_are_not_in_the_layout_input() {
+    let v = view(&edge_variant("hide-ref-types"));
+    let input = plumb_core::view::layout_input(&v.data);
+    assert_eq!(input.links.len(), 9);
+    assert!(v.data.links.iter().all(|l| l.ref_type != "see-also"));
+    let keeper = v
+        .data
+        .docs
+        .iter()
+        .find(|d| d.id == "guide-zoo-keeper")
+        .unwrap();
+    assert_eq!((keeper.incoming, keeper.r), (0, 2.0));
+    let index = v.data.docs.iter().find(|d| d.id == "guide-index").unwrap();
+    // 2 + 1.4 · sqrt(2) = 3.979…, rounded to 0.1.
+    assert_eq!((index.incoming, index.r), (2, 4.0));
+}
+
+/// A document matching an `exclude` selector is gone together with its references, also the
+/// ones from shown documents to it; a shown document's reference to an excluded one is not a
+/// "not shown" reference (it is hidden by configuration, not kept out by a finding).
+#[test]
+fn excluded_documents_take_their_links_but_are_not_not_shown() {
+    let v = view(&edge_variant("list-field"));
+    let ids: Vec<&str> = v.data.docs.iter().map(|d| d.id.as_str()).collect();
+    for gone in ["guide-zeta-source", "guide-aerger-target", "note-end"] {
+        assert!(!ids.contains(&gone), "{gone}");
+    }
+    // `guide-zoo-keeper` → `note-end` (uses-term) was a link; it is gone, and keeper is shown.
+    assert!(ids.contains(&"guide-zoo-keeper"));
+    assert_eq!(v.data.not_shown, NotShown::default());
+    assert!(v.complete);
+}
+
+/// Group identity is (key, value): a field value equal to a folder's name is another group,
+/// and a field value literally `(no family)` is not the explicit `(no family)` group. Groups
+/// with equal name and key are ordered by value, the explicit group first.
+#[test]
+fn group_identity_is_key_and_value() {
+    let schema = std::fs::read_to_string(fixture_dir("view-edge").join("plumb.toml")).unwrap()
+        + "\n[view]\ngroup_by = \"family\"\n";
+    let mut corpus = Corpus::new(parse_schema(&schema).unwrap());
+    let doc = |id: &str, family: Option<&str>| {
+        let f = family.map_or(String::new(), |f| format!("family: \"{f}\"\n"));
+        format!("---\nid: {id}\ntype: guide\ntitle: {id}\n{f}---\n\nText.\n")
+    };
+    corpus.insert_file(RelPath::new("a.md").unwrap(), &doc("guide-a", None));
+    corpus.insert_file(
+        RelPath::new("b.md").unwrap(),
+        &doc("guide-b", Some("(no family)")),
+    );
+    // An empty family does not apply (only a non-empty string does).
+    corpus.insert_file(RelPath::new("c.md").unwrap(), &doc("guide-c", Some("")));
+    let v = view(&corpus);
+    let groups: Vec<(&str, &str, bool, Vec<&str>)> = v
+        .data
+        .groups
+        .iter()
+        .map(|g| {
+            (
+                g.key.as_str(),
+                g.name.as_str(),
+                g.explicit,
+                g.members
+                    .iter()
+                    .map(|&m| v.data.docs[m as usize].id.as_str())
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        groups,
+        vec![
+            ("family", "(no family)", true, vec!["guide-a", "guide-c"]),
+            ("family", "(no family)", false, vec!["guide-b"]),
+        ]
+    );
+    assert_eq!(
+        json!(v.report.ungrouped),
+        json!([{ "key": "family", "group": "(no family)", "documents": 2 }])
+    );
+}
+
+/// The not-shown count is about findings (FR-031), exclusion about configuration (FR-013): a
+/// broken reference of an excluded document is not counted as a reference not shown (the
+/// document is not shown, by configuration), while the same reference in a shown document is.
+#[test]
+fn broken_references_of_excluded_documents_are_not_counted() {
+    let base = std::fs::read_to_string(fixture_dir("view-edge").join("plumb.toml")).unwrap();
+    let doc = |id: &str, status: &str| {
+        format!(
+            "---\nid: {id}\ntype: guide\ntitle: {id}\nstatus: {status}\nrefs:\n  see-also:\n    - note-nowhere\n---\n\nText.\n"
+        )
+    };
+    let run = |view_table: &str| {
+        let mut corpus =
+            Corpus::new(parse_schema(&format!("{base}\n[view]\n{view_table}\n")).unwrap());
+        corpus.insert_file(RelPath::new("a.md").unwrap(), &doc("guide-a", "retired"));
+        corpus.insert_file(RelPath::new("b.md").unwrap(), &doc("guide-b", "active"));
+        view(&corpus)
+    };
+    let v = run("exclude = [{ field = \"status\", eq = \"retired\" }]");
+    assert_eq!(
+        v.data.not_shown,
+        NotShown {
+            documents: 0,
+            references: 1
+        }
+    );
+    assert_eq!(v.data.hidden.documents, 1);
+    let v = run("title = \"All\"");
+    assert_eq!(
+        v.data.not_shown,
+        NotShown {
+            documents: 0,
+            references: 2
+        }
+    );
+}

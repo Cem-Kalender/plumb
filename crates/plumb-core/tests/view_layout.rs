@@ -67,10 +67,31 @@ fn assert_layout_ok(d: &ViewData, what: &str) -> usize {
 
 #[test]
 fn fixtures_satisfy_the_layout_invariants() {
-    for (name, docs) in [("invoicing", 20), ("view-nist", 24), ("view-edge", 52)] {
+    // `view-nist`: 24 files, 5 hidden by `[view] exclude` (US5).
+    for (name, docs) in [("invoicing", 20), ("view-nist", 19), ("view-edge", 52)] {
         let d = data(&load_fixture(name));
         assert_eq!(assert_layout_ok(&d, name), docs, "{name}");
         assert!(d.groups.len() > 1, "{name}");
+    }
+}
+
+/// US5: every grouping, exclusion and hidden-type variant of `view-edge` lays out within the
+/// invariants (document counts from the fixture README "Variants").
+#[test]
+fn view_edge_variants_satisfy_the_layout_invariants() {
+    for (name, docs) in [
+        ("type", 52),
+        ("family", 52),
+        ("family-dir", 52),
+        ("exclude-ne", 3),
+        ("list-field", 49),
+        ("hide-ref-types", 52),
+    ] {
+        let mut files = common::layered_files("view-edge", None);
+        let variant = files[&format!("variants/{name}.toml")].clone();
+        files.insert("plumb.toml".to_string(), variant);
+        let d = data(&common::corpus_from_files(&files));
+        assert_eq!(assert_layout_ok(&d, name), docs, "{name}");
     }
 }
 
