@@ -5,7 +5,7 @@
 //! in the page:
 //! - headings of levels 1–6 become levels 2–4 (`clamp`); the first level-1 heading (the title)
 //!   is omitted;
-//! - paragraphs, nested lists, emphasis, strong, inline code; fenced and indented code as `Pre`
+//! - paragraphs, nested lists (an ordered list keeps its start number), emphasis, strong, inline code; fenced and indented code as `Pre`
 //!   (without its final line end);
 //! - links and autolinks are their text, images their alt text: no destination or source is kept;
 //! - HTML comments (all plumb markers) are removed; any other inline or block HTML is literal
@@ -44,7 +44,8 @@ enum Frame {
     Blocks(Vec<Block>),
     /// A list item: its blocks and the inline content written directly in it (tight items).
     Item(Vec<Block>, Vec<Inline>),
-    List(bool, Vec<Vec<Block>>),
+    /// A list and its start number (`None`: unordered).
+    List(Option<u64>, Vec<Vec<Block>>),
     Para(Vec<Inline>),
     /// A heading: its level, or `None` for the omitted title.
     Heading(Option<u8>, Vec<Inline>),
@@ -126,7 +127,7 @@ impl Builder {
                     Frame::Heading(Some(level.clamp(2, 4)), Vec::new())
                 }
             }
-            Tag::List(start) => Frame::List(start.is_some(), Vec::new()),
+            Tag::List(start) => Frame::List(start, Vec::new()),
             Tag::Item => Frame::Item(Vec::new(), Vec::new()),
             Tag::Emphasis => Frame::Em(Vec::new()),
             Tag::Strong => Frame::Strong(Vec::new()),
@@ -184,7 +185,11 @@ impl Builder {
                     self.block(Block::Heading { level, inlines });
                 }
             }
-            Frame::List(ordered, items) => self.block(Block::List { ordered, items }),
+            Frame::List(start, items) => self.block(Block::List {
+                ordered: start.is_some(),
+                start,
+                items,
+            }),
             Frame::Item(mut blocks, inlines) => {
                 let inlines = trimmed(inlines);
                 if !inlines.is_empty() {

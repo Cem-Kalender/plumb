@@ -97,7 +97,10 @@ suggestion), `unknown-ref-type` (with suggestion), `duplicate` (repeated `group_
 ### Block / Inline (R6)
 
 `Block` = `Heading { level: 2..=4, inlines }` | `Para { inlines }` |
-`List { ordered: bool, items: Vec<Vec<Block>> }` | `Pre { text }`.
+`List { ordered: bool, start: Option<u64>, items: Vec<Vec<Block>> }` | `Pre { text }`
+(`start`: the number of an ordered list's first item as written, `None` for an unordered list;
+serialized as a third element `["ol", items, start]` only when it is not 1; the page sets the
+`ol`'s `start`).
 `Inline` = `Text(String)` | `Em(Vec<Inline>)` | `Strong(Vec<Inline>)` | `Code(String)` |
 `Break`. Serialized compactly as arrays, e.g. `["p", [["t","Pay within "],["strong",[["t","30 days"]]]]]`.
 

@@ -363,6 +363,7 @@ export default async function explore(ctx) {
     ctx.check(`${tag}: no script error`, errors.length === 0, errors);
     await page.close();
     await identity(ctx, v);
+    await nonFolder(ctx, v);
   }
 }
 
@@ -413,9 +414,73 @@ async function identity(ctx, v) {
   await settle();
   p = await panel(page);
   ctx.check(`${tag}: its document's breadcrumb`, p.id === 'note-real-top' && p.crumbs === '(top level)/real.md' && same(p.crumbButtons, ['(top level)']), p);
+  // An ordered list written from 3 starts at 3 (the block tree's start number).
+  const ol = await page.evaluate(() => [...document.querySelectorAll('#dbody .doc ol')].map(o => [o.start, [...o.children].map(li => li.textContent)]));
+  ctx.check(`${tag}: an ordered list keeps its start number`, same(ol, [[3, ['third step', 'fourth step']]]), ol);
   await pressEl(page, v, await page.$('#crumbs button'));
   p = await panel(page);
   ctx.check(`${tag}: that breadcrumb opens the folder named (top level), not the root`, same(p.selected, { kind: 'group', index: real }), p.selected);
   ctx.check(`${tag}: no script error`, errors.length === 0, errors);
   await page.close();
+}
+
+// US5 page parts of the panel (T053, T056; contracts/html.md "Panel"): groups that are not
+// folders. Hand-written from tests/fixtures/view-nist (`group_by = ["family", "dir"]`, withdrawn
+// documents excluded): group QX shows 10 documents in path order (byte order: `qx-17-1.md`
+// before `qx-17.md`), types in that order: 6 enhancement (qx-17-1, 17-2, 17-3, 18-1, 18-2,
+// 19-1), 3 control (qx-17, 18, 19), 1 family (families/qx.md); QX is linked with WK only. And
+// from the `view-edge` variant `family` (`group_by = "family"`): the explicit `(no family)` group,
+// whose first member by path is `(no family)/one.md` "Ohne Familie".
+async function nonFolder(ctx, v) {
+  const cases = [
+    {
+      corpus: 'view-nist', group: 'QX', kind: 'family', crumbs: 'family/QX',
+      stats: '10 documents (6 enhancement, 3 control, 1 family) · linked with 1 other group',
+      firstRow: ['Automated Review', 'controls/qx/qx-17-1.md'],
+      firstId: 'enh-qx-17-1', tip: ['QX', '10 documents · click to open the group'],
+    },
+    {
+      corpus: 'view-edge-family', group: '(no family)', kind: 'Group', crumbs: 'family/(no family)',
+      stats: null,
+      firstRow: ['Ohne Familie', '(no family)/one.md'],
+      firstId: 'guide-one', tip: ['(no family)', '47 documents · click to open the group'],
+    },
+  ];
+  for (const c of cases) {
+    const file = ctx.view(c.corpus);
+    const page = await ctx.newPage(v);
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.goto(file.url, { waitUntil: 'load' });
+    await page.evaluate(() => document.fonts.ready);
+    await ctx.sleep(300);
+    const tag = `explore ${v.name} ${c.corpus} group ${c.group}`;
+    const gi = await groupIndex(page, c.group);
+    const [x, y] = await groupScreen(page, gi);
+    if (!v.touch) {
+      await page.mouse.move(x + 1, y);
+      await page.mouse.move(x, y);
+      await ctx.sleep(60);
+      const tip = await page.evaluate(() => [...document.querySelectorAll('#tip b, #tip span')].map(e => e.textContent));
+      ctx.check(`${tag}: hover tooltip names the group and says "group"`, same(tip, c.tip), tip);
+    }
+    await press(page, v, x, y);
+    await ctx.sleep(300);
+    let p = await panel(page);
+    ctx.check(`${tag}: folder view of a non-folder group: kind, name, breadcrumb`, same(p.selected, { kind: 'group', index: gi }) && p.kind === c.kind && p.name === c.group && p.crumbs === c.crumbs && p.crumbButtons.length === 0, p);
+    ctx.check(`${tag}: zoom button says group`, p.button === 'Zoom in on this group', p.button);
+    if (c.stats) ctx.check(`${tag}: stats line`, p.stats === c.stats, p.stats);
+    ctx.check(`${tag}: rows show the path (not the file name)`, same(p.rels[1], [...c.firstRow, p.rels[1]?.[2]]), p.rels.slice(0, 3));
+    await ctx.shot(page, `explore-${c.corpus}-group-${v.name}`);
+    await pressEl(page, v, (await page.$$('#dbody .row'))[0]);
+    await settle();
+    p = await panel(page);
+    ctx.check(`${tag}: a member's breadcrumb is key / group, the group a button`, p.id === c.firstId && p.crumbs === c.crumbs && same(p.crumbButtons, [c.group]), p);
+    await ctx.shot(page, `explore-${c.corpus}-document-${v.name}`);
+    await pressEl(page, v, await page.$('#crumbs button'));
+    p = await panel(page);
+    ctx.check(`${tag}: that button opens the group`, same(p.selected, { kind: 'group', index: gi }), p.selected);
+    ctx.check(`${tag}: no script error`, errors.length === 0, errors);
+    await page.close();
+  }
 }

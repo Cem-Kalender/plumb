@@ -35,12 +35,17 @@ fn h(level: u8, inlines: Vec<Inline>) -> Block {
 fn ul(items: Vec<Vec<Block>>) -> Block {
     Block::List {
         ordered: false,
+        start: None,
         items,
     }
 }
 fn ol(items: Vec<Vec<Block>>) -> Block {
+    ol_from(1, items)
+}
+fn ol_from(start: u64, items: Vec<Vec<Block>>) -> Block {
     Block::List {
         ordered: true,
+        start: Some(start),
         items,
     }
 }
@@ -128,6 +133,27 @@ fn nested_lists_ordered_and_unordered() {
             ],
             vec![p(vec![t("c")])],
         ])]
+    );
+}
+
+#[test]
+fn ordered_lists_keep_their_start_number() {
+    // `3.` starts at 3, `0)` at 0, `1.` at 1; serialized with the start only when it is not 1.
+    let src = "3. three\n4. four\n\ntext\n\n0) zero\n\ntext\n\n1. one\n";
+    let b = blocks(src);
+    assert_eq!(
+        b,
+        vec![
+            ol_from(3, vec![vec![p(vec![t("three")])], vec![p(vec![t("four")])]]),
+            p(vec![t("text")]),
+            ol_from(0, vec![vec![p(vec![t("zero")])]]),
+            p(vec![t("text")]),
+            ol(vec![vec![p(vec![t("one")])]]),
+        ]
+    );
+    assert_eq!(
+        serde_json::to_string(&b).unwrap(),
+        r#"[["ol",[[["p",[["t","three"]]]],[["p",[["t","four"]]]]],3],["p",[["t","text"]]],["ol",[[["p",[["t","zero"]]]]],0],["p",[["t","text"]]],["ol",[[["p",[["t","one"]]]]]]]"#
     );
 }
 

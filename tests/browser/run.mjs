@@ -109,7 +109,7 @@ const corpora = {
     root: () => {
       const dir = copyCorpus(path.join(fixtures, 'view-edge'), path.join(tmp, 'corpus-view-edge-top-level'));
       fs.mkdirSync(path.join(dir, '(top level)'));
-      fs.writeFileSync(path.join(dir, '(top level)', 'real.md'), '---\nid: note-real-top\ntype: note\ntitle: In a folder named top level\n---\n\n# Real\n\nA document in a folder literally named `(top level)`.\n');
+      fs.writeFileSync(path.join(dir, '(top level)', 'real.md'), '---\nid: note-real-top\ntype: note\ntitle: In a folder named top level\n---\n\n# Real\n\nA document in a folder literally named `(top level)`.\n\n3. third step\n4. fourth step\n');
       return dir;
     },
     // `type.missing` of `untyped.md`, as `view-edge`.

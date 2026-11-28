@@ -76,7 +76,8 @@ One HTML document, UTF-8, `\n` line endings, no external reference of any kind:
 - **Folder view**: kind line (`Folder`, or the grouping key, or `Group` for `(no …)`), name (h2),
   stats line `n documents (<count> <type>, …) · linked with m other folders|groups`, button
   `Zoom in on this folder|group`, heading `Documents`, rows: colour swatch, label, file name
-  (`dir`) or path (other keys), incoming count `n ←` (blank for 0); rows sorted by path.
+  (`dir`) or path (other keys), incoming count `n ←` (blank for 0); rows sorted by path in byte
+  order (the data order of the members).
 - **Document view**: kind line (document type, or `document` when untyped), label (h2), ID in
   the monospace face (deviation 9), fields as a definition grid (all declared fields except
   `title`, lists joined with `, `, empty lists as `—`), rendered body (or, with `--no-text`, the
@@ -166,6 +167,7 @@ indices) — the last two so the tests read what was drawn (US1 T024).
 | 13 | `window.__kg` test hook. | `window.__plumbView` (R12). | Naming. |
 | 14 | No `<noscript>`, no CSP. | Both. | Edge case "no JavaScript"; defence in depth. |
 | 15 | The closed drawer keeps its shadow, which shows as a dark strip at the window's right edge (bottom edge on phones). | The closed drawer is hidden (`visibility: hidden`, no shadow) once it has slid out; it shows at once when opened. | Defect in the prototype (lead, US2). |
+| 16 | Counts always plural ("1 documents", "linked with 1 other folders", "1 link to it"). | A count of 1 is singular in the stats line, the tooltip and the header ("1 document", "1 other folder", "1 link to it"). | Grammar; the header rule "Counts of 1 are singular" applied everywhere. |
 
 ## Test obligations (SC-003)
 

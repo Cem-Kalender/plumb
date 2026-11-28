@@ -349,6 +349,8 @@ function blocks(parent, list) {
       case 'pre': parent.append(el('pre', null, b[1])); break;
       case 'ul': case 'ol': {
         const e = el(b[0]);
+        /* an ordered list keeps its start number (a number from the block tree, as a property) */
+        if (b[0] === 'ol' && typeof b[2] === 'number') e.start = b[2];
         for (const item of b[1]) {
           /* an item's first paragraph is the item's own text, as the prototype's list items */
           const li = el('li'); let rest = item;
