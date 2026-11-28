@@ -231,6 +231,13 @@ pub fn resolve(sel: &[HostSel]) -> Vec<&'static Host> {
         .collect()
 }
 
+/// The existing CI checks that stand in for a hook guarantee (contracts/parity.md, docs/ci.md):
+/// the fallback text of every parity entry whose gap they cover, the same on every host.
+pub const CI_CHECKS: &str =
+    "plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check";
+/// The CI check that stands in for the message to the user (C3).
+pub const CI_WAITING: &str = "plumb stale (exit 6 while items wait on the user)";
+
 /// FR-025: the pointer-block lines generated from `host`'s parity entries and minimum versions:
 /// one line with the minimum version of each surface, then one line per entry with a gap or
 /// caveat, naming the host, the capability, the gap and the existing CI check that stands in

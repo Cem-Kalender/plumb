@@ -290,7 +290,7 @@ const AGENTS_DOC: (&str, &str) = (
 );
 
 /// The fallback of every Codex gap (contracts/parity.md, docs/ci.md).
-const CI: &str = "plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check";
+const CI: &str = super::CI_CHECKS;
 
 /// contracts/parity.md "Codex CLI".
 static PARITY: &[ParityEntry] = &[
@@ -307,9 +307,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "unverified: issues 26751 (open) and 26729 report PostToolUse not firing for apply_patch; when it does not fire the agent gets no feedback after edits (e2e: tests/e2e/hosts/codex/run.sh)",
         ),
-        fallback: Some(
-            "plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check; before that, the guide's own steps (plumb impact, plumb requirements) and the stop check",
-        ),
+        fallback: Some(CI),
     },
     ParityEntry {
         capability: "C2",
@@ -335,7 +333,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "unverified: whether systemMessage is shown to the user (e2e: tests/e2e/hosts/codex/run.sh)",
         ),
-        fallback: Some("plumb stale (exit 6 while items wait on the user)"),
+        fallback: Some(super::CI_WAITING),
     },
     ParityEntry {
         capability: "C4",

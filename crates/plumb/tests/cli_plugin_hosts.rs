@@ -748,7 +748,7 @@ fn gemini_pointer_in_corpus_is_refused() {
 }
 
 /// FR-021, FR-025 (lead ruling): every gap or caveat of Gemini's parity entries is stated in the
-/// generated `GEMINI.md` block, with its capability and CI stand-in (none for Gemini's), plus the
+/// generated `GEMINI.md` block, with its capability and CI stand-in (or that there is none), plus the
 /// minimum versions.
 #[test]
 fn gemini_pointer_block_states_every_parity_caveat() {
@@ -765,14 +765,18 @@ fn gemini_pointer_block_states_every_parity_caveat() {
     let caveats: Vec<_> = host
         .parity
         .iter()
-        .filter_map(|e| e.gap.map(|g| (e.capability, g)))
+        .filter_map(|e| e.gap.map(|g| (e.capability, g, e.fallback)))
         .collect();
     assert_eq!(caveats.len(), 3, "{caveats:?}");
-    for (c, gap) in caveats {
+    for (c, gap, fallback) in caveats {
+        let stand_in = match fallback {
+            Some(f) => format!("CI stand-in: {f}"),
+            None => "no CI stand-in".to_string(),
+        };
         assert!(
             block
                 .lines()
-                .any(|l| *l == format!("Gemini CLI ({c}): {gap}; no CI stand-in.")),
+                .any(|l| *l == format!("Gemini CLI ({c}): {gap}; {stand_in}.")),
             "{c}: {gap}\n{block}"
         );
     }

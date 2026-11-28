@@ -6,7 +6,7 @@ Codex CLI: whether plumb's messages for the user are shown is unverified.
 Codex CLI: the project and each plumb hook must be trusted (/hooks), and trusted again after plumb plugin regenerates them.
 Codex CLI: the hooks need git and a POSIX shell (the project directory comes from git rev-parse --show-toplevel).
 Codex CLI: minimum version: Codex CLI 0.124.0.
-Codex CLI (C1): unverified: issues 26751 (open) and 26729 report PostToolUse not firing for apply_patch; when it does not fire the agent gets no feedback after edits (e2e: tests/e2e/hosts/codex/run.sh); CI stand-in: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check; before that, the guide's own steps (plumb impact, plumb requirements) and the stop check.
+Codex CLI (C1): unverified: issues 26751 (open) and 26729 report PostToolUse not firing for apply_patch; when it does not fire the agent gets no feedback after edits (e2e: tests/e2e/hosts/codex/run.sh); CI stand-in: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check.
 Codex CLI (C2): no documented cap on consecutive continuations; the user can interrupt; CI stand-in: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check.
 Codex CLI (C3): unverified: whether systemMessage is shown to the user (e2e: tests/e2e/hosts/codex/run.sh); CI stand-in: plumb stale (exit 6 while items wait on the user).
 Codex CLI (C4): the server's working directory is not documented (relative --root, unverified); trusted projects only; CI stand-in: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check.

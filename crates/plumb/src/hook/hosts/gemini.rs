@@ -233,7 +233,7 @@ static PARITY: &[ParityEntry] = &[
         ],
         sources: &[R2_HOOKS],
         gap: Some("no documented cap on repeated denied finishes"),
-        fallback: None,
+        fallback: Some(super::CI_CHECKS),
     },
     ParityEntry {
         capability: "C3",
@@ -256,7 +256,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "the MCP server's working directory is not documented, so the relative `--root` is unverified (research R9); the folder must be trusted",
         ),
-        fallback: None,
+        fallback: Some(super::CI_CHECKS),
     },
     ParityEntry {
         capability: "C5",

@@ -198,8 +198,7 @@ const CHANGELOG: (&str, &str) = (
     "2026-11-28",
 );
 
-const CI: &str =
-    "the CI checks of docs/ci.md (plumb validate, plumb stale --baseline, plumb lock --check)";
+const CI: &str = super::CI_CHECKS;
 
 /// contracts/parity.md "GitHub Copilot".
 static PARITY: &[ParityEntry] = &[
@@ -212,9 +211,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "no feedback after edits: the hook input does not document the edited file (the `edit`/`create` arguments), so no post-edit hook is generated; the Claude Code post-edit hook in `.claude/settings.json`, if present, is also run by Copilot, and whether its text reaches the agent is unverified",
         ),
-        fallback: Some(
-            "the guide's steps (plumb impact --changed, plumb requirements), the stop check, and the CI checks of docs/ci.md",
-        ),
+        fallback: Some(CI),
     },
     ParityEntry {
         capability: "C2",
@@ -240,9 +237,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "`agentStop` has no field for the user: the waiting-on-user message and the caveats are not shown",
         ),
-        fallback: Some(
-            "the guide tells the agent to tell the user the questions; CI (`plumb stale` exit 6)",
-        ),
+        fallback: Some(super::CI_WAITING),
     },
     ParityEntry {
         capability: "C4",

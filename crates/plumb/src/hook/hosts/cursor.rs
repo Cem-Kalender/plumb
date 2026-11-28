@@ -173,7 +173,7 @@ const HOOKS_DOC: (&str, &str) = ("https://cursor.com/docs/hooks", "2026-11-28");
 const MCP_DOC: (&str, &str) = ("https://cursor.com/docs/context/mcp", "2026-11-28");
 const SKILLS_DOC: (&str, &str) = ("https://cursor.com/docs/context/skills", "2026-11-28");
 const RULES_DOC: (&str, &str) = ("https://cursor.com/docs/context/rules", "2026-11-28");
-const CI: &str = "CI: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check (docs/ci.md)";
+const CI: &str = super::CI_CHECKS;
 
 /// contracts/parity.md "Cursor".
 static PARITY: &[ParityEntry] = &[
@@ -215,7 +215,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "no message to the user: the waiting-on-user message and caveats are not shown; the guide tells the agent to tell the user the questions",
         ),
-        fallback: Some(CI),
+        fallback: Some(super::CI_WAITING),
     },
     ParityEntry {
         capability: "C4",
