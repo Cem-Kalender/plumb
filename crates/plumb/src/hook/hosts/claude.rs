@@ -128,7 +128,7 @@ static PARITY: &[ParityEntry] = &[
         tests: &["hooks.rs"],
         sources: &[R0],
         gap: Some("host cap (docs/hooks.md)"),
-        fallback: None,
+        fallback: Some(super::CI_CHECKS),
     },
     ParityEntry {
         capability: "C3",
@@ -137,15 +137,17 @@ static PARITY: &[ParityEntry] = &[
         tests: &["hooks.rs"],
         sources: &[R0],
         gap: Some("interactive rendering unverified (002)"),
-        fallback: None,
+        fallback: Some(super::CI_WAITING),
     },
     ParityEntry {
         capability: "C4",
         route: "`.mcp.json` / plugin `.mcp.json`",
         level: Level::Confirmed,
-        tests: &["mcp.rs"],
+        tests: &["mcp.rs", "cli_plugin::project_layout"],
         sources: &[R0],
-        gap: None,
+        gap: Some(
+            "project layout: `${CLAUDE_PROJECT_DIR}` is not expanded in a project `.mcp.json` (Claude Code 2.1.332), so the entry has the relative `--root`, resolved against `CLAUDE_PROJECT_DIR` or the server's working directory (unverified which)",
+        ),
         fallback: None,
     },
     ParityEntry {

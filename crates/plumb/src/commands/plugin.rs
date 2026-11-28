@@ -63,10 +63,14 @@ fn refusal(code: &str, message: String, fix: String) -> PluginRefusal {
 }
 
 /// The first generated path that would be a corpus file (`plugin-in-corpus`): below the corpus
-/// root, included and not excluded by the schema.
+/// root, included and not excluded by the schema. Each path (relative to the canonical project
+/// directory `cproject`) is resolved on disk as far as it exists (symbolic links, and the
+/// on-disk spelling on a case-insensitive filesystem) before it is compared with the canonical
+/// corpus root `croot`, so `KB/gen` or a link to the root cannot hide a path inside it.
 fn in_corpus<'p>(
     schema: &plumb_core::schema::Schema,
-    root_rel: &str,
+    croot: &Path,
+    cproject: &Path,
     paths: impl Iterator<Item = &'p str>,
 ) -> Option<&'p str> {
     let set = |patterns: &[String]| {
@@ -80,12 +84,15 @@ fn in_corpus<'p>(
     };
     let (include, exclude) = (set(&schema.corpus.include)?, set(&schema.corpus.exclude)?);
     paths.into_iter().find(|p| {
-        let rel = if root_rel == "." {
-            Some(*p)
-        } else {
-            p.strip_prefix(root_rel).and_then(|r| r.strip_prefix('/'))
-        };
-        rel.is_some_and(|r| include.is_match(r) && !exclude.is_match(r))
+        let joined = cproject.join(p);
+        let resolved = crate::commands::guide::resolve(&joined).unwrap_or(joined);
+        let rel = resolved.strip_prefix(croot).ok().map(|r| {
+            r.components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/")
+        });
+        rel.is_some_and(|r| include.is_match(&r) && !exclude.is_match(&r))
     })
 }
 
@@ -182,7 +189,7 @@ pub fn run(
             .map(|f| f.path.as_str())
             .chain(b.edits.iter().map(|e| e.path.as_str()))
             .chain(b.blocks.iter().map(|k| k.path.as_str()));
-        if let Some(p) = in_corpus(&schema, &root_rel, paths) {
+        if let Some(p) = in_corpus(&schema, &croot, &cproject, paths) {
             result.refused = Some(refusal(
                 "plugin-in-corpus",
                 format!("`{p}` would be a corpus file: the schema includes it"),

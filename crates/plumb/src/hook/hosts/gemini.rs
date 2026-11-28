@@ -232,7 +232,7 @@ static PARITY: &[ParityEntry] = &[
             "host_gemini::stop_input_error_blocks",
         ],
         sources: &[R2_HOOKS],
-        gap: Some("no documented cap on repeated denied finishes"),
+        gap: Some("no documented cap on consecutive denied finishes; the user can interrupt"),
         fallback: Some(super::CI_CHECKS),
     },
     ParityEntry {
@@ -254,9 +254,9 @@ static PARITY: &[ParityEntry] = &[
         tests: &["cli_plugin_hosts::gemini_generates_the_hand_written_files"],
         sources: &[R2_CONFIG],
         gap: Some(
-            "the MCP server's working directory is not documented, so the relative `--root` is unverified (research R9); the folder must be trusted",
+            "the MCP server's working directory is not documented (the relative `--root` is unverified); project servers load only in a trusted folder",
         ),
-        fallback: Some(super::CI_CHECKS),
+        fallback: None,
     },
     ParityEntry {
         capability: "C5",
@@ -264,7 +264,9 @@ static PARITY: &[ParityEntry] = &[
         level: Level::Confirmed,
         tests: &["cli_plugin_hosts::gemini_generates_the_hand_written_files"],
         sources: &[R2_SKILLS],
-        gap: Some("the folder must be trusted; activating the skill asks the user"),
+        gap: Some(
+            "workspace skills load only in a trusted folder; activating the skill asks the user",
+        ),
         fallback: None,
     },
     ParityEntry {

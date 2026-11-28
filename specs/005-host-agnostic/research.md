@@ -42,10 +42,10 @@ Sources (all `developers.openai.com/codex/*` URLs redirect (308) to `learn.chatg
 | Input | Common `session_id`, `transcript_path`, `cwd`, `hook_event_name`, `model`, `permission_mode`, `turn_id`. `PostToolUse`: `tool_name`, `tool_use_id`, `tool_input`, `tool_response`; "`Bash` and `apply_patch` use `tool_input.command`" (the patch text). `Stop`: `stop_hook_active`, `last_assistant_message`. | confirmed; patch format in `command` **not documented** on the hooks page |
 | Output to agent | `hookSpecificOutput.additionalContext` for `PostToolUse` "is added as extra developer context"; default cap about 2,500 tokens, per handler `additionalContextLimit`; larger output saved to disk and replaced by a preview. Plain stdout ignored for `PostToolUse`. | confirmed |
 | Block finishing | `Stop` `{"decision":"block","reason":…}` → a continuation prompt that "acts as a new user prompt, using your `reason`"; `stop_hook_active` true when already continued; no host-side cap documented. Plain stdout invalid for `Stop`. | confirmed; cap: none documented |
-| User message | Common output `systemMessage` (meaning not described further); `continue`, `stopReason`; `suppressOutput` not implemented. | display to the user **unverified** |
+| User message | Common output `systemMessage` (meaning not described further at first check); `continue`, `stopReason`; `suppressOutput` not implemented. Re-check 2026-11-28 (US5/US6 review): the hooks page now says `systemMessage` is "surfaced as a warning in the UI or event stream". | display to the user **unverified** (documented now; not run end to end) |
 | Exit codes | 0 success (JSON parsed); 2 block with reason on stderr; timeout or other error = hook failure. | confirmed |
 | MCP | `.codex/config.toml` `[mcp_servers.<name>]` (trusted projects only): `command`, `args`, `env`, `env_vars`, `cwd`, `startup_timeout_sec` (10), `tool_timeout_sec` (60), `enabled`, `enabled_tools`, `disabled_tools`, `required`. | confirmed |
-| Skills | `.agents/skills/<name>/SKILL.md`, scanned from the cwd up to the repository root; frontmatter `name`, `description` required; only name, description, path enter context until used. A symlinked `.agents/skills` is not discovered (issue 11314). Trust gating not stated. | confirmed |
+| Skills | `.agents/skills/<name>/SKILL.md`, scanned from the cwd up to the repository root; frontmatter `name`, `description` required; only name, description, path enter context until used. A symlinked `.agents/skills` is not discovered (issue 11314). Re-check 2026-11-28 (US5/US6 review): the skills page now states that symlinked skill folders are supported, which supersedes issue 11314. Trust gating not stated. | confirmed (plumb writes regular files, so neither affects it) |
 | Instructions | `AGENTS.md` from the project root down to the cwd (`AGENTS.override.md` first); combined cap `project_doc_max_bytes` 32 KiB. | confirmed |
 | Versions | 0.114.0 experimental `SessionStart`/`Stop`; 0.117.0 shell-only tool hooks; **0.124.0** hooks stable, inline config, `apply_patch` and MCP observed. Latest rust-v0.172.0 (2026-11-24). Minimum for `additionalContext`, the `Stop` JSON form, `.agents/skills`, project MCP: not stated. | confirmed / partly **unverified** |
 
@@ -186,7 +186,9 @@ and no limit is documented for stop reasons; Gemini and Cursor document none.
   the hook's working directory. Missing → input error, as 002 for Claude's `tool_input.file_path`.
 - **Codex**: `tool_input.command` holds the patch text. Grammar from the Codex source
   (https://github.com/openai/codex/blob/main/codex-rs/apply-patch/src/parser.rs, checked
-  2026-11-28): `*** Begin Patch`, hunks `*** Add File: <path>`, `*** Delete File: <path>`,
+  2026-11-28; re-check 2026-11-28 in the US5/US6 review: the parser has since moved to
+  `codex-rs/apply-patch/src/streaming_parser.rs`; the grammar below was read from the old file
+  and has not been re-read in the new one): `*** Begin Patch`, hunks `*** Add File: <path>`, `*** Delete File: <path>`,
   `*** Update File: <path>` optionally followed by `*** Move to: <path>`, `*** End Patch`;
   lenient about surrounding whitespace. plumb reads only these header lines (trimmed), in order,
   de-duplicated by first appearance: added and updated files, and the target of a move; deleted

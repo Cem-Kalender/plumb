@@ -1941,3 +1941,192 @@ fn codex_hooks() {
         }
     }
 }
+
+/// Spec 005 T065: `plumb plugin --host all` (write, then `--check`, plugin and project layouts)
+/// and `plumb hook cursor stop` (blocked, complete, input error) in both formats: byte-identical
+/// output, exit code and written files under shuffled listings and 1 and 8 threads, repeated on
+/// fresh copies. (Gemini and Copilot have their own sweeps above.)
+#[test]
+fn all_hosts_and_cursor_stop() {
+    use plumb::fs::{Lister, WalkdirLister};
+    let payloads =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/hosts/cursor/payloads");
+    let shuffled = [
+        common::ShuffledLister { seed: 0x9e37_79b9 },
+        common::ShuffledLister { seed: 42 },
+    ];
+    let listers: [(&dyn Lister, usize); 5] = [
+        (&WalkdirLister, 1),
+        (&shuffled[0], 8),
+        (&shuffled[1], 1),
+        (&WalkdirLister, 8),
+        (&WalkdirLister, 1),
+    ];
+    // (edit applied to the locked invoicing copy, arguments after `--root kb`, payload file,
+    // whether `plugin --host all` runs first)
+    type Case<'a> = (Option<&'a str>, &'a [&'a str], Option<&'a str>, bool);
+    let cases: [Case; 8] = [
+        (None, &["plugin", "--host", "all"], None, false),
+        (None, &["plugin", "--host", "all", "--check"], None, true),
+        (
+            None,
+            &["plugin", "--host", "all", "--layout", "project", "--check"],
+            None,
+            true,
+        ),
+        (
+            Some("payment-terms-limits"),
+            &["hook", "cursor", "stop"],
+            Some("stop_completed.json"),
+            false,
+        ),
+        (
+            Some("new-file"),
+            &["hook", "cursor", "stop"],
+            Some("stop_completed.json"),
+            false,
+        ),
+        (
+            None,
+            &["hook", "cursor", "stop"],
+            Some("not_json.txt"),
+            false,
+        ),
+        (
+            Some("new-file"),
+            &["hook", "claude", "stop"],
+            Some("claude_stop_from_cursor.json"),
+            true,
+        ),
+        (
+            Some("payment-terms-limits"),
+            &["hook", "cursor", "stop"],
+            Some("stop_continued.json"),
+            true,
+        ),
+    ];
+    for (edit, args, payload, generate_first) in cases {
+        for fmt in ["text", "json"] {
+            let runs: Vec<(i32, String, std::collections::BTreeMap<String, String>)> = listers
+                .iter()
+                .map(|&(lister, threads)| {
+                    let p = common::hosts::project(edit);
+                    if generate_first {
+                        let out = common::run_cli(
+                            &["--root", "kb", "plugin", "--host", "all"],
+                            &p.root,
+                            &WalkdirLister,
+                            None,
+                        );
+                        assert_eq!(out.code, 0, "{}", out.stdout);
+                    }
+                    let root = p.root.to_string_lossy().to_string();
+                    let stdin = payload.map_or(String::new(), |f| {
+                        std::fs::read_to_string(payloads.join(f))
+                            .unwrap()
+                            .replace("{CWD}", &root)
+                            .replace("{ROOT}", &root)
+                    });
+                    let env = plumb::Env {
+                        cwd: p.root.clone(),
+                        lister,
+                        threads: Some(threads),
+                        claude_project_dir: None,
+                    };
+                    let mut full = vec!["plumb", "--format", fmt, "--root", "kb"];
+                    full.extend_from_slice(args);
+                    let (mut out, mut err) = (Vec::new(), Vec::new());
+                    let code = plumb::run_io(full, &env, &mut stdin.as_bytes(), &mut out, &mut err);
+                    let mut t = tree(&p.root);
+                    t.retain(|k, _| !k.starts_with(".git/"));
+                    let text = String::from_utf8(out).unwrap();
+                    (code, text.replace(&root, "<root>"), t)
+                })
+                .collect();
+            assert!(!runs[0].1.is_empty() || args[0] == "hook", "{args:?} {fmt}");
+            for r in &runs[1..] {
+                assert_eq!(&runs[0], r, "{edit:?} {args:?} {payload:?} {fmt}");
+            }
+        }
+    }
+}
+
+/// 004 T069 (SC-004): the determinism sweep of `plumb view` over every fixture corpus (each
+/// `tests/fixtures/<name>/` with a `plumb.toml`) and every `view-edge` variant schema, default
+/// and `--no-text`, text and JSON, with `--out` into the run's temporary directory: exit code,
+/// stdout and the written file (or its absence) are identical under the real and shuffled
+/// listings and with 1 and 8 threads.
+#[test]
+fn sweep_004() {
+    use plumb::fs::WalkdirLister;
+    let fixtures = fixture_dir("invoicing").parent().unwrap().to_path_buf();
+    let mut corpora: Vec<std::path::PathBuf> = std::fs::read_dir(&fixtures)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.join("plumb.toml").is_file())
+        .collect();
+    corpora.sort();
+    assert!(corpora.len() >= 29, "{} corpora", corpora.len());
+    // The `view-edge` variants: a copy with `variants/<name>.toml` as its `plumb.toml`.
+    let variants_dir = tempfile::tempdir().unwrap();
+    let mut variants: Vec<String> = std::fs::read_dir(fixture_dir("view-edge").join("variants"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    variants.sort();
+    assert!(variants.len() >= 7, "{variants:?}");
+    for v in &variants {
+        let to = variants_dir.path().join(v.trim_end_matches(".toml"));
+        copy_dir(&fixture_dir("view-edge"), &to);
+        std::fs::copy(
+            fixture_dir("view-edge").join("variants").join(v),
+            to.join("plumb.toml"),
+        )
+        .unwrap();
+        corpora.push(to);
+    }
+    let out_dir = tempfile::tempdir().unwrap();
+    let file = out_dir.path().join("view.html");
+    let file_arg = file.to_string_lossy().into_owned();
+    let mut written = 0;
+    for root in &corpora {
+        for format in ["text", "json"] {
+            for no_text in [false, true] {
+                let mut args = vec!["--format", format, "view", "--out", file_arg.as_str()];
+                if no_text {
+                    args.push("--no-text");
+                }
+                let runs: Vec<(i32, String, Option<Vec<u8>>)> =
+                    [(0usize, 1usize), (1, 8), (2, 1), (0, 8)]
+                        .iter()
+                        .map(|&(l, threads)| {
+                            let listers: [&dyn plumb::fs::Lister; 3] = [
+                                &WalkdirLister,
+                                &common::ShuffledLister { seed: 0x9e37_79b9 },
+                                &common::ShuffledLister { seed: 42 },
+                            ];
+                            let _ = std::fs::remove_file(&file);
+                            let out = common::run_cli(&args, root, listers[l], Some(threads));
+                            assert!([0, 1, 3, 5].contains(&out.code), "{root:?}: {}", out.stdout);
+                            (out.code, out.stdout, std::fs::read(&file).ok())
+                        })
+                        .collect();
+                for r in &runs[1..] {
+                    assert_eq!(runs[0].0, r.0, "{root:?} {format} {no_text}: exit code");
+                    assert_eq!(runs[0].1, r.1, "{root:?} {format} {no_text}: stdout");
+                    assert!(
+                        runs[0].2 == r.2,
+                        "{root:?} {format} {no_text}: the view file differs"
+                    );
+                }
+                written += usize::from(runs[0].2.is_some());
+            }
+        }
+    }
+    // Most corpora are views (a corpus with schema errors writes nothing, exit 3).
+    assert!(
+        written * 2 > corpora.len() * 4,
+        "{written} of {}",
+        corpora.len() * 4
+    );
+}

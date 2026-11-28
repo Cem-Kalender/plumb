@@ -49,3 +49,15 @@ Contract tests (`claude_guard.rs`):
 Risk (stated in parity.md): should Claude Code add a top-level `timestamp` to its hook input, its
 stop adapter would go silent in a repository that also has Copilot's plumb hook; `claude_payload_acts`
 and the Claude Code e2e script detect that.
+
+## 3. Defect fix: the project-layout MCP entry (found by the agent eval after 005)
+
+`plumb plugin --layout project` wrote the project `.mcp.json` entry with
+`--root ${CLAUDE_PROJECT_DIR}/<kb>`. Claude Code (2.1.332) expands `${CLAUDE_PROJECT_DIR}` in a
+plugin's `.mcp.json` only, not in a project `.mcp.json` (also not via `--mcp-config`), so the
+server got the literal text and every tool call failed with `no-corpus`. The project-layout entry
+now has the relative root, `{"command":"plumb","args":["--expect-version","<v>","--root","<kb>","mcp"]}`
+(as the other hosts' MCP entries); `plumb mcp` resolves it against `CLAUDE_PROJECT_DIR` when set,
+else its working directory (002/FR-029). The plugin layout's `<plugin>/.mcp.json` is unchanged
+(002 contracts/plugin.md). This amends the `.mcp.json` row of 002 contracts/plugin.md for
+`--layout project` only.

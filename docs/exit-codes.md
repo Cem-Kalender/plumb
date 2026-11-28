@@ -62,11 +62,12 @@ read, and report which files were replaced if a rename fails partway.
 | `view` (004) | written; no findings | written; findings (as `graph`; `complete: false` only when they kept documents or references out) | — | corpus input errors (the file is still written from the rest); the write refused (`symlink`, `not-a-file`, `missing-parent`, `plumb-file`) or failed (`write`), nothing written |
 | `check` | complete: nothing is open (exit 6 instead when every open item is escalated: waiting on the user) | blocked: unresolved dependents or non-escalated findings in changed files | — | corpus input errors (no outcome is computed; `result` is `null`) |
 | `status` | the overview was computed, whatever the state (no lock included) | — | — | corpus input errors (the overview is still printed, with the next step "fix the error") |
-| `plugin`, `plugin --check` | written or unchanged / match | refused (`root-outside-project`, `plugin-in-corpus`, `marketplace-name`) / mismatch | — | a generated or shared file cannot be read, parsed (invalid JSON) or written, or a path contains a symbolic link (nothing is written) |
+| `plugin`, `plugin --check` (with `--host`, spec 005) | written or unchanged / match | refused (`root-outside-project`, `plugin-in-corpus` for any planned path, `AGENTS.md`, `GEMINI.md` and `.agents/skills/plumb/SKILL.md` included, `marketplace-name`) / mismatch | — | a generated or shared file cannot be read, parsed (invalid JSON; an unparseable `.codex/config.toml`) or written, or a path contains a symbolic link; damaged plumb block markers in `AGENTS.md`, `GEMINI.md` or `.codex/config.toml` (code `managed-block`); `mcp_servers.plumb` defined outside plumb's block in `.codex/config.toml`; a `.cursor/hooks.json` whose `version` is not 1. Nothing is written in any of these cases |
 | `mcp` | end of input (stdin closed); tool results carry the command's exit code in `structuredContent.exit_code` | — | — | stdin or stdout fails |
-| `hook claude post-edit`, `hook claude stop` | always (errors are reported in the output) | — | — | — |
+| `hook claude post-edit`, `hook claude stop`, and the spec 005 adapters (`hook codex post-edit\|stop`, `hook gemini post-edit\|stop`, `hook copilot stop`, `hook cursor stop`) | always (errors are reported in the output, in the host's format) | — | — | — |
 
 Exit 2 is a usage error (unknown flag, missing or conflicting arguments, e.g. `plugin --layout
-project --project`) and exit 3 a schema error (no `plumb.toml` found, or one that is invalid) for
+project --project`; spec 005: an unknown `--host` name, `--layout`, `--project` or `--out` without
+`claude-code` among the hosts, an event a host does not have such as `hook copilot post-edit`) and exit 3 a schema error (no `plumb.toml` found, or one that is invalid) for
 every command except the hooks, which always exit 0. Exit 6 is listed in the rows of `stale` and
 `check`; no other command returns it. With `--format json`, the output is written for codes 0, 1, 3, 4, 5 and 6.

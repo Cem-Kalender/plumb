@@ -17,8 +17,11 @@ One HTML document, UTF-8, `\n` line endings, no external reference of any kind:
 
 1. `<!doctype html>`, `<html lang="en">`, `<meta charset="utf-8">`, viewport
    `width=device-width, initial-scale=1, viewport-fit=cover`.
-2. Content-Security-Policy meta: `default-src 'none'; script-src 'unsafe-inline';
-   style-src 'unsafe-inline'; font-src data:; img-src data:`.
+2. Content-Security-Policy meta: `default-src 'none'; script-src 'sha256-<hash>';
+   style-src 'unsafe-inline'; font-src data:; img-src data:`, where `<hash>` is the base64
+   SHA-256 of the text of the renderer's `<script>` element (item 7), computed when the page is
+   assembled (review fix, polish: no `'unsafe-inline'` for scripts, so an event-handler
+   attribute or any other inline script in the file never runs).
 3. `<title>`: the configured title (default `Knowledge graph`), HTML-escaped.
 4. `<style>`: `@font-face` rules with the embedded fonts (R8), then the prototype's style sheet
    with the deviations below.
@@ -65,10 +68,12 @@ One HTML document, UTF-8, `\n` line endings, no external reference of any kind:
   panel or search flies to it at zoom `max(k, 3.5 × kFit)`, centred in the area not covered by the
   panel; "zoom in on this folder" fits the group circle with at least `2.6 × kFit`.
 - Keeping the opened item in sight (deviation 17): the uncovered area is the canvas below the
-  56 px bar and left of the side panel (laptop) or above the bottom sheet (phone, 62 % of the
-  height). Opening a group (circle, breadcrumb or link) flies, as fly-to, so that its circle is
-  centred in the uncovered area when its centre is outside that area or closer to its edge than
-  half the circle's on-screen radius; the zoom is kept unless the circle does not fit, then it
+  bar (its measured bottom edge, deviation 19) and left of the side panel (laptop) or above the
+  bottom sheet (phone, 62 % of the height). Opening a group (circle, breadcrumb or link) flies,
+  as fly-to, so that its circle is centred in the uncovered area when its centre is outside that
+  area or closer to its edge than half the circle's on-screen radius (that margin at most a
+  quarter of the area's width or height, so a large circle centred in the middle half stays
+  where it is); the zoom is kept unless the circle does not fit, then it
   zooms out just enough (the fit with 8 % padding). Opening a document by clicking its dot flies
   at the same zoom to centre the dot when it is within 12 px of the area's edge or outside it.
   Scrolling the panel never moves the view.
@@ -178,6 +183,7 @@ indices) — the last two so the tests read what was drawn (US1 T024).
 | 16 | Counts always plural ("1 documents", "linked with 1 other folders", "1 link to it"). | A count of 1 is singular in the stats line, the tooltip and the header ("1 document", "1 other folder", "1 link to it"). | Grammar; the header rule "Counts of 1 are singular" applied everywhere. |
 | 17 | Opening a folder does not move the view; the opened circle can be under the drawer (laptop) or the sheet (phone), and a clicked dot can end up under the drawer. | The view flies so that the opened circle (or clicked dot) is centred in the area the panel leaves uncovered, zooming out only when the circle does not fit (see "Levels of detail and picking"). | Usability (owner, lead T041 review). |
 | 18 | The tooltip (z-index 4) can be drawn under the open drawer (z-index 5). | The tooltip lies above the drawer (z-index 6). | Usability (lead T041 review). |
+| 19 | `fitTo` and the panel geometry assume a 56 px bar. | The bar's measured bottom edge (re-measured on resize, when the panel opens or closes and when the fonts load) is the top of the area used by "show everything", fly-to and keeping the opened item in sight. | On phones the meta line, the notices and the search row wrap, so the bar is taller than 56 px (96 px on `view-nist`); circles were drawn under the header (lead US3 review). |
 
 ## Test obligations (SC-003)
 

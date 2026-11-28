@@ -345,3 +345,30 @@ fn build_fills_the_body_and_no_text_leaves_it_out() {
     let without = plumb_core::view::build(&corpus, &plumb_core::view::ViewInput { text: false });
     assert!(without.data.docs.iter().all(|d| d.body.is_none()));
 }
+
+/// Research R6: footnotes are kept as literal text. The reference stays `[^label]` in its
+/// paragraph; the definition is its own paragraph starting `[^label]: `, its HTML literal, its
+/// emphasis kept. A `[^x]` without a definition is plain text. A definition is not a link
+/// reference: no destination is taken from it.
+#[test]
+fn footnotes_are_literal_text() {
+    let src = "Text with a note[^1] and a lone [^x].\n\n[^1]: The *note* <b>x</b>.\n\nAfter.\n";
+    assert_eq!(
+        blocks(src),
+        vec![
+            p(vec![t("Text with a note[^1] and a lone [^x].")]),
+            p(vec![t("[^1]: The "), em(vec![t("note")]), t(" <b>x</b>.")]),
+            p(vec![t("After.")]),
+        ]
+    );
+    // A definition that holds two paragraphs: the label goes before the first one only.
+    let src = "See[^n].\n\n[^n]: First.\n\n    Second.\n";
+    assert_eq!(
+        blocks(src),
+        vec![
+            p(vec![t("See[^n].")]),
+            p(vec![t("[^n]: First.")]),
+            p(vec![t("Second.")]),
+        ]
+    );
+}

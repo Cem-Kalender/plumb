@@ -235,6 +235,9 @@ pub fn resolve(sel: &[HostSel]) -> Vec<&'static Host> {
 /// the fallback text of every parity entry whose gap they cover, the same on every host.
 pub const CI_CHECKS: &str =
     "plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check";
+/// The CI check that stands in for the version notice (C7) where a stop that says nothing cannot
+/// carry it: the generated files name the plumb version, and CI installs one (docs/ci.md).
+pub const CI_PLUGIN: &str = "plumb plugin --check (fails when the files were generated for another plumb version than CI installs)";
 /// The CI check that stands in for the message to the user (C3).
 pub const CI_WAITING: &str = "plumb stale (exit 6 while items wait on the user)";
 
@@ -263,9 +266,7 @@ pub fn gap_lines(host: &Host) -> Vec<String> {
         e.gap.map(|g| match e.fallback {
             Some(f) => format!(
                 "{} ({}): {g}; CI stand-in: {}.",
-                host.display,
-                e.capability,
-                f.strip_prefix("CI: ").unwrap_or(f)
+                host.display, e.capability, f
             ),
             None => format!("{} ({}): {g}; no CI stand-in.", host.display, e.capability),
         })
@@ -273,8 +274,29 @@ pub fn gap_lines(host: &Host) -> Vec<String> {
     lines
 }
 
+/// Text for a Markdown table cell: `|` escaped, line breaks as spaces.
+fn cell(s: &str) -> String {
+    s.replace('|', "\\|").replace('\n', " ")
+}
+
+/// One summary cell: the level, then the entry's gap or caveat text when it has one (a gap text
+/// that starts with the level, such as `unverified: …`, does not repeat it).
+fn summary_cell(e: &ParityEntry) -> String {
+    let level = e.level.as_str();
+    match e.gap {
+        Some(g) => {
+            let g = g
+                .strip_prefix(level)
+                .and_then(|r| r.strip_prefix(": "))
+                .unwrap_or(g);
+            format!("{level} — {}", cell(g))
+        }
+        None => e.level.as_str().to_string(),
+    }
+}
+
 /// The parity summary table (contracts/parity.md "Summary"): one row per capability, one column
-/// per host, the level of each entry.
+/// per host; each cell is the level of the entry followed by its gap or caveat text.
 pub fn parity_table(hosts: &[&Host]) -> String {
     let mut s = String::from("| Capability |");
     for h in hosts {
@@ -288,10 +310,60 @@ pub fn parity_table(hosts: &[&Host]) -> String {
     for (i, c) in CAPABILITIES.iter().enumerate() {
         s.push_str(&format!("| {c} |"));
         for h in hosts {
-            let level = h.parity.get(i).map_or("—", |e| e.level.as_str());
-            s.push_str(&format!(" {level} |"));
+            let text = h.parity.get(i).map_or("—".to_string(), summary_cell);
+            s.push_str(&format!(" {text} |"));
         }
         s.push('\n');
+    }
+    s
+}
+
+/// The generated parity section of docs/hosts.md (contracts/parity.md, research R11): the
+/// summary table, then per host its minimum versions and one row per entry with route, level,
+/// contract tests, sources (with the date checked), gap or caveat, and fallback.
+pub fn parity_section(hosts: &[&Host]) -> String {
+    let dash = |o: Option<&str>| o.map_or("—".to_string(), cell);
+    let mut s = parity_table(hosts);
+    for h in hosts {
+        s.push_str(&format!("\n### {}\n\n", h.display));
+        for v in h.min_versions {
+            s.push_str(&format!(
+                "- Minimum version, {}: {}. Source: {}.\n",
+                v.surface, v.version, v.source
+            ));
+        }
+        s.push_str(
+            "\n| Cap. | Route | Level | Tests | Sources (checked) | Gap or caveat | Fallback |\n",
+        );
+        s.push_str(
+            "|------|-------|-------|-------|-------------------|---------------|----------|\n",
+        );
+        for e in h.parity {
+            let tests: Vec<String> = e.tests.iter().map(|t| format!("`{t}`")).collect();
+            let sources: Vec<String> = e
+                .sources
+                .iter()
+                .map(|(src, date)| format!("{src} ({date})"))
+                .collect();
+            s.push_str(&format!(
+                "| {} | {} | {} | {} | {} | {} | {} |\n",
+                e.capability,
+                cell(e.route),
+                e.level.as_str(),
+                if tests.is_empty() {
+                    "—".into()
+                } else {
+                    cell(&tests.join(", "))
+                },
+                if sources.is_empty() {
+                    "—".into()
+                } else {
+                    cell(&sources.join("; "))
+                },
+                dash(e.gap),
+                dash(e.fallback),
+            ));
+        }
     }
     s
 }
@@ -429,7 +501,8 @@ mod tests {
         }
     }
 
-    /// FR-033: the parity table lists every registered host, the dummy one included.
+    /// FR-033: the parity table lists every registered host, the dummy one included; each cell
+    /// is the level followed by the entry's gap or caveat text.
     #[test]
     fn parity_renderer_lists_a_host_listed_only_in_the_registry() {
         let t = parity_table(HOSTS);
@@ -441,15 +514,70 @@ mod tests {
             )
         );
         assert_eq!(lines.next(), Some("|------------|---|---|---|---|---|---|"));
+        let cells = |line: &str| -> Vec<String> {
+            line.trim_matches('|')
+                .split(" | ")
+                .map(|c| c.trim().to_string())
+                .collect()
+        };
+        let c1 = cells(lines.next().unwrap());
+        assert_eq!(c1.len(), 7, "{c1:?}");
         assert_eq!(
-            lines.next(),
-            Some("| C1 | confirmed | unverified | confirmed | gap | gap | gap |")
+            (c1[0].as_str(), c1[1].as_str(), c1[6].as_str()),
+            ("C1", "confirmed", "gap — no post-edit hook")
         );
+        assert!(
+            c1[4].starts_with("gap — no feedback after edits: "),
+            "{}",
+            c1[4]
+        );
+        let c2 = cells(lines.next().unwrap());
         assert_eq!(
-            lines.next(),
-            Some("| C2 | confirmed | confirmed | confirmed | confirmed | confirmed | confirmed |")
+            (c2[1].as_str(), c2[6].as_str()),
+            ("confirmed — host cap (docs/hooks.md)", "confirmed")
+        );
+        let c4 = cells(t.lines().nth(5).unwrap());
+        assert!(
+            c4[4].starts_with(
+                "confirmed — Copilot CLI ≥ 1.0.61; `.github/mcp.json` in VS Code unverified;"
+            ),
+            "{}",
+            c4[4]
         );
         assert_eq!(t.lines().count(), 9);
+        // A gap text that starts with its level does not repeat it.
+        assert!(
+            c1[2].starts_with("unverified — issues 26751 (open) and 26729 report"),
+            "{}",
+            c1[2]
+        );
+        assert!(!t.contains("unverified — unverified"), "{t}");
+    }
+
+    /// The generated docs section: summary, then per host the minimum versions and one detail
+    /// row per entry; `|` inside a cell is escaped.
+    #[test]
+    fn parity_section_has_the_details_of_every_entry() {
+        let s = parity_section(&[&test_host::HOST]);
+        let want_head =
+            "| Capability | Test host |\n|------------|---|\n| C1 | gap — no post-edit hook |\n";
+        assert!(s.starts_with(want_head), "{s}");
+        assert!(
+            s.contains("\n### Test host\n\n- Minimum version, Test host: not stated. Source: none.\n\n| Cap. |"),
+            "{s}"
+        );
+        assert!(
+            s.contains("\n| C1 | none | gap | — | "),
+            "a gap entry without tests: {s}"
+        );
+        assert!(s.contains(" | no post-edit hook | CI |\n"), "{s}");
+        assert_eq!(s.lines().filter(|l| l.starts_with("| C1 |")).count(), 2);
+        assert_eq!(s.lines().filter(|l| l.starts_with("| C7 |")).count(), 2);
+        let gemini = parity_section(&[&gemini::HOST]);
+        assert!(
+            gemini.contains("| C1 | `AfterTool` (`write_file\\|replace`) "),
+            "{gemini}"
+        );
     }
 
     /// The host-name literals (quoted) found in source files outside `allowed`.
@@ -542,7 +670,7 @@ mod tests {
                 tests: &[],
                 sources: &[],
                 gap: Some("no route"),
-                fallback: Some("CI: plumb stale"),
+                fallback: Some("plumb stale"),
             },
         ];
         static VERSIONS: [MinVersion; 2] = [

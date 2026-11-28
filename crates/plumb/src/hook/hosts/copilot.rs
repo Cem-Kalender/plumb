@@ -226,7 +226,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "Copilot ends the turn after 8 consecutive blocks (CLI 1.0.72); hooks are in preview in VS Code and the block semantics there are unverified; only the `bash` command is generated (no `powershell`: Windows not covered)",
         ),
-        fallback: None,
+        fallback: Some(CI),
     },
     ParityEntry {
         capability: "C3",
@@ -246,9 +246,9 @@ static PARITY: &[ParityEntry] = &[
         tests: &["cli_plugin_hosts::copilot_files"],
         sources: &[ADD_MCP, CHANGELOG],
         gap: Some(
-            "Copilot CLI ≥ 1.0.61; `.github/mcp.json` in VS Code unverified; the server's working directory (relative `--root`) unverified; project servers only in a trusted folder",
+            "Copilot CLI ≥ 1.0.61; `.github/mcp.json` in VS Code unverified; the MCP server's working directory is not documented (the relative `--root` is unverified); project servers load only in a trusted folder",
         ),
-        fallback: Some(CI),
+        fallback: None,
     },
     ParityEntry {
         capability: "C5",
@@ -257,7 +257,7 @@ static PARITY: &[ParityEntry] = &[
         tests: &["cli_plugin_hosts::copilot_files"],
         sources: &[SKILLS],
         gap: Some("`.agents/skills` in VS Code unverified"),
-        fallback: Some(CI),
+        fallback: None,
     },
     ParityEntry {
         capability: "C6",
@@ -271,13 +271,13 @@ static PARITY: &[ParityEntry] = &[
     ParityEntry {
         capability: "C7",
         route: "MCP `status`, `guidance`; the notice in block reasons",
-        level: Level::Confirmed,
+        level: Level::Gap,
         tests: &[
             "host_copilot::version_mismatch_block",
             "host_copilot::version_mismatch_silent_not_shown",
         ],
         sources: &[HOOKS_REF],
         gap: Some("the version notice on a silent stop is not shown"),
-        fallback: Some(CI),
+        fallback: Some(super::CI_PLUGIN),
     },
 ];

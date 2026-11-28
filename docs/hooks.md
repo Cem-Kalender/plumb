@@ -15,6 +15,8 @@ comes from the same code as `plumb impact --changed` and `plumb lock`. They alwa
 report errors inside their output, because Claude Code treats any other exit code (except 2) as
 "let the agent continue".
 
+Other agent hosts (Codex CLI, Gemini CLI, GitHub Copilot, Cursor): [hosts.md](hosts.md).
+
 **Minimum versions**: Claude Code 2.1.143, the first version with the Stop-hook block cap that
 the stop adapter relies on (`CLAUDE_PROJECT_DIR` and its behavior after `cd` were verified with
 Claude Code 2.1.332). The example configuration below, with an absolute `--root`, also works with

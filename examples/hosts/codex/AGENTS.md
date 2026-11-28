@@ -9,6 +9,6 @@ Codex CLI: minimum version: Codex CLI 0.124.0.
 Codex CLI (C1): unverified: issues 26751 (open) and 26729 report PostToolUse not firing for apply_patch; when it does not fire the agent gets no feedback after edits (e2e: tests/e2e/hosts/codex/run.sh); CI stand-in: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check.
 Codex CLI (C2): no documented cap on consecutive continuations; the user can interrupt; CI stand-in: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check.
 Codex CLI (C3): unverified: whether systemMessage is shown to the user (e2e: tests/e2e/hosts/codex/run.sh); CI stand-in: plumb stale (exit 6 while items wait on the user).
-Codex CLI (C4): the server's working directory is not documented (relative --root, unverified); trusted projects only; CI stand-in: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check.
+Codex CLI (C4): the MCP server's working directory is not documented (the relative `--root` is unverified); project servers load only in a trusted project; no CI stand-in.
 Codex CLI (C6): 32 KiB combined AGENTS.md cap (project_doc_max_bytes); no CI stand-in.
 <!-- <<< plumb <<< -->

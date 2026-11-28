@@ -364,8 +364,13 @@ fn first_heading(content: &str) -> Option<String> {
 /// section (`anchor.required`, `anchor.format`) and the reference declarations the parser
 /// ignored (`marker.misplaced`, `marker.level1`, a reference made malformed by its layout,
 /// frontmatter `refs` entries of the wrong shape or under a duplicate key). References of
-/// documents that are not shown are not counted (the document is).
-fn references_not_shown(parsed: &crate::Parsed, shown: &BTreeSet<&str>) -> usize {
+/// documents that are not shown are not counted (the document is), nor references of a
+/// `[view] hide_ref_types` type (`hidden`): a hidden type is removed entirely (FR-014).
+fn references_not_shown(
+    parsed: &crate::Parsed,
+    shown: &BTreeSet<&str>,
+    hidden: &BTreeSet<&str>,
+) -> usize {
     use crate::graph::EdgeKind;
     use crate::model::Location;
     let mut edges: BTreeMap<(&Location, &str, &str), usize> = BTreeMap::new();
@@ -385,6 +390,10 @@ fn references_not_shown(parsed: &crate::Parsed, shown: &BTreeSet<&str>) -> usize
             continue;
         }
         for r in d.references() {
+            crate::work::lookup(hidden.len());
+            if hidden.contains(r.ref_type.as_str()) {
+                continue;
+            }
             crate::work::lookup(edges.len());
             match edges
                 .get_mut(&(&r.loc, r.ref_type.as_str(), r.target.as_str()))
@@ -394,7 +403,15 @@ fn references_not_shown(parsed: &crate::Parsed, shown: &BTreeSet<&str>) -> usize
                 None => count += 1,
             }
         }
-        count += d.unsourced_refs.len() + d.ignored_references;
+        count += d
+            .unsourced_refs
+            .iter()
+            .filter(|r| {
+                crate::work::lookup(hidden.len());
+                !hidden.contains(r.ref_type.as_str())
+            })
+            .count()
+            + d.ignored_references;
     }
     count
 }
@@ -413,7 +430,8 @@ fn references_not_shown(parsed: &crate::Parsed, shown: &BTreeSet<&str>) -> usize
 /// exactly when something is not shown or an input could not be read.
 ///
 /// References of a `[view] hide_ref_types` type are dropped before anything is counted
-/// (FR-014): they are not links, not incoming, not group link weight, not layout input.
+/// (FR-014): they are not links, not incoming, not group link weight, not layout input, and
+/// not counted as not shown.
 pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
     let parsed = corpus.parse();
     let export = crate::export::export_parsed(corpus, &parsed);
@@ -586,7 +604,7 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
             !files_of_graph.contains(p.as_str())
         })
         .count();
-    let references = references_not_shown(&parsed, &shown);
+    let references = references_not_shown(&parsed, &shown, &hidden_types);
     let not_shown = NotShown {
         documents: missing as u32,
         references: references as u32,

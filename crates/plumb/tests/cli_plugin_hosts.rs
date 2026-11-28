@@ -915,7 +915,7 @@ fn copilot_pointer_states_every_gap() {
         "after 8 consecutive blocks",
         "no `powershell`: Windows not covered",
         "hooks are in preview in VS Code and the block semantics there are unverified",
-        "the server's working directory (relative `--root`) unverified",
+        "the MCP server's working directory is not documented (the relative `--root` is unverified)",
         "`.agents/skills` in VS Code unverified",
         "the version notice on a silent stop is not shown",
     ] {
@@ -1041,5 +1041,254 @@ fn cursor_hooks_version_conflict_refused() {
             &["--root", "kb", "plugin", "--host", "cursor", "--check"],
         );
         assert_eq!(out.code, 5, "{}", out.stdout);
+    }
+}
+
+// ---- Several hosts at once (spec 005 US5, T050; contracts/cli.md "`plumb plugin` (changed)") ----
+
+/// T049, FR-029: `--host all` on a fresh project writes exactly the hand-written
+/// `examples/hosts/all/` (Claude Code's default plugin layout plus the four hosts; the skill once;
+/// one `AGENTS.md` block with the Codex, Copilot and Cursor lines in host order; the `GEMINI.md`
+/// block), with 002's result format; a second run changes nothing; `--check` matches.
+#[test]
+fn all_generates_the_hand_written_files() {
+    const WRITTEN: &str = "written .claude/plumb/.claude-plugin/plugin.json
+written .claude/plumb/.mcp.json
+written .claude/plumb/hooks/hooks.json
+written .claude/plumb/skills/plumb/SKILL.md
+written .agents/skills/plumb/SKILL.md
+written .github/hooks/plumb.json
+written .codex/hooks.json (plumb's keys)
+written .gemini/settings.json (plumb's keys)
+written .github/mcp.json (plumb's keys)
+written .cursor/hooks.json (plumb's keys)
+written .cursor/mcp.json (plumb's keys)
+written .codex/config.toml (plumb's block)
+written AGENTS.md (plumb's block)
+written GEMINI.md (plumb's block)
+plumb plugin: 14 paths written, 0 unchanged (layout plugin)
+";
+    let (_d, p) = example_project();
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "all"]);
+    assert_eq!((out.code, out.stderr.as_str()), (0, ""), "{}", out.stdout);
+    assert_eq!(out.stdout, WRITTEN);
+    let mut have = tree(&p);
+    have.retain(|k, _| !k.starts_with("kb/"));
+    assert_tree(&have, &example_files("all"));
+    // The block lines of each host, in host order, under one head.
+    let agents = String::from_utf8(have["AGENTS.md"].clone()).unwrap();
+    let pos = |s: &str| agents.find(s).unwrap_or_else(|| panic!("{s}"));
+    assert!(
+        pos("\nCodex CLI: ") < pos("\nGitHub Copilot: ")
+            && pos("\nGitHub Copilot: ") < pos("\nCursor: ")
+    );
+    assert_eq!(agents.matches("<!-- >>> plumb").count(), 1);
+    assert!(
+        !have.contains_key(".mcp.json"),
+        "root .mcp.json is Claude Code's project layout only"
+    );
+    let again = run(&p, &["--root", "kb", "plugin", "--host", "all"]);
+    assert_eq!(again.code, 0);
+    assert_eq!(
+        again.stdout,
+        WRITTEN.replace("written ", "unchanged ").replace(
+            "14 paths written, 0 unchanged",
+            "0 paths written, 14 unchanged"
+        )
+    );
+    let check = run(&p, &["--root", "kb", "plugin", "--host", "all", "--check"]);
+    assert_eq!(check.code, 0, "{}", check.stdout);
+    assert_eq!(
+        check.stdout,
+        WRITTEN.replace("written ", "match ").replace(
+            "plumb plugin: 14 paths written, 0 unchanged (layout plugin)",
+            "plumb plugin --check: match (layout plugin)"
+        )
+    );
+    // JSON: 002's result format, one entry per path in the same order.
+    let json = run(
+        &p,
+        &[
+            "--root", "kb", "--format", "json", "plugin", "--host", "all", "--check",
+        ],
+    );
+    let v: serde_json::Value = serde_json::from_str(&json.stdout).unwrap();
+    assert_eq!(v["command"], "plugin");
+    assert_eq!(v["result"]["layout"], "plugin");
+    assert_eq!(v["result"]["check"], "match");
+    assert_eq!(v["result"]["refused"], serde_json::Value::Null);
+    let paths = v["result"]["paths"].as_array().unwrap();
+    assert_eq!(paths.len(), 14);
+    assert_eq!(
+        paths[12],
+        serde_json::json!({"path": "AGENTS.md", "kind": "block", "state": "match"})
+    );
+    assert_eq!(
+        paths[6],
+        serde_json::json!({"path": ".codex/hooks.json", "kind": "keys", "state": "match"})
+    );
+    assert_eq!(paths[0]["kind"], "file");
+}
+
+/// The `<state> <path>…` lines of a `plumb plugin` run (the summary line dropped).
+fn path_lines(stdout: &str) -> Vec<String> {
+    stdout
+        .lines()
+        .filter(|l| !l.starts_with("plumb plugin"))
+        .map(str::to_string)
+        .collect()
+}
+
+/// `--check` after a schema change: exit 1 naming every out-of-date path (the two guide copies,
+/// the only files generated from the schema's descriptions), every other path `match`; exit 0
+/// after regeneration.
+#[test]
+fn all_check_after_a_schema_change() {
+    let (_d, p) = example_project();
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "all"]);
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    let written = path_lines(&out.stdout);
+    assert!(
+        written.iter().all(|l| l.starts_with("written ")),
+        "{written:?}"
+    );
+    let schema = std::fs::read_to_string(p.join("kb/plumb.toml")).unwrap();
+    let changed = schema.replacen("description = \"", "description = \"Changed. ", 1);
+    assert_ne!(changed, schema);
+    std::fs::write(p.join("kb/plumb.toml"), changed).unwrap();
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "all", "--check"]);
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    let skills = [
+        ".claude/plumb/skills/plumb/SKILL.md",
+        plumb_core::plugin::AGENTS_SKILL_FILE,
+    ];
+    let want: Vec<String> = written
+        .iter()
+        .map(|l| {
+            let rest = l.strip_prefix("written ").unwrap();
+            let state = if skills.contains(&rest) {
+                "differs"
+            } else {
+                "match"
+            };
+            format!("{state} {rest}")
+        })
+        .collect();
+    assert_eq!(path_lines(&out.stdout), want);
+    assert_eq!(want.iter().filter(|l| l.starts_with("differs ")).count(), 2);
+    assert!(
+        out.stdout.ends_with(
+            "plumb plugin --check: mismatch — 2 paths out of date (layout plugin); run plumb plugin to regenerate\n"
+        ),
+        "{}",
+        out.stdout
+    );
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "all"]);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "all", "--check"]);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+}
+
+/// The user's text outside plumb's blocks in `AGENTS.md` and `GEMINI.md` (before and after the
+/// block) does not make `--check` fail.
+#[test]
+fn all_user_text_outside_blocks_still_matches() {
+    let (_d, p) = example_project();
+    assert_eq!(
+        run(&p, &["--root", "kb", "plugin", "--host", "all"]).code,
+        0
+    );
+    for f in ["AGENTS.md", "GEMINI.md"] {
+        let t = std::fs::read_to_string(p.join(f)).unwrap();
+        std::fs::write(p.join(f), format!("# Our rules\n\n{t}\n# my notes\n")).unwrap();
+    }
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "all", "--check"]);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(
+        out.stdout.contains("match AGENTS.md (plumb's block)\n"),
+        "{}",
+        out.stdout
+    );
+    assert!(
+        out.stdout.contains("match GEMINI.md (plumb's block)\n"),
+        "{}",
+        out.stdout
+    );
+}
+
+/// A symbolic link on any planned path of `--host all`: exit 5, nothing written anywhere.
+#[cfg(unix)]
+#[test]
+fn all_symlink_on_a_planned_path_writes_nothing() {
+    for link in [
+        "AGENTS.md",
+        "GEMINI.md",
+        plumb_core::plugin::AGENTS_SKILL_FILE,
+        ".cursor/mcp.json",
+        ".github/hooks/plumb.json",
+    ] {
+        let (_d, p) = example_project();
+        let target = p.join("elsewhere.txt");
+        std::fs::write(&target, "outside\n").unwrap();
+        if let Some(parent) = std::path::Path::new(link).parent() {
+            std::fs::create_dir_all(p.join(parent)).unwrap();
+        }
+        std::os::unix::fs::symlink(&target, p.join(link)).unwrap();
+        let before = tree(&p);
+        let out = run(&p, &["--root", "kb", "plugin", "--host", "all"]);
+        assert_eq!(out.code, 5, "{link}: {}", out.stdout);
+        assert!(
+            out.stdout.contains(&format!(
+                "`{link}` is a symbolic link; plumb does not write through links"
+            )),
+            "{link}: {}",
+            out.stdout
+        );
+        assert_eq!(tree(&p), before, "{link}: nothing written");
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "outside\n");
+    }
+}
+
+/// A corpus root at the project directory whose schema includes `**/*.md`: `AGENTS.md` (the
+/// first planned path that would be a corpus file; dot directories are excluded) is refused with
+/// `plugin-in-corpus`, nothing written.
+#[test]
+fn all_pointer_in_corpus_names_agents_md() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().canonicalize().unwrap();
+    std::fs::write(
+        p.join("plumb.toml"),
+        std::fs::read_to_string(fixture_dir("invoicing").join("plumb.toml")).unwrap(),
+    )
+    .unwrap();
+    let out = run(&p, &["plugin", "--host", "all"]);
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        "plumb plugin: refused (plugin-in-corpus): `AGENTS.md` would be a corpus file: the schema includes it — fix: exclude the generated files in plumb.toml, for example with \"**/.*/**\" in [corpus] exclude, or generate them outside the corpus root\nplumb plugin: refused, nothing written\n"
+    );
+    assert_eq!(tree(&p).keys().collect::<Vec<_>>(), ["plumb.toml"]);
+}
+
+/// `--host all` is byte-identical across runs on fresh projects (files, stdout, exit code), in
+/// both formats, writing and checking.
+#[test]
+fn all_is_byte_identical_across_runs() {
+    for args in [
+        &["--root", "kb", "plugin", "--host", "all"][..],
+        &[
+            "--root", "kb", "--format", "json", "plugin", "--host", "all",
+        ],
+        &["--root", "kb", "plugin", "--host", "all", "--check"],
+    ] {
+        let once = || {
+            let (_d, p) = example_project();
+            let out = run(&p, args);
+            (out.code, out.stdout, out.stderr, tree(&p))
+        };
+        let first = once();
+        assert!(!first.1.is_empty());
+        assert_eq!(once(), first, "{args:?}");
+        assert_eq!(once(), first, "{args:?}");
     }
 }

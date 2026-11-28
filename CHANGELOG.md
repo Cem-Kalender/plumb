@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased — spec 005: other agent hosts
+
+Additive within JSON output format 1; Claude Code output unchanged. Specification:
+`specs/005-host-agnostic/spec.md`; contracts: `specs/005-host-agnostic/contracts/`; user
+documentation: [docs/hosts.md](docs/hosts.md). Ports plumb's existing hooks, MCP server and guide
+to other hosts; no new plumb behaviour.
+
+- **`plumb plugin --host <list>`**: `claude-code`, `codex`, `gemini`, `copilot`, `cursor` or
+  `all`, comma-separated or repeated; output in that order, each shared path once. Without
+  `--host`, exactly the previous behaviour and bytes. `--layout`, `--project` and `--out` apply to
+  Claude Code only (exit 2 without `claude-code`). New managed blocks in `AGENTS.md`, `GEMINI.md`
+  and `.codex/config.toml` (result `kind: "block"`); the host-neutral guide at
+  `.agents/skills/plumb/SKILL.md`. New exit-5 refusals: damaged block markers (code
+  `managed-block`), an unparseable `.codex/config.toml`, `mcp_servers.plumb` outside plumb's
+  block, a `.cursor/hooks.json` whose `version` is not 1 ([docs/exit-codes.md](docs/exit-codes.md)).
+- **New hook adapters**: `plumb hook codex post-edit|stop`, `hook gemini post-edit|stop`,
+  `hook copilot stop`, `hook cursor stop`: the Claude Code texts in each host's documented
+  format; exit 0 always. With `--format json` the payload is in `result.output`.
+- **Fix, `plumb plugin --layout project`**: the MCP entry in the project `.mcp.json` now has the
+  relative `--root <kb>` instead of `--root ${CLAUDE_PROJECT_DIR}/<kb>`, which Claude Code does
+  not expand in a project `.mcp.json` (every tool call failed with `no-corpus`). The plugin
+  layout is unchanged. Regenerate with `plumb plugin --layout project`.
+- **`plumb hook claude stop`** stays silent (JSON: `result.silent: true`) when Cursor or Copilot
+  runs it from `.claude/settings.json` and that host's own plumb stop hook is present, so the stop
+  check does not run twice (FR-013).
+- **Gaps are stated, not hidden**: the parity table in [docs/hosts.md](docs/hosts.md) is generated
+  from the host modules and checked by a test; every gap is also in the host's pointer block;
+  [docs/ci.md](docs/ci.md) lists which hook guarantee each CI check stands in for. Copilot and
+  Cursor get no post-edit feedback and no message for the user; Codex post-edit feedback is
+  unverified. End-to-end scripts per host in `tests/e2e/hosts/` (not yet run). How well
+  non-Anthropic models act on plumb's feedback is not measured.
+
 ## Unreleased — spec 004: knowledge graph view
 
 Additive within JSON output format 1. Specification: `specs/004-knowledge-graph-view/spec.md`;
