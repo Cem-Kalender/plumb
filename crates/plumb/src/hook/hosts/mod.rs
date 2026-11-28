@@ -12,6 +12,7 @@ use serde_json::Value;
 use super::{HookInput, HookOutput};
 
 pub mod claude;
+pub mod gemini;
 
 #[cfg(test)]
 mod test_host;
@@ -147,11 +148,11 @@ impl Host {
 
 /// Every host, in HostId order (data-model.md `HostId`).
 #[cfg(not(test))]
-pub static HOSTS: &[&Host] = &[&claude::HOST];
+pub static HOSTS: &[&Host] = &[&claude::HOST, &gemini::HOST];
 
 /// Every host, in HostId order, plus the dummy host of the FR-033 structural test.
 #[cfg(test)]
-pub static HOSTS: &[&Host] = &[&claude::HOST, &test_host::HOST];
+pub static HOSTS: &[&Host] = &[&claude::HOST, &gemini::HOST, &test_host::HOST];
 
 /// The `--host` value `all`.
 pub const ALL: &str = "all";
@@ -361,11 +362,14 @@ mod tests {
         let mut lines = t.lines();
         assert_eq!(
             lines.next(),
-            Some("| Capability | Claude Code | Test host |")
+            Some("| Capability | Claude Code | Gemini CLI | Test host |")
         );
-        assert_eq!(lines.next(), Some("|------------|---|---|"));
-        assert_eq!(lines.next(), Some("| C1 | confirmed | gap |"));
-        assert_eq!(lines.next(), Some("| C2 | confirmed | confirmed |"));
+        assert_eq!(lines.next(), Some("|------------|---|---|---|"));
+        assert_eq!(lines.next(), Some("| C1 | confirmed | confirmed | gap |"));
+        assert_eq!(
+            lines.next(),
+            Some("| C2 | confirmed | confirmed | confirmed |")
+        );
         assert_eq!(t.lines().count(), 9);
     }
 
@@ -436,7 +440,7 @@ mod tests {
         assert!(matches!(parse_host("all"), Ok(HostSel::All)));
         assert_eq!(
             parse_host("vim").unwrap_err(),
-            "unknown host `vim`; valid hosts: claude-code, test-host, all"
+            "unknown host `vim`; valid hosts: claude-code, gemini, test-host, all"
         );
         let both = resolve(&[
             HostSel::One(&test_host::HOST),
