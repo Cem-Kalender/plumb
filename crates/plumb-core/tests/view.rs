@@ -582,3 +582,68 @@ fn broken_references_of_excluded_documents_are_not_counted() {
         }
     );
 }
+
+/// Lead ruling (US5): a field value that is empty or whitespace-only after trimming does not
+/// apply, so the next key groups the document (here `dir`), or the `(no …)` group when none is
+/// left; any other value names its group as written, untrimmed.
+#[test]
+fn blank_field_values_fall_through_to_the_next_key() {
+    let base = std::fs::read_to_string(fixture_dir("view-edge").join("plumb.toml")).unwrap();
+    let doc = |id: &str, family: &str| {
+        format!("---\nid: {id}\ntype: guide\ntitle: {id}\nfamily: \"{family}\"\n---\n\nText.\n")
+    };
+    let run = |group_by: &str| {
+        let mut corpus =
+            Corpus::new(parse_schema(&format!("{base}\n[view]\ngroup_by = {group_by}\n")).unwrap());
+        corpus.insert_file(
+            RelPath::new("x/blank.md").unwrap(),
+            &doc("guide-blank", "   "),
+        );
+        corpus.insert_file(RelPath::new("x/tab.md").unwrap(), &doc("guide-tab", "\\t"));
+        corpus.insert_file(
+            RelPath::new("y/spaced.md").unwrap(),
+            &doc("guide-spaced", " Basis "),
+        );
+        let v = view(&corpus);
+        v.data
+            .groups
+            .iter()
+            .map(|g| {
+                (
+                    g.key.clone(),
+                    g.name.clone(),
+                    g.explicit,
+                    g.members
+                        .iter()
+                        .map(|&m| v.data.docs[m as usize].id.clone())
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let s = |x: &str| x.to_string();
+    assert_eq!(
+        run("[\"family\", \"dir\"]"),
+        vec![
+            (s("family"), s(" Basis "), false, vec![s("guide-spaced")]),
+            (
+                s("dir"),
+                s("x"),
+                false,
+                vec![s("guide-blank"), s("guide-tab")]
+            ),
+        ]
+    );
+    assert_eq!(
+        run("\"family\""),
+        vec![
+            (s("family"), s(" Basis "), false, vec![s("guide-spaced")]),
+            (
+                s("family"),
+                s("(no family)"),
+                true,
+                vec![s("guide-blank"), s("guide-tab")]
+            ),
+        ]
+    );
+}

@@ -114,7 +114,8 @@ The keys of `group_by` are tried in order; the first that **applies** groups the
 
 - `dir` always applies: the file's folder, `(top level)` for files at the corpus root;
 - `type` applies when the document has a declared document type;
-- a field applies when the document's value for it is a non-empty string.
+- a field applies when the document's value for it is a string that is not empty or only
+  whitespace; the group is named by the value as written.
 
 When no key applies (possible only when the list does not end with `dir`), the document goes to
 the group `(no <last key>)`, for example `(no family)` or `(no type)`. The page header and the

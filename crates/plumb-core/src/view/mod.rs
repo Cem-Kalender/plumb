@@ -255,14 +255,15 @@ impl GroupId {
 
 /// The group of a document (FR-010, FR-011; contracts/config.md "Applying a key"): the first
 /// key that applies — `dir` always, `type` when the document has a declared type, a field when
-/// its value is a non-empty string — else the explicit `(no <last key>)` group.
+/// its value is a string that is not empty or whitespace-only after trimming (the group is named
+/// by the value as written) — else the explicit `(no <last key>)` group.
 fn group_of(n: &crate::export::ExportNode, keys: &[GroupKey]) -> GroupId {
     for key in keys {
         let value = match key {
             GroupKey::Dir => Some(dir_of(n.path.as_str())),
             GroupKey::Type => n.doc_type.as_deref().filter(|t| !t.is_empty()),
             GroupKey::Field(f) => match n.fields.as_ref().and_then(|fs| fs.get(f)) {
-                Some(FieldValue::One(v)) if !v.is_empty() => Some(v.as_str()),
+                Some(FieldValue::One(v)) if !v.trim().is_empty() => Some(v.as_str()),
                 _ => None,
             },
         };
