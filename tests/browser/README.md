@@ -33,7 +33,9 @@ prints one `PASS`/`FAIL` line per check.
    view, exit 1 expected), the `all-excluded` variant of `view-edge` (a temporary copy with
    `variants/all-excluded.toml` as its `plumb.toml`; an empty view once `exclude` is applied,
    US5), `view-edge-top-level` (a copy of `view-edge` with a real folder named `(top level)`,
-   for the group identity checks of `explore.mjs`), `empty` (`view-edge`'s schema and no
+   for the group identity checks of `explore.mjs`), `invoicing-search` (a copy of invoicing
+   with three documents that put a result in each match class of the query `rule-payment`, for
+   `search.mjs`), `empty` (`view-edge`'s schema and no
    document) and the generated corpus
    `plumb-fixtures generate --seed 1 --files 2000` (`gen-2000`). `view-edge` and its variant
    exit 1: the untyped document's `type.missing` is a finding that hides nothing (the view is
