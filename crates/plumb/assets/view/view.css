@@ -105,8 +105,41 @@ canvas.pointing { cursor: pointer; }
 .row .n { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 .folderstats { color: var(--ink-2); font-size: 13.5px; margin: 0 0 14px; }
 .btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+/* Deviation 8: the "find a document" box (contracts/html.md "Search"), in the look of the
+   prototype's bar select (panel background, line border, 8 px radius, 16 px text: no zoom on
+   focus on phones). Its results are a list outside the bar, above the panel and the sheet
+   (z-index 7), placed under the box and kept inside the window and above the sheet by the
+   renderer; a long list scrolls itself with the panel's always-visible scrollbar. */
+.bar .find { box-sizing: border-box; width: 260px; min-width: 0; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 5px 8px; font: inherit; font-size: 16px; color: var(--ink); }
+.bar .find::placeholder { color: var(--ink-3); }
+.bar .find:focus { outline: none; border-color: var(--accent); }
+/* While the side panel is open (laptops), the bar's items wrap within the area the panel leaves
+   uncovered, so the box is never under the panel; the level text, which the panel covered in
+   the prototype, is not shown meanwhile. */
+@media (min-width: 641px) {
+  body:has(.drawer.open) .bar { padding-right: calc(min(480px, 100vw) + 16px); }
+  body:has(.drawer.open) .bar .level { display: none; }
+}
+.found { position: fixed; z-index: 7; box-sizing: border-box; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.45); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.found[hidden] { display: none; }
+@supports not selector(::-webkit-scrollbar) { .found { scrollbar-width: auto; scrollbar-color: #56607a transparent; } }
+.found::-webkit-scrollbar { width: 12px; }
+.found::-webkit-scrollbar-track { background: #191e29; border-radius: 6px; }
+.found::-webkit-scrollbar-thumb { background: #5a6580; border-radius: 6px; border: 3px solid var(--panel); min-height: 32px; }
+.found::-webkit-scrollbar-thumb:hover { background: #7a86a3; }
+.found .res { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; border: 0; background: none;
+  text-align: left; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.found .res.on { background: var(--panel-2); }
+.found .sw { width: 9px; height: 9px; border-radius: 50%; }
+.found .t { min-width: 0; }
+.found .l { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.found small { display: block; color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.found .note { padding: 7px 8px; color: var(--ink-3); font-size: 12.5px; }
 @media (max-width: 640px) {
   .drawer { top: 38vh; height: auto; max-height: 62dvh; width: 100vw; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; transform: translateY(100%); }
   .bar .level { display: none; }
+  .bar .find { flex: 1 1 100%; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer:not(.open) { transition: none; } }

@@ -17,6 +17,7 @@
 <div class="bar">
   <h1 class="title" id="title"></h1>
   <span class="meta" id="meta">Loading…</span>
+  <input class="find" id="find" type="search" placeholder="Find a document" aria-label="Find a document" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="found">
   <span class="level" id="level"></span>
   <div class="notshown" id="notshown" hidden></div>
 </div>
@@ -25,6 +26,7 @@
 <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show everything">⤢</button>
   <span class="lg" id="legend"></span></div>
 <div class="tip" id="tip" hidden></div>
+<div class="found" id="found" role="listbox" aria-label="Documents found" hidden></div>
 <aside class="drawer" id="drawer" aria-label="Details"><div class="dhead"><div class="crumbs" id="crumbs"></div><button class="x" id="close" aria-label="Close">✕</button></div><div class="dbody" id="dbody" tabindex="0"></div><div class="more" id="more" hidden>Scroll for more ↓</div></aside>
 <script type="application/json" id="plumb-view-data">{{data}}</script>
 <script>

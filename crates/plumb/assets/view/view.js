@@ -458,6 +458,116 @@ $('#drawer').addEventListener('transitionend', moreHint);
 addEventListener('resize', () => requestAnimationFrame(moreHint));
 addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 
+/* ---- search (deviation 8; contracts/html.md "Search", FR-030) ----
+   Matching on every input: the trimmed, lowercased query as a substring of the lowercased
+   label, ID and path. Classes: ID equal to the query; ID or label starting with it; other
+   matches; within a class the data order, which is the path order (data-model.md `docs`). At
+   most 8 rows, then "n more — keep typing". The list lives outside the bar so that it lies above
+   the panel and the bottom sheet; `placeFound` keeps it under the box, inside the window and
+   above the sheet. Keys typed in the box stay in the box (they never reach the graph). */
+const find = $('#find'), found = $('#found'), FOUND_MAX = 8;
+let hits = [], hit = -1, lowered = null;
+function matches(text) {
+  const t = text.trim().toLowerCase();
+  if (!t) return null;
+  if (!lowered) lowered = D.map(n => [n.label.toLowerCase(), n.id.toLowerCase(), n.path.toLowerCase()]);
+  const equal = [], prefix = [], other = [];
+  for (let i = 0; i < D.length; i++) {
+    const [l, id, p] = lowered[i];
+    if (id === t) equal.push(i);
+    else if (id.startsWith(t) || l.startsWith(t)) prefix.push(i);
+    else if (l.includes(t) || id.includes(t) || p.includes(t)) other.push(i);
+  }
+  return equal.concat(prefix, other);
+}
+function showFound() {
+  const all = matches(find.value);
+  if (all === null) { closeFound(); return; }
+  clear(found);
+  hits = all.slice(0, FOUND_MAX); hit = hits.length ? 0 : -1;
+  if (!hits.length) found.append(el('div', 'note', 'No document matches'));
+  hits.forEach((i, j) => {
+    const n = D[i], b = el('button', 'res');
+    b.type = 'button'; b.tabIndex = -1; b.id = 'found-' + j; b.setAttribute('role', 'option');
+    const sw = el('span', 'sw'); sw.style.background = color[n.group];
+    const t = el('span', 't'); t.append(el('span', 'l', n.label), el('small', null, n.path));
+    b.append(sw, t);
+    b.addEventListener('click', () => chooseFound(j));
+    b.addEventListener('pointermove', () => { if (hit !== j) highlightFound(j, false); });
+    found.append(b);
+  });
+  if (all.length > FOUND_MAX) found.append(el('div', 'note', `${(all.length - FOUND_MAX).toLocaleString('en-US')} more — keep typing`));
+  found.hidden = false; find.setAttribute('aria-expanded', 'true');
+  found.scrollTop = 0;
+  placeFound();
+  highlightFound(hit, false);
+}
+function closeFound() {
+  found.hidden = true; hits = []; hit = -1;
+  find.setAttribute('aria-expanded', 'false'); find.removeAttribute('aria-activedescendant');
+}
+/* Under the box, inside the visible window, above the bottom sheet when it is open; at least
+   as wide as the box (360 px on wide windows), never past the window's edge. */
+function placeFound() {
+  if (found.hidden) return;
+  const r = find.getBoundingClientRect(), vv = window.visualViewport;
+  const winH = vv ? vv.offsetTop + vv.height : innerHeight, winW = innerWidth;
+  const d = $('#drawer'), sheet = d.classList.contains('open') && winW <= 640 ? d.offsetTop : winH;
+  const w = Math.min(Math.max(r.width, winW > 640 ? 360 : 0), winW - 16);
+  const left = Math.max(8, Math.min(r.left, winW - 8 - w)), top = r.bottom + 4;
+  found.style.left = left + 'px'; found.style.top = top + 'px'; found.style.width = w + 'px';
+  found.style.maxHeight = Math.max(0, Math.min(winH, sheet) - 8 - top) + 'px';
+}
+function highlightFound(j, scroll) {
+  [...found.querySelectorAll('.res')].forEach((b, x) => { b.classList.toggle('on', x === j); b.setAttribute('aria-selected', String(x === j)); });
+  hit = j;
+  if (j < 0) { find.removeAttribute('aria-activedescendant'); return; }
+  find.setAttribute('aria-activedescendant', 'found-' + j);
+  if (scroll) {
+    /* the list scrolls itself (never the page) to show the highlighted row */
+    const b = $('#found-' + j);
+    if (b.offsetTop < found.scrollTop) found.scrollTop = b.offsetTop;
+    else if (b.offsetTop + b.offsetHeight > found.scrollTop + found.clientHeight) found.scrollTop = b.offsetTop + b.offsetHeight - found.clientHeight;
+  }
+}
+/* Choosing flies to the document at the document level and opens its view at the top. */
+function chooseFound(j) {
+  const i = hits[j];
+  if (i === undefined) return;
+  closeFound(); find.blur();
+  openDoc(i);
+}
+find.addEventListener('input', showFound);
+find.addEventListener('focus', () => { if (find.value.trim()) showFound(); });
+find.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (found.hidden) { showFound(); return; }
+    if (hits.length) highlightFound((hit + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length, true);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (!found.hidden && hit >= 0) chooseFound(hit);
+  } else if (e.key === 'Escape') {
+    /* the first Esc closes the list, the next one the panel (the text stays) */
+    e.preventDefault();
+    if (!found.hidden) closeFound(); else closeDrawer();
+  }
+});
+/* A press in the list keeps the focus in the box (so a click or tap reaches the row); leaving
+   the box closes the list. */
+found.addEventListener('mousedown', e => e.preventDefault());
+find.addEventListener('blur', e => { if (!found.contains(e.relatedTarget)) closeFound(); });
+/* `/` focuses the box when the focus is not in a text field. */
+addEventListener('keydown', e => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const a = document.activeElement;
+  if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) return;
+  e.preventDefault(); find.focus(); find.select();
+});
+addEventListener('resize', placeFound);
+if (window.visualViewport) visualViewport.addEventListener('resize', placeFound);
+
 /* ---- window ---- */
 addEventListener('resize', () => { if (!V) return; resize(); draw(); });
 

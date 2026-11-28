@@ -167,7 +167,7 @@ indices) — the last two so the tests read what was drawn (US1 T024).
 | 5 | Texts always say "folders". | "groups"/"group" (and the key name in the meta line) when not grouped by folder. | Correct wording for categories. |
 | 6 | No `(no …)` groups, no hidden-types or incompleteness notice. | Explicit `(no <key>)` groups with their header count; hidden types; the "Not shown" line. | FR-011, FR-014, FR-031. |
 | 7 | Always includes text. | `--no-text` and its panel line. | FR-034. |
-| 8 | No search. | The search box above. | FR-030. |
+| 8 | No search. | The search box above, in the look of the prototype's bar select; its results list lies above the panel and the sheet, inside the window and never under the sheet (a long list scrolls itself with an always-visible scrollbar). While the side panel is open (laptops) the bar's items wrap within the area left of it, so the box is never under the panel; the level text, which the panel covered in the prototype, is not shown meanwhile. | FR-030; owner request (search, usable on the phone). |
 | 9 | Document view without ID. | ID shown under the title. | Search matches IDs; the reader must see them. |
 | 10 | Dot size and counts from links (pair × type); subtitle always the top member. | Distinct linking documents; no subtitle when no member has incoming links. | Clarification Q4, FR-019. |
 | 11 | Layout by d3-force in node (trigonometric start, random-free). | Same forces and constants in Rust with `+ − × ÷ sqrt` (R2–R4); positions differ in detail. | FR-015, FR-016. |

@@ -70,7 +70,9 @@ const emptyPoint = page => page.evaluate(() => {
   const h = window.__plumbView, gs = h.groups();
   const d = document.getElementById('drawer');
   const r = d.classList.contains('open') ? d.getBoundingClientRect() : null;
-  for (let y = 90; y < innerHeight * 0.36; y += 10) {
+  /* below the bar, whose height depends on its rows (the search box has its own row on phones) */
+  const barBottom = document.querySelector('.bar').getBoundingClientRect().bottom;
+  for (let y = Math.max(90, Math.ceil(barBottom) + 10); y < innerHeight * 0.36; y += 10) {
     for (let x = 20; x < innerWidth - 20; x += 10) {
       if (r && x >= r.left && y >= r.top) continue;
       if (gs.every(g => { const [cx, cy] = h.toScreen(g.x, g.y); return Math.hypot(cx - x, cy - y) > g.r * h.zoom() + 6; })) return [x, y];
@@ -127,7 +129,8 @@ export default async function dragSuite(ctx) {
     // that circle (or close the panel).
     const other = await page.evaluate(phone => {
       const h = window.__plumbView, gs = h.groups();
-      const free = (x, y) => y > 70 && (phone ? y < innerHeight * 0.36 : y < innerHeight - 70 && x < innerWidth - 480) && x > 10;
+      const barBottom = document.querySelector('.bar').getBoundingClientRect().bottom;
+      const free = (x, y) => y > Math.max(70, barBottom + 10) && (phone ? y < innerHeight * 0.36 : y < innerHeight - 70 && x < innerWidth - 480) && x > 10;
       for (const g of gs) {
         if (g.name === 'definitions') continue;
         const [x, y] = h.toScreen(g.x, g.y);
