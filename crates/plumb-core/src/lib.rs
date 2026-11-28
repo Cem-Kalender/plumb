@@ -14,6 +14,7 @@ pub mod hints;
 pub mod impact;
 mod json_text;
 pub mod lockfile;
+pub mod managed_block;
 pub mod mcp_tools;
 pub mod mentions;
 pub mod model;

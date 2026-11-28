@@ -22,7 +22,7 @@ use plumb_core::output::{Envelope, OutputError};
 use plumb_core::{Corpus, InputError, InputErrorKind};
 use serde::Serialize;
 
-use crate::cli::{Cli, Command, Format, HookAgent};
+use crate::cli::{Cli, Command, Format};
 use crate::exit::Exit;
 use crate::fs::{Lister, LoadError, load_corpus};
 
@@ -140,9 +140,7 @@ pub(crate) fn dispatch(
             let _ = writeln!(err, "plumb impact: --baseline applies only with --changed");
             Exit::Usage.code()
         }
-        Command::Hook {
-            agent: HookAgent::Claude { event },
-        } => commands::hook::run(cli, env, event, input, out),
+        Command::Hook { agent } => commands::hook::run(cli, env, agent, input, out),
         Command::Requirements { target, soft } => {
             commands::requirements::run(cli, env, target, *soft, out)
         }
@@ -224,6 +222,7 @@ pub(crate) fn dispatch(
             commands::ref_profile::run(cli, env, ref_type.as_deref(), out)
         }
         Command::Plugin {
+            host,
             layout,
             project,
             out: out_arg,
@@ -232,9 +231,13 @@ pub(crate) fn dispatch(
             cli,
             env,
             commands::plugin::Args {
+                hosts: host,
+                layout_given: layout.is_some(),
                 layout: match layout {
-                    crate::cli::PluginLayout::Plugin => plumb_core::plugin::Layout::Plugin,
-                    crate::cli::PluginLayout::Project => plumb_core::plugin::Layout::Project,
+                    None | Some(crate::cli::PluginLayout::Plugin) => {
+                        plumb_core::plugin::Layout::Plugin
+                    }
+                    Some(crate::cli::PluginLayout::Project) => plumb_core::plugin::Layout::Project,
                 },
                 project: *project,
                 out: out_arg.as_deref(),

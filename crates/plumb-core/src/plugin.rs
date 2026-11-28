@@ -29,6 +29,41 @@ pub const SETTINGS_FILE: &str = ".claude/settings.json";
 pub const PROJECT_MCP_FILE: &str = ".mcp.json";
 /// The repository marketplace file (`plugin` layout with `--project`).
 pub const MARKETPLACE_FILE: &str = ".claude-plugin/marketplace.json";
+/// The skill every host other than Claude Code reads (spec 005 research R13).
+pub const AGENTS_SKILL_FILE: &str = ".agents/skills/plumb/SKILL.md";
+
+/// The instructions file of Codex, Copilot and Cursor with plumb's managed block (spec 005
+/// research R13).
+pub const AGENTS_FILE: &str = "AGENTS.md";
+
+/// The lines every pointer block starts with (spec 005 FR-021): the corpus root and the skill.
+/// The hosts' own lines (gaps, conditions) follow.
+pub fn pointer_head(root: &str) -> Vec<String> {
+    vec![
+        format!(
+            "The plumb corpus root is `{root}`, relative to the project directory (the repository root)."
+        ),
+        format!(
+            "Read `{AGENTS_SKILL_FILE}` before creating, editing, moving or deleting knowledge base files; use the `plumb` MCP tools."
+        ),
+    ]
+}
+
+/// The guide at [`AGENTS_SKILL_FILE`]: the existing guide with MCP access and the host-neutral
+/// wording of the project directory (spec 005 research R12).
+pub fn agents_skill(schema: &Schema, root: &str) -> PluginFile {
+    PluginFile {
+        path: AGENTS_SKILL_FILE.to_string(),
+        content: generate_for(
+            schema,
+            &CorpusRoot {
+                path: root.to_string(),
+                base: RootBase::AgentsProjectDir,
+            },
+            Access::Mcp,
+        ),
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layout {
@@ -90,6 +125,16 @@ pub enum JsonOp {
         marker: String,
         value: Value,
     },
+    /// Set the value at the key path when the key is absent; a different existing value is an
+    /// error (spec 005: Cursor's `.cursor/hooks.json` `version`, which must be 1).
+    Require { keys: Vec<String>, value: Value },
+    /// In the flat array at the key path (spec 005: Cursor's `hooks.<event>`), replace in place
+    /// the first entry whose `command` starts with `plumb ` and contains `marker` (or append).
+    UpsertEntry {
+        keys: Vec<String>,
+        marker: String,
+        value: Value,
+    },
 }
 
 /// The edits of one shared JSON file.
@@ -100,11 +145,62 @@ pub struct JsonEdit {
     pub ops: Vec<JsonOp>,
 }
 
-/// data-model.md `PluginBundle`.
-#[derive(Clone, Debug, PartialEq)]
+/// plumb's managed block in a file shared with the user (spec 005 research R13): the lines every
+/// host shares (`head`) and each selected host's own lines.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlockEdit {
+    /// Relative to the project directory.
+    pub path: String,
+    pub style: crate::managed_block::Style,
+    pub head: Vec<String>,
+    pub lines: Vec<String>,
+}
+
+impl BlockEdit {
+    /// The block's content: the head, then the hosts' lines.
+    pub fn block(&self) -> crate::managed_block::ManagedBlock {
+        crate::managed_block::ManagedBlock {
+            style: self.style,
+            content: self.head.iter().chain(&self.lines).cloned().collect(),
+        }
+    }
+}
+
+/// data-model.md `PluginBundle` (spec 005: plus managed blocks).
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct PluginBundle {
     pub files: Vec<PluginFile>,
     pub edits: Vec<JsonEdit>,
+    pub blocks: Vec<BlockEdit>,
+}
+
+/// The bundles of several hosts as one (spec 005 data-model.md "Generated files"), each path
+/// planned once, in the order of first appearance: an owned file once (the first host's
+/// content; hosts sharing a path generate the same file); a shared JSON file's operations in
+/// host order; a managed block with the first host's head and every host's lines in host
+/// order. One bundle is returned unchanged.
+pub fn merge(bundles: Vec<PluginBundle>) -> PluginBundle {
+    let mut out = PluginBundle::default();
+    for b in bundles {
+        for f in b.files {
+            if !out.files.iter().any(|x| x.path == f.path) {
+                out.files.push(f);
+            }
+        }
+        for e in b.edits {
+            match out.edits.iter_mut().find(|x| x.path == e.path) {
+                Some(x) => x.ops.extend(e.ops),
+                None => out.edits.push(e),
+            }
+        }
+        for k in b.blocks {
+            match out.blocks.iter_mut().find(|x| x.path == k.path) {
+                Some(x) => x.lines.extend(k.lines),
+                None => out.blocks.push(k),
+            }
+        }
+    }
+    out
 }
 
 /// The `result` of `plumb plugin` (contracts/plugin.md).
@@ -126,7 +222,8 @@ pub struct PluginResult {
 pub struct PluginPath {
     /// Relative to the project directory.
     pub path: String,
-    /// `file` (owned by plumb) or `keys` (plumb's keys in a shared JSON file).
+    /// `file` (owned by plumb), `keys` (plumb's keys in a shared JSON file) or `block` (plumb's
+    /// managed block in a shared text file, spec 005).
     pub kind: String,
     /// Writing: `written` or `unchanged`. `--check`: `match`, `missing` or `differs`.
     pub state: String,
@@ -194,11 +291,20 @@ fn hook_groups(root: &str, version: &str) -> (Value, Value) {
     )
 }
 
-/// The MCP server entry.
-fn mcp_server(root: &str, version: &str) -> Value {
+/// The MCP server entry. Inside the plugin (`.claude/plumb/.mcp.json`) the root is
+/// `${CLAUDE_PROJECT_DIR}/<root>`, which Claude Code expands in plugin files. In the project
+/// `.mcp.json` of `--layout project` Claude Code does not expand `${CLAUDE_PROJECT_DIR}` (found
+/// by the agent eval with Claude Code 2.1.332), so the root is the relative `<root>`, resolved
+/// by plumb against the project directory as for the other hosts' MCP entries.
+fn mcp_server(root: &str, version: &str, in_plugin: bool) -> Value {
+    let root = if in_plugin {
+        root_arg(root, false)
+    } else {
+        root.to_string()
+    };
     json!({
         "command": "plumb",
-        "args": ["--expect-version", version, "--root", root_arg(root, false), "mcp"]
+        "args": ["--expect-version", version, "--root", root, "mcp"]
     })
 }
 
@@ -233,7 +339,7 @@ pub fn bundle(req: &PluginRequest<'_>) -> PluginBundle {
                 PluginFile {
                     path: at(".mcp.json"),
                     content: pretty(
-                        &json!({"mcpServers": {"plumb": mcp_server(req.root, req.version)}}),
+                        &json!({"mcpServers": {"plumb": mcp_server(req.root, req.version, true)}}),
                     ),
                 },
                 PluginFile {
@@ -290,9 +396,14 @@ pub fn bundle(req: &PluginRequest<'_>) -> PluginBundle {
             } else {
                 Vec::new()
             };
-            PluginBundle { files, edits }
+            PluginBundle {
+                files,
+                edits,
+                blocks: Vec::new(),
+            }
         }
         Layout::Project => PluginBundle {
+            blocks: Vec::new(),
             files: vec![PluginFile {
                 path: crate::guide::DEFAULT_PATH.to_string(),
                 content: guide,
@@ -302,7 +413,7 @@ pub fn bundle(req: &PluginRequest<'_>) -> PluginBundle {
                     path: PROJECT_MCP_FILE.to_string(),
                     ops: vec![JsonOp::Set {
                         keys: keys(&["mcpServers", "plumb"]),
-                        value: mcp_server(req.root, req.version),
+                        value: mcp_server(req.root, req.version, false),
                     }],
                 },
                 JsonEdit {
@@ -323,6 +434,14 @@ pub fn bundle(req: &PluginRequest<'_>) -> PluginBundle {
             ],
         },
     }
+}
+
+/// Whether `entry` (a flat hook entry) is plumb's: its `command` starts with `plumb ` and
+/// contains `marker`.
+fn is_plumb_entry(entry: &Value, marker: &str) -> bool {
+    entry["command"]
+        .as_str()
+        .is_some_and(|c| c.starts_with("plumb ") && c.contains(marker))
 }
 
 /// Whether `group` (a hook matcher group) holds only plumb hook commands containing `marker`.
@@ -369,7 +488,23 @@ pub fn apply_ops(doc: &mut serde_json::Map<String, Value>, ops: &[JsonOp]) -> Re
                     o.insert(last.clone(), value.clone());
                 }
             }
-            JsonOp::UpsertNamed { keys, name, value } => {
+            JsonOp::Require { keys, value } => {
+                let (last, parents) = keys.split_last().expect("key paths are not empty");
+                let o = object_at(doc, parents)?;
+                match o.get(last) {
+                    None => {
+                        o.insert(last.clone(), value.clone());
+                    }
+                    Some(have) if have == value => {}
+                    Some(have) => {
+                        return Err(format!(
+                            "at `{}` {have}, but plumb's entries are written for {value}",
+                            keys.join(".")
+                        ));
+                    }
+                }
+            }
+            JsonOp::UpsertNamed { keys, value, .. } | JsonOp::UpsertEntry { keys, value, .. } => {
                 let (last, parents) = keys.split_last().expect("key paths are not empty");
                 let o = object_at(doc, parents)?;
                 let arr = o
@@ -377,7 +512,12 @@ pub fn apply_ops(doc: &mut serde_json::Map<String, Value>, ops: &[JsonOp]) -> Re
                     .or_insert_with(|| Value::Array(Vec::new()))
                     .as_array_mut()
                     .ok_or_else(|| format!("`{}` is not a JSON array", keys.join(".")))?;
-                match arr.iter_mut().find(|v| v["name"] == json!(name)) {
+                let found = arr.iter_mut().find(|v| match op {
+                    JsonOp::UpsertNamed { name, .. } => v["name"] == json!(name),
+                    JsonOp::UpsertEntry { marker, .. } => is_plumb_entry(v, marker),
+                    _ => false,
+                });
+                match found {
                     Some(slot) => *slot = value.clone(),
                     None => arr.push(value.clone()),
                 }
@@ -436,10 +576,12 @@ fn edit_text(text: &str, op: &JsonOp) -> Option<String> {
     use crate::json_text::{Style, append, items, member, parse, remove, replace, source};
     let style = Style::of(text);
     let (keys, value, missing): (Vec<String>, &Value, Value) = match op {
-        JsonOp::Set { keys, value } | JsonOp::Default { keys, value } => {
-            (keys.clone(), value, value.clone())
+        JsonOp::Set { keys, value }
+        | JsonOp::Default { keys, value }
+        | JsonOp::Require { keys, value } => (keys.clone(), value, value.clone()),
+        JsonOp::UpsertNamed { keys, value, .. } | JsonOp::UpsertEntry { keys, value, .. } => {
+            (keys.clone(), value, json!([value]))
         }
-        JsonOp::UpsertNamed { keys, value, .. } => (keys.clone(), value, json!([value])),
         JsonOp::UpsertHook { event, value, .. } => (
             vec!["hooks".to_string(), event.clone()],
             value,
@@ -470,14 +612,19 @@ fn edit_text(text: &str, op: &JsonOp) -> Option<String> {
     let parsed = |n| serde_json::from_str::<Value>(source(text, n)).ok();
     match op {
         JsonOp::Set { .. } => Some(replace(text, &style, entry, node, value).apply(text)),
-        JsonOp::Default { .. } => Some(text.to_string()),
-        JsonOp::UpsertNamed { name, .. } => {
+        // An existing value is kept (`apply_ops` has refused a different one).
+        JsonOp::Default { .. } | JsonOp::Require { .. } => Some(text.to_string()),
+        JsonOp::UpsertNamed { .. } | JsonOp::UpsertEntry { .. } => {
             if !crate::json_text::is_array(node) {
                 return None;
             }
-            let found = items(node)
-                .iter()
-                .find(|it| parsed(it.value()).is_some_and(|v| v["name"] == json!(name)));
+            let found = items(node).iter().find(|it| {
+                parsed(it.value()).is_some_and(|v| match op {
+                    JsonOp::UpsertNamed { name, .. } => v["name"] == json!(name),
+                    JsonOp::UpsertEntry { marker, .. } => is_plumb_entry(&v, marker),
+                    _ => false,
+                })
+            });
             Some(
                 match found {
                     Some(it) => replace(
@@ -595,6 +742,103 @@ mod tests {
         assert_eq!(
             out,
             "{\n  \"mcpServers\": {\n    \"plumb\": {\n      \"command\": \"plumb\"\n    }\n  }\n}\n"
+        );
+    }
+
+    /// Spec 005 (Cursor's flat hook arrays): plumb's entry is replaced where it stands, the
+    /// user's entries and bytes are kept; without one, it is appended.
+    #[test]
+    fn upsert_entry_replaces_plumb_entry_in_place() {
+        let op = JsonOp::UpsertEntry {
+            keys: super::keys(&["hooks", "stop"]),
+            marker: "hook cursor ".into(),
+            value: json!({"command": "plumb --root kb hook cursor stop", "timeout": 60}),
+        };
+        let user = "{\"version\": 1, \"hooks\": {\"stop\": [{\"command\": \"echo a\"}, {\"command\": \"plumb --root old hook cursor stop\"}, {\"command\": \"plumbing hook cursor stop\"}]}}\n";
+        assert_eq!(
+            edit_json(Some(user), std::slice::from_ref(&op)).unwrap(),
+            "{\"version\": 1, \"hooks\": {\"stop\": [{\"command\": \"echo a\"}, {\"command\": \"plumb --root kb hook cursor stop\", \"timeout\": 60}, {\"command\": \"plumbing hook cursor stop\"}]}}\n"
+        );
+        let user = "{\"hooks\": {\"stop\": [{\"command\": \"echo a\"}]}}\n";
+        assert_eq!(
+            edit_json(Some(user), std::slice::from_ref(&op)).unwrap(),
+            "{\"hooks\": {\"stop\": [{\"command\": \"echo a\"}, {\"command\": \"plumb --root kb hook cursor stop\", \"timeout\": 60}]}}\n"
+        );
+    }
+
+    /// Spec 005 (Cursor's `version`): set when absent, kept when equal, refused otherwise.
+    #[test]
+    fn require_sets_keeps_or_refuses() {
+        let op = JsonOp::Require {
+            keys: super::keys(&["version"]),
+            value: json!(1),
+        };
+        let ops = std::slice::from_ref(&op);
+        assert_eq!(
+            edit_json(Some("{\"hooks\": {}}\n"), ops).unwrap(),
+            "{\"hooks\": {}, \"version\": 1}\n"
+        );
+        assert_eq!(edit_json(None, ops).unwrap(), "{\n  \"version\": 1\n}\n");
+        let same = "{ \"version\":1 }";
+        assert_eq!(edit_json(Some(same), ops).unwrap(), same);
+        assert_eq!(
+            edit_json(Some("{\"version\": 2}"), ops).unwrap_err(),
+            "at `version` 2, but plumb's entries are written for 1"
+        );
+        assert_eq!(
+            edit_json(Some("{\"version\": \"1\"}"), ops).unwrap_err(),
+            "at `version` \"1\", but plumb's entries are written for 1"
+        );
+    }
+
+    /// Spec 005: several hosts' bundles plan each path once; one bundle is unchanged.
+    #[test]
+    fn merge_plans_each_path_once() {
+        use crate::managed_block::Style;
+        let file = |p: &str, c: &str| PluginFile {
+            path: p.into(),
+            content: c.into(),
+        };
+        let block = |line: &str| BlockEdit {
+            path: "AGENTS.md".into(),
+            style: Style::Markdown,
+            head: vec!["head".into()],
+            lines: vec![line.into()],
+        };
+        let edit = |p: &str, k: &str| JsonEdit {
+            path: p.into(),
+            ops: vec![set(&[k], json!(1))],
+        };
+        let a = PluginBundle {
+            files: vec![file("skill", "s"), file("a", "1")],
+            edits: vec![edit("x.json", "a")],
+            blocks: vec![block("line a")],
+        };
+        let b = PluginBundle {
+            files: vec![file("skill", "s"), file("b", "2")],
+            edits: vec![edit("x.json", "b"), edit("y.json", "c")],
+            blocks: vec![block("line b")],
+        };
+        assert_eq!(merge(vec![a.clone()]), a);
+        let m = merge(vec![a, b]);
+        assert_eq!(
+            m.files,
+            vec![file("skill", "s"), file("a", "1"), file("b", "2")]
+        );
+        assert_eq!(
+            m.edits,
+            vec![
+                JsonEdit {
+                    path: "x.json".into(),
+                    ops: vec![set(&["a"], json!(1)), set(&["b"], json!(1))]
+                },
+                edit("y.json", "c")
+            ]
+        );
+        assert_eq!(m.blocks.len(), 1);
+        assert_eq!(
+            m.blocks[0].block().content,
+            vec!["head".to_string(), "line a".into(), "line b".into()]
         );
     }
 }

@@ -70,3 +70,21 @@ jobs:
             || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "plumb $GITHUB_REF_NAME" \
             || true
           gh release upload "$GITHUB_REF_NAME" "$ASSET" --clobber
+
+  # After every build: SHA256SUMS of all archives on the release (sha256 of each archive, sorted
+  # by name), for `sha256sum -c` / `shasum -a 256 -c` (README "Install").
+  checksums:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Upload SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir assets
+          cd assets
+          gh release download "$GITHUB_REF_NAME" --pattern "plumb-*.tar.gz" --pattern "plumb-*.zip"
+          ls plumb-* | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS --clobber

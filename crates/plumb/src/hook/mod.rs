@@ -1,11 +1,16 @@
-//! Claude Code hook adapters (US5, contracts/cli.md "Claude Code hook adapters", research R11).
+//! The hook logic shared by every agent host (002 US5, contracts/cli.md "Claude Code hook
+//! adapters", research R11; spec 005 research R5).
 //!
-//! Translation only: parse the hook's stdin JSON, call the core operations that `impact
-//! --changed` and `lock` use, and format Claude Code's JSON. Every decision (what changed, what
-//! is affected, what is unresolved, which files are touched, whether to lock) is the core's.
-//! What the adapters add is presentation: the 9,000-character cap with its mandatory truncation
-//! line, the three options in every block reason, and reporting every error inside the payload
-//! (the adapters always exit 0; Claude Code would treat other codes as "let the agent finish").
+//! Translation only: a host module (`hosts/`) parses the hook's stdin into a [`HookInput`];
+//! this module calls the core operations that `impact --changed` and `lock` use and returns the
+//! texts and the outcome as a [`HookOutput`]; the host module renders that in its own JSON.
+//! Every decision (what changed, what is affected, what is unresolved, which files are touched,
+//! whether to lock) is the core's. What the hooks add is presentation: the 9,000-character cap
+//! with its mandatory truncation line, the three options in every block reason, and reporting
+//! every error inside the output (the hooks always exit 0; a host would treat other codes as
+//! "let the agent finish").
+
+pub mod hosts;
 
 use std::path::{Component, Path, PathBuf};
 
@@ -13,7 +18,6 @@ use crate::context::lexical;
 
 use plumb_core::Corpus;
 use plumb_core::output::OutputError;
-use serde_json::{Value, json};
 
 use crate::render;
 
@@ -21,11 +25,29 @@ use crate::render;
 /// the truncation notice.
 pub const CAP: usize = 9_000;
 
-/// What an adapter prints: the Claude payload (`None`: print nothing), and whether and how much
-/// was truncated.
+/// What a hook's stdin says, host-independently (data-model.md `HookInput`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HookInput {
+    /// Post-edit only: the edited paths from the host's documented fields, in order (empty:
+    /// nothing to say).
+    pub edited: Vec<String>,
+    /// The payload's working directory where the host documents one for relative edited paths;
+    /// `None`: the process working directory (as for Claude Code).
+    pub cwd: Option<PathBuf>,
+}
+
+/// What the hook logic returns for a host to render (data-model.md `HookOutput`, research R5).
 #[derive(Debug, Default)]
-pub struct Reply {
-    pub claude: Option<Value>,
+pub struct HookOutput {
+    /// Post-edit context, or the block reason (capped).
+    pub agent_text: Option<String>,
+    /// The message for the user: waiting on the user, caveats.
+    pub user_text: Option<String>,
+    /// Finishing refused (stop): `agent_text` is the reason.
+    pub block: bool,
+    /// The version notice when there was no text to put it in front of (`apply_notice`); the
+    /// host renders it where it can, or not at all.
+    pub notice: Option<String>,
     pub truncated: bool,
     pub omitted: usize,
     pub complete: bool,
@@ -262,76 +284,129 @@ fn error_text(
     )
 }
 
-fn post_context(text: String) -> Value {
-    json!({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}})
+impl HookOutput {
+    /// 002 FR-046: the version notice as the first line of the agent text, else of the user
+    /// text; with neither, kept in `notice` for the host to render.
+    pub fn apply_notice(&mut self, notice: &str) {
+        let prepend = |t: &mut String| *t = format!("{notice}\n{t}");
+        if let Some(t) = &mut self.agent_text {
+            prepend(t);
+        } else if let Some(t) = &mut self.user_text {
+            prepend(t);
+        } else {
+            self.notice = Some(notice.to_string());
+        }
+    }
 }
 
-fn post_error(lines: Vec<String>, errors: Vec<OutputError>) -> Reply {
+fn post_error(lines: Vec<String>, errors: Vec<OutputError>) -> HookOutput {
     let (text, omitted) = error_text(
         "plumb: ERROR — impact could not be computed: ",
         "",
         ":",
         lines,
     );
-    Reply {
-        claude: Some(post_context(text)),
+    HookOutput {
+        agent_text: Some(text),
         truncated: omitted > 0,
         omitted,
         complete: false,
         errors,
-        outcome: None,
+        ..HookOutput::default()
     }
 }
 
-/// `plumb hook claude post-edit`.
+/// The post-edit hook: the edited file's impact, findings, old → new text, requirements and
+/// mentions (002 US5). `input` is the host's parsed stdin, or the input error to report. When one
+/// tool call edited several files (a Codex patch, spec 005 FR-011), the text of each corpus file
+/// follows the previous one in input order, and the cap applies once to all of them.
 pub fn post_edit(
     cli: &crate::cli::Cli,
     env: &crate::Env<'_>,
-    input: &Result<String, String>,
-) -> Reply {
-    let file_path = match input.as_ref().map_err(Clone::clone).and_then(|t| {
-        serde_json::from_str::<Value>(t).map_err(|e| format!("the hook input is not JSON ({e})"))
-    }) {
-        Ok(v) => match v["tool_input"]["file_path"].as_str() {
-            Some(f) => f.to_string(),
-            None => {
-                return post_error(
-                    vec!["the hook input has no tool_input.file_path".into()],
-                    vec![],
-                );
-            }
-        },
+    input: Result<HookInput, String>,
+) -> HookOutput {
+    let input = match input {
+        Ok(i) => i,
         Err(e) => return post_error(vec![e], vec![]),
     };
+    let silent = || HookOutput {
+        complete: true,
+        ..HookOutput::default()
+    };
+    if input.edited.is_empty() {
+        return silent();
+    }
     let (root, corpus) = match load(cli, env) {
         Ok(x) => x,
         Err(errors) => return post_error(error_lines(&errors), errors),
     };
-    let Some(rel) = corpus_path(&file_path, &env.cwd, &root) else {
-        return Reply {
-            complete: true,
-            ..Reply::default()
-        };
-    };
-    let is_file =
-        plumb_core::model::RelPath::new(&rel).is_ok_and(|p| corpus.files().contains_key(&p));
+    let cwd = input.cwd.as_deref().unwrap_or(&env.cwd);
+    // The edited paths below the corpus root, each once, in input order.
+    let mut seen = std::collections::BTreeSet::new();
+    let rels: Vec<String> = input
+        .edited
+        .iter()
+        .filter_map(|f| corpus_path(f, cwd, &root))
+        .filter(|r| seen.insert(r.clone()))
+        .collect();
+    if rels.is_empty() {
+        return silent();
+    }
     let input_errors = crate::located_input_errors(cli, env, &corpus.input_errors, None);
     if !input_errors.is_empty() {
         return post_error(error_lines(&input_errors), input_errors);
     }
-    if !is_file {
-        // Not a corpus file (outside the include patterns, excluded, or not markdown).
-        return Reply {
-            complete: true,
-            ..Reply::default()
-        };
+    // Only corpus files (not outside the include patterns, excluded, deleted or not markdown).
+    let rels: Vec<String> = rels
+        .into_iter()
+        .filter(|rel| {
+            plumb_core::model::RelPath::new(rel).is_ok_and(|p| corpus.files().contains_key(&p))
+        })
+        .collect();
+    if rels.is_empty() {
+        return silent();
     }
     let parsed = corpus.parse();
+    let mut head = Vec::new();
+    let mut blocks = Vec::new();
+    let mut complete = true;
+    for (i, rel) in rels.iter().enumerate() {
+        let (h, b, c) = file_text(&corpus, &parsed, rel);
+        if i == 0 {
+            head = h;
+        } else {
+            // A later file's fixed lines stay where they are, and are always kept.
+            blocks.extend(h.into_iter().map(|line| Block {
+                head: Some(line),
+                entries: Vec::new(),
+                command: String::new(),
+            }));
+        }
+        blocks.extend(b);
+        complete &= c;
+    }
+    let (text, omitted) = cap(&head, &blocks);
+    HookOutput {
+        agent_text: Some(text),
+        truncated: omitted > 0,
+        omitted,
+        complete,
+        ..HookOutput::default()
+    }
+}
+
+/// One edited corpus file's post-edit text, uncapped: its fixed head lines, its blocks, and
+/// whether its impact run was complete.
+fn file_text(
+    corpus: &Corpus,
+    parsed: &plumb_core::Parsed,
+    rel: &str,
+) -> (Vec<String>, Vec<Block>, bool) {
     let run = plumb_core::impact::impact_changed_parsed(
-        &corpus,
-        &parsed,
+        corpus,
+        parsed,
         &plumb_core::impact::ChangedRequest {
-            target: &rel,
+            target: rel,
             soft: false,
             fallback: true,
         },
@@ -388,9 +463,9 @@ pub fn post_edit(
     // file that a stale pair reports (against the committed lock). Before the dependents: a
     // long dependent list must not push the diffs out of the cap.
     let changes = plumb_core::text_change::changes_in_file(
-        &corpus,
-        &parsed,
-        &plumb_core::model::RelPath::new(&rel).expect("a corpus file path"),
+        corpus,
+        parsed,
+        &plumb_core::model::RelPath::new(rel).expect("a corpus file path"),
     );
     if !changes.is_empty() {
         blocks.push(Block {
@@ -448,13 +523,13 @@ pub fn post_edit(
     }
     // 003 FR-010: advisory, after the results are final. The last block, so the cap cuts its
     // entries before the dependents and requirements.
-    let rel_path = plumb_core::model::RelPath::new(&rel).expect("a corpus file path");
+    let rel_path = plumb_core::model::RelPath::new(rel).expect("a corpus file path");
     let items = if r.changed_against == Some("none") {
         r.changed.iter().cloned().collect()
     } else {
-        plumb_core::mentions::innermost_items(&parsed, &r.changed)
+        plumb_core::mentions::innermost_items(parsed, &r.changed)
     };
-    let (outbound, inbound) = plumb_core::mentions::post_edit(&corpus, &parsed, &rel_path, &items);
+    let (outbound, inbound) = plumb_core::mentions::post_edit(corpus, parsed, &rel_path, &items);
     if !outbound.is_empty() || !inbound.is_empty() {
         blocks.push(Block {
             head: Some(
@@ -479,35 +554,24 @@ pub fn post_edit(
             command: "plumb mentions".into(),
         });
     }
-    let (text, omitted) = cap(&head, &blocks);
-    Reply {
-        claude: Some(post_context(text)),
-        truncated: omitted > 0,
-        omitted,
-        complete: run.complete,
-        errors: vec![],
-        outcome: None,
-    }
+    (head, blocks, run.complete)
 }
 
-fn block(reason: String) -> Value {
-    json!({"decision": "block", "reason": reason})
-}
-
-fn stop_error(lines: Vec<String>, errors: Vec<OutputError>) -> Reply {
+fn stop_error(lines: Vec<String>, errors: Vec<OutputError>) -> HookOutput {
     let (text, omitted) = error_text(
         "plumb could not check completion: ",
         ". Fix the error; the stop stays blocked until plumb can check completion.",
         " (below). Fix the errors; the stop stays blocked until plumb can check completion:",
         lines,
     );
-    Reply {
-        claude: Some(block(text)),
+    HookOutput {
+        agent_text: Some(text),
+        block: true,
         truncated: omitted > 0,
         omitted,
         complete: false,
         errors,
-        outcome: None,
+        ..HookOutput::default()
     }
 }
 
@@ -595,28 +659,22 @@ fn requirements_block(unresolved: &[plumb_core::stale::StaleEntry]) -> Option<Bl
     })
 }
 
-fn system_message(text: String) -> Value {
-    json!({ "systemMessage": text })
-}
-
-/// `plumb hook claude stop` (002 FR-010–FR-012; contracts/cli.md; research R7): translation of
-/// the completion check, which is `plumb lock`'s rule (core).
-/// - complete: the lock is written (atomically); prints nothing, or a `systemMessage` listing
-///   the caveats of acknowledgements added since the last lock.
-/// - waiting on the user: no lock; a `systemMessage` with every escalated item and its question
-///   (and the new caveats), and no `decision`, so the stop proceeds and the agent's own final
-///   message is kept.
-/// - blocked: `decision: block` with the options in FR-011 order, the unresolved pairs, the
-///   findings, and one line naming the escalated items as waiting on the user.
-pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, String>) -> Reply {
+/// The stop hook (002 FR-010–FR-012; contracts/cli.md; research R7): translation of the
+/// completion check, which is `plumb lock`'s rule (core).
+/// - complete: the lock is written (atomically); no text, or a user text listing the caveats of
+///   acknowledgements added since the last lock.
+/// - waiting on the user: no lock; a user text with every escalated item and its question (and
+///   the new caveats), and no block, so the stop proceeds and the agent's own final message is
+///   kept.
+/// - blocked: a block with the options in FR-011 order, the unresolved pairs, the findings, and
+///   one line naming the escalated items as waiting on the user.
+pub fn stop(
+    cli: &crate::cli::Cli,
+    env: &crate::Env<'_>,
+    input: Result<HookInput, String>,
+) -> HookOutput {
     use plumb_core::completion::Outcome;
-    if let Err(e) = input.as_ref().map_err(Clone::clone).and_then(|t| {
-        serde_json::from_str::<Value>(t)
-            .ok()
-            .filter(Value::is_object)
-            .map(|_| ())
-            .ok_or_else(|| "the hook input is not a JSON object".to_string())
-    }) {
+    if let Err(e) = input {
         return stop_error(vec![e], vec![]);
     }
     let (root, corpus) = match load(cli, env) {
@@ -649,19 +707,22 @@ pub fn stop(cli: &crate::cli::Cli, env: &crate::Env<'_>, input: &Result<String, 
         escalated_findings: &r.refused_by.escalated_findings,
         caveats: &caveats,
     });
-    let (claude, omitted) = match message {
-        None => (None, 0),
-        Some(m) if m.block => (Some(block(m.text)), m.omitted),
-        Some(m) => (Some(system_message(m.text)), m.omitted),
-    };
-    Reply {
-        claude,
-        truncated: omitted > 0,
-        omitted,
+    let mut output = HookOutput {
         complete: run.complete,
-        errors: vec![],
         outcome: Some(outcome),
+        ..HookOutput::default()
+    };
+    if let Some(m) = message {
+        output.truncated = m.omitted > 0;
+        output.omitted = m.omitted;
+        output.block = m.block;
+        if m.block {
+            output.agent_text = Some(m.text);
+        } else {
+            output.user_text = Some(m.text);
+        }
     }
+    output
 }
 
 /// The items of a completion check (002 FR-010): what the stop hook shows and `plumb check`

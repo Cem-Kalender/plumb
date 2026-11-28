@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: ERROR — impact could not be computed: the hook input is not JSON (expected value at line 1 column 1)"}}

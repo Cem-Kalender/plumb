@@ -1,0 +1,1 @@
+{"session_id":"s1","transcript_path":"/tmp/t.json","cwd":"{CWD}","hook_event_name":"AfterAgent","timestamp":"2026-11-28T10:02:00Z","prompt":"Shorten the standard payment term to 14 days.","prompt_response":"Done: the standard term is now 14 days.","stop_hook_active":true}

@@ -165,12 +165,17 @@ pub enum Command {
         #[arg(long)]
         check: bool,
     },
-    /// Generate the Claude Code integration: a plugin (default) or the project files.
+    /// Generate the agent host integration (default: Claude Code): a plugin (default) or the
+    /// project files.
     Plugin {
-        /// `plugin`: a plugin directory (--out); `project`: hooks in .claude/settings.json, the
-        /// MCP server in .mcp.json and the guide in .claude/skills/plumb/SKILL.md.
-        #[arg(long, value_enum, default_value = "plugin")]
-        layout: PluginLayout,
+        /// The agent hosts, comma-separated, or `all` (default: claude-code).
+        #[arg(long, value_delimiter = ',', value_parser = crate::hook::hosts::parse_host)]
+        host: Vec<crate::hook::hosts::HostSel>,
+        /// Claude Code: `plugin` (default): a plugin directory (--out); `project`: hooks in
+        /// .claude/settings.json, the MCP server in .mcp.json and the guide in
+        /// .claude/skills/plumb/SKILL.md.
+        #[arg(long, value_enum)]
+        layout: Option<PluginLayout>,
         /// Also write the repository marketplace and the project settings keys that enable the
         /// plugin for everyone (--layout plugin).
         #[arg(long)]
@@ -205,7 +210,7 @@ pub enum Command {
     /// Agent hook adapters.
     Hook {
         #[command(subcommand)]
-        agent: HookAgent,
+        agent: HookCall,
     },
     /// Internal: dump the parsed corpus (testing aid, not part of the output contract).
     #[command(name = "debug-parse", hide = true)]
@@ -218,19 +223,57 @@ pub enum PluginLayout {
     Project,
 }
 
-#[derive(Debug, Subcommand)]
-pub enum HookAgent {
-    /// Claude Code adapters.
-    Claude {
-        #[command(subcommand)]
-        event: ClaudeEvent,
-    },
+/// `plumb hook <host> <event>`: the subcommands come from the host registry (spec 005 FR-033);
+/// an event a host does not list is a usage error.
+#[derive(Clone, Copy, Debug)]
+pub struct HookCall {
+    pub host: &'static crate::hook::hosts::Host,
+    pub event: &'static crate::hook::hosts::EventDef,
 }
 
-#[derive(Debug, Subcommand)]
-pub enum ClaudeEvent {
-    PostEdit,
-    Stop,
+impl clap::FromArgMatches for HookCall {
+    fn from_arg_matches(m: &clap::ArgMatches) -> Result<Self, clap::Error> {
+        let missing = || clap::Error::new(clap::error::ErrorKind::MissingSubcommand);
+        let (name, sub) = m.subcommand().ok_or_else(missing)?;
+        let host = crate::hook::hosts::HOSTS
+            .iter()
+            .find(|h| h.hook_name == name)
+            .ok_or_else(|| clap::Error::new(clap::error::ErrorKind::InvalidSubcommand))?;
+        let (event, _) = sub.subcommand().ok_or_else(missing)?;
+        let event = host
+            .event(event)
+            .ok_or_else(|| clap::Error::new(clap::error::ErrorKind::InvalidSubcommand))?;
+        Ok(HookCall { host, event })
+    }
+
+    fn update_from_arg_matches(&mut self, m: &clap::ArgMatches) -> Result<(), clap::Error> {
+        *self = Self::from_arg_matches(m)?;
+        Ok(())
+    }
+}
+
+impl Subcommand for HookCall {
+    fn augment_subcommands(cmd: clap::Command) -> clap::Command {
+        crate::hook::hosts::HOSTS.iter().fold(cmd, |cmd, h| {
+            cmd.subcommand(
+                clap::Command::new(h.hook_name)
+                    .about(h.about)
+                    .subcommand_required(true)
+                    .arg_required_else_help(true)
+                    .subcommands(h.events.iter().map(|e| clap::Command::new(e.name))),
+            )
+        })
+    }
+
+    fn augment_subcommands_for_update(cmd: clap::Command) -> clap::Command {
+        Self::augment_subcommands(cmd)
+    }
+
+    fn has_subcommand(name: &str) -> bool {
+        crate::hook::hosts::HOSTS
+            .iter()
+            .any(|h| h.hook_name == name)
+    }
 }
 
 impl Command {
@@ -257,18 +300,7 @@ impl Command {
             Command::RefProfile { .. } => "ref-profile",
             Command::Mcp => "mcp",
             Command::Plugin { .. } => "plugin",
-            Command::Hook {
-                agent:
-                    HookAgent::Claude {
-                        event: ClaudeEvent::PostEdit,
-                    },
-            } => "hook claude post-edit",
-            Command::Hook {
-                agent:
-                    HookAgent::Claude {
-                        event: ClaudeEvent::Stop,
-                    },
-            } => "hook claude stop",
+            Command::Hook { agent } => agent.event.command,
             Command::DebugParse => "debug-parse",
         }
     }

@@ -437,3 +437,56 @@ fn guide_has_the_view_paragraph_and_check_covers_it() {
     assert_eq!(v["result"]["check"], "mismatch");
     assert_eq!(fs::read_to_string(root.join(DEFAULT)).unwrap(), old);
 }
+
+/// Spec 005 research R12 (T008): the host-neutral wording of the project directory, written by
+/// hand, and the Claude Code wording it replaces.
+const NEUTRAL_BASE: &str = "relative to the project directory (the repository root, the directory that contains `.agents/`).";
+const CLAUDE_BASE: &str =
+    "relative to the project directory (the directory that contains `.claude/`).";
+
+/// The host-neutral guide (`.agents/skills/plumb/SKILL.md`) is the Claude Code guide with only
+/// the R12 wording changed; the Claude Code guide is byte-identical to today's committed one.
+#[test]
+fn host_neutral_guide_differs_only_in_the_r12_wording() {
+    use plumb_core::guide::{Access, CorpusRoot, RootBase, generate_for};
+    let schema = plumb_core::schema::parse_schema(plumb_fixtures::EXAMPLE_SCHEMA).unwrap();
+    let at = |path: &str, base| CorpusRoot {
+        path: path.into(),
+        base,
+    };
+    for (root, access) in [("kb", Access::Mcp), (".", Access::Mcp), ("kb", Access::Cli)] {
+        let claude = generate_for(&schema, &at(root, RootBase::ProjectDir), access);
+        let neutral = generate_for(&schema, &at(root, RootBase::AgentsProjectDir), access);
+        assert_eq!(claude.matches(CLAUDE_BASE).count(), 1, "{root} {access:?}");
+        assert_eq!(
+            neutral.matches(NEUTRAL_BASE).count(),
+            1,
+            "{root} {access:?}"
+        );
+        assert!(!neutral.contains(".claude/"), "{root} {access:?}");
+        assert_eq!(
+            neutral.replace(NEUTRAL_BASE, CLAUDE_BASE),
+            claude,
+            "{root} {access:?}"
+        );
+    }
+    // Today's Claude Code guide: the committed project-layout example (root `kb`, MCP access)
+    // and the hand-written CLI golden.
+    let committed = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/claude-code/project/.claude/skills/plumb/SKILL.md"),
+    )
+    .unwrap();
+    assert_eq!(
+        generate_for(&schema, &at("kb", RootBase::ProjectDir), Access::Mcp),
+        committed
+    );
+    let example = plumb_core::schema::parse_schema(
+        &fs::read_to_string(fixture_dir("guide/example").join("plumb.toml")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        generate_for(&example, &at(".", RootBase::ProjectDir), Access::Cli),
+        expected("example")
+    );
+}

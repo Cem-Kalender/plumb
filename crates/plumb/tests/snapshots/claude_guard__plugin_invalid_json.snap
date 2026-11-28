@@ -1,0 +1,38 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 5; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+error (input): .claude/settings.json: `.claude/settings.json` is not valid JSON (trailing comma at line 1 column 9); fix or remove it, then run plumb plugin again
+plumb plugin: nothing written (errors above; layout plugin)
+
+-- stderr
+
+== json: exit 5; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "plugin",
+  "complete": false,
+  "result": {
+    "layout": "plugin",
+    "check": null,
+    "paths": [],
+    "refused": null
+  },
+  "errors": [
+    {
+      "kind": "input",
+      "path": ".claude/settings.json",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "`.claude/settings.json` is not valid JSON (trailing comma at line 1 column 9); fix or remove it, then run plumb plugin again",
+      "cwd": null,
+      "resolved": null
+    }
+  ]
+}
+
+-- stderr

@@ -1,0 +1,45 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+written .claude/skills/plumb/SKILL.md
+written .mcp.json (plumb's keys)
+written .claude/settings.json (plumb's keys)
+plumb plugin: 3 paths written, 0 unchanged (layout project)
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "plugin",
+  "complete": true,
+  "result": {
+    "layout": "project",
+    "check": null,
+    "paths": [
+      {
+        "path": ".claude/skills/plumb/SKILL.md",
+        "kind": "file",
+        "state": "written"
+      },
+      {
+        "path": ".mcp.json",
+        "kind": "keys",
+        "state": "written"
+      },
+      {
+        "path": ".claude/settings.json",
+        "kind": "keys",
+        "state": "written"
+      }
+    ],
+    "refused": null
+  },
+  "errors": []
+}
+
+-- stderr

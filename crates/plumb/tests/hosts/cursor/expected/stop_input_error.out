@@ -1,0 +1,1 @@
+{"followup_message":"plumb could not check completion: the hook input is not a JSON object. Fix the error; the stop stays blocked until plumb can check completion."}

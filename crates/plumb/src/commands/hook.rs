@@ -1,44 +1,73 @@
-//! `plumb hook claude post-edit` and `plumb hook claude stop` (US5, T090). Always exit 0:
-//! errors are reported inside the payload (contracts/cli.md, never fail open).
+//! `plumb hook <host> <event>` (002 US5, T090; spec 005 research R5): the host module parses
+//! stdin, the shared hook logic (`crate::hook`) computes the texts, the host module renders
+//! them. Always exit 0: errors are reported inside the output (contracts/cli.md, never fail
+//! open).
 
 use std::io::Write;
 
-use plumb_core::output::{Envelope, HookResult};
+use plumb_core::output::{Envelope, HookResult, HostHookResult};
 
 use crate::Env;
-use crate::cli::{ClaudeEvent, Cli, Format};
-use crate::hook::{Reply, post_edit, stop};
+use crate::cli::{Cli, Format, HookCall};
+use crate::hook::hosts::{Event, JsonField, default_host, double_run_owner};
+use crate::hook::{HookOutput, post_edit, stop};
 
 pub fn run(
     cli: &Cli,
     env: &Env<'_>,
-    event: &ClaudeEvent,
+    call: &HookCall,
     input: &Result<String, String>,
     out: &mut dyn Write,
 ) -> i32 {
-    let mut reply: Reply = match event {
-        ClaudeEvent::PostEdit => post_edit(cli, env, input),
-        ClaudeEvent::Stop => stop(cli, env, input),
-    };
-    if let Some(m) = crate::context::version_mismatch(cli) {
-        reply.claude = Some(with_notice(reply.claude.take(), event, &m.message));
+    let (host, event) = (call.host, call.event.event);
+    if event == Event::Stop
+        && std::ptr::eq(host, default_host())
+        && double_run_owner(input, &project_dir(cli, env)).is_some()
+    {
+        return silent(cli, out);
     }
+    let parsed = (host.parse)(event, input);
+    let mut output = match event {
+        Event::PostEdit => post_edit(cli, env, parsed),
+        Event::Stop => stop(cli, env, parsed),
+    };
+    // 002 FR-046: the version-mismatch line first in what the host shows (the hook text cap of
+    // 9,000 characters plus this line stays below Claude Code's 10,000).
+    if let Some(m) = crate::context::version_mismatch(cli) {
+        output.apply_notice(&m.message);
+    }
+    let payload = (host.render)(event, &output);
     match cli.format {
         Format::Json => {
-            let result = HookResult {
-                claude: reply.claude.clone(),
-                truncated: reply.truncated,
-                omitted: reply.omitted,
-                outcome: reply.outcome,
+            let text = match host.json_field {
+                // 002: `result.claude`, unchanged.
+                JsonField::Claude => envelope(
+                    cli,
+                    &output,
+                    HookResult {
+                        claude: payload,
+                        truncated: output.truncated,
+                        omitted: output.omitted,
+                        outcome: output.outcome,
+                        silent: false,
+                    },
+                ),
+                // Spec 005 (data-model.md "Unchanged"): `result.output`.
+                JsonField::Output => envelope(
+                    cli,
+                    &output,
+                    HostHookResult {
+                        output: payload,
+                        truncated: output.truncated,
+                        omitted: output.omitted,
+                        outcome: output.outcome,
+                    },
+                ),
             };
-            let _ = write!(
-                out,
-                "{}",
-                Envelope::new(cli.command.name(), reply.complete, &result, reply.errors).to_json()
-            );
+            let _ = write!(out, "{text}");
         }
         Format::Text => {
-            if let Some(payload) = &reply.claude {
+            if let Some(payload) = &payload {
                 let _ = writeln!(out, "{payload}");
             }
         }
@@ -46,36 +75,39 @@ pub fn run(
     0
 }
 
-/// 002 FR-046: the version-mismatch line first in what Claude Code shows: post-edit
-/// `additionalContext`, the stop `reason` (block) or `systemMessage`; on an otherwise silent
-/// outcome, a payload of its own. The rest of the payload is unchanged. (The hook text cap of
-/// 9,000 characters plus this line stays below Claude Code's 10,000.)
-fn with_notice(
-    claude: Option<serde_json::Value>,
-    event: &ClaudeEvent,
-    notice: &str,
-) -> serde_json::Value {
-    use serde_json::{Value, json};
-    let prepend = |v: &mut Value| {
-        if let Some(t) = v.as_str() {
-            *v = Value::String(format!("{notice}\n{t}"));
-        }
-    };
-    match (claude, event) {
-        (None, ClaudeEvent::PostEdit) => json!({"hookSpecificOutput": {
-            "hookEventName": "PostToolUse", "additionalContext": notice}}),
-        (None, ClaudeEvent::Stop) => json!({ "systemMessage": notice }),
-        (Some(mut v), _) => {
-            if let Some(c) = v.pointer_mut("/hookSpecificOutput/additionalContext") {
-                prepend(c);
-            } else if let Some(r) = v.get_mut("reason") {
-                prepend(r);
-            } else if let Some(m) = v.get_mut("systemMessage") {
-                prepend(m);
-            } else if let Some(o) = v.as_object_mut() {
-                o.insert("systemMessage".into(), Value::String(notice.to_string()));
-            }
-            v
-        }
+/// The project directory the guard probes: `--project-dir` (relative to the working
+/// directory), else `CLAUDE_PROJECT_DIR`, else the working directory.
+fn project_dir(cli: &Cli, env: &Env<'_>) -> std::path::PathBuf {
+    match (&cli.project_dir, &env.claude_project_dir) {
+        (Some(p), _) => crate::context::lexical(&env.cwd.join(p)),
+        (None, Some(p)) => crate::context::lexical(p),
+        (None, None) => env.cwd.clone(),
     }
+}
+
+/// The guarded Claude stop (FR-013): nothing printed, nothing written; with `--format json`
+/// the envelope with `result.silent: true`.
+fn silent(cli: &Cli, out: &mut dyn Write) -> i32 {
+    if cli.format == Format::Json {
+        let result = HookResult {
+            claude: None,
+            truncated: false,
+            omitted: 0,
+            outcome: None,
+            silent: true,
+        };
+        let text = Envelope::new(cli.command.name(), true, result, Vec::new()).to_json();
+        let _ = write!(out, "{text}");
+    }
+    0
+}
+
+fn envelope<T: serde::Serialize>(cli: &Cli, output: &HookOutput, result: T) -> String {
+    Envelope::new(
+        cli.command.name(),
+        output.complete,
+        result,
+        output.errors.clone(),
+    )
+    .to_json()
 }
