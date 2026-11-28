@@ -211,11 +211,11 @@ post-edit dependents block.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T066 [P] Extend `crates/plumb/tests/determinism.rs` to every new and changed output: `mentions` (all flags), `coverage` (with `--covered`), `ref-profile`, graph `fields`, impact/requirements mention lists, status, the post-edit block, and the three MCP tools; shuffled listing, 1 and 8 threads.
-- [ ] T067 [P] Add gungraun benchmarks for `mentions` (full) and the post-edit path with mentions in `crates/plumb-core/benches/instructions.rs`; record reference-hardware numbers for SC-011 (hook < 200 ms; `mentions`, `coverage`, `ref-profile`, `impact`, `requirements`, `status` < 2 s) in `docs/benchmarks.md`.
-- [ ] T068 [P] Check that `CHANGELOG.md` lists every additive JSON change (new commands, `mentions`, `covers`, `fields`, next-step kind `link-mentions`) and the reserved `mention` keyword.
-- [ ] T069 Run `specs/003-agent-knowledge-access/quickstart.md` sections 1–5 on a release build and fix any divergence (in code or, with the lead's approval, in the contract).
-- [ ] T070 Review against the constitution (plan.md Constitution Check), especially Principle V (no mention reaches a result, exit code or edge) and Principle II (no hardcoded type or field); record deviations in plan.md Complexity Tracking.
+- [X] T066 [P] Extend `crates/plumb/tests/determinism.rs` to every new and changed output: `mentions` (all flags), `coverage` (with `--covered`), `ref-profile`, graph `fields`, impact/requirements mention lists, status, the post-edit block, and the three MCP tools; shuffled listing, 1 and 8 threads.
+- [X] T067 [P] Add gungraun benchmarks for `mentions` (full) and the post-edit path with mentions in `crates/plumb-core/benches/instructions.rs`; record reference-hardware numbers for SC-011 (hook < 200 ms; `mentions`, `coverage`, `ref-profile`, `impact`, `requirements`, `status` < 2 s) in `docs/benchmarks.md`.
+- [X] T068 [P] Check that `CHANGELOG.md` lists every additive JSON change (new commands, `mentions`, `covers`, `fields`, next-step kind `link-mentions`) and the reserved `mention` keyword.
+- [X] T069 Run `specs/003-agent-knowledge-access/quickstart.md` sections 1–5 on a release build and fix any divergence (in code or, with the lead's approval, in the contract).
+- [X] T070 Review against the constitution (plan.md Constitution Check), especially Principle V (no mention reaches a result, exit code or edge) and Principle II (no hardcoded type or field); record deviations in plan.md Complexity Tracking.
 
 ---
 

@@ -1403,3 +1403,201 @@ fn mentions_outputs() {
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     assert!(v["result"]["entries"].as_array().unwrap().len() > 20);
 }
+
+/// Runs the post-edit hook for `file` in `dir` under the four lister/thread variants and returns
+/// the output, after checking that every variant gives the same bytes and exit code.
+fn post_edit_deterministic(dir: &std::path::Path, file: &str, fmt: &str) -> String {
+    use plumb::fs::{Lister, WalkdirLister};
+    let input = serde_json::json!({
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Edit",
+        "cwd": dir,
+        "tool_input": {"file_path": dir.join(file)}
+    })
+    .to_string();
+    let shuffled = [
+        common::ShuffledLister { seed: 0x9e37_79b9 },
+        common::ShuffledLister { seed: 42 },
+    ];
+    let listers: [(&dyn Lister, usize); 4] = [
+        (&WalkdirLister, 1),
+        (&shuffled[0], 8),
+        (&shuffled[1], 1),
+        (&WalkdirLister, 8),
+    ];
+    let outs: Vec<(i32, Vec<u8>)> = listers
+        .iter()
+        .map(|&(lister, threads)| {
+            let env = plumb::Env {
+                cwd: dir.to_path_buf(),
+                lister,
+                threads: Some(threads),
+                claude_project_dir: None,
+            };
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let code = plumb::run_io(
+                ["plumb", "--format", fmt, "hook", "claude", "post-edit"],
+                &env,
+                &mut input.as_bytes(),
+                &mut out,
+                &mut err,
+            );
+            (code, out)
+        })
+        .collect();
+    assert!(outs.windows(2).all(|w| w[0] == w[1]), "post-edit {file}");
+    String::from_utf8(outs[0].1.clone()).unwrap()
+}
+
+/// 003 T066 (Principle I): every new and changed 003 output on one corpus that has all of it —
+/// `plumb_fixtures::with_mentions(3, 300)` (names, terms, address mentions) with lock and
+/// snapshot committed and one file edited to add mentions: `mentions` with every flag and each
+/// kind of target, `coverage` with `--covered`, `ref-profile`, `graph` (file nodes' `fields`),
+/// `impact` and `requirements` of mentioned and mentioning items (their mention lists),
+/// `status` (mention counts, `link-mentions`), the post-edit hook's mention block (outbound and
+/// inbound), and the `mentions` and `ref_profile` MCP sessions (the `coverage` session is in
+/// `coverage_cases`). Both formats; shuffled listings, 1 and 8 threads: byte-identical.
+#[test]
+fn sweep_003() {
+    let g = plumb_fixtures::with_mentions(3, 300);
+    let dir = tempfile::tempdir().unwrap();
+    let write = |rel: &str, text: &str| {
+        let p = dir.path().join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    for (p, c) in &g.files {
+        write(p, c);
+    }
+    write("plumb.toml", &g.schema);
+    write("plumb.lock", &g.lock);
+    write("plumb.snapshot", &g.snapshot);
+    // The full scan before the edit: a mentioned item and its document, a mentioning section.
+    let all = assert_deterministic(&["--format", "json", "mentions", "--all"], dir.path());
+    let all: serde_json::Value = serde_json::from_str(&all.stdout).unwrap();
+    let entries = all["result"]["entries"].as_array().unwrap();
+    let section_target = entries
+        .iter()
+        .find_map(|m| m["target"].as_str().filter(|t| t.contains('#')))
+        .unwrap()
+        .to_string();
+    let file_target = section_target.split('#').next().unwrap().to_string();
+    let section_source = entries
+        .iter()
+        .find_map(|m| m["source"].as_str().filter(|s| s.contains('#')))
+        .unwrap()
+        .to_string();
+    let source_path = entries[0]["path"].as_str().unwrap().to_string();
+    // The edit: a paragraph naming the mentioned section, appended to a file of a document
+    // other than its own.
+    let edited = g
+        .files
+        .keys()
+        .find(|p| p.starts_with("procedures/") && !p.contains(file_target.as_str()))
+        .unwrap()
+        .clone();
+    let text = format!(
+        "{}\nThis now names {section_target} and {file_target}.\n",
+        g.files[&edited]
+    );
+    write(&edited, &text);
+    for fmt in ["text", "json"] {
+        for args in [
+            &["mentions"][..],
+            &["mentions", "--all"],
+            &["mentions", "--touched"],
+            &["mentions", "--touched", "--all"],
+            &["mentions", source_path.as_str()],
+            &["mentions", "--all", file_target.as_str()],
+            &["mentions", section_source.as_str()],
+            &["coverage", "--from", "", "--to", "", "--covered"],
+            &[
+                "coverage",
+                "--from",
+                "procedure",
+                "--from-kind",
+                "section",
+                "--to",
+                "regulation",
+                "--covered",
+            ],
+            &["ref-profile"],
+            &["ref-profile", "--ref-type", "requires"],
+            &["graph"],
+            &["impact", section_target.as_str()],
+            &["impact", "--soft", file_target.as_str()],
+            &["impact", "--changed", edited.as_str()],
+            &["requirements", section_source.as_str()],
+            &["requirements", "--soft", edited.as_str()],
+            &["status"],
+            &["stale"],
+        ] {
+            let mut full = vec!["--format", fmt];
+            full.extend_from_slice(args);
+            let out = assert_deterministic(&full, dir.path());
+            assert!(out.code < 2, "{full:?}: {}", out.stderr);
+        }
+        // The post-edit hook on the edited file (outbound) and on the mentioned file (inbound).
+        let out = post_edit_deterministic(dir.path(), &edited, fmt);
+        assert!(out.contains("Named without a declared reference"), "{out}");
+        let target_path = g
+            .files
+            .iter()
+            .find(|(_, c)| c.contains(&format!("id: {file_target}\n")))
+            .map(|(p, _)| p.clone())
+            .unwrap();
+        let out = post_edit_deterministic(dir.path(), &target_path, fmt);
+        assert!(!out.is_empty());
+    }
+    let graph = assert_deterministic(&["--format", "json", "graph"], dir.path());
+    let graph: serde_json::Value = serde_json::from_str(&graph.stdout).unwrap();
+    assert!(
+        graph["result"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|n| n["fields"].is_object())
+    );
+
+    // The MCP sessions of the new tools, as in `mcp_sessions`.
+    use mcp_session::{golden, project, serve};
+    use plumb::fs::{Lister, WalkdirLister};
+    static SHUFFLED_A: common::ShuffledLister = common::ShuffledLister { seed: 0x9e37_79b9 };
+    static SHUFFLED_B: common::ShuffledLister = common::ShuffledLister { seed: 42 };
+    let variants: [(&'static (dyn Lister + Send + Sync), usize); 4] = [
+        (&WalkdirLister, 1),
+        (&SHUFFLED_A, 8),
+        (&SHUFFLED_B, 1),
+        (&WalkdirLister, 8),
+    ];
+    for name in ["session-mentions", "session-ref-profile"] {
+        let outputs: Vec<String> = variants
+            .iter()
+            .map(|(lister, threads)| {
+                let dir = if name == "session-mentions" {
+                    project()
+                } else {
+                    let d = tempfile::tempdir().unwrap();
+                    mcp_session::copy_dir(
+                        &mcp_session::fixture_dir("nist-slice-wrong-enhances"),
+                        &d.path().join("kb"),
+                    );
+                    d
+                };
+                let s = serve(
+                    &["--root", "kb"],
+                    dir.path(),
+                    golden(name, &[]).0,
+                    Some(*threads),
+                    *lister,
+                );
+                assert_eq!(s.code, 0, "{}", s.stderr);
+                s.stdout.replace(dir.path().to_str().unwrap(), "<DIR>")
+            })
+            .collect();
+        assert!(outputs[0].lines().count() > 2, "{name}");
+        for o in &outputs[1..] {
+            assert_eq!(&outputs[0], o, "{name}");
+        }
+    }
+}

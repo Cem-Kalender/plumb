@@ -292,6 +292,33 @@ pub fn tools_list(schema: Option<&Schema>) -> Value {
     json!({"tools": tools(schema).iter().map(ToolDef::to_json).collect::<Vec<_>>()})
 }
 
+/// The `mentions` tool description (contracts/mcp.md): what a mention can name is derived from
+/// the schema's `[mentions]` as in the guide (documents and sections; configured names with
+/// `names`, defined terms with `terms`); without a schema, every kind plumb can report.
+fn mentions_description(schema: Option<&Schema>) -> &'static str {
+    macro_rules! text {
+        ($kinds:literal) => {
+            concat!(
+                "Lists text that names ",
+                $kinds,
+                " without a declared reference. For each one: declare the reference with `link` \
+                 when the text depends on or refers to it, or mark it as a plain mention with the \
+                 given marker. Advisory: never blocks."
+            )
+        };
+    }
+    let (names, terms) = match schema {
+        Some(s) => (!s.mentions.names.is_empty(), s.mentions.terms.is_some()),
+        None => (true, true),
+    };
+    match (names, terms) {
+        (false, false) => text!("a document or section"),
+        (true, false) => text!("a document, section or configured name"),
+        (false, true) => text!("a document, section or defined term"),
+        (true, true) => text!("a document, section, configured name or defined term"),
+    }
+}
+
 fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
     let (description, input_schema, command) = match name {
         "status" => (
@@ -502,7 +529,7 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
             "lock",
         ),
         "coverage" => (
-            "Answers 'which X have no path to (or from) any Y' in one call: X and Y by document type, node kind and frontmatter field values, over the reference types you choose. Use it for coverage questions (e.g. steps backed by no regulation, sections carried out by no procedure) instead of many impact or requirements calls. Covers declared references only.",
+            "Answers 'which X have no path to (or from) any Y' in one call: X and Y by document type, node kind and frontmatter field values, over the reference types you choose. Use it for coverage questions instead of many impact or requirements calls. Covers declared references only.",
             object(
                 vec![
                     (
@@ -549,7 +576,7 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
             "coverage",
         ),
         "mentions" => (
-            "Lists text that names a document, section, configured name or defined term without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.",
+            mentions_description(schema),
             object(
                 vec![
                     (

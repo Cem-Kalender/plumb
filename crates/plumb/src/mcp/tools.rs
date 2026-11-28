@@ -1050,12 +1050,12 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
             ),
             "coverage" if r["uncovered_count"].as_u64().unwrap_or(0) > 0 => (
                 "none",
-                "The uncovered items are the answer (`result.uncovered`). Coverage follows declared references only: text that names an item without a reference does not count.".into(),
+                "The uncovered items are the answer (`result.uncovered`).".into(),
                 None,
             ),
             "coverage" => (
                 "none",
-                "Every selected node is covered: there are no uncovered items. Coverage follows declared references only: text that names an item without a reference does not count.".into(),
+                "Every selected node is covered: there are no uncovered items.".into(),
                 None,
             ),
             // 003 (contracts/mcp.md "Guidance").
@@ -1101,12 +1101,13 @@ fn result(
     mismatch: Option<&crate::context::VersionMismatch>,
 ) -> Value {
     let (kind, mut message, command) = guidance(spec, code, &envelope);
-    // 003 FR-026 (contracts/mcp.md "Guidance"): impact, requirements and stale say what their
-    // result covers, whenever there is a result (not for an argument, schema or input error
-    // before the command ran, nor for a refused target).
+    // 003 FR-026 (contracts/mcp.md "Guidance"): impact, requirements, coverage and stale say
+    // what their result covers, in the fixed sentence of their text output, whenever there is a
+    // result (not for an argument, schema or input error before the command ran, nor for a
+    // refused target or selector).
     let has_result = envelope["result"].is_object() && envelope["result"]["refused"].is_null();
     match spec.name {
-        "impact" | "requirements" if has_result => {
+        "impact" | "requirements" | "coverage" if has_result => {
             message.push(' ');
             message.push_str(render::DECLARED_ONLY);
         }

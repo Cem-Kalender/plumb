@@ -12,6 +12,10 @@
 //! `check`, `stale` with passed-on pairs and old → new texts, and `lock` writing the snapshot,
 //! on the 2,000-file scenario of `plumb_fixtures::scenario` (lock, snapshot and one
 //! acknowledgement committed; one regulation section edited).
+//!
+//! 003 (T067, SC-011): `mentions` over the whole corpus and the post-edit hook's core work with
+//! the mention block, on `plumb_fixtures::with_mentions(1, 2000)` (a rule edit and a definition
+//! edit, whose terms need the lowercase prefilter).
 
 use std::hint::black_box;
 
@@ -225,6 +229,78 @@ fn ref_profile(c: Corpus) -> usize {
     black_box(p.result.suggestions.len())
 }
 
+/// 003 (T067, SC-011): the `--mentions` corpus (`plumb_fixtures::with_mentions(1, 2000)`) with
+/// its lock and snapshot committed.
+fn with_mentions(files: usize) -> Corpus {
+    let g = plumb_fixtures::with_mentions(1, files);
+    let mut c = corpus(&g);
+    c.lock = Some(read_lock(&g.lock).0);
+    c.lock_text = Some(g.lock);
+    c.snapshot = Some(g.snapshot);
+    c
+}
+
+/// 003: the `--mentions` corpus with a paragraph appended to the first section of `path` (T003's
+/// edit: the rule file with the most inbound mentions, or a definition file whose terms need the
+/// lowercase prefilter).
+fn mentions_edited(files: usize, path: &str) -> (Corpus, String) {
+    let base = with_mentions(files);
+    let rel = RelPath::new(path).expect("generated path");
+    let parsed = base.parse();
+    let doc = parsed
+        .documents
+        .iter()
+        .find(|d| d.path == rel)
+        .expect("the edited file is in the corpus");
+    let at = doc.sections[0].range.end;
+    let text = &base.files()[&rel];
+    let mut c = base.clone();
+    c.insert_file(
+        rel.clone(),
+        &format!(
+            "{}\nEdited for the benchmark.\n\n{}",
+            &text[..at],
+            &text[at..]
+        ),
+    );
+    (c, path.to_string())
+}
+
+// 003 T067: `plumb mentions --all` core work (parse, graph, index, full scan with statuses).
+#[library_benchmark]
+#[bench::files_2000(with_mentions(2000))]
+fn mentions_full(c: Corpus) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    let (m, u) = plumb_core::mentions::all(c, &parsed);
+    black_box(m.len() + u.len())
+}
+
+// 003 T067: the post-edit hook's core work with the mention block (crates/plumb/src/hook.rs):
+// `impact --changed` with the no-lock fallback, the old → new texts, and the outbound and
+// inbound unlinked mentions of the innermost changed items.
+#[library_benchmark]
+#[bench::rule_2000(mentions_edited(2000, "rules/access-tax-0331.md"))]
+#[bench::definition_2000(mentions_edited(2000, "definitions/expense-safety-1759.md"))]
+fn post_edit_with_mentions((c, path): (Corpus, String)) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    let r = plumb_core::impact::impact_changed_parsed(
+        c,
+        &parsed,
+        &plumb_core::impact::ChangedRequest {
+            target: &path,
+            soft: false,
+            fallback: true,
+        },
+    );
+    let rel = RelPath::new(&path).expect("generated path");
+    let changes = plumb_core::text_change::changes_in_file(c, &parsed, &rel);
+    let items = plumb_core::mentions::innermost_items(&parsed, &r.result.changed);
+    let (outbound, inbound) = plumb_core::mentions::post_edit(c, &parsed, &rel, &items);
+    black_box(r.result.direct.len() + changes.len() + outbound.len() + inbound.len())
+}
+
 library_benchmark_group!(
     name = plumb,
     benchmarks = [
@@ -239,7 +315,9 @@ library_benchmark_group!(
         stale_passed_on_and_texts,
         lock_with_snapshot,
         coverage_l3_covered,
-        ref_profile
+        ref_profile,
+        mentions_full,
+        post_edit_with_mentions
     ]
 );
 

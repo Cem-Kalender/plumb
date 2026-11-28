@@ -13,7 +13,7 @@ use common::{corpus_from_files, layered_files, load_fixture};
 use plumb_core::Corpus;
 use plumb_core::mentions::{
     AmbiguousName, MarkerScope, Mention, MentionKind, MentionStatus, MentionsRequest, UnusedMarker,
-    UnusedReason, all, ambiguous_names, inbound_positions, mentions,
+    UnusedReason, all, ambiguous_names, inbound_positions, mentions, post_edit,
 };
 use plumb_core::model::{Address, RelPath};
 
@@ -265,6 +265,21 @@ fn terms_with_mentions_terms() {
             ),
         ],
     );
+    // `ΝΌΜΟΣ.Α`: the word `ΝΌΜΟΣ` lowercases to `νόμος` (its sigma is final within the
+    // word), so it is the term, although the line lowercased as a whole reads `νόμοσ.α`.
+    want.extend(expect(
+        "rules/sigma-dot.md",
+        &cfg,
+        &[(
+            8,
+            5,
+            "rule-sigma-dot",
+            "def-late-fee-waiver",
+            T,
+            "ΝΌΜΟΣ",
+            Unlinked,
+        )],
+    ));
     let t = "rule-terms-text";
     want.extend(expect(
         "rules/terms-text.md",
@@ -618,6 +633,48 @@ fn inbound_equals_full_scan_on_every_fixture() {
     let terms = layered_files("terms/clean", Some("terms/mentions"));
     check_inbound("terms/clean+terms/mentions", &corpus_from_files(&terms), 1);
     assert!(n > 40, "{n}");
+}
+
+/// The post-edit hook's two lists (FR-010) equal the full scan's unlinked mentions: (a) those
+/// in the edited file, (b) those elsewhere whose target is one of the file's items (here every
+/// item: the file and all its sections), without (a)'s. On every fixture and the `ΝΌΜΟΣ.Α`
+/// case (`terms/mentions/rules/sigma-dot.md`).
+#[test]
+fn post_edit_lists_equal_the_full_scan() {
+    let mut cases = common::corpora_with_schema();
+    let terms = layered_files("terms/clean", Some("terms/mentions"));
+    cases.push((
+        "terms/clean+terms/mentions".into(),
+        corpus_from_files(&terms),
+    ));
+    let (mut checked, mut sigma) = (0, false);
+    for (name, c) in cases {
+        let parsed = c.parse();
+        let (full, _) = all(&c, &parsed);
+        let unlinked: Vec<&Mention> = full.iter().filter(|m| m.status == Unlinked).collect();
+        for d in &parsed.documents {
+            let Some(id) = &d.id else { continue };
+            let mut items = BTreeSet::from([Address::file(id)]);
+            items.extend(d.sections.iter().map(|s| Address::section(id, &s.anchor)));
+            let want_out: Vec<Mention> = unlinked
+                .iter()
+                .filter(|m| m.path == d.path)
+                .map(|m| (*m).clone())
+                .collect();
+            let want_in: Vec<Mention> = unlinked
+                .iter()
+                .filter(|m| items.contains(&m.target) && !want_out.contains(m))
+                .map(|m| (*m).clone())
+                .collect();
+            let (out, inb) = post_edit(&c, &parsed, &d.path, &items);
+            assert_eq!(out, want_out, "{name}: {}", d.path.as_str());
+            assert_eq!(inb, want_in, "{name}: {}", d.path.as_str());
+            sigma |= inb.iter().any(|m| m.path.as_str() == "rules/sigma-dot.md");
+            checked += 1;
+        }
+    }
+    assert!(sigma, "the final-sigma case is compared");
+    assert!(checked > 200, "{checked}");
 }
 
 /// The T001 corpus (seed 1, 2,000 files, `--mentions`): every 40th document, and the

@@ -139,7 +139,7 @@ A heading of level 2 to 6 becomes a section, addressed as `<id>#<anchor>`, when 
 - Only top-level headings form sections; a heading inside a blockquote, list or other container does not. A marker anywhere else, or under a level-1 heading, is an error: put references from the whole file in the frontmatter `refs`.
 - Every HTML comment that starts with `plumb:` must be a valid marker. Comments in code spans and code blocks are not markers.
 - A mention marker `<!-- plumb:mention <target id> -->` or `<!-- plumb:mention <target id>#<anchor> -->` records that the text names the target without depending on it; it is not a reference. Written inline after text in a paragraph, heading, list item or table row, it covers the mentions in that block; as a line in a heading's marker block, it covers the section and its subsections.
-- Never start a line of text with an inline mention marker: a line that starts with an HTML comment is an HTML block, where the marker is misplaced (`marker.misplaced`). Write it after text on the line.
+- Never start a line of text with an inline mention marker: a line that starts with an HTML comment is an HTML block, where the marker is misplaced (`marker.misplaced` if alone on the line, `marker.malformed` if text follows). Write it after text on the line.
 
 ## Document types
 
