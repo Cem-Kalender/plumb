@@ -6,6 +6,7 @@ use common::{fixture_dir, run_cli};
 use plumb::fs::WalkdirLister;
 
 /// The fix of a corpus entry that cannot be read (002 FR-030).
+#[cfg(unix)]
 const D: &str = "; make it a readable file or directory, or exclude it in plumb.toml";
 
 #[test]
