@@ -236,6 +236,8 @@ function draw() {
     ctx.font = `${weight} ${size}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(text).width, h = size + (sub ? 16 : 0);
     const box = [x - w / 2 - 3, y - size / 2 - 2, x + w / 2 + 3, y + h - size / 2 + 2];
+    /* never under the header bar (its measured bottom edge), not even the focused label */
+    if (box[1] < barH) return;
     if (!force && placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return;
     placed.push(box);
     drawn.push({ text, sub: sub || '', x, y });
@@ -272,7 +274,9 @@ function draw() {
 /* The picking grid (research R10): the screen positions of the documents in square cells as
    wide as the largest pick radius, rebuilt on the first pick after the zoom, the pan or the
    window changed. A pick looks at the 3 × 3 cells around the pointer, so it finds every dot a
-   scan of all documents would; nearest wins, the lower index on a tie (as that scan). */
+   scan of all documents would; nearest wins, the lower index on a tie (as that scan). Dots up
+   to one cell plus 3 px outside the canvas are kept: a captured pointer (a press that moves at
+   most 3 px, then a release) can be up to 3 px outside it. */
 let grid = null;
 function pickGrid(rs) {
   if (grid && grid.k === k && grid.tx === tx && grid.ty === ty && grid.W === W && grid.H === H) return grid;
@@ -281,7 +285,7 @@ function pickGrid(rs) {
   const cells = new Map();
   for (let i = 0; i < D.length; i++) {
     const n = D[i], x = sx(n.x), y = sy(n.y);
-    if (x < -c || x > W + c || y < -c || y > H + c) continue;
+    if (x < -c - 3 || x > W + c + 3 || y < -c - 3 || y > H + c + 3) continue;
     const key = Math.floor(x / c) + ',' + Math.floor(y / c);
     let cell = cells.get(key); if (!cell) { cell = []; cells.set(key, cell); }
     cell.push(i);
