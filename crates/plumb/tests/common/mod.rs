@@ -5,6 +5,8 @@
 
 #![allow(dead_code)]
 
+pub mod hosts;
+
 use std::path::{Path, PathBuf};
 
 use plumb::Env;

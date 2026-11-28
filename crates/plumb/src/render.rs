@@ -964,10 +964,10 @@ pub fn plugin_lines(r: &plumb_core::plugin::PluginResult) -> Vec<String> {
     r.paths
         .iter()
         .map(|p| {
-            let what = if p.kind == "keys" {
-                " (plumb's keys)"
-            } else {
-                ""
+            let what = match p.kind.as_str() {
+                "keys" => " (plumb's keys)",
+                "block" => " (plumb's block)",
+                _ => "",
             };
             format!("{} {}{what}", p.state, esc(&p.path))
         })

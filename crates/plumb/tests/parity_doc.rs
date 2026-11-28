@@ -1,0 +1,91 @@
+//! Parity entries (spec 005 T009, data-model.md `ParityEntry`, contracts/parity.md): every
+//! registered host carries the seven capabilities C1–C7 in order; an entry that is not
+//! confirmed names its gap and the fallback; a confirmed entry names its tests and sources.
+
+use plumb::hook::hosts::{HOSTS, Level, ParityEntry};
+
+/// The problems of one host's entries (empty: valid).
+fn problems(host: &str, entries: &[ParityEntry]) -> Vec<String> {
+    let want = ["C1", "C2", "C3", "C4", "C5", "C6", "C7"];
+    let mut out = Vec::new();
+    let have: Vec<&str> = entries.iter().map(|e| e.capability).collect();
+    if have != want {
+        out.push(format!("{host}: capabilities {have:?}, want {want:?}"));
+    }
+    for e in entries {
+        let c = e.capability;
+        if e.route.is_empty() {
+            out.push(format!("{host} {c}: no route"));
+        }
+        if e.level == Level::Confirmed {
+            if e.tests.is_empty() {
+                out.push(format!("{host} {c}: confirmed without a test"));
+            }
+            if e.sources.is_empty() {
+                out.push(format!("{host} {c}: confirmed without a source"));
+            }
+        } else {
+            if e.gap.is_none_or(str::is_empty) {
+                out.push(format!("{host} {c}: {} without a gap", e.level.as_str()));
+            }
+            if e.fallback.is_none_or(str::is_empty) {
+                out.push(format!(
+                    "{host} {c}: {} without a fallback",
+                    e.level.as_str()
+                ));
+            }
+        }
+        for (s, date) in e.sources {
+            if s.is_empty() || date.is_empty() {
+                out.push(format!("{host} {c}: a source without its text or date"));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn every_host_has_valid_parity_entries() {
+    assert!(!HOSTS.is_empty());
+    let found: Vec<String> = HOSTS
+        .iter()
+        .flat_map(|h| problems(h.id, h.parity))
+        .collect();
+    assert!(found.is_empty(), "{found:#?}");
+    // Claude Code, the reference: every capability confirmed (contracts/parity.md "Summary").
+    let claude = HOSTS.iter().find(|h| h.id == "claude-code").unwrap();
+    assert!(claude.parity.iter().all(|e| e.level == Level::Confirmed));
+}
+
+/// The validation can fail: each rule is reported for a broken entry list.
+#[test]
+fn broken_entries_are_reported() {
+    let entry = |capability, level, tests: &'static [&'static str], gap| ParityEntry {
+        capability,
+        route: "r",
+        level,
+        tests,
+        sources: if tests.is_empty() {
+            &[]
+        } else {
+            &[("s", "2026-11-28")]
+        },
+        gap,
+        fallback: gap,
+    };
+    let entries = [
+        entry("C1", Level::Confirmed, &[], None),
+        entry("C2", Level::Gap, &[], None),
+        entry("C4", Level::Unverified, &[], Some("g")),
+    ];
+    assert_eq!(
+        problems("h", &entries),
+        [
+            "h: capabilities [\"C1\", \"C2\", \"C4\"], want [\"C1\", \"C2\", \"C3\", \"C4\", \"C5\", \"C6\", \"C7\"]",
+            "h C1: confirmed without a test",
+            "h C1: confirmed without a source",
+            "h C2: gap without a gap",
+            "h C2: gap without a fallback",
+        ]
+    );
+}

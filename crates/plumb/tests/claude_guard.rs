@@ -863,3 +863,113 @@ fn no_host_writes_exactly_the_claude_code_examples() {
         }
     }
 }
+
+// ---- the contract-test harness (T004, T005) on Claude Code ----
+
+/// The harness runs a payload file against each named edit and reports stdout, exit code and
+/// the files written; `host_text` reads Claude Code's texts.
+#[test]
+fn harness_runs_claude_code_payloads() {
+    use common::hosts::{Hook, HostText, host_text, project, run_hook};
+    let payloads = tempfile::tempdir().unwrap();
+    let post_file = payloads.path().join("post.json");
+    std::fs::write(
+        &post_file,
+        r#"{"hook_event_name":"PostToolUse","cwd":"{CWD}","tool_name":"Edit","tool_input":{"file_path":"{ROOT}/kb/rules/payment-terms.md"}}"#,
+    )
+    .unwrap();
+    let stop_file = payloads.path().join("stop.json");
+    std::fs::write(&stop_file, r#"{"hook_event_name":"Stop","cwd":"{CWD}"}"#).unwrap();
+    let hook = |event| Hook {
+        global: &["--root", "kb"],
+        host: "claude",
+        event,
+        cwd: None,
+        claude_project_dir: None,
+    };
+    // The edit of the contracts' examples: impact text, nothing written by post-edit; the stop
+    // blocks and writes nothing.
+    let p = project(Some("payment-terms-limits"));
+    let run = run_hook(&p, &hook("post-edit"), &post_file);
+    assert_eq!((run.code, run.stderr.as_str()), (0, ""));
+    let text = host_text("claude", &run.stdout);
+    assert!(
+        text.agent.as_deref().is_some_and(|t| t.starts_with(
+            "plumb: what changed in rules/payment-terms.md since the last lock (old → new):\n"
+        )),
+        "{text:?}"
+    );
+    assert_eq!(text.user, None);
+    assert!(run.written.is_empty(), "{:?}", run.written.keys());
+    let run = run_hook(&p, &hook("stop"), &stop_file);
+    let text = host_text("claude", &run.stdout);
+    assert!(
+        text.agent
+            .as_deref()
+            .is_some_and(|t| t.starts_with("plumb: you cannot finish yet.\n")),
+        "{text:?}"
+    );
+    assert!(run.written.is_empty(), "a blocked stop writes nothing");
+    // Outside the corpus: silent; a complete stop on an unedited corpus rewrites the lock with
+    // the same bytes (nothing reported as written) and prints nothing.
+    let p = project(Some("outside-corpus"));
+    assert!(p.root.join("src/main.rs").exists() && p.root.join(".git").is_dir());
+    let run = run_hook(&p, &hook("stop"), &stop_file);
+    assert_eq!(host_text("claude", &run.stdout), HostText::default());
+    assert!(run.written.is_empty(), "{:?}", run.written.keys());
+    // The other named edits apply.
+    let p = project(Some("two-files"));
+    let t = std::fs::read_to_string(p.kb.join("rules/retention.md")).unwrap();
+    assert!(t.contains("for 5 years"));
+    let p = project(Some("new-file"));
+    assert!(p.kb.join("rules/new-rule.md").exists());
+    let p = project(Some("delete-file"));
+    assert!(!p.kb.join("rules/credit-notes.md").exists());
+}
+
+/// `host_text` reads each documented shape and rejects undocumented fields.
+#[test]
+fn host_text_reads_each_documented_shape() {
+    use common::hosts::{HostText, host_text};
+    let t = |agent: Option<&str>, user: Option<&str>| HostText {
+        agent: agent.map(str::to_string),
+        user: user.map(str::to_string),
+    };
+    let post = "{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"a\"}}\n";
+    assert_eq!(host_text("claude", post), t(Some("a"), None));
+    assert_eq!(host_text("codex", post), t(Some("a"), None));
+    assert_eq!(
+        host_text(
+            "gemini",
+            "{\"hookSpecificOutput\":{\"hookEventName\":\"AfterTool\",\"additionalContext\":\"a\"}}\n"
+        ),
+        t(Some("a"), None)
+    );
+    assert_eq!(
+        host_text("gemini", "{\"decision\":\"deny\",\"reason\":\"r\"}\n"),
+        t(Some("r"), None)
+    );
+    assert_eq!(
+        host_text("copilot", "{\"decision\":\"block\",\"reason\":\"r\"}\n"),
+        t(Some("r"), None)
+    );
+    assert_eq!(
+        host_text("cursor", "{\"followup_message\":\"f\"}\n"),
+        t(Some("f"), None)
+    );
+    assert_eq!(
+        host_text("claude", "{\"systemMessage\":\"u\"}\n"),
+        t(None, Some("u"))
+    );
+    assert_eq!(host_text("cursor", "{}\n"), HostText::default());
+    assert_eq!(host_text("claude", ""), HostText::default());
+    for (host, out) in [
+        ("cursor", "{\"systemMessage\":\"u\"}\n"),
+        ("copilot", "{\"systemMessage\":\"u\"}\n"),
+        ("gemini", "{\"decision\":\"block\",\"reason\":\"r\"}\n"),
+        ("claude", "{\"decision\":\"deny\",\"reason\":\"r\"}\n"),
+    ] {
+        let r = std::panic::catch_unwind(|| host_text(host, out));
+        assert!(r.is_err(), "{host} accepted {out}");
+    }
+}

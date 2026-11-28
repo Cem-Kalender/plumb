@@ -1081,6 +1081,9 @@ fn plugin_bundle() {
     for args in [
         &["plugin", "--project"][..],
         &["plugin", "--layout", "project"][..],
+        // Spec 005: through the host registry.
+        &["plugin", "--host", "claude-code", "--project"][..],
+        &["plugin", "--host", "all", "--layout", "project"][..],
     ] {
         let trees: Vec<std::collections::BTreeMap<String, String>> = [
             (0usize, Some(1usize)),
