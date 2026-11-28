@@ -167,16 +167,16 @@ byte-identical; `--host claude-code` equals no `--host`.
 
 ### Tests (write first)
 
-- [ ] T042 [P] [US4] Payload fixtures (research R4): `stop_completed.json` (`loop_count` 0), `stop_continued.json` (`loop_count` 2), `stop_aborted.json`, `not_json.txt`, Claude-format payloads carrying `cursor_version`, `SOURCE.md`, in `crates/plumb/tests/hosts/cursor/payloads/`
-- [ ] T043 [P] [US4] Hand-written expected outputs per contracts/hosts/cursor.md in `crates/plumb/tests/hosts/cursor/expected/`
-- [ ] T044 [US4] Contract tests listed in contracts/hosts/cursor.md in `crates/plumb/tests/host_cursor.rs`
-- [ ] T045 [P] [US4] Guard tests for Cursor (`cursor_marker_with_cursor_stop_hook_is_silent`, `cursor_marker_without_cursor_hook_acts`) in `crates/plumb/tests/claude_guard.rs`
-- [ ] T046 [P] [US4] Hand-written generation goldens `examples/hosts/cursor/` (`.cursor/hooks.json` with `version: 1` and `loop_limit: 5`, `.cursor/mcp.json` with `${workspaceFolder}`, skill, `AGENTS.md` block); user entries kept; `version: 2` → exit 5, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [X] T042 [P] [US4] Payload fixtures (research R4): `stop_completed.json` (`loop_count` 0), `stop_continued.json` (`loop_count` 2), `stop_aborted.json`, `not_json.txt`, Claude-format payloads carrying `cursor_version`, `SOURCE.md`, in `crates/plumb/tests/hosts/cursor/payloads/`
+- [X] T043 [P] [US4] Hand-written expected outputs per contracts/hosts/cursor.md in `crates/plumb/tests/hosts/cursor/expected/`
+- [X] T044 [US4] Contract tests listed in contracts/hosts/cursor.md in `crates/plumb/tests/host_cursor.rs`
+- [X] T045 [P] [US4] Guard tests for Cursor (`cursor_marker_with_cursor_stop_hook_is_silent`, `cursor_marker_without_cursor_hook_acts`) in `crates/plumb/tests/claude_guard.rs`
+- [X] T046 [P] [US4] Hand-written generation goldens `examples/hosts/cursor/` (`.cursor/hooks.json` with `version: 1` and `loop_limit: 5`, `.cursor/mcp.json` with `${workspaceFolder}`, skill, `AGENTS.md` block); user entries kept; `version: 2` → exit 5, in `crates/plumb/tests/cli_plugin_hosts.rs`
 
 ### Implementation
 
-- [ ] T047 [US4] Cursor module in `crates/plumb/src/hook/hosts/cursor.rs`; registered in `HOSTS`; the `hook <host> <event>` dispatch comes from the registry (no host literal in `crates/plumb/src/cli.rs`); Cursor marker and probe in the guard
-- [ ] T048 [US4] Cursor file specs in `crates/plumb/src/hook/hosts/cursor.rs`; outputs in `crates/plumb/tests/determinism.rs`; write `examples/hosts/cursor/` and confirm equality with T046
+- [X] T047 [US4] Cursor module in `crates/plumb/src/hook/hosts/cursor.rs`; registered in `HOSTS`; the `hook <host> <event>` dispatch comes from the registry (no host literal in `crates/plumb/src/cli.rs`); Cursor marker and probe in the guard
+- [X] T048 [US4] Cursor file specs in `crates/plumb/src/hook/hosts/cursor.rs`; outputs in `crates/plumb/tests/determinism.rs`; write `examples/hosts/cursor/` and confirm equality with T046
 
 **Checkpoint**: all four hosts ported as in contracts/parity.md.
 

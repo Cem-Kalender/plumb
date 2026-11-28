@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "plumb": {
+      "type": "stdio",
+      "command": "plumb",
+      "args": [
+        "--expect-version",
+        "0.1.0",
+        "--project-dir",
+        "${workspaceFolder}",
+        "--root",
+        "kb",
+        "mcp"
+      ]
+    }
+  }
+}
