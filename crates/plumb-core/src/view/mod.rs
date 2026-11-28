@@ -4,6 +4,7 @@
 //! file nodes, links its edges mapped to the documents that hold their ends. This module is
 //! IO-free; the CLI assembles the page around the data.
 
+pub mod body;
 pub mod data;
 pub mod layout;
 
@@ -465,7 +466,12 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
                 y: 0.0,
                 r: 0.0,
                 fields: fields.into_iter().collect(),
-                body: None,
+                body: input.text.then(|| {
+                    files
+                        .get(&n.path)
+                        .map(|c| body::blocks(c))
+                        .unwrap_or_default()
+                }),
             }
         })
         .collect();
