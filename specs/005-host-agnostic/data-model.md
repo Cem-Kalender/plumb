@@ -9,6 +9,14 @@ of the new commands (which mirrors 002's). "Core" = `plumb-core` (IO-free); "CLI
 listed plus `all`; hook subcommand names `claude` (002, unchanged), `codex`, `gemini`, `copilot`,
 `cursor`.
 
+## Host registry (CLI, `hook/hosts/mod.rs`)
+
+`HOSTS`: the one ordered list of host modules (HostId order). Everything host-dependent iterates it:
+the `--host` value parser (plus `all`), the `plumb hook <host> <event>` dispatch (events a host does
+not list → usage error), the file planning of `plumb plugin`, the parity table renderer, and the
+guard's marker/probe scan. Under `#[cfg(test)]` the registry also holds `test_host`, a dummy module
+used only by the FR-033 structural test.
+
 ## Host module (CLI, `hook/hosts/<host>.rs`, one per host)
 
 | Field | Meaning |
@@ -66,7 +74,7 @@ no lock write. `--format json`: `result.silent: true` (field present only when t
 Validation (test): seven entries per host in order; every non-confirmed entry has `gap` and
 `fallback`; every confirmed one has a test and a source.
 
-## Generated files (core, `plugin.rs`)
+## Generated files (specs in each host module; generic bundle helpers in core `plugin.rs`)
 
 | Kind | Paths | Operations |
 |------|-------|------------|

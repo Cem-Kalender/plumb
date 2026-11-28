@@ -48,11 +48,12 @@ and after the managed-block edit. **No new dependency.**
 paths (001's < 200 ms single-file budget).
 
 **Constraints**: Claude Code output byte-identical (FR-024); no user-level or global file written
-(decision 11); no network; adapters exit 0; one JSON object on stdout for every new adapter; no new
+(decision 11); no network, no LLM, no runtime service and no new dependency (Principle VIII; formerly
+spec FR-034, moved here as a constitution constraint checked by the phase gate and review); adapters exit 0; one JSON object on stdout for every new adapter; no new
 behaviour.
 
 **Scale/Scope**: 6 new adapter commands; `--host` on `plumb plugin`; 10 generated file kinds;
-34 FRs; at least 30 contract tests.
+33 FRs; at least 30 contract tests.
 
 ## Constitution Check
 
@@ -114,16 +115,17 @@ specs/005-host-agnostic/
 ```text
 crates/
 ├── plumb-core/src/
-│   ├── plugin.rs          # CHANGED: bundle per host; managed-block edits (Markdown/TOML)
+│   ├── plugin.rs          # CHANGED: generic bundle helpers (owned files, JSON ops, managed blocks); Claude Code bundle unchanged
 │   ├── managed_block.rs   # NEW: find/insert/replace a block, damage detection
 │   └── guide.rs           # CHANGED: host-neutral wording (R12); Claude text unchanged
 ├── plumb/src/
 │   ├── hook.rs → hook/mod.rs (existing logic returning HookOutput)   # REFACTOR (R5)
-│   ├── hook/hosts/{claude,codex,gemini,copilot,cursor}.rs            # adapters (claude: moved) + parity entries
+│   ├── hook/hosts/mod.rs  # NEW: registry HOSTS (FR-033), host interface, parity renderer
+│   ├── hook/hosts/{claude,codex,gemini,copilot,cursor}.rs            # adapters (claude: moved), file specs, parity entries
 │   ├── commands/hook.rs   # CHANGED: dispatch per host; existing version notice per host format
 │   ├── commands/plugin.rs # CHANGED: --host, per-host planning, TOML/Markdown blocks, --check
 │   ├── settings.rs        # CHANGED: managed-block read/check/write
-│   └── cli.rs             # CHANGED: HookAgent variants, --host
+│   └── cli.rs             # CHANGED: --host and hook <host> parsed from the registry (no host literals)
 └── plumb/tests/
     ├── hosts/<host>/payloads/*.json, expected/*.out, SOURCE.md   # NEW contract fixtures
     ├── host_codex.rs, host_gemini.rs, host_copilot.rs, host_cursor.rs   # NEW
@@ -140,8 +142,10 @@ docs/hooks.md, docs/claude-code.md, README.md  # CHANGED only by a link to docs/
 Eval (branch `002-agent-eval`, lead task): `evals/agent/README.md` (setup `neutral`),
 `evals/agent/run.sh` (`EVAL_SETUP=neutral`), `evals/agent/results/neutral.md`.
 
-**Structure Decision**: no new crate. Generation in `plumb-core` (IO-free); stdin, files and the
-adapters in the CLI crate, next to the existing Claude Code adapter.
+**Structure Decision**: no new crate. Generic, IO-free generation helpers (owned files, JSON ops,
+managed blocks, the guide) in `plumb-core`; each host's file specs, adapter and parity entries in its
+module under `crates/plumb/src/hook/hosts/`, listed once in the registry (FR-033); IO in the CLI
+crate, next to the existing Claude Code adapter.
 
 ## Order of work (for /speckit-tasks)
 

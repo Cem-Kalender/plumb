@@ -422,10 +422,13 @@ requirement adds plumb behaviour beyond translating and packaging what exists.**
 - **FR-032**: All new outputs MUST be deterministic (Principle I): adapter output depends only on
   the payload, the corpus, the arguments and the existing environment inputs; generation only on
   schema, corpus root, hosts and plumb version.
-- **FR-033**: Adding a host MUST need only one host module (payload mapping, rendering, files) and
-  its tests; no change to the hook logic.
-- **FR-034**: No network access, no LLM, no new runtime service, no new dependency (Principle
-  VIII).
+- **FR-033**: Hosts MUST be listed in exactly one registry in the code; each host is one module
+  implementing the host interface (payload parsing, output rendering, generated files, marker,
+  parity entries). The accepted `--host` values, the `plumb hook <host>` names, the generated-file
+  planning and the parity table MUST be derived from the registry. Verified by a structural test: a
+  test-only host module added to the registry (and nowhere else) is dispatched, generates its files
+  and appears in the parity table, and no host name occurs as a literal outside the registry and the
+  host modules.
 
 ### Changes to 001–004
 
@@ -471,6 +474,9 @@ requirement adds plumb behaviour beyond translating and packaging what exists.**
   the cloud agent reads the same hook file and is noted, not targeted.
 - **Session-start hooks** are not needed: Claude Code's setup has none; status and the next step
   reach the agent through the MCP `status` tool and every result.
+- **Constitution constraints** (Principle VIII, enforced by the phase gate and review, not
+  restated as requirements): no network access, no LLM, no runtime service; no new dependency is
+  planned (plan.md Technical Context), and any that is added needs its one-line reason.
 - **Trust** (folder, project, hook) is a per-developer step in the hosts; plumb documents it and
   does not perform it (decision 11).
 

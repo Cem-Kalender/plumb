@@ -154,7 +154,9 @@ Fallback for every gap: the existing CI checks (docs/ci.md, `examples/github-act
   renderer, so the existing post-edit and stop functions return their texts and outcome
   (`HookOutput`: agent text, user text, block flag, outcome, truncation, errors) and each host
   module renders that: `hook/hosts/{claude,codex,gemini,copilot,cursor}.rs` with `parse(stdin)`
-  and `render(output)` only. No decision moves into an adapter.
+  and `render(output)` only. No decision moves into an adapter. One registry (`HOSTS` in
+  `hook/hosts/mod.rs`) lists the modules; the CLI value parsers, the dispatch, the file planning and
+  the parity table iterate it (FR-033).
 - **Rationale**: decision 7; the Claude Code adapter becomes one renderer of the same output, so
   its byte identity is testable (R6).
 - **Alternatives**: a JSON template per host (rejected: blocking differs in structure, e.g.
