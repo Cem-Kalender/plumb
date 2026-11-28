@@ -388,4 +388,68 @@ End to end, release binaries, 21 runs per round, alternating with the integratio
 
 The mention block adds about 3–5 ms over the same binary without it; under this load both
 binaries are near or above the 120 ms stop rule, which T003 measured at about 103 ms on a quiet
-machine. A quiet-machine re-measurement is still to be done (T067).
+machine. Re-measured in the 003 Polish section below (T067).
+
+## 003 Polish — SC-011 on reference hardware (T067), 2026-11-28
+
+Reference machine: Apple M5 Pro, 18 cores, 48 GiB RAM, macOS 26.7.3, release profile (thin LTO,
+`codegen-units = 1`). Other work ran on the machine at the same time (load average 3–8 on 18
+cores). Corpus: `plumb-fixtures generate --seed 1 --files 2000 --mentions` (the T003 corpus:
+2,186 mentions; lock and snapshot committed).
+
+### Post-edit hook end to end, against the integration binary
+
+The Polish change to the inbound prefilter (`fold_lower`: block text and terms' first words
+lowercased with `ς` read as `σ`, so `ΝΌΜΟΣ.Α` is found as the full scan finds it) runs on every
+post-edit with term mentions. Measured against the integration-branch binary (all stories, before
+Polish) under the same load: each edit is a paragraph appended to the end of the file in a fresh
+copy of the corpus, stdin the Edit hook input for that file, 21 runs per round, three rounds
+alternating the binaries. Both binaries print byte-identical hook output for both edits.
+
+| Edit | Binary | Medians of the rounds | Min | Max |
+|------|--------|-----------------------|-----|-----|
+| `rules/access-tax-0331.md` (rule) | Polish | 99.9 / 99.9 / 99.3 ms | 95.5 ms | 153.2 ms |
+| | integration | 99.9 / 98.7 / 100.4 ms | 96.2 ms | 109.1 ms |
+| `definitions/expense-safety-1759.md` (definition; its terms need the lowercase prefilter) | Polish | 115.2 / 114.6 / 116.9 ms | 110.5 ms | 128.6 ms |
+| | integration | 114.4 / 115.1 / 114.1 ms | 110.5 ms | 123.1 ms |
+
+Result: **pass** (budget 200 ms); the difference is within run-to-run noise. A first version that
+lowercased character by character (no ASCII fast path) measured 117.8–119.2 ms against
+114.1–116.0 ms for the definition edit (about 3 ms slower); the committed version lowercases with
+`str::to_lowercase` and replaces `ς` only when present. A cache of the lowercased block text was
+not added: the hook runs the prefilter once per process, so a cache could not save anything.
+
+### Commands end to end (< 2 s)
+
+Release binary, same corpus with the rule edit applied (so `--touched` and `status` have a touched
+file), 21 runs each:
+
+| Command | Median | Min | Max | Exit |
+|---------|--------|-----|-----|------|
+| `plumb mentions` | 145.2 ms | 140.7 ms | 194.9 ms | 0 |
+| `plumb mentions --all` | 144.4 ms | 142.4 ms | 161.5 ms | 0 |
+| `plumb mentions --touched` | 142.8 ms | 135.7 ms | 151.5 ms | 0 |
+| `plumb coverage --from regulation --from-kind section --to procedure --direction downstream --covered` | 84.0 ms | 81.7 ms | 90.7 ms | 0 |
+| `plumb ref-profile` | 79.7 ms | 78.0 ms | 86.1 ms | 0 |
+| `plumb impact rule-access-tax-0331` | 93.0 ms | 90.3 ms | 99.6 ms | 0 |
+| `plumb impact --soft def-expense-safety-1759` | 102.8 ms | 100.1 ms | 111.8 ms | 0 |
+| `plumb requirements rule-access-tax-0331` | 78.0 ms | 73.7 ms | 82.3 ms | 0 |
+| `plumb status` | 168.9 ms | 160.6 ms | 203.3 ms | 0 |
+| `plumb graph --format json` | 95.9 ms | 91.9 ms | 102.3 ms | 0 |
+
+Result: **pass**, all far below 2 s.
+
+### In-memory (criterion, 20 samples, median)
+
+`cargo bench -p plumb-core --bench wallclock -- 't003|t051'` after the Polish change: (m) parse +
+graph 15.18 ms; (n) index 1.70 ms; (o) full scan with statuses 59.93 ms; (p) inbound, rule file
+2.37 ms; (p2) inbound, definition file 14.97 ms; (q) post-edit core work with mentions 39.89 ms;
+(r) coverage L3 with `--covered` 24.52 ms; (s) every node → every node 28.02 ms upstream,
+26.12 ms downstream.
+
+### Instruction counts: not measured here
+
+`crates/plumb-core/benches/instructions.rs` gained `mentions_full` (`mentions --all` core work)
+and `post_edit_with_mentions` (the hook's core work with the mention block, for the rule edit and
+the definition edit). As before, the reference machine has no Valgrind: `cargo bench --workspace
+--no-run` only confirms they build; the first `bench-gate` run on Linux CI records their baselines.

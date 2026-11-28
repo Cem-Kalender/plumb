@@ -202,7 +202,7 @@ fn expected_inputs() -> Value {
         },
         {
             "name": "coverage",
-            "description": "Answers 'which X have no path to (or from) any Y' in one call: X and Y by document type, node kind and frontmatter field values, over the reference types you choose. Use it for coverage questions (e.g. steps backed by no regulation, sections carried out by no procedure) instead of many impact or requirements calls. Covers declared references only.",
+            "description": "Answers 'which X have no path to (or from) any Y' in one call: X and Y by document type, node kind and frontmatter field values, over the reference types you choose. Use it for coverage questions instead of many impact or requirements calls. Covers declared references only.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -241,7 +241,7 @@ fn expected_inputs() -> Value {
         },
         {
             "name": "mentions",
-            "description": "Lists text that names a document, section, configured name or defined term without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.",
+            "description": "Lists text that names a document or section without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -560,4 +560,65 @@ fn schema_hash_is_over_normalized_content() {
         schema_hash(""),
         "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
     );
+}
+
+/// 003 (contracts/mcp.md, Principle II): the `mentions` description names what a mention can
+/// name under the schema's `[mentions]`, as the guide does: documents and sections, configured
+/// names only with `names`, defined terms only with `terms`; without a schema, every kind. No
+/// tool description names a document type, field or domain example.
+#[test]
+fn mentions_description_follows_the_schema() {
+    let base = include_str!("../../../examples/schema/plumb.toml");
+    let tail = " without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.";
+    let description = |schema: Option<&plumb_core::schema::Schema>| {
+        tools(schema)
+            .into_iter()
+            .find(|t| t.name == "mentions")
+            .unwrap()
+            .description
+    };
+    let with = |table: &str| parse_schema(&format!("{base}\n[mentions]\n{table}")).unwrap();
+    for (table, kinds) in [
+        ("", "a document or section"),
+        ("addresses = \"see-also\"\n", "a document or section"),
+        (
+            "names = [\"title\"]\n",
+            "a document, section or configured name",
+        ),
+        (
+            "terms = \"uses-term\"\n",
+            "a document, section or defined term",
+        ),
+        (
+            "names = [\"title\"]\nterms = \"uses-term\"\n",
+            "a document, section, configured name or defined term",
+        ),
+    ] {
+        assert_eq!(
+            description(Some(&with(table))),
+            format!("Lists text that names {kinds}{tail}"),
+            "{table}"
+        );
+    }
+    assert_eq!(
+        description(None),
+        format!("Lists text that names a document, section, configured name or defined term{tail}")
+    );
+    let schema = example();
+    for t in tools(Some(&schema)) {
+        for word in schema
+            .doc_types
+            .keys()
+            .chain(schema.ref_types.keys())
+            .map(String::as_str)
+            .chain(["regulation", "procedure"])
+        {
+            assert!(
+                !t.description.to_lowercase().contains(word),
+                "`{}` names `{word}`: {}",
+                t.name,
+                t.description
+            );
+        }
+    }
 }

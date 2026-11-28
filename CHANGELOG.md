@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — spec 003: agent knowledge access (user story 1: unlinked mentions)
+## Unreleased — spec 003: agent knowledge access
 
 Additive within JSON output format 1. Specification: `specs/003-agent-knowledge-access/spec.md`;
 contracts: `specs/003-agent-knowledge-access/contracts/`; user documentation:
@@ -10,8 +10,22 @@ contracts: `specs/003-agent-knowledge-access/contracts/`; user documentation:
   text that names a document, section, configured name or defined term without a declared
   reference, each with the `plumb link` command and the mention marker that resolve it. Exit 0
   whenever computed, 1 for a refused narrowing target. JSON Schema `schemas/mentions.schema.json`.
+- **New command `plumb coverage --from … --to … [--via …] [--direction …] [--max-depth <n>]
+  [--covered]`** and MCP tool `coverage`: which X nodes have no path to (or from) any Y node,
+  in one call. Exit 0 whenever computed, 1 for a refused selector. JSON Schema
+  `schemas/coverage.schema.json` (`covers: "declared"`).
+- **New command `plumb ref-profile [--ref-type <name>]`** and MCP tool `ref_profile`: the
+  (source type → target type) pairs per reference type, with counts and examples, and
+  constraint suggestions in `[[constraints]]` syntax (never applied). Exit 0, 1 for an unknown
+  type. JSON Schema `schemas/ref-profile.schema.json`.
 - **New fields:** `impact` and `requirements`: `mentions` (unlinked mentions; advisory, never
-  part of the dependents or requirements); `status`: `mentions: {touched, corpus}`.
+  part of the dependents or requirements) and `covers: "declared"`; `stale`:
+  `covers: "declared-hard"`; `status`: `mentions: {touched, corpus}`; `graph`: file nodes'
+  `fields` (declared frontmatter values, string or array of strings; `null` for sections).
+- **Fixed wording (text and MCP guidance):** `impact`, `requirements` and `coverage` end with
+  `Covers declared references only; text that names an item without a reference: plumb
+  mentions.`; `stale` with `Covers declared hard references only; soft references never make
+  anything stale.`
 - **New next-step kind `link-mentions`** in `status` (`next_step.kind`) and in the MCP
   `guidance.kind` enum, between `wait-on-user` and `lock`. Consumers that switch exhaustively
   on the kind must handle it.
@@ -27,6 +41,11 @@ contracts: `specs/003-agent-knowledge-access/contracts/`; user documentation:
   item or table row, or as a line of a heading's marker block, is valid (it was
   `marker.misplaced` inline before); it is not a reference and creates no edge. `rename-id`
   rewrites it.
+- **Guide and plugin:** new sections "What plumb's results cover", "Unlinked mentions",
+  "Importing existing material" and "Scripting against the graph", the three new tools or
+  commands, and the mention marker syntax; `guide --check` and `plugin --check` report
+  committed guides generated before 003 as out of date (regenerate with `plumb guide` /
+  `plumb plugin`).
 
 ## Unreleased — spec 002: agent context
 

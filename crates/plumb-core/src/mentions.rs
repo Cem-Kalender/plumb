@@ -680,16 +680,16 @@ impl<'a> MentionIndex<'a> {
 
     /// Research R5: the occurrences, anywhere in the corpus, whose target is one of `targets`.
     /// A document is scanned only if its text blocks contain one of the targets' IDs or names,
-    /// or (terms enabled) the lowercase first word of one of their terms in the lowercased
-    /// block text; that prefilter only skips documents that cannot contain a match, so the
-    /// result equals the full scan restricted to the targets.
+    /// or (terms enabled) the first word of one of their terms in the block text, both read
+    /// through [`fold_lower`]; that prefilter only skips documents that cannot contain a match,
+    /// so the result equals the full scan restricted to the targets.
     fn inbound_hits(&self, targets: &BTreeSet<Address>) -> Vec<Hit> {
         let target_docs: BTreeSet<usize> = targets.iter().filter_map(|t| self.doc_of(t)).collect();
         if target_docs.is_empty() {
             return Vec::new();
         }
         let mut needles: BTreeSet<&str> = BTreeSet::new();
-        let mut lower_needles: BTreeSet<&str> = BTreeSet::new();
+        let mut lower_needles: BTreeSet<String> = BTreeSet::new();
         for cands in self.names.values().chain(self.punct_names.values()) {
             for (name, d) in cands {
                 crate::work::step(1);
@@ -701,7 +701,7 @@ impl<'a> MentionIndex<'a> {
         for (first, cands) in &self.terms {
             crate::work::step(1);
             if cands.iter().any(|(_, d)| target_docs.contains(d)) {
-                lower_needles.insert(first.as_str());
+                lower_needles.insert(fold_lower(first));
             }
         }
         for d in &target_docs {
@@ -716,8 +716,8 @@ impl<'a> MentionIndex<'a> {
                 crate::work::step(1);
                 needles.iter().any(|n| b.text.contains(n))
                     || (!lower_needles.is_empty() && {
-                        let lower = b.text.to_lowercase();
-                        lower_needles.iter().any(|n| lower.contains(n))
+                        let lower = fold_lower(&b.text);
+                        lower_needles.iter().any(|n| lower.contains(n.as_str()))
                     })
             });
             if !hit {
@@ -990,6 +990,23 @@ fn match_term(text: &str, term: &str) -> Option<usize> {
         return None;
     }
     None
+}
+
+/// `s` lowercased, with `ς` read as `σ` (the per-character lowercase): the inbound prefilter's
+/// view of a term's first word and of a block's text. `str::to_lowercase` is context-dependent
+/// only for a final sigma: the scanner lowercases a word alone (`ΝΌΜΟΣ` → `νόμος`), while the
+/// same `Σ` in a longer string can read as `σ` (`ΝΌΜΟΣ.Α` → `νόμοσ.α`, a case-ignorable `.` and
+/// a letter follow). Every other mapping is per character, so whenever a word lowercases to a
+/// term's first word, the folded block text contains the folded first word.
+fn fold_lower(s: &str) -> String {
+    // `str::to_lowercase` (with its ASCII fast path) differs from the per-character mapping
+    // only where it writes `ς` for `Σ`; reading every `ς` as `σ` removes that difference.
+    let lower = s.to_lowercase();
+    if lower.contains('ς') {
+        lower.replace('ς', "σ")
+    } else {
+        lower
+    }
 }
 
 /// `s` with every whitespace run as one space (data-model.md `Mention.text`: a line break or

@@ -327,13 +327,15 @@ depending on it; it is not a reference. Written inline after text in a paragraph
 item or table row, it covers the mentions in that block; as a line in a heading's marker block, \
 it covers the section and its subsections.
 - Never start a line of text with an inline mention marker: a line that starts with an HTML \
-comment is an HTML block, where the marker is misplaced (`marker.misplaced`). Write it after \
-text on the line.
+comment is an HTML block, where the marker is misplaced (`marker.misplaced` if alone on the \
+line, `marker.malformed` if text follows). Write it after text on the line.
 ";
 
 /// 003 FR-030 and FR-031 (contracts/guide.md): fixed workflow text about plumb's own commands
-/// and the graph JSON (Principle II: no document or reference type is named).
-const IMPORT_AND_SCRIPTING: &str = "\
+/// and the graph JSON (Principle II: no document or reference type is named). The "Scripting
+/// against the graph" heading and first paragraph, which depend on the access, sit between
+/// [`IMPORT`] and [`GRAPH_FIELDS`].
+const IMPORT: &str = "\
 ## Importing existing material
 
 1. For a structured source (a catalogue, a table, a numbered document), write a conversion \
@@ -346,11 +348,9 @@ or extra ones from `plumb graph --format json` (see \"Scripting against the grap
 the suggested constraints to the user; plumb never adds them itself.
 5. Run `plumb check`, then `plumb lock`.
 
-## Scripting against the graph
+";
 
-Use `requirements`, `impact` and `coverage` first; they answer closure and coverage questions in \
-one call. For other questions, script against `plumb graph --format json`:
-
+const GRAPH_FIELDS: &str = "\
 - `result.nodes[]`: `address`, `kind` (`file` or `section`), `doc_type`, `path`, `line`, \
 `parent` (the containing node), `fields` (frontmatter values of a file node; `null` for \
 sections);
@@ -445,13 +445,19 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
     } else {
         format!("; usually {}", usual.join(", "))
     };
+    // The MCP guide names the `link` tool and its parameters where the CLI guide names the
+    // command.
+    let link = match access {
+        Access::Mcp => " with the `link` tool (`source`, `ref_type`, `target`)",
+        Access::Cli => ": `plumb link <source> <type> <target>`",
+    };
     let _ = write!(
         s,
         "## Unlinked mentions\n\n\
          After an edit plumb lists text that names an item without a declared reference. For \
          each one:\n\n\
-         - If the text depends on the named item or refers to it, declare the reference: \
-         `plumb link <source> <type> <target>`. Choose hard or soft by decision rule 5{usually}.\n\
+         - If the text depends on the named item or refers to it, declare the reference{link}. \
+         Choose hard or soft by decision rule 5{usually}.\n\
          - Otherwise mark it as a plain mention in the text itself, in the same paragraph: \
          `<!-- plumb:mention <target> -->`, or once for a whole section as a line in the \
          section's marker block.\n\
@@ -501,7 +507,18 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
     s.push_str(WORKFLOW);
     rules(&mut s, schema);
     scope_and_mentions(&mut s, schema, access);
-    s.push_str(IMPORT_AND_SCRIPTING);
+    s.push_str(IMPORT);
+    // contracts/guide.md "Scripting against the graph": no MCP tool returns the graph.
+    s.push_str(
+        "## Scripting against the graph\n\n\
+         Use `requirements`, `impact` and `coverage` first; they answer closure and coverage \
+         questions in one call. For other questions, script against `plumb graph --format json`",
+    );
+    s.push_str(match access {
+        Access::Cli => ":\n\n",
+        Access::Mcp => "; no tool returns the graph, so this needs a shell:\n\n",
+    });
+    s.push_str(GRAPH_FIELDS);
     s.push_str(FRONTMATTER_SYNTAX);
     let _ = writeln!(
         s,

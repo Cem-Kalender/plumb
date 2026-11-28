@@ -17,8 +17,12 @@ Expect one unlinked `address` mention: `proc-dunning#step-2` names
 
 ```console
 $ plumb impact rule-payment-terms#standard-term
-$ plumb hook claude post-edit < ../../hooks/<recorded edit of rules/payment-terms.md>.json
 ```
+
+For the hook, in a scratch copy of the fixture: edit `rules/payment-terms.md` (e.g. `30 days` →
+`45 days` in `#standard-term`) and pipe `tests/fixtures/hooks/stdin/post-edit.json` to
+`plumb hook claude post-edit`, with `{CWD}` replaced by the copy, `{FILE_PATH}` by the edited
+file and `{TRANSCRIPT}` by `/dev/null`.
 
 Expect the dependents unchanged and the "Named without a declared reference" block naming
 `proc-dunning#step-2`; the last line of impact is the declared-only sentence.
@@ -29,7 +33,8 @@ proc-dunning#step-2 requires rule-payment-terms#standard-term` (status `linked`)
 `plumb validate`, `plumb check` and `plumb stale` exit codes are those of the unchanged copy, apart
 from the staleness the edit itself causes.
 
-Term and name mentions: `tests/fixtures/terms` with `[mentions] terms = "uses-term"`, and
+Term and name mentions: `tests/fixtures/terms/clean` with the overlay `tests/fixtures/terms/mentions`
+copied over it (`[mentions] terms = "uses-term"`), and
 `tests/fixtures/mentions-names` (`names = ["code"]`, including an ambiguous code).
 
 ## 2. Coverage (US2)
@@ -71,8 +76,10 @@ same schema into the wrong-enhances fixture: two `constraint.forbid` findings.
 ## 4. Wording and guide (US4, US5)
 
 `plumb impact`, `plumb requirements`, `plumb stale` end with the fixed lines of
-[contracts/guide.md](contracts/guide.md); `plumb guide --check` on `tests/fixtures/guide/*` passes
-after regeneration and fails on the old guides.
+[contracts/guide.md](contracts/guide.md). The guide goldens are `tests/fixtures/guide/*/expected-SKILL.md`
+(and `decision-rules/mcp-SKILL.md` for MCP access); in a scratch copy of a fixture, `plumb guide`
+writes `.claude/skills/plumb/SKILL.md` equal to its golden and `plumb guide --check` then passes; it
+fails on the guides committed before 003 (`crates/plumb/tests/cli_guide.rs`).
 
 ## 5. Determinism, schemas, performance
 

@@ -523,3 +523,87 @@ fn mentions_change_no_result_and_no_exit_code() {
     assert!(more_with_table > 10, "{more_with_table}");
     assert!(marked_with_markers > 10, "{marked_with_markers}");
 }
+
+/// The JSON entries of `v[key]` as comparable values.
+fn entries(v: &Value) -> Vec<Value> {
+    v.as_array().cloned().unwrap_or_default()
+}
+
+/// One list, three views (review follow-up to T033): on every fixture with the generated
+/// `[mentions]` table, `impact <a>`'s `mentions` (the inbound scan with its prefilter) equals
+/// `plumb mentions`' unlinked entries whose target is a queried item or a listed dependent, and
+/// `requirements <a>`'s equals `plumb mentions <a>`' (the mentions in the item's own text), for
+/// every graph address (up to 40 per fixture) and with and without `--soft`. Includes
+/// `terms/mentions`, whose `rules/sigma-dot.md` names a term only as `ΝΌΜΟΣ.Α` (a final sigma
+/// that lowercasing the whole text reads as `σ`).
+#[test]
+fn mentions_agree_with_impact_and_requirements() {
+    let (mut compared, mut nonempty) = (0, 0);
+    let mut sigma_seen = false;
+    for (name, root) in fixtures() {
+        let mut files = read_tree(&root);
+        let toml = String::from_utf8(files["plumb.toml"].clone()).unwrap();
+        files.insert("plumb.toml".into(), with_mentions(&toml).into_bytes());
+        let dir = write_tree(&files);
+        let dir = dir.path();
+        let (code, out) = run(dir, &["mentions"], "");
+        if code != 0 {
+            continue; // input or schema errors: nothing to compare
+        }
+        let all: Value = serde_json::from_str(&out).unwrap();
+        let all = entries(&all["result"]["entries"]);
+        let (_, graph) = run(dir, &["graph"], "");
+        let g: Value = serde_json::from_str(&graph).unwrap();
+        let addrs: Vec<String> = g["result"]["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|n| n["address"].as_str().map(str::to_string))
+            .collect();
+        for a in addrs.iter().take(40) {
+            for soft in [false, true] {
+                let mut args = vec!["impact"];
+                if soft {
+                    args.push("--soft");
+                }
+                args.extend(["--", a.as_str()]);
+                let (_, out) = run(dir, &args, "");
+                let r: Value = serde_json::from_str(&out).unwrap();
+                let r = &r["result"];
+                let changed = entries(&r["changed"]);
+                let deps: Vec<Value> = ["direct", "transitive", "soft"]
+                    .iter()
+                    .flat_map(|k| entries(&r[*k]))
+                    .collect();
+                let mut targets: Vec<&str> = changed.iter().filter_map(Value::as_str).collect();
+                targets.extend(deps.iter().filter_map(|e| e["address"].as_str()));
+                let want: Vec<Value> = all
+                    .iter()
+                    .filter(|m| targets.contains(&m["target"].as_str().unwrap()))
+                    .cloned()
+                    .collect();
+                let got = entries(&r["mentions"]);
+                assert_eq!(got, want, "{name}: {}", args.join(" "));
+                sigma_seen |= got.iter().any(|m| m["path"] == "rules/sigma-dot.md");
+                nonempty += usize::from(!got.is_empty());
+                compared += 1;
+            }
+            let (_, out) = run(dir, &["requirements", "--", a], "");
+            let r: Value = serde_json::from_str(&out).unwrap();
+            let (_, out) = run(dir, &["mentions", "--", a], "");
+            let m: Value = serde_json::from_str(&out).unwrap();
+            let got = entries(&r["result"]["mentions"]);
+            assert_eq!(
+                got,
+                entries(&m["result"]["entries"]),
+                "{name}: requirements {a}"
+            );
+            nonempty += usize::from(!got.is_empty());
+            compared += 1;
+        }
+    }
+    eprintln!("{compared} comparisons, {nonempty} with mentions");
+    assert!(sigma_seen, "the final-sigma case is compared");
+    assert!(compared > 1_000, "{compared}");
+    assert!(nonempty > 50, "{nonempty}");
+}

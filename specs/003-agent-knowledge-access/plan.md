@@ -196,3 +196,34 @@ No constitution violations. Deviations from the planning input:
 |-----------|------------|-------------------------------------|
 | Two-label multi-source BFS for coverage | FR-018: linear regardless of |X| with exact same-document exclusion. | Per-item BFS: quadratic on 2,000 files. |
 | Prefilter for inbound mentions in the hook | Keeps the 200 ms budget with term mentions enabled. | Persistent index: a cache file for a problem the prefilter solves. |
+
+### T070 constitution review (Polish, `git diff main...HEAD` of spec 003)
+
+Reviewed after all stories and the Polish follow-ups. No violation found; recorded points:
+
+- **V (mentions are advisory)**: `crates/plumb-core/src/mentions.rs` is called only after a result
+  is final: `impact::mentions_of` (after `compute`), `requirements` (after the requirement lists),
+  `status::unlinked_counts` (after the completion check; it feeds only the `mentions` counts and
+  the lowest-priority `link-mentions` next step), and the post-edit hook's last block. Validation,
+  graph build, staleness, completion and every exit code never call it. Tested by SC-007/T021
+  (`mentions_invariance.rs`, all fixtures, table and markers on/off) and, since Polish, by
+  `mentions_agree_with_impact_and_requirements` and `post_edit_lists_equal_the_full_scan` (the
+  inbound prefilter equals the full scan, including a final sigma before `.` + letter).
+- **II (no hardcoded type or field)**: the only domain wording in non-test source was the
+  `coverage` MCP tool description's example ("steps backed by no regulation, sections carried out
+  by no procedure"); removed in Polish, and the `mentions` description now names only the mention
+  kinds the schema enables (contracts/mcp.md amended). A test checks that no tool description names
+  a document type or reference type of the example schema. Literal type names remain only in
+  `#[cfg(test)]` modules and benches.
+- **I**: no `HashMap`/`HashSet`, clock or randomness added; `fold_lower` (the prefilter's
+  lowercase) is a fixed mapping. Determinism sweep `sweep_003` covers every new output.
+- **IV**: three new results with schemas; all other changes additive (CHANGELOG); no new exit code.
+- **VI**: SC-011 numbers in docs/benchmarks.md (Polish section). The gungraun benchmarks
+  `mentions_full` and `post_edit_with_mentions` build but have not been executed (no Valgrind on
+  the reference machine); CI records their first counts.
+- **VIII**: no dependency added (`Cargo.toml`/`Cargo.lock` unchanged against `main`).
+
+| Deviation | Why Needed | Simpler Alternative Rejected Because |
+|-----------|------------|-------------------------------------|
+| The MCP guide names the `link` tool only in "Unlinked mentions" (003 text); 002's workflow and decision-rule text keep `plumb link`, as they keep `plumb ack`, `plumb escalate` | The MCP access paragraph already maps every command to its tool; 003's new section is where the review asked for the tool name. | Renaming every command in 002's shared text for MCP: a larger golden change outside 003's scope. |
+

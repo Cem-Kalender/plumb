@@ -21,15 +21,21 @@ hard/soft sentence). `where.field` is a string without `=`; the command refuses 
 error (exit 2, `isError`, usage envelope with code `invalid-argument`), not the default; omit
 `via` for `class:hard`.
 
-**Descriptions** (fixed text plus schema-derived enums; golden-tested):
+**Descriptions** (fixed text plus schema-derived parts; golden-tested). Principle II: no
+description names a document type, field or domain example (amended in 003 Polish: the
+`coverage` description no longer gives domain examples, and the `mentions` description names
+only the mention kinds the schema enables).
 
 - `coverage`: "Answers 'which X have no path to (or from) any Y' in one call: X and Y by document
   type, node kind and frontmatter field values, over the reference types you choose. Use it for
-  coverage questions (e.g. steps backed by no regulation, sections carried out by no procedure)
-  instead of many impact or requirements calls. Covers declared references only."
-- `mentions`: "Lists text that names a document, section, configured name or defined term without
-  a declared reference. For each one: declare the reference with `link` when the text depends on or
-  refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks."
+  coverage questions instead of many impact or requirements calls. Covers declared references
+  only."
+- `mentions`: "Lists text that names <kinds> without a declared reference. For each one: declare
+  the reference with `link` when the text depends on or refers to it, or mark it as a plain
+  mention with the given marker. Advisory: never blocks." `<kinds>` is the guide's wording
+  (contracts/guide.md): `a document or section`, with `[mentions] names` `a document, section or
+  configured name`, with `terms` `a document, section or defined term`, with both `a document,
+  section, configured name or defined term`; without a usable schema, the last one.
 - `ref_profile`: "Shows which (source type → target type) pairs occur per reference type, with
   counts and examples, and suggests constraints to copy into plumb.toml. Use before writing or
   reviewing constraints, and after importing material. Never writes."
@@ -51,11 +57,11 @@ coverage; impact, requirements and stale cover declared references only."
 | Tool / outcome | `kind` | `message` (summary) | `command` |
 |---|---|---|---|
 | `coverage` refused | `fix-error` | correct the selector as `result.refused.fix` says | — |
-| `coverage` uncovered > 0 / none | `none` / `none` | the uncovered items are the answer; covers declared references only | — |
+| `coverage` uncovered > 0 / none | `none` / `none` | the uncovered items are the answer / every selected node is covered, + the declared-only sentence (the same fixed sentence as impact and requirements, contracts/guide.md "Output wording"; amended in 003 Polish) | — |
 | `mentions` unlinked > 0 | `link-mentions` | link each one when the text depends on or refers to the target, else mark it; advisory | `plumb mentions` |
 | `mentions` none | `none` | no unlinked mentions | — |
 | `ref_profile` suggestions > 0 / none | `none` | suggestions are text to propose to the user; plumb never applies them | — |
-| `impact`, `requirements`, `stale` (every outcome that has a result; refusals and argument errors omit the sentence) | as 002 | 002's message + the declared-only sentence (+ "N unlinked mention(s) listed" when `mentions` is non-empty) | as 002 |
+| `impact`, `requirements`, `stale` (every outcome that has a result; refusals and argument errors omit the sentence; the same rule for `coverage`'s sentence) | as 002 | 002's message + the declared-only sentence (+ "N unlinked mention(s) listed" when `mentions` is non-empty) | as 002 |
 | `status` next step `link-mentions` | `link-mentions` | `result.next_step` | `plumb mentions --touched` |
 
 ## Size

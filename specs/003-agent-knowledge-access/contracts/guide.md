@@ -31,14 +31,18 @@ with `terms`).
 
 After an edit plumb lists text that names an item without a declared reference. For each one:
 
-- If the text depends on the named item or refers to it, declare the reference:
-  `plumb link <source> <type> <target>`. Choose hard or soft by decision rule 5<; usually
-  `<addresses type>` for IDs and names, `<terms type>` for defined terms>.
+- If the text depends on the named item or refers to it, declare the reference<link>. Choose
+  hard or soft by decision rule 5<; usually `<addresses type>` for IDs and names, `<terms type>`
+  for defined terms>.
 - Otherwise mark it as a plain mention in the text itself, in the same paragraph:
   `<!-- plumb:mention <target> -->`, or once for a whole section as a line in the section's marker
   block.
 - Never mark a mention to silence a real dependency. Mentions never block finishing.
 ```
+
+`<link>` is, in the CLI guide, a colon and the command (``: `plumb link <source> <type> <target>` ``);
+in the guide generated for MCP access, `` with the `link` tool (`source`, `ref_type`, `target`) ``
+(amended in 003 Polish: the MCP guide names the tool where the CLI guide names the command).
 
 ### Importing existing material (new; FR-030)
 
@@ -62,7 +66,7 @@ After an edit plumb lists text that names an item without a declared reference. 
 ## Scripting against the graph
 
 Use `requirements`, `impact` and `coverage` first; they answer closure and coverage questions in one
-call. For other questions, script against `plumb graph --format json`:
+call. For other questions, script against `plumb graph --format json`<shell>:
 
 - `result.nodes[]`: `address`, `kind` (`file` or `section`), `doc_type`, `path`, `line`, `parent`
   (the containing node), `fields` (frontmatter values of a file node; `null` for sections);
@@ -72,6 +76,9 @@ call. For other questions, script against `plumb graph --format json`:
 - references with findings are missing (`complete` is `false`): fix findings first.
 ```
 
+`<shell>` is empty in the CLI guide and `; no tool returns the graph, so this needs a shell` in the
+guide generated for MCP access (amended in 003 Polish: `graph` has no MCP tool).
+
 ### "How to reach plumb" (changed)
 
 The tool list gains `coverage`, `mentions`, `ref_profile` (MCP) / `plumb coverage`,
@@ -80,7 +87,11 @@ mcp.md.
 
 ### "Sections and markers" (changed)
 
-Adds the mention marker syntax and both scopes (contracts/syntax.md) in two sentences.
+Adds the mention marker syntax and both scopes (contracts/syntax.md) in two sentences, and the
+note that a line starting with an inline mention marker is an HTML block: "Never start a line of
+text with an inline mention marker: a line that starts with an HTML comment is an HTML block,
+where the marker is misplaced (`marker.misplaced` if alone on the line, `marker.malformed` if
+text follows). Write it after text on the line." (the finding codes amended in 003 Polish).
 
 ## Output wording (FR-026)
 
