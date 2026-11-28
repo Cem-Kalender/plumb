@@ -132,6 +132,12 @@ fn duplicates_are_merged() {
     same_as_no_host(&["--host", "claude-code", "--host", "claude-code"]);
 }
 
+/// Every registered host's `--host` name, in HostId order.
+fn every_host() -> String {
+    let ids: Vec<&str> = plumb::hook::hosts::HOSTS.iter().map(|h| h.id).collect();
+    ids.join(",")
+}
+
 /// `all` selects every registered host in HostId order: the same as naming each of them (the
 /// five-host golden is US5's `examples/hosts/all/`).
 #[test]
@@ -160,17 +166,12 @@ fn unknown_host_is_a_usage_error_naming_the_valid_ones() {
         let bad = value.rsplit(',').next().unwrap();
         assert!(
             stderr.starts_with(&format!(
-                "error: invalid value '{bad}' for '--host <HOST>': unknown host `{bad}`; valid hosts: claude-code, copilot, cursor, all\n"
+                "error: invalid value '{bad}' for '--host <HOST>': unknown host `{bad}`; valid hosts: {}, all\n",
+                every_host().replace(',', ", ")
             )),
             "{value:?}: {stderr}"
         );
     }
-}
-
-// ---- GitHub Copilot (T038, contracts/hosts/copilot.md "Generated files") ----
-
-fn copilot_example() -> BTreeMap<String, Vec<u8>> {
-    tree(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/hosts/copilot"))
 }
 
 // ---- Cursor (spec 005 T046, contracts/hosts/cursor.md "Generated files") ----
@@ -188,6 +189,374 @@ fn example_project() -> (tempfile::TempDir, PathBuf) {
     std::fs::create_dir_all(p.join("kb")).unwrap();
     std::fs::write(p.join("kb/plumb.toml"), plumb_fixtures::EXAMPLE_SCHEMA).unwrap();
     (d, p)
+}
+
+// ---- Gemini CLI (spec 005 US1, T022; contracts/hosts/gemini.md "Generated files") ----
+
+fn example_files(host: &str) -> BTreeMap<String, Vec<u8>> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/hosts")
+        .join(host);
+    let t = tree(&dir);
+    assert!(!t.is_empty(), "examples/hosts/{host} is empty");
+    t
+}
+
+fn assert_tree(have: &BTreeMap<String, Vec<u8>>, want: &BTreeMap<String, Vec<u8>>) {
+    assert_eq!(
+        have.keys().collect::<Vec<_>>(),
+        want.keys().collect::<Vec<_>>(),
+        "paths"
+    );
+    for (path, bytes) in want {
+        assert!(
+            have[path] == *bytes,
+            "{path} differs:\n{}",
+            String::from_utf8_lossy(&have[path])
+        );
+    }
+}
+
+/// The three files of `--host gemini` equal the hand-written `examples/hosts/gemini/`; a second
+/// run changes nothing; `--check` matches.
+#[test]
+fn gemini_generates_the_hand_written_files() {
+    let (_d, p) = example_project();
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "gemini"]);
+    assert_eq!((out.code, out.stderr.as_str()), (0, ""), "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        "written .agents/skills/plumb/SKILL.md\nwritten .gemini/settings.json (plumb's keys)\nwritten GEMINI.md (plumb's block)\nplumb plugin: 3 paths written, 0 unchanged (layout plugin)\n"
+    );
+    assert_tree(&tree(&p), &example_files("gemini"));
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "gemini"]);
+    assert_eq!(
+        out.stdout,
+        "unchanged .agents/skills/plumb/SKILL.md\nunchanged .gemini/settings.json (plumb's keys)\nunchanged GEMINI.md (plumb's block)\nplumb plugin: 0 paths written, 3 unchanged (layout plugin)\n"
+    );
+    let out = run(
+        &p,
+        &["--root", "kb", "plugin", "--host", "gemini", "--check"],
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(
+        out.stdout
+            .ends_with("plumb plugin --check: match (layout plugin)\n")
+    );
+    // `--format json`: 002's result, the block's kind `block`.
+    let out = run(
+        &p,
+        &[
+            "--root", "kb", "--format", "json", "plugin", "--host", "gemini", "--check",
+        ],
+    );
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(
+        v["result"]["paths"],
+        serde_json::json!([
+            {"path": ".agents/skills/plumb/SKILL.md", "kind": "file", "state": "match"},
+            {"path": ".gemini/settings.json", "kind": "keys", "state": "match"},
+            {"path": "GEMINI.md", "kind": "block", "state": "match"}
+        ])
+    );
+}
+
+const USER_SETTINGS: &str = r#"{
+  "theme": "GitHub",
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [{"name": "guard", "type": "command", "command": "./guard.sh"}]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "write_file",
+        "hooks": [{"name": "fmt", "type": "command", "command": "prettier --write"}]
+      },
+      {
+        "matcher": "write_file|replace",
+        "hooks": [{"name": "plumb-post-edit", "type": "command", "command": "plumb --expect-version 0.0.9 --root \"kb\" hook gemini post-edit", "timeout": 30000}]
+      }
+    ]
+  },
+  "mcpServers": {
+    "github": {"command": "gh-mcp", "args": ["--read-only"]}
+  },
+  "context": {"fileName": ["GEMINI.md", "AGENTS.md"]}
+}
+"#;
+
+/// Hand-written: the old plumb group is replaced (dropped and appended), `AfterAgent` and
+/// `mcpServers.plumb` are added; every other byte is the user's.
+const USER_SETTINGS_AFTER: &str = r#"{
+  "theme": "GitHub",
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "run_shell_command",
+        "hooks": [{"name": "guard", "type": "command", "command": "./guard.sh"}]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "write_file",
+        "hooks": [{"name": "fmt", "type": "command", "command": "prettier --write"}]
+      },
+      {
+        "matcher": "write_file|replace",
+        "hooks": [
+          {
+            "name": "plumb-post-edit",
+            "type": "command",
+            "command": "plumb --expect-version 0.1.0 --root \"kb\" hook gemini post-edit",
+            "timeout": 30000
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "name": "plumb-stop",
+            "type": "command",
+            "command": "plumb --expect-version 0.1.0 --root \"kb\" hook gemini stop",
+            "timeout": 60000
+          }
+        ]
+      }
+    ]
+  },
+  "mcpServers": {
+    "github": {"command": "gh-mcp", "args": ["--read-only"]},
+    "plumb": {
+      "command": "plumb",
+      "args": [
+        "--expect-version",
+        "0.1.0",
+        "--root",
+        "kb",
+        "mcp"
+      ]
+    }
+  },
+  "context": {"fileName": ["GEMINI.md", "AGENTS.md"]}
+}
+"#;
+
+const BEGIN: &str =
+    "<!-- >>> plumb (generated by plumb plugin; edit plumb.toml, not this block) >>> -->";
+const END: &str = "<!-- <<< plumb <<< -->";
+
+/// Existing content: the user's hooks, MCP servers and other keys in `.gemini/settings.json`
+/// and the user's text in `GEMINI.md` (CRLF, non-ASCII, an outdated plumb block between user
+/// text) keep every byte outside plumb's keys and block.
+#[test]
+fn gemini_keeps_existing_content() {
+    let (_d, p) = example_project();
+    std::fs::create_dir_all(p.join(".gemini")).unwrap();
+    std::fs::write(p.join(".gemini/settings.json"), USER_SETTINGS).unwrap();
+    let before = format!(
+        "# Projekt — Notizen\r\n\r\nBritish spelling, café.\r\n\r\n{BEGIN}\r\nan old line\r\n{END}\r\n\r\nMore user text.\r\n"
+    );
+    std::fs::write(p.join("GEMINI.md"), &before).unwrap();
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "gemini"]);
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    let have = tree(&p);
+    assert_eq!(
+        String::from_utf8_lossy(&have[".gemini/settings.json"]),
+        USER_SETTINGS_AFTER
+    );
+    let block = example_files("gemini")["GEMINI.md"].clone();
+    let block = String::from_utf8(block).unwrap().replace('\n', "\r\n");
+    assert_eq!(
+        String::from_utf8_lossy(&have["GEMINI.md"]),
+        format!(
+            "# Projekt — Notizen\r\n\r\nBritish spelling, café.\r\n\r\n{block}\r\nMore user text.\r\n"
+        )
+    );
+    // A `GEMINI.md` without a block: appended after one blank line.
+    let (_d, p) = example_project();
+    std::fs::write(p.join("GEMINI.md"), "# Notes\n").unwrap();
+    assert_eq!(
+        run(&p, &["--root", "kb", "plugin", "--host", "gemini"]).code,
+        0
+    );
+    let block = String::from_utf8(example_files("gemini")["GEMINI.md"].clone()).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(p.join("GEMINI.md")).unwrap(),
+        format!("# Notes\n\n{block}")
+    );
+}
+
+/// Damaged markers in `GEMINI.md` (deferred from T015 to the CLI): exit 5 with the code
+/// `managed-block`, nothing written; an unparseable `.gemini/settings.json` (comments) is
+/// refused the same way, as 002.
+#[test]
+fn gemini_damaged_markers_exit_5() {
+    for (text, damage) in [
+        (
+            format!("x\n{BEGIN}\n"),
+            "a plumb begin marker without an end marker",
+        ),
+        (
+            format!("x\n{END}\n"),
+            "a plumb end marker without a begin marker",
+        ),
+        (
+            format!("{BEGIN}\n{BEGIN}\n{END}\n"),
+            "two plumb begin markers",
+        ),
+        (
+            format!("{END}\n{BEGIN}\n"),
+            "the plumb end marker before the begin marker",
+        ),
+    ] {
+        let (_d, p) = example_project();
+        std::fs::write(p.join("GEMINI.md"), &text).unwrap();
+        let before = tree(&p);
+        let out = run(&p, &["--root", "kb", "plugin", "--host", "gemini"]);
+        assert_eq!(out.code, 5, "{damage}: {}", out.stdout);
+        assert_eq!(
+            out.stdout,
+            format!(
+                "error (input): GEMINI.md: `GEMINI.md` has {damage}; fix or remove plumb's markers, then run plumb plugin again\nplumb plugin: nothing written (errors above; layout plugin)\n"
+            )
+        );
+        assert_eq!(tree(&p), before, "{damage}: nothing written");
+        let out = run(
+            &p,
+            &[
+                "--root", "kb", "--format", "json", "plugin", "--host", "gemini",
+            ],
+        );
+        assert_eq!(out.code, 5);
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v["errors"][0]["code"], "managed-block");
+        assert_eq!(v["errors"][0]["path"], "GEMINI.md");
+        assert_eq!(v["result"]["paths"], serde_json::json!([]));
+        let out = run(
+            &p,
+            &["--root", "kb", "plugin", "--host", "gemini", "--check"],
+        );
+        assert_eq!(out.code, 5, "{damage}: --check");
+    }
+    let (_d, p) = example_project();
+    std::fs::create_dir_all(p.join(".gemini")).unwrap();
+    std::fs::write(p.join(".gemini/settings.json"), "{\n  // comment\n}\n").unwrap();
+    let before = tree(&p);
+    let out = run(&p, &["--root", "kb", "plugin", "--host", "gemini"]);
+    assert_eq!(out.code, 5, "{}", out.stdout);
+    assert!(
+        out.stdout.starts_with(
+            "error (input): .gemini/settings.json: `.gemini/settings.json` is not valid JSON ("
+        ),
+        "{}",
+        out.stdout
+    );
+    assert_eq!(tree(&p), before);
+}
+
+/// `--layout`, `--project`, `--out` without claude-code: exit 2, nothing written; with it they
+/// apply to Claude Code only, and the Gemini files are those of `--host gemini`.
+#[test]
+fn gemini_claude_options() {
+    for extra in [
+        &["--layout", "project"][..],
+        &["--project"],
+        &["--out", "x"],
+    ] {
+        let mut args = vec!["--root", "kb", "plugin", "--host", "gemini"];
+        args.extend_from_slice(extra);
+        let (code, stdout, stderr, files) = outcome(&args);
+        assert_eq!(code, 2, "{extra:?}: {stdout}{stderr}");
+        assert_eq!(
+            stderr,
+            "plumb plugin: --layout, --project and --out apply to --host claude-code only\n"
+        );
+        assert!(files.is_empty());
+    }
+    let (_d, p) = example_project();
+    let out = run(
+        &p,
+        &[
+            "--root",
+            "kb",
+            "plugin",
+            "--host",
+            "gemini,claude-code",
+            "--layout",
+            "project",
+        ],
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let have = tree(&p);
+    for (path, bytes) in example_files("gemini") {
+        assert!(have[&path] == bytes, "{path}");
+    }
+    assert!(have.contains_key(".claude/settings.json") && have.contains_key(".mcp.json"));
+}
+
+/// A corpus root at the project directory that includes `*.md`: `GEMINI.md` would be a corpus
+/// file, refused with `plugin-in-corpus` (as 002), nothing written.
+#[test]
+fn gemini_pointer_in_corpus_is_refused() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().canonicalize().unwrap();
+    std::fs::write(
+        p.join("plumb.toml"),
+        std::fs::read_to_string(fixture_dir("invoicing").join("plumb.toml")).unwrap(),
+    )
+    .unwrap();
+    let out = run(&p, &["plugin", "--host", "gemini"]);
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    assert!(
+        out.stdout.starts_with(
+            "plumb plugin: refused (plugin-in-corpus): `GEMINI.md` would be a corpus file"
+        ),
+        "{}",
+        out.stdout
+    );
+    assert_eq!(tree(&p).keys().collect::<Vec<_>>(), ["plumb.toml"]);
+}
+
+/// FR-021, FR-025 (lead ruling): every gap or caveat of Gemini's parity entries is stated in the
+/// generated `GEMINI.md` block, with its capability.
+#[test]
+fn gemini_pointer_block_states_every_parity_caveat() {
+    let (_d, p) = example_project();
+    assert_eq!(
+        run(&p, &["--root", "kb", "plugin", "--host", "gemini"]).code,
+        0
+    );
+    let block = std::fs::read_to_string(p.join("GEMINI.md")).unwrap();
+    let host = plumb::hook::hosts::HOSTS
+        .iter()
+        .find(|h| h.id == "gemini")
+        .unwrap();
+    let caveats: Vec<_> = host
+        .parity
+        .iter()
+        .filter_map(|e| e.gap.map(|g| (e.capability, g)))
+        .collect();
+    assert_eq!(caveats.len(), 3, "{caveats:?}");
+    for (c, gap) in caveats {
+        assert!(
+            block
+                .lines()
+                .any(|l| *l == format!("Gemini CLI ({c}): {gap}.")),
+            "{c}: {gap}\n{block}"
+        );
+    }
+    assert!(block.contains("the folder must be trusted (project hooks, MCP servers and skills"));
+}
+
+// ---- GitHub Copilot (T038, contracts/hosts/copilot.md "Generated files") ----
+
+fn copilot_example() -> BTreeMap<String, Vec<u8>> {
+    tree(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/hosts/copilot"))
 }
 
 /// `--host copilot` writes exactly `examples/hosts/copilot/` (hook file, `.github/mcp.json`,
