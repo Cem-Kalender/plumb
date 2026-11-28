@@ -471,7 +471,12 @@ fn case_variants_are_refused() {
 fn unicode_case_variants_of_missing_plumb_files_are_refused() {
     let dir = corpus_copy("invoicing");
     let d = dir.path();
-    for f in ["plumb.lock", "plumb.acks", "plumb.snapshot", "plumb.escalations"] {
+    for f in [
+        "plumb.lock",
+        "plumb.acks",
+        "plumb.snapshot",
+        "plumb.escalations",
+    ] {
         let _ = std::fs::remove_file(d.join(f));
     }
     for out in [
