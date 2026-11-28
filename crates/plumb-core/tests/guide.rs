@@ -369,8 +369,8 @@ fn golden_with_mcp() {
         .collect();
     assert_eq!(cli.lines().count(), mcp.lines().count());
     // The access paragraph, and (003) the intro and the three whole-corpus tool lines, which
-    // name tools instead of commands.
-    assert_eq!(differing.len(), 5, "{differing:#?}");
+    // name tools instead of commands, and the scope paragraph, which names the `mentions` tool.
+    assert_eq!(differing.len(), 6, "{differing:#?}");
     assert!(
         differing[0]
             .0
@@ -400,6 +400,15 @@ fn golden_with_mcp() {
         assert!(c.starts_with(&format!("- {cli_name}: ")), "{c}");
         assert!(m.starts_with(&format!("- {mcp_name}: ")), "{m}");
     }
+    let (c, m) = differing[5];
+    assert!(
+        c.contains("is listed by `plumb mentions`; never tell"),
+        "{c}"
+    );
+    assert!(
+        m.contains("is listed by `plumb mentions` (MCP: `mentions`); never tell"),
+        "{m}"
+    );
     // Byte-identical across runs.
     assert_eq!(mcp, generate_for(&s, &root, Access::Mcp));
 }

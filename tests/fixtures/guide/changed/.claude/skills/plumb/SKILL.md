@@ -72,7 +72,7 @@ Prefer these commands over editing by hand:
 
 ## What plumb's results cover
 
-`impact`, `requirements` and `coverage` follow declared references only, and `stale` follows declared hard references only (soft references never make anything stale). plumb never flags a dependency that nobody declared. Text that names a document or section without a declared reference is listed by `plumb mentions` (MCP: `mentions`); never tell the user that plumb will flag an undeclared dependent.
+`impact`, `requirements` and `coverage` follow declared references only, and `stale` follows declared hard references only (soft references never make anything stale). plumb never flags a dependency that nobody declared. Text that names a document or section without a declared reference is listed by `plumb mentions`; never tell the user that plumb will flag an undeclared dependent.
 
 ## Unlinked mentions
 
@@ -96,7 +96,7 @@ Use `requirements`, `impact` and `coverage` first; they answer closure and cover
 
 - `result.nodes[]`: `address`, `kind` (`file` or `section`), `doc_type`, `path`, `line`, `parent` (the containing node), `fields` (frontmatter values of a file node; `null` for sections);
 - `result.edges[]`: `from`, `to`, `type`, `class` (`hard` or `soft`), `path`, `line`;
-- a section has its file's `doc_type` and `fields`; containment is `parent`, not an edge;
+- a section has its file's `doc_type`; its `fields` is `null`: read the fields from its file node (follow `parent` to the node whose `kind` is `file`); containment is `parent`, not an edge;
 - references with findings are missing (`complete` is `false`): fix findings first.
 
 ## Frontmatter

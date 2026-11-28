@@ -55,7 +55,7 @@ coverage; impact, requirements and stale cover declared references only."
 | `mentions` unlinked > 0 | `link-mentions` | link each one when the text depends on or refers to the target, else mark it; advisory | `plumb mentions` |
 | `mentions` none | `none` | no unlinked mentions | — |
 | `ref_profile` suggestions > 0 / none | `none` | suggestions are text to propose to the user; plumb never applies them | — |
-| `impact`, `requirements`, `stale` (every outcome) | as 002 | 002's message + the declared-only sentence (+ "N unlinked mention(s) listed" when `mentions` is non-empty) | as 002 |
+| `impact`, `requirements`, `stale` (every outcome that has a result; refusals and argument errors omit the sentence) | as 002 | 002's message + the declared-only sentence (+ "N unlinked mention(s) listed" when `mentions` is non-empty) | as 002 |
 | `status` next step `link-mentions` | `link-mentions` | `result.next_step` | `plumb mentions --touched` |
 
 ## Size

@@ -355,7 +355,8 @@ one call. For other questions, script against `plumb graph --format json`:
 `parent` (the containing node), `fields` (frontmatter values of a file node; `null` for \
 sections);
 - `result.edges[]`: `from`, `to`, `type`, `class` (`hard` or `soft`), `path`, `line`;
-- a section has its file's `doc_type` and `fields`; containment is `parent`, not an edge;
+- a section has its file's `doc_type`; its `fields` is `null`: read the fields from its file \
+node (follow `parent` to the node whose `kind` is `file`); containment is `parent`, not an edge;
 - references with findings are missing (`complete` is `false`): fix findings first.
 
 ";
@@ -411,15 +412,20 @@ fn question_tools(s: &mut String, schema: &Schema, access: Access) {
 
 /// 003 FR-032 and FR-033 (contracts/guide.md): what plumb's results cover, and how to handle an
 /// unlinked mention, naming the configured mention reference types (`[mentions]`), if any.
-fn scope_and_mentions(s: &mut String, schema: &Schema) {
+fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
+    // The tool name only where the MCP server is configured; the CLI guide names the command.
+    let tool = match access {
+        Access::Mcp => " (MCP: `mentions`)",
+        Access::Cli => "",
+    };
     let _ = write!(
         s,
         "## What plumb's results cover\n\n\
          `impact`, `requirements` and `coverage` follow declared references only, and `stale` \
          follows declared hard references only (soft references never make anything stale). \
          plumb never flags a dependency that nobody declared. Text that names {} without a \
-         declared reference is listed by `plumb mentions` (MCP: `mentions`); never tell the user \
-         that plumb will flag an undeclared dependent.\n\n",
+         declared reference is listed by `plumb mentions`{tool}; never tell the user that plumb \
+         will flag an undeclared dependent.\n\n",
         mention_kinds(schema)
     );
     let m = &schema.mentions;
@@ -494,7 +500,7 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
     question_tools(&mut s, schema, access);
     s.push_str(WORKFLOW);
     rules(&mut s, schema);
-    scope_and_mentions(&mut s, schema);
+    scope_and_mentions(&mut s, schema, access);
     s.push_str(IMPORT_AND_SCRIPTING);
     s.push_str(FRONTMATTER_SYNTAX);
     let _ = writeln!(

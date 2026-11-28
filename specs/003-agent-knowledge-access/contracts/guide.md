@@ -18,6 +18,9 @@ term without a declared reference is listed by `plumb mentions` (MCP: `mentions`
 user that plumb will flag an undeclared dependent.
 ```
 
+"(MCP: `mentions`)" appears only in the guide generated for MCP access (the plugin); the CLI guide
+(`plumb guide`) names only the command.
+
 The parts in `<…>` appear only when `[mentions] names` / `terms` are configured ("defined term" only
 with `terms`).
 
@@ -64,7 +67,8 @@ call. For other questions, script against `plumb graph --format json`:
 - `result.nodes[]`: `address`, `kind` (`file` or `section`), `doc_type`, `path`, `line`, `parent`
   (the containing node), `fields` (frontmatter values of a file node; `null` for sections);
 - `result.edges[]`: `from`, `to`, `type`, `class` (`hard` or `soft`), `path`, `line`;
-- a section has its file's `doc_type` and `fields`; containment is `parent`, not an edge;
+- a section has its file's `doc_type`; its `fields` is `null`: read the fields from its file node
+  (follow `parent` to the node whose `kind` is `file`); containment is `parent`, not an edge;
 - references with findings are missing (`complete` is `false`): fix findings first.
 ```
 
@@ -86,3 +90,6 @@ Adds the mention marker syntax and both scopes (contracts/syntax.md) in two sent
 | `stale` text (last line), MCP `guidance.message` (appended) | `Covers declared hard references only; soft references never make anything stale.` |
 | `coverage` text (last line) | same as impact |
 | JSON | `covers`: `"declared"` (impact, requirements, coverage) / `"declared-hard"` (stale) |
+
+The text line and the guidance sentence appear on every outcome that has a result (refusals and
+argument errors omit the line; JSON `covers` is always present).
