@@ -187,7 +187,7 @@ family (`Inter-OFL.txt`, `SourceSerif4-OFL.txt`) and a `README.md` naming the so
 SHA-256 of each file. The prototype's fallback stacks are kept unchanged.
 - **Size cost**: about 45–50 KB (Inter, Latin, variable) + 55–70 KB (Source Serif 4, Latin,
   variable) ≈ 100–120 KB of `woff2`, ≈ 135–160 KB base64 per view file and the same in the binary
-  (measured and recorded in task T009).
+  (measured and recorded in task T005).
 - **Licence**: OFL 1.1 permits bundling and embedding with software, including commercial
   software, provided the licence text accompanies the fonts and the fonts are not sold on their
   own; the names "Inter" and "Source Serif" are not Reserved Font Names that would forbid use of
@@ -231,7 +231,7 @@ inside one frame budget on canvas; picking is the only per-pointer-move linear w
 to one exact version and `package-lock.json` committed; no other dependency) and the scripts:
 `run.mjs` (builds the view files for the four corpora with the plumb binary from `PLUMB_BIN` into
 a temporary directory and runs each suite), `ui.mjs` (from the prototype's `ui-test.mjs`),
-`drag.mjs` (from `drag-test.mjs`, now with assertions), `explore.mjs` (levels, picking, panels,
+`load.mjs` (offline load, groups at load), `drag.mjs` (from `drag-test.mjs`, now with assertions), `explore.mjs` (levels, picking, panels,
 fly-to, Esc, fit, zoom buttons, wheel and pinch), `search.mjs`, `hostile.mjs`, `perf.mjs`.
 - Chrome is given by `PLUMB_CHROME` (required; the script fails with a clear message without it).
 - Launch with `ignoreDefaultArgs: ['--hide-scrollbars']` so scrollbars are shown (the prototype's
@@ -266,5 +266,5 @@ against "test what ships").
 
 ## R13 Measured performance
 
-To be filled by task T004 (layout spike on the generated 2,000-file corpus) and task T085 (end to
+To be filled by task T004 (layout spike on the generated 2,000-file corpus) and task T067 (end to
 end): the numbers go to `docs/benchmarks.md` "View (004)", the outcome here.

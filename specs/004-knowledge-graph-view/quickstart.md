@@ -4,7 +4,7 @@ Prerequisites: a release build of the 004 branch (`cargo build --release`), the 
 `tests/fixtures/`, node ≥ 20 and an installed Chrome for the browser part. Expected outputs are the
 hand-written goldens; this guide names what to look for. The numbers below were cross-checked
 independently from `plumb graph --format json` while planning; the tests' expectations are written
-by hand from the fixture files (tasks T013–T016).
+by hand from the fixture files (tasks T009–T012).
 
 All commands write into a scratch directory: `OUT=$(mktemp -d)`.
 

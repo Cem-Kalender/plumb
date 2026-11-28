@@ -167,7 +167,7 @@ crates/
 ├── plumb-core/benches/instructions.rs # CHANGED: view build + layout on 2,000 files
 └── plumb/tests/           # NEW: cli_view.rs; CHANGED: determinism.rs, cli_guide.rs goldens
 tests/fixtures/            # NEW: view-nist, view-hostile, view-errors, view-edge
-tests/browser/             # NEW: package.json, package-lock.json, run.mjs, ui.mjs, drag.mjs, explore.mjs, search.mjs, hostile.mjs, perf.mjs, README.md
+tests/browser/             # NEW: package.json, package-lock.json, run.mjs, load.mjs, ui.mjs, drag.mjs, explore.mjs, search.mjs, hostile.mjs, perf.mjs, README.md
 schemas/view.schema.json   # NEW (generated)
 docs/                      # NEW: view.md; CHANGED: benchmarks.md, exit-codes.md, ci.md; CHANGELOG.md
 .github/workflows/ci.yml   # CHANGED: `browser` job
