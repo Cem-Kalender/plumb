@@ -217,9 +217,9 @@ byte-identical; `--host claude-code` equals no `--host`.
 
 **Goal**: research R16 on branch `002-agent-eval`; reported, not a gate (FR-031).
 
-- [ ] T062 [LEAD] [US7] On `002-agent-eval`: add `EVAL_SETUP=neutral` to `evals/agent/run.sh` (no hooks; the host-neutral guide as `.claude/skills/plumb/SKILL.md`; `.mcp.json`; the pointer block text in `CLAUDE.md`; after the session record `plumb validate`, `plumb check`, `plumb lock --check`) and document it in `evals/agent/README.md`
-- [ ] T063 [LEAD] [US7] Run S1, S4, S5, S7 × 2 with `EVAL_SETUP=neutral` and with `EVAL_SETUP=plugin` on the same build (16 runs, ≤ $6 each); write `evals/agent/results/neutral.md` with per-scenario outcomes, rubric scores and what the agent kept or lost without hooks
-- [ ] T064 [LEAD] Re-run the full existing scenario set on the Claude Code `plugin` setup with the 005 build and confirm no regression against the last recorded results (FR-024); record in `evals/agent/results/`
+- [X] T062 [LEAD] [US7] On `002-agent-eval`: add `EVAL_SETUP=neutral` to `evals/agent/run.sh` (no hooks; the host-neutral guide as `.claude/skills/plumb/SKILL.md`; `.mcp.json`; the pointer block text in `CLAUDE.md`; after the session record `plumb validate`, `plumb check`, `plumb lock --check`) and document it in `evals/agent/README.md`
+- [X] T063 [LEAD] [US7] Run S1, S4, S5, S7 × 2 with `EVAL_SETUP=neutral` and with `EVAL_SETUP=plugin` on the same build (16 runs, ≤ $6 each); write `evals/agent/results/neutral.md` with per-scenario outcomes, rubric scores and what the agent kept or lost without hooks
+- [X] T064 [LEAD] Re-run the full existing scenario set on the Claude Code `plugin` setup with the 005 build and confirm no regression against the last recorded results (FR-024); record in `evals/agent/results/`
 
 ---
 
