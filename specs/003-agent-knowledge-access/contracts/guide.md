@@ -51,7 +51,8 @@ in the guide generated for MCP access, `` with the `link` tool (`source`, `ref_t
 
 1. For a structured source (a catalogue, a table, a numbered document), write a conversion script
    that creates the files with frontmatter, markers and references; do not write many files by hand.
-   If scripts cannot run here, tell the user and stop; do not continue by hand silently.
+   If scripts cannot run here, convert by hand in small batches: run `plumb validate` after each
+   batch, do step 3 by hand against the source, and say in your report that you converted by hand.
 2. Run the script, then `plumb validate` and fix every finding (in the script, then re-run it).
 3. Compare the declared references with the source: count references per type and list missing or
    extra ones from `plumb graph --format json` (see "Scripting against the graph").
@@ -59,6 +60,10 @@ in the guide generated for MCP access, `` with the `link` tool (`source`, `ref_t
    suggested constraints to the user; plumb never adds them itself.
 5. Run `plumb check`, then `plumb lock`.
 ```
+
+(Step 1 amended after the 003 agent eval: it used to say "tell the user and stop; do not continue
+by hand silently" when scripts cannot run, and agents then stopped without converting; the guide
+never tells the agent to stop an import because scripts cannot run.)
 
 ### Scripting against the graph (new; FR-029, FR-031)
 

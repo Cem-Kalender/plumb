@@ -501,7 +501,9 @@ otherwise.
   source, write a conversion script rather than files by hand; run it; validate and fix findings;
   compare the declared references with the source using the graph JSON; run the reference profile
   and propose constraints to the user; then check and lock. If scripts cannot run in the agent's
-  environment, say so to the user instead of stopping silently.
+  environment, convert by hand in small batches, validating after each batch and comparing with the
+  source by hand, and say so in the report; never stop the import for that reason (amended after
+  the 003 agent eval).
 - **FR-031**: The guide MUST explain when and how to script against `plumb graph --format json`:
   first use `requirements`, `impact` and `coverage`; script only for questions they do not answer;
   the shape of nodes, edges, `parent` and `fields`.
