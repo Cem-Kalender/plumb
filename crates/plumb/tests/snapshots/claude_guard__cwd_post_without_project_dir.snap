@@ -1,0 +1,41 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: unchanged, plumb.lock: absent
+-- stdout
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `<dir>/kb` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `<dir>/kb/kb`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\" in the hook command"}}
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: unchanged, plumb.lock: absent
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "hook claude post-edit",
+  "complete": false,
+  "result": {
+    "claude": {
+      "hookSpecificOutput": {
+        "hookEventName": "PostToolUse",
+        "additionalContext": "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `<dir>/kb` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `<dir>/kb/kb`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\" in the hook command"
+      }
+    },
+    "truncated": false,
+    "omitted": 0
+  },
+  "errors": [
+    {
+      "kind": "no-corpus",
+      "path": null,
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "no plumb.toml in --root `kb`, resolved against the working directory `<dir>/kb` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `<dir>/kb/kb`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\" in the hook command",
+      "cwd": "<dir>/kb",
+      "resolved": "<dir>/kb/kb"
+    }
+  ]
+}
+
+-- stderr

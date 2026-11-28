@@ -1,0 +1,28 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: changed
+-- stdout
+{"systemMessage":"plumb: caveats of acknowledgements added since the last lock:\n- proc-archiving#step-1 on rule-retention#period: reg-record-retention#article-2 still requires 7 years; rule-retention#period (5 years) needs a legal review."}
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: changed
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "hook claude stop",
+  "complete": true,
+  "result": {
+    "claude": {
+      "systemMessage": "plumb: caveats of acknowledgements added since the last lock:\n- proc-archiving#step-1 on rule-retention#period: reg-record-retention#article-2 still requires 7 years; rule-retention#period (5 years) needs a legal review."
+    },
+    "truncated": false,
+    "omitted": 0,
+    "outcome": "complete"
+  },
+  "errors": []
+}
+
+-- stderr

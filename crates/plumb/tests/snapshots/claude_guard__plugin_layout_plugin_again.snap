@@ -1,0 +1,51 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+unchanged .claude/plumb/.claude-plugin/plugin.json
+unchanged .claude/plumb/.mcp.json
+unchanged .claude/plumb/hooks/hooks.json
+unchanged .claude/plumb/skills/plumb/SKILL.md
+plumb plugin: 0 paths written, 4 unchanged (layout plugin)
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "plugin",
+  "complete": true,
+  "result": {
+    "layout": "plugin",
+    "check": null,
+    "paths": [
+      {
+        "path": ".claude/plumb/.claude-plugin/plugin.json",
+        "kind": "file",
+        "state": "unchanged"
+      },
+      {
+        "path": ".claude/plumb/.mcp.json",
+        "kind": "file",
+        "state": "unchanged"
+      },
+      {
+        "path": ".claude/plumb/hooks/hooks.json",
+        "kind": "file",
+        "state": "unchanged"
+      },
+      {
+        "path": ".claude/plumb/skills/plumb/SKILL.md",
+        "kind": "file",
+        "state": "unchanged"
+      }
+    ],
+    "refused": null
+  },
+  "errors": []
+}
+
+-- stderr

@@ -1,0 +1,30 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: the edit to procedures/dunning.md changed proc-dunning, proc-dunning#step-3. 0 direct dependents and 0 transitive dependents to review; update each one that depends on what changed:\nCovers declared references only; text that names an item without a reference: plumb mentions.\nNamed without a declared reference (advisory; link it or mark it as a plain mention):\n- procedures/dunning.md:29 proc-dunning#step-2 names rule-payment-terms#standard-term\n  link: plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term\n  or mark: <!-- plumb:mention rule-payment-terms#standard-term -->"}}
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "hook claude post-edit",
+  "complete": true,
+  "result": {
+    "claude": {
+      "hookSpecificOutput": {
+        "hookEventName": "PostToolUse",
+        "additionalContext": "plumb: the edit to procedures/dunning.md changed proc-dunning, proc-dunning#step-3. 0 direct dependents and 0 transitive dependents to review; update each one that depends on what changed:\nCovers declared references only; text that names an item without a reference: plumb mentions.\nNamed without a declared reference (advisory; link it or mark it as a plain mention):\n- procedures/dunning.md:29 proc-dunning#step-2 names rule-payment-terms#standard-term\n  link: plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term\n  or mark: <!-- plumb:mention rule-payment-terms#standard-term -->"
+      }
+    },
+    "truncated": false,
+    "omitted": 0
+  },
+  "errors": []
+}
+
+-- stderr

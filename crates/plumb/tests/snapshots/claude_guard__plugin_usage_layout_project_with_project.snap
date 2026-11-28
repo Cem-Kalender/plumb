@@ -1,0 +1,15 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 2; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+
+-- stderr
+plumb plugin: --project and --out apply to --layout plugin only (--layout project always writes the project files)
+
+== json: exit 2; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+
+-- stderr
+plumb plugin: --project and --out apply to --layout plugin only (--layout project always writes the project files)

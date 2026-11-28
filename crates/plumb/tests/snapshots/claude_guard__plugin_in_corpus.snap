@@ -1,0 +1,31 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 1; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+plumb plugin: refused (plugin-in-corpus): `.claude/plumb/skills/plumb/SKILL.md` would be a corpus file: the schema includes it — fix: exclude the generated files in plumb.toml, for example with "**/.*/**" in [corpus] exclude, or generate them outside the corpus root
+plumb plugin: refused, nothing written
+
+-- stderr
+
+== json: exit 1; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "plugin",
+  "complete": true,
+  "result": {
+    "layout": "plugin",
+    "check": null,
+    "paths": [],
+    "refused": {
+      "code": "plugin-in-corpus",
+      "message": "`.claude/plumb/skills/plumb/SKILL.md` would be a corpus file: the schema includes it",
+      "fix": "exclude the generated files in plumb.toml, for example with \"**/.*/**\" in [corpus] exclude, or generate them outside the corpus root"
+    }
+  },
+  "errors": []
+}
+
+-- stderr

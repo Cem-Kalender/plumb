@@ -1,0 +1,63 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+match .claude/plumb/.claude-plugin/plugin.json
+match .claude/plumb/.mcp.json
+match .claude/plumb/hooks/hooks.json
+match .claude/plumb/skills/plumb/SKILL.md
+match .claude-plugin/marketplace.json (plumb's keys)
+match .claude/settings.json (plumb's keys)
+plumb plugin --check: match (layout plugin)
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "plugin",
+  "complete": true,
+  "result": {
+    "layout": "plugin",
+    "check": "match",
+    "paths": [
+      {
+        "path": ".claude/plumb/.claude-plugin/plugin.json",
+        "kind": "file",
+        "state": "match"
+      },
+      {
+        "path": ".claude/plumb/.mcp.json",
+        "kind": "file",
+        "state": "match"
+      },
+      {
+        "path": ".claude/plumb/hooks/hooks.json",
+        "kind": "file",
+        "state": "match"
+      },
+      {
+        "path": ".claude/plumb/skills/plumb/SKILL.md",
+        "kind": "file",
+        "state": "match"
+      },
+      {
+        "path": ".claude-plugin/marketplace.json",
+        "kind": "keys",
+        "state": "match"
+      },
+      {
+        "path": ".claude/settings.json",
+        "kind": "keys",
+        "state": "match"
+      }
+    ],
+    "refused": null
+  },
+  "errors": []
+}
+
+-- stderr

@@ -1,0 +1,29 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{"decision":"block","reason":"plumb: you cannot finish yet.\nFor each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".\n1 unresolved stale dependent: its hard dependency changed since the last lock.\n- proc-x#step-1 depends on rule-i#s (reviewed because its dependency rule-o1#s changed): plumb ack proc-x#step-1 --on rule-i#s --origin rule-o1#s --reason \"…\" | plumb escalate proc-x#step-1 --on rule-i#s --origin rule-o1#s --question \"…\"\n  rule-o1#s: old → new text:\n  @@ -2,3 +2,3 @@\n   <!-- plumb:anchor s -->\n   \n  -Customers pay within 30 days of the invoice date.\n  +Customers pay within 45 days of the invoice date.\nAlready escalated, waiting on the user (not for you to resolve): proc-x#step-1 on rule-i#s --origin rule-o2#s."}
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "hook claude stop",
+  "complete": true,
+  "result": {
+    "claude": {
+      "decision": "block",
+      "reason": "plumb: you cannot finish yet.\nFor each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".\n1 unresolved stale dependent: its hard dependency changed since the last lock.\n- proc-x#step-1 depends on rule-i#s (reviewed because its dependency rule-o1#s changed): plumb ack proc-x#step-1 --on rule-i#s --origin rule-o1#s --reason \"…\" | plumb escalate proc-x#step-1 --on rule-i#s --origin rule-o1#s --question \"…\"\n  rule-o1#s: old → new text:\n  @@ -2,3 +2,3 @@\n   <!-- plumb:anchor s -->\n   \n  -Customers pay within 30 days of the invoice date.\n  +Customers pay within 45 days of the invoice date.\nAlready escalated, waiting on the user (not for you to resolve): proc-x#step-1 on rule-i#s --origin rule-o2#s."
+    },
+    "truncated": false,
+    "omitted": 0,
+    "outcome": "blocked"
+  },
+  "errors": []
+}
+
+-- stderr

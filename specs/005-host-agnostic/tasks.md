@@ -56,9 +56,9 @@ As 002–004: `crates/plumb-core/` (IO-free core), `crates/plumb/` (CLI), `tests
 **Purpose**: freeze today's Claude Code behaviour before anything moves (research R6), and create
 the harness every host story uses (R14).
 
-- [ ] T001 Inventory every Claude Code output under test (hook stdout for each input in `crates/plumb/tests/hooks.rs`, `hooks_cwd.rs`, `hook_cap.rs`; `plumb plugin` outputs in `crates/plumb/tests/cli_plugin.rs` and `examples/claude-code/`) and list those without a byte-exact assertion in the module doc of `crates/plumb/tests/claude_guard.rs`
-- [ ] T002 Add byte-exact golden assertions (insta snapshots taken on the unchanged code) for every listed output in `crates/plumb/tests/claude_guard.rs`
-- [ ] T003 Add a test that runs `plumb plugin` with no `--host` on the `examples/claude-code/` projects and asserts zero diff against the committed files, in `crates/plumb/tests/claude_guard.rs`
+- [X] T001 Inventory every Claude Code output under test (hook stdout for each input in `crates/plumb/tests/hooks.rs`, `hooks_cwd.rs`, `hook_cap.rs`; `plumb plugin` outputs in `crates/plumb/tests/cli_plugin.rs` and `examples/claude-code/`) and list those without a byte-exact assertion in the module doc of `crates/plumb/tests/claude_guard.rs`
+- [X] T002 Add byte-exact golden assertions (insta snapshots taken on the unchanged code) for every listed output in `crates/plumb/tests/claude_guard.rs`
+- [X] T003 Add a test that runs `plumb plugin` with no `--host` on the `examples/claude-code/` projects and asserts zero diff against the committed files, in `crates/plumb/tests/claude_guard.rs`
 - [ ] T004 [P] Create the contract-test harness: copy `tests/fixtures/invoicing` to a temp project (`kb/` below a `git init` directory), write the lock, apply a named edit (`payment-terms-limits`, `two-files`, `new-file`, `delete-file`, `outside-corpus`), feed a payload file to `plumb hook <host> <event>` with given env vars, return stdout, exit code and written files, in `crates/plumb/tests/common/hosts.rs`
 - [ ] T005 [P] Add `host_text(host, stdout)` extracting the agent and user texts from each host's documented output shape, for the "identical to Claude Code" assertions (FR-005), in `crates/plumb/tests/common/hosts.rs`
 
