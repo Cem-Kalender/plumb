@@ -279,10 +279,18 @@ fn cell(s: &str) -> String {
     s.replace('|', "\\|").replace('\n', " ")
 }
 
-/// One summary cell: the level, then the entry's gap or caveat text when it has one.
+/// One summary cell: the level, then the entry's gap or caveat text when it has one (a gap text
+/// that starts with the level, such as `unverified: …`, does not repeat it).
 fn summary_cell(e: &ParityEntry) -> String {
+    let level = e.level.as_str();
     match e.gap {
-        Some(g) => format!("{} — {}", e.level.as_str(), cell(g)),
+        Some(g) => {
+            let g = g
+                .strip_prefix(level)
+                .and_then(|r| r.strip_prefix(": "))
+                .unwrap_or(g);
+            format!("{level} — {}", cell(g))
+        }
         None => e.level.as_str().to_string(),
     }
 }
@@ -537,6 +545,13 @@ mod tests {
             c4[4]
         );
         assert_eq!(t.lines().count(), 9);
+        // A gap text that starts with its level does not repeat it.
+        assert!(
+            c1[2].starts_with("unverified — issues 26751 (open) and 26729 report"),
+            "{}",
+            c1[2]
+        );
+        assert!(!t.contains("unverified — unverified"), "{t}");
     }
 
     /// The generated docs section: summary, then per host the minimum versions and one detail

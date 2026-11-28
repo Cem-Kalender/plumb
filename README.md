@@ -52,11 +52,12 @@ archive per platform, named `plumb-<version>-<target>`, and a `SHA256SUMS` file:
    ```
 
 4. Put `plumb` (`plumb.exe` on Windows) in a directory on your `PATH`, for example
-   `install -m 755 plumb-<version>-<target>/plumb ~/.local/bin/` on Linux or macOS.
+   `mkdir -p ~/.local/bin && install -m 755 plumb-<version>-<target>/plumb ~/.local/bin/` on
+   Linux or macOS.
 5. macOS only: the binary is not signed, so Gatekeeper blocks the first start. Remove the
-   quarantine flag with `xattr -d com.apple.quarantine ~/.local/bin/plumb` (the path you
-   installed it to), or start it once and allow it under System Settings → Privacy & Security →
-   Open Anyway.
+   quarantine flag with `xattr -d com.apple.quarantine ~/.local/bin/plumb 2>/dev/null || true`
+   (the path you installed it to; harmless when the flag is not set), or start it once and allow
+   it under System Settings → Privacy & Security → Open Anyway.
 6. Check: `plumb --version`.
 
 ### From source

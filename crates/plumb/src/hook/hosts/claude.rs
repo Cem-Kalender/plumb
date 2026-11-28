@@ -137,7 +137,7 @@ static PARITY: &[ParityEntry] = &[
         tests: &["hooks.rs"],
         sources: &[R0],
         gap: Some("interactive rendering unverified (002)"),
-        fallback: None,
+        fallback: Some(super::CI_WAITING),
     },
     ParityEntry {
         capability: "C4",
