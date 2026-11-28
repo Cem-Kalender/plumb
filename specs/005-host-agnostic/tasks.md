@@ -121,17 +121,17 @@ byte-identical; `--host claude-code` equals no `--host`.
 
 ### Tests (write first)
 
-- [ ] T026 [P] [US2] Payload fixtures (research R1, R8): `post_tool_apply_patch_update.json`, `…_two_files.json`, `…_add_and_move.json`, `…_delete_only.json`, `…_outside_corpus.json`, `…_command_not_string.json`, `…_no_header.json`, `stop.json`, `stop_continued.json`, `not_json.txt`, `SOURCE.md` in `crates/plumb/tests/hosts/codex/payloads/`
-- [ ] T027 [P] [US2] Hand-written expected outputs per contracts/hosts/codex.md in `crates/plumb/tests/hosts/codex/expected/`
-- [ ] T028 [P] [US2] Unit tests for the patch-header reader (trimmed headers; order of first appearance; move gives the target only; deletions give nothing; hunk lines never read as headers) in `crates/plumb/src/hook/hosts/codex.rs` (test module)
-- [ ] T029 [US2] Contract tests listed in contracts/hosts/codex.md in `crates/plumb/tests/host_codex.rs`
-- [ ] T030 [P] [US2] Hand-written generation goldens `examples/hosts/codex/` (`.codex/hooks.json` with `additionalContextLimit: 9000`, `.codex/config.toml` block, skill, `AGENTS.md` block) and existing-content cases (user hooks in `.codex/hooks.json`; `.codex/config.toml` with other tables and comments; `mcp_servers.plumb` outside the block → exit 5; unparseable TOML → exit 5) in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [X] T026 [P] [US2] Payload fixtures (research R1, R8): `post_tool_apply_patch_update.json`, `…_two_files.json`, `…_add_and_move.json`, `…_delete_only.json`, `…_outside_corpus.json`, `…_command_not_string.json`, `…_no_header.json`, `stop.json`, `stop_continued.json`, `not_json.txt`, `SOURCE.md` in `crates/plumb/tests/hosts/codex/payloads/`
+- [X] T027 [P] [US2] Hand-written expected outputs per contracts/hosts/codex.md in `crates/plumb/tests/hosts/codex/expected/`
+- [X] T028 [P] [US2] Unit tests for the patch-header reader (trimmed headers; order of first appearance; move gives the target only; deletions give nothing; hunk lines never read as headers) in `crates/plumb/src/hook/hosts/codex.rs` (test module)
+- [X] T029 [US2] Contract tests listed in contracts/hosts/codex.md in `crates/plumb/tests/host_codex.rs`
+- [X] T030 [P] [US2] Hand-written generation goldens `examples/hosts/codex/` (`.codex/hooks.json` with `additionalContextLimit: 9000`, `.codex/config.toml` block, skill, `AGENTS.md` block) and existing-content cases (user hooks in `.codex/hooks.json`; `.codex/config.toml` with other tables and comments; `mcp_servers.plumb` outside the block → exit 5; unparseable TOML → exit 5) in `crates/plumb/tests/cli_plugin_hosts.rs`
 
 ### Implementation
 
-- [ ] T031 [US2] Codex module with the patch-header reader in `crates/plumb/src/hook/hosts/codex.rs`; registered in `HOSTS`; the `hook <host> <event>` dispatch comes from the registry (no host literal in `crates/plumb/src/cli.rs`); joining several files' existing post-edit texts under the one cap (FR-011) in `crates/plumb/src/hook/mod.rs`
-- [ ] T032 [US2] Codex file specs in `crates/plumb/src/hook/hosts/codex.rs`; the TOML block parsed with the existing `toml` dependency before and after the edit in `crates/plumb/src/settings.rs`
-- [ ] T033 [US2] Codex outputs and files in `crates/plumb/tests/determinism.rs`; write `examples/hosts/codex/` and confirm equality with T030
+- [X] T031 [US2] Codex module with the patch-header reader in `crates/plumb/src/hook/hosts/codex.rs`; registered in `HOSTS`; the `hook <host> <event>` dispatch comes from the registry (no host literal in `crates/plumb/src/cli.rs`); joining several files' existing post-edit texts under the one cap (FR-011) in `crates/plumb/src/hook/mod.rs`
+- [X] T032 [US2] Codex file specs in `crates/plumb/src/hook/hosts/codex.rs`; the TOML block parsed with the existing `toml` dependency before and after the edit in `crates/plumb/src/settings.rs`
+- [X] T033 [US2] Codex outputs and files in `crates/plumb/tests/determinism.rs`; write `examples/hosts/codex/` and confirm equality with T030
 
 **Checkpoint**: Codex ported; C1 stated as unverified.
 

@@ -317,7 +317,9 @@ fn post_error(lines: Vec<String>, errors: Vec<OutputError>) -> HookOutput {
 }
 
 /// The post-edit hook: the edited file's impact, findings, old → new text, requirements and
-/// mentions (002 US5). `input` is the host's parsed stdin, or the input error to report.
+/// mentions (002 US5). `input` is the host's parsed stdin, or the input error to report. When one
+/// tool call edited several files (a Codex patch, spec 005 FR-011), the text of each corpus file
+/// follows the previous one in input order, and the cap applies once to all of them.
 pub fn post_edit(
     cli: &crate::cli::Cli,
     env: &crate::Env<'_>,
@@ -327,44 +329,84 @@ pub fn post_edit(
         Ok(i) => i,
         Err(e) => return post_error(vec![e], vec![]),
     };
-    // One edited path per hook input so far (Claude Code); several are joined by the hosts that
-    // report them (spec 005 FR-011).
-    let Some(file_path) = input.edited.first().cloned() else {
-        return HookOutput {
-            complete: true,
-            ..HookOutput::default()
-        };
+    let silent = || HookOutput {
+        complete: true,
+        ..HookOutput::default()
     };
+    if input.edited.is_empty() {
+        return silent();
+    }
     let (root, corpus) = match load(cli, env) {
         Ok(x) => x,
         Err(errors) => return post_error(error_lines(&errors), errors),
     };
     let cwd = input.cwd.as_deref().unwrap_or(&env.cwd);
-    let Some(rel) = corpus_path(&file_path, cwd, &root) else {
-        return HookOutput {
-            complete: true,
-            ..HookOutput::default()
-        };
-    };
-    let is_file =
-        plumb_core::model::RelPath::new(&rel).is_ok_and(|p| corpus.files().contains_key(&p));
+    // The edited paths below the corpus root, each once, in input order.
+    let mut seen = std::collections::BTreeSet::new();
+    let rels: Vec<String> = input
+        .edited
+        .iter()
+        .filter_map(|f| corpus_path(f, cwd, &root))
+        .filter(|r| seen.insert(r.clone()))
+        .collect();
+    if rels.is_empty() {
+        return silent();
+    }
     let input_errors = crate::located_input_errors(cli, env, &corpus.input_errors, None);
     if !input_errors.is_empty() {
         return post_error(error_lines(&input_errors), input_errors);
     }
-    if !is_file {
-        // Not a corpus file (outside the include patterns, excluded, or not markdown).
-        return HookOutput {
-            complete: true,
-            ..HookOutput::default()
-        };
+    // Only corpus files (not outside the include patterns, excluded, deleted or not markdown).
+    let rels: Vec<String> = rels
+        .into_iter()
+        .filter(|rel| {
+            plumb_core::model::RelPath::new(rel).is_ok_and(|p| corpus.files().contains_key(&p))
+        })
+        .collect();
+    if rels.is_empty() {
+        return silent();
     }
     let parsed = corpus.parse();
+    let mut head = Vec::new();
+    let mut blocks = Vec::new();
+    let mut complete = true;
+    for (i, rel) in rels.iter().enumerate() {
+        let (h, b, c) = file_text(&corpus, &parsed, rel);
+        if i == 0 {
+            head = h;
+        } else {
+            // A later file's fixed lines stay where they are, and are always kept.
+            blocks.extend(h.into_iter().map(|line| Block {
+                head: Some(line),
+                entries: Vec::new(),
+                command: String::new(),
+            }));
+        }
+        blocks.extend(b);
+        complete &= c;
+    }
+    let (text, omitted) = cap(&head, &blocks);
+    HookOutput {
+        agent_text: Some(text),
+        truncated: omitted > 0,
+        omitted,
+        complete,
+        ..HookOutput::default()
+    }
+}
+
+/// One edited corpus file's post-edit text, uncapped: its fixed head lines, its blocks, and
+/// whether its impact run was complete.
+fn file_text(
+    corpus: &Corpus,
+    parsed: &plumb_core::Parsed,
+    rel: &str,
+) -> (Vec<String>, Vec<Block>, bool) {
     let run = plumb_core::impact::impact_changed_parsed(
-        &corpus,
-        &parsed,
+        corpus,
+        parsed,
         &plumb_core::impact::ChangedRequest {
-            target: &rel,
+            target: rel,
             soft: false,
             fallback: true,
         },
@@ -421,9 +463,9 @@ pub fn post_edit(
     // file that a stale pair reports (against the committed lock). Before the dependents: a
     // long dependent list must not push the diffs out of the cap.
     let changes = plumb_core::text_change::changes_in_file(
-        &corpus,
-        &parsed,
-        &plumb_core::model::RelPath::new(&rel).expect("a corpus file path"),
+        corpus,
+        parsed,
+        &plumb_core::model::RelPath::new(rel).expect("a corpus file path"),
     );
     if !changes.is_empty() {
         blocks.push(Block {
@@ -481,13 +523,13 @@ pub fn post_edit(
     }
     // 003 FR-010: advisory, after the results are final. The last block, so the cap cuts its
     // entries before the dependents and requirements.
-    let rel_path = plumb_core::model::RelPath::new(&rel).expect("a corpus file path");
+    let rel_path = plumb_core::model::RelPath::new(rel).expect("a corpus file path");
     let items = if r.changed_against == Some("none") {
         r.changed.iter().cloned().collect()
     } else {
-        plumb_core::mentions::innermost_items(&parsed, &r.changed)
+        plumb_core::mentions::innermost_items(parsed, &r.changed)
     };
-    let (outbound, inbound) = plumb_core::mentions::post_edit(&corpus, &parsed, &rel_path, &items);
+    let (outbound, inbound) = plumb_core::mentions::post_edit(corpus, parsed, &rel_path, &items);
     if !outbound.is_empty() || !inbound.is_empty() {
         blocks.push(Block {
             head: Some(
@@ -512,14 +554,7 @@ pub fn post_edit(
             command: "plumb mentions".into(),
         });
     }
-    let (text, omitted) = cap(&head, &blocks);
-    HookOutput {
-        agent_text: Some(text),
-        truncated: omitted > 0,
-        omitted,
-        complete: run.complete,
-        ..HookOutput::default()
-    }
+    (head, blocks, run.complete)
 }
 
 fn stop_error(lines: Vec<String>, errors: Vec<OutputError>) -> HookOutput {

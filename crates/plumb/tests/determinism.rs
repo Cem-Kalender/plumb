@@ -1096,6 +1096,8 @@ fn plugin_bundle() {
         // Spec 005: through the host registry.
         &["plugin", "--host", "claude-code", "--project"][..],
         &["plugin", "--host", "all", "--layout", "project"][..],
+        // Spec 005 US2 (T033): the Codex files.
+        &["plugin", "--host", "codex"][..],
         &["plugin", "--host", "copilot"][..],
         &["plugin", "--host", "cursor"][..],
     ] {
@@ -1859,6 +1861,82 @@ fn copilot_stop_outputs() {
                 .collect();
             for r in &runs[1..] {
                 assert_eq!(&runs[0], r, "{edit} {host} {payload} {fmt}");
+            }
+        }
+    }
+}
+
+/// Spec 005 US2 (T033): `plumb hook codex post-edit` (a two-file patch: the joined texts) and
+/// `plumb hook codex stop` (blocked, and complete with its lock written), in both formats:
+/// byte-identical stdout, exit code and written files under shuffled listings and 1/8 threads.
+#[test]
+fn codex_hooks() {
+    use common::hosts::{apply_edit, project};
+    use plumb::fs::{Lister, WalkdirLister};
+    let shuffled = [
+        common::ShuffledLister { seed: 0x9e37_79b9 },
+        common::ShuffledLister { seed: 42 },
+    ];
+    let listers: [(&dyn Lister, usize); 4] = [
+        (&WalkdirLister, 1),
+        (&shuffled[0], 8),
+        (&shuffled[1], 1),
+        (&WalkdirLister, 8),
+    ];
+    let patch = "*** Begin Patch\n*** Update File: kb/rules/retention.md\n@@\n-a\n+b\n*** Update File: kb/rules/payment-terms.md\n@@\n-a\n+b\n*** End Patch\n";
+    for fmt in ["text", "json"] {
+        for (event, edit) in [
+            ("post-edit", "two-files"),
+            ("stop", "two-files"),
+            ("stop", "outside-corpus"),
+        ] {
+            let runs: Vec<(i32, String, std::collections::BTreeMap<String, String>)> = listers
+                .iter()
+                .map(|&(lister, threads)| {
+                    let p = project(None);
+                    apply_edit(&p, edit);
+                    let stdin = serde_json::json!({
+                        "hook_event_name": if event == "stop" { "Stop" } else { "PostToolUse" },
+                        "cwd": p.root,
+                        "tool_name": "apply_patch",
+                        "tool_input": {"command": patch}
+                    })
+                    .to_string();
+                    let env = plumb::Env {
+                        cwd: p.root.clone(),
+                        lister,
+                        threads: Some(threads),
+                        claude_project_dir: None,
+                    };
+                    let root = p.root.to_str().unwrap().to_string();
+                    let (mut out, mut err) = (Vec::new(), Vec::new());
+                    let code = plumb::run_io(
+                        [
+                            "plumb",
+                            "--format",
+                            fmt,
+                            "--project-dir",
+                            &root,
+                            "--root",
+                            "kb",
+                            "hook",
+                            "codex",
+                            event,
+                        ],
+                        &env,
+                        &mut stdin.as_bytes(),
+                        &mut out,
+                        &mut err,
+                    );
+                    let stdout = String::from_utf8(out).unwrap().replace(&root, "<root>");
+                    let mut files = tree(&p.kb);
+                    files.retain(|k, _| k.starts_with("plumb."));
+                    (code, stdout, files)
+                })
+                .collect();
+            assert!(!runs[0].1.is_empty() && runs[0].1 != "{}\n" || edit == "outside-corpus");
+            for r in &runs[1..] {
+                assert_eq!(&runs[0], r, "{fmt} {event} {edit}");
             }
         }
     }

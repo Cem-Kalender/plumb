@@ -20,6 +20,8 @@ globset.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 rayon.workspace = true
+# Spec 005: the `.codex/config.toml` managed block is parsed before and after the edit.
+toml.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

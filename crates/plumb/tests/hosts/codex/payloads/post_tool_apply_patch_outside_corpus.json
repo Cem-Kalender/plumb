@@ -1,0 +1,1 @@
+{"session_id":"thr_1","transcript_path":"{CWD}/.codex/rollout.jsonl","cwd":"{CWD}","hook_event_name":"PostToolUse","model":"gpt-5","permission_mode":"default","turn_id":"t1","tool_name":"apply_patch","tool_use_id":"c5","tool_input":{"command":"*** Begin Patch\n*** Add File: src/main.rs\n+fn main() {}\n*** End Patch\n"},"tool_response":"Success."}

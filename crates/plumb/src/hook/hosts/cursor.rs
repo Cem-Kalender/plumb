@@ -134,16 +134,14 @@ fn files(req: &FileRequest<'_>) -> PluginBundle {
     }
 }
 
-/// The Cursor lines of the `AGENTS.md` block (FR-021, FR-025): the contract's lines, then
-/// every gap or caveat of the parity entries, one line each.
+/// The Cursor lines of the `AGENTS.md` block (FR-021, FR-025): the contract's lines, then the
+/// minimum version and every gap or caveat of the parity entries with its CI stand-in
+/// ([`super::gap_lines`]).
 fn pointer_lines() -> Vec<String> {
-    let gaps = PARITY
-        .iter()
-        .filter_map(|e| e.gap.map(|g| format!("Cursor ({}): {g}.", e.capability)));
     POINTER_LINES
         .iter()
         .map(|l| l.to_string())
-        .chain(gaps)
+        .chain(super::gap_lines(&HOST))
         .collect()
 }
 
@@ -175,7 +173,7 @@ const HOOKS_DOC: (&str, &str) = ("https://cursor.com/docs/hooks", "2026-11-28");
 const MCP_DOC: (&str, &str) = ("https://cursor.com/docs/context/mcp", "2026-11-28");
 const SKILLS_DOC: (&str, &str) = ("https://cursor.com/docs/context/skills", "2026-11-28");
 const RULES_DOC: (&str, &str) = ("https://cursor.com/docs/context/rules", "2026-11-28");
-const CI: &str = "CI: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check (docs/ci.md)";
+const CI: &str = super::CI_CHECKS;
 
 /// contracts/parity.md "Cursor".
 static PARITY: &[ParityEntry] = &[
@@ -217,7 +215,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "no message to the user: the waiting-on-user message and caveats are not shown; the guide tells the agent to tell the user the questions",
         ),
-        fallback: Some(CI),
+        fallback: Some(super::CI_WAITING),
     },
     ParityEntry {
         capability: "C4",

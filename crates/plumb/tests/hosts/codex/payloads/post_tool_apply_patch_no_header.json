@@ -1,0 +1,1 @@
+{"session_id":"thr_1","transcript_path":"{CWD}/.codex/rollout.jsonl","cwd":"{CWD}","hook_event_name":"PostToolUse","model":"gpt-5","permission_mode":"default","turn_id":"t1","tool_name":"apply_patch","tool_use_id":"c7","tool_input":{"command":"Update kb/rules/payment-terms.md: 30 days -> 14 days\n"},"tool_response":"Success."}

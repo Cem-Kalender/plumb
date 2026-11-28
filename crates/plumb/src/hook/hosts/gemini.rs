@@ -129,16 +129,13 @@ fn hook_command(root: &str, version: &str, event: &str) -> String {
 }
 
 /// This host's pointer lines (FR-021, FR-025): the conditions (contracts/hosts/gemini.md), then
-/// one line per parity entry that names a gap or caveat, taken from [`PARITY`].
+/// the minimum versions and one line per parity entry with a gap or caveat ([`super::gap_lines`]).
 pub fn pointer_lines() -> Vec<String> {
     let mut lines = vec![
         "Gemini CLI: all plumb hooks deliver directly; the folder must be trusted (project hooks, MCP servers and skills are skipped in untrusted folders).".to_string(),
     ];
-    for e in PARITY {
-        if let Some(gap) = e.gap {
-            lines.push(format!("{} ({}): {gap}.", HOST.display, e.capability));
-        }
-    }
+    // FR-025: the minimum versions and every gap with its CI stand-in (shared format).
+    lines.extend(super::gap_lines(&HOST));
     lines
 }
 
@@ -236,7 +233,7 @@ static PARITY: &[ParityEntry] = &[
         ],
         sources: &[R2_HOOKS],
         gap: Some("no documented cap on repeated denied finishes"),
-        fallback: None,
+        fallback: Some(super::CI_CHECKS),
     },
     ParityEntry {
         capability: "C3",
@@ -259,7 +256,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "the MCP server's working directory is not documented, so the relative `--root` is unverified (research R9); the folder must be trusted",
         ),
-        fallback: None,
+        fallback: Some(super::CI_CHECKS),
     },
     ParityEntry {
         capability: "C5",

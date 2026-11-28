@@ -111,17 +111,15 @@ fn pretty(v: &Value) -> String {
     s
 }
 
-/// The Copilot lines of the `AGENTS.md` block (FR-021, FR-025): the contract's lines, then
-/// every gap or caveat of the parity entries, one line each.
+/// The Copilot lines of the `AGENTS.md` block (FR-021, FR-025): the contract's lines, then the
+/// minimum versions and every gap or caveat of the parity entries with its CI stand-in
+/// ([`super::gap_lines`]).
 fn pointer_lines() -> Vec<String> {
-    let gaps = PARITY.iter().filter_map(|e| {
-        e.gap
-            .map(|g| format!("GitHub Copilot ({}): {g}.", e.capability))
-    });
+    // FR-025: the minimum versions and every gap with its CI stand-in (shared format).
     POINTER_LINES
         .iter()
         .map(|l| l.to_string())
-        .chain(gaps)
+        .chain(super::gap_lines(&HOST))
         .collect()
 }
 
@@ -200,8 +198,7 @@ const CHANGELOG: (&str, &str) = (
     "2026-11-28",
 );
 
-const CI: &str =
-    "the CI checks of docs/ci.md (plumb validate, plumb stale --baseline, plumb lock --check)";
+const CI: &str = super::CI_CHECKS;
 
 /// contracts/parity.md "GitHub Copilot".
 static PARITY: &[ParityEntry] = &[
@@ -214,9 +211,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "no feedback after edits: the hook input does not document the edited file (the `edit`/`create` arguments), so no post-edit hook is generated; the Claude Code post-edit hook in `.claude/settings.json`, if present, is also run by Copilot, and whether its text reaches the agent is unverified",
         ),
-        fallback: Some(
-            "the guide's steps (plumb impact --changed, plumb requirements), the stop check, and the CI checks of docs/ci.md",
-        ),
+        fallback: Some(CI),
     },
     ParityEntry {
         capability: "C2",
@@ -242,9 +237,7 @@ static PARITY: &[ParityEntry] = &[
         gap: Some(
             "`agentStop` has no field for the user: the waiting-on-user message and the caveats are not shown",
         ),
-        fallback: Some(
-            "the guide tells the agent to tell the user the questions; CI (`plumb stale` exit 6)",
-        ),
+        fallback: Some(super::CI_WAITING),
     },
     ParityEntry {
         capability: "C4",

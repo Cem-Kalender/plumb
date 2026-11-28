@@ -2,7 +2,8 @@
 The plumb corpus root is `kb`, relative to the project directory (the repository root).
 Read `.agents/skills/plumb/SKILL.md` before creating, editing, moving or deleting knowledge base files; use the `plumb` MCP tools.
 Gemini CLI: all plumb hooks deliver directly; the folder must be trusted (project hooks, MCP servers and skills are skipped in untrusted folders).
-Gemini CLI (C2): no documented cap on repeated denied finishes.
-Gemini CLI (C4): the MCP server's working directory is not documented, so the relative `--root` is unverified (research R9); the folder must be trusted.
-Gemini CLI (C5): the folder must be trusted; activating the skill asks the user.
+Gemini CLI: minimum version: Gemini CLI hooks (`AfterTool` `additionalContext`, `AfterAgent` retry) not stated by the sources; Gemini CLI skills (on by default) 0.26.0.
+Gemini CLI (C2): no documented cap on repeated denied finishes; CI stand-in: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check.
+Gemini CLI (C4): the MCP server's working directory is not documented, so the relative `--root` is unverified (research R9); the folder must be trusted; CI stand-in: plumb validate, plumb stale --baseline <target branch lock>, plumb lock --check.
+Gemini CLI (C5): the folder must be trusted; activating the skill asks the user; no CI stand-in.
 <!-- <<< plumb <<< -->

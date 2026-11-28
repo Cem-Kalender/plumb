@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use plumb_core::managed_block::{Style, apply, block_lines};
+use plumb_core::managed_block::{ManagedBlock, Style, apply, block_lines};
 use plumb_core::plugin::{BlockEdit, JsonEdit, edit_json};
 
 /// Why a managed-block file cannot be edited: the message, and `managed-block` for damaged
@@ -31,7 +31,62 @@ pub fn block_edit(project: &Path, k: &BlockEdit) -> Result<(Option<String>, Stri
         ),
         code: Some("managed-block"),
     })?;
+    if k.path.ends_with(".toml") {
+        toml_check(&k.path, current.as_deref(), &new, &k.block()).map_err(|message| {
+            BlockError {
+                message,
+                code: None,
+            }
+        })?;
+    }
     Ok((current, new))
+}
+
+/// A TOML file with plumb's block (spec 005 research R13, `.codex/config.toml`): parsed before
+/// and after the edit. Refused when the current file does not parse, when it defines the block's
+/// table (`mcp_servers.plumb`) outside the block, or when the edited file would not parse or
+/// would give that table other keys than the block's (user keys after the block without their
+/// own table header).
+fn toml_check(
+    path: &str,
+    current: Option<&str>,
+    new: &str,
+    block: &ManagedBlock,
+) -> Result<(), String> {
+    let parse = |text: &str| {
+        toml::from_str::<toml::Table>(text).map_err(|e| e.message().replace('\n', " "))
+    };
+    let at = |t: &toml::Table| t.get("mcp_servers").and_then(|m| m.get("plumb")).cloned();
+    if let Some(current) = current {
+        // The file without plumb's lines (an empty block: its markers are comments).
+        let outside = apply(
+            Some(current),
+            &ManagedBlock {
+                style: block.style,
+                content: Vec::new(),
+            },
+        )
+        .map_err(|d| format!("`{path}` has {d}"))?;
+        let outside = parse(&outside).map_err(|e| {
+            format!("`{path}` is not valid TOML ({e}); fix it, then run plumb plugin again")
+        })?;
+        if at(&outside).is_some() {
+            return Err(format!(
+                "`{path}` defines `mcp_servers.plumb` outside plumb's block; remove that definition (plumb plugin writes it inside its block), then run plumb plugin again"
+            ));
+        }
+    }
+    let own = parse(&apply(None, block).expect("a new file has no damaged markers"))
+        .expect("plumb's block is valid TOML");
+    let edited = parse(new).map_err(|e| {
+        format!("`{path}` would not be valid TOML with plumb's block ({e}); fix it, then run plumb plugin again")
+    })?;
+    if at(&edited) != at(&own) {
+        return Err(format!(
+            "`{path}` with plumb's block would give `mcp_servers.plumb` other keys than the block's; start the lines after plumb's block with their own table header, then run plumb plugin again"
+        ));
+    }
+    Ok(())
 }
 
 /// Whether the managed block in `current` already is the one in `new`, compared by the block's
