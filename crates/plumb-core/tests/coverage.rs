@@ -541,3 +541,30 @@ fn graph_findings_are_counted() {
     assert!(r.graph_findings > 0);
     assert_eq!(r.graph_findings, impact.result.graph_findings);
 }
+
+/// 004 T014: the field-condition match is public for `[view] exclude` (research R7) with 003's
+/// meaning: `=` equals or a list contains; a missing field never satisfies `=` and always `!=`.
+#[test]
+fn condition_matches_fields() {
+    use std::collections::BTreeMap;
+
+    use plumb_core::coverage::Condition;
+    use plumb_core::export::FieldValue;
+    let fields: BTreeMap<String, FieldValue> = [
+        ("status".to_string(), FieldValue::One("withdrawn".into())),
+        (
+            "tags".to_string(),
+            FieldValue::Many(vec!["a".into(), "core".into()]),
+        ),
+    ]
+    .into_iter()
+    .collect();
+    let c = |t: &str| Condition::parse(t).unwrap();
+    assert!(c("status=withdrawn").matches_fields(&fields));
+    assert!(!c("status!=withdrawn").matches_fields(&fields));
+    assert!(!c("status=active").matches_fields(&fields));
+    assert!(c("tags=core").matches_fields(&fields));
+    assert!(!c("tags=cor").matches_fields(&fields));
+    assert!(!c("missing=x").matches_fields(&fields));
+    assert!(c("missing!=x").matches_fields(&fields));
+}

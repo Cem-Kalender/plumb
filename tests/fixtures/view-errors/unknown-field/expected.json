@@ -1,0 +1,12 @@
+[
+  {
+    "key": "view.exclude[0].field",
+    "code": "unknown-field",
+    "message": "field `stauts` is not declared for any doc type (did you mean `status`?)"
+  },
+  {
+    "key": "view.group_by[0]",
+    "code": "unknown-field",
+    "message": "field `famly` is not declared for any doc type (did you mean `family`?)"
+  }
+]

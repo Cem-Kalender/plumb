@@ -1,0 +1,30 @@
+{
+  "title": "Knowledge graph",
+  "grouping": ["dir"],
+  "hidden": { "documents": 0, "by": [], "ref_types": [] },
+  "not_shown": { "documents": 0, "references": 0 },
+  "groups": [
+    { "key": "dir", "name": "Rules & 'Notes' #1 %ü", "explicit": false, "members": ["Rules & 'Notes' #1 %ü/Café & 'Plan' #2 %ß.md", "Rules & 'Notes' #1 %ü/script-tag.md"], "top": "rule-script-tag" },
+    { "key": "dir", "name": "sources", "explicit": false, "members": ["sources/img.md", "sources/svg.md", "sources/Ünïcödé & 'Quote' #3 %.md"], "top": "src-entities" }
+  ],
+  "docs": [
+    { "path": "Rules & 'Notes' #1 %ü/Café & 'Plan' #2 %ß.md", "id": "rule-script-breakout", "label": "</script><script>window.__pwned=1</script>", "type": "rule", "group": ["dir", "Rules & 'Notes' #1 %ü"], "incoming": 1 },
+    { "path": "Rules & 'Notes' #1 %ü/script-tag.md", "id": "rule-script-tag", "label": "<script>window.__pwned=1</script>", "type": "rule", "group": ["dir", "Rules & 'Notes' #1 %ü"], "incoming": 2 },
+    { "path": "sources/img.md", "id": "src-img", "label": "<img src=x onerror=\"window.__pwned=1\">", "type": "source", "group": ["dir", "sources"], "incoming": 1 },
+    { "path": "sources/svg.md", "id": "src-svg", "label": "<svg onload=window.__pwned=1>", "type": "source", "group": ["dir", "sources"], "incoming": 1 },
+    { "path": "sources/Ünïcödé & 'Quote' #3 %.md", "id": "src-entities", "label": "Tom &amp; Jerry &lt;b&gt; \"double\" 'single'", "type": "source", "group": ["dir", "sources"], "incoming": 2 }
+  ],
+  "links": [
+    ["rule-script-breakout", "rule-script-tag", "see-also", false],
+    ["rule-script-breakout", "src-svg", "requires", true],
+    ["rule-script-breakout", "src-entities", "requires", true],
+    ["rule-script-tag", "src-img", "requires", true],
+    ["rule-script-tag", "src-img", "see-also", false],
+    ["src-img", "rule-script-breakout", "see-also", false],
+    ["src-svg", "src-entities", "requires", true],
+    ["src-entities", "rule-script-tag", "see-also", false]
+  ],
+  "group_links": [
+    [["dir", "Rules & 'Notes' #1 %ü"], ["dir", "sources"], 6]
+  ]
+}

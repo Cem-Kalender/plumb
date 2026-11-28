@@ -274,9 +274,16 @@ fn validation_findings_are_counted() {
 fn default_filter_keeps_every_impact_result() {
     let mut out = String::new();
     for (name, corpus) in common::corpora_with_schema() {
-        if ["mentions-", "coverage-", "nist-slice", "terms/mentions"]
-            .iter()
-            .any(|p| name.starts_with(p))
+        // 004: the view fixtures are not part of this 001 regression either.
+        if [
+            "mentions-",
+            "coverage-",
+            "nist-slice",
+            "terms/mentions",
+            "view-",
+        ]
+        .iter()
+        .any(|p| name.starts_with(p))
         {
             continue;
         }

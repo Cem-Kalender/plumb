@@ -1,0 +1,140 @@
+schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "source/**", "**/.*/**"]
+
+[id]
+slug_max_len = 60
+
+[anchor]
+max_len = 40
+
+[doc_types.family]
+description = "A family of security and privacy controls in the control catalogue. One file per family."
+id_prefix = "fam"
+dir = "families"
+[doc_types.family.fields.title]
+description = "The family name."
+required = true
+kind = "string"
+[doc_types.family.fields.family]
+description = "The family code in capitals, e.g. QX."
+required = true
+kind = "string"
+
+[doc_types.control]
+description = "A base control of the catalogue: what the organization must do (statement) and why (discussion). File controls/<family>/<family>-<number>.md, ID ctl-<family>-<number>."
+id_prefix = "ctl"
+dir = "controls"
+[doc_types.control.fields.title]
+description = "The control name."
+required = true
+kind = "string"
+[doc_types.control.fields.family]
+description = "The family code in capitals."
+required = true
+kind = "string"
+[doc_types.control.fields.baselines]
+description = "The baselines that select this control (low, moderate, high); empty if none."
+required = true
+kind = "string-list"
+[doc_types.control.fields.privacy-baseline]
+description = "Whether the privacy baseline selects this control (true or false)."
+required = true
+kind = "enum"
+values = ["true", "false"]
+[doc_types.control.fields.code]
+description = "The control's code as printed, e.g. WK-68; text names the control by it."
+required = true
+kind = "string"
+[doc_types.control.fields.status]
+description = "active, or withdrawn when the control was removed from the catalogue."
+required = true
+kind = "enum"
+values = ["active", "withdrawn"]
+
+[doc_types.enhancement]
+description = "A control enhancement: it extends its base control. File controls/<family>/<family>-<number>-<enhancement>.md, ID enh-<family>-<number>-<enhancement>."
+id_prefix = "enh"
+dir = "controls"
+[doc_types.enhancement.fields.title]
+description = "The enhancement name (without the base control's name)."
+required = true
+kind = "string"
+[doc_types.enhancement.fields.family]
+description = "The family code in capitals."
+required = true
+kind = "string"
+[doc_types.enhancement.fields.baselines]
+description = "The baselines that select this enhancement (low, moderate, high); empty if none."
+required = true
+kind = "string-list"
+[doc_types.enhancement.fields.privacy-baseline]
+description = "Whether the privacy baseline selects this enhancement (true or false)."
+required = true
+kind = "enum"
+values = ["true", "false"]
+[doc_types.enhancement.fields.code]
+description = "The enhancement's code as printed, e.g. WK-68(3); text names the enhancement by it."
+required = true
+kind = "string"
+[doc_types.enhancement.fields.status]
+description = "active, or withdrawn when the enhancement was removed from the catalogue."
+required = true
+kind = "enum"
+values = ["active", "withdrawn"]
+
+[ref_types.enhances]
+description = "From an enhancement to its base control. The enhancement's text extends the base control's, so a change in the base control may require changing the enhancement."
+class = "hard"
+
+[ref_types.part-of]
+description = "From a control to its family."
+class = "soft"
+
+[ref_types.related]
+description = "A related control named in the source's \"Related Controls\" list. Informational."
+class = "soft"
+allow_cycles = true
+
+[ref_types.incorporated-into]
+description = "From a withdrawn control or enhancement to the control(s), or the family, it was incorporated into or moved to."
+class = "soft"
+allow_cycles = true
+
+[[constraints]]
+description = "Every enhancement enhances exactly one control (at least one)."
+from = "enhancement"
+to = "control"
+selector = "enhances"
+min = 1
+
+[[constraints]]
+description = "Every enhancement enhances exactly one control (at most one)."
+from = "enhancement"
+to = "control"
+selector = "enhances"
+max = 1
+
+[[constraints]]
+description = "Every control belongs to exactly one family (at least one)."
+from = "control"
+to = "family"
+selector = "part-of"
+min = 1
+
+[[constraints]]
+description = "Every control belongs to exactly one family (at most one)."
+from = "control"
+to = "family"
+selector = "part-of"
+max = 1
+
+[mentions]
+names = ["code"]
+
+[view]
+title = "Control catalogue"
+group_by = ["family", "dir"]
+exclude = [{ field = "status", eq = "withdrawn" }]

@@ -1,0 +1,7 @@
+[
+  {
+    "key": "view",
+    "code": "invalid-value",
+    "message": "must be a table"
+  }
+]
