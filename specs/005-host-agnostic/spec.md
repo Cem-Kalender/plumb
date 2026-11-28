@@ -68,7 +68,41 @@ stated gaps; Claude Code users, who must see no change; CI.
 
 ## Clarifications
 
-_None yet._
+### Session 2026-11-28 (product lead)
+
+- Q: Copilot and Cursor also run the hooks in `.claude/settings.json`; how is a double run
+  prevented? → A: `plumb hook claude …` does nothing (no output, no write) only when the payload
+  carries another host's documented marker **and** that host's own plumb hooks are present in the
+  project; real Claude Code payloads carry no such marker, so Claude goldens are unchanged;
+  contract tests cover both directions (FR-015).
+- Q: What does post-edit do when no edited path can be read from documented payload fields? → A:
+  It reports the impact of every corpus file changed since the last lock, with a head line saying
+  so; unverified until an end-to-end run (FR-012).
+- Q: Where does the pre-commit fallback live? → A: `plumb plugin --git-hook` writes a managed
+  block into `.git/hooks/pre-commit`; the CI example is the shared backstop. Semantics: blocked →
+  refuse; waiting on the user → allow and print the questions; complete → refuse if
+  `plumb lock --check` fails, naming `plumb lock` and the files to stage; error → refuse
+  (FR-030, FR-031).
+- Q: Does the stop hook keep blocking when the host reports a continued stop? → A: Yes, always
+  while something is open, never failing open; Cursor's `loop_limit` is written as 5 explicitly;
+  the parity table states that Codex and Gemini document no cap (FR-014).
+- Q: Where does Copilot's MCP entry go, given root `.mcp.json` is Claude Code's? → A:
+  `.github/mcp.json`; root `.mcp.json` stays Claude Code's and byte-identical; the VS Code side is
+  unverified and a gap until an end-to-end run (FR-019).
+- Lead rule (binding, no loss of functionality): wherever a host's post-edit channel is
+  unverified or missing (Codex `apply_patch`, Cursor edit tool, Copilot path arguments), the stop
+  output for that host carries the full post-edit information (impact, requirements, mentions,
+  old and new text) for every corpus file changed since the lock, so the agent still receives
+  everything, delayed to the end of the turn; the parity table shows "delayed to stop" as the gap,
+  never "equivalent". User-facing messages a host cannot show go where the agent will relay them,
+  and the gap is stated (FR-041–FR-044).
+- Lead confirmations of the draft's own choices: Copilot is one host with two surfaces (the
+  deprecated VS Code Local harness is not targeted, the cloud agent is noted); no session-start
+  hook; one `AGENTS.md` pointer block for Codex, Cursor and Copilot and a `GEMINI.md` block for
+  Gemini; one host-neutral guide at `.agents/skills/plumb/SKILL.md` for all non-Claude hosts; one
+  entry per changed corpus file of a Codex patch, in patch order; `--git-hook`; `--layout`,
+  `--project`, `--out` with a non-Claude host exit 2; timeouts as Claude Code's in each host's
+  unit; adapters always exit 0.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -142,9 +176,14 @@ managed block in `.codex/config.toml`.
    corpus file, in patch order of first appearance, under one cap.
 2. **Given** a patch that touches only files outside the corpus, **Then** nothing is printed.
 3. **Given** an unresolved dependent, **Then** `plumb hook codex stop` prints
-   `{"decision":"block","reason":<the block reason>}`; **Given** waiting on the user or caveats,
-   **Then** the text goes to `systemMessage` (its display to the user is unverified, R1).
-4. **Given** `plumb plugin --host codex`, **Then** `.codex/hooks.json` holds plumb's hooks (with
+   `{"decision":"block","reason":<the block reason followed by the post-edit digest of every
+   corpus file changed since the lock>}` (FR-041), because Codex's post-edit route is unverified.
+4. **Given** waiting on the user (or complete with caveats, or a non-empty digest) and
+   `stop_hook_active: false`, **Then** the stop is continued once with the digest and the
+   messages to relay to the user (FR-042, FR-043), also copied to `systemMessage`; **Given** the
+   same state with `stop_hook_active: true`, **Then** the agent may finish (waiting on the user)
+   or the lock is written (complete).
+5. **Given** `plumb plugin --host codex`, **Then** `.codex/hooks.json` holds plumb's hooks (with
    `additionalContextLimit` large enough for plumb's cap), `.codex/config.toml` holds the `plumb`
    MCP server inside plumb's managed block, `AGENTS.md` holds the pointer block, and the output
    and docs state: post-edit feedback is unverified for `apply_patch` (open reports), the
@@ -171,14 +210,18 @@ with hand-written expectations in Copilot's format (top-level `additionalContext
 
 1. **Given** a `postToolUse` payload for tool `edit` on a knowledge file, **Then** stdout is
    `{"additionalContext":<the Claude Code post-edit text>}` within Copilot's documented 10 KB cap.
-2. **Given** an unresolved dependent, **Then** `agentStop` output is
-   `{"decision":"block","reason":<the block reason>}`.
-3. **Given** waiting on the user, **Then** the stop is not blocked; the message for the user has
-   no documented route on Copilot (gap), so the guide's instruction to tell the user the questions
-   and `plumb status` are the stated fallback, and `plumb plugin` says so.
-4. **Given** `plumb plugin --host copilot`, **Then** `.github/hooks/plumb.json` (owned by plumb),
-   the `plumb` entry in the project MCP file, the shared skill and the `AGENTS.md` pointer block
-   are written.
+2. **Given** a `postToolUse` payload whose arguments name no file path in a documented field,
+   **Then** the context is the post-edit text of every corpus file changed since the lock, with
+   the FR-012 head line.
+3. **Given** an unresolved dependent, **Then** `agentStop` output is
+   `{"decision":"block","reason":<the block reason followed by the post-edit digest>}`.
+4. **Given** waiting on the user and `stop_hook_active: false`, **Then** the stop is continued
+   once with the escalated questions and the instruction to relay them to the user (Copilot has
+   no user-message route: gap "relayed by the agent"); with `stop_hook_active: true` the agent
+   finishes.
+5. **Given** `plumb plugin --host copilot`, **Then** `.github/hooks/plumb.json` (owned by plumb),
+   the `plumb` entry in `.github/mcp.json`, the shared skill and the `AGENTS.md` pointer block are
+   written; root `.mcp.json` is not touched.
 
 ---
 
@@ -201,9 +244,11 @@ Cursor's documentation; outputs compared byte for byte with hand-written expecta
 
 1. **Given** an unresolved dependent, **When** Cursor's `stop` payload (`status: "completed"`)
    runs through `plumb hook cursor stop`, **Then** stdout is `{"followup_message":<the block
-   reason>}`.
-2. **Given** waiting on the user, or complete with caveats, **Then** stdout is `{}` and the gap
-   (no route to the user on finishing) is stated; the lock is written only when complete.
+   reason followed by the post-edit digest>}`.
+2. **Given** waiting on the user, or complete with caveats or a non-empty digest, and
+   `loop_count: 0`, **Then** stdout is one `followup_message` with the digest and the messages to
+   relay to the user (FR-042, FR-043); with `loop_count` above 0, stdout is `{}` and the lock is
+   written only when complete.
 3. **Given** a `postToolUse` payload for an edit of a knowledge file, **Then** stdout is
    `{"additional_context":<the Claude Code post-edit text>}`.
 4. **Given** `plumb plugin --host cursor`, **Then** `.cursor/hooks.json` (version 1), the `plumb`
@@ -303,6 +348,13 @@ the results file reports per-scenario outcomes for both setups.
   with the same truncation line; the cap per host is in the adapter contract.
 - **Non-ASCII text against a byte cap** (Copilot's 10 KB): the cap is applied in bytes for that
   host, cutting at whole entries.
+- **Delivery continuation and real blocks**: when the first stop attempt is already blocked by
+  open items, the block reason carries the digest and the relay messages, so no extra
+  continuation is needed later; the one delivery continuation happens only when the check alone
+  would let the agent finish (FR-042).
+- **Cursor `status: aborted` or `error`**: the user stopped the agent or it failed; plumb prints
+  `{}` (no follow-up), writes no lock, and the parity table states it (behaviour of
+  `followup_message` for these is not documented).
 - **Stop loops**: plumb blocks every time something is open, also when the host reports a
   continued stop (`stop_hook_active`, `loop_count`), as in Claude Code; the host's own loop caps
   (Copilot 8, Cursor `loop_limit` 5, Claude Code's) are stated in the parity table.
@@ -387,21 +439,25 @@ requirement of 001–004 stays in force except where "Changes to 001–004" says
   (Cursor `workspace_roots`), else the working directory, with 002/FR-030's error text naming
   what was used. Generated commands always pass `--root`.
 - **FR-012**: The edited file paths MUST be taken from the host's documented payload fields only
-  (Claude/Gemini `tool_input.file_path`-style fields per research, Codex patch headers in
-  `tool_input.command`, Cursor `file_path`). [NEEDS CLARIFICATION: when a host's edit-tool
-  arguments are undocumented (Copilot `edit`/`create`, Cursor edit tools), should the adapter
-  report the impact of every corpus file changed since the last lock, or report no feedback and
-  state the gap?]
+  (Gemini `tool_input.file_path`, Codex patch headers in `tool_input.command`, Cursor
+  `tool_input` per contracts/hosts/cursor.md). When no edited path can be read from documented
+  fields (Copilot `edit`/`create` arguments, Cursor's edit tool), the adapter MUST report the
+  post-edit text of every corpus file changed since the last lock (in path order, under one cap),
+  starting with the head line `plumb: the edited file is not named in the hook input — showing
+  every file changed since the last lock.`; this route is unverified until an end-to-end run.
 - **FR-013**: For a multi-file edit (Codex patch) the post-edit text MUST hold each changed corpus
   file's entry in order of first appearance in the patch, under one cap.
 - **FR-014**: The stop adapters MUST block whenever the completion check blocks, also when the host
-  reports a continued stop, as the Claude Code adapter does; the host's own loop caps are stated,
-  not overridden.
+  reports a continued stop (`stop_hook_active`, `loop_count`), as the Claude Code adapter does;
+  the host's own loop caps are stated, not overridden (Copilot 8, Cursor `loop_limit` written as
+  5 explicitly); the parity table states that Codex and Gemini document no cap.
 - **FR-015**: When a host also runs the hooks in `.claude/settings.json` (Cursor, Copilot) and its
   own plumb hooks are generated, plumb's hooks MUST NOT act twice per event (duplicate feedback,
-  two lock writes). [NEEDS CLARIFICATION: how — the Claude Code adapter detects the other host
-  from documented payload fields and stays silent when that host's own plumb hooks are present,
-  or plumb does not generate the host's own hooks when Claude Code's are present?]
+  two lock writes): `plumb hook claude …` MUST print nothing and write nothing exactly when the
+  payload carries that host's documented marker (contracts/hosts/*.md) **and** that host's own
+  plumb hook configuration is present in the project. Otherwise it behaves as today. Contract
+  tests cover: Claude payload (acts), foreign payload with the host's plumb hooks (silent), foreign
+  payload without them (acts).
 
 **Generation (decision 8)**
 
@@ -417,9 +473,10 @@ requirement of 001–004 stays in force except where "Changes to 001–004" says
   edited only inside plumb's managed block; a damaged block (missing or duplicate markers) is
   refused. Files plumb owns entirely carry a "generated; do not edit" note where the format
   allows comments.
-- **FR-019**: A file needed by several selected hosts (the shared skill, `AGENTS.md`, a shared MCP
-  file) MUST be written once with content valid for all of them; the result names the hosts per
-  path.
+- **FR-019**: A file needed by several selected hosts (the shared skill, `AGENTS.md`) MUST be
+  written once with content valid for all of them; the result names the hosts per path. No two
+  hosts share an MCP entry: Copilot's goes to `.github/mcp.json`, and the root `.mcp.json` stays
+  Claude Code's and byte-identical.
 - **FR-020**: `plumb plugin --check` MUST cover every selected host's files, with the per-path
   states of 002 (`match`, `missing`, `differs`) and exit 1 on any mismatch.
 - **FR-021**: The guide text MUST be shared; only host-specific wording (how the project directory
@@ -451,9 +508,10 @@ requirement of 001–004 stays in force except where "Changes to 001–004" says
 - **FR-029**: The documentation MUST state plainly that how well non-Anthropic models act on
   plumb's feedback is not measured.
 - **FR-030**: `plumb plugin --git-hook` MUST write plumb's pre-commit check as a managed block in
-  the repository's pre-commit hook. [NEEDS CLARIFICATION: in `.git/hooks/pre-commit` (local to
-  the clone, effective at once, not committed), or in a committed `.githooks/pre-commit` that
-  each developer activates with `git config core.hooksPath`?]
+  `.git/hooks/pre-commit` of the repository that holds the project directory (local to the
+  clone, effective at once, not committed; created executable with a POSIX shell line when
+  absent; the user's content kept byte for byte). The docs say each clone runs it once; CI is the
+  shared backstop.
 - **FR-031**: The pre-commit check MUST apply the completion check: blocked → refuse with the
   block text; waiting on the user → allow and print the questions; complete → refuse when
   `plumb.lock` is out of date (`plumb lock --check`), naming `plumb lock` and the files to stage;
@@ -484,6 +542,30 @@ requirement of 001–004 stays in force except where "Changes to 001–004" says
   rendering, files, parity entries) and its tests; no change in the core.
 - **FR-040**: No network access, no LLM, no new runtime service (Principle VIII).
 
+**Nothing lost where a channel is missing (lead rule)**
+
+- **FR-041**: Each host definition MUST state per capability whether its route is confirmed. For a
+  host whose post-edit route is not confirmed (Codex, Copilot, Cursor at the time of writing),
+  every stop output that reaches the agent MUST carry the **post-edit digest**: the post-edit text
+  (impact, requirements, mentions, old and new text) of every corpus file changed since the last
+  lock, in path order, after the block options and items, under the host's cap with 002's
+  truncation line (`Full list: plumb impact --changed <file>`).
+- **FR-042**: On such a host, when the completion check would let the agent finish (complete or
+  waiting on the user) and the post-edit digest is not empty, the first stop attempt of a turn
+  (the host's documented continued-stop flag is false: `stop_hook_active`, `loop_count` 0) MUST be
+  continued once with the digest and the instruction to review it before finishing; the next
+  attempt is decided by the completion check alone. This one delivery continuation is a
+  documented deviation from 002/FR-032 for these hosts only; the lock is written only when the
+  check is complete on the deciding attempt.
+- **FR-043**: For a host without a confirmed user-message route on finishing (Codex unverified,
+  Copilot and Cursor none), the waiting-on-user message, the new caveats and a silent-outcome
+  version notice MUST be delivered to the agent in the same one delivery continuation (FR-042)
+  with the instruction to relay them to the user in its final message; on Codex it also goes to
+  `systemMessage`.
+- **FR-044**: The parity table MUST show such deliveries as gaps named "delayed to stop" (post-edit)
+  and "relayed by the agent" (user message), never as equivalent; when an end-to-end run later
+  confirms the direct route, the host definition changes and FR-041–FR-043 stop applying to it.
+
 ### Changes to 001–004
 
 | Item | Change |
@@ -499,7 +581,8 @@ requirement of 001–004 stays in force except where "Changes to 001–004" says
   cap, project-directory sources, files to write, minimum versions, parity entries.
 - **Hook request**: event (post-edit or stop), edited paths, project directory, the raw payload's
   host.
-- **Hook result**: agent text, user text, block flag, outcome, truncated, omitted, errors.
+- **Hook result**: agent text, user text, block flag, outcome, truncated, omitted, errors, and the
+  post-edit digest and relay text for hosts with gaps (FR-041–FR-043).
 - **Parity entry**: host, capability, route, evidence level, contract test, source URL and date,
   gap text, fallback.
 - **Managed block**: file, begin and end marker, content.
@@ -526,6 +609,9 @@ requirement of 001–004 stays in force except where "Changes to 001–004" says
   both setups.
 - **SC-009**: The pre-commit check refuses a commit in 100% of blocked fixture states and allows it
   in 100% of complete (with current lock) and waiting-on-user states.
+- **SC-010**: On every host whose post-edit or user-message route is not confirmed, contract tests
+  show that 100% of the post-edit information and of the user messages of a fixture session reach
+  the agent by the end of the turn (block reason or one delivery continuation).
 
 ## Assumptions
 

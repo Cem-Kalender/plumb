@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -33,5 +33,5 @@
 
 - Like 002–004, this spec names host file formats and plumb commands: for this feature the hosts'
   hook formats are the user-facing contract, so they are requirements, not implementation detail.
-- Three [NEEDS CLARIFICATION] markers (FR-012 undocumented edit-tool paths, FR-015 duplicate runs
-  via `.claude/settings.json`, FR-030 pre-commit location) go to the lead in `/speckit-clarify`.
+- The three [NEEDS CLARIFICATION] markers (FR-012, FR-015, FR-030) were resolved by the lead
+  in `/speckit-clarify` (session 2026-11-28).
