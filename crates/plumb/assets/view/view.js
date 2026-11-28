@@ -276,20 +276,33 @@ function pick(mx, my) {
 function tipFor(h, mx, my) {
   const tip = $('#tip'); if (!h) { tip.hidden = true; return; }
   clear(tip);
-  if (h.kind === 'doc') { const n = D[h.i]; tip.append(el('b', null, n.label), el('span', null, `${n.path} · ${plural(n.incoming, 'link', 'links')} to it`)); }
+  if (h.kind === 'doc') { const n = D[h.i]; const sp = el('span'); sp.append(el('span', 'iso', n.path), ` · ${plural(n.incoming, 'link', 'links')} to it`); tip.append(el('b', null, n.label), sp); }
   else { const g = GR[h.i]; tip.append(el('b', null, g.name), el('span', null, `${plural(g.members.length, 'document', 'documents')} · click to open the ${byFolder() ? 'folder' : 'group'}`)); }
   tip.hidden = false;
   tip.style.left = Math.min(W - tip.offsetWidth - 12, mx + 14) + 'px'; tip.style.top = Math.min(H - tip.offsetHeight - 12, my + 14) + 'px';
 }
 
 /* ---- the panel: folder view and document view ---- */
-/* Every newly opened folder or document starts at the top (FR-028). A touch fling still running
-   in the panel would carry on into the new content, so it is stopped first (a scroll box that
-   briefly cannot scroll drops its momentum), and the top is set again on the next frame. */
+/* Every newly opened folder or document starts at the top (FR-028). Scrolling still under way
+   in the panel when it opens (a touch fling, or the smooth scroll of wheel ticks just before a
+   click) would carry on into the new content: it is stopped (a scroll box that briefly cannot
+   scroll drops its momentum), and the panel is held at the top until that scrolling has died
+   down (no scroll for 300 ms, at most 2 s) or the reader starts to scroll or press keys. */
+let pin = null;
 function toTop(body) {
   body.style.overflowY = 'hidden'; body.scrollTop = 0; void body.offsetHeight; body.style.overflowY = '';
-  requestAnimationFrame(() => { body.scrollTop = 0; moreHint(); });
+  const now = performance.now();
+  pin = { start: now, quiet: now };
+  const hold = () => {
+    if (!pin) return;
+    const t = performance.now();
+    if (body.scrollTop !== 0) { body.scrollTop = 0; pin.quiet = t; }
+    if (t - pin.quiet > 300 || t - pin.start > 2000) { pin = null; moreHint(); return; }
+    requestAnimationFrame(hold);
+  };
+  requestAnimationFrame(hold);
 }
+const unpin = () => { pin = null; };
 function openDrawer() { $('#drawer').classList.add('open'); measureBar(); requestAnimationFrame(moreHint); }
 function moreHint() { const b = $('#dbody'); $('#more').hidden = b.scrollHeight - b.clientHeight - b.scrollTop < 8; }
 function closeDrawer(silent) { $('#drawer').classList.remove('open'); measureBar(); selDoc = -1; selGroup = -1; if (!silent) draw(); }
@@ -419,7 +432,14 @@ function openDoc(i, fly = true) {
   const f = n.fields.filter(([key]) => key !== 'title');
   if (f.length) {
     const dl = el('dl', 'fields');
-    for (const [key, v] of f) dl.append(el('dt', null, key), el('dd', null, Array.isArray(v) ? (v.length ? v.join(', ') : '—') : v));
+    for (const [key, v] of f) {
+      /* list items each isolated, so a direction override in one cannot reorder the others */
+      const dd = el('dd');
+      if (!Array.isArray(v)) dd.textContent = v;
+      else if (!v.length) dd.textContent = '—';
+      else v.forEach((x, j) => { if (j) dd.append(', '); dd.append(el('span', 'iso', x)); });
+      dl.append(el('dt', null, key), dd);
+    }
     body.append(dl);
   }
   const doc = el('div', 'doc');
@@ -465,7 +485,9 @@ $('#zin').addEventListener('click', () => zoomAt(1.5, W / 2, H / 2));
 $('#zout').addEventListener('click', () => zoomAt(1 / 1.5, W / 2, H / 2));
 $('#zfit').addEventListener('click', () => { const f = fitTo(bounds.x0, bounds.x1, bounds.y0, bounds.y1, 0.06); flyTo(f); });
 $('#close').addEventListener('click', () => closeDrawer());
-$('#dbody').addEventListener('scroll', moreHint, { passive: true });
+$('#dbody').addEventListener('scroll', () => { const b = $('#dbody'); if (pin && b.scrollTop !== 0) { b.scrollTop = 0; pin.quiet = performance.now(); } moreHint(); }, { passive: true });
+/* A new interaction with the panel ends the hold at the top (the reader scrolls on purpose). */
+for (const type of ['touchstart', 'wheel', 'keydown', 'pointerdown']) $('#drawer').addEventListener(type, unpin, { passive: true, capture: true });
 /* Wheel and touch events over the panel stop at the panel: they scroll it and never reach the
    graph (FR-028). */
 for (const type of ['wheel', 'touchstart', 'touchmove']) $('#drawer').addEventListener(type, e => e.stopPropagation(), { passive: true });

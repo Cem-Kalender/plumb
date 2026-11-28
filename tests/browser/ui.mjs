@@ -431,6 +431,54 @@ async function searchFly(ctx, v, corpus, query, id) {
   await page.close();
 }
 
+// Review r1 (B1, N1): scrolling still under way when new content opens never carries into it.
+// Laptop: wheel ticks over the panel, then at once (0 or 100 ms) a click on the row under the
+// pointer. Phone: a fast swipe (its fling still running), then at once a tap on a row. The new
+// folder or document stays at scrollTop 0 for the next 900 ms, sampled every 60 ms.
+async function scrollThenOpen(ctx, v, corpus, groupName) {
+  const { page, errors } = await openPage(ctx, v, corpus);
+  const tag = `ui ${corpus} ${v.name} scroll then open`;
+  const gi = groupName ? await groupIndex(page, groupName) : await largestGroup(page);
+  const cases = v.touch ? [[1500, 0], [3000, 0], [800, 50]] : [[60, 0], [60, 100], [300, 0], [300, 100]];
+  for (const [amount, delay] of cases) {
+    await page.keyboard.press('Escape');
+    await ctx.sleep(350);
+    await pressSel(page, v, '#zfit');
+    await settle();
+    const c = await circle(page, gi);
+    await press(page, v, c.x, c.y);
+    await settle();
+    // a row in the middle of the panel's visible part
+    const at = await page.evaluate(() => {
+      const body = document.getElementById('dbody'), b = body.getBoundingClientRect();
+      const rows = [...body.querySelectorAll('.row')].filter(r => { const x = r.getBoundingClientRect(); return x.top > b.top + 60 && x.bottom < b.bottom - 120; });
+      const r = rows[Math.floor(rows.length / 2)]?.getBoundingClientRect();
+      return r ? [Math.round(r.left + 40), Math.round(r.top + r.height / 2)] : null;
+    });
+    if (!at) { ctx.check(`${tag}: a row to open`, false); continue; }
+    const before = await page.evaluate(() => __plumbView.selected());
+    if (v.touch) {
+      const cdp = await page.createCDPSession();
+      await cdp.send('Input.synthesizeScrollGesture', { x: at[0], y: at[1], yDistance: -amount, gestureSourceType: 'touch', speed: 6000 });
+      await cdp.detach();
+    } else {
+      await page.mouse.move(at[0], at[1]);
+      for (let i = 0; i < 4; i++) await page.mouse.wheel({ deltaY: amount });
+    }
+    if (delay) await ctx.sleep(delay);
+    // the row now under the pointer or finger (the list may have moved)
+    await press(page, v, at[0], at[1]);
+    let max = 0;
+    for (let i = 0; i < 15; i++) { await ctx.sleep(60); max = Math.max(max, await page.evaluate(() => document.getElementById('dbody').scrollTop)); }
+    const after = await page.evaluate(() => __plumbView.selected());
+    const opened = JSON.stringify(after) !== JSON.stringify(before) && after !== null;
+    ctx.check(`${tag}: ${v.touch ? `swipe ${amount} px` : `4 wheel ticks of ${amount}`}, ${delay} ms, then open: new content opened and held at the top`, opened && max === 0, { opened, before, after, max });
+  }
+  await ctx.shot(page, `ui-${corpus}-scroll-then-open-${v.name}`);
+  ctx.check(`${tag}: no script error`, errors.length === 0, errors);
+  await page.close();
+}
+
 // Extra sizes for the bar geometry (lead review of US6): a narrower laptop, on which the bar
 // wraps further while the panel is open, and a small phone.
 const extraViewports = [
@@ -447,6 +495,9 @@ export default async function ui(ctx) {
     await revealTooBig(ctx, v, 'view-edge', 'long');
     await revealTooBig(ctx, v, 'view-nist', 'QX');
     await searchFly(ctx, v, 'view-nist', 'enh-qx-17-1', 'enh-qx-17-1');
+    await scrollThenOpen(ctx, v, 'gen-2000', null);
+    await scrollThenOpen(ctx, v, 'view-edge', 'long');
+    await scrollThenOpen(ctx, v, 'invoicing', 'rules');
   }
   for (const v of extraViewports) {
     await revealTooBig(ctx, v, 'view-nist', 'QX');

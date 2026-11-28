@@ -8,6 +8,8 @@
 //! - paragraphs, nested lists (an ordered list keeps its start number), emphasis, strong, inline code; fenced and indented code as `Pre`
 //!   (without its final line end);
 //! - links and autolinks are their text, images their alt text: no destination or source is kept;
+//! - footnotes are literal text: a reference is `[^label]`, a definition a paragraph that starts
+//!   with `[^label]: `;
 //! - HTML comments (all plumb markers) are removed; any other inline or block HTML is literal
 //!   text; a table is one paragraph per row with the cells joined by ` | `; a block quote's
 //!   content stays in place; a rule is its source text;
@@ -26,9 +28,12 @@ pub fn blocks(src: &str) -> Vec<Block> {
         title_seen: false,
         in_comment: false,
         skip: 0,
+        footnote: None,
     };
-    for (event, range) in Parser::new_ext(src, crate::parse::markdown::options()).into_offset_iter()
-    {
+    // Footnotes are parsed here only, so that a definition is never taken for a link reference
+    // definition (which would drop it): both are kept as literal text (R6).
+    let options = crate::parse::markdown::options() | pulldown_cmark::Options::ENABLE_FOOTNOTES;
+    for (event, range) in Parser::new_ext(src, options).into_offset_iter() {
         crate::work::step(1);
         b.event(event, &src[range]);
     }
@@ -64,6 +69,8 @@ struct Builder {
     in_comment: bool,
     /// Depth of content that is not body (the frontmatter block).
     skip: usize,
+    /// The literal `[^label]: ` of a footnote definition, until its first paragraph takes it.
+    footnote: Option<String>,
 }
 
 impl Builder {
@@ -103,8 +110,10 @@ impl Builder {
             Event::Rule => self.block(Block::Para {
                 inlines: vec![Inline::Text(source.trim().to_string())],
             }),
+            // A footnote reference as written.
+            Event::FootnoteReference(t) => self.inline(Inline::Text(format!("[^{t}]"))),
             // Not enabled by the project's options; kept as their text if they ever appear.
-            Event::FootnoteReference(t) | Event::InlineMath(t) | Event::DisplayMath(t) => {
+            Event::InlineMath(t) | Event::DisplayMath(t) => {
                 self.inline(Inline::Text(t.into_string()))
             }
             Event::TaskListMarker(_) => {}
@@ -117,7 +126,16 @@ impl Builder {
                 self.skip = 1;
                 return;
             }
-            Tag::Paragraph => Frame::Para(Vec::new()),
+            Tag::Paragraph => Frame::Para(
+                self.footnote
+                    .take()
+                    .map(|l| vec![Inline::Text(l)])
+                    .unwrap_or_default(),
+            ),
+            Tag::FootnoteDefinition(label) => {
+                self.footnote = Some(format!("[^{label}]: "));
+                return;
+            }
             Tag::Heading { level, .. } => {
                 let level = level as u8;
                 if level == 1 && !self.title_seen {
@@ -154,6 +172,12 @@ impl Builder {
     }
 
     fn end(&mut self, tag: TagEnd) {
+        if tag == TagEnd::FootnoteDefinition
+            && let Some(label) = self.footnote.take()
+        {
+            // a definition without a paragraph: its label alone
+            self.para(vec![Inline::Text(label)]);
+        }
         let closes = matches!(
             tag,
             TagEnd::Paragraph

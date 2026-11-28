@@ -54,6 +54,16 @@ const hostileNames = {
   file: '<img src=x onerror="window.__pwned=1"> \'q\'.md',
 };
 
+// The extra documents of `view-hostile-text` (written the same in run.mjs): a 300-character
+// unbroken title, direction overrides (U+202E) in a field and a list, a footnote.
+const hostileText = [
+  'Unbroken' + 'x'.repeat(300),
+  '\u202Eevil owner',
+  '\u202Efirst, second',
+  'A note[^1] here.',
+  '[^1]: The note <b>x</b>.',
+];
+
 const settle = () => new Promise(r => setTimeout(r, 650));
 
 async function press(page, v, x, y) {
@@ -85,12 +95,23 @@ async function reset(page, v) {
 }
 // The panel's text, and (into `bad`) any element from content present at that moment.
 const CONTENT = 'img, a, iframe, object, embed, svg, video, audio, form, link, base, meta[http-equiv="refresh"]';
-async function drawerText(page, bad) {
-  const r = await page.evaluate(sel => ({
-    text: document.getElementById('drawer').textContent,
-    bad: [...document.querySelectorAll(sel)].map(e => e.outerHTML.slice(0, 120)),
-  }), CONTENT);
+// Also (into `layout`) what does not fit: the panel or the breadcrumb wider than its box (a long
+// unbroken title runs out), or the isolated items of a field list out of their order (a
+// direction override reordering the text around it).
+async function drawerText(page, bad, layout) {
+  const r = await page.evaluate(sel => {
+    const b = document.getElementById('dbody'), c = document.getElementById('crumbs');
+    const out = [];
+    if (b.scrollWidth > b.clientWidth) out.push(`panel ${b.scrollWidth} > ${b.clientWidth}`);
+    if (c.scrollWidth > c.clientWidth) out.push(`breadcrumb ${c.scrollWidth} > ${c.clientWidth}`);
+    for (const dd of b.querySelectorAll('.fields dd')) {
+      const xs = [...dd.querySelectorAll('.iso')].map(e => e.getBoundingClientRect().left);
+      if (xs.some((x, i) => i && !(x > xs[i - 1]))) out.push(`field items out of order: ${dd.textContent}`);
+    }
+    return { text: document.getElementById('drawer').textContent, bad: [...document.querySelectorAll(sel)].map(e => e.outerHTML.slice(0, 120)), out };
+  }, CONTENT);
   if (bad) bad.push(...r.bad);
+  if (layout) layout.push(...r.out);
   return r.text;
 }
 
@@ -111,7 +132,7 @@ async function suite(ctx, v, corpus, extra) {
   await page.evaluate(() => document.fonts.ready);
   await ctx.sleep(300);
 
-  const seen = [], bad = [];
+  const seen = [], bad = [], layout = [], tipOrder = [];
   const groups = await page.evaluate(() => __plumbView.groups().map(g => g.members));
   let opened = 0;
   for (let g = 0; g < groups.length; g++) {
@@ -123,7 +144,7 @@ async function suite(ctx, v, corpus, extra) {
       const sel = await page.evaluate(() => __plumbView.selected());
       if (m < 0) {
         ctx.check(`${tag}: group ${g} opens at its circle`, sel && sel.kind === 'group' && sel.index === g, sel);
-        seen.push(await drawerText(page, bad));
+        seen.push(await drawerText(page, bad, layout));
         await ctx.shot(page, `hostile-${corpus}-group-${g}-${v.name}`);
         continue;
       }
@@ -132,7 +153,7 @@ async function suite(ctx, v, corpus, extra) {
       await settle();
       const s = await page.evaluate(() => ({ sel: __plumbView.selected(), top: document.getElementById('dbody').scrollTop }));
       if (s.sel && s.sel.kind === 'doc') opened++;
-      seen.push(await drawerText(page, bad));
+      seen.push(await drawerText(page, bad, layout));
       await ctx.shot(page, `hostile-${corpus}-doc-${g}-${m}-${v.name}`);
       // the end of the document too (everything is built when it opens; this shows it)
       await page.evaluate(() => { document.getElementById('dbody').scrollTop = 1e7; });
@@ -166,6 +187,14 @@ async function suite(ctx, v, corpus, extra) {
       await page.mouse.move(hx, hy);
       await ctx.sleep(60);
       tips.push(await page.evaluate(() => { const t = document.getElementById('tip'); return t.hidden ? null : t.textContent; }));
+      // the path is its own isolated run: the count after it stays after it
+      tipOrder.push(...await page.evaluate(() => {
+        const sp = document.querySelector('#tip span'), iso = sp && sp.querySelector('.iso'), rest = iso && iso.nextSibling;
+        if (!rest) return ['no isolated path in the tooltip'];
+        const range = document.createRange(); range.selectNodeContents(rest);
+        const a = iso.getBoundingClientRect(), r = range.getClientRects()[0];
+        return r.left >= a.right - 1 || r.top > a.top ? [] : [`count before the path: ${sp.textContent}`];
+      }));
     }
     const label = await page.evaluate(() => JSON.parse(document.getElementById('plumb-view-data').textContent).docs.map(d => d.label));
     ctx.check(`${tag}: hovering every dot shows its label as text`, tips.length === label.length && tips.every((t, i) => t !== null && t.startsWith(label[i])), { tips, label });
@@ -187,7 +216,7 @@ async function suite(ctx, v, corpus, extra) {
       await ctx.sleep(80);
       await page.keyboard.press('Enter');
       await settle();
-      seen.push(await drawerText(page, bad));
+      seen.push(await drawerText(page, bad, layout));
       const found = await page.evaluate(() => ({ sel: __plumbView.selected(), name: document.querySelector('#dbody h2')?.textContent ?? null }));
       ctx.check(`${tag}: search for ${JSON.stringify(t)} opens that document`, found.sel && found.sel.kind === 'doc' && found.name === t, found);
     }
@@ -214,6 +243,8 @@ async function suite(ctx, v, corpus, extra) {
   ctx.check(`${tag}: no network request`, requests.length === 0, requests);
   ctx.check(`${tag}: no script error`, errors.length === 0, errors);
 
+  ctx.check(`${tag}: long text wraps inside the panel and field items keep their order`, layout.length === 0, layout.slice(0, 5));
+  if (!v.touch) ctx.check(`${tag}: in the tooltip the count follows the isolated path`, tipOrder.length === 0, tipOrder.slice(0, 5));
   // SC-008: every hostile string shown verbatim, as text.
   const all = seen.join('\n');
   const missing = [...shownText, ...extra].filter(s => !all.includes(s));
@@ -227,5 +258,6 @@ export default async function hostile(ctx) {
   for (const v of ctx.viewports) {
     await suite(ctx, v, 'view-hostile', []);
     if (ctx.corpora.includes('view-hostile-names')) await suite(ctx, v, 'view-hostile-names', [hostileNames.folder, hostileNames.file]);
+    await suite(ctx, v, 'view-hostile-text', hostileText);
   }
 }

@@ -145,6 +145,16 @@ const corpora = {
       exit: 0,
     },
   }),
+  // US4 review r1: `view-hostile` plus a document with a 300-character unbroken title,
+  // direction overrides (U+202E) in a field and a list, and a footnote (all platforms).
+  'view-hostile-text': {
+    root: () => {
+      const dir = copyCorpus(path.join(fixtures, 'view-hostile'), path.join(tmp, 'corpus-view-hostile-text'));
+      fs.writeFileSync(path.join(dir, 'sources', 'bidi.md'), `---\nid: src-bidi\ntype: source\ntitle: Unbroken${'x'.repeat(300)}\nowner: "\\u202Eevil owner"\ntags:\n  - "\\u202Efirst"\n  - second\n---\n\n# Bidi\n\nA note[^1] here.\n\n[^1]: The note <b>x</b>.\n`);
+      return dir;
+    },
+    exit: 0,
+  },
   // A corpus without documents: `view-edge`'s schema and no file.
   empty: {
     root: () => {

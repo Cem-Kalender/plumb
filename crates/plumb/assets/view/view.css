@@ -137,6 +137,12 @@ canvas.pointing { cursor: pointer; }
 .found .l { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .found small { display: block; color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .found .note { padding: 7px 8px; color: var(--ink-3); font-size: 12.5px; }
+/* Untrusted text (review r1 of US3/US4): a long unbroken title, path or name wraps inside the
+   panel and the tooltip instead of running out of them, and a direction override (U+202E and
+   the like) in it cannot reorder the page's own text around it (`unicode-bidi: isolate`). */
+.dbody h2, .doc, .crumbs > *, .tip, .row .t small { overflow-wrap: anywhere; }
+.crumbs > * { min-width: 0; }
+.iso, .dbody h2, .docid, .row .t div, .row .t small, .tip b, .crumbs > *, .fields dd, .found .l, .found small { unicode-bidi: isolate; }
 @media (max-width: 640px) {
   .drawer { top: 38vh; height: auto; max-height: 62dvh; width: 100vw; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; transform: translateY(100%); }
   .bar .level { display: none; }
