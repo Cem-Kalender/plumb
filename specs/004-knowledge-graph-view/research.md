@@ -29,7 +29,9 @@ library.
 d3-force (the prototype's engine), ported with only `+ − × ÷` and `sqrt` on `f64`:
 
 - **Common machinery**: positions and velocities; per tick, every force adds to velocities using
-  the positions at the start of the tick (Jacobi order: forces read a frozen copy), then
+  d3's order: many-body and centring read the positions at the start of the tick; link and
+  collision forces read position plus the velocity accumulated so far and update velocities in
+  place, in fixed index order (as d3 does; amended after the Phase 1 review), then
   `v *= 0.6` (velocity decay, literal) and `x += v`; `alpha` starts at `1.0` and is multiplied by
   a literal decay factor per tick (`0.977237220955810…`, i.e. d3's `1 − 0.001^(1/300)` written out
   as a literal); the iteration count is fixed per phase. Nodes are processed in index order
