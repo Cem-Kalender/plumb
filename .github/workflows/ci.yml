@@ -1,6 +1,7 @@
 # CI for the plumb repository: the test gate on Linux, macOS and Windows on every push and pull
-# request (the phase exit gate, 002 T101), and the instruction-count benchmark gate (Linux,
-# Valgrind) plus the MCP round-trip budget on pull requests (T116, research R10; 002 T096).
+# request (the phase exit gate, 002 T101), the browser tests of `plumb view` against a release
+# build (004 T068, research R11), and the instruction-count benchmark gate (Linux, Valgrind)
+# plus the MCP round-trip budget on pull requests (T116, research R10; 002 T096).
 # Actions are pinned to release versions; the Rust toolchain to the version the project is
 # developed with.
 name: ci
@@ -34,6 +35,64 @@ jobs:
       # The committed JSON Schemas must match the output types (schemas/, T113).
       - run: cargo test -p plumb-core --features json-schema
       - run: cargo bench --workspace --no-run
+
+  # The release binaries the browser tests run (004 T068): `plumb` and `plumb-fixtures` (the
+  # generated 2,000-file corpus), as an artifact.
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+      - run: cargo build --release -p plumb -p plumb-fixtures
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: release-linux
+          path: |
+            target/release/plumb
+            target/release/plumb-fixtures
+          if-no-files-found: error
+          retention-days: 3
+
+  # Browser tests of the page `plumb view` writes (tests/browser/README.md): puppeteer-core
+  # (pinned, lock file committed) drives the runner's installed Google Chrome; not part of
+  # `cargo test`. Laptop and phone viewports, scrollbars shown; frame-time bounds are the
+  # relaxed ones (no PLUMB_REFERENCE_HW on shared runners).
+  browser:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: release-linux
+          path: bin
+      - run: chmod +x bin/plumb bin/plumb-fixtures
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: "22"
+      - name: npm ci
+        working-directory: tests/browser
+        run: npm ci
+      # Ubuntu 24.04 restricts unprivileged user namespaces, which Chrome's sandbox uses.
+      - name: Allow Chrome's sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Browser tests
+        working-directory: tests/browser
+        run: |
+          export PLUMB_CHROME="$(command -v google-chrome)"
+          export PLUMB_BIN="$GITHUB_WORKSPACE/bin/plumb"
+          export PLUMB_FIXTURES_BIN="$GITHUB_WORKSPACE/bin/plumb-fixtures"
+          export PLUMB_SHOTS="$RUNNER_TEMP/shots"
+          node run.mjs
+      - uses: actions/upload-artifact@v4.6.2
+        if: failure()
+        with:
+          name: browser-screenshots
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
 
   # Instruction counts (gungraun): the merge base and the pull request are benchmarked in the
   # same job on the same machine; a regression above the threshold in docs/benchmarks.md

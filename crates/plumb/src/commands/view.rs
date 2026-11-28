@@ -15,6 +15,8 @@ use crate::exit::Exit;
 use crate::fs::{LoadError, is_corpus_path, load_corpus_files};
 use crate::{Env, emit, emit_errors, located_input_errors, render, resolve_root, view_page};
 
+mod fold_table;
+
 /// The default view file, relative to the working directory (FR-001).
 pub const DEFAULT_OUT: &str = "plumb-view.html";
 
@@ -72,9 +74,10 @@ fn refusal(
         });
     }
     if let Some(rel) = rel {
-        // ASCII case is ignored: on a case-insensitive filesystem `PLUMB.SNAPSHOT` written now
-        // would be read later as `plumb.snapshot`.
-        if PLUMB_FILES.iter().any(|f| f.eq_ignore_ascii_case(rel)) {
+        // Case and compatibility forms are ignored: on a case-insensitive filesystem
+        // `PLUMB.SNAPSHOT` (or `plumb.loc\u{212A}`, with a Kelvin sign) written now would be read
+        // later as plumb's file.
+        if is_plumb_file_name(rel) {
             return Some(Refusal {
                 code: "plumb-file",
                 message: format!("`{shown}` is plumb's own file; choose another --out"),
@@ -88,6 +91,28 @@ fn refusal(
         }
     }
     None
+}
+
+/// `name` after Unicode compatibility normalization and case folding (NFKC, then case
+/// folding), when that text could be one of plumb's file names: `None` when a character
+/// folds to anything outside the ASCII range ([`fold_table`]). ASCII is lowercased.
+fn fold_name(name: &str) -> Option<String> {
+    let mut out = String::with_capacity(name.len());
+    for c in name.chars() {
+        if c.is_ascii() {
+            out.push(c.to_ascii_lowercase());
+        } else {
+            let i = fold_table::FOLD.binary_search_by_key(&c, |e| e.0).ok()?;
+            out.push_str(fold_table::FOLD[i].1);
+        }
+    }
+    Some(out)
+}
+
+/// Whether `rel` (a path relative to the root, `/`-separated) names one of plumb's files once
+/// case and compatibility forms are folded ([`fold_name`]).
+fn is_plumb_file_name(rel: &str) -> bool {
+    fold_name(rel).is_some_and(|f| PLUMB_FILES.contains(&f.as_str()))
 }
 
 /// Whether the existing `target` is the same file as one of plumb's files at the root or a
@@ -225,4 +250,70 @@ pub fn run(
         },
     );
     code.code()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plumb_names_fold_with_case_and_compatibility_forms() {
+        for name in [
+            "plumb.toml",
+            "PLUMB.TOML",
+            "Plumb.Lock",
+            "plumb.loc\u{212A}",    // Kelvin sign
+            "plumb.\u{17F}napshot", // long s
+            "plumb.e\u{17F}calations",
+            "\u{FF30}\u{FF4C}\u{FF55}\u{FF4D}\u{FF42}.toml", // fullwidth "Plumb"
+            "plumb\u{2024}acks",                             // one dot leader
+            "plumb\u{FF0E}acks",                             // fullwidth full stop
+            "\u{1D429}lumb.toml",                            // mathematical bold small p
+            "plumb.\u{1D57}oml",                             // modifier letter small t
+        ] {
+            assert!(is_plumb_file_name(name), "{name:?}");
+        }
+        for name in [
+            "plumb.to\u{33A1}", // "m²" folds to "m2", not "ml"
+            "plumb.tom\u{142}", // l with stroke has no ASCII folding
+            "plumb.toml.html",
+            "sub/plumb.toml",
+            "plumb.to\u{301}ml",  // a combining accent stays
+            "plumb.lock\u{200B}", // a zero-width space stays
+            "view.html",
+        ] {
+            assert!(!is_plumb_file_name(name), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn fold_table_is_sorted_and_covers_plumb_names() {
+        assert!(fold_table::FOLD.windows(2).all(|w| w[0].0 < w[1].0));
+        assert!(fold_table::FOLD.iter().all(|(c, f)| !c.is_ascii()
+            && !f.is_empty()
+            && f.chars().all(|x| fold_table::ALPHABET.contains(x))));
+        for f in PLUMB_FILES {
+            assert!(
+                f.chars().all(|c| fold_table::ALPHABET.contains(c)),
+                "{f} has a character the fold table was not generated for"
+            );
+        }
+        // Spot checks against the Unicode Character Database, written by hand.
+        for (c, want) in [
+            ('\u{212A}', "k"),
+            ('\u{17F}', "s"),
+            ('\u{DF}', "ss"),
+            ('\u{FB06}', "st"),
+            ('\u{2122}', "tm"),
+            ('\u{24B8}', "c"),
+        ] {
+            let i = fold_table::FOLD.binary_search_by_key(&c, |e| e.0).unwrap();
+            assert_eq!(fold_table::FOLD[i].1, want, "{c:?}");
+        }
+        assert!(
+            fold_table::FOLD
+                .binary_search_by_key(&'\u{142}', |e| e.0)
+                .is_err()
+        );
+    }
 }

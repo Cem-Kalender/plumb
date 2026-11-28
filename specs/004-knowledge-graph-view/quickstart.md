@@ -47,7 +47,8 @@ $ plumb view --format json --out "$OUT"/nist.html
 Expect 19 documents (24 files, 5 withdrawn hidden: `excluded.by` = `status = withdrawn: 5`),
 23 links (`enhances` 10, `part-of` 7, `related` 6), 2 groups `QX` (10) and `WK` (9) joined by one
 line of weight 3, and the configured title in the header. Each `tests/fixtures/view-errors/*`
-schema exits 3 with the key and code of [contracts/config.md](contracts/config.md).
+schema except `valid` and `valid-string-group-by` (which are valid tables: exit 0) exits 3 with
+the keys and codes of its `expected.json` ([contracts/config.md](contracts/config.md)).
 
 ## 4. Hostile content (US4)
 
@@ -76,12 +77,14 @@ $ cd tests/browser && npm ci
 $ PLUMB_BIN=../../target/release/plumb PLUMB_CHROME="<path to Chrome>" node run.mjs
 ```
 
-Expect `ALL PASS` for the invoicing, view-nist, hostile and 2,000-file suites on the laptop and
-phone viewports. Add `PLUMB_REFERENCE_HW=1` on reference hardware for the strict frame-time bound
+Expect one `PASS` line per check and the summary `<n> passed, 0 failed` (exit 0) for every suite
+on the laptop and phone viewports. Add `PLUMB_REFERENCE_HW=1` on reference hardware for the strict frame-time bound
 (SC-007); `PLUMB_SHOTS=<dir>` keeps screenshots for review against the prototype.
 
 ## 7. Gates
 
 `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
 `cargo test --workspace`, `cargo test -p plumb-core --features json-schema`,
-`cargo bench --workspace --no-run`, and `plumb guide --check` on the example corpus.
+`cargo bench --workspace --no-run`. The committed guides and plugin bundles (`tests/fixtures/guide/`,
+`examples/claude-code/`) are compared with what `plumb guide` and `plumb plugin` write by
+`cargo test` (`examples/schema/` is a schema only and has no committed guide).

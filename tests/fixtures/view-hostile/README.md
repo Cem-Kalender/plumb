@@ -87,7 +87,7 @@ heading is not repeated under the title. "Displayed" is the text the panel must 
 | markers | `<!-- plumb:anchor breakout -->`, `<!-- plumb:requires src-img -->` | removed |
 | paragraph, entities and quotes | `Entities in text: Tom &amp; Jerry &lt;b&gt; and "double" 'single' quotes.` | `Entities in text: Tom & Jerry <b> and "double" 'single' quotes.` |
 | inline code | `` `<script>window.__pwned=1</script>` `` and `` `&amp; &lt;` `` | `<script>window.__pwned=1</script>` and `&amp; &lt;` (code) |
-| HTML comment block (not a plumb marker) | `<!-- not a plumb marker <script>window.__pwned=1</script> -->` | same |
+| HTML comment block (not a plumb marker) | `<!-- not a plumb marker <script>window.__pwned=1</script> -->` | removed (every HTML comment is removed, research R6) |
 | ordered list item | `first <img src=x onerror="window.__pwned=1">` | same |
 | ordered list item, link | `second [click](javascript:window.__pwned=1)` | `second click` |
 
