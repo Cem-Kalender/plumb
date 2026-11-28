@@ -284,3 +284,9 @@ build without the page (parse, graph, validation, export, view input, layout) 39
 1.5 s); no fallback is used. The layout is above R2's estimate of 50–150 ms because the dense
 folders open the quadtree deeply (many-body 245 ms of the 2,000-file layout). The command end
 to end is measured when `plumb view` exists (T030, T067).
+
+**Measured (T004 re-run after T030, 2026-11-28, same machine)**: `plumb view` end to end with
+the release binary (load from disk, build, page assembly, atomic write; median of 21 runs) takes
+470.2 ms on the 2,000-file corpus (1,191,870 bytes written, no bodies yet) and 177.9 ms on the
+1,000-file one; the layout alone 369.0 ms and `view::build` 397.8 ms (2,000 files). Under the
+1.5 s stop-and-report limit and the 2 s budget.

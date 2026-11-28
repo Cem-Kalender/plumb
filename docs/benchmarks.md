@@ -484,3 +484,19 @@ so the quadtree is opened deeper than in a spread-out graph.
 to end (load from disk, build, page assembly, write) is measured once `plumb view` exists (task
 T030) and in T067: `plumb-fixtures generate --seed 1 --files 2000 <dir>`, then the release binary
 `plumb view --cwd <dir>` repeated, median of 21 runs.
+
+### T004 re-run with `plumb view` (US1, 2026-11-28)
+
+Same machine and profile. `view_build` is now `view::build` (the view data with labels, groups,
+links, not-shown counts, and the layout; the body trees follow in US2):
+
+| Step | 1,000 files | 2,000 files | Stop above |
+|------|-------------|-------------|------------|
+| (t) `view_layout` | 144.9 ms | 369.0 ms | 600 ms |
+| (u) `view_build` | 160.8 ms | 397.8 ms | 1.5 s |
+| `plumb view` end to end (release binary: load from disk, build, page assembly, atomic write), median of 21 runs | 177.9 ms | 470.2 ms | 1.5 s (budget 2 s, SC-006) |
+| File size (no bodies yet; fonts 227,468 bytes of it) | 706,311 bytes | 1,191,870 bytes | — |
+
+End-to-end commands: `plumb-fixtures generate --seed 1 --files <n> --out <dir>`, then
+`plumb --cwd <dir> view --out <file>` 21 times, wall clock per run. Result: **pass**. The
+full timing with document text and `--no-text` is task T067 (US7).

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — spec 004: knowledge graph view
+
+Additive within JSON output format 1. Specification: `specs/004-knowledge-graph-view/spec.md`;
+contracts: `specs/004-knowledge-graph-view/contracts/`; user documentation:
+[docs/view.md](docs/view.md).
+
+- **New command `plumb view [--out <path>] [--no-text]`**: writes one self-contained HTML file
+  (default `plumb-view.html` in the working directory) that shows the corpus as a knowledge
+  graph: groups (folders by default) as circles at the group level, with a deterministic layout
+  computed by plumb. The file embeds its data, renderer, style sheet and fonts (Inter and Source
+  Serif 4, SIL OFL 1.1) and loads nothing. Exit 0 when written without findings, 1 when written
+  with findings (as `graph`), 3 on schema errors, 5 on corpus input errors (still written) or a
+  refused or failed write. JSON Schema `schemas/view.schema.json`. No MCP tool.
+- **`plumb.toml`:** optional `[view]` table (`title`, `group_by`, `exclude`, `hide_ref_types`),
+  validated for every command (exit 3).
+
 ## Unreleased — spec 003: agent knowledge access
 
 Additive within JSON output format 1. Specification: `specs/003-agent-knowledge-access/spec.md`;
