@@ -189,6 +189,20 @@ pub struct HookResult {
     pub outcome: Option<crate::completion::Outcome>,
 }
 
+/// The `result` of `hook <host> <event>` for the hosts added in spec 005 with `--format json`
+/// (data-model.md "Unchanged"): 002's shape with the host's payload in `output` (`null` when
+/// the hook prints nothing).
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct HostHookResult {
+    pub output: Option<serde_json::Value>,
+    pub truncated: bool,
+    pub omitted: usize,
+    /// Stop only: the completion outcome; absent for post-edit and on errors.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<crate::completion::Outcome>,
+}
+
 /// The envelope shared by all commands.
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
