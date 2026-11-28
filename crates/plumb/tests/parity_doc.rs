@@ -89,3 +89,76 @@ fn broken_entries_are_reported() {
         ]
     );
 }
+
+/// FR-025 (lead ruling): every gap or caveat text of a host's parity entries appears in that
+/// host's generated pointer block. Every host except Claude Code (the reference, which gets no
+/// pointer block) has one.
+#[test]
+fn every_gap_appears_in_the_pointer_block() {
+    let schema = plumb_core::schema::parse_schema(plumb_fixtures::EXAMPLE_SCHEMA).unwrap();
+    let req = plumb::hook::hosts::FileRequest {
+        schema: &schema,
+        root: "kb",
+        version: "0.1.0",
+        layout: plumb_core::plugin::Layout::Plugin,
+        out: plumb_core::plugin::DEFAULT_OUT,
+        project: false,
+    };
+    let reference = plumb::hook::hosts::default_host();
+    let mut missing = Vec::new();
+    for h in HOSTS.iter().filter(|h| !std::ptr::eq(**h, reference)) {
+        let bundle = (h.files)(&req);
+        assert!(!bundle.blocks.is_empty(), "{}: no pointer block", h.id);
+        missing.extend(gaps_missing(h.id, h.parity, &bundle.blocks));
+    }
+    assert!(missing.is_empty(), "{missing:#?}");
+}
+
+fn gaps_missing(
+    host: &str,
+    entries: &[ParityEntry],
+    blocks: &[plumb_core::plugin::BlockEdit],
+) -> Vec<String> {
+    let text: String = blocks
+        .iter()
+        .flat_map(|b| b.block().content)
+        .collect::<Vec<_>>()
+        .join("\n");
+    entries
+        .iter()
+        .filter_map(|e| e.gap.map(|g| (e.capability, g)))
+        .filter(|(_, g)| !text.contains(g))
+        .map(|(c, g)| format!("{host} {c}: {g}"))
+        .collect()
+}
+
+/// The check can fail: a gap missing from the block is reported.
+#[test]
+fn a_gap_missing_from_the_pointer_block_is_reported() {
+    let entry = ParityEntry {
+        capability: "C7",
+        route: "r",
+        level: Level::Confirmed,
+        tests: &["t"],
+        sources: &[("s", "2026-11-28")],
+        gap: Some("notice not shown"),
+        fallback: None,
+    };
+    let block = plumb_core::plugin::BlockEdit {
+        path: "AGENTS.md".into(),
+        style: plumb_core::managed_block::Style::Markdown,
+        head: vec!["head".into()],
+        lines: vec!["other".into()],
+    };
+    assert_eq!(
+        gaps_missing(
+            "x",
+            std::slice::from_ref(&entry),
+            std::slice::from_ref(&block)
+        ),
+        ["x C7: notice not shown"]
+    );
+    let mut ok = block.clone();
+    ok.lines.push("X (C7): notice not shown.".into());
+    assert!(gaps_missing("x", std::slice::from_ref(&entry), &[ok]).is_empty());
+}

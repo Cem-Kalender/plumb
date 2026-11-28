@@ -4,4 +4,10 @@ Read `.agents/skills/plumb/SKILL.md` before creating, editing, moving or deletin
 Cursor: no plumb feedback after edits (Cursor's edit hook cannot reach you); run plumb impact --changed <file> and plumb requirements <id> yourself after each edit.
 Cursor: plumb's message for the user when you finish is not shown; when plumb check reports waiting on the user, tell the user the questions.
 Cursor: after 5 follow-ups in one turn Cursor lets you finish; run plumb check before finishing.
+Cursor (C1): no feedback after edits: `afterFileEdit` has no output and `postToolUse` documents no edited path; the Claude Code post-edit hook in `.claude/settings.json`, if present, is also run by Cursor (unverified whether its text reaches the agent).
+Cursor (C2): `loop_limit` 5; `aborted`/`error` behaviour unverified; `cursor-agent` CLI per-event support unverified.
+Cursor (C3): no message to the user: the waiting-on-user message and caveats are not shown; the guide tells the agent to tell the user the questions.
+Cursor (C4): CLI asks to approve project servers.
+Cursor (C5): with Claude Code's project layout also present, Cursor sees two `plumb` skills (behaviour unverified).
+Cursor (C7): notice on a silent stop not shown.
 <!-- <<< plumb <<< -->

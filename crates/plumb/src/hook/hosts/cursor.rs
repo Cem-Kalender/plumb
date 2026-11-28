@@ -129,12 +129,25 @@ fn files(req: &FileRequest<'_>) -> PluginBundle {
             path: plumb_core::plugin::AGENTS_FILE.into(),
             style: plumb_core::managed_block::Style::Markdown,
             head: plumb_core::plugin::pointer_head(root),
-            lines: POINTER_LINES.iter().map(|l| l.to_string()).collect(),
+            lines: pointer_lines(),
         }],
     }
 }
 
-/// The Cursor lines of the `AGENTS.md` block: each gap and condition in one line (FR-021).
+/// The Cursor lines of the `AGENTS.md` block (FR-021, FR-025): the contract's lines, then
+/// every gap or caveat of the parity entries, one line each.
+fn pointer_lines() -> Vec<String> {
+    let gaps = PARITY
+        .iter()
+        .filter_map(|e| e.gap.map(|g| format!("Cursor ({}): {g}.", e.capability)));
+    POINTER_LINES
+        .iter()
+        .map(|l| l.to_string())
+        .chain(gaps)
+        .collect()
+}
+
+/// The contract's Cursor lines of the `AGENTS.md` block (contracts/hosts/cursor.md).
 pub const POINTER_LINES: [&str; 3] = [
     "Cursor: no plumb feedback after edits (Cursor's edit hook cannot reach you); run plumb impact --changed <file> and plumb requirements <id> yourself after each edit.",
     "Cursor: plumb's message for the user when you finish is not shown; when plumb check reports waiting on the user, tell the user the questions.",
