@@ -270,11 +270,11 @@ the title, in the data, the report and the page; the guide paragraph.
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T068 [P] Add the `browser` job to `.github/workflows/ci.yml` (after the build job: release binary as artifact, node setup, `npm ci` in `tests/browser`, an installed Chrome given as `PLUMB_CHROME`, `node run.mjs`; not part of `cargo test`) and describe it in `docs/ci.md` and `tests/browser/README.md`
-- [ ] T069 [P] Run a determinism sweep `sweep_004` in `crates/plumb/tests/determinism.rs` over every fixture corpus with `plumb view` (default and `--no-text`), comparing the written file and stdout (SC-004)
-- [ ] T070 [P] Check that no existing fixture, golden or committed output changed except the guide/plugin outputs regenerated in T057 (`git diff main --stat -- tests/fixtures crates/*/tests/snapshots schemas examples`), and record the result in plan.md
-- [ ] T071 Run quickstart.md end to end and fix any divergence in docs or code
-- [ ] T072 Review against the constitution (plan.md Constitution Check), especially Principle I (layout arithmetic and byte identity), Principle II (the `title` field and the `dir`/`type` keywords) and Principle V (no inferred group or relation); record the result and any deviation in plan.md's Complexity Tracking
+- [X] T068 [P] Add the `browser` job to `.github/workflows/ci.yml` (after the build job: release binary as artifact, node setup, `npm ci` in `tests/browser`, an installed Chrome given as `PLUMB_CHROME`, `node run.mjs`; not part of `cargo test`) and describe it in `docs/ci.md` and `tests/browser/README.md`
+- [X] T069 [P] Run a determinism sweep `sweep_004` in `crates/plumb/tests/determinism.rs` over every fixture corpus with `plumb view` (default and `--no-text`), comparing the written file and stdout (SC-004)
+- [X] T070 [P] Check that no existing fixture, golden or committed output changed except the guide/plugin outputs regenerated in T057 (`git diff main --stat -- tests/fixtures crates/*/tests/snapshots schemas examples`), and record the result in plan.md
+- [X] T071 Run quickstart.md end to end and fix any divergence in docs or code
+- [X] T072 Review against the constitution (plan.md Constitution Check), especially Principle I (layout arithmetic and byte identity), Principle II (the `title` field and the `dir`/`type` keywords) and Principle V (no inferred group or relation); record the result and any deviation in plan.md's Complexity Tracking
 - [ ] T073 [LEAD] Owner acceptance: the owner opens the invoicing, `view-nist` and 2,000-file views on a laptop and a phone and confirms decisions 1–9 against the prototype; the lead records the outcome in `specs/004-knowledge-graph-view/plan.md`
 
 ---

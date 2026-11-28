@@ -67,3 +67,12 @@ round-trip budget (`tools/call status` under 2 s on the 2,000-file corpus;
 [benchmarks.md](benchmarks.md)). The CLI test suite needs neither the plugin nor an MCP client
 (002 FR-047). `.github/workflows/release.yml` builds the release
 binaries.
+
+The `browser` job runs the browser tests of the page `plumb view` writes
+([tests/browser/README.md](../tests/browser/README.md)): the `build` job builds `plumb` and
+`plumb-fixtures` in release mode and passes them on as an artifact; the `browser` job installs
+the pinned `puppeteer-core` with `npm ci` in `tests/browser`, gives the runner's installed Google
+Chrome as `PLUMB_CHROME` and runs `node run.mjs` (every suite, laptop and phone viewports). The
+frame-time bounds are the relaxed ones (`PLUMB_REFERENCE_HW` is not set on shared runners).
+Screenshots of a failing run are kept as the `browser-screenshots` artifact. These tests are
+not part of `cargo test`.

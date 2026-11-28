@@ -25,6 +25,11 @@ node run.mjs            # every suite; or name suites: node run.mjs load ui
 `run.mjs` exits 2 when a required variable is missing, 1 when any check fails, 0 otherwise. It
 prints one `PASS`/`FAIL` line per check.
 
+In CI (`.github/workflows/ci.yml`, job `browser`, after the `build` job that passes the release
+`plumb` and `plumb-fixtures` binaries on as an artifact) the same command runs on Ubuntu with
+the runner's installed Google Chrome as `PLUMB_CHROME`, after `npm ci`; screenshots of a failing
+run are uploaded as the `browser-screenshots` artifact ([docs/ci.md](../../docs/ci.md)).
+
 ## What `run.mjs` does
 
 1. Builds view files on demand into a temporary directory with
