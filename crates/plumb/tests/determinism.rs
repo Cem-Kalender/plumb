@@ -1096,6 +1096,7 @@ fn plugin_bundle() {
         // Spec 005: through the host registry.
         &["plugin", "--host", "claude-code", "--project"][..],
         &["plugin", "--host", "all", "--layout", "project"][..],
+        &["plugin", "--host", "copilot"][..],
         &["plugin", "--host", "cursor"][..],
     ] {
         let trees: Vec<std::collections::BTreeMap<String, String>> = [
@@ -1791,4 +1792,74 @@ fn mkdir(p: &std::path::Path) -> std::path::PathBuf {
 fn s5_copy(d: &std::path::Path, variant: &str) {
     copy_dir(&fixture_dir("escalate-s5/base"), d);
     copy_dir(&fixture_dir("escalate-s5").join(variant), d);
+}
+
+/// Spec 005 US3 (T041): `plumb hook copilot stop` (blocked, complete, input error, both
+/// formats) and the Claude Code adapter's silent run under Copilot are byte-identical, with the
+/// same files written, under shuffled listings and 1/8 threads, on fresh copies.
+#[test]
+fn copilot_stop_outputs() {
+    use plumb::fs::{Lister, WalkdirLister};
+    let payloads =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/hosts/copilot/payloads");
+    let read = |name: &str| std::fs::read_to_string(payloads.join(name)).unwrap();
+    let shuffled = [
+        common::ShuffledLister { seed: 0x9e37_79b9 },
+        common::ShuffledLister { seed: 42 },
+    ];
+    let listers: [(&dyn Lister, usize); 4] = [
+        (&WalkdirLister, 1),
+        (&shuffled[0], 8),
+        (&shuffled[1], 1),
+        (&WalkdirLister, 8),
+    ];
+    let cases: [(&str, &str, &str); 4] = [
+        ("payment-terms-limits", "copilot", "agent_stop.json"),
+        ("new-file", "copilot", "agent_stop.json"),
+        ("new-file", "copilot", "not_json.txt"),
+        ("new-file", "claude", "claude_stop_with_timestamp.json"),
+    ];
+    for (edit, host, payload) in cases {
+        for fmt in ["text", "json"] {
+            let runs: Vec<(i32, String, std::collections::BTreeMap<String, String>)> = listers
+                .iter()
+                .map(|&(lister, threads)| {
+                    let p = common::hosts::project(Some(edit));
+                    if host == "claude" {
+                        let out = common::run_cli(
+                            &["--root", "kb", "plugin", "--host", "copilot"],
+                            &p.root,
+                            &WalkdirLister,
+                            None,
+                        );
+                        assert_eq!(out.code, 0, "{}", out.stdout);
+                    }
+                    let stdin = read(payload).replace("{CWD}", &p.root.to_string_lossy());
+                    let env = plumb::Env {
+                        cwd: p.root.clone(),
+                        lister,
+                        threads: Some(threads),
+                        claude_project_dir: None,
+                    };
+                    let (mut out, mut err) = (Vec::new(), Vec::new());
+                    let code = plumb::run_io(
+                        [
+                            "plumb", "--format", fmt, "--root", "kb", "hook", host, "stop",
+                        ],
+                        &env,
+                        &mut stdin.as_bytes(),
+                        &mut out,
+                        &mut err,
+                    );
+                    let mut t = tree(&p.root);
+                    t.retain(|k, _| !k.starts_with(".git/"));
+                    let text = String::from_utf8(out).unwrap();
+                    (code, text.replace(&*p.root.to_string_lossy(), "<root>"), t)
+                })
+                .collect();
+            for r in &runs[1..] {
+                assert_eq!(&runs[0], r, "{edit} {host} {payload} {fmt}");
+            }
+        }
+    }
 }
