@@ -25,6 +25,11 @@ node run.mjs            # every suite; or name suites: node run.mjs load ui
 `run.mjs` exits 2 when a required variable is missing, 1 when any check fails, 0 otherwise. It
 prints one `PASS`/`FAIL` line per check.
 
+In CI (`.github/workflows/ci.yml`, job `browser`, after the `build` job that passes the release
+`plumb` and `plumb-fixtures` binaries on as an artifact) the same command runs on Ubuntu with
+the runner's installed Google Chrome as `PLUMB_CHROME`, after `npm ci`; screenshots of a failing
+run are uploaded as the `browser-screenshots` artifact ([docs/ci.md](../../docs/ci.md)).
+
 ## What `run.mjs` does
 
 1. Builds view files on demand into a temporary directory with
@@ -35,7 +40,8 @@ prints one `PASS`/`FAIL` line per check.
    US5), `view-edge-top-level` (a copy of `view-edge` with a real folder named `(top level)`,
    for the group identity checks of `explore.mjs`), `invoicing-search` (a copy of invoicing
    with three documents that put a result in each match class of the query `rule-payment`, for
-   `search.mjs`), `empty` (`view-edge`'s schema and no
+   `search.mjs`), `view-hostile-names` (not on Windows: a copy of `view-hostile` with a folder
+   and a file named with `<`, `>` and `"`, for `hostile.mjs`), `empty` (`view-edge`'s schema and no
    document) and the generated corpus
    `plumb-fixtures generate --seed 1 --files 2000` (`gen-2000`). `view-edge` and its variant
    exit 1: the untyped document's `type.missing` is a finding that hides nothing (the view is

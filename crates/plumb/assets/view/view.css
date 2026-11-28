@@ -50,7 +50,7 @@ canvas.pointing { cursor: pointer; }
 .tip b { display: block; font-weight: 600; }
 .tip span { color: var(--ink-2); }
 .zoom { position: fixed; z-index: 3; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); display: flex; gap: 6px; align-items: center; }
-.zoom button { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); font-size: 16px; cursor: pointer; }
+.zoom button { flex: none; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); font-size: 16px; cursor: pointer; }
 .zoom .lg { color: var(--ink-3); font-size: 12px; margin-left: 8px; }
 
 .drawer { position: fixed; z-index: 5; top: 0; right: 0; bottom: 0; height: 100%; max-height: 100vh; max-height: 100dvh; width: min(480px, 100vw); overflow: hidden; background: var(--panel); border-left: 1px solid var(--line);
@@ -64,7 +64,7 @@ canvas.pointing { cursor: pointer; }
 .crumbs button { border: 0; background: none; padding: 0; color: var(--ink-2); cursor: pointer; font-family: var(--mono); font-size: 12.5px; }
 .crumbs button:hover { color: var(--accent); text-decoration: underline; }
 .x { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; width: 30px; height: 30px; cursor: pointer; flex: none; }
-.dbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+.dbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; overflow-anchor: none; -webkit-overflow-scrolling: touch;
   scrollbar-gutter: stable; padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 28px) 20px; }
 /* Always-visible scrollbar: Chrome and Safari draw these custom bars permanently (no overlay that hides
    until you scroll). Firefox, which has no ::-webkit-scrollbar, gets the standard properties instead. */
@@ -120,6 +120,9 @@ canvas.pointing { cursor: pointer; }
 @media (min-width: 641px) {
   body:has(.drawer.open) .bar { padding-right: calc(min(480px, 100vw) + 16px); }
   body:has(.drawer.open) .bar .level { display: none; }
+  /* The zoom buttons and the legend stay beside the open panel, never under it: the legend
+     wraps within the uncovered area. */
+  body:has(.drawer.open) .zoom { right: calc(min(480px, 100vw) + 16px); }
 }
 .found { position: fixed; z-index: 7; box-sizing: border-box; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0,0,0,.45); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
@@ -137,9 +140,18 @@ canvas.pointing { cursor: pointer; }
 .found .l { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .found small { display: block; color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .found .note { padding: 7px 8px; color: var(--ink-3); font-size: 12.5px; }
+/* Untrusted text (review r1 of US3/US4): a long unbroken title, path or name wraps inside the
+   panel and the tooltip instead of running out of them, and a direction override (U+202E and
+   the like) in it cannot reorder the page's own text around it (`unicode-bidi: isolate`). */
+.dbody h2, .doc, .crumbs > *, .tip, .row .t small { overflow-wrap: anywhere; }
+.crumbs > * { min-width: 0; }
+.iso, .dbody h2, .docid, .row .t div, .row .t small, .tip b, .crumbs > *, .fields dd, .found .l, .found small { unicode-bidi: isolate; }
 @media (max-width: 640px) {
   .drawer { top: 38vh; height: auto; max-height: 62dvh; width: 100vw; border-left: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; transform: translateY(100%); }
   .bar .level { display: none; }
   .bar .find { flex: 1 1 100%; width: auto; }
+  /* The zoom buttons and the legend stay visible above the open bottom sheet (its top edge is
+     at 38vh), never under it. */
+  body:has(.drawer.open) .zoom { bottom: auto; top: calc(38vh - 12px); transform: translateY(-100%); }
 }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer:not(.open) { transition: none; } }

@@ -208,12 +208,46 @@ every other command.
 6. **`view-nist` is a copy** of `nist-slice` plus `[view]` (lead): no existing fixture or golden
    changes.
 
+## Polish checks (T070)
+
+Unchanged outputs (2026-11-28, branch `004-polish`): `main` already contains an earlier merge of
+004, so the comparison is against the last `main` commit before 004 (`e4e5e05`, the spec 003
+merge): `git diff e4e5e05 --diff-filter=M --stat -- tests/fixtures crates/*/tests/snapshots schemas
+examples` lists exactly the nine guide and plugin outputs regenerated in T057
+(`examples/claude-code/{plugin,project}/…/SKILL.md`, seven `tests/fixtures/guide/…SKILL.md`),
+each with the same two added lines (the FR-038 paragraph and a blank line); no golden under
+`crates/*/tests/snapshots` and no existing fixture or schema changed, nothing was deleted or
+renamed (`--diff-filter=DR` is empty). Everything else is new: the 004 fixtures
+(`view-edge`, `view-nist`, `view-hostile`, `view-errors`) and `schemas/view.schema.json`.
+
 ## Complexity Tracking
 
-No constitution violations. Deviations from the planning input:
+No constitution violations. Constitution review after the stories (T072, 2026-11-28):
+
+- **I. Determinism**: the layout (`view/layout.rs`) uses only `+ − × ÷` and `sqrt` on `f64`,
+  plus `round`, `ceil`, `min`/`max` and integer conversion, which are exact; constants are
+  literals; collections are `BTreeMap`/`BTreeSet` and sorted vectors (no hash collections in
+  core, clippy enforced); no time, randomness or environment reaches the file. Byte identity:
+  `view_outputs` and the sweep over every fixture corpus and every `view-edge` variant
+  (`sweep_004`, T069; default and `--no-text`, text and JSON, shuffled listings, 1 and 8
+  threads) compare stdout, exit code and the written file. The CSP hash is a pure function of the
+  embedded renderer. Pass.
+- **II. Schema single source**: the `title` field by name (FR-009) and the `dir`/`type` keywords
+  remain as recorded under "Under strain" (the field `plumb new --title` writes; keywords that
+  shadow a field named `dir`, documented in contracts/config.md); every other grouping key,
+  exclusion and hidden type is validated against the schema. Pass, as recorded.
+- **V. Explicit over inferred**: groups come only from a folder, the declared `type` or a
+  declared field value (`group_of`), or the `(no …)` group for documents without one; links only
+  from export edges (declared references), never from mentions (no mentions code in
+  `view/`); hidden reference types are removed entirely (including from `not_shown`, polish fix);
+  the layout names and records nothing. Pass.
+
+Deviations from the planning input:
 
 | Deviation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
 | Barnes–Hut quadtree | FR-035: repulsion inside dense groups at 2,000 files. | Grid cut-off: quadratic inside a group of 500 documents (R2). |
 | Fonts embedded (~110 KB per file) | Owner: match the prototype's look; lead decision overriding "web fonts not required". | System stacks only: different metrics and reading face. |
 | Node + puppeteer-core test suite outside Cargo | Lead decision 18: real interactions in a real browser. | Rust-only tests cannot click, scroll or swipe a page. |
+| SHA-256 written out in `view_page.rs` (polish, CSP hash) | The CSP allows the renderer by its hash instead of `'unsafe-inline'` (review fix). | A hashing crate: a new dependency (Principle VIII) for one 60-line function checked with the FIPS 180-4 vectors. |
+| Generated Unicode fold table for plumb's file names (`commands/view/fold_table.rs`, 586 entries) | `--out` refuses names that fold to plumb's files under NFKC and case folding (review fix). | A normalization crate: a new dependency (Principle VIII); the table covers only the characters of plumb's file names and a test checks that coverage. |

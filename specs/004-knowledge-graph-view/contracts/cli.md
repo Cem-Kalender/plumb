@@ -33,7 +33,11 @@ network or a browser.
    - the target's parent directory does not exist (`missing-parent`); plumb creates no directory;
    - the target, after resolving the parent directory's symbolic links, is under the corpus root
      and is `plumb.toml`, `plumb.lock`, `plumb.acks`, `plumb.snapshot` or `plumb.escalations` at
-     the root, or a corpus file (any path discovery would load) (`plumb-file`).
+     the root, or a corpus file (any path discovery would load) (`plumb-file`). plumb's file
+     names are compared after Unicode compatibility normalization and case folding (NFKC, case
+     fold), so `PLUMB.TOML`, `plumb.loc\u{212A}` (Kelvin sign) or `plumb.\u{17F}napshot` (long s)
+     are refused even when they do not exist yet; an existing target is also compared by its
+     on-disk name and, on unix, by file identity.
    The reported `path` is the target with its parent's links resolved (a corpus file reached
    through a linked folder is reported by its corpus path).
 4. Write with the shared atomic writer (`crate::fs::write_atomic`: exclusive temporary file next

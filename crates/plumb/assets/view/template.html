@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{script-hash}}'; style-src 'unsafe-inline'; font-src data:; img-src data:">
 <title>{{title}}</title>
 <style>
 /* Inter and Source Serif 4, Latin subset, embedded unmodified (SIL Open Font License 1.1; the
@@ -29,7 +29,6 @@
 <div class="found" id="found" role="listbox" aria-label="Documents found" hidden></div>
 <aside class="drawer" id="drawer" aria-label="Details"><div class="dhead"><div class="crumbs" id="crumbs"></div><button class="x" id="close" aria-label="Close">✕</button></div><div class="dbody" id="dbody" tabindex="0"></div><div class="more" id="more" hidden>Scroll for more ↓</div></aside>
 <script type="application/json" id="plumb-view-data">{{data}}</script>
-<script>
-{{js}}</script>
+<script>{{script}}</script>
 </body>
 </html>

@@ -586,6 +586,49 @@ fn plugin_in_corpus_is_refused() {
     ));
 }
 
+/// Review fix (polish): `--out` spelled with a case variant of the corpus root (on a
+/// case-insensitive filesystem) or through a link to it names the same directory, so the
+/// generated files would still be corpus files: refused, nothing written. Before the fix the
+/// check compared the typed path with the root's spelling as text, and `KB/gen` was written into
+/// `kb/`.
+#[test]
+fn plugin_in_corpus_is_refused_through_case_variants_and_links() {
+    let tmp = tempfile::tempdir().unwrap();
+    let project = tmp.path();
+    std::fs::create_dir(project.join("kb")).unwrap();
+    let toml = std::fs::read_to_string(fixture_dir("invoicing").join("plumb.toml"))
+        .unwrap()
+        .replace(
+            "exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]",
+            "exclude = []",
+        );
+    assert!(toml.contains("exclude = []"));
+    std::fs::write(project.join("kb/plumb.toml"), toml).unwrap();
+    let mut outs = vec!["kb/gen"];
+    if project.join("KB").exists() {
+        outs.push("KB/gen");
+    } else {
+        eprintln!("case-sensitive filesystem: the case-variant case does not apply");
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("kb", project.join("link")).unwrap();
+        outs.push("link/gen");
+    }
+    let before = tree(project);
+    for o in outs {
+        let out = run(
+            project,
+            &["--root", "kb", "--format", "json", "plugin", "--out", o],
+        );
+        assert_eq!(out.code, 1, "{o}: {}", out.stdout);
+        let v: Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v["result"]["refused"]["code"], "plugin-in-corpus", "{o}");
+        assert_eq!(v["result"]["paths"], serde_json::json!([]), "{o}");
+        assert_eq!(tree(project), before, "{o}: something was written");
+    }
+}
+
 /// `examples/claude-code/plugin/` and `examples/claude-code/project/` are what `plumb plugin`
 /// generates for a project with the example schema at `kb/` (`--project`, and
 /// `--layout project`). Regenerate them with those commands after a deliberate change.
