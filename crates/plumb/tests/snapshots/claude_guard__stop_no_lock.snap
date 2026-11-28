@@ -1,0 +1,29 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+{"decision":"block","reason":"plumb: you cannot finish yet.\nFor each validation finding below: (1) fix it; or (2) if only the user can decide, escalate it with the question for the user: plumb escalate --finding <path> --rule <rule> --value <value> --question \"…\".\nFix the 1 validation finding in files you changed:\n- fix: rules/legacy.md:5: field.unknown: field `owner` is not declared for type `rule` [owner] — fix: remove it, or declare it under [doc_types.rule.fields] in plumb.toml | plumb escalate --finding rules/legacy.md --rule field.unknown --value owner --question \"…\""}
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "hook claude stop",
+  "complete": true,
+  "result": {
+    "claude": {
+      "decision": "block",
+      "reason": "plumb: you cannot finish yet.\nFor each validation finding below: (1) fix it; or (2) if only the user can decide, escalate it with the question for the user: plumb escalate --finding <path> --rule <rule> --value <value> --question \"…\".\nFix the 1 validation finding in files you changed:\n- fix: rules/legacy.md:5: field.unknown: field `owner` is not declared for type `rule` [owner] — fix: remove it, or declare it under [doc_types.rule.fields] in plumb.toml | plumb escalate --finding rules/legacy.md --rule field.unknown --value owner --question \"…\""
+    },
+    "truncated": false,
+    "omitted": 0,
+    "outcome": "blocked"
+  },
+  "errors": []
+}
+
+-- stderr

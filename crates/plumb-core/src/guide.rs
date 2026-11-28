@@ -66,6 +66,9 @@ pub enum RootBase {
     ProjectDir,
     /// The guide file's own directory (a guide written outside any `.claude` directory).
     GuideDir,
+    /// The project directory, worded for every host (spec 005 research R12): the copy at
+    /// `.agents/skills/plumb/SKILL.md`.
+    AgentsProjectDir,
 }
 
 /// The corpus root as the guide names it (002 FR-031): a `/`-separated relative path (`.` when
@@ -134,6 +137,10 @@ fn root_paragraph(s: &mut String, root: &CorpusRoot) {
         RootBase::GuideDir => (
             "the directory that contains this file",
             "this file's directory",
+        ),
+        RootBase::AgentsProjectDir => (
+            "the project directory (the repository root, the directory that contains `.agents/`)",
+            "the project directory",
         ),
     };
     let _ = write!(

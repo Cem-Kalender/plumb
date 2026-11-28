@@ -1,0 +1,29 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{"decision":"block","reason":"plumb: you cannot finish yet.\nFor each validation finding below: (1) fix it; or (2) if only the user can decide, escalate it with the question for the user: plumb escalate --finding <path> --rule <rule> --value <value> --question \"…\".\nFix the 1 validation finding in files you changed:\n- fix: procedures/refunds.md:1: constraint.min: constraint \"Every procedure carries out at least one rule.\": a procedure needs at least 1 `requires` reference to a rule, found 0 [0] — fix: add `requires` references to a rule (plumb link) | plumb escalate --finding procedures/refunds.md --rule constraint.min --value 0 --question \"…\"\nAlready escalated, waiting on the user (not for you to resolve): proc-archiving#step-1 on rule-retention#period."}
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "hook claude stop",
+  "complete": true,
+  "result": {
+    "claude": {
+      "decision": "block",
+      "reason": "plumb: you cannot finish yet.\nFor each validation finding below: (1) fix it; or (2) if only the user can decide, escalate it with the question for the user: plumb escalate --finding <path> --rule <rule> --value <value> --question \"…\".\nFix the 1 validation finding in files you changed:\n- fix: procedures/refunds.md:1: constraint.min: constraint \"Every procedure carries out at least one rule.\": a procedure needs at least 1 `requires` reference to a rule, found 0 [0] — fix: add `requires` references to a rule (plumb link) | plumb escalate --finding procedures/refunds.md --rule constraint.min --value 0 --question \"…\"\nAlready escalated, waiting on the user (not for you to resolve): proc-archiving#step-1 on rule-retention#period."
+    },
+    "truncated": false,
+    "omitted": 0,
+    "outcome": "blocked"
+  },
+  "errors": []
+}
+
+-- stderr

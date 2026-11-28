@@ -1,0 +1,29 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{"decision":"block","reason":"plumb: you cannot finish yet.\nFor each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".\n1 unresolved stale dependent: its hard dependency changed since the last lock.\n- proc-dunning#step-2 depends on rule-late-interest#rate (changed): plumb ack proc-dunning#step-2 --on rule-late-interest#rate --reason \"…\" | plumb escalate proc-dunning#step-2 --on rule-late-interest#rate --question \"…\"\n  rule-late-interest#rate: old → new text:\n  @@ -2,103 +2,103 @@\n   <!-- plumb:anchor rate -->\n   \n  -Old line 000.\n  -Old line 001.\n  -Old line 002.\n  -Old line 003.\n  -Old line 004.\n  -Old line 005.\n  -Old line 006.\n  -Old line 007.\n  -Old line 008.\n  -Old line 009.\n  -Old line 010.\n  -Old line 011.\n  -Old line 012.\n  -Old line 013.\n  -Old line 014.\n  -Old line 015.\n  -Old line 016.\n  -Old line 017.\n  -Old line 018.\n  -Old line 019.\n  -Old line 020.\n  -Old line 021.\n  -Old line 022.\n  -Old line 023.\n  -Old line 024.\n  -Old line 025.\n  -Old line 026.\n  -Old line 027.\n  -Old line 028.\n  -Old line 029.\n  -Old line 030.\n  -Old line 031.\n  -Old line 032.\n  -Old line 033.\n  -Old line 034.\n  -Old line 035.\n  -Old line 036.\n  -Old line 037.\n  -Old line 038.\n  -Old line 039.\n  -Old line 040.\n  -Old line 041.\n  -Old line 042.\n  -Old line 043.\n  -Old line 044.\n  -Old line 045.\n  -Old line 046.\n  -Old line 047.\n  -Old line 048.\n  -Old line 049.\n  -Old line 050.\n  -Old line 051.\n  -Old line 052.\n  -Old line 053.\n  -Old line 054.\n  -Old line 055.\n  -Old line 056.\n  -Old line 057.\n  -Old line 058.\n  -Old line 059.\n  -Old line 060.\n  -Old line 061.\n  -Old line 062.\n  -Old line 063.\n  -Old line 064.\n  -Old line 065.\n  -Old line 066.\n  -Old line 067.\n  -Old line 068.\n  -Old line 069.\n  -Old line 070.\n  -Old line 071.\n  -Old line 072.\n  -Old line 073.\n  -Old line 074.\n  -Old line 075.\n  -Old line 076.\n  -Old line 077.\n  -Old line 078.\n  -Old line 079.\n  -Old line 080.\n  -Old line 081.\n  plumb: diff cut, 119 more lines omitted. Full text: plumb stale --format json"}
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "hook claude stop",
+  "complete": true,
+  "result": {
+    "claude": {
+      "decision": "block",
+      "reason": "plumb: you cannot finish yet.\nFor each unresolved stale dependent below, in this order: (1) update the dependent; (2) acknowledge it only if it still holds, with a true reason: plumb ack <dependent> --on <dependency> --reason \"…\"; (3) if the decision belongs to the user, escalate it with the question for the user: plumb escalate <dependent> --on <dependency> --question \"…\".\n1 unresolved stale dependent: its hard dependency changed since the last lock.\n- proc-dunning#step-2 depends on rule-late-interest#rate (changed): plumb ack proc-dunning#step-2 --on rule-late-interest#rate --reason \"…\" | plumb escalate proc-dunning#step-2 --on rule-late-interest#rate --question \"…\"\n  rule-late-interest#rate: old → new text:\n  @@ -2,103 +2,103 @@\n   <!-- plumb:anchor rate -->\n   \n  -Old line 000.\n  -Old line 001.\n  -Old line 002.\n  -Old line 003.\n  -Old line 004.\n  -Old line 005.\n  -Old line 006.\n  -Old line 007.\n  -Old line 008.\n  -Old line 009.\n  -Old line 010.\n  -Old line 011.\n  -Old line 012.\n  -Old line 013.\n  -Old line 014.\n  -Old line 015.\n  -Old line 016.\n  -Old line 017.\n  -Old line 018.\n  -Old line 019.\n  -Old line 020.\n  -Old line 021.\n  -Old line 022.\n  -Old line 023.\n  -Old line 024.\n  -Old line 025.\n  -Old line 026.\n  -Old line 027.\n  -Old line 028.\n  -Old line 029.\n  -Old line 030.\n  -Old line 031.\n  -Old line 032.\n  -Old line 033.\n  -Old line 034.\n  -Old line 035.\n  -Old line 036.\n  -Old line 037.\n  -Old line 038.\n  -Old line 039.\n  -Old line 040.\n  -Old line 041.\n  -Old line 042.\n  -Old line 043.\n  -Old line 044.\n  -Old line 045.\n  -Old line 046.\n  -Old line 047.\n  -Old line 048.\n  -Old line 049.\n  -Old line 050.\n  -Old line 051.\n  -Old line 052.\n  -Old line 053.\n  -Old line 054.\n  -Old line 055.\n  -Old line 056.\n  -Old line 057.\n  -Old line 058.\n  -Old line 059.\n  -Old line 060.\n  -Old line 061.\n  -Old line 062.\n  -Old line 063.\n  -Old line 064.\n  -Old line 065.\n  -Old line 066.\n  -Old line 067.\n  -Old line 068.\n  -Old line 069.\n  -Old line 070.\n  -Old line 071.\n  -Old line 072.\n  -Old line 073.\n  -Old line 074.\n  -Old line 075.\n  -Old line 076.\n  -Old line 077.\n  -Old line 078.\n  -Old line 079.\n  -Old line 080.\n  -Old line 081.\n  plumb: diff cut, 119 more lines omitted. Full text: plumb stale --format json"
+    },
+    "truncated": false,
+    "omitted": 0,
+    "outcome": "blocked"
+  },
+  "errors": []
+}
+
+-- stderr

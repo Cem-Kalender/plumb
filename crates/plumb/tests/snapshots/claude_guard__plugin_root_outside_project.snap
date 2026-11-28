@@ -1,0 +1,31 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 1; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+plumb plugin: refused (root-outside-project): the corpus root `<dir>/project/kb` is not inside the project directory `<dir>/project/sub` — fix: run plumb plugin from the project directory (or pass --project-dir) with a corpus root at or below it
+plumb plugin: refused, nothing written
+
+-- stderr
+
+== json: exit 1; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "plugin",
+  "complete": true,
+  "result": {
+    "layout": "plugin",
+    "check": null,
+    "paths": [],
+    "refused": {
+      "code": "root-outside-project",
+      "message": "the corpus root `<dir>/project/kb` is not inside the project directory `<dir>/project/sub`",
+      "fix": "run plumb plugin from the project directory (or pass --project-dir) with a corpus root at or below it"
+    }
+  },
+  "errors": []
+}
+
+-- stderr

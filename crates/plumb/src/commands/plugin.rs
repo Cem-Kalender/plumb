@@ -1,7 +1,8 @@
-//! `plumb plugin [--layout plugin|project] [--project] [--out <dir>] [--check]` (002 US6b,
-//! T091; FR-045–FR-047; contracts/plugin.md). The core generates the bundle; this module
-//! locates the project directory, refuses what must not be written, and reads, compares and
-//! writes (`crate::settings`).
+//! `plumb plugin [--host <list>] [--layout plugin|project] [--project] [--out <dir>] [--check]`
+//! (002 US6b, T091; FR-045–FR-047; contracts/plugin.md; spec 005 contracts/cli.md). Each
+//! selected host module plans its files (the core generates them); this module locates the
+//! project directory, refuses what must not be written, and reads, compares and writes
+//! (`crate::settings`).
 //!
 //! Exit codes: 0 written, unchanged or (`--check`) matching; 1 refused or (`--check`) out of
 //! date; 2 wrong combination of options; 3 schema errors; 5 a file that cannot be read,
@@ -13,8 +14,7 @@ use std::path::{Path, PathBuf};
 use plumb_core::guide::relative_path;
 use plumb_core::output::{Envelope, OutputError};
 use plumb_core::plugin::{
-    DEFAULT_OUT, Layout, MARKETPLACE, PluginPath, PluginRefusal, PluginRequest, PluginResult,
-    bundle,
+    DEFAULT_OUT, Layout, MARKETPLACE, PluginPath, PluginRefusal, PluginResult, merge,
 };
 
 use crate::cli::Cli;
@@ -24,6 +24,10 @@ use crate::fs::{LoadError, load_schema};
 use crate::{Env, emit, emit_errors, render, resolve_root};
 
 pub struct Args<'a> {
+    /// `--host` (empty: Claude Code only, exactly as before spec 005).
+    pub hosts: &'a [crate::hook::hosts::HostSel],
+    /// Whether `--layout` was given (it is a Claude Code option).
+    pub layout_given: bool,
     pub layout: Layout,
     pub project: bool,
     pub out: Option<&'a str>,
@@ -92,6 +96,22 @@ pub fn run(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> i32 {
+    use crate::hook::hosts::{FileRequest, default_host, resolve};
+    let hosts = if args.hosts.is_empty() {
+        vec![default_host()]
+    } else {
+        resolve(args.hosts)
+    };
+    if !hosts.iter().any(|h| h.claude_options)
+        && (args.layout_given || args.project || args.out.is_some())
+    {
+        let _ = writeln!(
+            err,
+            "plumb plugin: --layout, --project and --out apply to --host {} only",
+            default_host().id
+        );
+        return Exit::Usage.code();
+    }
     if args.layout == Layout::Project && (args.project || args.out.is_some()) {
         let _ = writeln!(
             err,
@@ -145,20 +165,23 @@ pub fn run(
     }
     let root_rel = relative_path(&croot, &cproject);
     let version = crate::context::RUNNING_VERSION;
-    let b = bundle(&PluginRequest {
+    let req = FileRequest {
         schema: &schema,
         root: &root_rel,
         version,
         layout: args.layout,
         out: &out_dir,
         project: args.project,
-    });
+    };
+    // Each path once, in host order (one host: its bundle unchanged).
+    let b = merge(hosts.iter().map(|h| (h.files)(&req)).collect());
     if result.refused.is_none() {
         let paths = b
             .files
             .iter()
             .map(|f| f.path.as_str())
-            .chain(b.edits.iter().map(|e| e.path.as_str()));
+            .chain(b.edits.iter().map(|e| e.path.as_str()))
+            .chain(b.blocks.iter().map(|k| k.path.as_str()));
         if let Some(p) = in_corpus(&schema, &root_rel, paths) {
             result.refused = Some(refusal(
                 "plugin-in-corpus",
@@ -214,14 +237,34 @@ pub fn run(
                 Err(m) => errors.push(input_error(Some(&e.path), m)),
             }
         }
+        for k in &b.blocks {
+            match crate::settings::block_edit(&cproject, k) {
+                Ok((current, new)) => planned.push((
+                    PluginPath {
+                        path: k.path.clone(),
+                        kind: "block".into(),
+                        state: String::new(),
+                    },
+                    current,
+                    new,
+                )),
+                Err(e) => {
+                    let mut error = input_error(Some(&k.path), e.message);
+                    error.code = e.code.map(str::to_string);
+                    errors.push(error);
+                }
+            }
+        }
     }
     if result.refused.is_none() && errors.is_empty() {
         let mut mismatch = false;
         for (p, current, new) in &mut planned {
-            let same = if p.kind == "file" {
-                current.as_deref() == Some(new.as_str())
-            } else {
-                crate::settings::keys_match(current.as_deref(), new)
+            let same = match p.kind.as_str() {
+                "file" => current.as_deref() == Some(new.as_str()),
+                "block" => b.blocks.iter().find(|k| k.path == p.path).is_some_and(|k| {
+                    crate::settings::block_match(current.as_deref(), new, k.style)
+                }),
+                _ => crate::settings::keys_match(current.as_deref(), new),
             };
             p.state = match (args.check, same, current.is_some()) {
                 (true, true, _) => "match",

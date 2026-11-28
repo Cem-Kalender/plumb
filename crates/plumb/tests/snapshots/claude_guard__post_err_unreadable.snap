@@ -1,0 +1,41 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: ERROR — impact could not be computed: error (input): rules/audit.md: file content is not valid UTF-8"}}
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "hook claude post-edit",
+  "complete": false,
+  "result": {
+    "claude": {
+      "hookSpecificOutput": {
+        "hookEventName": "PostToolUse",
+        "additionalContext": "plumb: ERROR — impact could not be computed: error (input): rules/audit.md: file content is not valid UTF-8"
+      }
+    },
+    "truncated": false,
+    "omitted": 0
+  },
+  "errors": [
+    {
+      "kind": "input",
+      "path": "rules/audit.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    }
+  ]
+}
+
+-- stderr

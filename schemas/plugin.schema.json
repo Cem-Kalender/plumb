@@ -80,7 +80,7 @@
           "type": "string"
         },
         "kind": {
-          "description": "`file` (owned by plumb) or `keys` (plumb's keys in a shared JSON file).",
+          "description": "`file` (owned by plumb), `keys` (plumb's keys in a shared JSON file) or `block` (plumb's\nmanaged block in a shared text file, spec 005).",
           "type": "string"
         },
         "state": {

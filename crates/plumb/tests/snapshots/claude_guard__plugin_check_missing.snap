@@ -1,0 +1,51 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 1; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+missing .claude/plumb/.claude-plugin/plugin.json
+missing .claude/plumb/.mcp.json
+missing .claude/plumb/hooks/hooks.json
+missing .claude/plumb/skills/plumb/SKILL.md
+plumb plugin --check: mismatch — 4 paths out of date (layout plugin); run plumb plugin to regenerate
+
+-- stderr
+
+== json: exit 1; locks: kb/plumb.lock: absent, plumb.lock: absent
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "plugin",
+  "complete": true,
+  "result": {
+    "layout": "plugin",
+    "check": "mismatch",
+    "paths": [
+      {
+        "path": ".claude/plumb/.claude-plugin/plugin.json",
+        "kind": "file",
+        "state": "missing"
+      },
+      {
+        "path": ".claude/plumb/.mcp.json",
+        "kind": "file",
+        "state": "missing"
+      },
+      {
+        "path": ".claude/plumb/hooks/hooks.json",
+        "kind": "file",
+        "state": "missing"
+      },
+      {
+        "path": ".claude/plumb/skills/plumb/SKILL.md",
+        "kind": "file",
+        "state": "missing"
+      }
+    ],
+    "refused": null
+  },
+  "errors": []
+}
+
+-- stderr

@@ -1,0 +1,25 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: changed
+-- stdout
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: changed
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "hook claude stop",
+  "complete": true,
+  "result": {
+    "claude": null,
+    "truncated": false,
+    "omitted": 0,
+    "outcome": "complete"
+  },
+  "errors": []
+}
+
+-- stderr

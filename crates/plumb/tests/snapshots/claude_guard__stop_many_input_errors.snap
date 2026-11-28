@@ -1,0 +1,1529 @@
+---
+source: crates/plumb/tests/claude_guard.rs
+expression: "format!(\"{text}{json}\")"
+---
+== text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{"decision":"block","reason":"plumb could not check completion: 150 errors (below). Fix the errors; the stop stays blocked until plumb can check completion:\nerror (input): procedures/bulk/fee-001.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-002.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-003.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-004.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-005.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-006.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-007.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-008.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-009.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-010.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-011.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-012.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-013.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-014.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-015.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-016.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-017.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-018.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-019.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-020.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-021.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-022.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-023.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-024.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-025.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-026.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-027.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-028.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-029.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-030.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-031.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-032.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-033.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-034.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-035.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-036.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-037.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-038.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-039.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-040.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-041.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-042.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-043.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-044.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-045.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-046.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-047.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-048.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-049.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-050.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-051.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-052.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-053.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-054.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-055.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-056.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-057.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-058.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-059.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-060.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-061.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-062.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-063.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-064.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-065.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-066.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-067.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-068.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-069.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-070.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-071.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-072.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-073.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-074.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-075.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-076.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-077.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-078.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-079.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-080.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-081.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-082.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-083.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-084.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-085.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-086.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-087.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-088.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-089.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-090.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-091.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-092.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-093.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-094.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-095.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-096.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-097.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-098.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-099.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-100.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-101.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-102.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-103.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-104.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-105.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-106.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-107.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-108.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-109.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-110.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-111.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-112.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-113.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-114.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-115.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-116.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-117.md: file content is not valid UTF-8\nplumb: list truncated, 33 more entries omitted. Full list: plumb validate"}
+
+-- stderr
+
+== json: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
+-- stdout
+{
+  "plumb_format": 1,
+  "command": "hook claude stop",
+  "complete": false,
+  "result": {
+    "claude": {
+      "decision": "block",
+      "reason": "plumb could not check completion: 150 errors (below). Fix the errors; the stop stays blocked until plumb can check completion:\nerror (input): procedures/bulk/fee-001.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-002.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-003.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-004.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-005.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-006.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-007.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-008.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-009.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-010.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-011.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-012.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-013.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-014.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-015.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-016.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-017.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-018.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-019.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-020.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-021.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-022.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-023.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-024.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-025.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-026.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-027.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-028.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-029.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-030.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-031.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-032.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-033.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-034.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-035.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-036.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-037.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-038.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-039.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-040.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-041.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-042.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-043.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-044.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-045.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-046.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-047.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-048.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-049.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-050.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-051.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-052.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-053.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-054.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-055.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-056.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-057.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-058.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-059.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-060.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-061.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-062.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-063.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-064.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-065.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-066.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-067.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-068.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-069.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-070.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-071.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-072.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-073.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-074.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-075.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-076.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-077.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-078.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-079.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-080.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-081.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-082.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-083.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-084.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-085.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-086.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-087.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-088.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-089.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-090.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-091.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-092.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-093.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-094.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-095.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-096.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-097.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-098.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-099.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-100.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-101.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-102.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-103.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-104.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-105.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-106.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-107.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-108.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-109.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-110.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-111.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-112.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-113.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-114.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-115.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-116.md: file content is not valid UTF-8\nerror (input): procedures/bulk/fee-117.md: file content is not valid UTF-8\nplumb: list truncated, 33 more entries omitted. Full list: plumb validate"
+    },
+    "truncated": true,
+    "omitted": 33
+  },
+  "errors": [
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-001.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-002.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-003.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-004.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-005.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-006.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-007.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-008.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-009.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-010.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-011.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-012.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-013.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-014.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-015.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-016.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-017.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-018.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-019.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-020.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-021.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-022.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-023.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-024.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-025.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-026.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-027.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-028.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-029.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-030.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-031.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-032.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-033.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-034.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-035.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-036.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-037.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-038.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-039.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-040.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-041.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-042.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-043.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-044.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-045.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-046.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-047.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-048.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-049.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-050.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-051.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-052.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-053.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-054.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-055.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-056.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-057.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-058.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-059.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-060.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-061.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-062.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-063.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-064.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-065.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-066.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-067.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-068.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-069.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-070.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-071.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-072.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-073.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-074.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-075.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-076.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-077.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-078.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-079.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-080.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-081.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-082.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-083.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-084.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-085.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-086.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-087.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-088.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-089.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-090.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-091.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-092.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-093.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-094.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-095.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-096.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-097.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-098.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-099.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-100.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-101.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-102.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-103.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-104.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-105.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-106.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-107.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-108.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-109.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-110.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-111.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-112.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-113.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-114.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-115.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-116.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-117.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-118.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-119.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-120.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-121.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-122.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-123.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-124.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-125.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-126.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-127.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-128.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-129.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-130.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-131.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-132.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-133.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-134.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-135.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-136.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-137.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-138.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-139.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-140.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-141.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-142.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-143.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-144.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-145.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-146.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-147.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-148.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-149.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    },
+    {
+      "kind": "input",
+      "path": "procedures/bulk/fee-150.md",
+      "line": null,
+      "key": null,
+      "code": null,
+      "message": "file content is not valid UTF-8",
+      "cwd": null,
+      "resolved": null
+    }
+  ]
+}
+
+-- stderr

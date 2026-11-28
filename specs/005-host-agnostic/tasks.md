@@ -56,11 +56,11 @@ As 002–004: `crates/plumb-core/` (IO-free core), `crates/plumb/` (CLI), `tests
 **Purpose**: freeze today's Claude Code behaviour before anything moves (research R6), and create
 the harness every host story uses (R14).
 
-- [ ] T001 Inventory every Claude Code output under test (hook stdout for each input in `crates/plumb/tests/hooks.rs`, `hooks_cwd.rs`, `hook_cap.rs`; `plumb plugin` outputs in `crates/plumb/tests/cli_plugin.rs` and `examples/claude-code/`) and list those without a byte-exact assertion in the module doc of `crates/plumb/tests/claude_guard.rs`
-- [ ] T002 Add byte-exact golden assertions (insta snapshots taken on the unchanged code) for every listed output in `crates/plumb/tests/claude_guard.rs`
-- [ ] T003 Add a test that runs `plumb plugin` with no `--host` on the `examples/claude-code/` projects and asserts zero diff against the committed files, in `crates/plumb/tests/claude_guard.rs`
-- [ ] T004 [P] Create the contract-test harness: copy `tests/fixtures/invoicing` to a temp project (`kb/` below a `git init` directory), write the lock, apply a named edit (`payment-terms-limits`, `two-files`, `new-file`, `delete-file`, `outside-corpus`), feed a payload file to `plumb hook <host> <event>` with given env vars, return stdout, exit code and written files, in `crates/plumb/tests/common/hosts.rs`
-- [ ] T005 [P] Add `host_text(host, stdout)` extracting the agent and user texts from each host's documented output shape, for the "identical to Claude Code" assertions (FR-005), in `crates/plumb/tests/common/hosts.rs`
+- [X] T001 Inventory every Claude Code output under test (hook stdout for each input in `crates/plumb/tests/hooks.rs`, `hooks_cwd.rs`, `hook_cap.rs`; `plumb plugin` outputs in `crates/plumb/tests/cli_plugin.rs` and `examples/claude-code/`) and list those without a byte-exact assertion in the module doc of `crates/plumb/tests/claude_guard.rs`
+- [X] T002 Add byte-exact golden assertions (insta snapshots taken on the unchanged code) for every listed output in `crates/plumb/tests/claude_guard.rs`
+- [X] T003 Add a test that runs `plumb plugin` with no `--host` on the `examples/claude-code/` projects and asserts zero diff against the committed files, in `crates/plumb/tests/claude_guard.rs`
+- [X] T004 [P] Create the contract-test harness: copy `tests/fixtures/invoicing` to a temp project (`kb/` below a `git init` directory), write the lock, apply a named edit (`payment-terms-limits`, `two-files`, `new-file`, `delete-file`, `outside-corpus`), feed a payload file to `plumb hook <host> <event>` with given env vars, return stdout, exit code and written files, in `crates/plumb/tests/common/hosts.rs`
+- [X] T005 [P] Add `host_text(host, stdout)` extracting the agent and user texts from each host's documented output shape, for the "identical to Claude Code" assertions (FR-005), in `crates/plumb/tests/common/hosts.rs`
 
 **Checkpoint**: Claude Code pinned; harness ready.
 
@@ -73,22 +73,22 @@ byte-identical; `--host claude-code` equals no `--host`.
 
 ### Tests (write first)
 
-- [ ] T006 [P] Unit tests for `managed_block` per data-model.md `ManagedBlock.style` and its file states: absent → created; no block → appended after one blank line; block → replaced; damaged (begin without end, end without begin, two begins, end before begin) → error; bytes outside the block unchanged for CRLF files, no final newline, non-ASCII text; hand-written inputs and outputs, in `crates/plumb-core/src/managed_block.rs` (test module)
-- [ ] T007 [P] Tests for `--host` parsing in `plumb plugin`: unknown name → exit 2 listing valid names; `all` → five hosts; duplicates merged; `--layout`/`--project`/`--out` without `claude-code` → exit 2; `--host claude-code` byte-identical to no `--host`, in `crates/plumb/tests/cli_plugin_hosts.rs`
-- [ ] T008 [P] Test that the host-neutral guide equals the Claude Code guide except for the wording of research R12, and that the Claude Code guide is byte-identical to today's, in `crates/plumb/tests/cli_guide.rs`
-- [ ] T009 [P] Parity-entry validation test per data-model.md `ParityEntry` (seven entries C1–C7 per host in order; `ParityEntry.gap` and `ParityEntry.fallback` set unless `ParityEntry.level` is `Confirmed`; confirmed entries have `ParityEntry.tests` and `ParityEntry.sources`), in `crates/plumb/tests/parity_doc.rs`
-- [ ] T010 [P] Structural test for FR-033 (data-model.md "Host registry"): under `#[cfg(test)]` register a dummy `test_host` module (one stop event, one owned file, seven parity entries) only in `HOSTS`; assert that the dispatch runs it, `plumb plugin` planning generates its file, and the parity renderer lists it; and a source scan of `crates/plumb/src/` and `crates/plumb-core/src/` asserting that the literals `"codex"`, `"gemini"`, `"copilot"`, `"cursor"` occur only in `hook/hosts/` (the registry and the host modules), in `crates/plumb/src/hook/hosts/mod.rs` (test module)
+- [X] T006 [P] Unit tests for `managed_block` per data-model.md `ManagedBlock.style` and its file states: absent → created; no block → appended after one blank line; block → replaced; damaged (begin without end, end without begin, two begins, end before begin) → error; bytes outside the block unchanged for CRLF files, no final newline, non-ASCII text; hand-written inputs and outputs, in `crates/plumb-core/src/managed_block.rs` (test module)
+- [X] T007 [P] Tests for `--host` parsing in `plumb plugin`: unknown name → exit 2 listing valid names; `all` → five hosts; duplicates merged; `--layout`/`--project`/`--out` without `claude-code` → exit 2; `--host claude-code` byte-identical to no `--host`, in `crates/plumb/tests/cli_plugin_hosts.rs`
+- [X] T008 [P] Test that the host-neutral guide equals the Claude Code guide except for the wording of research R12, and that the Claude Code guide is byte-identical to today's, in `crates/plumb/tests/cli_guide.rs`
+- [X] T009 [P] Parity-entry validation test per data-model.md `ParityEntry` (seven entries C1–C7 per host in order; `ParityEntry.gap` and `ParityEntry.fallback` set unless `ParityEntry.level` is `Confirmed`; confirmed entries have `ParityEntry.tests` and `ParityEntry.sources`), in `crates/plumb/tests/parity_doc.rs`
+- [X] T010 [P] Structural test for FR-033 (data-model.md "Host registry"): under `#[cfg(test)]` register a dummy `test_host` module (one stop event, one owned file, seven parity entries) only in `HOSTS`; assert that the dispatch runs it, `plumb plugin` planning generates its file, and the parity renderer lists it; and a source scan of `crates/plumb/src/` and `crates/plumb-core/src/` asserting that the literals `"codex"`, `"gemini"`, `"copilot"`, `"cursor"` occur only in `hook/hosts/` (the registry and the host modules), in `crates/plumb/src/hook/hosts/mod.rs` (test module)
 
 ### Implementation
 
-- [ ] T011 Refactor `crates/plumb/src/hook.rs` into `crates/plumb/src/hook/mod.rs` (the existing post-edit and stop logic returning `HookOutput`: data-model.md `HookOutput.agent_text`, `HookOutput.user_text`, `HookOutput.block`, `HookOutput.outcome`) and `crates/plumb/src/hook/hosts/claude.rs` (renders today's JSON); `crates/plumb/src/commands/hook.rs` renders through the host module, including the existing version notice; T001–T003 stay green unchanged
-- [ ] T012 [P] Implement `crates/plumb-core/src/managed_block.rs` (T006) and export it from `crates/plumb-core/src/lib.rs`
-- [ ] T013 Add `--host <list>` to `plumb plugin` (clap enum, exit-2 rules) in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/plugin.rs`; with only `claude-code`, call today's bundle unchanged (T007)
-- [ ] T014 Extend the bundle model with a managed-block edit kind and the Cursor flat-array entry upsert (data-model.md "Generated files"), and one-time planning of a path selected by several hosts, in `crates/plumb-core/src/plugin.rs`
-- [ ] T015 Managed-block read/check/write through the shared atomic writer (symlink refusal unchanged; damaged markers → exit 5) in `crates/plumb/src/settings.rs`
-- [ ] T016 Host-neutral guide wording (research R12) in `crates/plumb-core/src/guide.rs` (T008)
-- [ ] T017 Host registry `HOSTS` and the per-host module interface (`parse`, `render`, `parity`, `min_versions`, `marker`, `own_stop_probe` per data-model.md "Host registry" and "Host module") in `crates/plumb/src/hook/hosts/mod.rs`; `--host` values, hook dispatch and file planning derived from it; Claude Code's entries from contracts/parity.md (T009, T010)
-- [ ] T018 Hook JSON envelope for the new commands (`result.output`, data-model.md "Unchanged") in `crates/plumb/src/commands/hook.rs`
+- [X] T011 Refactor `crates/plumb/src/hook.rs` into `crates/plumb/src/hook/mod.rs` (the existing post-edit and stop logic returning `HookOutput`: data-model.md `HookOutput.agent_text`, `HookOutput.user_text`, `HookOutput.block`, `HookOutput.outcome`) and `crates/plumb/src/hook/hosts/claude.rs` (renders today's JSON); `crates/plumb/src/commands/hook.rs` renders through the host module, including the existing version notice; T001–T003 stay green unchanged
+- [X] T012 [P] Implement `crates/plumb-core/src/managed_block.rs` (T006) and export it from `crates/plumb-core/src/lib.rs`
+- [X] T013 Add `--host <list>` to `plumb plugin` (clap enum, exit-2 rules) in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/plugin.rs`; with only `claude-code`, call today's bundle unchanged (T007)
+- [X] T014 Extend the bundle model with a managed-block edit kind and the Cursor flat-array entry upsert (data-model.md "Generated files"), and one-time planning of a path selected by several hosts, in `crates/plumb-core/src/plugin.rs`
+- [X] T015 Managed-block read/check/write through the shared atomic writer (symlink refusal unchanged; damaged markers → exit 5) in `crates/plumb/src/settings.rs`
+- [X] T016 Host-neutral guide wording (research R12) in `crates/plumb-core/src/guide.rs` (T008)
+- [X] T017 Host registry `HOSTS` and the per-host module interface (`parse`, `render`, `parity`, `min_versions`, `marker`, `own_stop_probe` per data-model.md "Host registry" and "Host module") in `crates/plumb/src/hook/hosts/mod.rs`; `--host` values, hook dispatch and file planning derived from it; Claude Code's entries from contracts/parity.md (T009, T010)
+- [X] T018 Hook JSON envelope for the new commands (`result.output`, data-model.md "Unchanged") in `crates/plumb/src/commands/hook.rs`
 
 **Checkpoint**: Claude Code byte-identical; editors and plumbing ready.
 
