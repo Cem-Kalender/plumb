@@ -853,3 +853,144 @@ fn crlf_registers_keep_their_line_endings() {
         "| ADR-14 <!-- plumb:requires rule-logging#scope --> | Keep access logs seven years | accepted |\r\n"
     ));
 }
+
+/// `link` from entries whose key is written in a code span or with emphasis, in a row (with an
+/// escaped pipe in the first cell) and in a list item: the marker lands at the end of the first
+/// cell or line, the parse reads it as the entry's reference, and a second call changes nothing.
+#[test]
+fn link_from_code_span_and_emphasis_keys() {
+    let dir = copy("entries");
+    let root = dir.path();
+    replace_in(root, "docs/decisions.md", "| ADR-11 |", "| `ADR-11` |");
+    replace_in(
+        root,
+        "docs/decisions.md",
+        "| ADR-2 |",
+        "| **ADR-2** `x\\|y` |",
+    );
+    replace_in(root, "docs/checks.md", "- CHK-3 ", "- `CHK-3` ");
+    let links = [
+        (
+            "register-decisions@ADR-11",
+            "| `ADR-11` <!-- plumb:requires rule-logging --> | Back up nightly |",
+        ),
+        (
+            "register-decisions@ADR-2",
+            "| **ADR-2** `x\\|y` <!-- plumb:requires rule-logging --> | Review every change |",
+        ),
+        (
+            "register-checks@CHK-3",
+            "- `CHK-3` Rotate the on-call phone. <!-- plumb:requires rule-logging -->\n",
+        ),
+    ];
+    for _ in 0..2 {
+        for (src, _) in links {
+            let (code, out) = text(&["link", src, "requires", "rule-logging"], root);
+            assert_eq!(code, 0, "{src}: {out}");
+        }
+    }
+    let all = read(root, "docs/decisions.md") + &read(root, "docs/checks.md");
+    for (src, line) in links {
+        assert_eq!(all.matches(line).count(), 1, "{src}:\n{all}");
+    }
+    assert_eq!(
+        all.matches("<!-- plumb:requires rule-logging -->").count(),
+        5
+    );
+    let (code, v) = json_of(&["validate"], root);
+    assert_eq!((code, &v["result"]["findings"]), (0, &json!([])));
+    let (_, g) = json_of(&["graph"], root);
+    for (src, _) in links {
+        assert!(
+            g["result"]["edges"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|e| e["from"] == src && e["to"] == "rule-logging"),
+            "{src}"
+        );
+    }
+}
+
+/// `rename-id` of an entry keeps acknowledged and escalated pairs on the entry, on its owner
+/// section and on its file as they were (their recorded fingerprints follow the rename).
+#[test]
+fn rename_id_of_an_entry_keeps_acks_and_escalations() {
+    let dir = copy("entries");
+    let root = dir.path();
+    for (src, to) in [
+        ("pol-retention#scope", "register-decisions#log"),
+        ("pol-retention", "register-decisions"),
+    ] {
+        let (code, out) = text(&["link", src, "requires", to], root);
+        assert_eq!(code, 0, "{out}");
+    }
+    let (code, out) = text(&["lock"], root);
+    assert_eq!(code, 0, "{out}");
+    replace_in(root, "docs/decisions.md", "seven years", "ten years");
+    for (verb, dependent, dependency, extra) in [
+        (
+            "ack",
+            "pol-retention#scope",
+            "register-decisions@ADR-12",
+            ["--reason", "holds"],
+        ),
+        (
+            "ack",
+            "pol-retention",
+            "register-decisions",
+            ["--reason", "holds"],
+        ),
+        (
+            "escalate",
+            "pol-retention#scope",
+            "register-decisions#log",
+            ["--question", "Ten?"],
+        ),
+    ] {
+        let mut args = vec![verb, dependent, "--on", dependency];
+        args.extend(extra);
+        let (code, out) = text(&args, root);
+        assert_eq!(code, 0, "{out}");
+    }
+    let statuses = |root: &Path| {
+        let (_, v) = json_of(&["stale"], root);
+        let mut s: Vec<String> = v["result"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                format!("{} {} {}", e["dependent"], e["dependency"], e["status"]).replace('"', "")
+            })
+            .collect();
+        s.sort();
+        s
+    };
+    let before = statuses(root);
+    assert_eq!(
+        before,
+        [
+            "pol-retention register-decisions acknowledged",
+            "pol-retention#scope register-decisions#log escalated",
+            "pol-retention#scope register-decisions@ADR-12 acknowledged",
+        ]
+    );
+    let (check_before, _) = text(&["check"], root);
+    let (code, out) = text(
+        &[
+            "rename-id",
+            "register-decisions@ADR-12",
+            "register-decisions@ADR-120",
+        ],
+        root,
+    );
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(
+        statuses(root),
+        before
+            .iter()
+            .map(|s| s.replace("@ADR-12 ", "@ADR-120 "))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(text(&["check"], root).0, check_before);
+}

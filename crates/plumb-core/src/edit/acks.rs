@@ -16,6 +16,17 @@ pub fn rename_in_acks(
     text: &str,
     map: &dyn Fn(&Address) -> Option<Address>,
 ) -> Result<Option<String>, String> {
+    rename_in_acks_refreshing(text, map, &|_, _| None)
+}
+
+/// [`rename_in_acks`], also replacing a recorded fingerprint: `refresh(address, fp)` (the
+/// address before the rename) gives the fingerprint that replaces `fp` (006 US6: an entry rename
+/// changes the fingerprints of the entry and its containers, `edit/rename.rs`).
+pub fn rename_in_acks_refreshing(
+    text: &str,
+    map: &dyn Fn(&Address) -> Option<Address>,
+    refresh: &dyn Fn(&Address, &str) -> Option<String>,
+) -> Result<Option<String>, String> {
     let check = check_acks(text);
     if let Some(m) = check.malformed.first() {
         return Err(format!("plumb.acks line {}: {}", m.line, m.message));
@@ -31,6 +42,16 @@ pub fn rename_in_acks(
     let renamed: Vec<Ack> = entries
         .into_iter()
         .map(|(_, mut a)| {
+            if let Some(fp) = refresh(&a.dependency, &a.fp) {
+                a.fp = fp;
+                changed = true;
+            }
+            if let (Some(o), Some(ofp)) = (&a.origin, &a.origin_fp)
+                && let Some(fp) = refresh(o, ofp)
+            {
+                a.origin_fp = Some(fp);
+                changed = true;
+            }
             for x in [&mut a.dependent, &mut a.dependency]
                 .into_iter()
                 .chain(a.origin.as_mut())

@@ -20,7 +20,7 @@ use crate::model::{Address, DocId, is_slug};
 use crate::parse::Document;
 use crate::parse::markdown::BlockForm;
 use crate::validate::finding::{Finding, RuleCode};
-use crate::validate::{validate, validate_parsed};
+use crate::validate::validate_parsed;
 use crate::{Corpus, Parsed};
 
 /// Findings of `after` that `before` does not have, compared as multisets by (rule, path,
@@ -195,28 +195,24 @@ fn entry_edit(
     })
 }
 
-/// The offset of the `|` that ends the table cell holding offset `at` (the line's end when no
-/// unescaped pipe outside a code span follows).
+/// The offset of the `|` that ends the first cell of the table row whose source line holds
+/// offset `at` (the line's end when none does). As in GFM tables, only an escaped pipe (`\|`)
+/// stays inside a cell, also inside a code span, so the scan starts at the row's start, after
+/// an optional leading pipe, and ignores backticks.
 fn first_cell_end(text: &str, at: usize, line_end: usize) -> usize {
+    let line_start = text[..at].rfind('\n').map_or(0, |i| i + 1);
     let bytes = text.as_bytes();
-    let mut i = at;
-    let mut ticks = 0usize;
+    let mut i = line_start;
+    while i < line_end && matches!(bytes[i], b' ' | b'\t') {
+        i += 1;
+    }
+    if i < line_end && bytes[i] == b'|' {
+        i += 1;
+    }
     while i < line_end {
         match bytes[i] {
             b'\\' => i += 1,
-            b'`' => {
-                let n = text[i..line_end].bytes().take_while(|b| *b == b'`').count();
-                ticks = if ticks == 0 {
-                    n
-                } else if ticks == n {
-                    0
-                } else {
-                    ticks
-                };
-                i += n;
-                continue;
-            }
-            b'|' if ticks == 0 => return i,
+            b'|' => return i,
             _ => {}
         }
         i += 1;
@@ -248,9 +244,28 @@ pub fn link(corpus: &Corpus, source: &str, ref_type: &str, target: &str) -> Edit
         ..EditPlan::default()
     };
     let before = validate_parsed(corpus, &parsed).result.findings;
-    let after = validate(&plan.apply(corpus)).result.findings;
-    match introduced(&before, &after).first() {
-        Some(f) => Edit::refused(Refusal::from(f)),
-        None => Edit::planned(plan),
+    let applied = plan.apply(corpus);
+    let applied_parsed = applied.parse();
+    let after = validate_parsed(&applied, &applied_parsed).result.findings;
+    if let Some(f) = introduced(&before, &after).first() {
+        return Edit::refused(Refusal::from(f));
     }
+    // 006 US6: the written reference must be read back as one (never a silent success).
+    let declared = applied_parsed
+        .documents
+        .iter()
+        .filter(|x| x.path == d.path)
+        .flat_map(|x| x.references())
+        .any(|r| r.source == src && r.ref_type == ref_type && r.target == target);
+    if !declared {
+        return Edit::refused(Refusal::arg(
+            RuleCode::MarkerMisplaced,
+            source,
+            format!(
+                "plumb cannot write a reference marker into `{source}` that it would read back; nothing was changed"
+            ),
+            "add the reference by hand, then run plumb validate",
+        ));
+    }
+    Edit::planned(plan)
 }

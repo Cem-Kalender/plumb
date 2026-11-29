@@ -140,7 +140,12 @@ fn check_one(
             RuleCode::RefAmbiguousTarget,
             raw_target,
             format!("target `{target}` is declared more than once, so this reference is not used"),
-            "make the target unique (see the id.duplicate or anchor.duplicate finding), then keep this reference",
+            if target.is_entry() {
+                // 006 US6: an entry key defined twice in its register.
+                "make the key unique in its register (see the numbering.duplicate finding), then keep this reference"
+            } else {
+                "make the target unique (see the id.duplicate or anchor.duplicate finding), then keep this reference"
+            },
         )));
         return;
     }

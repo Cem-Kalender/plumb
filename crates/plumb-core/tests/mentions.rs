@@ -619,6 +619,14 @@ fn check_inbound(name: &str, c: &Corpus, every: usize) {
             sets.push(BTreeSet::from([a.clone()]));
             set.insert(a);
         }
+        // 006 US6: entry targets (key and `<id>@<key>` address mentions).
+        for e in &d.entries {
+            let a = Address::entry(id, &e.key);
+            if parsed.graph.node(&a).is_some() {
+                sets.push(BTreeSet::from([a.clone()]));
+                set.insert(a);
+            }
+        }
         sets.push(set);
     }
     for targets in sets {
