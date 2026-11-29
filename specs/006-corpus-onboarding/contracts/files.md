@@ -49,7 +49,7 @@ and the stop hook are independent of it.
 | State | Reported by the readers in `notlinks_problems` as | Effect | Repair |
 |-------|--------------------|--------|--------|
 | Lines out of order or exact duplicates | `notlinks.not-canonical` (once, at the first differing line) | records read normally | `plumb notlink --normalize` |
-| Two lines with one key and different `reason` | `notlinks.conflict` (one per key, both lines) | the key still dismisses; `notlink` and `mentions --apply` refuse to write (exit 1) | delete one line, then `--normalize` |
+| Two lines with one key and different `reason` | `notlinks.conflict` (one per key, both lines) | the key still dismisses; `notlink` and `mentions --apply` refuse to write (exit 1; refusal code `notlink.conflict` from `notlink`, `notlinks.conflict` in `mentions --apply`'s `refused`) | delete one line, then `--normalize` |
 | Not valid JSON, missing or extra key, empty `reason`, `from` not an address (file, section or entry form), `to` neither an address nor `<numbering>:<key>` | `notlinks.malformed` | line ignored; mention-state readers: input error `notlinks` (exit 5, `complete: false`, result still printed), and `notlink`/`mentions --apply` write nothing; advisory lists of `impact`/`requirements` (CLI and MCP): `complete: false` and listed, exit code unchanged; post-edit hook: one notice line, exit 0; `rename-id`: line kept byte for byte | fix by hand |
 
 `plumb rename-id <old> <new>` rewrites `from` and `to` of well-formed records in the same single

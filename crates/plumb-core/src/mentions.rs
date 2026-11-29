@@ -417,16 +417,24 @@ struct NameCand<'a> {
 }
 
 /// 006 FR-027 (case `ignore`): 001's term normalization of a name value: each character
-/// lowercased on its own (Unicode default lowercase), whitespace runs as one space, trimmed.
+/// lowercased on its own (Unicode default lowercase, `ς` read as `σ`: [`final_sigma`]),
+/// whitespace runs as one space, trimmed.
 fn fold_name(v: &str) -> String {
     let mut out = String::with_capacity(v.len());
     for (i, w) in v.split_whitespace().enumerate() {
         if i > 0 {
             out.push(' ');
         }
-        out.extend(w.chars().flat_map(char::to_lowercase));
+        out.extend(w.chars().flat_map(char::to_lowercase).map(final_sigma));
     }
     out
+}
+
+/// `ς` read as `σ`: 001's normalization (`str::to_lowercase`) writes a sigma as `ς` or `σ` by
+/// its position in the word, so folded values and text compare both as `σ` (a name ending in
+/// `ς` matches its capitalized `Σ` form).
+fn final_sigma(c: char) -> char {
+    if c == 'ς' { 'σ' } else { c }
 }
 
 /// The byte length of the text at the start of `rest` that folds ([`fold_name`]) to the
@@ -460,7 +468,7 @@ fn match_folded(rest: &str, value: &str) -> Option<usize> {
             if c.is_whitespace() {
                 return None;
             }
-            buf.extend(c.to_lowercase());
+            buf.extend(c.to_lowercase().map(final_sigma));
             end = i + c.len_utf8();
         }
         if buf.pop_front()? != vc {
@@ -1184,7 +1192,7 @@ impl<'a> MentionIndex<'a> {
                 let folded = has_folded
                     && c.to_lowercase()
                         .next()
-                        .is_some_and(|l| self.folded_first.contains_key(&l));
+                        .is_some_and(|l| self.folded_first.contains_key(&final_sigma(l)));
                 if !token_start && !word_start && !punct && !folded && here.is_empty() {
                     continue;
                 }
@@ -1414,7 +1422,7 @@ impl<'a> MentionIndex<'a> {
             }
         }
         if !self.folded_first.is_empty()
-            && let Some(l) = c().to_lowercase().next()
+            && let Some(l) = c().to_lowercase().next().map(final_sigma)
         {
             crate::work::lookup(self.folded_first.len());
             for cand in self.folded_first.get(&l).into_iter().flatten() {
@@ -2584,6 +2592,10 @@ mod tests {
         // `İ` lowercases to two characters (`i` and a combining dot).
         assert_eq!(match_folded("İx", &fold_name("İx")), Some(3));
         assert_eq!(match_folded("Ix", &fold_name("İx")), None);
+        // A final sigma: `Νόμος` matches `ΝΌΜΟΣ` and `νόμος` (001's `str::to_lowercase` reads
+        // both as `νόμος`).
+        assert_eq!(match_folded("ΝΌΜΟΣ x", &fold_name("Νόμος")), Some(10));
+        assert_eq!(match_folded("νόμος", &fold_name("ΝΌΜΟΣ")), Some(10));
     }
 
     /// The full scan with statuses, the inbound scan and the unlinked counts are linear: 4× the

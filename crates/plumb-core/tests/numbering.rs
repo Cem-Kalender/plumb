@@ -302,6 +302,8 @@ fn definitions_are_top_level_only() {
 > ### C11 quoted heading\n\n\
 - item\n\n  | Key | Text |\n  |-----|------|\n  | C12 | row in an item |\n\n\
 - item\n\n  ### C13 heading in an item\n\n\
+> - C16 item in a blockquote\n\n\
+- item\n  - C17 nested item\n\n\
 Note.[^n]\n\n[^n]: Footnote.\n\n    | Key | Text |\n    |-----|------|\n    | C14 | row in a footnote |\n\n\
 [^m]: Footnote.\n\n    ### C15 heading in a footnote\n";
     corpus.insert_file(
@@ -339,6 +341,19 @@ Note.[^n]\n\n[^n]: Footnote.\n\n    | Key | Text |\n    |-----|------|\n    | C1
             ),
             "{key}: {:?}",
             b.form
+        );
+    }
+    // Regression cases: a list inside a blockquote and a nested list item.
+    for key in ["C16", "C17"] {
+        let b = blocks
+            .iter()
+            .find(|b| b.text.contains(key))
+            .unwrap_or_else(|| panic!("{key}"));
+        assert!(!b.top_level, "{key}: {:?}", b.form);
+        assert_eq!(
+            b.form,
+            plumb_core::parse::markdown::BlockForm::ListItem { top_level: false },
+            "{key}"
         );
     }
 }

@@ -395,7 +395,8 @@ fn onboarding(s: &mut String, access: Access) {
          real dependency. A line you leave out stays undecided.\n\
          4. Run `plumb mentions --apply review.jsonl`{apply}. When any line is refused nothing is \
          written: fix the listed lines and apply again. Applying the same file again changes \
-         nothing.\n\
+         nothing. A `plumb.notlinks` record left unused by a reject and a later accept of the \
+         same mention is removed by `plumb notlink --prune`.\n\
          5. Run `plumb validate`, then `plumb lock`.\n\n\
          ## Not a link\n\n\
          For one mention that is not a link, run `plumb notlink <from> <to> --text <text> --reason \
