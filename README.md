@@ -73,6 +73,10 @@ cargo install --path crates/plumb --locked
 1. Write `plumb.toml` at the root of your knowledge base: start from
    [examples/schema/plumb.toml](examples/schema/plumb.toml) and describe your document types,
    reference types and fields (every entry needs a description; agents read them).
+   Agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) are not part of the knowledge
+   base. When the knowledge base is the repository root, keep them in `[corpus] exclude`, as the
+   example does; `plumb plugin` writes its block into `AGENTS.md` and `GEMINI.md` and refuses a
+   generated file inside the knowledge base.
 2. `plumb validate`: fix every finding it reports (each comes with a fix).
 3. `plumb lock`: records the reviewed state in `plumb.lock` and `plumb.snapshot`; commit both.
 4. Connect your agent: `plumb plugin` for Claude Code ([docs/claude-code.md](docs/claude-code.md)),

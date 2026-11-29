@@ -729,17 +729,22 @@ fn gemini_claude_options() {
     assert!(have.contains_key(".claude/settings.json") && have.contains_key(".mcp.json"));
 }
 
+/// The invoicing schema without its exclusion of the agent instruction files, so `AGENTS.md`
+/// and `GEMINI.md` at the corpus root are corpus files (the `plugin-in-corpus` refusal).
+fn schema_including_instruction_files() -> String {
+    let toml = std::fs::read_to_string(fixture_dir("invoicing").join("plumb.toml")).unwrap();
+    let excluded = "\"AGENTS.md\", \"CLAUDE.md\", \"GEMINI.md\", ";
+    assert!(toml.contains(excluded));
+    toml.replace(excluded, "")
+}
+
 /// A corpus root at the project directory that includes `*.md`: `GEMINI.md` would be a corpus
 /// file, refused with `plugin-in-corpus` (as 002), nothing written.
 #[test]
 fn gemini_pointer_in_corpus_is_refused() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().canonicalize().unwrap();
-    std::fs::write(
-        p.join("plumb.toml"),
-        std::fs::read_to_string(fixture_dir("invoicing").join("plumb.toml")).unwrap(),
-    )
-    .unwrap();
+    std::fs::write(p.join("plumb.toml"), schema_including_instruction_files()).unwrap();
     let out = run(&p, &["plugin", "--host", "gemini"]);
     assert_eq!(out.code, 1, "{}", out.stdout);
     assert!(
@@ -1261,11 +1266,7 @@ fn all_symlink_on_a_planned_path_writes_nothing() {
 fn all_pointer_in_corpus_names_agents_md() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().canonicalize().unwrap();
-    std::fs::write(
-        p.join("plumb.toml"),
-        std::fs::read_to_string(fixture_dir("invoicing").join("plumb.toml")).unwrap(),
-    )
-    .unwrap();
+    std::fs::write(p.join("plumb.toml"), schema_including_instruction_files()).unwrap();
     let out = run(&p, &["plugin", "--host", "all"]);
     assert_eq!(out.code, 1, "{}", out.stdout);
     assert_eq!(
