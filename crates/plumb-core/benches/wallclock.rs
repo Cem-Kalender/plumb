@@ -30,6 +30,15 @@
 //! most, whose terms need the lowercase prefilter), and (q) the post-edit core work of (g) plus
 //! index, outbound scan of the edited file and inbound scan of its changed items, after one
 //! paragraph was appended to that rule file's first section.
+//!
+//! 006 T003 (research R13), on `plumb_fixtures::onboarding(1, 2000)` (instruction files,
+//! backticked paths and links, a 10,000-line register with 1,999 keys, two `B` registers): the
+//! spike prototypes of `plumb_core::spike006`: (v) the full mention scan with paths and keys
+//! (003's scan, every path mention resolved, every key cited), (w) the post-edit path with the
+//! mention additions after one register row was edited (the 003 post-edit work of (q) plus the
+//! register's outbound path mentions and citations, its inbound path mentions and the inbound
+//! citations of its keys), (x) an in-memory apply of 1,500 decisions (one parse, suggestions,
+//! 1,500 reference markers, one validation). Stop-and-report thresholds: 300 ms, 150 ms, 1.5 s.
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use plumb_core::Corpus;
@@ -506,5 +515,107 @@ fn t004(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, t027, t088, t095, t003, t051, t004);
+fn t006(c: &mut Criterion) {
+    use std::collections::BTreeSet;
+
+    use plumb_core::spike006::{self, Numbering};
+
+    let o = plumb_fixtures::onboarding(1, 2000);
+    let g = &o.generated;
+    let mut corpus = Corpus::new(parse_schema(&g.schema).unwrap());
+    for (p, content) in &g.files {
+        corpus.insert_file(RelPath::new(p).unwrap(), content);
+    }
+    let numberings = || {
+        vec![
+            Numbering::new("adr", "ADR-[1-9][0-9]*", &["register-decisions"], ""),
+            Numbering::new(
+                "b-policies",
+                "B[1-9][0-9]*",
+                &["register-policy-checks"],
+                "policies/",
+            ),
+            Numbering::new(
+                "b-procedures",
+                "B[1-9][0-9]*",
+                &["register-procedure-checks"],
+                "procedures/",
+            ),
+        ]
+    };
+    let nums = numberings();
+    let parsed = corpus.parse();
+    let [mentions, paths, defs, citations] = spike006::full_scan(&corpus, &parsed, &nums);
+    let (applied, findings) = spike006::apply(&corpus, &nums, 1500);
+    eprintln!(
+        "T006 corpus: {} files, {} register lines; {mentions} 003 mentions, {paths} path mentions, {defs} definitions, {citations} citations; apply: {applied} decisions, {findings} findings after",
+        corpus.files().len(),
+        g.files["docs/decisions.md"].lines().count()
+    );
+    assert_eq!(applied, 1500);
+    assert_eq!(findings, 0);
+
+    // The post-edit case: row ADR-12 of the register edited.
+    let path = RelPath::new("docs/decisions.md").unwrap();
+    let mut edited = Corpus::new(corpus.schema.clone());
+    for (p, text) in corpus.files() {
+        let text = if *p == path {
+            text.replacen("| ADR-12 | ", "| ADR-12 | Edited for the benchmark. ", 1)
+        } else {
+            text.clone()
+        };
+        edited.insert_file(p.clone(), &text);
+    }
+    edited.lock = Some(read_lock(&g.lock).0);
+    edited.snapshot = Some(g.snapshot.clone());
+    let post_edit = |c: &Corpus| {
+        let parsed = c.parse();
+        let r = plumb_core::impact::impact_changed_parsed(
+            c,
+            &parsed,
+            &plumb_core::impact::ChangedRequest {
+                target: path.as_str(),
+                soft: false,
+                fallback: true,
+            },
+        );
+        let changes = plumb_core::text_change::changes_in_file(c, &parsed, &path);
+        let changed: BTreeSet<Address> = r.result.changed.iter().cloned().collect();
+        let (outbound, inb) = plumb_core::mentions::post_edit(c, &parsed, &path, &changed);
+        let added = spike006::post_edit_additions(&parsed, &path, &nums);
+        (
+            r.result.changed.len(),
+            changes.len(),
+            outbound.len() + inb.len(),
+            added,
+        )
+    };
+    let (n_changed, n_changes, n_mentions, n_added) = post_edit(&edited);
+    eprintln!(
+        "T006 post-edit {path}: {n_changed} changed items, {n_changes} text changes, {n_mentions} 003 mentions, {n_added} path mentions and citations"
+    );
+
+    let mut group = c.benchmark_group("t006");
+    group.sample_size(10);
+    group.bench_function("v_full_scan_paths_keys_2000", |b| {
+        b.iter(|| std::hint::black_box(spike006::full_scan(&corpus, &parsed, &nums)))
+    });
+    group.bench_function("w_post_edit_register_2000", |b| {
+        b.iter(|| std::hint::black_box(post_edit(&edited)))
+    });
+    // Breakdown of (w): parse alone, and the 006 additions alone on a parsed corpus.
+    let edited_parsed = edited.parse();
+    group.bench_function("w1_parse_edited_2000", |b| {
+        b.iter(|| std::hint::black_box(edited.parse()))
+    });
+    group.bench_function("w2_post_edit_additions_only_2000", |b| {
+        b.iter(|| std::hint::black_box(spike006::post_edit_additions(&edited_parsed, &path, &nums)))
+    });
+    group.bench_function("x_apply_1500_2000", |b| {
+        b.iter(|| std::hint::black_box(spike006::apply(&corpus, &nums, 1500)))
+    });
+    group.finish();
+}
+
+criterion_group!(benches, t027, t088, t095, t003, t051, t004, t006);
 criterion_main!(benches);

@@ -746,6 +746,7 @@ dependencies = [
  "plumb-fixtures",
  "pulldown-cmark",
  "rayon",
+ "regex",
  "saphyr-parser",
  "schemars",
  "serde",

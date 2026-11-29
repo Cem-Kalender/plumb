@@ -168,6 +168,10 @@ pub struct Document {
     /// 003 data-model.md `Document.mention_markers`: mention markers of marker blocks, in
     /// source order (inline ones are stored with their text block).
     pub mention_markers: Vec<markdown::MentionMarker>,
+    /// 006 data-model.md `Document.code_spans` (research R4), in source order.
+    pub code_spans: Vec<markdown::CodeSpan>,
+    /// 006 data-model.md `Document.link_dests` (research R4), in source order.
+    pub link_dests: Vec<markdown::LinkDest>,
 }
 
 impl Document {
@@ -236,6 +240,8 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         src: crate::canon::source_hash(content),
         text_blocks,
         mention_markers,
+        code_spans: md.code_spans,
+        link_dests: md.link_dests,
     };
 
     match &md.frontmatter {

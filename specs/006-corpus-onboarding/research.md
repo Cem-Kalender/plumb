@@ -297,6 +297,12 @@ Accepted by the lead (2026-11-29). Older plumb binaries reject a lock with entry
 schema enables `entries`, which an older binary rejects anyway (`unknown-key`), so no corpus is
 readable by one binary version and not the other in a new way.
 
+**Checked** (T005, 2026-11-29): no fixture (`tests/fixtures/**`), example (`examples/`) or eval
+schema (branch `002-agent-eval`: `evals/agent/kb`, `evals/agent/nist`) writes `@` in a reference
+target (frontmatter `refs` or a marker), declares a `[numberings]` table, has a file named
+`plumb.notlinks`, or uses the table form of `[mentions] names` (every `names` is a list of
+strings). The new address form, table and file therefore change no existing corpus.
+
 **Inline reference markers in entries** (FR-053): accepted by `inline_html` when the comment is
 inside a table row or list item that is an entry of a register with `entries = true`; elsewhere
 still `marker.misplaced`.
@@ -307,6 +313,16 @@ still `marker.misplaced`.
 backticked paths, registers incl. one 10,000-line register, numbering citations). Budgets from
 FR-063. Stop-and-report thresholds: full mentions scan with paths and keys > 300 ms, post-edit
 > 150 ms, or an in-memory apply of 1,500 decisions > 1.5 s on 2,000 files + register.
+
+**Measured** (T003/T004, 2026-11-29; `docs/benchmarks.md` "Onboarding (006)"): on
+`plumb_fixtures::onboarding(1, 2000)` (942 path mentions, 2,069 definitions, 633 citations, a
+10,000-line register), in memory, release build: full mentions scan with paths and keys
+25.1–26.2 ms (threshold 300 ms); post-edit after a register row edit, including the inbound
+citations of its keys, 42.7–43.0 ms (150 ms); apply of 1,500 decisions with one validation
+44.3–45.0 ms (1.5 s). All below the thresholds. The key scan needs a prefilter: testing every
+token start against the anchored pattern cost 122–140 ms for the full scan and 136–158 ms for the
+post-edit path (above 150 ms once); finding candidate starts with the unanchored pattern first
+gives the numbers above with identical matches, so T054 keeps it.
 
 ## R14 — Agent A/B evaluation
 

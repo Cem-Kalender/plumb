@@ -1,0 +1,68 @@
+# Candidates in instruction files that are no path mention (SC-001). Tab-separated:
+# <path>:<line>:<column>  <text as written>  <why>
+AGENTS.md:26:28	rules/*.md	glob
+AGENTS.md:27:20	rules/customer-reporting-0052.md:12	line suffix
+AGENTS.md:28:20	../outside/notes.md	outside the root
+AGENTS.md:29:15	drafts/plan.md	no such corpus file
+AGENTS.md:30:19	docs/	trailing slash
+AGENTS.md:31:15	Docs/Decisions.md	case mismatch
+AGENTS.md:32:22	docs\decisions.md	backslash
+AGENTS.md:33:8	see docs/decisions.md	not a path
+AGENTS.md:34:16	https://example.com/docs/decisions.md	URL
+AGENTS.md:35:15	AGENTS.md	self mention
+AGENTS.md:38:1	rules/customer-reporting-0052.md	fenced code block
+CLAUDE.md:29:28	rules/*.md	glob
+CLAUDE.md:30:20	procedures/payment-safety-0147.md:12	line suffix
+CLAUDE.md:31:20	../outside/notes.md	outside the root
+CLAUDE.md:32:15	drafts/plan.md	no such corpus file
+CLAUDE.md:33:19	docs/	trailing slash
+CLAUDE.md:34:15	Docs/Decisions.md	case mismatch
+CLAUDE.md:35:22	docs\decisions.md	backslash
+CLAUDE.md:36:8	see docs/decisions.md	not a path
+CLAUDE.md:37:16	https://example.com/docs/decisions.md	URL
+CLAUDE.md:38:15	CLAUDE.md	self mention
+CLAUDE.md:41:1	procedures/payment-safety-0147.md	fenced code block
+GEMINI.md:27:28	rules/*.md	glob
+GEMINI.md:28:20	procedures/tax-contract-0151.md:12	line suffix
+GEMINI.md:29:20	../outside/notes.md	outside the root
+GEMINI.md:30:15	drafts/plan.md	no such corpus file
+GEMINI.md:31:19	docs/	trailing slash
+GEMINI.md:32:15	Docs/Decisions.md	case mismatch
+GEMINI.md:33:22	docs\decisions.md	backslash
+GEMINI.md:34:8	see docs/decisions.md	not a path
+GEMINI.md:35:16	https://example.com/docs/decisions.md	URL
+GEMINI.md:36:15	GEMINI.md	self mention
+GEMINI.md:39:1	procedures/tax-contract-0151.md	fenced code block
+policies/GEMINI.md:28:28	rules/*.md	glob
+policies/GEMINI.md:29:20	procedures/budget-risk-0114.md:12	line suffix
+policies/GEMINI.md:30:20	../../outside/notes.md	outside the root
+policies/GEMINI.md:31:15	drafts/plan.md	no such corpus file
+policies/GEMINI.md:32:19	docs/	trailing slash
+policies/GEMINI.md:33:15	Docs/Decisions.md	case mismatch
+policies/GEMINI.md:34:22	docs\decisions.md	backslash
+policies/GEMINI.md:35:8	see docs/decisions.md	not a path
+policies/GEMINI.md:36:16	https://example.com/docs/decisions.md	URL
+policies/GEMINI.md:37:15	GEMINI.md	self mention
+policies/GEMINI.md:40:1	procedures/budget-risk-0114.md	fenced code block
+procedures/AGENTS.md:27:28	rules/*.md	glob
+procedures/AGENTS.md:28:20	procedures/risk-incident-0168.md:12	line suffix
+procedures/AGENTS.md:29:20	../../outside/notes.md	outside the root
+procedures/AGENTS.md:30:15	drafts/plan.md	no such corpus file
+procedures/AGENTS.md:31:19	docs/	trailing slash
+procedures/AGENTS.md:32:15	Docs/Decisions.md	case mismatch
+procedures/AGENTS.md:33:22	docs\decisions.md	backslash
+procedures/AGENTS.md:34:8	see docs/decisions.md	not a path
+procedures/AGENTS.md:35:16	https://example.com/docs/decisions.md	URL
+procedures/AGENTS.md:36:15	AGENTS.md	self mention
+procedures/AGENTS.md:39:1	procedures/risk-incident-0168.md	fenced code block
+rules/CLAUDE.md:26:28	rules/*.md	glob
+rules/CLAUDE.md:27:20	rules/training-conduct-0088.md:12	line suffix
+rules/CLAUDE.md:28:20	../../outside/notes.md	outside the root
+rules/CLAUDE.md:29:15	drafts/plan.md	no such corpus file
+rules/CLAUDE.md:30:19	docs/	trailing slash
+rules/CLAUDE.md:31:15	Docs/Decisions.md	case mismatch
+rules/CLAUDE.md:32:22	docs\decisions.md	backslash
+rules/CLAUDE.md:33:8	see docs/decisions.md	not a path
+rules/CLAUDE.md:34:16	https://example.com/docs/decisions.md	URL
+rules/CLAUDE.md:35:15	CLAUDE.md	self mention
+rules/CLAUDE.md:38:1	rules/training-conduct-0088.md	fenced code block

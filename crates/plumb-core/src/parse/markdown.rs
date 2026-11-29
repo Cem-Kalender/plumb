@@ -45,6 +45,31 @@ pub struct ParsedMarkdown {
     /// 003 research R1: the text blocks of the file, in source order (owners are assigned in
     /// document assembly, once the sections are known).
     pub text_blocks: Vec<TextBlock>,
+    /// 006 research R4: inline code spans outside code blocks, in source order.
+    pub code_spans: Vec<CodeSpan>,
+    /// 006 research R4: link and image destinations (not autolinks), in source order.
+    pub link_dests: Vec<LinkDest>,
+}
+
+/// 006 data-model.md `CodeSpan`: an inline code span, a path mention source (research R4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CodeSpan {
+    /// `CodeSpan.text`: the content with leading and trailing spaces removed.
+    pub text: String,
+    /// `CodeSpan.at`: source byte offset of the (trimmed) content.
+    pub at: usize,
+}
+
+/// 006 data-model.md `LinkDest`: the destination of a link or image (research R4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkDest {
+    /// `LinkDest.dest`: the destination as written (not percent-decoded), without the fragment.
+    pub dest: String,
+    /// `LinkDest.fragment`: the text after the first `#`, if any.
+    pub fragment: Option<String>,
+    /// `LinkDest.at`: source byte offset of the destination for an inline link, of the link
+    /// itself for a reference-style link.
+    pub at: usize,
 }
 
 /// 003 data-model.md `TextBlock` (research R1): the scannable text of one paragraph, heading,
@@ -122,9 +147,53 @@ struct TextCollector {
     skip: usize,
     /// Open links: `true` for autolinks (excluded), `false` for links (text included).
     links: Vec<bool>,
+    /// 006: path mention sources (research R4).
+    code_spans: Vec<CodeSpan>,
+    link_dests: Vec<LinkDest>,
+}
+
+/// Where the trimmed content of the code span at `range` starts in `src`.
+fn code_content_start(src: &str, range: &Range<usize>) -> usize {
+    let raw = src.get(range.clone()).unwrap_or("");
+    let ticks = raw.bytes().take_while(|b| *b == b'`').count();
+    let inner = &raw[ticks..];
+    range.start + ticks + (inner.len() - inner.trim_start_matches([' ', '\n']).len())
+}
+
+/// Where the destination `dest` of the inline link or image at `range` starts in `src`: after
+/// the last `](` (plus an optional `<` and whitespace) that is followed by it; the link's start
+/// when none is.
+fn dest_start(src: &str, range: &Range<usize>, dest: &str) -> usize {
+    let raw = src.get(range.clone()).unwrap_or("");
+    raw.match_indices("](")
+        .map(|(i, _)| {
+            let after = &raw[i + 2..];
+            let rest = after.trim_start().trim_start_matches('<');
+            i + 2 + (after.len() - rest.len())
+        })
+        .filter(|&i| raw[i..].starts_with(dest))
+        .last()
+        .map_or(range.start, |i| range.start + i)
 }
 
 impl TextCollector {
+    /// Record the destination of a link or image (not an autolink) as a path mention source.
+    fn dest(&mut self, link_type: LinkType, dest_url: &str, range: &Range<usize>, src: &str) {
+        if self.in_code || self.skip > 0 {
+            return;
+        }
+        let at = match link_type {
+            LinkType::Autolink | LinkType::Email => return,
+            LinkType::Inline => dest_start(src, range, dest_url),
+            _ => range.start,
+        };
+        let (dest, fragment) = match dest_url.split_once('#') {
+            Some((d, f)) => (d.to_string(), Some(f.to_string())),
+            None => (dest_url.to_string(), None),
+        };
+        self.link_dests.push(LinkDest { dest, fragment, at });
+    }
+
     fn open(&mut self, explicit: bool) {
         self.close();
         self.current = Some(TextBlock::default());
@@ -189,12 +258,22 @@ impl TextCollector {
                 self.in_code = true;
             }
             Event::End(TagEnd::CodeBlock) => self.in_code = false,
-            Event::Start(Tag::Image { .. }) => {
+            Event::Start(Tag::Image {
+                link_type,
+                dest_url,
+                ..
+            }) => {
+                self.dest(*link_type, dest_url, range, src);
                 self.push("\0", range.start, true);
                 self.skip += 1;
             }
             Event::End(TagEnd::Image) => self.skip = self.skip.saturating_sub(1),
-            Event::Start(Tag::Link { link_type, .. }) => {
+            Event::Start(Tag::Link {
+                link_type,
+                dest_url,
+                ..
+            }) => {
+                self.dest(*link_type, dest_url, range, src);
                 let auto = matches!(link_type, LinkType::Autolink | LinkType::Email);
                 if auto {
                     self.push("\0", range.start, true);
@@ -241,7 +320,16 @@ impl TextCollector {
                 }
                 self.push("\0", range.start, true);
             }
-            Event::Code(_) | Event::InlineMath(_) | Event::FootnoteReference(_) => {
+            Event::Code(t) => {
+                if !self.in_code && self.skip == 0 {
+                    self.code_spans.push(CodeSpan {
+                        text: t.trim_matches(' ').to_string(),
+                        at: code_content_start(src, range),
+                    });
+                }
+                self.push("\0", range.start, true)
+            }
+            Event::InlineMath(_) | Event::FootnoteReference(_) => {
                 self.push("\0", range.start, true)
             }
             Event::SoftBreak | Event::HardBreak => {
@@ -335,6 +423,8 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         len: src.len(),
         ignored_markers: Vec::new(),
         text_blocks: Vec::new(),
+        code_spans: Vec::new(),
+        link_dests: Vec::new(),
     };
     let mut collector = TextCollector::default();
     // Index of the heading whose marker block is still open, and the source offset where the
@@ -456,6 +546,8 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     }
     collector.close();
     out.text_blocks = collector.blocks;
+    out.code_spans = collector.code_spans;
+    out.link_dests = collector.link_dests;
     out
 }
 

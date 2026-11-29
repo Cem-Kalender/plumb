@@ -23,6 +23,9 @@ rayon = "1.12"
 clap = { version = "4.6", features = ["derive"] }
 walkdir = "2.5"
 globset = "0.4"
+# 006 research R6: finite-automaton regex for schema-declared key patterns, linear time,
+# deterministic.
+regex = "1.13"
 insta = { version = "1.49", features = ["json"] }
 criterion = "0.8"
 gungraun = "0.20"

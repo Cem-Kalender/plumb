@@ -26,6 +26,9 @@ pub mod profile;
 pub mod requirements;
 pub mod schema;
 pub mod snapshot;
+/// 006 T003 performance spike (research R13); not part of plumb's interface.
+#[doc(hidden)]
+pub mod spike006;
 pub mod stale;
 pub mod status;
 pub mod text_change;

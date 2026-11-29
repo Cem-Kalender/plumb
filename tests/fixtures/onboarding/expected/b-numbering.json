@@ -1,0 +1,371 @@
+[
+  {
+    "path": "policies/access-invoice-0010.md",
+    "line": 21,
+    "column": 9,
+    "source": "policies-access-invoice-0010#controls",
+    "numbering": "b-policies",
+    "key": "B16",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/access-reporting-0002.md",
+    "line": 24,
+    "column": 9,
+    "source": "policies-access-reporting-0002#controls",
+    "numbering": "b-policies",
+    "key": "B14",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/audit-invoice-0007.md",
+    "line": 22,
+    "column": 9,
+    "source": "policies-audit-invoice-0007#controls",
+    "numbering": "b-policies",
+    "key": "B11",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/conduct-budget-0020.md",
+    "line": 21,
+    "column": 9,
+    "source": "policies-conduct-budget-0020#controls",
+    "numbering": "b-policies",
+    "key": "B38",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/conduct-contract-0003.md",
+    "line": 23,
+    "column": 9,
+    "source": "policies-conduct-contract-0003#controls",
+    "numbering": "b-policies",
+    "key": "B31",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/export-training-0014.md",
+    "line": 22,
+    "column": 9,
+    "source": "policies-export-training-0014#controls",
+    "numbering": "b-policies",
+    "key": "B19",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/incident-release-0017.md",
+    "line": 22,
+    "column": 9,
+    "source": "policies-incident-release-0017#controls",
+    "numbering": "b-policies",
+    "key": "B3",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/leave-vendor-0019.md",
+    "line": 22,
+    "column": 9,
+    "source": "policies-leave-vendor-0019#controls",
+    "numbering": "b-policies",
+    "key": "B8",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/release-review-0001.md",
+    "line": 24,
+    "column": 9,
+    "source": "policies-release-review-0001#controls",
+    "numbering": "b-policies",
+    "key": "B15",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/reporting-change-0015.md",
+    "line": 22,
+    "column": 9,
+    "source": "policies-reporting-change-0015#controls",
+    "numbering": "b-policies",
+    "key": "B11",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/reporting-retention-0006.md",
+    "line": 23,
+    "column": 9,
+    "source": "policies-reporting-retention-0006#controls",
+    "numbering": "b-policies",
+    "key": "B6",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/review-payroll-0018.md",
+    "line": 24,
+    "column": 9,
+    "source": "policies-review-payroll-0018#controls",
+    "numbering": "b-policies",
+    "key": "B32",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/risk-security-0009.md",
+    "line": 22,
+    "column": 9,
+    "source": "policies-risk-security-0009#controls",
+    "numbering": "b-policies",
+    "key": "B1",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/security-invoice-0005.md",
+    "line": 20,
+    "column": 9,
+    "source": "policies-security-invoice-0005#controls",
+    "numbering": "b-policies",
+    "key": "B15",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/security-security-0011.md",
+    "line": 23,
+    "column": 9,
+    "source": "policies-security-security-0011#controls",
+    "numbering": "b-policies",
+    "key": "B33",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/supplier-risk-0016.md",
+    "line": 21,
+    "column": 9,
+    "source": "policies-supplier-risk-0016#controls",
+    "numbering": "b-policies",
+    "key": "B21",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/tax-asset-0008.md",
+    "line": 23,
+    "column": 9,
+    "source": "policies-tax-asset-0008#controls",
+    "numbering": "b-policies",
+    "key": "B3",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/training-approval-0012.md",
+    "line": 21,
+    "column": 9,
+    "source": "policies-training-approval-0012#controls",
+    "numbering": "b-policies",
+    "key": "B25",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/training-invoice-0004.md",
+    "line": 21,
+    "column": 9,
+    "source": "policies-training-invoice-0004#controls",
+    "numbering": "b-policies",
+    "key": "B5",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/vendor-audit-0013.md",
+    "line": 21,
+    "column": 9,
+    "source": "policies-vendor-audit-0013#controls",
+    "numbering": "b-policies",
+    "key": "B33",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "procedures/access-vendor-0178.md",
+    "line": 24,
+    "column": 11,
+    "source": "proc-access-vendor-0178#step-1",
+    "numbering": "b-procedures",
+    "key": "B12",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/approval-payment-0134.md",
+    "line": 18,
+    "column": 11,
+    "source": "proc-approval-payment-0134#step-1",
+    "numbering": "b-procedures",
+    "key": "B21",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/audit-purchase-0198.md",
+    "line": 28,
+    "column": 11,
+    "source": "proc-audit-purchase-0198#step-2",
+    "numbering": "b-procedures",
+    "key": "B3",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/audit-review-0140.md",
+    "line": 27,
+    "column": 11,
+    "source": "proc-audit-review-0140#step-2",
+    "numbering": "b-procedures",
+    "key": "B30",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/backup-invoice-0185.md",
+    "line": 26,
+    "column": 11,
+    "source": "proc-backup-invoice-0185#step-2",
+    "numbering": "b-procedures",
+    "key": "B17",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/backup-release-0110.md",
+    "line": 25,
+    "column": 11,
+    "source": "proc-backup-release-0110#step-2",
+    "numbering": "b-procedures",
+    "key": "B23",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/contract-conduct-0206.md",
+    "line": 39,
+    "column": 11,
+    "source": "proc-contract-conduct-0206#step-4",
+    "numbering": "b-procedures",
+    "key": "B11",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/contract-reporting-0170.md",
+    "line": 35,
+    "column": 11,
+    "source": "proc-contract-reporting-0170#step-2",
+    "numbering": "b-procedures",
+    "key": "B2",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/contract-safety-0117.md",
+    "line": 26,
+    "column": 11,
+    "source": "proc-contract-safety-0117#step-2",
+    "numbering": "b-procedures",
+    "key": "B5",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/customer-release-0164.md",
+    "line": 45,
+    "column": 11,
+    "source": "proc-customer-release-0164#step-4",
+    "numbering": "b-procedures",
+    "key": "B27",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/expense-safety-0211.md",
+    "line": 18,
+    "column": 11,
+    "source": "proc-expense-safety-0211#step-1",
+    "numbering": "b-procedures",
+    "key": "B1",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/export-leave-0188.md",
+    "line": 22,
+    "column": 11,
+    "source": "proc-export-leave-0188#step-1",
+    "numbering": "b-procedures",
+    "key": "B15",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/invoice-purchase-0165.md",
+    "line": 30,
+    "column": 11,
+    "source": "proc-invoice-purchase-0165#step-2",
+    "numbering": "b-procedures",
+    "key": "B5",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/payment-purchase-0216.md",
+    "line": 19,
+    "column": 11,
+    "source": "proc-payment-purchase-0216#step-1",
+    "numbering": "b-procedures",
+    "key": "B9",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/privacy-invoice-0193.md",
+    "line": 21,
+    "column": 11,
+    "source": "proc-privacy-invoice-0193#step-1",
+    "numbering": "b-procedures",
+    "key": "B11",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/release-incident-0112.md",
+    "line": 24,
+    "column": 11,
+    "source": "proc-release-incident-0112#step-1",
+    "numbering": "b-procedures",
+    "key": "B28",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/release-risk-0130.md",
+    "line": 47,
+    "column": 11,
+    "source": "proc-release-risk-0130#step-3",
+    "numbering": "b-procedures",
+    "key": "B3",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/review-release-0214.md",
+    "line": 29,
+    "column": 11,
+    "source": "proc-review-release-0214#step-2",
+    "numbering": "b-procedures",
+    "key": "B22",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/safety-backup-0191.md",
+    "line": 41,
+    "column": 11,
+    "source": "proc-safety-backup-0191#step-4",
+    "numbering": "b-procedures",
+    "key": "B4",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/safety-training-0133.md",
+    "line": 36,
+    "column": 11,
+    "source": "proc-safety-training-0133#step-3",
+    "numbering": "b-procedures",
+    "key": "B23",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/training-safety-0146.md",
+    "line": 45,
+    "column": 11,
+    "source": "proc-training-safety-0146#step-4",
+    "numbering": "b-procedures",
+    "key": "B2",
+    "target": "register-procedure-checks"
+  }
+]

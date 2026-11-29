@@ -550,3 +550,37 @@ throughout (60 frames per second, no dropped frame), with and without the pickin
 culling. The grid and culling leave the picture unchanged: 54 canvas states (load, zoom steps,
 drag, hovers, a selection, zooming out; both viewports; the 2,000-file and invoicing views)
 were byte-identical (`toDataURL`) between the renderer before and after the change.
+
+## Onboarding (006)
+
+### T003/T004 — performance spike (2026-11-29)
+
+Reference machine: Apple M5 Pro, 18 cores, macOS 26.7.3, rustc 1.100.0, release profile; other
+work ran at the same time (load average 2–4 on 18 cores).
+
+Corpus: `plumb_fixtures::onboarding(1, 2000)` (also `plumb-fixtures generate --seed 1 --files
+2000 --onboarding --out <dir>`): 2,000 files with six instruction files, 942 path mentions
+(backticked paths and link destinations), `docs/decisions.md` with 10,000 lines and keys
+`ADR-1` … `ADR-1999`, two `B` registers (2,069 definitions in all) and 633 citations, 107 003
+name mentions. The spike code is `plumb_core::spike006` (prototypes of research R5, R6 and R11,
+replaced by the stories).
+
+`cargo bench -p plumb-core --bench wallclock -- t006` (criterion, 10 samples, median of two
+rounds):
+
+| Benchmark | Median | Stop-and-report threshold (research R13) |
+|-----------|--------|------------------------------------------|
+| (v) full mention scan with paths and keys: 003's scan, every path mention resolved, every key definition and citation | 25.1–26.2 ms | 300 ms |
+| (w) post-edit after one row of `docs/decisions.md` changed: the 003 post-edit work of (q) plus the register's outbound path mentions and citations, its inbound path mentions and every citation of its keys | 42.7–43.0 ms | 150 ms |
+| (w1) parse of the edited corpus alone | 15.4–16.2 ms | — |
+| (w2) the 006 post-edit additions alone | 1.66–1.67 ms | — |
+| (x) in-memory apply of 1,500 decisions: one parse, the suggestions, 1,500 reference markers in key order, one validation | 44.3–45.0 ms | 1.5 s |
+
+Result: **all below the thresholds**; the stories proceed (T004).
+
+The first version of the key scan tested every token start against the anchored pattern (a
+candidate-end vector per token): (v) 122–140 ms, (w) 136–158 ms (one round above the 150 ms
+threshold), (w2) 96 ms. The committed prototype first finds the next position where the
+unanchored pattern matches (`regex`'s literal prefilter) and runs the leftmost-longest test only
+there; definitions and citations are the same (2,069 and 633). The numbering scan of T054 keeps
+this prefilter.
