@@ -22,6 +22,8 @@ use crate::{Env, load, located_input_errors};
 pub enum KindArg {
     File,
     Section,
+    // 006 US6: one table row or list item of a register.
+    Entry,
     Any,
 }
 
@@ -89,6 +91,7 @@ fn kind(k: Option<KindArg>) -> NodeKind {
     match k {
         Some(KindArg::File) => NodeKind::File,
         Some(KindArg::Section) => NodeKind::Section,
+        Some(KindArg::Entry) => NodeKind::Entry,
         Some(KindArg::Any) | None => NodeKind::Any,
     }
 }
@@ -206,6 +209,8 @@ fn describe(s: &Selector, count: usize) -> String {
         (NodeKind::File, false) => "files",
         (NodeKind::Section, true) => "section",
         (NodeKind::Section, false) => "sections",
+        (NodeKind::Entry, true) => "entry",
+        (NodeKind::Entry, false) => "entries",
         (NodeKind::Any, true) => "node",
         (NodeKind::Any, false) => "nodes",
     };

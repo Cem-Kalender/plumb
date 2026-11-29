@@ -329,7 +329,20 @@ impl Edit {
 
 /// Refusal for an address argument that is not a graph node (and not ambiguous): an unknown ID
 /// or an unknown anchor, with the closest ID or anchor as suggestion (research R14).
-pub(crate) fn unknown_address(g: &crate::graph::Graph, a: &Address, value: &str) -> Refusal {
+pub(crate) fn unknown_address(
+    parsed: &crate::Parsed,
+    schema: &crate::schema::Schema,
+    a: &Address,
+    value: &str,
+) -> Refusal {
+    let g = &parsed.graph;
+    // 006 US6 (FR-054): an entry address of an existing document without that entry.
+    if let Some((message, fix, container)) =
+        crate::numbering::unknown_entry(schema, &parsed.documents, a)
+    {
+        return Refusal::arg(RuleCode::RefUnknownTarget, value, message, &fix)
+            .suggest(container.map(|c| c.to_string()));
+    }
     let ids: Vec<&str> = g
         .addresses()
         .filter(|x| x.is_file())

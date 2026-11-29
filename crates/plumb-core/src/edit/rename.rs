@@ -48,10 +48,15 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
     let Some(new_a) = Address::parse(new) else {
         return malformed(new, format!("`{new}` is not an address `<id>[#<anchor>]`"));
     };
-    if old_a.is_file() != new_a.is_file() {
+    if old_a.is_file() != new_a.is_file() || old_a.is_entry() != new_a.is_entry() {
+        let kinds = if old_a.is_entry() || new_a.is_entry() {
+            "ID, section or entry"
+        } else {
+            "ID or section"
+        };
         return malformed(
             new,
-            format!("`{old}` and `{new}` are not the same kind of address (ID or section)"),
+            format!("`{old}` and `{new}` are not the same kind of address ({kinds})"),
         );
     }
     if old_a == new_a {
@@ -81,10 +86,10 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
     if moved {
         // The old address is gone: only a rename after a hand edit, to an existing address.
         if !in_lock(&old_a) {
-            return Edit::refused(unknown_address(g, &old_a, old));
+            return Edit::refused(unknown_address(&parsed, schema, &old_a, old));
         }
         if g.node(&new_a).is_none() {
-            let mut r = unknown_address(g, &new_a, new);
+            let mut r = unknown_address(&parsed, schema, &new_a, new);
             r.message = format!(
                 "`{old}` no longer exists and {}; rename-id only rewrites references to an existing address",
                 r.message
@@ -109,6 +114,23 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
             ));
         }
         let d = decl(old_a.doc_id()).expect("a file node has a document");
+        // 006 US6: a register named by ID in plumb.toml would lose its entries (and their
+        // references) with the new ID; rename-id never edits plumb.toml.
+        if let Some(n) = schema
+            .numberings
+            .values()
+            .find(|n| n.entries && n.registers.contains(old_a.doc_id()))
+        {
+            return Edit::refused(Refusal::arg(
+                RuleCode::NumberingUnknownRegister,
+                old,
+                format!(
+                    "`{old}` is a register of [numberings.{}] with entries, named by its ID in plumb.toml; with a new ID its entries would be gone; nothing was changed",
+                    n.name
+                ),
+                "change the ID in the document and in `registers` of plumb.toml by hand, then run plumb rename-id <old> <new> to rewrite the references",
+            ));
+        }
         if let Some(dt) = d.doc_type.as_deref().and_then(|t| schema.doc_types.get(t))
             && let Some(problem) = id_problem(new, dt, schema)
         {
@@ -117,6 +139,55 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
                 new,
                 problem,
                 "use an ID in the schema's format for the document's type",
+            ));
+        }
+    } else if let Some(key) = new_a.entry_key() {
+        // 006 US6 (FR-054): an entry is renamed in its own register, by rewriting the key in its
+        // definition; the new key must be one the entry's numbering defines.
+        let d = decl(old_a.doc_id()).expect("an entry node has a document");
+        if new_a.doc_id() != old_a.doc_id() {
+            let mut r = unknown_address(&parsed, schema, &new_a, new);
+            r.message = format!(
+                "{}; rename-id does not move an entry: move the row or item `{old}` into `{}` by hand first",
+                r.message,
+                new_a.doc_id()
+            );
+            return Edit::refused(r);
+        }
+        if let Some(e) = d.entries.iter().find(|e| e.key == key) {
+            return Edit::refused(Refusal::at(
+                RuleCode::NumberingDuplicate,
+                &d.path,
+                e.line,
+                key,
+                format!("`{new}` already exists; nothing was changed"),
+                "choose another key",
+            ));
+        }
+        if let Some(c) = crate::numbering::containing_address(schema, d, key) {
+            return Edit::refused(Refusal::arg(
+                RuleCode::NumberingDuplicate,
+                key,
+                format!("`{key}` is already defined in `{c}`; nothing was changed"),
+                "choose another key",
+            ));
+        }
+        let e = d
+            .entry(old_a.entry_key().expect("entry"))
+            .expect("an entry node has an entry");
+        let fits = crate::numbering::compile(schema)
+            .into_iter()
+            .find(|n| n.numbering.name == e.numbering)
+            .is_some_and(|n| n.matcher.match_at(key, 0) == Some(key.len()));
+        if !fits {
+            return Edit::refused(Refusal::arg(
+                RuleCode::RefMalformed,
+                key,
+                format!(
+                    "`{key}` is not a key of the numbering `{}`, so it cannot define the entry",
+                    e.numbering
+                ),
+                "choose a key that matches the numbering's pattern in plumb.toml",
             ));
         }
     } else {
@@ -134,7 +205,7 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
                     "choose another address",
                 ));
             }
-            let mut r = unknown_address(g, &new_a, new);
+            let mut r = unknown_address(&parsed, schema, &new_a, new);
             r.message = format!(
                 "{}; rename-id does not move section text: move the section `{old}` into `{}` by hand first",
                 r.message,
@@ -168,9 +239,11 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
 
     let map_addr = |a: &Address| -> Option<Address> {
         if old_a.is_file() {
-            (a.doc_id() == old_a.doc_id()).then(|| match a.anchor() {
-                None => new_a.clone(),
-                Some(x) => Address::parse(&format!("{new}#{x}")).expect("valid"),
+            (a.doc_id() == old_a.doc_id()).then(|| match (a.anchor(), a.entry_key()) {
+                (Some(x), _) => Address::parse(&format!("{new}#{x}")).expect("valid"),
+                // 006 US6: an entry of the renamed document keeps its key.
+                (None, Some(k)) => Address::parse(&format!("{new}@{k}")).expect("valid"),
+                (None, None) => new_a.clone(),
             })
         } else {
             (*a == old_a).then(|| new_a.clone())
@@ -188,8 +261,23 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         let starts = line_starts(text);
         let mut le = LineEdits::default();
         let declares_old = d.id.as_ref().map(DocId::as_str) == Some(old_a.doc_id());
+        // Per line: source start → (source end, replacement), applied right to left.
+        let mut marker_lines: BTreeMap<u32, BTreeMap<usize, (usize, String)>> = BTreeMap::new();
         if !moved && declares_old {
             match old_a.anchor() {
+                None if old_a.is_entry() => {
+                    // 006 US6: the key in the definition (row or item), byte-exact.
+                    let e = d
+                        .entry(old_a.entry_key().expect("entry"))
+                        .expect("the old entry exists");
+                    marker_lines.entry(e.line).or_default().insert(
+                        e.at,
+                        (
+                            e.at + e.key.len(),
+                            new_a.entry_key().expect("entry").to_string(),
+                        ),
+                    );
+                }
                 None => {
                     let l = line_text(text, &starts, d.id_line);
                     let Some(new_line) = replace_id_value(&l, old, new) else {
@@ -233,6 +321,9 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
                 }
             }
         }
+        // Reference markers and (003 FR-038, research R14) mention markers, inline and in
+        // marker blocks, rewritten per line: several comments may share a line (006 US6: inline
+        // reference markers in an entry's row, next to inline mention markers).
         let markers = d
             .references()
             .filter(|r| r.origin == Origin::Marker)
@@ -245,22 +336,34 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
             );
         for (target, line) in markers {
             if let Some(n) = map_str(target) {
+                let (start, _) = super::lines_range(&starts, line, line);
                 let l = line_text(text, &starts, line);
-                let Some(new_line) = replace_marker_arg(&l, target, &n) else {
+                let found = comments(&l)
+                    .into_iter()
+                    .filter(|r| {
+                        super::marker_arg_span(&l[r.clone()])
+                            .is_some_and(|(a, b)| l[r.start + a..r.start + b] == **target)
+                    })
+                    .collect::<Vec<_>>();
+                if found.is_empty() {
                     return Edit::refused(cannot_rewrite(
                         RuleCode::MarkerMalformed,
                         &d.path,
                         line,
                         target,
                     ));
-                };
-                set_line(&mut le, text, &starts, line, &new_line);
+                }
+                for r in found {
+                    let comment = &l[r.clone()];
+                    let new_comment =
+                        replace_marker_arg(comment, target, &n).expect("argument found");
+                    marker_lines
+                        .entry(line)
+                        .or_default()
+                        .insert(start + r.start, (start + r.end, new_comment));
+                }
             }
         }
-        // 003 (FR-038, research R14): mention markers, inline and in marker blocks, by their
-        // recorded comment range; several inline markers may share a line.
-        let mut mention_lines: BTreeMap<u32, Vec<(std::ops::Range<usize>, String)>> =
-            BTreeMap::new();
         let mentions = d
             .text_blocks
             .iter()
@@ -279,17 +382,16 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
                     &m.target,
                 ));
             };
-            mention_lines
+            marker_lines
                 .entry(m.line)
                 .or_default()
-                .push((m.range.clone(), new_comment));
+                .insert(m.range.start, (m.range.end, new_comment));
         }
-        for (line, mut markers) in mention_lines {
+        for (line, markers) in marker_lines {
             let (start, _) = super::lines_range(&starts, line, line);
             let mut l = line_text(text, &starts, line);
-            markers.sort_by_key(|(r, _)| std::cmp::Reverse(r.start));
-            for (r, new_comment) in markers {
-                l.replace_range(r.start - start..r.end - start, &new_comment);
+            for (s0, (e0, new_comment)) in markers.into_iter().rev() {
+                l.replace_range(s0 - start..e0 - start, &new_comment);
             }
             set_line(&mut le, text, &starts, line, &l);
         }
@@ -298,6 +400,38 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         }
     }
 
+    // 006 US6: renaming an entry rewrites its key, which is content of the entry, its sections
+    // and its file. Each of those nodes that matched the lock before keeps matching it: the lock
+    // and snapshot take its fingerprint after the rename, so a rename alone touches nothing.
+    let refreshed: BTreeMap<Address, (String, String)> = if old_a.is_entry() && !moved {
+        let after = EditPlan {
+            files: files.clone(),
+            ..EditPlan::default()
+        }
+        .apply(corpus);
+        let after_parsed = after.parse();
+        let now = crate::stale::current_fingerprints(&parsed);
+        let then = crate::stale::current_fingerprints(&after_parsed);
+        let d = decl(old_a.doc_id()).expect("an entry node has a document");
+        std::iter::once(old_a.clone())
+            .chain(d.containers(&old_a))
+            .filter_map(|a| {
+                let before = now.get(&a)?;
+                let after = then.get(&map_addr(&a).unwrap_or_else(|| a.clone()))?;
+                Some((a, (before.to_string(), after.to_string())))
+            })
+            .collect()
+    } else {
+        BTreeMap::new()
+    };
+    let refresh = |a: &Address, fp: &mut String| {
+        if let Some((before, after)) = refreshed.get(a)
+            && fp == before
+        {
+            *fp = after.clone();
+        }
+    };
+
     let lock = corpus.lock.as_ref().and_then(|l| {
         let new_path = decl(new_a.doc_id()).map(|d| d.path.clone());
         let mut out = Lock::default();
@@ -305,10 +439,13 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         for (a, n) in &l.nodes {
             match map_addr(a) {
                 None => {
-                    out.nodes.insert(a.clone(), n.clone());
+                    let mut n = n.clone();
+                    refresh(a, &mut n.fp);
+                    out.nodes.insert(a.clone(), n);
                 }
                 Some(b) => {
                     let mut n = n.clone();
+                    refresh(a, &mut n.fp);
                     if moved && let Some(p) = &new_path {
                         n.path = p.clone();
                     }
@@ -403,7 +540,7 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
     plan.snapshot = corpus
         .snapshot
         .as_deref()
-        .and_then(|t| rename_snapshot(corpus, &plan, t, &map_addr));
+        .and_then(|t| rename_snapshot(corpus, &plan, t, &map_addr, &refreshed));
     // 006 FR-025 (c): records are rewritten in the same step; malformed lines are kept byte for
     // byte and listed, never a reason to refuse.
     let (notlinks, notlinks_problems) = corpus
@@ -433,8 +570,18 @@ fn rename_snapshot(
     plan: &EditPlan,
     text: &str,
     map: &dyn Fn(&Address) -> Option<Address>,
+    refreshed: &BTreeMap<Address, (String, String)>,
 ) -> Option<String> {
     let mut snapshot = crate::snapshot::rename_in_snapshot(text, map)?;
+    // 006 US6: the fingerprints an entry rename refreshes in the lock (keyed by old address).
+    for (a, (before, after)) in refreshed {
+        let key = map(a).unwrap_or_else(|| a.clone());
+        if let Some(e) = snapshot.entries.get_mut(&key)
+            && e.fp == *before
+        {
+            e.fp = after.clone();
+        }
+    }
     let after = plan.apply(corpus);
     let parsed = after.parse();
     let fps = crate::stale::current_fingerprints(&parsed);
@@ -447,6 +594,22 @@ fn rename_snapshot(
     }
     let rendered = crate::snapshot::render(&snapshot);
     (rendered != text).then_some(rendered)
+}
+
+/// The byte ranges of the `<!-- … -->` comments of `line`, in order.
+fn comments(line: &str) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::new();
+    let mut pos = 0;
+    while let Some(i) = line[pos..].find("<!--") {
+        let open = pos + i;
+        let Some(j) = line[open + 4..].find("-->") else {
+            break;
+        };
+        let close = open + 4 + j + 3;
+        out.push(open..close);
+        pos = close;
+    }
+    out
 }
 
 /// rename-id found `value` at `path:line` but cannot rewrite that line in place (e.g. an `id`

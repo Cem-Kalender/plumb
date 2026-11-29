@@ -195,6 +195,12 @@ pub fn of_changed(corpus: &Corpus, parsed: &Parsed, changed: &[Address]) -> Vec<
     let mut outer: BTreeSet<Address> = BTreeSet::new();
     for a in changed {
         crate::work::step(1);
+        if a.is_entry() {
+            if let Some(doc) = ctx.docs.get(a.doc_id()) {
+                outer.extend(doc.containers(a));
+            }
+            continue;
+        }
         let Some(anchor) = a.anchor() else { continue };
         let file = Address::parse(a.doc_id()).expect("the ID part of an address is an address");
         outer.insert(file);
@@ -291,6 +297,11 @@ impl<'a> Ctx<'a> {
                     (&d.path, Some(s.range.clone())),
                 );
             }
+            // 006 US6 (FR-054): an entry's text is its row or item, not the register's.
+            for e in &d.entries {
+                crate::work::step(1);
+                spans.insert(Address::entry(id, &e.key), (&d.path, Some(e.range.clone())));
+            }
         }
         let g = &parsed.graph;
         let mut adj: BTreeMap<NodeIndex, Adj<'a>> = BTreeMap::new();
@@ -350,6 +361,22 @@ impl<'a> Ctx<'a> {
             crate::work::lookup(full.len());
             if full.insert(n, 0).is_none() {
                 queue.push_back((n, true, 0));
+            }
+            if a.is_entry() {
+                // 006 US6: an entry's owner section, its enclosing sections and the file.
+                let Some(doc) = self.docs.get(a.doc_id()) else {
+                    continue;
+                };
+                for u in doc.containers(a) {
+                    crate::work::step(1);
+                    if let Some(un) = g.node(&u) {
+                        crate::work::lookup(refs_only.len());
+                        if refs_only.insert(un, 0).is_none() {
+                            queue.push_back((un, false, 0));
+                        }
+                    }
+                }
+                continue;
             }
             let Some(anchor) = a.anchor() else { continue };
             let Some(doc) = self.docs.get(a.doc_id()) else {

@@ -606,3 +606,18 @@ from `plumb_core::spike006`; (x) is still the apply prototype (T045 replaces it)
 The scan keeps the prefilter: each text block's key starts come from the numbering's unanchored
 pattern (`Matcher::key_starts`), and the inbound scan reads a document only when a numbering
 with a definition in a target document applies to it and its pattern matches the block text.
+
+### T066 — entries on the 10,000-line register (US6, 2026-11-29)
+
+Gungraun cases `entries_register_validate`, `entries_register_stale` and
+`entries_register_post_edit` (`crates/plumb-core/benches/instructions.rs`): the corpus of
+`plumb_fixtures::onboarding(1, 2000)` with `entries = true` for `adr` (1,999 entry nodes in
+`docs/decisions.md`), every policy's `scope` section requiring `register-decisions@ADR-12`, locked
+with its snapshot, then row `ADR-12` edited. Instruction counts come from the CI gate (Linux).
+
+Wall clock of the release binary on the same corpus written to disk (`plumb-fixtures generate
+--seed 1 --files 2000 --onboarding`, schema and policies edited as above), reference machine as
+above, mean of 5 runs: `validate` 102 ms (98 ms with `entries` off), `graph` 104 ms, `stale` after
+the row edit 92 ms (133 dependents stale against the entry, with the row's texts), `impact
+--changed docs/decisions.md` 136 ms, `impact register-decisions@ADR-12` 131 ms, `mentions --all`
+128 ms (121 ms with `entries` off), `requirements` of a policy section 89 ms.

@@ -474,6 +474,8 @@ fn match_folded(rest: &str, value: &str) -> Option<usize> {
 struct IdEntry<'a> {
     doc: usize,
     anchors: BTreeSet<&'a str>,
+    /// 006 US6: the keys of the document's entry nodes.
+    entries: BTreeSet<&'a str>,
 }
 
 /// The per-run lookup tables (research R2): addresses, names and terms.
@@ -564,6 +566,10 @@ fn within(doc: &Document, m: &Address, t: &Address) -> bool {
     if m.doc_id() != t.doc_id() {
         return false;
     }
+    if m.is_entry() {
+        // 006 US6: an entry lies inside its owner section, that section's ancestors and file.
+        return !t.is_entry() && doc.containers(m).contains(t);
+    }
     let (Some(ma), ta) = (m.anchor(), t.anchor()) else {
         return false;
     };
@@ -605,7 +611,20 @@ impl<'a> MentionIndex<'a> {
                 })
                 .map(|s| s.anchor.as_str())
                 .collect();
-            ids.insert(id.as_str(), IdEntry { doc: i, anchors });
+            let entries = doc
+                .entries
+                .iter()
+                .filter(|e| parsed.graph.node(&Address::entry(id, &e.key)).is_some())
+                .map(|e| e.key.as_str())
+                .collect();
+            ids.insert(
+                id.as_str(),
+                IdEntry {
+                    doc: i,
+                    anchors,
+                    entries,
+                },
+            );
         }
 
         // Names (006 FR-027, FR-028): value → (document, name source) for every unambiguous
@@ -889,7 +908,13 @@ impl<'a> MentionIndex<'a> {
     fn definition_item(&self, d: &crate::numbering::Definition) -> Option<Address> {
         let doc = &self.parsed.documents[d.doc];
         let id = doc.id.as_ref()?;
-        self.ids.get(id.as_str()).filter(|e| e.doc == d.doc)?;
+        let entry = self.ids.get(id.as_str()).filter(|e| e.doc == d.doc)?;
+        // 006 US6: a table-row or list-item definition with an entry node names the entry.
+        if !matches!(d.form, crate::parse::markdown::BlockForm::Heading { .. })
+            && entry.entries.contains(d.key.as_str())
+        {
+            return Some(Address::entry(id, &d.key));
+        }
         self.item_at(doc, d.owner)
     }
 
@@ -1043,6 +1068,22 @@ impl<'a> MentionIndex<'a> {
         Some(Address::file(id))
     }
 
+    /// The mentioning item at source offset `at` of `doc` (innermost section `owner`): the
+    /// entry whose row or item contains it (006 US6, FR-053), else [`Self::item_at`].
+    fn mentioning_item(&self, doc: &Document, at: usize, owner: Option<usize>) -> Option<Address> {
+        if !doc.entries.is_empty() {
+            let id = doc.id.as_ref()?;
+            let entry = self.ids.get(id.as_str())?;
+            if let Some(e) = doc
+                .entry_at(at)
+                .filter(|e| entry.entries.contains(e.key.as_str()))
+            {
+                return Some(Address::entry(id, &e.key));
+            }
+        }
+        self.item_at(doc, owner)
+    }
+
     /// Every occurrence in document `di` (with content `content`), appended to `out` unsorted.
     fn scan_document(&self, di: usize, content: &str, out: &mut Scan) {
         let doc = &self.parsed.documents[di];
@@ -1056,7 +1097,7 @@ impl<'a> MentionIndex<'a> {
         let mut word = String::new();
         for (bi, block) in doc.text_blocks.iter().enumerate() {
             crate::work::step(1);
-            let Some(source) = self.item_at(doc, block.owner) else {
+            let Some(source) = self.mentioning_item(doc, block.start(), block.owner) else {
                 continue;
             };
             let text = block.text.as_str();
@@ -1176,7 +1217,7 @@ impl<'a> MentionIndex<'a> {
             if self.doc_of(&target) == Some(di) {
                 continue; // own file (FR-004)
             }
-            let Some(source) = self.item_at(doc, owner) else {
+            let Some(source) = self.mentioning_item(doc, at, owner) else {
                 continue;
             };
             out.push(Hit {
@@ -1257,13 +1298,33 @@ impl<'a> MentionIndex<'a> {
                     .map(leading_token)
                     .filter(|a| entry.anchors.contains(a));
                 let file = Address::parse(id).expect("an ID is an address");
-                match anchor {
-                    Some(a) => offer(
+                // 006 US6 (contracts/syntax.md): `<id>@<key>` is one address when the entry
+                // node exists (the longest key that is one, trailing dots read as punctuation).
+                let entry_key = text[file_end..].strip_prefix('@').and_then(|r| {
+                    let mut k = &r[..r
+                        .find(|c: char| {
+                            !(c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+                        })
+                        .unwrap_or(r.len())];
+                    loop {
+                        if entry.entries.contains(k) {
+                            return Some(k);
+                        }
+                        k = k.strip_suffix('.')?;
+                    }
+                });
+                match (anchor, entry_key) {
+                    (_, Some(k)) => offer(
+                        file_end + 1 + k.len(),
+                        MentionKind::Address,
+                        Address::parse(&format!("{id}@{k}")).unwrap_or(file),
+                    ),
+                    (Some(a), None) => offer(
                         file_end + 1 + a.len(),
                         MentionKind::Address,
                         Address::parse(&format!("{id}#{a}")).unwrap_or(file),
                     ),
-                    None => offer(file_end, MentionKind::Address, file),
+                    (None, None) => offer(file_end, MentionKind::Address, file),
                 }
             }
         }
@@ -1513,6 +1574,8 @@ impl<'a> MentionIndex<'a> {
                 chain.extend(Address::parse(&format!("{id}#{up}")));
             }
             chain.push(Address::file(id));
+        } else if source.is_entry() {
+            chain.extend(doc.containers(source));
         }
         for n in chain.iter().filter_map(|a| g.node(a)) {
             for (to, kind) in g.outgoing(n) {
@@ -2176,7 +2239,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
                 continue;
             };
             let doc = &parsed.documents[di];
-            let Some(item) = index.item_at(doc, innermost(doc, at)) else {
+            let Some(item) = index.mentioning_item(doc, at, innermost(doc, at)) else {
                 continue;
             };
             if in_scope(di, &item) {
@@ -2367,6 +2430,14 @@ pub fn innermost_items(parsed: &Parsed, changed: &[Address]) -> BTreeSet<Address
     let mut outer: BTreeSet<Address> = BTreeSet::new();
     for a in changed {
         crate::work::step(1);
+        if a.is_entry() {
+            // 006 US6: an entry's containers (owner section, its ancestors, the file).
+            crate::work::lookup(docs.len());
+            if let Some(doc) = docs.get(a.doc_id()) {
+                outer.extend(doc.containers(a));
+            }
+            continue;
+        }
         let Some(anchor) = a.anchor() else { continue };
         outer.insert(Address::parse(a.doc_id()).expect("the ID part of an address"));
         crate::work::lookup(docs.len());

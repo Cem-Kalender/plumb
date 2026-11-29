@@ -23,6 +23,7 @@ struct Index<'a> {
     lock: Option<&'a Lock>,
     schema: &'a Schema,
     graph: &'a Graph,
+    docs: &'a [Document],
 }
 
 pub fn check(
@@ -46,6 +47,7 @@ pub fn check(
         lock,
         schema,
         graph,
+        docs,
     };
     for (i, d) in docs.iter().enumerate() {
         for r in d.references() {
@@ -145,6 +147,7 @@ fn check_one(
     let doc_id = target.doc_id();
     let doc_known = ix.anchors.contains_key(doc_id);
     let anchor_known = match target.anchor() {
+        None if target.is_entry() => ix.graph.node(&target).is_some(),
         None => true,
         Some(a) => ix.anchors.get(doc_id).is_some_and(|s| s.contains(a)),
     };
@@ -204,6 +207,18 @@ fn check_one(
                     doc_id: doc_id.to_string(),
                     anchor: target.anchor().map(str::to_string),
                 },
+            )
+            .in_slot(target_slot()),
+        );
+    } else if let Some((message, fix, container)) =
+        crate::numbering::unknown_entry(ix.schema, ix.docs, &target)
+    {
+        // 006 US6 (FR-054): no entry node of that key; a heading-defined key is never an
+        // address, so the suggestion names the address that contains its definition.
+        out.push(
+            Pending::new(
+                at(RuleCode::RefUnknownTarget, raw_target, message, &fix),
+                container.map_or(Hint::None, |c| Hint::Exact(c.to_string())),
             )
             .in_slot(target_slot()),
         );

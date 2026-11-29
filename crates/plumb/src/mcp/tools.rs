@@ -560,7 +560,7 @@ fn review_file(a: &Args<'_>) -> String {
 fn selector_ok(o: &Map<String, Value>) -> bool {
     o.iter().all(|(k, v)| match k.as_str() {
         "doc_types" => v.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
-        "kind" => matches!(v.as_str(), Some("file" | "section" | "any")),
+        "kind" => matches!(v.as_str(), Some("file" | "section" | "entry" | "any")),
         "where" => v.as_array().is_some_and(|a| {
             a.iter().all(|c| {
                 c.as_object().is_some_and(|c| {
@@ -999,7 +999,12 @@ fn keep(spec: &Spec, a: &Args<'_>, list: &ListRef, entry: &Value) -> bool {
         ("stale" | "status" | "check", _) => match a.str("address") {
             None => true,
             Some(addr) => {
-                let inside = |x: &str| x == addr || x.starts_with(&format!("{addr}#"));
+                // 006 US6: a file ID also includes its entries (`<id>@<key>`).
+                let inside = |x: &str| {
+                    x == addr
+                        || x.starts_with(&format!("{addr}#"))
+                        || x.starts_with(&format!("{addr}@"))
+                };
                 // The addresses of an entry: its own fields, or those of the one object it
                 // wraps (an inert pair escalation).
                 let fields = |o: &Map<String, Value>| -> Vec<String> {
@@ -1478,6 +1483,7 @@ fn named(line: &str) -> Vec<&str> {
         })
         .filter(|t| {
             t.contains('#')
+                || t.contains('@')
                 || t.contains('/')
                 || (t.len() > 2
                     && (t.contains('-') || t.contains('.'))

@@ -1,5 +1,6 @@
 //! `plumb link <source> <ref-type> <target>` (FR-035): a frontmatter `refs` entry for a file
-//! source, a marker line at the end of the heading's marker block for a section source.
+//! source, a marker line at the end of the heading's marker block for a section source, and
+//! (006 US6) an inline reference marker in the row or list item of an entry source.
 //! Idempotent: an identical reference already there changes nothing.
 //!
 //! Refusals are the findings validation would give: the source must be an existing,
@@ -17,6 +18,7 @@ use super::{
 use crate::hints::closest;
 use crate::model::{Address, DocId, is_slug};
 use crate::parse::Document;
+use crate::parse::markdown::BlockForm;
 use crate::validate::finding::{Finding, RuleCode};
 use crate::validate::{validate, validate_parsed};
 use crate::{Corpus, Parsed};
@@ -89,6 +91,7 @@ pub(crate) fn syntax_checks(
 /// source's document.
 pub(crate) fn source_document<'p>(
     parsed: &'p Parsed,
+    schema: &crate::schema::Schema,
     src: &Address,
     source: &str,
 ) -> Result<&'p Document, Box<Refusal>> {
@@ -102,7 +105,7 @@ pub(crate) fn source_document<'p>(
         )));
     }
     if g.node(src).is_none() {
-        return Err(Box::new(unknown_address(g, src, source)));
+        return Err(Box::new(unknown_address(parsed, schema, src, source)));
     }
     Ok(parsed
         .documents
@@ -122,6 +125,9 @@ pub(crate) fn text_edit(
     target: &str,
 ) -> Result<Option<FileEdit>, Box<Refusal>> {
     let mut le = LineEdits::default();
+    if let Some(key) = src.entry_key() {
+        return Ok(entry_edit(d, text, src, key, ref_type, target));
+    }
     match src.anchor() {
         None => {
             let mut items = refs_items(d, ref_type).unwrap_or_default();
@@ -150,6 +156,74 @@ pub(crate) fn text_edit(
     Ok(le.into_file_edit(&d.path, text))
 }
 
+/// 006 US6 (FR-053, contracts/syntax.md): an inline reference marker at the end of an entry's
+/// first table cell, or at the end of its list item's first line. `None` when an identical
+/// reference is already declared by the entry.
+fn entry_edit(
+    d: &Document,
+    text: &str,
+    src: &Address,
+    key: &str,
+    ref_type: &str,
+    target: &str,
+) -> Option<FileEdit> {
+    if d.section_refs
+        .iter()
+        .any(|r| r.source == *src && r.ref_type == ref_type && r.target == target)
+    {
+        return None;
+    }
+    let e = d.entry(key).expect("an entry node has an entry");
+    let block = &d.text_blocks[e.block];
+    let line_end = text[e.at..].find('\n').map_or(text.len(), |i| e.at + i);
+    let at = match block.form {
+        BlockForm::TableRow { .. } => first_cell_end(text, e.at, line_end),
+        _ => line_end,
+    };
+    // Before the whitespace that ends the cell or line.
+    let at = at - (text[..at].len() - text[..at].trim_end_matches([' ', '\t']).len());
+    Some(FileEdit {
+        path: d.path.clone(),
+        kind: "modify",
+        before: text.to_string(),
+        edits: vec![super::ByteEdit {
+            start: at,
+            end: at,
+            text: format!(" <!-- plumb:{ref_type} {target} -->"),
+        }],
+        raw: false,
+    })
+}
+
+/// The offset of the `|` that ends the table cell holding offset `at` (the line's end when no
+/// unescaped pipe outside a code span follows).
+fn first_cell_end(text: &str, at: usize, line_end: usize) -> usize {
+    let bytes = text.as_bytes();
+    let mut i = at;
+    let mut ticks = 0usize;
+    while i < line_end {
+        match bytes[i] {
+            b'\\' => i += 1,
+            b'`' => {
+                let n = text[i..line_end].bytes().take_while(|b| *b == b'`').count();
+                ticks = if ticks == 0 {
+                    n
+                } else if ticks == n {
+                    0
+                } else {
+                    ticks
+                };
+                i += n;
+                continue;
+            }
+            b'|' if ticks == 0 => return i,
+            _ => {}
+        }
+        i += 1;
+    }
+    line_end
+}
+
 pub fn link(corpus: &Corpus, source: &str, ref_type: &str, target: &str) -> Edit {
     if let Some(e) = Edit::input_errors(corpus) {
         return e;
@@ -159,7 +233,7 @@ pub fn link(corpus: &Corpus, source: &str, ref_type: &str, target: &str) -> Edit
         Err(r) => return Edit::refused(*r),
     };
     let parsed = corpus.parse();
-    let d = match source_document(&parsed, &src, source) {
+    let d = match source_document(&parsed, &corpus.schema, &src, source) {
         Ok(d) => d,
         Err(r) => return Edit::refused(*r),
     };

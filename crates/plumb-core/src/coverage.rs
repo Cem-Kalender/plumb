@@ -46,6 +46,8 @@ use crate::{Corpus, InputError};
 pub enum NodeKind {
     File,
     Section,
+    /// 006 US6: an entry (one table row or list item of a register).
+    Entry,
     #[default]
     Any,
 }
@@ -172,12 +174,12 @@ impl Default for CoverageRequest {
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct CoverageEntry {
     pub address: Address,
-    /// `file` or `section`.
+    /// `file`, `section` or (006) `entry`.
     pub kind: &'static str,
     /// The document's type, or `null` when it is missing or not declared in plumb.toml.
     pub doc_type: Option<String>,
     pub path: RelPath,
-    /// 1 for a file, the heading line for a section.
+    /// 1 for a file, the heading line for a section, the key's line for an entry.
     pub line: u32,
 }
 
@@ -186,7 +188,7 @@ pub struct CoverageEntry {
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct CoveredEntry {
     pub address: Address,
-    /// `file` or `section`.
+    /// `file`, `section` or (006) `entry`.
     pub kind: &'static str,
     pub doc_type: Option<String>,
     pub path: RelPath,
@@ -431,6 +433,8 @@ fn check(schema: &Schema, req: &CoverageRequest) -> Result<(), CoverageRefusal> 
 struct Info<'a> {
     doc: usize,
     is_file: bool,
+    /// 006 US6.
+    is_entry: bool,
     doc_type: Option<&'a str>,
     path: &'a RelPath,
     line: u32,
@@ -441,7 +445,8 @@ fn matches(s: &Selector, n: &Info<'_>) -> bool {
     let kind = match s.kind {
         NodeKind::Any => true,
         NodeKind::File => n.is_file,
-        NodeKind::Section => !n.is_file,
+        NodeKind::Section => !n.is_file && !n.is_entry,
+        NodeKind::Entry => n.is_entry,
     };
     let typed = s.doc_types.is_empty()
         || n.doc_type
@@ -528,6 +533,12 @@ fn compute(
                 .entry(Address::section(doc_id, &s.anchor))
                 .or_insert(s.heading_line);
         }
+        for e in &d.entries {
+            crate::work::lookup(lines.len());
+            lines
+                .entry(Address::entry(doc_id, &e.key))
+                .or_insert(e.line);
+        }
     }
     let empty = BTreeMap::new();
     // Node i is `NodeIndex::new(i)`; indices follow address order (graph.rs).
@@ -548,6 +559,7 @@ fn compute(
         info.push(Info {
             doc: file,
             is_file: a.is_file(),
+            is_entry: a.is_entry(),
             doc_type: d
                 .doc_type
                 .as_deref()
@@ -751,7 +763,13 @@ fn compute(
         }
         let i = &info[xi];
         let address = g.address(NodeIndex::new(xi)).clone();
-        let kind = if i.is_file { "file" } else { "section" };
+        let kind = if i.is_file {
+            "file"
+        } else if i.is_entry {
+            "entry"
+        } else {
+            "section"
+        };
         let doc_type = i.doc_type.map(str::to_string);
         match best {
             None => uncovered.push(CoverageEntry {

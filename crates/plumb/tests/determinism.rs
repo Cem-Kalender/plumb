@@ -2216,6 +2216,81 @@ fn sweep_006() {
             }
         }
     }
+    // US6 (T066): entry addresses — graph, lock check, mentions, impact and requirements of
+    // entries, coverage with entry selectors, and the findings of the error fixture.
+    for fixture in ["entries", "entries-errors"] {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["validate"][..],
+                &["graph"][..],
+                &["lock", "--check"][..],
+                &["stale"][..],
+                &["mentions", "--all"][..],
+                &["status"][..],
+                &["impact", "register-decisions@ADR-12"][..],
+                &["requirements", "pol-retention#scope"][..],
+                &["impact", "register-decisions@ADR-7"][..],
+                &[
+                    "coverage",
+                    "--from=register",
+                    "--from-kind=entry",
+                    "--to=rule",
+                    "--covered",
+                ][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, &fixture_dir(fixture));
+            }
+        }
+    }
+    // Writes: `link` from an entry, `rename-id` of an entry, `lock`, in any listing order.
+    for args in [
+        &[
+            "link",
+            "register-decisions@ADR-12",
+            "requires",
+            "rule-logging#scope",
+        ][..],
+        &[
+            "rename-id",
+            "register-decisions@ADR-12",
+            "register-decisions@ADR-120",
+        ][..],
+    ] {
+        let written: Vec<std::collections::BTreeMap<String, String>> =
+            [(0usize, Some(1usize)), (1, Some(8)), (2, Some(1))]
+                .iter()
+                .map(|&(l, threads)| {
+                    let dir = tempfile::tempdir().unwrap();
+                    copy_dir(&fixture_dir("entries"), dir.path());
+                    let listers: [&dyn plumb::fs::Lister; 3] = [
+                        &WalkdirLister,
+                        &common::ShuffledLister { seed: 0x9e37_79b9 },
+                        &common::ShuffledLister { seed: 42 },
+                    ];
+                    let out = common::run_cli(args, dir.path(), listers[l], threads);
+                    assert_eq!(out.code, 0, "{args:?}: {}", out.stdout);
+                    let out = common::run_cli(&["lock"], dir.path(), listers[l], threads);
+                    assert_eq!(out.code, 0, "{args:?}: {}", out.stdout);
+                    [
+                        "docs/decisions.md",
+                        "policies/retention.md",
+                        "plumb.lock",
+                        "plumb.snapshot",
+                    ]
+                    .iter()
+                    .map(|f| {
+                        (
+                            f.to_string(),
+                            std::fs::read_to_string(dir.path().join(f)).unwrap(),
+                        )
+                    })
+                    .collect()
+                })
+                .collect();
+        assert!(written.windows(2).all(|w| w[0] == w[1]), "{args:?}");
+    }
     // US3 (T041): not-a-link records (canonical, union-merged, malformed) and scoped names.
     for fixture in [
         "notlinks-basic",

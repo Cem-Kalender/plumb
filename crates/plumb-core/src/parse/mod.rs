@@ -175,6 +175,33 @@ pub struct Document {
     /// 006 data-model.md `Document.managed`: the byte range of plumb's well-formed managed
     /// block (research R1), excluded from everything plumb reads (FR-002).
     pub managed: Option<std::ops::Range<usize>>,
+    /// 006 US6 (FR-050, FR-051): the entries of this register (table-row and list-item
+    /// definitions of numberings with `entries = true`), sorted by key, then source offset.
+    pub entries: Vec<Entry>,
+    /// 006 US6: indices into `entries` sorted by source offset (for [`Document::entry_at`]).
+    pub entry_order: Vec<usize>,
+}
+
+/// 006 US6 data-model.md "Entries": one table-row or list-item definition of a numbering with
+/// `entries = true`. Its address is `<doc-id>@<key>` ([`Address::entry`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub numbering: String,
+    /// The key as written (byte-exact, contracts/syntax.md).
+    pub key: String,
+    /// The entry's text and fingerprint range: the row's source line, or the list item from its
+    /// marker to the next sibling item or the list's end (contracts/syntax.md).
+    pub range: std::ops::Range<usize>,
+    /// Line of the key.
+    pub line: u32,
+    /// Source byte offset of the key.
+    pub at: usize,
+    /// Index into `text_blocks` of the defining row or item.
+    pub block: usize,
+    /// The innermost section containing the entry (`sections` index), `None` for the file.
+    pub owner: Option<usize>,
+    /// Canonical fingerprint of the entry's range (FR-051, 001's canonicalization).
+    pub fingerprint: String,
 }
 
 impl Document {
@@ -182,7 +209,76 @@ impl Document {
         self.id.as_ref().map(Address::file)
     }
 
-    /// All references: frontmatter first, then section markers in document order.
+    /// 006 US6: the address of entry `e` of this document (`None` without a valid ID).
+    pub fn entry_address(&self, e: &Entry) -> Option<Address> {
+        self.id.as_ref().map(|id| Address::entry(id, &e.key))
+    }
+
+    /// 006 US6: the address that contains entry `e`: its owner section, or the file.
+    pub fn entry_owner(&self, e: &Entry) -> Option<Address> {
+        let id = self.id.as_ref()?;
+        Some(match e.owner {
+            Some(i) => Address::section(id, &self.sections[i].anchor),
+            None => Address::file(id),
+        })
+    }
+
+    /// 006 US6: the entry whose row or list item contains source offset `at` (entries never
+    /// overlap, except one block defining keys of two numberings: the first of those).
+    pub fn entry_at(&self, at: usize) -> Option<&Entry> {
+        let n = self
+            .entry_order
+            .partition_point(|&i| self.entries[i].range.start <= at);
+        let start = self.entries[*self.entry_order.get(n.checked_sub(1)?)?]
+            .range
+            .start;
+        self.entry_order[..n]
+            .iter()
+            .rev()
+            .map(|&i| &self.entries[i])
+            .take_while(|e| e.range.start == start)
+            .filter(|e| e.range.contains(&at))
+            .last()
+    }
+
+    /// The addresses that contain `addr` (an address of this document): for a section, its
+    /// enclosing sections (in anchor order) and the file; for an entry (006 US6), its owner
+    /// section, that section's enclosing sections and the file; nothing for the file.
+    pub fn containers(&self, addr: &Address) -> Vec<Address> {
+        let Some(id) = self.id.as_ref() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let anchor = match (addr.anchor(), addr.entry_key()) {
+            (Some(a), _) => Some(a.to_string()),
+            (None, Some(k)) => match self.entry(k) {
+                Some(Entry { owner: Some(i), .. }) => {
+                    let a = self.sections[*i].anchor.as_str().to_string();
+                    out.push(Address::section(id, &self.sections[*i].anchor));
+                    Some(a)
+                }
+                _ => None,
+            },
+            (None, None) => return out,
+        };
+        if let Some(a) = anchor {
+            for up in self.ancestors.get(&a).into_iter().flatten() {
+                out.extend(Address::parse(&format!("{id}#{up}")));
+            }
+        }
+        out.push(Address::file(id));
+        out
+    }
+
+    /// 006 US6: the entry with key `key`, if exactly one is defined (a binary search: entries
+    /// are sorted by key).
+    pub fn entry(&self, key: &str) -> Option<&Entry> {
+        let i = self.entries.partition_point(|e| e.key.as_str() < key);
+        let first = self.entries.get(i).filter(|e| e.key == key)?;
+        (self.entries.get(i + 1).is_none_or(|e| e.key != key)).then_some(first)
+    }
+
+    /// All references: frontmatter first, then section and entry markers in document order.
     pub fn references(&self) -> impl Iterator<Item = &Reference> {
         self.file_refs.iter().chain(self.section_refs.iter())
     }
@@ -190,6 +286,23 @@ impl Document {
 
 /// Parse one file. `content` must already be normalized (see [`crate::normalize`]).
 pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Document {
+    parse_document_with(path, content, schema, &entry_numberings(schema))
+}
+
+/// 006 US6: the numberings with `entries = true`, compiled once for a parse of many files.
+pub fn entry_numberings(schema: &Schema) -> Vec<crate::numbering::CompiledNumbering<'_>> {
+    let mut v = crate::numbering::compile(schema);
+    v.retain(|n| n.numbering.entries);
+    v
+}
+
+/// [`parse_document`] with the entry numberings compiled by the caller ([`entry_numberings`]).
+pub fn parse_document_with(
+    path: &RelPath,
+    content: &str,
+    schema: &Schema,
+    entry_numberings: &[crate::numbering::CompiledNumbering<'_>],
+) -> Document {
     let lines = LineIndex::new(content);
     let md = parse_markdown(content, &lines);
     let mut issues = md.issues;
@@ -246,6 +359,8 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         code_spans: md.code_spans,
         link_dests: md.link_dests,
         managed: md.managed.clone(),
+        entries: Vec::new(),
+        entry_order: Vec::new(),
     };
     // 006 research R4: the mentioning item of a path mention source is the innermost section
     // containing it, by source offset (as for text blocks).
@@ -421,6 +536,59 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
             }
         }
     }
+    // 006 US6 (FR-050, FR-053): entries, and the inline reference markers inside them.
+    for n in entry_numberings {
+        for d in crate::numbering::definitions_in(n, 0, &doc, content) {
+            if matches!(d.form, markdown::BlockForm::Heading { .. }) {
+                continue;
+            }
+            doc.entries.push(Entry {
+                numbering: d.numbering,
+                key: d.key,
+                range: d.range,
+                line: d.line,
+                at: d.at,
+                block: d.block,
+                owner: d.owner,
+                fingerprint: String::new(),
+            });
+        }
+    }
+    doc.entries
+        .sort_by(|a, b| (&a.key, a.range.start).cmp(&(&b.key, b.range.start)));
+    doc.entry_order = (0..doc.entries.len()).collect();
+    doc.entry_order
+        .sort_by_key(|&i| (doc.entries[i].range.start, i));
+    let mut entry_refs = false;
+    for r in md.inline_refs {
+        match (doc.entry_at(r.at), &doc.id) {
+            (Some(e), Some(id)) => {
+                entry_refs = true;
+                doc.section_refs.push(Reference {
+                    source: Address::entry(id, &e.key),
+                    target: r.target,
+                    ref_type: r.ref_type,
+                    origin: Origin::Marker,
+                    loc: loc(r.line),
+                });
+            }
+            (Some(_), None) => doc.unsourced_refs.push(UnsourcedRef {
+                target: r.target,
+                ref_type: r.ref_type,
+                origin: Origin::Marker,
+                loc: loc(r.line),
+            }),
+            (None, _) => {
+                issues.push(markdown::misplaced(r.line, &r.raw));
+                doc.ignored_declarations.push(r.line);
+                doc.ignored_references += 1;
+            }
+        }
+    }
+    if entry_refs {
+        doc.section_refs.sort_by_key(|r| r.loc.line);
+    }
+    doc.ignored_declarations.sort_unstable();
     doc.unsourced_refs.sort_by_key(|r| r.loc.line);
 
     let fm = match (&doc.frontmatter, &md.frontmatter) {
@@ -428,13 +596,20 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         (None, Some(block)) => crate::canon::FrontmatterInput::Raw(&block.text),
         (None, None) => crate::canon::FrontmatterInput::None,
     };
-    let ranges: Vec<std::ops::Range<usize>> =
-        doc.sections.iter().map(|s| s.range.clone()).collect();
-    let (file_fp, section_fps) =
-        crate::canon::fingerprints(content, fm, &ranges, doc.managed.as_ref());
+    let ranges: Vec<std::ops::Range<usize>> = doc
+        .sections
+        .iter()
+        .map(|s| s.range.clone())
+        .chain(doc.entries.iter().map(|e| e.range.clone()))
+        .collect();
+    let (file_fp, fps) = crate::canon::fingerprints(content, fm, &ranges, doc.managed.as_ref());
     doc.fingerprint = file_fp;
-    for (s, fp) in doc.sections.iter_mut().zip(section_fps) {
-        s.fingerprint = fp;
+    let mut fps = fps.into_iter();
+    for s in doc.sections.iter_mut() {
+        s.fingerprint = fps.next().unwrap_or_default();
+    }
+    for e in doc.entries.iter_mut() {
+        e.fingerprint = fps.next().unwrap_or_default();
     }
     doc.findings = issues.into_iter().map(|i| i.at(path)).collect();
     doc
@@ -634,10 +809,12 @@ fn frontmatter_refs(
 /// Parse every file. 006 FR-006: plumb-owned files (only a managed block and whitespace) are
 /// not documents; they are counted (second value).
 pub fn parse_all(files: &[(&RelPath, &str)], schema: &Schema) -> (Vec<Document>, usize) {
+    let entries = entry_numberings(schema);
     let parsed: Vec<Option<Document>> = files
         .par_iter()
         .map(|(path, content)| {
-            (!markdown::plumb_owned(content)).then(|| parse_document(path, content, schema))
+            (!markdown::plumb_owned(content))
+                .then(|| parse_document_with(path, content, schema, &entries))
         })
         .collect();
     let owned = parsed.iter().filter(|d| d.is_none()).count();
@@ -854,6 +1031,70 @@ mod tests {
                 line: 6,
                 found: "a list"
             }]
+        );
+    }
+
+    /// 006 US6: table-row and list-item definitions of a numbering with `entries = true` are
+    /// entries with their own ranges and fingerprints; a heading definition is none; a
+    /// reference marker inside an entry is a reference of the entry, elsewhere misplaced.
+    #[test]
+    fn entries_and_inline_reference_markers() {
+        let mut toml = include_str!("../../../../examples/schema/plumb.toml").to_string();
+        toml.push_str(
+            "\n[numberings.adr]\ndescription = \"D.\"\npattern = \"ADR-[0-9]+\"\nregisters = [\"rule-reg\"]\nentries = true\n",
+        );
+        let schema = parse_schema(&toml).unwrap();
+        let src = "---\nid: rule-reg\ntype: rule\ntitle: R\n---\n# R\n\n## ADR-9 Old\n<!-- plumb:anchor old -->\n\n| Key | Text |\n|-----|------|\n| ADR-1 <!-- plumb:requires rule-x --> | One |\n| ADR-2 | Two |\n| note <!-- plumb:requires rule-y --> | Free |\n\n- ADR-3 Three\n  - nested\n- ADR-4 Four\n";
+        let p = RelPath::new("r.md").unwrap();
+        let d = parse_document(&p, src, &schema);
+        let keys: Vec<(&str, u32, Option<usize>)> = d
+            .entries
+            .iter()
+            .map(|e| (e.key.as_str(), e.line, e.owner))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                ("ADR-1", 13, Some(0)),
+                ("ADR-2", 14, Some(0)),
+                ("ADR-3", 17, Some(0)),
+                ("ADR-4", 19, Some(0)),
+            ]
+        );
+        let e3 = d.entry("ADR-3").unwrap();
+        assert_eq!(&src[e3.range.clone()], "- ADR-3 Three\n  - nested\n");
+        assert_eq!(
+            &src[d.entry("ADR-2").unwrap().range.clone()],
+            "| ADR-2 | Two |\n"
+        );
+        assert!(d.entry("ADR-9").is_none(), "a heading defines no entry");
+        assert_eq!(
+            d.entry_at(e3.range.start + 3).map(|e| e.key.as_str()),
+            Some("ADR-3")
+        );
+        let refs: Vec<(String, &str)> = d
+            .references()
+            .map(|r| (r.source.to_string(), r.target.as_str()))
+            .collect();
+        assert_eq!(refs, [("rule-reg@ADR-1".to_string(), "rule-x")]);
+        let misplaced: Vec<u32> = d
+            .findings
+            .iter()
+            .filter(|f| f.rule == RuleCode::MarkerMisplaced)
+            .map(|f| f.line)
+            .collect();
+        assert_eq!(misplaced, [15]);
+        assert_eq!(d.ignored_declarations, [15]);
+        // Each entry has its own fingerprint; the marker does not change it.
+        let plain = src.replace(" <!-- plumb:requires rule-x -->", "");
+        let d2 = parse_document(&p, &plain, &schema);
+        assert_eq!(
+            d.entry("ADR-1").unwrap().fingerprint,
+            d2.entry("ADR-1").unwrap().fingerprint
+        );
+        assert_ne!(
+            d.entry("ADR-1").unwrap().fingerprint,
+            d.entry("ADR-2").unwrap().fingerprint
         );
     }
 }

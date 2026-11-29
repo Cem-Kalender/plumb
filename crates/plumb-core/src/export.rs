@@ -29,12 +29,12 @@ use crate::{Corpus, InputError};
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct ExportNode {
     pub address: Address,
-    /// `file` or `section`.
+    /// `file`, `section` or (006) `entry`.
     pub kind: &'static str,
     /// The document's type, or `null` when it is missing or not declared in plumb.toml.
     pub doc_type: Option<String>,
     pub path: RelPath,
-    /// 1 for a file, the heading line for a section.
+    /// 1 for a file, the heading line for a section, the key's line for an entry.
     pub line: u32,
     /// The containing node (enclosing section or file); `null` for a file.
     pub parent: Option<Address>,
@@ -157,6 +157,11 @@ pub fn export_parsed(corpus: &Corpus, parsed: &crate::Parsed) -> Export {
                 doc_type.clone(),
             ));
         }
+        // 006 US6: entries, at the line of their key.
+        for e in &d.entries {
+            info.entry(Address::entry(id, &e.key))
+                .or_insert((&d.path, e.line, doc_type.clone()));
+        }
     }
 
     let mut parent: BTreeMap<&Address, &Address> = BTreeMap::new();
@@ -198,7 +203,13 @@ pub fn export_parsed(corpus: &Corpus, parsed: &crate::Parsed) -> Export {
             let (path, line, doc_type) = info.get(a)?;
             Some(ExportNode {
                 address: a.clone(),
-                kind: if a.is_file() { "file" } else { "section" },
+                kind: if a.is_file() {
+                    "file"
+                } else if a.is_entry() {
+                    "entry"
+                } else {
+                    "section"
+                },
                 doc_type: doc_type.clone(),
                 path: (*path).clone(),
                 line: *line,

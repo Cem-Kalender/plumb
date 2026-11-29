@@ -149,7 +149,14 @@ pub fn escalate_pair(corpus: &Corpus, req: &PairRequest<'_>) -> EscalateRun {
     let pairs = crate::stale::pairs(corpus, &parsed, lock);
     let entry = match crate::passed_on::select(&pairs, &dependent, &dependency, origin.as_ref()) {
         Ok(e) => e,
-        Err((code, message)) => return refuse(corpus, code, message),
+        Err((code, message)) => {
+            let note = crate::numbering::unknown_entry_note(
+                &corpus.schema,
+                &parsed,
+                &[&dependent, &dependency],
+            );
+            return refuse(corpus, code, format!("{message}{note}"));
+        }
     };
     match entry.status {
         StaleStatus::Unresolved if entry.current_fp == DELETED => refuse(

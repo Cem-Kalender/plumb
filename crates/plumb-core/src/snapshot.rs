@@ -101,6 +101,12 @@ pub fn node_text(corpus: &Corpus, parsed: &Parsed, address: &Address) -> Option<
         content.get(r.clone())?;
         Some(terminated(&crate::parse::text_outside_block(content, r)))
     };
+    if let Some(key) = address.entry_key() {
+        // 006 US6 (FR-051): the entry's own range.
+        let e = doc.entry(key)?;
+        crate::work::step(doc.entries.len());
+        return cut(e.range.clone());
+    }
     match address.anchor() {
         None => cut(0..content.len()),
         Some(anchor) => {

@@ -709,10 +709,62 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
         ),
         other => unreachable!("unknown tool `{other}`"),
     };
+    let mut input_schema = input_schema;
+    if entries_enabled(schema) {
+        entry_addresses(name, &mut input_schema);
+    }
     ToolDef {
         name,
         description,
         input_schema,
         output_schema: output_schema(command),
+    }
+}
+
+/// 006 US6: whether the schema has a numbering with `entries = true`.
+fn entries_enabled(schema: Option<&Schema>) -> bool {
+    schema.is_some_and(|s| s.numberings.values().any(|n| n.entries))
+}
+
+/// 006 US6 (contracts/mcp.md): with entries enabled, the address parameters of the tools that
+/// accept entry addresses say so, and coverage selectors offer the node kind `entry`.
+fn entry_addresses(tool: &str, input: &mut Value) {
+    const NOTE: &str = " An entry address `<id>@<key>` (one table row or list item of a register, for example `register-decisions@ADR-12`) is accepted too.";
+    const PARAMS: [&str; 8] = [
+        "target",
+        "address",
+        "dependent",
+        "dependency",
+        "origin",
+        "source",
+        "old",
+        "new",
+    ];
+    let accepts = [
+        "link",
+        "impact",
+        "requirements",
+        "stale",
+        "ack",
+        "escalate",
+        "rename_id",
+        "status",
+        "check",
+    ];
+    let Some(props) = input.get_mut("properties").and_then(Value::as_object_mut) else {
+        return;
+    };
+    for (k, v) in props.iter_mut() {
+        if accepts.contains(&tool)
+            && PARAMS.contains(&k.as_str())
+            && let Some(Value::String(d)) = v.get_mut("description")
+        {
+            d.push_str(NOTE);
+        }
+        if tool == "coverage"
+            && let Some(Value::Array(kinds)) = v.pointer_mut("/properties/kind/enum")
+        {
+            kinds.insert(2, Value::from("entry"));
+        }
     }
 }

@@ -50,6 +50,8 @@ impl Rng {
 /// A node as the export describes it.
 struct Node {
     is_file: bool,
+    /// 006 US6.
+    is_entry: bool,
     doc_type: Option<String>,
     fields: BTreeMap<String, FieldValue>,
 }
@@ -70,6 +72,7 @@ fn nodes(corpus: &Corpus) -> BTreeMap<Address, Node> {
                 n.address.clone(),
                 Node {
                     is_file: n.kind == "file",
+                    is_entry: n.kind == "entry",
                     doc_type: n.doc_type.clone(),
                     fields: fields.get(n.address.doc_id()).cloned().unwrap_or_default(),
                 },
@@ -82,7 +85,8 @@ fn selected(s: &Selector, n: &Node) -> bool {
     let kind_ok = match s.kind {
         NodeKind::Any => true,
         NodeKind::File => n.is_file,
-        NodeKind::Section => !n.is_file,
+        NodeKind::Section => !n.is_file && !n.is_entry,
+        NodeKind::Entry => n.is_entry,
     };
     let type_ok =
         s.doc_types.is_empty() || n.doc_type.as_ref().is_some_and(|t| s.doc_types.contains(t));
@@ -371,7 +375,12 @@ fn selector(rng: &mut Rng, schema: &Schema, info: &BTreeMap<Address, Node>) -> S
         doc_types.sort();
         doc_types.dedup();
     }
-    let kind = [NodeKind::Any, NodeKind::File, NodeKind::Section][rng.below(3)];
+    let kind = [
+        NodeKind::Any,
+        NodeKind::File,
+        NodeKind::Section,
+        NodeKind::Entry,
+    ][rng.below(4)];
     let mut where_ = Vec::new();
     if rng.chance(1, 3) {
         // A field value of a random node whose type is selected (or any node).

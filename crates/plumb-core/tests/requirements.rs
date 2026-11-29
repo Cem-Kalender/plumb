@@ -369,6 +369,8 @@ fn default_filter_keeps_every_requirements_result() {
             "managed-block-broken",
             "new-root-dir",
             "onboarding",
+            "review-apply",
+            "entries",
         ]
         .iter()
         .any(|p| name.starts_with(p))

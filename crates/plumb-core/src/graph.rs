@@ -123,6 +123,25 @@ pub fn is_self_reference(doc: &Document, source: &Address, target: &Address) -> 
     if source == target {
         return true;
     }
+    // 006 US6: an entry's containers are its owner section, that section's ancestors and the
+    // file.
+    if let Some(key) = source.entry_key() {
+        if target.doc_id() != source.doc_id() || target.is_entry() {
+            return false;
+        }
+        let Some(target_anchor) = target.anchor() else {
+            return true; // an entry referencing its own file
+        };
+        let Some(owner) = doc.entry(key).and_then(|e| e.owner) else {
+            return false;
+        };
+        let owner = &doc.sections[owner].anchor;
+        return owner.as_str() == target_anchor
+            || doc
+                .ancestors
+                .get(owner.as_str())
+                .is_some_and(|set| set.contains(target_anchor));
+    }
     let Some(anchor) = source.anchor() else {
         return false;
     };
@@ -184,6 +203,20 @@ impl Graph {
                     addresses.insert(addr);
                 }
             }
+            // 006 US6: entry nodes; a key defined twice in the register is ambiguous (as a
+            // duplicate anchor, `numbering.duplicate` reports it).
+            let mut key_count: BTreeMap<&str, usize> = BTreeMap::new();
+            for e in &doc.entries {
+                *key_count.entry(&e.key).or_default() += 1;
+            }
+            for (key, n) in key_count {
+                let addr = Address::entry(id, key);
+                if n > 1 {
+                    ambiguous_sections.insert(addr);
+                } else {
+                    addresses.insert(addr);
+                }
+            }
         }
         let mut graph = DiGraph::new();
         let mut index = BTreeMap::new();
@@ -204,6 +237,22 @@ impl Graph {
                 let parent = s
                     .ancestors
                     .iter()
+                    .map(|a| Address::section(id, a))
+                    .find(|a| g.index.contains_key(a))
+                    .unwrap_or_else(|| Address::file(id));
+                let p = g.index[&parent];
+                g.graph.add_edge(p, c, EdgeKind::Contains);
+            }
+            for e in &doc.entries {
+                let Some(c) = g.node(&Address::entry(id, &e.key)) else {
+                    continue;
+                };
+                // The owner, or (when it is ambiguous) its nearest unambiguous ancestor.
+                let parent = e
+                    .owner
+                    .map(|i| &doc.sections[i])
+                    .into_iter()
+                    .flat_map(|s| std::iter::once(&s.anchor).chain(s.ancestors.iter()))
                     .map(|a| Address::section(id, a))
                     .find(|a| g.index.contains_key(a))
                     .unwrap_or_else(|| Address::file(id));

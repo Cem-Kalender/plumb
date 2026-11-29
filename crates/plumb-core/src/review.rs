@@ -660,7 +660,7 @@ pub fn apply(corpus: &Corpus, text: &str) -> ApplyRun {
     let mut applied: Vec<Applied> = Vec::new();
     for (key, ty, ls) in &accepts {
         let edit = syntax_checks(corpus, &key.0, ty, &key.1).and_then(|src| {
-            let d = source_document(&parsed, &src, &key.0)?;
+            let d = source_document(&parsed, &corpus.schema, &src, &key.0)?;
             let current = texts
                 .get(&d.path)
                 .cloned()

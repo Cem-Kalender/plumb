@@ -77,7 +77,7 @@
           "$ref": "#/$defs/Address"
         },
         "kind": {
-          "description": "`file` or `section`.",
+          "description": "`file`, `section` or (006) `entry`.",
           "type": "string"
         },
         "doc_type": {
@@ -91,7 +91,7 @@
           "$ref": "#/$defs/RelPath"
         },
         "line": {
-          "description": "1 for a file, the heading line for a section.",
+          "description": "1 for a file, the heading line for a section, the key's line for an entry.",
           "type": "integer",
           "format": "uint32",
           "minimum": 0
@@ -126,7 +126,7 @@
       ]
     },
     "Address": {
-      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "description": "`<doc-id>`, `<doc-id>#<anchor-id>` or (006 US6) the entry form `<doc-id>@<key>`. Total order:\nbyte order of the string, so a file sorts directly before its own sections (data-model.md\n`Address`); entries sort after them (`@` is above `#` and `-`).",
       "type": "string"
     },
     "RelPath": {

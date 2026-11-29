@@ -678,6 +678,30 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
          undefined citation. Never cite a key you have not seen defined; when a key is missing, \
          ask the user whether to define it in the register or correct the citation.\n"
     );
+    // 006 US6: how to address one entry, only when a numbering enables entries.
+    if let Some(n) = schema.numberings.values().find(|n| n.entries) {
+        let example = n
+            .registers
+            .iter()
+            .next()
+            .map_or("<register id>", String::as_str);
+        let _ = write!(
+            s,
+            "\nWith entries, each table row and list item that defines a key is its own item, an \
+             entry, addressed as `<register id>@<key>` with the key exactly as the register \
+             writes it (for example {}). Use that address wherever an address is accepted: \
+             references in frontmatter and markers, requirements, impact, link, ack and \
+             rename-id; a change to the row or item is a change of the entry (and of the \
+             sections and file that contain it), so only the entry's dependents become stale. An \
+             entry declares its own references with a marker inside its row or item (`plumb \
+             link <register id>@<key> <reference type> <target>` writes it). A key defined by a \
+             heading is never an entry: address the heading's section (`<id>#<anchor>`). \
+             {mentions} lists a citation of an entry's key as a `key` mention of the entry; in \
+             the graph JSON an entry is a node of `kind` `entry` whose `parent` is the section or \
+             file that contains it.\n",
+            code(&format!("{example}@<key>"))
+        );
+    }
     for n in schema.numberings.values() {
         let mut registers: Vec<String> = n.registers.iter().map(|r| code(r)).collect();
         registers.extend(
@@ -720,6 +744,18 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
             code(&n.pattern),
             registers.join(", "),
         );
+        if n.entries {
+            let register = n
+                .registers
+                .iter()
+                .next()
+                .map_or("<register id>", String::as_str);
+            let _ = writeln!(
+                s,
+                "- Entries: table rows and list items, addressed as {}",
+                code(&format!("{register}@<key>"))
+            );
+        }
     }
 }
 

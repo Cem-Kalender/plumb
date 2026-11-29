@@ -1747,3 +1747,139 @@ fn undefined_citations_through_the_tools() {
         assert_eq!(tree(a.path()), tree(b.path()));
     }
 }
+
+/// 006 US6 (T061, FR-054, contracts/mcp.md): the `link`, `impact`, `requirements`, `stale`,
+/// `ack`, `escalate` and `coverage` tools take entry addresses (`<doc-id>@<key>`) and return
+/// the CLI's JSON; the tool list names the entry form and offers the node kind `entry` only
+/// when the schema enables entries.
+#[test]
+fn entry_tools_equal_the_cli() {
+    fn entries_project(change: bool) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        mcp_session::copy_dir(&common::fixture_dir("entries"), &dir.path().join("kb"));
+        if change {
+            let p = dir.path().join("kb/docs/decisions.md");
+            let t = std::fs::read_to_string(&p).unwrap();
+            std::fs::write(&p, t.replace("seven years", "ten years")).unwrap();
+        }
+        dir
+    }
+    let cases: Vec<(bool, &str, Value, Vec<&str>)> = vec![
+        (
+            false,
+            "link",
+            json!({"source": "register-decisions@ADR-12", "ref_type": "requires", "target": "rule-logging#scope"}),
+            vec![
+                "link",
+                "register-decisions@ADR-12",
+                "requires",
+                "rule-logging#scope",
+            ],
+        ),
+        (
+            false,
+            "impact",
+            json!({"target": "register-decisions@ADR-12"}),
+            vec!["impact", "register-decisions@ADR-12"],
+        ),
+        (
+            false,
+            "requirements",
+            json!({"target": "register-checks@CHK-2"}),
+            vec!["requirements", "register-checks@CHK-2"],
+        ),
+        (
+            false,
+            "impact",
+            json!({"target": "register-decisions@ADR-7"}),
+            vec!["impact", "register-decisions@ADR-7"],
+        ),
+        (
+            true,
+            "stale",
+            json!({"address": "register-decisions@ADR-12"}),
+            vec!["stale"],
+        ),
+        (
+            true,
+            "ack",
+            json!({"dependent": "pol-retention#scope", "dependency": "register-decisions@ADR-12", "reason": "ten years still covers it"}),
+            vec![
+                "ack",
+                "pol-retention#scope",
+                "--on",
+                "register-decisions@ADR-12",
+                "--reason",
+                "ten years still covers it",
+            ],
+        ),
+        (
+            true,
+            "escalate",
+            json!({"dependent": "pol-retention#scope", "dependency": "register-decisions@ADR-12", "question": "Is ten years right?"}),
+            vec![
+                "escalate",
+                "pol-retention#scope",
+                "--on",
+                "register-decisions@ADR-12",
+                "--question",
+                "Is ten years right?",
+            ],
+        ),
+        (
+            false,
+            "coverage",
+            json!({"from": {"doc_types": ["register"], "kind": "entry"}, "to": {"doc_types": ["rule"]}, "covered": true}),
+            vec![
+                "coverage",
+                "--from",
+                "register",
+                "--from-kind",
+                "entry",
+                "--to",
+                "rule",
+                "--covered",
+            ],
+        ),
+    ];
+    for (change, tool, arguments, args) in cases {
+        let (a, b) = (entries_project(change), entries_project(change));
+        let (code, out) = cli(a.path(), "json", &args);
+        let r = mcp_call(b.path(), tool, arguments);
+        let sc = &r["structuredContent"];
+        assert_eq!(sc["exit_code"], json!(code), "{tool}");
+        let mut stripped = sc.clone();
+        for k in ["exit_code", "guidance", "truncation"] {
+            stripped.as_object_mut().unwrap().remove(k);
+        }
+        let want: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(stripped, want, "{tool}: structuredContent ≠ CLI JSON");
+        assert_eq!(
+            tree(a.path()),
+            tree(b.path()),
+            "{tool}: written files differ"
+        );
+    }
+    // The tool list with entries names the entry form and offers `entry`; without, it is the
+    // pre-006 list.
+    let dir = entries_project(false);
+    let steps = vec![Step::Send(
+        json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).to_string(),
+    )];
+    let s = serve(&["--root", "kb"], dir.path(), steps, None, &WalkdirLister);
+    let list: Value = serde_json::from_str(s.stdout.trim_end()).unwrap();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let find = |n: &str| tools.iter().find(|t| t["name"] == n).unwrap().clone();
+    assert!(
+        find("impact")["inputSchema"]["properties"]["target"]["description"]
+            .as_str()
+            .unwrap()
+            .contains("`<id>@<key>`")
+    );
+    assert_eq!(
+        find("coverage")["inputSchema"]["properties"]["from"]["properties"]["kind"]["enum"],
+        json!(["file", "section", "entry", "any"])
+    );
+    let plain = plumb_core::mcp_tools::tools_list(None);
+    assert!(!plain.to_string().contains("`<id>@<key>`"));
+}

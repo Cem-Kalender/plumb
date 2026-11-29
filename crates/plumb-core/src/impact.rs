@@ -192,6 +192,15 @@ pub(crate) fn dropped_declarations(corpus: &Corpus, parsed: &Parsed) -> usize {
                 dropped += 1;
             }
         }
+        for e in &d.entries {
+            crate::work::step(1);
+            let node =
+                d.id.as_ref()
+                    .and_then(|id| graph.node(&Address::entry(id, &e.key)));
+            if node.is_none() {
+                dropped += 1;
+            }
+        }
         dropped += d.rejected_anchors.len();
         for r in d.references() {
             crate::work::lookup(edges.len());
@@ -338,14 +347,19 @@ pub fn impact_changed_parsed(
         notlinks_problems: Vec::new(),
     };
     let mut file_findings = Vec::new();
-    let section = Address::parse(req.target).is_some_and(|a| !a.is_file());
-    let resolved = if section {
+    let part = Address::parse(req.target).filter(|a| !a.is_file());
+    let resolved = if let Some(part) = part {
         Err(refuse(
             RuleCode::RefMalformed,
             req.target,
             format!(
-                "`--changed` takes a whole file, but `{}` is a section",
-                req.target
+                "`--changed` takes a whole file, but `{}` is {}",
+                req.target,
+                if part.is_entry() {
+                    "an entry"
+                } else {
+                    "a section"
+                }
             ),
             "pass the file's corpus-relative path or its ID",
         ))
@@ -426,6 +440,13 @@ fn file_seeds(g: &Graph, doc: &Document, file: &Address) -> Vec<NodeIndex> {
         for s in &doc.sections {
             crate::work::step(1);
             if let Some(n) = g.node(&Address::section(id, &s.anchor)) {
+                seeds.push(n);
+            }
+        }
+        // 006 US6: the file's entries changed with it.
+        for e in &doc.entries {
+            crate::work::step(1);
+            if let Some(n) = g.node(&Address::entry(id, &e.key)) {
                 seeds.push(n);
             }
         }
@@ -520,6 +541,14 @@ pub(crate) fn resolve(
             ),
             "pass the address it was moved or renamed to",
         ));
+    }
+    // 006 US6 (FR-054): an entry address of an existing document without that entry.
+    if let Some((message, fix, container)) =
+        crate::numbering::unknown_entry(&corpus.schema, docs, &addr)
+    {
+        let mut e = refuse(RuleCode::RefUnknownTarget, target, message, &fix);
+        e.suggestion = container.map(|c| c.to_string());
+        return Err(e);
     }
     let file = Address::parse(addr.doc_id()).expect("the ID part of an address is an address");
     if let (Some(anchor), Some(_)) = (addr.anchor(), g.node(&file)) {

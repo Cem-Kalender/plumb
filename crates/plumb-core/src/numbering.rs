@@ -15,6 +15,7 @@ use std::ops::Range;
 
 use regex::Regex;
 
+use crate::model::Address;
 use crate::parse::Document;
 use crate::parse::lines::LineIndex;
 use crate::parse::markdown::{BlockForm, TextBlock};
@@ -852,6 +853,80 @@ pub fn definitions_in(
             line,
             owner: block.owner,
         });
+    }
+    out
+}
+
+/// 006 US6 (FR-054): the address that contains the definition of `key` in document `doc` (by
+/// any numbering it is a register of): the innermost anchored section containing the defining
+/// heading, row or item, or the file. `None` when `doc` defines no such key or has no ID. Used
+/// for the suggestion of an entry address that names no entry node (a heading-defined key).
+pub fn containing_address(schema: &Schema, doc: &Document, key: &str) -> Option<Address> {
+    let id = doc.id.as_ref()?;
+    for n in compile(schema) {
+        if !n.is_register(doc) {
+            continue;
+        }
+        let folded = fold_key(key, n.numbering.case);
+        for (bi, block) in doc.text_blocks.iter().enumerate() {
+            if !defining_form(block.form) {
+                continue;
+            }
+            let Some((k, _)) = defined_key(&n.matcher, doc, bi, block) else {
+                continue;
+            };
+            if fold_key(&k, n.numbering.case) == folded {
+                return Some(match block.owner {
+                    Some(i) => Address::section(id, &doc.sections[i].anchor),
+                    None => Address::file(id),
+                });
+            }
+        }
+    }
+    None
+}
+
+/// 006 US6 (FR-054): why an entry address `<id>@<key>` of an existing document names no entry
+/// node: the message, the fix and the suggestion (the address that contains the key's
+/// definition, for example the anchored section of a heading-defined key). `None` when `addr`
+/// is not an entry address or no document has its ID (the caller's "unknown ID" case).
+pub fn unknown_entry(
+    schema: &Schema,
+    docs: &[Document],
+    addr: &Address,
+) -> Option<(String, String, Option<Address>)> {
+    let key = addr.entry_key()?;
+    let id = addr.doc_id();
+    let doc = docs
+        .iter()
+        .find(|d| d.id.as_ref().is_some_and(|i| i.as_str() == id))?;
+    let container = containing_address(schema, doc, key);
+    let fix = match &container {
+        Some(c) => format!(
+            "`{key}` is not an entry of `{id}` (only table-row and list-item definitions of a numbering with `entries = true` are); use `{c}`, the address that contains it"
+        ),
+        None => format!(
+            "use an existing entry key, or `{id}`; only table-row and list-item definitions of a numbering with `entries = true` are entries"
+        ),
+    };
+    Some((
+        format!("`{id}` has no entry with the key `{key}`"),
+        fix,
+        container,
+    ))
+}
+
+/// 006 US6 (FR-054): the note a refusal of `ack` or `escalate` adds for the entry addresses
+/// among `addrs` that name no entry node: why, and the address that contains the key.
+pub fn unknown_entry_note(schema: &Schema, parsed: &crate::Parsed, addrs: &[&Address]) -> String {
+    let mut out = String::new();
+    for a in addrs {
+        if parsed.graph.node(a).is_some() {
+            continue;
+        }
+        if let Some((message, fix, _)) = unknown_entry(schema, &parsed.documents, a) {
+            let _ = write!(out, "; {message}: {fix}");
+        }
     }
     out
 }

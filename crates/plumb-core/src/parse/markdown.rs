@@ -52,6 +52,22 @@ pub struct ParsedMarkdown {
     pub link_dests: Vec<LinkDest>,
     /// 006 research R1: the byte range of plumb's well-formed managed block (FR-002).
     pub managed: Option<Range<usize>>,
+    /// 006 US6 (FR-053): reference markers written inline in a paragraph, list item or table
+    /// row (not a heading), in source order. Document assembly makes the ones inside an entry
+    /// references of that entry and reports the others as `marker.misplaced`.
+    pub inline_refs: Vec<InlineRef>,
+}
+
+/// 006 US6: an inline reference marker outside a heading (see [`ParsedMarkdown::inline_refs`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InlineRef {
+    pub ref_type: String,
+    pub target: String,
+    pub line: u32,
+    /// Source byte offset of the comment.
+    pub at: usize,
+    /// The comment as written.
+    pub raw: String,
 }
 
 /// 006 data-model.md `CodeSpan`: an inline code span, a path mention source (research R4).
@@ -643,7 +659,7 @@ fn is_mention(raw: &str) -> bool {
 /// The two places a mention marker may stand (contracts/syntax.md "Mention marker grammar").
 const MENTION_FORMS: &str = "inline in the paragraph, heading, list item or table row that names the item (mentions in that block), or alone on a line of the marker block directly under a level-2 to level-6 heading (mentions in that section)";
 
-fn misplaced(line: u32, text: &str) -> Issue {
+pub(crate) fn misplaced(line: u32, text: &str) -> Issue {
     let fix = if is_mention(text) {
         format!("write the mention marker {MENTION_FORMS}")
     } else {
@@ -739,6 +755,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         code_spans: Vec::new(),
         link_dests: Vec::new(),
         managed: None,
+        inline_refs: Vec::new(),
     };
     match managed_block(src) {
         Ok(m) => out.managed = m,
@@ -846,7 +863,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
                 }
                 Event::Text(t) | Event::Code(t) => h.text.push_str(&t),
                 Event::SoftBreak | Event::HardBreak => h.text.push(' '),
-                Event::InlineHtml(html) => inline_html(&html, range.start, lines, &mut out),
+                Event::InlineHtml(html) => inline_html(&html, range.start, lines, &mut out, false),
                 _ => {}
             }
             continue;
@@ -870,7 +887,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
             Event::Start(Tag::HtmlBlock) => html_block = Some((range, Vec::new())),
             Event::InlineHtml(html) => {
                 zone = None;
-                inline_html(&html, range.start, lines, &mut out);
+                inline_html(&html, range.start, lines, &mut out, true);
             }
             Event::Start(
                 Tag::BlockQuote(_)
@@ -918,15 +935,31 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
 }
 
 /// Plumb comments inside a paragraph or heading text (inline HTML): never markers, except a
-/// mention marker (003), which the text collector records. `start` is the source offset of the
-/// inline HTML event.
-fn inline_html(html: &str, start: usize, lines: &LineIndex, out: &mut ParsedMarkdown) {
+/// mention marker (003), which the text collector records, and (006 US6, `entry_place`: not in
+/// a heading) a reference marker, kept as an [`InlineRef`] for document assembly. `start` is
+/// the source offset of the inline HTML event.
+fn inline_html(
+    html: &str,
+    start: usize,
+    lines: &LineIndex,
+    out: &mut ParsedMarkdown,
+    entry_place: bool,
+) {
     for c in plumb_comments(html) {
         let line = lines.line(start + c.range.start);
         let raw = &html[c.range.clone()];
         match c.class {
             // 003: an inline mention marker is valid (recorded with its text block).
             LineClass::Marker(MarkerKind::Mention(_)) => {}
+            LineClass::Marker(MarkerKind::Ref { ref_type, target }) if entry_place => {
+                out.inline_refs.push(InlineRef {
+                    ref_type,
+                    target,
+                    line,
+                    at: start + c.range.start,
+                    raw: raw.to_string(),
+                });
+            }
             LineClass::Marker(kind) => {
                 out.issues.push(misplaced(line, raw));
                 out.ignored_markers.push((kind, line));

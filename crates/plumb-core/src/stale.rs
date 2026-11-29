@@ -256,6 +256,14 @@ pub(crate) fn current_fingerprints(parsed: &Parsed) -> BTreeMap<Address, &str> {
                 fps.insert(a, s.fingerprint.as_str());
             }
         }
+        // 006 US6 (FR-052): entries have their own fingerprints.
+        for e in &d.entries {
+            crate::work::step(1);
+            let a = Address::entry(id, &e.key);
+            if parsed.graph.node(&a).is_some() {
+                fps.insert(a, e.fingerprint.as_str());
+            }
+        }
     }
     fps
 }

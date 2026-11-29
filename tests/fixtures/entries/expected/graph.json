@@ -1,0 +1,252 @@
+{
+  "plumb_format": 1,
+  "command": "graph",
+  "complete": true,
+  "result": {
+    "nodes": [
+      {
+        "address": "pol-retention",
+        "kind": "file",
+        "doc_type": "policy",
+        "path": "policies/retention.md",
+        "line": 1,
+        "parent": null,
+        "fields": {
+          "title": "Retention policy"
+        }
+      },
+      {
+        "address": "pol-retention#scope",
+        "kind": "section",
+        "doc_type": "policy",
+        "path": "policies/retention.md",
+        "line": 11,
+        "parent": "pol-retention",
+        "fields": null
+      },
+      {
+        "address": "register-checks",
+        "kind": "file",
+        "doc_type": "register",
+        "path": "docs/checks.md",
+        "line": 1,
+        "parent": null,
+        "fields": {
+          "title": "Operational checks"
+        }
+      },
+      {
+        "address": "register-checks#daily",
+        "kind": "section",
+        "doc_type": "register",
+        "path": "docs/checks.md",
+        "line": 8,
+        "parent": "register-checks",
+        "fields": null
+      },
+      {
+        "address": "register-checks@CHK-1",
+        "kind": "entry",
+        "doc_type": "register",
+        "path": "docs/checks.md",
+        "line": 11,
+        "parent": "register-checks#daily",
+        "fields": null
+      },
+      {
+        "address": "register-checks@CHK-2",
+        "kind": "entry",
+        "doc_type": "register",
+        "path": "docs/checks.md",
+        "line": 12,
+        "parent": "register-checks#daily",
+        "fields": null
+      },
+      {
+        "address": "register-checks@CHK-3",
+        "kind": "entry",
+        "doc_type": "register",
+        "path": "docs/checks.md",
+        "line": 15,
+        "parent": "register-checks#daily",
+        "fields": null
+      },
+      {
+        "address": "register-decisions",
+        "kind": "file",
+        "doc_type": "register",
+        "path": "docs/decisions.md",
+        "line": 1,
+        "parent": null,
+        "fields": {
+          "title": "Decision register"
+        }
+      },
+      {
+        "address": "register-decisions#log",
+        "kind": "section",
+        "doc_type": "register",
+        "path": "docs/decisions.md",
+        "line": 10,
+        "parent": "register-decisions",
+        "fields": null
+      },
+      {
+        "address": "register-decisions#retired",
+        "kind": "section",
+        "doc_type": "register",
+        "path": "docs/decisions.md",
+        "line": 22,
+        "parent": "register-decisions",
+        "fields": null
+      },
+      {
+        "address": "register-decisions@ADR-1",
+        "kind": "entry",
+        "doc_type": "register",
+        "path": "docs/decisions.md",
+        "line": 15,
+        "parent": "register-decisions#log",
+        "fields": null
+      },
+      {
+        "address": "register-decisions@ADR-11",
+        "kind": "entry",
+        "doc_type": "register",
+        "path": "docs/decisions.md",
+        "line": 18,
+        "parent": "register-decisions#log",
+        "fields": null
+      },
+      {
+        "address": "register-decisions@ADR-12",
+        "kind": "entry",
+        "doc_type": "register",
+        "path": "docs/decisions.md",
+        "line": 19,
+        "parent": "register-decisions#log",
+        "fields": null
+      },
+      {
+        "address": "register-decisions@ADR-13",
+        "kind": "entry",
+        "doc_type": "register",
+        "path": "docs/decisions.md",
+        "line": 20,
+        "parent": "register-decisions#log",
+        "fields": null
+      },
+      {
+        "address": "register-decisions@ADR-2",
+        "kind": "entry",
+        "doc_type": "register",
+        "path": "docs/decisions.md",
+        "line": 16,
+        "parent": "register-decisions#log",
+        "fields": null
+      },
+      {
+        "address": "register-decisions@ADR-3",
+        "kind": "entry",
+        "doc_type": "register",
+        "path": "docs/decisions.md",
+        "line": 17,
+        "parent": "register-decisions#log",
+        "fields": null
+      },
+      {
+        "address": "register-standards",
+        "kind": "file",
+        "doc_type": "register",
+        "path": "docs/standards.md",
+        "line": 1,
+        "parent": null,
+        "fields": {
+          "title": "Standards"
+        }
+      },
+      {
+        "address": "register-standards#std-1",
+        "kind": "section",
+        "doc_type": "register",
+        "path": "docs/standards.md",
+        "line": 8,
+        "parent": "register-standards",
+        "fields": null
+      },
+      {
+        "address": "rule-logging",
+        "kind": "file",
+        "doc_type": "rule",
+        "path": "rules/logging.md",
+        "line": 1,
+        "parent": null,
+        "fields": {
+          "title": "Log access to customer records"
+        }
+      },
+      {
+        "address": "rule-logging#scope",
+        "kind": "section",
+        "doc_type": "rule",
+        "path": "rules/logging.md",
+        "line": 8,
+        "parent": "rule-logging",
+        "fields": null
+      }
+    ],
+    "edges": [
+      {
+        "from": "pol-retention",
+        "to": "register-checks@CHK-2",
+        "type": "requires",
+        "class": "hard",
+        "path": "policies/retention.md",
+        "line": 7
+      },
+      {
+        "from": "pol-retention#scope",
+        "to": "register-decisions@ADR-12",
+        "type": "requires",
+        "class": "hard",
+        "path": "policies/retention.md",
+        "line": 13
+      },
+      {
+        "from": "register-checks@CHK-2",
+        "to": "rule-logging",
+        "type": "requires",
+        "class": "hard",
+        "path": "docs/checks.md",
+        "line": 12
+      },
+      {
+        "from": "register-decisions#retired",
+        "to": "rule-logging",
+        "type": "see-also",
+        "class": "soft",
+        "path": "docs/decisions.md",
+        "line": 24
+      },
+      {
+        "from": "register-decisions@ADR-3",
+        "to": "rule-logging",
+        "type": "requires",
+        "class": "hard",
+        "path": "docs/decisions.md",
+        "line": 17
+      },
+      {
+        "from": "rule-logging#scope",
+        "to": "register-standards#std-1",
+        "type": "requires",
+        "class": "hard",
+        "path": "rules/logging.md",
+        "line": 10
+      }
+    ],
+    "cycles": [],
+    "findings": []
+  },
+  "errors": []
+}
