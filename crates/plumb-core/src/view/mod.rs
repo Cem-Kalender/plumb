@@ -556,7 +556,7 @@ pub fn build(corpus: &crate::Corpus, input: &ViewInput) -> View {
                 body: input.text.then(|| {
                     files
                         .get(&n.path)
-                        .map(|c| body::blocks(c))
+                        .map(|c| body::blocks(&crate::parse::text_outside_block(c, 0..c.len())))
                         .unwrap_or_default()
                 }),
             }

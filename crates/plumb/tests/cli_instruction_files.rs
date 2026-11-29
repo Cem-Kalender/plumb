@@ -710,3 +710,43 @@ fn batch_failure_leaves_the_corpus_files_unwritten() {
     }
     assert!(after.contains_key(".agents/skills/plumb/SKILL.md"));
 }
+
+/// US1 review: `rename-id` across an instruction file with a block refreshes its `src` (the
+/// block is not part of `src`), so `plumb lock --check` still matches afterwards.
+#[test]
+fn rename_id_across_a_block_file_keeps_the_lock_matching() {
+    let (_d, p) = project("instruction-files");
+    let agents = read(&p, "AGENTS.md").replace(
+        "title: Agent instructions\n",
+        "title: Agent instructions\nrefs:\n  requires:\n    - def-register\n",
+    );
+    write(&p, "AGENTS.md", &agents);
+    assert_eq!(run(&p, &["lock"]).code, 0);
+    let out = run(&p, &["rename-id", "def-register", "def-registry"]);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(read(&p, "AGENTS.md").contains("    - def-registry\n"));
+    assert!(read(&p, "AGENTS.md").contains(BEGIN));
+    let check = run(&p, &["lock", "--check"]);
+    assert_eq!(check.code, 0, "{}", check.stdout);
+}
+
+/// US1 review: the texts plumb shows agents (requirements, view) never include plumb's block.
+#[test]
+fn texts_shown_to_agents_leave_the_block_out() {
+    let root = fixture_dir("instruction-files");
+    let (code, v) = json_of(&root, &["requirements", "rule-retention"]);
+    assert_eq!(code, 0, "{v}");
+    let s = v.to_string();
+    assert!(s.contains("Run the checks before you finish."), "{s}");
+    assert!(
+        !s.contains("plumb plugin") && !s.contains("SKILL.md"),
+        "{s}"
+    );
+    let d = tempfile::tempdir().unwrap();
+    let html = d.path().join("view.html");
+    let out = run(&root, &["view", "--out", html.to_str().unwrap()]);
+    assert!(out.code <= 1, "{}", out.stdout);
+    let page = std::fs::read_to_string(&html).unwrap();
+    assert!(page.contains("Run the checks before you finish."));
+    assert!(!page.contains("SKILL.md"), "the view shows plumb's block");
+}

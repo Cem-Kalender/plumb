@@ -319,10 +319,13 @@ impl<'a> Ctx<'a> {
         crate::work::lookup(self.spans.len());
         let (path, range) = self.spans.get(a)?;
         let content = self.corpus.files().get(*path)?;
-        match range {
-            None => Some(body(content).to_string()),
-            Some(r) => content.get(r.clone()).map(str::to_string),
-        }
+        // 006 FR-002: plumb's managed block is never part of a requirement's text.
+        let range = match range {
+            None => content.len() - body(content).len()..content.len(),
+            Some(r) => r.clone(),
+        };
+        content.get(range.clone())?;
+        Some(crate::parse::text_outside_block(content, range))
     }
 
     /// The 0-1 BFS from the item addresses `targets` (each with its subsections; a section

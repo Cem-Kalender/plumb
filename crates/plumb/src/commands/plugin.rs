@@ -286,6 +286,10 @@ fn write(
     batch: CorpusBatch,
     errors: &mut Vec<OutputError>,
 ) -> Vec<PluginPath> {
+    // `p.path` is project-relative and the batch's paths are corpus-relative; they compare
+    // equal because a corpus block file exists only when the corpus root is the project
+    // directory (`AGENTS.md`/`GEMINI.md` are written at the project root, and `corpus_batch`
+    // refuses a corpus block path with a directory component).
     let in_batch = |p: &PluginPath| {
         batch
             .plan

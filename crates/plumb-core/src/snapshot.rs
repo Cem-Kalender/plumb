@@ -98,15 +98,8 @@ pub fn node_text(corpus: &Corpus, parsed: &Parsed, address: &Address) -> Option<
     let content = corpus.files().get(&doc.path)?;
     // 006 FR-002: plumb's managed block is cut out before the final newline rule.
     let cut = |r: std::ops::Range<usize>| -> Option<String> {
-        let text = match &doc.managed {
-            Some(m) if m.start >= r.start && m.end <= r.end => format!(
-                "{}{}",
-                content.get(r.start..m.start)?,
-                content.get(m.end..r.end)?
-            ),
-            _ => content.get(r)?.to_string(),
-        };
-        Some(terminated(&text))
+        content.get(r.clone())?;
+        Some(terminated(&crate::parse::text_outside_block(content, r)))
     };
     match address.anchor() {
         None => cut(0..content.len()),

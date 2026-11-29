@@ -23,7 +23,6 @@ use super::{
     Edit, EditPlan, LineEdits, Refusal, line_starts, line_text, refs_lists, replace_id_value,
     replace_marker_arg, set_line, unknown_address, write_refs_list,
 };
-use crate::canon::source_hash;
 use crate::lockfile::{Lock, LockEdge, render_lock};
 use crate::model::{Address, DocId};
 use crate::parse::{Origin, RawScalar};
@@ -328,7 +327,11 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
             })
             .collect();
         for fe in &files {
-            let (before, after) = (source_hash(&fe.before), source_hash(&fe.after()));
+            // The lock's `src` leaves plumb's managed block out (006 FR-002): hash alike.
+            let (before, after) = (
+                crate::parse::file_src(&fe.before),
+                crate::parse::file_src(&fe.after()),
+            );
             for (a, n) in out.nodes.iter_mut() {
                 if a.is_file() && n.path == fe.path && n.src.as_deref() == Some(before.as_str()) {
                     n.src = Some(after.clone());

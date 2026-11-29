@@ -858,8 +858,10 @@ expected outcome for every planted item.
 - **SC-010** (no regression, determinism): for corpora without instruction files, numberings,
   `plumb.notlinks` or path references, every existing golden and fixture result is unchanged
   except for the additive fields and fixed guide text listed in contracts/cli.md and
-  contracts/mcp.md, the example-schema lines every fixture schema copies (FR-008), and the guide
-  section for the new `instructions` document type (checked by a test that diffs old and new
+  contracts/mcp.md, the example-schema lines every fixture schema copies (FR-008), the guide
+  section for the new `instructions` document type, the new `frontmatter.missing` fix text
+  (FR-001a, US1 scenario 9; T022), and the `instructions` type wherever a fix, hint or output
+  lists the schema's document types (checked by a test that diffs old and new
   goldens and allows only those; fixtures that contain markdown links or code spans naming
   corpus files are corpora with path references and get hand-written expectations instead);
   every exit code and every finding is unchanged; all new outputs are byte-identical across runs

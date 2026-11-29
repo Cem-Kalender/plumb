@@ -657,6 +657,28 @@ fn doc_type_list(schema: &Schema) -> String {
         .join(", ")
 }
 
+/// 006 FR-002: `content[range]` with plumb's managed block (as the corpus reads it) cut out:
+/// the text plumb shows of a file or section (requirements, view, snapshot) never holds it.
+pub fn text_outside_block(content: &str, range: std::ops::Range<usize>) -> String {
+    match markdown::managed_block(content) {
+        Ok(Some(m)) if m.start >= range.start && m.end <= range.end => {
+            format!(
+                "{}{}",
+                &content[range.start..m.start],
+                &content[m.end..range.end]
+            )
+        }
+        _ => content[range].to_string(),
+    }
+}
+
+/// 006 FR-002: the source hash of a file's normalized content with plumb's managed block left
+/// out, exactly as [`Document::src`] is computed; every comparison with a lock `src` uses it.
+pub fn file_src(content: &str) -> String {
+    let managed = markdown::managed_block(content).ok().flatten();
+    crate::canon::source_hash(&without(content, managed.as_ref()))
+}
+
 /// `content` with the byte range `managed` (plumb's block) left out.
 pub(crate) fn without<'a>(
     content: &'a str,
