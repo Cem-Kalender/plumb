@@ -65,8 +65,10 @@ named in the file.
 counted as unlinked; the `link-mentions` next step text also names undefined citations in touched
 files (advisory ones never block anything).
 
-Post-edit hook: the 003 mention block also lists path and key mentions and undefined citations
-of the edited file, with the third resolution (`plumb notlink …`); under the same cap.
+Post-edit hook: the 003 mention block also lists path and key mentions (in the edited file and,
+as 003, inbound ones of its changed items) and the undefined citations **in the edited file
+only** (never inbound), with the third resolution (`plumb notlink …`); under the same cap. Full
+undefined-citation lists are in `plumb mentions` and `plumb status` (FR-036).
 
 `graph`: nodes gain `kind: "entry"` (US6), with `parent` the owner; `impact`, `requirements`,
 `stale`, `coverage` entries may carry entry addresses.

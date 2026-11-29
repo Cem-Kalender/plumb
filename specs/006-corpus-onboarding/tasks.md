@@ -28,7 +28,7 @@ goldens, committed JSON Schemas and coverage in the determinism sweep (`sweep_00
 - **[P]**: can run in parallel (different files, no dependency on an incomplete task)
 - **[Story]**: user story from spec.md (US1–US6)
 - **[LEAD]**: run by the project lead, not by a builder
-- **[CUT]**: may be cut or deferred with its story (US6)
+- **[LAST]**: lowest priority, built last, not optional (US6)
 
 ## Path Conventions
 
@@ -157,7 +157,7 @@ suggestions recorded by `notlink`.
 
 - [ ] T042 [P] [US4] Fixture `tests/fixtures/review-apply/` with a review file deciding every suggestion and `bad-reviews/` (one file per refusal code of contracts/files.md except `review.accept-undefined`, which is tested in T057, plus a file with several bad lines, plus a re-apply of an already-applied file with rejects → counted, nothing written), hand-written expected results.
 - [ ] T043 [P] [US4] Equivalence test `crates/plumb/tests/review_apply_equivalence.rs`: applying the review file produces byte-identical files to the sequence of `plumb link` (in key order) and `plumb notlink` calls, on `review-apply` and on `tests/fixtures/onboarding/` with `expected/decisions.jsonl`; second apply writes nothing; partial files leave undecided suggestions untouched; no reference exists without an accept line (FR-045).
-- [ ] T044 [P] [US4] Refusal tests `crates/plumb/tests/cli_mentions_review.rs`: every bad review → exit 1, nothing written (files and `plumb.notlinks` byte-identical), every bad line listed sorted; a combined `constraint.max` violation names every contributing line (research R11); MCP `mentions_apply` same results.
+- [ ] T044 [P] [US4] Refusal tests `crates/plumb/tests/cli_mentions_review.rs`: every bad review → exit 1, nothing written (files and `plumb.notlinks` byte-identical), every bad line listed sorted; spec US4 scenario 7: a combined `constraint.max` violation from two accepts, each acceptable alone, is refused with `review.link-refused` on both lines and nothing written (research R11); MCP `mentions_apply` same results.
 
 ### Implementation
 
@@ -188,7 +188,7 @@ apply + validate + lock (SC-004).
 - [ ] T054 [US5] `crates/plumb-core/src/numbering.rs`: pattern-subset lexical check and compilation with `regex` (`unicode(false)`, research R6), definitions from `TextBlock.form` (FR-031; data-model.md `Definition.form`), `KeyIndex`, `numbering.duplicate`, `numbering.unknown-register`.
 - [ ] T055 [US5] Parse `[numberings.<name>]` in `crates/plumb-core/src/schema/parse.rs` with every error code of contracts/schema-toml.md.
 - [ ] T056 [US5] Citations in `crates/plumb-core/src/mentions.rs`: fourth candidate source with tie order Address > Key > Name > Term, resolution per FR-033 with scopes (T011), `key` mentions, `UndefinedCitation` with deterministic hint, `ambiguous_keys`, dismissal via `plumb.notlinks` (`to = <numbering>:<key>`), `citation.undefined` findings for `undefined = "finding"` in `crates/plumb-core/src/validate/`.
-- [ ] T057 [US5] Outputs: `mentions` fields `undefined`, `ambiguous_keys`, counts; status `mentions.undefined`; post-edit block; MCP; review lines with `kind: "undefined"` (reject-only; the `review.accept-undefined` bad-review fixture and test are written first in this task); schemas and rendering.
+- [ ] T057 [US5] Outputs: `mentions` fields `undefined`, `ambiguous_keys`, counts; status `mentions.undefined`; post-edit block with the undefined citations of the edited file only (hook test: an undefined citation in another file, even one citing a key of the edited register, is not listed; FR-036); MCP; review lines with `kind: "undefined"` (reject-only; the `review.accept-undefined` bad-review fixture and test are written first in this task); schemas and rendering.
 - [ ] T058 [US5] Guide section "Numbered items" (schema-derived) in `crates/plumb-core/src/guide.rs`; `docs/mentions.md` section "Numberings".
 - [ ] T059 [US5] Determinism: numbering fixtures in `sweep_006`.
 
@@ -196,23 +196,23 @@ apply + validate + lock (SC-004).
 
 ---
 
-## Phase 8: User Story 6 — Address a single entry of a large register (P3) [CUT]
+## Phase 8: User Story 6 — Address a single entry of a large register (P3) [LAST]
 
-**Goal**: FR-050–FR-055. **Independent test**: spec US6 Independent Test (SC-008). Starts only
-after US1–US5 are merged and the lead confirms; the whole phase may be cut or deferred.
+**Goal**: FR-050–FR-055. **Independent test**: spec US6 Independent Test (SC-008). Starts after the
+US5 checkpoint passes; lowest priority but part of this spec (lead decision 2026-11-29).
 
 ### Tests (write first, must fail)
 
-- [ ] T060 [P] [US6] [CUT] Fixture `tests/fixtures/entries/` (table, list and heading registers with `entries = true`; references to entries from frontmatter and markers; an inline reference marker in a row; a marker in a non-entry row → `marker.misplaced`; a key outside the alphabet → `entries-key-alphabet`), with expected graph, lock and snapshot lines.
-- [ ] T061 [P] [US6] [CUT] Staleness tests `crates/plumb/tests/cli_entries.rs` on the 10,000-line register of the onboarding generator: change `ADR-13` → nothing stale; change `ADR-12` → exactly its dependents, old/new text of the row only; `requirements` shows the row only (SC-008); `impact` of an entry includes owner dependents; `rename-id` of an entry address; link from an entry source writes the inline marker.
+- [ ] T060 [P] [US6] [LAST] Fixture `tests/fixtures/entries/` (table, list and heading registers with `entries = true`; references to entries from frontmatter and markers; an inline reference marker in a row; a marker in a non-entry row → `marker.misplaced`; a key outside the alphabet → `entries-key-alphabet`), with expected graph, lock and snapshot lines.
+- [ ] T061 [P] [US6] [LAST] Staleness tests `crates/plumb/tests/cli_entries.rs` on the 10,000-line register of the onboarding generator: change `ADR-13` → nothing stale; change `ADR-12` → exactly its dependents, old/new text of the row only; `requirements` shows the row only (SC-008); `impact` of an entry includes owner dependents; `rename-id` of an entry address; link from an entry source writes the inline marker.
 
 ### Implementation
 
-- [ ] T062 [US6] [CUT] `Address` entry form `<doc-id>@<key>` in `crates/plumb-core/src/model.rs` (data-model.md `Address`, key alphabet `[A-Za-z0-9._-]+`; schema error `entries-key-alphabet` in `crates/plumb-core/src/schema/parse.rs`), parsing everywhere addresses are accepted (CLI targets, markers, frontmatter refs, MCP).
-- [ ] T063 [US6] [CUT] Entry nodes and `Contains` edges in `crates/plumb-core/src/graph.rs`; entry fingerprints in `crates/plumb-core/src/canon.rs`; lock lines in `crates/plumb-core/src/lockfile.rs`; `stale::current_fingerprints`; snapshot `node_text` entry branch.
-- [ ] T064 [US6] [CUT] Inline reference markers inside entries (`crates/plumb-core/src/parse/markdown.rs`) and `link` with an entry source (`crates/plumb-core/src/edit/link.rs`); `rename-id` for entry addresses (`crates/plumb-core/src/edit/rename.rs`), rewriting the key in the definition.
-- [ ] T065 [US6] [CUT] `key` mentions target entries; `coverage` node kind `entry`; `view` shows entries; JSON `kind: "entry"`; schemas; guide addressing text.
-- [ ] T066 [US6] [CUT] Determinism and benchmark: entries fixtures in `sweep_006`; gungraun case for a 10,000-line register.
+- [ ] T062 [US6] [LAST] `Address` entry form `<doc-id>@<key>` in `crates/plumb-core/src/model.rs` (data-model.md `Address`, key alphabet `[A-Za-z0-9._-]+`; schema error `entries-key-alphabet` in `crates/plumb-core/src/schema/parse.rs`), parsing everywhere addresses are accepted (CLI targets, markers, frontmatter refs, MCP).
+- [ ] T063 [US6] [LAST] Entry nodes and `Contains` edges in `crates/plumb-core/src/graph.rs`; entry fingerprints in `crates/plumb-core/src/canon.rs`; lock lines in `crates/plumb-core/src/lockfile.rs`; `stale::current_fingerprints`; snapshot `node_text` entry branch.
+- [ ] T064 [US6] [LAST] Inline reference markers inside entries (`crates/plumb-core/src/parse/markdown.rs`) and `link` with an entry source (`crates/plumb-core/src/edit/link.rs`); `rename-id` for entry addresses (`crates/plumb-core/src/edit/rename.rs`), rewriting the key in the definition.
+- [ ] T065 [US6] [LAST] `key` mentions target entries; `coverage` node kind `entry`; `view` shows entries; JSON `kind: "entry"`; schemas; guide addressing text.
+- [ ] T066 [US6] [LAST] Determinism and benchmark: entries fixtures in `sweep_006`; gungraun case for a 10,000-line register.
 
 **Checkpoint**: US6 independently testable; exit gate passes.
 
@@ -222,7 +222,7 @@ after US1–US5 are merged and the lead confirms; the whole phase may be cut or 
 
 - [ ] T067 [P] gungraun benchmarks in `crates/plumb-core/benches/instructions.rs` (full validation and graph build on the `--onboarding` corpus with register and numberings, path + key scan, post-edit with mentions, apply of 1,500 decisions) and wallclock numbers on reference hardware in `docs/benchmarks.md` "Onboarding (006)"; confirm FR-063 / SC-009.
 - [ ] T068 [P] Full determinism sweep `sweep_006` over every new fixture and output; a golden-diff test asserting that, for pre-006 fixtures, the only differences from the 0.1.1 goldens are the additive fields and guide text listed in contracts/cli.md and contracts/mcp.md, and no exit code or finding changed (SC-010).
-- [ ] T069 [P] Docs: `docs/mentions.md` complete, README commands table (`notlink`, `mentions --review|--apply`), `docs/lock-format.md` (`plumb.notlinks`), `docs/exit-codes.md`, `CHANGELOG.md` entry for 006 (additive within format 1; new kind and status values).
+- [ ] T069 [P] Docs: `docs/mentions.md` complete, README commands table (`notlink`, `mentions --review|--apply`), `docs/lock-format.md` (`plumb.notlinks`), `docs/exit-codes.md`, `CHANGELOG.md` entry for 006 (additive within format 1; new kind and status values; forward-compatibility note: a lock with entry lines, produced only by schemas with `entries = true`, is rejected by plumb older than 006).
 - [ ] T070 Constitution review of `git diff main...HEAD` (Principles I–VIII, plan.md "Under strain") recorded in plan.md Complexity Tracking.
 - [ ] T071 Quickstart run (`specs/006-corpus-onboarding/quickstart.md` sections 1–5) on a scratch copy of the onboarding fixture; record the outcome in quickstart.md.
 
@@ -244,7 +244,7 @@ after US1–US5 are merged and the lead confirms; the whole phase may be cut or 
   tested earlier, but the story is delivered whole.
 - **US5** depends on Phase 2 (T008, T010, T011) and, for undefined-citation dismissal and review
   lines, on US3/US4; its core (numbering, citations) can start in parallel with US3.
-- **US6** [CUT] depends on US5 (definitions) and on US1–US5 being merged.
+- **US6** [LAST] depends on US5 (definitions); starts after the US5 checkpoint passes.
 - **Polish** after the last delivered story; **Acceptance** after Polish.
 
 ## Parallel Example: Wave after Phase 2
@@ -264,11 +264,11 @@ file (`mentions.rs`, `schema/parse.rs`) are sequential.
 1. **MVP**: Phase 1–2, US1 + US2: instruction files in the corpus and their hub links visible.
 2. **Onboarding cost**: US3 + US4: false suggestions cleared, one-command apply (SC-002, SC-004).
 3. **Correctness signal**: US5 (SC-003, SC-005).
-4. **Optional depth**: US6 if the lead confirms after the A/B result.
+4. **Depth**: US6 after the US5 checkpoint; the A/B run (Phase 10) uses the build with US6.
 5. Each story ends at a checkpoint reviewed before the next one starts.
 
 ## Notes
 
-- Task counts: Setup 5, Foundational 8, US1 12, US2 7, US3 10, US4 9, US5 9, US6 7 [CUT],
+- Task counts: Setup 5, Foundational 8, US1 12, US2 7, US3 10, US4 9, US5 9, US6 7 [LAST],
   Polish 5, Acceptance 2 — 74 in total.
 - No task changes 001–005 behaviour for corpora without the new inputs (T006 guard).

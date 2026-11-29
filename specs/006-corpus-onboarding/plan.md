@@ -18,7 +18,7 @@
   - `plumb.notlinks` on a small generic record-file module (R10); `dismissed` status;
   - review lines and bulk apply on one parse with a split `link` (R11);
   - entries: a third address form `<doc-id>@<key>`, entry nodes, lock and snapshot entries,
-    inline reference markers in entries (R12), last and cuttable.
+    inline reference markers in entries (R12), built last.
 - **CLI additions** (`plumb`, thin): `mentions --review|--apply`, `notlink`, the narrowed
   `plugin-in-corpus` check (R3), MCP `mentions_apply` and `notlink`, post-edit block additions.
 - **Dependencies**: `regex` (direct, plumb-core; already in `Cargo.lock`) and `globset` (added to
@@ -175,7 +175,7 @@ scripted grading against the truth set; results in `evals/agent/results/after-00
 3. US1 (block + plugin) and US2 (path mentions) in parallel.
 4. US3 (notlinks + scopes + case), then US4 (review/apply; needs US3 for rejections).
 5. US5 (numberings), independent of US3/US4 after the foundation.
-6. US6 (entries), cuttable: only after US1–US5 are merged and the lead confirms.
+6. US6 (entries), lowest priority, not optional: starts after the US5 checkpoint passes.
 7. Polish: docs, migration notes, determinism sweep, benchmarks; then the A/B run ([LEAD]).
 
 ## Decisions made at plan time

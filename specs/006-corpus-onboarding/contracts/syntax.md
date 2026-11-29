@@ -83,6 +83,11 @@ address (longest).
 | list item | from the item's marker to the start of the next sibling item or the list's end |
 | heading | the heading's section range (as an unanchored heading would have) |
 
+Forward compatibility: only schemas with `entries = true` produce entry lines in the lock and
+snapshot. A plumb older than 006 rejects such a lock (strict reader), as it already rejects such
+a schema (`unknown-key`); the CHANGELOG states this. Corpora without entries keep a lock that every
+1.x reader accepts.
+
 Graph: node kind `entry`, `Contains` edge from the owner section (or file). Propagation as
 sections (001/FR-015): an entry change is a change of its owners. Lock: `{"node":"decisions@ADR-12",
 "path":"docs/decisions.md","fp":"…"}` (no `src`). Snapshot: `@ decisions@ADR-12 <fp>` with the

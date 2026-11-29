@@ -183,7 +183,7 @@ lock reader learns one address form. Snapshot: `node_text` for an entry is the r
 byte range (heading definitions: the section's range). Fingerprint: canon tokens in the entry's
 range (the same offset split as sections).
 
-Older plumb binaries reject a lock with entry addresses (strict reader). This only happens when a
+Accepted by the lead (2026-11-29). Older plumb binaries reject a lock with entry addresses (strict reader). This only happens when a
 schema enables `entries`, which an older binary rejects anyway (`unknown-key`), so no corpus is
 readable by one binary version and not the other in a new way.
 

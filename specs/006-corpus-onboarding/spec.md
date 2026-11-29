@@ -11,8 +11,8 @@ base" — the product owner approved six items, and no others: (1) agent instruc
 corpus, with plumb's managed block owned by plumb; (2) file paths in inline code and markdown link
 targets count as mention evidence; (3) undefined cited IDs, through a numbering pattern declared
 in the schema; (4) less name noise: scoped names, defined case handling, and a recorded "not a
-link" decision; (5) addressing a single entry inside a large document (lowest priority, may be cut
-or deferred); (6) bulk review of mention suggestions in one command, every link still explicitly
+link" decision; (5) addressing a single entry inside a large document (lowest priority, built
+last); (6) bulk review of mention suggestions in one command, every link still explicitly
 approved.
 
 ## Overview
@@ -87,6 +87,18 @@ is confidential and none of its content appears in this spec or its fixtures.
   and removed by `plumb notlink --prune` (FR-023).
 - Q: Is an undefined citation advisory or a finding? → A: Advisory by default; a numbering may set
   a schema option that makes its undefined citations validation findings (FR-034).
+
+### Session 2026-11-29 (lead decisions after planning)
+
+- US6 (entries) is built in this spec: lowest priority, starts after the US5 checkpoint passes,
+  not optional.
+- The lock-format change for entries is accepted as designed: only schemas with `entries = true`
+  produce entry lines; an older plumb rejects such a lock (and already rejects such a schema).
+- A combined constraint violation in bulk apply is reported on every contributing line, nothing
+  written (US4 scenario 7).
+- The post-edit hook lists undefined citations of the edited file only; full lists stay in
+  `plumb mentions` and `plumb status` (FR-036).
+- SC-007 targets confirmed as written.
 
 Every other choice is made in this spec and recorded under Assumptions.
 
@@ -254,6 +266,10 @@ individual `plumb link` and `plumb notlink` calls, byte for byte.
 5. **Given** the same corpus and review file, **Then** the edits are byte-identical across runs and
    file enumeration orders.
 6. **Given** the MCP server, **Then** the same review and apply are available as tools.
+7. **Given** a schema constraint `max = 1` for a reference type from a document type, and a review
+   file accepting two links of that type from one source document (each acceptable alone),
+   **When** it is applied, **Then** it is refused with `review.link-refused` on both contributing
+   lines, naming the `constraint.max` finding, and nothing is written.
 
 ---
 
@@ -301,8 +317,8 @@ ask its requirements and impact, and get staleness only when that entry changes,
 other part of the register does.
 
 **Why this priority**: Largest item and the deepest change (new node kind, lock and snapshot
-entries, marker placement). P3 so that it can be cut or deferred without losing US1–US5; US5's
-definitions work without it.
+entries, marker placement). P3: built last, after the US5 checkpoint passes (lead decision
+2026-11-29: built in this spec, not optional); US5's definitions work without it.
 
 **Independent Test**: On the onboarding fixture's 10,000-line register, link a policy to the entry
 `ADR-12`, lock, change row `ADR-13`: nothing is stale; change row `ADR-12`: exactly the policy is
@@ -523,9 +539,10 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 - **FR-035**: An intentional citation of an undefined key (a reserved number) MAY be recorded in
   `plumb.notlinks` (mentioned item: numbering and key) with a reason; it then stops being reported
   and is unused once the key becomes defined.
-- **FR-036**: Undefined citations MUST appear in `plumb mentions` (own list, with counts), in the
-  post-edit hook for the edited file, in `plumb status` counts, and in the MCP `mentions` result,
-  under the same caps and truncation notices as mentions.
+- **FR-036**: Undefined citations MUST appear in full in `plumb mentions` (own list, with counts),
+  in `plumb status` (counts for touched files and the corpus) and in the MCP `mentions` result.
+  The post-edit hook lists only the undefined citations in the edited file itself (never inbound
+  ones from other files), under the same cap and truncation notice as mentions.
 
 **Bulk review (User Story 4)**
 
@@ -562,7 +579,7 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   refers to the item; reject with a reason otherwise; never reject to silence a real dependency),
   apply, validate, lock.
 
-**Entries (User Story 6, may be cut or deferred)**
+**Entries (User Story 6, built last)**
 
 - **FR-050**: When a numbering enables `entries`, each definition (FR-031) MUST be an **entry**: a
   graph node of a new kind `entry`, contained in its innermost section (or file), with an address
@@ -699,8 +716,8 @@ expected outcome for every planted item.
 ## Assumptions
 
 - **Scope is fixed** by the product owner to the six items; no other feature is added. User Story
-  6 (entries) is deliberately last and P3 so it can be cut or deferred; User Story 5 works
-  without it (citations then point to the section or file containing the definition).
+  6 (entries) is P3 and built last, after US5 (lead decision 2026-11-29: in scope, not
+  optional); User Story 5 works without it (citations then point to the section or file containing the definition).
 - **Instruction-file set**: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` in any directory. These are
   the files of the hosts plumb plugin supports (005); other hosts' instruction files are ordinary
   markdown files and need no special case, because only the managed block is special.
