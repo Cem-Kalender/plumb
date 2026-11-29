@@ -1,0 +1,27 @@
+[
+  {
+    "key": "numberings.adr.case",
+    "code": "invalid-value",
+    "message": "must be \"exact\" or \"ignore\""
+  },
+  {
+    "key": "numberings.adr.entries",
+    "code": "invalid-value",
+    "message": "must be true or false"
+  },
+  {
+    "key": "numberings.adr.undefined",
+    "code": "invalid-value",
+    "message": "must be \"advisory\" or \"finding\""
+  },
+  {
+    "key": "numberings.b.registers",
+    "code": "invalid-value",
+    "message": "must be a list of strings"
+  },
+  {
+    "key": "numberings.b.registers",
+    "code": "missing-key",
+    "message": "a numbering needs at least one register: set `registers` (document IDs) or `register_types` (document types)"
+  }
+]

@@ -1,0 +1,17 @@
+[
+  {
+    "key": "numberings.adr.pattern",
+    "code": "missing-key",
+    "message": "missing required key `pattern`"
+  },
+  {
+    "key": "numberings.b.registers",
+    "code": "missing-key",
+    "message": "a numbering needs at least one register: set `registers` (document IDs) or `register_types` (document types)"
+  },
+  {
+    "key": "numberings.c.registers",
+    "code": "missing-key",
+    "message": "a numbering needs at least one register: set `registers` (document IDs) or `register_types` (document types)"
+  }
+]

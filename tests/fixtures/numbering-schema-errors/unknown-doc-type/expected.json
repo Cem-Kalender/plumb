@@ -1,0 +1,12 @@
+[
+  {
+    "key": "numberings.adr.register_types",
+    "code": "unknown-doc-type",
+    "message": "unknown doc type `registers` (did you mean `register`?)"
+  },
+  {
+    "key": "numberings.adr.scope",
+    "code": "unknown-doc-type",
+    "message": "unknown doc type `procedur` (did you mean `procedure`?)"
+  }
+]

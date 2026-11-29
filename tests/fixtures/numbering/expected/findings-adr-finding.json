@@ -1,0 +1,55 @@
+[
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 39,
+    "value": "ADR-25",
+    "related": [
+      "docs/decisions.md:40"
+    ]
+  },
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 40,
+    "value": "ADR-25",
+    "related": [
+      "docs/decisions.md:39"
+    ]
+  },
+  {
+    "rule": "citation.undefined",
+    "path": "policies/archive.md",
+    "line": 11,
+    "value": "ADR-101",
+    "related": []
+  },
+  {
+    "rule": "citation.undefined",
+    "path": "policies/archive.md",
+    "line": 12,
+    "value": "CTL-8",
+    "related": []
+  },
+  {
+    "rule": "citation.undefined",
+    "path": "policies/retention.md",
+    "line": 12,
+    "value": "ADR-100",
+    "related": []
+  },
+  {
+    "rule": "citation.undefined",
+    "path": "policies/retention.md",
+    "line": 12,
+    "value": "ADR-123",
+    "related": []
+  },
+  {
+    "rule": "citation.undefined",
+    "path": "policies/retention.md",
+    "line": 20,
+    "value": "CTL-9",
+    "related": []
+  }
+]

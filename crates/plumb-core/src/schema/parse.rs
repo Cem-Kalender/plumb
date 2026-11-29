@@ -11,6 +11,7 @@ use super::{
     IdFormat, MentionsConfig, NameSource, RefClass, RefType, Schema, Selector, TermsDef,
     ViewConfig,
 };
+use super::{CaseRule, Numbering, Scope, UndefinedRule};
 use crate::coverage::{Condition, Op};
 use crate::model::is_slug;
 
@@ -224,6 +225,7 @@ impl Cx {
                 "constraints",
                 "mentions",
                 "view",
+                "numberings",
             ],
         );
         let version = match root.get("schema_version") {
@@ -305,6 +307,7 @@ impl Cx {
         let constraints = self.constraints(root, &doc_types, &ref_types);
         let mentions = self.mentions(root, terms.as_ref(), &doc_types, &ref_types);
         let view = self.view(root, terms.as_ref(), &doc_types, &ref_types);
+        let numberings = self.numberings(root, &doc_types);
 
         Schema {
             version,
@@ -317,7 +320,7 @@ impl Cx {
             constraints,
             mentions,
             view,
-            numberings: BTreeMap::new(),
+            numberings,
         }
     }
 
@@ -670,6 +673,169 @@ impl Cx {
             terms: terms_type,
             names,
         }
+    }
+
+    /// 006 `[numberings.<name>]` (contracts/schema-toml.md, spec FR-030, FR-034, FR-050). An
+    /// unknown register ID is not a schema error (the finding `numbering.unknown-register`).
+    fn numberings(
+        &mut self,
+        root: &Table,
+        doc_types: &BTreeMap<String, DocType>,
+    ) -> BTreeMap<String, Numbering> {
+        let mut out = BTreeMap::new();
+        let Some(all) = self.table("", root, "numberings") else {
+            return out;
+        };
+        for (name, value) in all {
+            let key = format!("numberings.{name}");
+            self.name(&key, name, "numbering");
+            let Value::Table(t) = value else {
+                self.err(key, "invalid-value", "must be a table");
+                continue;
+            };
+            self.unknown_keys_hinted(
+                &key,
+                t,
+                &[
+                    "description",
+                    "pattern",
+                    "registers",
+                    "register_types",
+                    "scope",
+                    "case",
+                    "undefined",
+                    "entries",
+                ],
+            );
+            let description = self.string(&key, t, "description", true);
+            let case = match self.string(&key, t, "case", false).as_deref() {
+                None | Some("exact") => CaseRule::Exact,
+                Some("ignore") => CaseRule::Ignore,
+                Some(_) => {
+                    self.err(
+                        join(&key, "case"),
+                        "invalid-value",
+                        "must be \"exact\" or \"ignore\"",
+                    );
+                    CaseRule::Exact
+                }
+            };
+            let undefined = match self.string(&key, t, "undefined", false).as_deref() {
+                None | Some("advisory") => UndefinedRule::Advisory,
+                Some("finding") => UndefinedRule::Finding,
+                Some(_) => {
+                    self.err(
+                        join(&key, "undefined"),
+                        "invalid-value",
+                        "must be \"advisory\" or \"finding\"",
+                    );
+                    UndefinedRule::Advisory
+                }
+            };
+            let entries = self.bool(&key, t, "entries", false);
+            let pattern = self.string(&key, t, "pattern", true);
+            if let Some(p) = &pattern {
+                match crate::numbering::Pattern::parse(p) {
+                    Err(e) => self.err(join(&key, "pattern"), e.code(), e.to_string()),
+                    Ok(parsed) => {
+                        if entries && !parsed.fits_entry_key_alphabet(case) {
+                            self.err(
+                                join(&key, "entries"),
+                                "entries-key-alphabet",
+                                "with `entries = true`, keys may contain only ASCII letters, digits, `.`, `_` and `-` (they become part of `<doc-id>@<key>` addresses), but this pattern can match other characters",
+                            );
+                        }
+                    }
+                }
+            }
+            let registers = self.string_list(&key, t, "registers").unwrap_or_default();
+            let register_types = self
+                .string_list(&key, t, "register_types")
+                .unwrap_or_default();
+            if registers.is_empty() && register_types.is_empty() {
+                self.err(
+                    join(&key, "registers"),
+                    "missing-key",
+                    "a numbering needs at least one register: set `registers` (document IDs) or `register_types` (document types)",
+                );
+            }
+            for ty in &register_types {
+                self.known_doc_type(&join(&key, "register_types"), ty, doc_types);
+            }
+            let scope = self.scope_list(&key, t, doc_types);
+            if let (Some(description), Some(pattern)) = (description, pattern) {
+                out.insert(
+                    name.clone(),
+                    Numbering {
+                        name: name.clone(),
+                        description,
+                        pattern,
+                        registers: registers.into_iter().collect(),
+                        register_types: register_types.into_iter().collect(),
+                        scope,
+                        case,
+                        undefined,
+                        entries,
+                    },
+                );
+            }
+        }
+        out
+    }
+
+    /// `unknown-doc-type` unless `ty` is a declared document type.
+    fn known_doc_type(&mut self, key: &str, ty: &str, doc_types: &BTreeMap<String, DocType>) {
+        if doc_types.contains_key(ty) {
+            return;
+        }
+        let hint = crate::hints::closest(ty, doc_types.keys().map(String::as_str))
+            .map(|s| format!(" (did you mean `{s}`?)"))
+            .unwrap_or_default();
+        self.err(
+            key,
+            "unknown-doc-type",
+            format!("unknown doc type `{ty}`{hint}"),
+        );
+    }
+
+    /// 006 scope list (contracts/schema-toml.md "Scope lists"): corpus path globs and
+    /// `type:<doc_type>`; absent → the whole corpus, empty → `empty-scope`.
+    fn scope_list(
+        &mut self,
+        prefix: &str,
+        table: &Table,
+        doc_types: &BTreeMap<String, DocType>,
+    ) -> Scope {
+        let Some(items) = self.string_list(prefix, table, "scope") else {
+            return Scope::All;
+        };
+        let key = join(prefix, "scope");
+        if items.is_empty() {
+            self.err(
+                &key,
+                "empty-scope",
+                "an empty scope matches no file; omit `scope` for the whole corpus",
+            );
+            return Scope::All;
+        }
+        let mut globs = Vec::new();
+        let mut types = BTreeSet::new();
+        for item in items {
+            if let Some(ty) = item.strip_prefix("type:") {
+                self.known_doc_type(&key, ty, doc_types);
+                types.insert(ty.to_string());
+            } else {
+                globs.push(item);
+            }
+        }
+        let scope = Scope::Listed {
+            globs,
+            doc_types: types,
+        };
+        if let Err(e) = crate::scope::CompiledScope::compile(&scope) {
+            self.err(&key, "invalid-value", e);
+        }
+        scope
     }
 
     fn positive(&mut self, prefix: &str, table: &Table, key: &str) -> Option<usize> {

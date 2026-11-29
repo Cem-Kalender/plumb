@@ -1,0 +1,12 @@
+[
+  {
+    "key": "numberings.ADR",
+    "code": "invalid-name",
+    "message": "numbering name `ADR` must match [a-z0-9]+(-[a-z0-9]+)*"
+  },
+  {
+    "key": "numberings.b_checks",
+    "code": "invalid-name",
+    "message": "numbering name `b_checks` must match [a-z0-9]+(-[a-z0-9]+)*"
+  }
+]

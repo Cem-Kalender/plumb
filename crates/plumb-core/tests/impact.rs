@@ -276,6 +276,8 @@ fn default_filter_keeps_every_impact_result() {
     for (name, corpus) in common::corpora_with_schema() {
         // 004: the view fixtures are not part of this 001 regression either.
         if [
+            // 006 US5: the numbering fixtures are not part of this regression.
+            "numbering",
             "mentions-",
             "coverage-",
             "nist-slice",

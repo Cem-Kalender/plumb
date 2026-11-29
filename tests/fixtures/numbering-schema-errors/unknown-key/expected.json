@@ -1,0 +1,7 @@
+[
+  {
+    "key": "numberings.adr.register",
+    "code": "unknown-key",
+    "message": "unknown key `register` (did you mean `registers`?)"
+  }
+]
