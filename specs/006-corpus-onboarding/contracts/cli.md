@@ -104,10 +104,11 @@ all`, first writes into `AGENTS.md` and `GEMINI.md` in one run refresh both file
 lock write and one snapshot write. Plugin reads the lock and snapshot only when such a first
 write into a corpus file is planned. `plumb plugin --check` never lists `plumb.lock` or
 `plumb.snapshot` (they are checked by `plumb lock --check`); it reports the block files as 005
-does. Writes (research R3): every refusal check runs before any write; then every planned path
-(block files, `plumb.lock`, `plumb.snapshot`, generated and shared files) is written in one
-`fs::apply_plan` batch rooted at the project directory, through a raw-content file kind that is
-checked against the raw bytes on disk and written unchanged (so every byte outside a block,
-mixed line endings included, is preserved). A failed check or temporary write writes nothing
-(exit 5); a rename failing partway is the one partial case, reported as 001's `ApplyError`
-(renamed paths `written`, the rest `not-written`, exit 5).
+does. Writes (research R3): every refusal check runs before any write; every path outside the
+corpus is written first with 005's `settings::write`, in 005's order, unchanged; then the corpus
+batch (block files inside the corpus, `plumb.lock`, `plumb.snapshot`) is written last in one
+`fs::apply_plan` call rooted at the corpus root, block files through a raw-content file kind
+(absent stays absent, otherwise equal to the raw bytes on disk; written unchanged, so every byte
+outside a block, mixed line endings included, is preserved). If the corpus batch fails after the
+other paths were written, those stay `written` and the corpus paths are `not-written` (exit 5),
+as today's `ApplyError` reports. A run without a corpus block file behaves exactly as 005.

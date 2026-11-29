@@ -54,6 +54,10 @@ Suggestion key: `(from: Address, to: String, text: String)` where `to` is an add
 `EditPlan` gains `notlinks: Option<String>` (new file content), written by `fs::apply_plan` with
 the other root files.
 
+| Type | Change |
+|------|--------|
+| `FileEdit` (`edit/mod.rs`) | new raw-content kind for plumb plugin's corpus batch (research R3): `path: RelPath` (a corpus block file at the corpus root), `before: Option<Vec<u8>>` (`None`: must still be absent; `Some`: must equal the raw bytes on disk), `content: Vec<u8>` written unchanged (no BOM or CRLF restoration) |
+
 ## Review (`review.rs`, new)
 
 | Type | Fields |

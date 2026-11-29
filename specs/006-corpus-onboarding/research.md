@@ -82,27 +82,34 @@ reads them (005 behaviour). A state file whose bytes do not change is not writte
 the planned new text and refuses with `managed-block` when the corpus reading would not see the
 appended block as a block (file ending inside an unclosed fence or HTML comment, FR-005).
 
-**Restructuring of `plumb plugin`'s write loop** (honest scope, revised in analysis round 5):
+**Restructuring of `plumb plugin`'s write loop** (honest scope, final after analysis round 6):
 today `crates/plumb/src/commands/plugin.rs` (around lines 330-345) writes every planned path on
 its own with `settings::write`, sequentially, project-relative, and `fs::apply_plan` writes
 `FileEdit`s only through `planned_bytes`, which checks `normalize(raw) == before` and turns every
 `\n` into `\r\n` when the raw file contains any `\r\n` (`fs.rs:638-662`); that would re-encode a
-block file with mixed line endings. 006:
-- adds a **raw-content file kind** to `EditPlan`/`fs::apply_plan` (`edit/mod.rs`, `fs.rs`): its
-  `before` is compared with the raw bytes on disk and its new content is written unchanged;
-- runs **every refusal check of a plugin run before any write** (`plugin-in-corpus`,
+block file with mixed line endings. 006 keeps 005 intact for every non-corpus path:
+- **every refusal check of a plugin run runs before any write** (`plugin-in-corpus`,
   `root-outside-project`, damaged or disagreeing blocks, planned text not read as a block,
   unreadable lock/snapshot when a first corpus write is planned, symbolic links, unparseable
   shared files);
-- writes **every planned path in one `fs::apply_plan` batch** rooted at the project directory:
-  block files (raw kind), `plumb.lock` and `plumb.snapshot` (raw kind, rendered by the core), and
-  the generated and shared files that `settings::write` wrote before (raw kind with their
-  computed bytes). If a path kind `settings::write` handles today cannot go through the batch
-  (for example a missing parent directory), T021 extends `apply_plan` for it rather than
-  splitting the batch. The batch checks every target, writes all temporary files, then renames in
-  sorted order; a rename that fails partway is reported as today's `ApplyError { written }`
-  (the paths renamed so far are `written`, the rest `not-written`, exit 5), which is the one
-  remaining partial case, as in 001/005. A failed check or temporary write writes nothing.
+- **every path outside the corpus** keeps 005's `settings::write` path, unchanged, written first
+  in 005's order (so `--out` paths with backslashes and every other 005 case behave exactly as
+  today; no `RelPath` change);
+- **the corpus batch** is written last through one `fs::apply_plan` call rooted at the corpus
+  root: the block files inside the corpus and `plumb.lock`/`plumb.snapshot` (all `RelPath`s
+  under the corpus root). Block files use a new **raw-content file kind** of `FileEdit`
+  (`edit/mod.rs`, `fs.rs`): `before: Option<raw bytes>`; `None` means the file must still be
+  absent (create), `Some` must equal the raw bytes on disk (no normalization); the content is
+  written unchanged. `plumb.lock`/`plumb.snapshot` use `apply_plan`'s existing root-file slots.
+  The corpus block files are always at the corpus root (`AGENTS.md`/`GEMINI.md` are written at
+  the project root, and are corpus files only when the corpus root is the project root), so the
+  batch never creates directories and needs no symlink re-check after `create_dir_all`; T021
+  asserts this (a planned corpus block path with a directory component is a programming error,
+  refused before writing).
+- **Failure**: a refusal writes nothing. If the corpus batch fails (a check or temporary write)
+  after the non-corpus paths were written, those stay `written` and the corpus paths are
+  `not-written`, exit 5, as today's `ApplyError` reports; a rename failing partway inside the
+  batch is reported the same way. A run without a corpus block file behaves exactly as 005.
 
 The plugin result (`PluginResult.paths`) gains `lock` and `snapshot` items when those files'
 bytes change (contracts/cli.md). With `--host all`, `AGENTS.md` and `GEMINI.md` first writes

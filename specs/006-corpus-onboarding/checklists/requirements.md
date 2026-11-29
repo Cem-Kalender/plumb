@@ -62,3 +62,6 @@
   FR-053, FR-054), strict-numbering rules limited to undefined citations (FR-023, FR-024,
   FR-035, FR-043), FR-062 completion exception, one raw-content `apply_plan` batch for plugin
   (FR-007, R3), changes-table rows for reference targets and address mentions. All items pass.
+- Iteration 7 (2026-11-29, analysis round 6): plugin batch limited to corpus files (FR-007,
+  changes table, R3, contracts, T016/T021), raw-content `FileEdit` in the data model, FR-050
+  wording, FR-062 hook exception. All items pass.

@@ -40,12 +40,13 @@ fingerprint, `src` or snapshot change; block plus a text change elsewhere → th
   and a blank line, LF, CRLF and mixed line endings, with the file and its last section as
   hard-reference targets.
 - Every byte of a block file outside the block is preserved exactly, including mixed line
-  endings: the block file goes through `fs::apply_plan`'s new raw-content kind (checked against
-  the raw bytes on disk, written unchanged), never re-encoded from a normalized text.
-- All refusal checks of a plugin run happen before any write, and every planned path (block
-  files, `plumb.lock`, `plumb.snapshot`, generated and shared files) is written in one
-  `fs::apply_plan` batch, so the lock and snapshot refresh is never separated from the block
-  write (research R3).
+  endings: the block file goes through `fs::apply_plan`'s new raw-content kind (`before` absent
+  for a new file, which must still be absent, or equal to the raw bytes on disk; written
+  unchanged), never re-encoded from a normalized text.
+- All refusal checks of a plugin run happen before any write. Non-corpus paths are written first
+  exactly as in 005 (`settings::write`); then the corpus block files and `plumb.lock`/
+  `plumb.snapshot` are written in one `fs::apply_plan` batch, so the lock and snapshot refresh
+  is never separated from the block write (research R3).
 - Plugin reads `plumb.lock` and `plumb.snapshot` only when a first write into a corpus file is
   planned; if one is then present but unreadable or unparseable, plugin refuses before writing
   anything (exit 5, input error `lock` or `snapshot`). Every other run, including `--check`, never

@@ -140,6 +140,8 @@ is confidential and none of its content appears in this spec or its fixtures.
   batch with a raw-content file kind; all refusal checks happen before any write (FR-007).
 - FR-025 (b)'s `complete: false` is an FR-062 exception and amends 003/FR-008's completion
   clause.
+- Round 6: only corpus files (block files inside the corpus, `plumb.lock`, `plumb.snapshot`) go
+  into that batch, written last; every other path keeps 005's write path and order unchanged.
 - Strict-numbering rules apply to **undefined** citations only; `key` mentions of strict
   numberings are reviewed, linked and dismissed like any mention (FR-035).
 
@@ -496,7 +498,9 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   such a first write into a corpus file is planned does plugin read `plumb.lock` and
   `plumb.snapshot`; if one exists but cannot be read or parsed then, it refuses before writing
   anything (exit 5, input error naming the file). Every other plugin run, including `--check`,
-  never reads them and behaves as in 005. So a first write never makes `plumb lock --check` fail
+  never reads them and behaves as in 005. All refusal checks run before any write; paths outside
+  the corpus are always written exactly as in 005 (first, in 005's order), and the corpus block
+  files with `plumb.lock`/`plumb.snapshot` are written last as one batch (contracts/cli.md). So a first write never makes `plumb lock --check` fail
   and never makes a file touched. `plumb.lock` and `plumb.snapshot` are listed in the plugin
   result only when their bytes change (contracts/cli.md). Every byte of a block file outside the
   block is preserved exactly, including mixed line endings (no line-ending normalization).
@@ -703,7 +707,7 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 **Entries (User Story 6, built last)**
 
 - **FR-050**: When a numbering enables `entries`, each table-row or list-item definition (FR-031)
-  MUST be an **entry** (heading definitions resolve to their section, FR-051): a
+  MUST be an **entry** (heading definitions never are, FR-051): a
   graph node of a new kind `entry`, contained in its innermost section (or file), with an address
   formed from the register's ID and the key. The exact address syntax is fixed in the contracts; it
   MUST be distinguishable from a section address without reading the corpus, and the key appears
@@ -744,8 +748,8 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   and apply edits included.
 - **FR-062**: Everything except FR-034's opt-in, the findings named in FR-004, FR-005, FR-030
   (`numbering.unknown-register`) and FR-031, the `notlinks` input error of FR-025 (a) (exit 5 in
-  `mentions` and `status`), and FR-025 (b)'s `complete: false` in `impact` and `requirements`
-  (exit code unchanged), both only when a `plumb.notlinks` file exists and has a malformed line,
+  `mentions` and `status`), and FR-025 (b)'s `complete: false` in `impact`, `requirements`
+  and the post-edit hook (exit code unchanged), both only when a `plumb.notlinks` file exists and has a malformed line,
   is advisory: it MUST NOT change validation outcomes, graph
   edges, impact or requirements entries, staleness, completion, lock decisions or exit codes of
   existing commands.
@@ -786,7 +790,7 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 | 003/FR-007 | Not-a-link records are a second way to dismiss a mention (FR-026). |
 | 003/FR-001a, FR-006 | Scoped and case-insensitive names (FR-027, FR-028). |
 | 003/FR-009, FR-013 | `--review`, `--apply`; new kinds and status; MCP `mentions_apply` (FR-040–FR-046). |
-| 002/005 `plumb plugin` | `plugin-in-corpus` not raised for `AGENTS.md` and `GEMINI.md`; a first block write into an untouched corpus file refreshes its `src` in `plumb.lock` and its `plumb.snapshot` records, and the result's `paths` then lists the files whose bytes changed; refusal when block locations disagree, or when such a first write is planned and the lock or snapshot is unreadable; every other run, including `--check`, as 005 (FR-005, FR-007; contracts/cli.md). |
+| 002/005 `plumb plugin` | `plugin-in-corpus` not raised for `AGENTS.md` and `GEMINI.md`; a first block write into an untouched corpus file refreshes its `src` in `plumb.lock` and its `plumb.snapshot` records, and the result's `paths` then lists the files whose bytes changed; refusal when block locations disagree, or when such a first write is planned and the lock or snapshot is unreadable; every other run, including `--check`, and every non-corpus path in any run, as 005; the corpus block files, lock and snapshot are written last as one batch (FR-005, FR-007; contracts/cli.md). |
 | 003/FR-008, 003/FR-012 | Amended: a malformed `plumb.notlinks` line is the input error `notlinks` (exit 5, `complete: false`) in `mentions` and `status`; in `impact`, `requirements` and the post-edit hook it sets `complete: false` (003/FR-008's completion clause amended) with unchanged exit codes (003/FR-008's exit-code clause kept) (FR-025, FR-062). Occurs only when the file exists and is malformed. |
 | Example schema, README, CHANGELOG 0.1.1 note | Instruction files included again; migration documented (FR-008, FR-009). |
 
