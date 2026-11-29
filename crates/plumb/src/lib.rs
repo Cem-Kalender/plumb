@@ -334,6 +334,7 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
                 InputErrorKind::Lock => "lock".into(),
                 InputErrorKind::Acks => "acks".into(),
                 InputErrorKind::Escalations => "escalations".into(),
+                InputErrorKind::Notlinks => "notlinks".into(),
             },
             path: Some(e.path.clone()),
             line: e.line,

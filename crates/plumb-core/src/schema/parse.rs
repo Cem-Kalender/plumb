@@ -8,7 +8,8 @@ use toml::{Table, Value};
 
 use super::{
     AnchorFormat, Constraint, ConstraintKind, CorpusDef, DocType, FieldDef, FieldKind, GroupKey,
-    IdFormat, MentionsConfig, RefClass, RefType, Schema, Selector, TermsDef, ViewConfig,
+    IdFormat, MentionsConfig, NameSource, RefClass, RefType, Schema, Selector, TermsDef,
+    ViewConfig,
 };
 use crate::coverage::{Condition, Op};
 use crate::model::is_slug;
@@ -316,6 +317,7 @@ impl Cx {
             constraints,
             mentions,
             view,
+            numberings: BTreeMap::new(),
         }
     }
 
@@ -634,7 +636,7 @@ impl Cx {
             .values()
             .flat_map(|d| d.fields.keys().map(String::as_str))
             .collect();
-        let mut names: Vec<String> = Vec::new();
+        let mut names: Vec<NameSource> = Vec::new();
         for name in self.string_list("mentions", t, "names").unwrap_or_default() {
             if terms.is_some_and(|tt| tt.field == name) {
                 self.err(
@@ -653,14 +655,14 @@ impl Cx {
                     "unknown-field",
                     format!("field `{name}` is not declared for any doc type{hint}"),
                 );
-            } else if names.contains(&name) {
+            } else if names.iter().any(|n| n.field == name) {
                 self.err(
                     "mentions.names",
                     "duplicate-name-field",
                     format!("field `{name}` is listed more than once"),
                 );
             } else {
-                names.push(name);
+                names.push(NameSource::exact(&name));
             }
         }
         MentionsConfig {

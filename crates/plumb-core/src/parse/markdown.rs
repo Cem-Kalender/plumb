@@ -54,15 +54,28 @@ pub struct ParsedMarkdown {
 /// 006 data-model.md `CodeSpan`: an inline code span, a path mention source (research R4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CodeSpan {
+    /// `CodeSpan.owner`: index into `Document.sections` of the innermost section containing
+    /// `at`, `None` for the file (set in document assembly, by source offset).
+    pub owner: Option<usize>,
+    /// `CodeSpan.block`: index into the file's text blocks of the block the span is in (kept
+    /// even when the span is its only content).
+    pub block: usize,
     /// `CodeSpan.text`: the content with leading and trailing spaces removed.
     pub text: String,
     /// `CodeSpan.at`: source byte offset of the (trimmed) content.
     pub at: usize,
+    pub line: u32,
+    /// 1-based, in Unicode scalar values.
+    pub column: u32,
 }
 
 /// 006 data-model.md `LinkDest`: the destination of a link or image (research R4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkDest {
+    /// `LinkDest.owner`: as [`CodeSpan::owner`].
+    pub owner: Option<usize>,
+    /// `LinkDest.block`: as [`CodeSpan::block`].
+    pub block: usize,
     /// `LinkDest.dest`: the destination as written (not percent-decoded), without the fragment.
     pub dest: String,
     /// `LinkDest.fragment`: the text after the first `#`, if any.
@@ -70,6 +83,29 @@ pub struct LinkDest {
     /// `LinkDest.at`: source byte offset of the destination for an inline link, of the link
     /// itself for a reference-style link.
     pub at: usize,
+    pub line: u32,
+    /// 1-based, in Unicode scalar values.
+    pub column: u32,
+}
+
+/// 006 data-model.md `TextBlock.form` (research R7): what kind of block the text is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BlockForm {
+    /// A paragraph (including a list item's later paragraphs).
+    #[default]
+    Paragraph,
+    Heading {
+        level: u8,
+    },
+    /// A table row; `header` for the header row.
+    TableRow {
+        header: bool,
+    },
+    /// The first text of a list item (tight item text or a loose item's first paragraph);
+    /// `top_level` when its list is not inside a blockquote, list item or footnote.
+    ListItem {
+        top_level: bool,
+    },
 }
 
 /// 003 data-model.md `TextBlock` (research R1): the scannable text of one paragraph, heading,
@@ -90,6 +126,11 @@ pub struct TextBlock {
     pub offsets: Vec<(u32, u32)>,
     /// `TextBlock.inline_markers`: inline mention markers in this block (research R4).
     pub inline_markers: Vec<MentionMarker>,
+    /// 006 `TextBlock.form` (research R7).
+    pub form: BlockForm,
+    /// 006 `TextBlock.range`: source range of the paragraph, heading or table row; for a list
+    /// item, from its marker to the start of the next sibling item or the list's end.
+    pub range: Range<usize>,
 }
 
 /// 003 data-model.md `MentionMarker.scope`.
@@ -150,6 +191,32 @@ struct TextCollector {
     /// 006: path mention sources (research R4).
     code_spans: Vec<CodeSpan>,
     link_dests: Vec<LinkDest>,
+    /// 006: the current block holds a code span or link destination, so it is kept.
+    sources: bool,
+    /// 006 (research R7): open blockquotes, list items, footnotes and definition lists.
+    depth: usize,
+    /// Open lists: whether the list is at top level, and its last item so far.
+    lists: Vec<(bool, Option<usize>)>,
+    /// Open list items, innermost last.
+    items: Vec<OpenItem>,
+    /// End offset of every list item (by item number): the next sibling's start or the list's
+    /// end once known.
+    item_ends: Vec<usize>,
+    /// The item number of the current block when it is a list item's first text.
+    current_item: Option<usize>,
+    /// Per kept block: its item number when it is a list item's first text.
+    block_items: Vec<Option<usize>>,
+}
+
+/// A list item being read (research R7).
+struct OpenItem {
+    id: usize,
+    start: usize,
+    top_level: bool,
+    /// `depth` inside the item: a block at this depth is the item's own text.
+    depth: usize,
+    /// The item's first text block has been opened.
+    claimed: bool,
 }
 
 /// Where the trimmed content of the code span at `range` starts in `src`.
@@ -191,31 +258,145 @@ impl TextCollector {
             Some((d, f)) => (d.to_string(), Some(f.to_string())),
             None => (dest_url.to_string(), None),
         };
-        self.link_dests.push(LinkDest { dest, fragment, at });
+        let block = self.source_block(range.start);
+        self.link_dests.push(LinkDest {
+            owner: None,
+            block,
+            dest,
+            fragment,
+            at,
+            line: 0,
+            column: 0,
+        });
     }
 
-    fn open(&mut self, explicit: bool) {
+    /// The index the current block will have once kept (opening one at `at` if needed), and
+    /// mark it as holding a path mention source.
+    fn source_block(&mut self, at: usize) -> usize {
+        self.block(at);
+        self.sources = true;
+        self.blocks.len()
+    }
+
+    /// Open a block of `form` over `range`. A paragraph (or text read directly in a list item)
+    /// that is the first text of the innermost open item becomes that item's block.
+    fn open(&mut self, explicit: bool, form: BlockForm, range: Range<usize>) {
         self.close();
-        self.current = Some(TextBlock::default());
+        let (form, range) = match (form, self.items.last_mut()) {
+            (BlockForm::Paragraph, Some(item)) if !item.claimed && item.depth == self.depth => {
+                item.claimed = true;
+                self.current_item = Some(item.id);
+                (
+                    BlockForm::ListItem {
+                        top_level: item.top_level,
+                    },
+                    item.start..self.item_ends[item.id],
+                )
+            }
+            (form, _) => (form, range),
+        };
+        self.current = Some(TextBlock {
+            form,
+            range,
+            ..TextBlock::default()
+        });
         self.explicit = explicit;
     }
 
     fn close(&mut self) {
         // A block with no scannable text is dropped unless it carries inline mention markers
-        // (rename-id rewrites them; they mark nothing there).
+        // (rename-id rewrites them; they mark nothing there) or a code span or link destination
+        // (006: a path mention's block, research R4).
+        let sources = std::mem::take(&mut self.sources);
+        let item = self.current_item.take();
         if let Some(b) = self.current.take()
             && (b.text.chars().any(|c| c != '\0' && !c.is_whitespace())
-                || !b.inline_markers.is_empty())
+                || !b.inline_markers.is_empty()
+                || sources)
         {
             self.blocks.push(b);
+            self.block_items.push(item);
         }
     }
 
-    fn block(&mut self) -> &mut TextBlock {
+    /// The current block, opened at source offset `at` when none is (text read directly in a
+    /// list item).
+    fn block(&mut self, at: usize) -> &mut TextBlock {
         if self.current.is_none() {
-            self.open(false);
+            self.open(false, BlockForm::Paragraph, at..at);
         }
         self.current.as_mut().expect("block is open")
+    }
+
+    /// Track lists, items and other containers (research R7), before the event is read.
+    fn containers(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str) {
+        match event {
+            Event::Start(Tag::List(_)) => self.lists.push((self.depth == 0, None)),
+            Event::End(TagEnd::List(_)) => {
+                if let Some((_, Some(last))) = self.lists.pop() {
+                    self.item_ends[last] = range.end;
+                }
+            }
+            Event::Start(Tag::Item) => {
+                let id = self.item_ends.len();
+                self.item_ends.push(range.end);
+                let mut top_level = false;
+                if let Some((top, last)) = self.lists.last_mut() {
+                    if let Some(prev) = last.replace(id) {
+                        // The sibling's line start when only indentation precedes its marker.
+                        let line = src[..range.start].rfind('\n').map_or(0, |i| i + 1);
+                        self.item_ends[prev] = if src[line..range.start].trim().is_empty() {
+                            line
+                        } else {
+                            range.start
+                        };
+                    }
+                    top_level = *top;
+                }
+                self.depth += 1;
+                self.items.push(OpenItem {
+                    id,
+                    start: range.start,
+                    top_level,
+                    depth: self.depth,
+                    claimed: false,
+                });
+            }
+            Event::End(TagEnd::Item) => {
+                self.items.pop();
+                self.depth = self.depth.saturating_sub(1);
+            }
+            Event::Start(
+                Tag::BlockQuote(_)
+                | Tag::FootnoteDefinition(_)
+                | Tag::DefinitionList
+                | Tag::DefinitionListTitle
+                | Tag::DefinitionListDefinition,
+            ) => self.depth += 1,
+            Event::End(
+                TagEnd::BlockQuote(_)
+                | TagEnd::FootnoteDefinition
+                | TagEnd::DefinitionList
+                | TagEnd::DefinitionListTitle
+                | TagEnd::DefinitionListDefinition,
+            ) => self.depth = self.depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+
+    /// The kept blocks, list item ranges completed (without trailing blank lines).
+    fn finish(mut self, src: &str) -> (Vec<TextBlock>, Vec<CodeSpan>, Vec<LinkDest>) {
+        self.close();
+        for (b, item) in self.blocks.iter_mut().zip(&self.block_items) {
+            if let Some(id) = item {
+                let mut end = self.item_ends[*id];
+                while end > b.range.start + 1 && src[..end].ends_with("\n\n") {
+                    end -= 1;
+                }
+                b.range.end = end;
+            }
+        }
+        (self.blocks, self.code_spans, self.link_dests)
     }
 
     /// Append `text` that starts at source offset `at`; `exact` when it is the source slice
@@ -224,7 +405,7 @@ impl TextCollector {
         if self.in_code || self.skip > 0 || text.is_empty() {
             return;
         }
-        let b = self.block();
+        let b = self.block(at);
         let pos = b.text.len() as u32;
         let at = at as u32;
         if exact {
@@ -244,9 +425,21 @@ impl TextCollector {
     }
 
     fn event(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str, lines: &LineIndex) {
+        self.containers(event, range, src);
         match event {
-            Event::Start(Tag::Paragraph | Tag::Heading { .. } | Tag::TableHead | Tag::TableRow) => {
-                self.open(true)
+            Event::Start(Tag::Paragraph) => self.open(true, BlockForm::Paragraph, range.clone()),
+            Event::Start(Tag::Heading { level, .. }) => self.open(
+                true,
+                BlockForm::Heading {
+                    level: *level as u8,
+                },
+                range.clone(),
+            ),
+            Event::Start(Tag::TableHead) => {
+                self.open(true, BlockForm::TableRow { header: true }, range.clone())
+            }
+            Event::Start(Tag::TableRow) => {
+                self.open(true, BlockForm::TableRow { header: false }, range.clone())
             }
             Event::End(
                 TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::TableHead | TagEnd::TableRow,
@@ -309,7 +502,7 @@ impl TextCollector {
                     for c in plumb_comments(html) {
                         if let LineClass::Marker(MarkerKind::Mention(target)) = c.class {
                             let at = range.start + c.range.start..range.start + c.range.end;
-                            self.block().inline_markers.push(MentionMarker {
+                            self.block(range.start).inline_markers.push(MentionMarker {
                                 target,
                                 scope: MentionScope::Block,
                                 line: lines.line(at.start),
@@ -322,9 +515,14 @@ impl TextCollector {
             }
             Event::Code(t) => {
                 if !self.in_code && self.skip == 0 {
+                    let block = self.source_block(range.start);
                     self.code_spans.push(CodeSpan {
+                        owner: None,
+                        block,
                         text: t.trim_matches(' ').to_string(),
                         at: code_content_start(src, range),
+                        line: 0,
+                        column: 0,
                     });
                 }
                 self.push("\0", range.start, true)
@@ -544,10 +742,20 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     for h in &mut out.headings {
         h.text = h.text.trim().to_string();
     }
-    collector.close();
-    out.text_blocks = collector.blocks;
-    out.code_spans = collector.code_spans;
-    out.link_dests = collector.link_dests;
+    let (blocks, mut code_spans, mut link_dests) = collector.finish(src);
+    let column = |at: usize| {
+        let start = src[..at].rfind('\n').map_or(0, |i| i + 1);
+        src[start..at].chars().count() as u32 + 1
+    };
+    for s in &mut code_spans {
+        (s.line, s.column) = (lines.line(s.at), column(s.at));
+    }
+    for d in &mut link_dests {
+        (d.line, d.column) = (lines.line(d.at), column(d.at));
+    }
+    out.text_blocks = blocks;
+    out.code_spans = code_spans;
+    out.link_dests = link_dests;
     out
 }
 
@@ -832,6 +1040,152 @@ mod tests {
         let p = parse(src);
         assert_eq!(issues(&p), [("marker.misplaced", 3)]);
         assert!(p.headings[0].markers.is_empty());
+    }
+
+    /// (form, source text of the range, block text) of every block.
+    fn forms(src: &str) -> Vec<(BlockForm, &str, String)> {
+        parse(src)
+            .text_blocks
+            .into_iter()
+            .map(|b| (b.form, &src[b.range.clone()], b.text))
+            .collect()
+    }
+
+    #[test]
+    fn block_forms_and_ranges() {
+        use BlockForm::*;
+        let src = "# Title\n\nIntro text.\n\n| Key | Text |\n|-----|------|\n| ADR-1 | One |\n| ADR-2 | Two |\n";
+        assert_eq!(
+            forms(src),
+            [
+                (Heading { level: 1 }, "# Title\n", "Title".to_string()),
+                (Paragraph, "Intro text.\n", "Intro text.".to_string()),
+                (
+                    TableRow { header: true },
+                    "| Key | Text |\n",
+                    "Key\0Text\0".to_string()
+                ),
+                (
+                    TableRow { header: false },
+                    "| ADR-1 | One |\n",
+                    "ADR-1\0One\0".to_string()
+                ),
+                (
+                    TableRow { header: false },
+                    "| ADR-2 | Two |\n",
+                    "ADR-2\0Two\0".to_string()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn tight_and_loose_list_items() {
+        use BlockForm::*;
+        let top = ListItem { top_level: true };
+        // Tight: each item's text is its block; the range runs to the next sibling.
+        let src = "- B1 first\n- B2 second\n\nAfter.\n";
+        assert_eq!(
+            forms(src),
+            [
+                (top, "- B1 first\n", "B1 first".to_string()),
+                (top, "- B2 second\n", "B2 second".to_string()),
+                (Paragraph, "After.\n", "After.".to_string()),
+            ]
+        );
+        // Loose: the first paragraph is the item's block, later paragraphs are paragraphs.
+        let src = "1. K1 one\n\n   more\n\n2. K2 two\n";
+        assert_eq!(
+            forms(src),
+            [
+                (top, "1. K1 one\n\n   more\n", "K1 one".to_string()),
+                (Paragraph, "more\n", "more".to_string()),
+                (top, "2. K2 two\n", "K2 two".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn nested_lists_and_containers() {
+        use BlockForm::*;
+        let src = "- K1 outer\n  - K2 inner\n  - K3 inner\n- K4 outer\n\n> - K5 quoted\n";
+        assert_eq!(
+            forms(src),
+            [
+                (
+                    ListItem { top_level: true },
+                    "- K1 outer\n  - K2 inner\n  - K3 inner\n",
+                    "K1 outer".to_string()
+                ),
+                (
+                    ListItem { top_level: false },
+                    "- K2 inner\n",
+                    "K2 inner".to_string()
+                ),
+                (
+                    ListItem { top_level: false },
+                    "- K3 inner\n",
+                    "K3 inner".to_string()
+                ),
+                (
+                    ListItem { top_level: true },
+                    "- K4 outer\n",
+                    "K4 outer".to_string()
+                ),
+                (
+                    ListItem { top_level: false },
+                    "- K5 quoted\n",
+                    "K5 quoted".to_string()
+                ),
+            ]
+        );
+        // A paragraph inside a blockquote inside an item is not the item's text.
+        let src = "- > quoted\n";
+        assert_eq!(forms(src), [(Paragraph, "quoted\n", "quoted".to_string())]);
+    }
+
+    #[test]
+    fn code_spans_and_link_destinations() {
+        let src = "## A\n\n- `docs/x.md`\n- See [the register](../docs/r.md#adr-log \"t\") and ![i](img.png).\n\n[ref]: refs/y.md#frag\n\nUse [ref] and <https://example.com/a.md>.\n\n```\n`fenced.md`\n```\n\n    `indented.md`\n";
+        let p = parse(src);
+        // The code-span-only item keeps its block.
+        assert_eq!(p.text_blocks[1].text, "\0");
+        let spans: Vec<(&str, usize, u32, u32)> = p
+            .code_spans
+            .iter()
+            .map(|s| (s.text.as_str(), s.block, s.line, s.column))
+            .collect();
+        assert_eq!(spans, [("docs/x.md", 1, 3, 4)]);
+        assert_eq!(
+            &src[p.code_spans[0].at..p.code_spans[0].at + 9],
+            "docs/x.md"
+        );
+        let dests: Vec<(&str, Option<&str>, usize, u32, u32)> = p
+            .link_dests
+            .iter()
+            .map(|d| {
+                (
+                    d.dest.as_str(),
+                    d.fragment.as_deref(),
+                    d.block,
+                    d.line,
+                    d.column,
+                )
+            })
+            .collect();
+        assert_eq!(
+            dests,
+            [
+                ("../docs/r.md", Some("adr-log"), 2, 4, 22),
+                ("img.png", None, 2, 4, 57),
+                // A reference-style link: the definition's destination, at the link.
+                ("refs/y.md", Some("frag"), 3, 8, 5),
+            ]
+        );
+        // Spaces around a code span's content are removed.
+        let p = parse("Run ` CLAUDE.md ` now.\n");
+        assert_eq!(p.code_spans[0].text, "CLAUDE.md");
+        assert_eq!(p.code_spans[0].column, 7);
     }
 
     #[test]

@@ -99,7 +99,10 @@ fn mentions_table_parses_all_keys() {
     let s = parse_schema(&text).unwrap();
     assert_eq!(s.mentions.addresses.as_deref(), Some("see-also"));
     assert_eq!(s.mentions.terms.as_deref(), Some("uses-term"));
-    assert_eq!(s.mentions.names, ["title"]);
+    assert_eq!(
+        s.mentions.names,
+        [plumb_core::schema::NameSource::exact("title")]
+    );
     // Without the table: no suggested types, no names (only address mentions).
     let example = fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/schema/plumb.toml"),

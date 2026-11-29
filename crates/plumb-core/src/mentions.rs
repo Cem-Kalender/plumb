@@ -395,13 +395,10 @@ impl<'a> MentionIndex<'a> {
         if !config.names.is_empty() {
             for entry in ids.values() {
                 let doc = &parsed.documents[entry.doc];
-                for field in &config.names {
+                for field in config.name_fields() {
                     for v in field_values(doc, field) {
                         if !v.is_empty() {
-                            carriers
-                                .entry(v)
-                                .or_default()
-                                .insert((field.as_str(), entry.doc));
+                            carriers.entry(v).or_default().insert((field, entry.doc));
                         }
                     }
                 }
@@ -1070,7 +1067,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         config: MentionsConfigView {
             addresses: config.addresses.clone(),
             terms: config.terms.clone(),
-            names: config.names.clone(),
+            names: config.name_fields().map(str::to_string).collect(),
         },
         graph_findings: crate::impact::dropped_declarations(corpus, &parsed),
         refused: None,

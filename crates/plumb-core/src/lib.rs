@@ -18,13 +18,16 @@ pub mod managed_block;
 pub mod mcp_tools;
 pub mod mentions;
 pub mod model;
+pub mod notlinks;
 pub mod output;
 pub mod parse;
 pub mod passed_on;
 pub mod plugin;
 pub mod profile;
+pub mod record_file;
 pub mod requirements;
 pub mod schema;
+pub mod scope;
 pub mod snapshot;
 /// 006 T003 performance spike (research R13); not part of plumb's interface.
 #[doc(hidden)]
@@ -80,6 +83,9 @@ pub enum InputErrorKind {
     /// The snapshot belonging to the baseline is malformed (002 contracts/files.md); reported
     /// by the commands that need old text, never by `lock`, which rewrites it.
     Snapshot,
+    /// 006 FR-025 (a): a line of `plumb.notlinks` is malformed; raised only by the readers of
+    /// the mention state (`mentions`, `status`, `notlink` and their MCP tools).
+    Notlinks,
 }
 
 /// The in-memory input to every core operation (data-model.md `Corpus`).

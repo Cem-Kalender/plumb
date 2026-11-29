@@ -1418,7 +1418,7 @@ mod tests {
         assert_eq!(fingerprint(&generate(1, 100)), GOLDEN);
         assert_eq!(a.files.len(), 100);
         let schema = plumb_core::schema::parse_schema(&a.schema).unwrap();
-        assert_eq!(schema.mentions.names, ["code"]);
+        assert!(schema.mentions.name_fields().eq(["code"]));
         assert_eq!(schema.mentions.terms.as_deref(), Some("uses-term"));
         let mut c = plumb_core::Corpus::new(schema);
         for (p, t) in &a.files {

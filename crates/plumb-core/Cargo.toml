@@ -20,6 +20,9 @@ rayon.workspace = true
 strsim.workspace = true
 # 006 research R6: finite-automaton regex for schema-declared key patterns, linear time, deterministic.
 regex.workspace = true
+# 006 research R9: `[corpus]`'s glob syntax for scopes of names and numberings (already a
+# dependency of the CLI).
+globset.workspace = true
 schemars = { workspace = true, optional = true }
 
 [dev-dependencies]

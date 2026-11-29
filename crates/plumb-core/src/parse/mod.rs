@@ -243,6 +243,14 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         code_spans: md.code_spans,
         link_dests: md.link_dests,
     };
+    // 006 research R4: the mentioning item of a path mention source is the innermost section
+    // containing it, by source offset (as for text blocks).
+    for s in &mut doc.code_spans {
+        s.owner = innermost(&doc.sections, s.at);
+    }
+    for d in &mut doc.link_dests {
+        d.owner = innermost(&doc.sections, d.at);
+    }
 
     match &md.frontmatter {
         None => match unrecognized_frontmatter(content) {
