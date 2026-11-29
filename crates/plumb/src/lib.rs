@@ -77,11 +77,17 @@ where
             return code;
         }
     };
-    let input = if matches!(cli.command, Command::Hook { .. }) {
+    // 006: `mentions --apply -` reads the review file from stdin, likewise all of it first.
+    let reads_stdin = matches!(cli.command, Command::Hook { .. })
+        || matches!(&cli.command, Command::Mentions { apply: Some(f), .. } if f == "-");
+    let input = if reads_stdin {
         let mut bytes = Vec::new();
         match stdin.read_to_end(&mut bytes) {
             Ok(_) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
-            Err(e) => Err(format!("cannot read the hook input: {}", e.kind())),
+            Err(e) if matches!(cli.command, Command::Hook { .. }) => {
+                Err(format!("cannot read the hook input: {}", e.kind()))
+            }
+            Err(e) => Err(format!("cannot read standard input: {}", e.kind())),
         }
     } else {
         Ok(String::new())
@@ -146,9 +152,19 @@ pub(crate) fn dispatch(
         }
         Command::Coverage(args) => commands::coverage::run(cli, env, args, out),
         Command::Mentions {
+            apply: Some(file), ..
+        } => commands::mentions::run_apply(cli, env, file, input, out),
+        Command::Mentions {
+            targets,
+            touched,
+            review: true,
+            ..
+        } => commands::mentions::run_review(cli, env, targets, *touched, out),
+        Command::Mentions {
             targets,
             touched,
             all,
+            ..
         } => commands::mentions::run(cli, env, targets, *touched, *all, out),
         Command::Stale {
             baseline,

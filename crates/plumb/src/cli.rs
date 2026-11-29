@@ -80,8 +80,16 @@ pub enum Command {
         touched: bool,
         /// Also list linked, marked and dismissed mentions, unused mention markers and unused
         /// not-a-link records.
-        #[arg(long)]
+        #[arg(long, conflicts_with_all = ["review", "apply"])]
         all: bool,
+        /// Write the unlinked mentions as a review file (JSON Lines) to stdout, one line per
+        /// suggestion with `"decision": null`, to decide and pass to --apply.
+        #[arg(long, conflicts_with = "apply")]
+        review: bool,
+        /// Apply a reviewed file (`-` reads stdin): each accept is linked as `plumb link`
+        /// would, each reject recorded as `plumb notlink` would; all or nothing.
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["targets", "touched"])]
+        apply: Option<String>,
     },
     /// Stale dependents and their status.
     Stale {

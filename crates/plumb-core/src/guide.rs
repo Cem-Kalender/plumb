@@ -370,6 +370,45 @@ node (follow `parent` to the node whose `kind` is `file`); containment is `paren
 
 ";
 
+/// 006 FR-047 (contracts/mcp.md "Guide sections" 1, 2 and 4): onboarding an existing
+/// knowledge base with the review workflow, not-a-link records, and plumb's block in
+/// instruction files. Fixed text (Principle II); the MCP guide adds the tool names.
+fn onboarding(s: &mut String, access: Access) {
+    let (review, apply, notlink) = match access {
+        Access::Mcp => (
+            " (MCP: `mentions` with `review: true`)",
+            " (MCP: `mentions_apply` with the decisions)",
+            " (MCP: `notlink`)",
+        ),
+        Access::Cli => ("", "", ""),
+    };
+    let _ = write!(
+        s,
+        "## Onboarding an existing knowledge base\n\n\
+         1. Include the instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and the like) in \
+         the knowledge base: like every document they need frontmatter with an ID and a type.\n\
+         2. Run `plumb mentions --review > review.jsonl`{review}: one line per suggestion, with \
+         `\"decision\": null`.\n\
+         3. Decide every line: `\"decision\": \"accept\"` with a `\"type\"` (a reference type) \
+         when the text depends on or refers to the named item, hard or soft by decision rule 5; \
+         otherwise `\"decision\": \"reject\"` with a `\"reason\"`. Never reject to silence a \
+         real dependency. A line you leave out stays undecided.\n\
+         4. Run `plumb mentions --apply review.jsonl`{apply}. When any line is refused nothing is \
+         written: fix the listed lines and apply again. Applying the same file again changes \
+         nothing.\n\
+         5. Run `plumb validate`, then `plumb lock`.\n\n\
+         ## Not a link\n\n\
+         For one mention that is not a link, run `plumb notlink <from> <to> --text <text> --reason \
+         <why>`{notlink} with `from`, `to` and `text` as `plumb mentions` lists them. The record \
+         in `plumb.notlinks` applies while that mention exists; after edits, `plumb notlink \
+         --prune` removes the records that no longer apply.\n\n\
+         ## plumb's block in instruction files\n\n\
+         `plumb plugin` keeps a block in instruction files between `<!-- >>> plumb … >>> -->` and \
+         `<!-- <<< plumb <<< -->`. Never edit between plumb's markers: write your own text above \
+         the block, and keep the frontmatter first in the file.\n\n"
+    );
+}
+
 /// 004 FR-038 (contracts/config.md "Guidance"): the fixed paragraph about `plumb view`,
 /// independent of the schema's values; it closes the "Scripting against the graph" section.
 const VIEW: &str = "\
@@ -531,6 +570,7 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
     rules(&mut s, schema);
     scope_and_mentions(&mut s, schema, access);
     s.push_str(IMPORT);
+    onboarding(&mut s, access);
     // contracts/guide.md "Scripting against the graph": no MCP tool returns the graph.
     s.push_str(
         "## Scripting against the graph\n\n\

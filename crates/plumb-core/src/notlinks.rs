@@ -82,7 +82,7 @@ impl Notlink {
 
 /// `<numbering>:<key>` (contracts/files.md): a numbering name `[a-z0-9]+(-[a-z0-9]+)*` and a
 /// non-empty key without whitespace or `:`.
-fn is_citation_target(s: &str) -> bool {
+pub(crate) fn is_citation_target(s: &str) -> bool {
     let Some((n, k)) = s.split_once(':') else {
         return false;
     };

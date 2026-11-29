@@ -27,6 +27,7 @@ pub mod plugin;
 pub mod profile;
 pub mod record_file;
 pub mod requirements;
+pub mod review;
 pub mod schema;
 pub mod scope;
 pub mod snapshot;

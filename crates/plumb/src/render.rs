@@ -310,7 +310,7 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
 }
 
 /// `error: <rule>: <message> [<value>] — fix: <fix>` for a refused target.
-fn target_error_line(e: &TargetError) -> String {
+pub(crate) fn target_error_line(e: &TargetError) -> String {
     let mut s = format!(
         "error: {}: {} [{}] — fix: {}",
         e.rule.as_str(),
@@ -1279,6 +1279,49 @@ pub fn view_lines(
     for e in errors {
         lines.push(error_line(e));
     }
+    lines
+}
+
+/// 006 `plumb mentions --apply` (contracts/cli.md "Text output"): the refused lines, or the
+/// written paths and the counts.
+pub fn apply_lines(r: &plumb_core::review::ApplyResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(x) = &r.refused {
+        lines.push(format!(
+            "plumb mentions --apply: refused, nothing written: {}",
+            plural(x.lines.len(), "bad line", "bad lines")
+        ));
+        for l in &x.lines {
+            let rule = l
+                .rule
+                .map(|r| format!(" ({})", r.as_str()))
+                .unwrap_or_default();
+            lines.push(format!(
+                "line {}: {}{rule}: {}",
+                l.line,
+                l.code,
+                esc(&l.message)
+            ));
+        }
+        lines.extend(notlinks_problem_lines(&r.notlinks_problems));
+        return lines;
+    }
+    if r.edits.is_empty() {
+        lines.push("plumb mentions --apply: nothing to change".into());
+    }
+    for x in &r.edits {
+        let verb = if x.kind == "create" {
+            "created"
+        } else {
+            "modified"
+        };
+        lines.push(format!("{verb} {}", esc(x.path.as_str())));
+    }
+    lines.push(format!(
+        "{} accepted, {} rejected, {} already linked, {} already dismissed, {} undecided",
+        r.accepted, r.rejected, r.already_linked, r.already_dismissed, r.undecided
+    ));
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines
 }
 

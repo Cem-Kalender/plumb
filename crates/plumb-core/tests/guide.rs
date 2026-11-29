@@ -371,8 +371,9 @@ fn golden_with_mcp() {
     // The access paragraph, and (003) the intro and the three whole-corpus tool lines, which
     // name tools instead of commands, the scope paragraph, which names the `mentions` tool, the
     // link line of "Unlinked mentions", which names the `link` tool, and the scripting
-    // paragraph, which says the graph needs a shell.
-    assert_eq!(differing.len(), 8, "{differing:#?}");
+    // paragraph, which says the graph needs a shell; (006) the review, apply and notlink lines
+    // of "Onboarding an existing knowledge base" and "Not a link", which name the tools.
+    assert_eq!(differing.len(), 11, "{differing:#?}");
     assert!(
         differing[0]
             .0
@@ -418,8 +419,19 @@ fn golden_with_mcp() {
             "- If the text depends on the named item or refers to it, declare the reference with the `link` tool (`source`, `ref_type`, `target`). Choose hard or soft by decision rule 5."
         )
     );
+    for (i, tool) in [
+        "(MCP: `mentions` with `review: true`)",
+        "(MCP: `mentions_apply` with the decisions)",
+        "(MCP: `notlink`)",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (c, m) = differing[7 + i];
+        assert_eq!(m.replacen(&format!(" {tool}"), "", 1), c);
+    }
     assert_eq!(
-        differing[7],
+        differing[10],
         (
             "Use `requirements`, `impact` and `coverage` first; they answer closure and coverage questions in one call. For other questions, script against `plumb graph --format json`:",
             "Use `requirements`, `impact` and `coverage` first; they answer closure and coverage questions in one call. For other questions, script against `plumb graph --format json`; no tool returns the graph, so this needs a shell:"

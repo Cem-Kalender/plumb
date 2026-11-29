@@ -86,6 +86,15 @@ fn generated() -> Vec<(String, String)> {
         ("link", pretty(schema_for!(Envelope<EditOutput>))),
         ("lock", pretty(schema_for!(Envelope<LockResult>))),
         ("mentions", pretty(schema_for!(Envelope<MentionsResult>))),
+        // 006 US4: `mentions --apply` and `mentions --review` (contracts/cli.md).
+        (
+            "mentions-apply",
+            pretty(schema_for!(Envelope<plumb_core::review::ApplyResult>)),
+        ),
+        (
+            "mentions-review",
+            pretty(schema_for!(Envelope<plumb_core::review::ReviewResult>)),
+        ),
         (
             "notlink",
             pretty(schema_for!(Envelope<plumb_core::notlinks::NotlinkResult>)),

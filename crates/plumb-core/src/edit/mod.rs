@@ -12,7 +12,7 @@
 
 pub mod acks;
 pub mod escalate;
-mod link;
+pub(crate) mod link;
 mod new;
 mod rename;
 
