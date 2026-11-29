@@ -745,21 +745,36 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
             let _ = std::fs::remove_file(tmp);
         }
     };
-    for (i, (rel, bytes)) in targets.iter().enumerate() {
-        let target = root.join(rel);
-        let written = target
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .map_err(|e| format!("cannot write: {}", e.kind()))
-            .and_then(|()| injected_fault(rel))
-            .and_then(|()| write_temp(&target, bytes, i));
-        match written {
+    // The temporary files are written and synced in parallel (006 T067: one sync per file
+    // dominates a bulk apply); the result is in target order, so the first failure reported is
+    // the one a sequential loop would hit, and every temporary file is removed on failure.
+    use rayon::prelude::*;
+    let written: Vec<(Result<PathBuf, String>, PathBuf)> = targets
+        .par_iter()
+        .enumerate()
+        .map(|(i, (rel, bytes))| {
+            let target = root.join(rel);
+            let tmp = target
+                .parent()
+                .map_or(Ok(()), std::fs::create_dir_all)
+                .map_err(|e| format!("cannot write: {}", e.kind()))
+                .and_then(|()| injected_fault(rel))
+                .and_then(|()| write_temp(&target, bytes, i));
+            (tmp, target)
+        })
+        .collect();
+    let mut failed = None;
+    for ((tmp, target), (rel, _)) in written.into_iter().zip(&targets) {
+        match tmp {
             Ok(tmp) => temps.push((tmp, target, rel.clone())),
             Err(m) => {
-                cleanup(&temps);
-                return fail(vec![(rel.clone(), format!("{m}; nothing was written"))]);
+                failed.get_or_insert((rel.clone(), m));
             }
         }
+    }
+    if let Some((rel, m)) = failed {
+        cleanup(&temps);
+        return fail(vec![(rel, format!("{m}; nothing was written"))]);
     }
     for (k, (tmp, target, rel)) in temps.iter().enumerate() {
         if let Err(e) = std::fs::rename(tmp, target) {

@@ -20,6 +20,10 @@
 //! 006 (T066, SC-009): `entries_register_*`, validation, `stale` and the post-edit hook's core
 //! work on the onboarding corpus whose 10,000-line register has `entries = true`.
 //!
+//! 006 (T067, FR-063, SC-009): `onboarding_*`, validation, the full scan with paths and keys,
+//! the post-edit hook's core work after a register row edit, and `mentions --apply` of 1,500
+//! decisions, on `plumb_fixtures::onboarding(1, 2000)`.
+//!
 //! 004 (T064, SC-006): `view_2000`, the view build with layout, body trees and the data block, on
 //! `plumb_fixtures::generate(1, 2000)`.
 
@@ -407,6 +411,112 @@ fn entries_register_post_edit((c, path): (Corpus, String)) -> usize {
     black_box(r.result.direct.len() + outbound.len() + inbound.len())
 }
 
+/// 006 T067 (FR-063, SC-009): the onboarding corpus (`plumb_fixtures::onboarding(1, 2000)`:
+/// instruction files, 942 path mentions, the 10,000-line register `docs/decisions.md` and two `B`
+/// registers under three numberings) with its lock and snapshot committed.
+fn onboarding_locked() -> Corpus {
+    let o = plumb_fixtures::onboarding(1, 2000);
+    let g = o.generated;
+    let mut c = corpus(&g);
+    c.lock = Some(read_lock(&g.lock).0);
+    c.lock_text = Some(g.lock);
+    c.snapshot = Some(g.snapshot);
+    c
+}
+
+/// 006 T067: the onboarding corpus with row `ADR-12` of the register edited, and its path.
+fn onboarding_edited() -> (Corpus, String) {
+    let base = onboarding_locked();
+    let path = "docs/decisions.md".to_string();
+    let rel = RelPath::new(&path).expect("register path");
+    let text =
+        base.files()[&rel].replacen("| ADR-12 | ", "| ADR-12 | Edited for the benchmark. ", 1);
+    let mut c = base.clone();
+    c.insert_file(rel, &text);
+    (c, path)
+}
+
+/// 006 T067: the onboarding corpus and a review file with its first 1,500 suggestion keys
+/// accepted as `see-also` (the rest undecided).
+fn onboarding_review() -> (Corpus, String) {
+    let c = onboarding_locked();
+    let review = plumb_core::review::review(&c, &[], false);
+    let mut text = String::from(plumb_core::review::REVIEW_HEADER);
+    text.push('\n');
+    for l in review
+        .result
+        .lines
+        .iter()
+        .filter(|l| l.kind != "undefined")
+        .take(1500)
+    {
+        let mut v: serde_json::Value = serde_json::from_str(&l.to_line()).expect("review line");
+        v["decision"] = "accept".into();
+        v["type"] = "see-also".into();
+        text.push_str(&v.to_string());
+        text.push('\n');
+    }
+    (c, text)
+}
+
+// 006 T067: full validation and graph build of the onboarding corpus (numberings, registers).
+#[library_benchmark]
+#[bench::files_2000(onboarding_locked())]
+fn onboarding_validate(c: Corpus) -> usize {
+    black_box(
+        plumb_core::validate::validate(black_box(&c))
+            .result
+            .findings
+            .len(),
+    )
+}
+
+// 006 T067: `plumb mentions --all` core work on the onboarding corpus (every address, name,
+// path and key mention with its status, every undefined citation).
+#[library_benchmark]
+#[bench::files_2000(onboarding_locked())]
+fn onboarding_mentions_full(c: Corpus) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    let (m, u) = plumb_core::mentions::all(c, &parsed);
+    black_box(m.len() + u.len())
+}
+
+// 006 T067: the post-edit hook's core work after one register row changed (impact, old → new
+// texts, the mention block with paths, keys and undefined citations).
+#[library_benchmark]
+#[bench::register_row_2000(onboarding_edited())]
+fn onboarding_post_edit((c, path): (Corpus, String)) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    let r = plumb_core::impact::impact_changed_parsed(
+        c,
+        &parsed,
+        &plumb_core::impact::ChangedRequest {
+            target: &path,
+            soft: false,
+            fallback: true,
+        },
+    );
+    let rel = RelPath::new(&path).expect("register path");
+    let changes = plumb_core::text_change::changes_in_file(c, &parsed, &rel);
+    let items = plumb_core::mentions::innermost_items(&parsed, &r.result.changed);
+    let block = plumb_core::mentions::post_edit_block(c, &parsed, &rel, &items);
+    black_box(r.result.direct.len() + changes.len() + block.outbound.len() + block.inbound.len())
+}
+
+// 006 T067: `plumb mentions --apply` in memory of 1,500 accepted suggestion keys (parse, the
+// checks, the edits in key order, one validation).
+#[library_benchmark]
+#[bench::decisions_1500(onboarding_review())]
+fn onboarding_apply_1500((c, text): (Corpus, String)) -> usize {
+    black_box(
+        plumb_core::review::apply(black_box(&c), &text)
+            .result
+            .accepted,
+    )
+}
+
 library_benchmark_group!(
     name = plumb,
     benchmarks = [
@@ -427,7 +537,11 @@ library_benchmark_group!(
         view_2000,
         entries_register_validate,
         entries_register_stale,
-        entries_register_post_edit
+        entries_register_post_edit,
+        onboarding_validate,
+        onboarding_mentions_full,
+        onboarding_post_edit,
+        onboarding_apply_1500
     ]
 );
 

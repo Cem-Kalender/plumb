@@ -562,8 +562,8 @@ Corpus: `plumb_fixtures::onboarding(1, 2000)` (also `plumb-fixtures generate --s
 2000 --onboarding --out <dir>`): 2,000 files with six instruction files, 942 path mentions
 (backticked paths and link destinations), `docs/decisions.md` with 10,000 lines and keys
 `ADR-1` … `ADR-1999`, two `B` registers (2,069 definitions in all) and 633 citations, 107 003
-name mentions. The spike code is `plumb_core::spike006` (prototypes of research R5, R6 and R11,
-replaced by the stories).
+name mentions. The spike code was `plumb_core::spike006` (prototypes of research R5, R6 and R11,
+replaced by the stories; removed in Polish, T067).
 
 `cargo bench -p plumb-core --bench wallclock -- t006` (criterion, 10 samples, median of two
 rounds):
@@ -621,3 +621,68 @@ above, mean of 5 runs: `validate` 102 ms (98 ms with `entries` off), `graph` 104
 the row edit 92 ms (133 dependents stale against the entry, with the row's texts), `impact
 --changed docs/decisions.md` 136 ms, `impact register-decisions@ADR-12` 131 ms, `mentions --all`
 128 ms (121 ms with `entries` off), `requirements` of a policy section 89 ms.
+
+### T067 — Polish: bench gate, FR-063 and SC-009 (2026-11-29)
+
+**Bench gate.** The CI gate failed on the US1–US4 merge (9ed7d5c) with, on the seed-1 2,000-file
+corpus that uses no 006 feature: `status` +8.51 %, `mentions_full` +6.83 %,
+`post_edit_with_mentions definition_2000` +3.56 % (instructions, gungraun, against main). Valgrind
+is not available on the reference machine, so the work was measured with the hardware counter
+`instructions retired` of `/usr/bin/time -l` (Apple M5 Pro): a release harness runs each bench
+body N times after building the same input as the gungraun case, minus a run that only builds the
+input, `RAYON_NUM_THREADS=1` (rayon's idle spinning otherwise adds ±2 % noise), N = 8, against
+main (the merge base) built the same way. Per iteration:
+
+| Case | main | US6 head before Polish | after Polish |
+|------|------|------------------------|--------------|
+| `status files_2000` | 2,070 M | 2,192 M (+5.9 %) | 2,019 M (−2.5 %) |
+| `mentions_full files_2000` | 2,582 M | 2,722 M (+5.4 %) | 2,559 M (−0.9 %) |
+| `post_edit_with_mentions definition_2000` | 1,997 M | 2,068 M (+3.5 %) | 1,969 M (−1.4 %) |
+
+The same method put 9ed7d5c at +3.9 %, +4.8 % and +2.2 %, about half of what Callgrind counted
+on Linux; the remaining 006 cost is below main's count on all three. The other gungraun cases
+measured the same way (`validate`, `stale`, `check`, `lock_with_snapshot`, `view_2000`,
+`ref_profile`, `post_edit_with_mentions rule_2000`) are 0.1–1.6 % below main; parse and graph
+alone is +0.7 %. Where the cost was: `Address::doc_id` (a two-character split on every hot path),
+the mention scanner building the mentioning item of every text block (now only at a block's first
+candidate), name and key machinery run for corpora without names or numberings, `status`
+rendering every mention only to count it, `fold_name` and allocations in the name index, and a
+second managed-block scan per file for the plumb-owned test.
+
+**New gungraun cases** (`crates/plumb-core/benches/instructions.rs`, SC-009), on
+`plumb_fixtures::onboarding(1, 2000)` with lock and snapshot: `onboarding_validate`,
+`onboarding_mentions_full` (paths and keys), `onboarding_post_edit` (row `ADR-12` of the register
+edited: impact, texts, the mention block) and `onboarding_apply_1500` (`review::apply` of 1,500
+accepted keys); with T066's `entries_register_*` they cover path mentions, numbering, apply and
+entries. Their counts come from the CI gate.
+
+**Wall clock** (reference machine as above, rustc 1.100.0, release profile, load average 1.5–3.6
+on 18 cores). In memory, `cargo bench -p plumb-core --bench wallclock -- t006` (criterion,
+10 samples, median): (v) full scan with paths and keys 27.7 ms; (w) post-edit after the row edit
+49.0 ms; (w1) parse 15.2 ms; (w2) mention block alone 13.1 ms; (x) `review::apply` of 1,500
+accepts (the real apply; the spike prototype is removed) 160.0 ms.
+
+End to end, release binary, on `plumb-fixtures generate --seed 1 --files 2000 --onboarding`
+written to disk (warm page cache), median of 11 runs (apply: 7 runs, each on a fresh copy; hook: 21
+runs):
+
+| Command | Median | Min | Max | Exit | FR-063 budget |
+|---------|--------|-----|-----|------|---------------|
+| `plumb validate` | 80.1 ms | 75.0 ms | 107.9 ms | 0 | 2 s |
+| `plumb --format json graph` | 89.0 ms | 87.4 ms | 91.6 ms | 0 | 2 s |
+| `plumb mentions` | 107.1 ms | 104.2 ms | 115.0 ms | 0 | 2 s |
+| `plumb mentions --review` | 105.8 ms | 103.5 ms | 107.5 ms | 0 | — |
+| `plumb status` | 127.5 ms | 124.9 ms | 131.4 ms | 0 | — |
+| `plumb hook claude post-edit` (row `ADR-12` edited) | 105.4 ms | 102.3 ms | 163.3 ms | 0 | 200 ms |
+| `plumb mentions --apply` (1,500 accepts, 730 files written) | 2,485 ms | 2,112 ms | 2,906 ms | 0 | 2 s |
+
+Result: **pass** for validation and graph, `mentions` and the post-edit hook; **miss** for
+`mentions --apply` on macOS. The apply's own work is 160 ms in memory; the rest is writing:
+every temporary file is synced before the renames (`File::sync_all`, which is `F_FULLFSYNC` on
+macOS, a full drive-cache flush per file: 730 files). Sequential syncs measured 3,410 ms; the
+temporary files are now written and synced in parallel (results in target order, the first
+failure and the cleanup as before), 2,485 ms. With the sync removed (measurement only, not
+committed) the same apply takes 444 ms. Meeting the budget on macOS needs a durability decision
+(for example one `fsync` per file and a single full flush, or no per-file sync on bulk writes),
+which is left to the spec owner.
+
