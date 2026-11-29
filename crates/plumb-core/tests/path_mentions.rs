@@ -122,6 +122,12 @@ fn resolver_order_and_rules() {
         "x.md?raw",
         "docs/[x].md",
         "docs//x.md",
+        // A last segment of `.` or `..` is no file name, even where it would normalize to one.
+        "docs/x.md/.",
+        "docs/x.md/..",
+        "docs/x.md/sub/..",
+        "/x.md/.",
+        "x.md/./.",
         "//docs/x.md",
         "docs",
         "a.b/c",
@@ -335,4 +341,65 @@ fn what_is_no_path_mention() {
             ]
         );
     }
+}
+
+/// Review fix (FR-011): the last segment is the file name, so `.`/`..` there never resolve; the
+/// inbound scan (impact, post-edit), which prefilters on the raw last segment, agrees with the
+/// full scan on every form, including `.`/`..` in directory steps.
+#[test]
+fn dot_segments_and_the_inbound_scan() {
+    let c = corpus(&[
+        (
+            "rules/x.md",
+            doc(
+                "note-x",
+                "",
+                "- `docs/decisions.md/.` no\n- `docs/decisions.md/x/..` no\n- [no](../docs/decisions.md/.)\n- `docs/sub/../decisions.md` yes\n- `./docs/./decisions.md` yes\n- [yes](../docs/decisions.md)\n",
+            ),
+        ),
+        ("docs/decisions.md", doc("note-decisions", "", "")),
+    ]);
+    assert_eq!(
+        paths(&c),
+        [
+            row(
+                "rules/x.md",
+                11,
+                4,
+                "note-x",
+                "note-decisions",
+                "docs/sub/../decisions.md",
+                Unlinked
+            ),
+            row(
+                "rules/x.md",
+                12,
+                4,
+                "note-x",
+                "note-decisions",
+                "./docs/./decisions.md",
+                Unlinked
+            ),
+            row(
+                "rules/x.md",
+                13,
+                9,
+                "note-x",
+                "note-decisions",
+                "../docs/decisions.md",
+                Unlinked
+            ),
+        ]
+    );
+    let parsed = c.parse();
+    let target = BTreeSet::from([Address::parse("note-decisions").unwrap()]);
+    let full: Vec<_> = all(&c, &parsed)
+        .0
+        .into_iter()
+        .filter(|m| target.contains(&m.target))
+        .map(|m| (m.path, m.line, m.column, m.target))
+        .collect();
+    assert_eq!(full.len(), 3);
+    assert_eq!(inbound_positions(&c, &parsed, &target), full);
+    assert_eq!(unlinked_of(&c, &parsed, &target).len(), 3);
 }

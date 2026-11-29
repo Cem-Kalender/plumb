@@ -53,7 +53,9 @@ A path is `/`-separated segments ending in a file name with a `.` (`docs/decisio
 with a URL scheme or a `:` (`https://…`, `docs/x.md:12`), a query `?`, whitespace (a sentence in a
 code span), glob characters (`*`, `?`, `[`, `]`), a trailing `/`, or a backslash. Destinations are
 taken as written: `my%20file.md` is not decoded, so it names only a file literally called
-`my%20file.md`.
+`my%20file.md`. (A link destination is read as Markdown reads it: backslash escapes and
+entities such as `&amp;` are decoded first; percent-encoding never is.) A last segment of `.` or
+`..` (`docs/x.md/.`) is not a file name and not a path.
 
 Resolution: relative to the mentioning file's directory first (as markdown renderers do), then
 relative to the corpus root (as instruction files usually write paths); a leading `/` means the

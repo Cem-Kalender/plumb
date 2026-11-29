@@ -69,8 +69,9 @@ pub enum Command {
     },
     /// Which X nodes have no path to (upstream) or from (downstream) any Y node (003).
     Coverage(crate::commands::coverage::CoverageArgs),
-    /// Text that names a document, section, configured name or defined term without a declared
-    /// reference (advisory; never a failure). Targets narrow to the mentioning items in a file
+    /// Text that names a document, section, configured name or defined term, or a path in a code
+    /// span or link that names a corpus file, without a declared reference (advisory; never a
+    /// failure). Targets narrow to the mentioning items in a file
     /// path, document ID or section address.
     Mentions {
         targets: Vec<String>,

@@ -335,7 +335,7 @@ fn schema_error_exit_3() {
 /// (path, line, column, source, target, text, status). Not listed, by design: the self mentions
 /// (`CLAUDE.md` in `CLAUDE.md`, `retention.md` in `rules/retention.md`), every distractor of
 /// `CLAUDE.md#distractors` (`:12` suffix, glob, trailing `/`, case mismatch, backslash,
-/// sentence, URL, query, excluded `drafts/plan.md`, non-corpus `README.md` and `notes.txt`,
+/// sentence, URL, query, a last segment `.` or `..`, excluded `drafts/plan.md`, non-corpus `README.md` and `notes.txt`,
 /// leaving the root, whitespace, a `plumb:` comment in a code span, `my%20file.md` not decoded
 /// to `docs/my file.md`, an autolink), the fenced and indented code blocks, raw HTML, plumb's
 /// managed block, the path in `rules/archive.md`'s frontmatter title, `missing.md`, the link

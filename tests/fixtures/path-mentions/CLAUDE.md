@@ -25,6 +25,7 @@ title: Agent instructions
 - `see docs/decisions.md` is a sentence.
 - `https://example.com/docs/decisions.md` is a URL.
 - `docs/decisions.md?raw` has a query.
+- `docs/decisions.md/.` and `docs/decisions.md/x/..` end in a dot segment.
 - `drafts/plan.md` is excluded.
 - `README.md` is not in the corpus.
 - `notes.txt` is not a corpus file.
