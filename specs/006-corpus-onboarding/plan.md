@@ -1,0 +1,202 @@
+# Implementation Plan: onboarding an existing knowledge base (instruction files, path mentions, bulk review, numbering, entries)
+
+**Branch**: `006-corpus-onboarding` | **Date**: 2026-11-29 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `/specs/006-corpus-onboarding/spec.md`
+
+## Summary
+
+006 extends the 0.1.1 binary; it does not restructure it.
+
+- **Core additions** (`plumb-core`, IO-free):
+  - managed-block awareness in parsing, canon, source hash and snapshot (R1, R2), reusing
+    `managed_block.rs`'s locator;
+  - code-span and link-destination records in the text collector and a `path` mention kind with
+    in-memory path resolution (R4, R5);
+  - name sources with scope and case (R9); `[numberings]` with a regex subset, definitions from
+    table rows, list items and headings, `key` mentions and undefined citations (R6–R8);
+  - `plumb.notlinks` on a small generic record-file module (R10); `dismissed` status;
+  - review lines and bulk apply on one parse with a split `link` (R11);
+  - entries: a third address form `<doc-id>@<key>`, entry nodes, lock and snapshot entries,
+    inline reference markers in entries (R12), last and cuttable.
+- **CLI additions** (`plumb`, thin): `mentions --review|--apply`, `notlink`, the narrowed
+  `plugin-in-corpus` check (R3), MCP `mentions_apply` and `notlink`, post-edit block additions.
+- **Dependencies**: `regex` (direct, plumb-core; already in `Cargo.lock`) and `globset` (added to
+  the core's dependencies; already a workspace dependency of the CLI). One-line reasons in
+  research R6, R9.
+- **Testing**: test-first as 001–005: hand-written fixtures and goldens (insta), determinism
+  sweep `sweep_006`, gungraun gate, a seeded synthetic onboarding fixture, and an agent A/B run
+  as final acceptance.
+
+## Technical Context
+
+**Language/Version**: Rust stable (toolchain 1.100), edition 2024; same workspace.
+
+**Primary Dependencies**: unchanged plus `regex` and `globset` in `plumb-core` (R6, R9).
+
+**Storage**: new corpus-root file `plumb.notlinks` (JSON Lines, contracts/files.md). Lock and
+snapshot gain entry lines only when a schema enables entries.
+
+**Testing**: `cargo test`, insta goldens, `crates/plumb/tests/determinism.rs`. New fixtures:
+`instruction-files` (block, frontmatter, CRLF), `managed-block-broken`, `path-mentions`
+(positives and every negative of contracts/syntax.md), `names-scoped`, `notlinks-basic`,
+`notlinks-union-merge`, `notlinks-malformed`, `review-apply` with `bad-reviews/`, `numbering`
+(scoped reuse, duplicates, undefined, `undefined = "finding"`), `numbering-schema-errors`,
+`entries` (US6), and the generated `onboarding` fixture (seed 6, about 300 files) with a
+hand-written `expected/` truth set.
+
+**Target Platform**: as before (five release targets).
+
+**Project Type**: CLI tool plus library (Cargo workspace), unchanged.
+
+**Performance Goals**: FR-063 on the 2,000-file generated corpus with `--onboarding` (one
+10,000-line register, 2,000 definitions, 1,000 path references): validation and graph < 2 s,
+post-edit hook < 200 ms, `mentions` and `mentions --apply` (1,500 decisions) < 2 s. Measured
+first (Phase 1 of tasks; R13 stop-and-report thresholds).
+
+**Constraints**: byte-identical output and edits; no git, network or daemon in the core;
+additive JSON format 1; no change to any existing finding, exit code or result for corpora
+without the new inputs (SC-010).
+
+**Scale/Scope**: 1 new subcommand (`notlink`) and 2 new modes of `mentions`; 2 new MCP tools;
+9 new finding rule codes; 1 new schema table; 1 new corpus-root file; 1 new address form (US6);
+about 65 FRs.
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+Pre-design check (2026-11-29):
+
+- [x] **I. Determinism**: path resolution is lexical on the loaded corpus (no filesystem, no case
+  folding); regexes are finite automata; review keys, record order and apply order are sorted;
+  scopes are fixed sets.
+- [x] **II. Schema single source**: scopes, case, numberings, undefined severity and entries come
+  from `plumb.toml`; the instruction-file type is ordinary schema; guide text names schema values
+  only.
+- [x] **III. Fail loudly**: damaged blocks, markers in blocks, malformed notlinks, duplicate
+  definitions and unknown registers are findings; review files are refused as a whole with every
+  bad line; plumb-owned files are counted, not hidden.
+- [x] **IV. Machine-first**: every new output has JSON and a schema; additive within format 1; no
+  new exit code.
+- [x] **V. Explicit over inferred**: paths, names and keys only produce advisory mentions; a
+  reference exists only after `link` or an explicit `accept` line; no default decision.
+- [x] **VI. Performance**: budgets unchanged; measured first; new gungraun benchmarks.
+- [x] **VII. Realistic corpora**: synthetic onboarding fixture reproducing the evidence's
+  patterns, plus broken fixtures.
+- [x] **VIII. Minimal footprint**: two dependencies, both already in the lock file,
+  deterministic, with one-line reasons.
+
+**Under strain (no violation)**:
+- **V / 001 FR-008**: markdown link destinations become mention evidence. They still never create
+  an edge; 001/FR-008 is unchanged and tested (the `ordinary-links` fixture result is unchanged).
+- **I**: entry recognition depends on table and list structure from pulldown-cmark, already the
+  parser of record; canon uses the same `options()` (research R1).
+
+Post-design re-check (after Phase 1): all items pass. The design adds one committed state file
+(`plumb.notlinks`), which is input, not a cache (Technical Constraints: state).
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/006-corpus-onboarding/
+├── plan.md              # This file
+├── research.md          # Phase 0: R1–R15
+├── data-model.md        # Phase 1
+├── quickstart.md        # Phase 1: end-to-end validation incl. the A/B run
+├── contracts/
+│   ├── syntax.md        # managed block in corpus files, path mentions, citations, entries
+│   ├── schema-toml.md   # names table form, scopes, numberings, example schema
+│   ├── files.md         # plumb.notlinks, review file format and apply checks
+│   ├── cli.md           # commands, JSON results, findings, status, hook
+│   └── mcp.md           # mentions_apply, notlink, changed tools, guide sections
+├── checklists/requirements.md
+└── tasks.md             # Phase 2 (/speckit-tasks)
+```
+
+### Source Code (repository root)
+
+```text
+crates/
+├── plumb-core/src/
+│   ├── managed_block.rs     # CHANGED: public locate_range (R1)
+│   ├── parse/mod.rs         # CHANGED: managed range, src without block, plumb-owned files, owners for spans/dests
+│   ├── parse/markdown.rs    # CHANGED: skip block; CodeSpan/LinkDest; BlockForm + ranges (R4, R7); inline ref markers in entries (US6)
+│   ├── canon.rs             # CHANGED: drop tokens in the managed range; entry ranges (US6)
+│   ├── snapshot.rs          # CHANGED: cut block; entry text (US6)
+│   ├── schema/{mod,parse}.rs# CHANGED: NameSource, Scope, CaseRule, Numbering (+ errors)
+│   ├── scope.rs             # NEW: compiled scopes, per-document membership (R9)
+│   ├── numbering.rs         # NEW: pattern subset check, definitions, KeyIndex (R6, R7)
+│   ├── mentions.rs          # CHANGED: Path, Key kinds; undefined citations; dismissed; scoped names
+│   ├── record_file.rs       # NEW: generic JSON-lines record file (R10)
+│   ├── notlinks.rs          # NEW: plumb.notlinks read/check/render/prune/normalize
+│   ├── review.rs            # NEW: review lines, decision parsing, apply planning (R11)
+│   ├── edit/link.rs         # CHANGED: split into local checks + text edit (R11); entry sources (US6)
+│   ├── edit/mod.rs          # CHANGED: EditPlan.notlinks
+│   ├── edit/rename.rs       # CHANGED: notlinks; entry addresses (US6)
+│   ├── validate/*.rs        # CHANGED: new rule codes (finding.rs), notlinks, numbering, block findings
+│   ├── model.rs, graph.rs, lockfile.rs, stale.rs   # CHANGED (US6): entry address, nodes, lock lines, fingerprints
+│   └── status.rs, guide.rs, mcp_tools.rs, output.rs # CHANGED: counts, guide sections, tools, result types
+├── plumb/src/
+│   ├── cli.rs               # CHANGED: mentions --review/--apply, notlink
+│   ├── commands/{mentions,notlink}.rs # CHANGED/NEW (thin)
+│   ├── commands/plugin.rs   # CHANGED: in_corpus skips Markdown blocks (R3)
+│   ├── fs.rs                # CHANGED: plumb.notlinks in load_state_files / apply_plan
+│   ├── hook/mod.rs          # CHANGED: post-edit block additions
+│   ├── mcp/tools.rs         # CHANGED: mentions review, mentions_apply, notlink
+│   └── render.rs            # CHANGED: text for new outputs
+└── plumb-fixtures/src/generate.rs # CHANGED: --onboarding mode on its own RNG stream (seed-1 output unchanged)
+tests/fixtures/              # new corpora (Technical Context)
+schemas/                     # mentions, mentions-review, mentions-apply, notlink; changed validate, status, graph
+examples/schema/plumb.toml   # instruction files included, `instructions` type (FR-008)
+docs/                        # mentions.md (paths, review, notlinks, numberings), hosts.md, benchmarks.md, lock-format.md; README, CHANGELOG
+```
+
+**Structure Decision**: no new crate. Semantics in `plumb-core`, testable in memory; the CLI adds
+arguments, rendering, file IO and the plugin check.
+
+## Agent eval harness (acceptance, not part of this repository's build)
+
+Research R14: eval repository branch `002-agent-eval`, scenario `onboard` on the synthetic
+fixture without references; arm A plumb 0.1.1, arm B plumb with 006; Claude only; 3 runs per arm;
+scripted grading against the truth set; results in `evals/agent/results/after-006.md`.
+
+## Order of work (for /speckit-tasks)
+
+1. Phase 1: generator `--onboarding` + measurement spike (path scan, numbering scan, apply on
+   1,500 decisions); stop-and-report per R13.
+2. Foundation: record-file module, schema types (NameSource, Scope, Numbering), TextBlock form
+   and ranges, CodeSpan/LinkDest records, link split (no behaviour change, goldens unchanged).
+3. US1 (block + plugin) and US2 (path mentions) in parallel.
+4. US3 (notlinks + scopes + case), then US4 (review/apply; needs US3 for rejections).
+5. US5 (numberings), independent of US3/US4 after the foundation.
+6. US6 (entries), cuttable: only after US1–US5 are merged and the lead confirms.
+7. Polish: docs, migration notes, determinism sweep, benchmarks; then the A/B run ([LEAD]).
+
+## Decisions made at plan time
+
+1. **Managed block stripped by offset filter**, not by byte removal, so line numbers and section
+   ranges stay aligned (R1); the source hash excludes the block (spec Assumptions).
+2. **Path sources recorded in the existing single pass** (R4); 003 text mentions unchanged.
+3. **Path resolution is lexical and in memory**, byte-exact (R5).
+4. **`regex` for numbering patterns**, restricted by a validating pre-parse (R6).
+5. **Entry address `<doc-id>@<key>`**; no key/anchor collision is possible (R12, FR-055).
+6. **Bulk apply = one parse, sequential in-memory text edits, one validation** (R11), with
+   combined-finding attribution to every contributing line.
+7. **`plumb.notlinks` on a new generic record-file module**; acks and escalations are not
+   migrated (R10).
+8. **`numbering.unknown-register` is a finding**, not a schema error: the schema is valid
+   without a corpus (contracts/schema-toml.md).
+9. **Undefined-citation suppression** reuses `plumb.notlinks` with `to = <numbering>:<key>`.
+
+## Complexity Tracking
+
+No constitution violations. Deviations from the planning input:
+
+| Deviation | Why Needed | Simpler Alternative Rejected Because |
+|-----------|------------|-------------------------------------|
+| Generic `record_file` module for a third JSON-lines file | One implementation of `plumb.notlinks`'s canonical/conflict/malformed rules. | A third copy of the acks code: three places for the same bugs. |
+| `link` split into checks + text edit | Bulk apply within budget with byte-identical edits. | Calling `link` per accept: 1,500 parses and 3,000 validations. |
+| New address form (US6) | Entries must be addressable without an anchor in every row. | Per-row anchor markers: thousands of hand edits per register; markers cannot sit on their own line inside a table row. |

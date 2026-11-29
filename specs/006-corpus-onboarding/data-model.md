@@ -1,0 +1,81 @@
+# Data model: onboarding an existing knowledge base (006)
+
+In-memory types in `plumb-core` (IO-free) unless noted. Existing types are named as in `main`.
+
+## Parsing
+
+| Type | Change | Fields / rules |
+|------|--------|----------------|
+| `Document` (`parse/mod.rs`) | extended | `managed: Option<Range<usize>>` (well-formed block, R1); `src` computed without the block; `code_spans: Vec<CodeSpan>`, `link_dests: Vec<LinkDest>` (R4); `plumb_owned: bool` files never become `Document`s (counted on `Corpus`) |
+| `CodeSpan` (new) | | `block: usize` (owning `TextBlock`), `text: String` (trimmed content), `at: usize` (source byte offset of the content), `line`, `column` |
+| `LinkDest` (new) | | `block: usize`, `dest: String` (percent-decoded), `fragment: Option<String>`, `at`, `line`, `column` |
+| `TextBlock` (`parse/markdown.rs`) | extended | `form: BlockForm` = `Paragraph \| Heading{level} \| TableRow{header: bool} \| ListItem{top_level: bool}`; `range: Range<usize>` of the row or item (list item: to next sibling, R7) |
+
+Validation rules: a `plumb:` comment inside `managed` → `marker.in-managed-block`; `Damage` →
+`managed-block.damaged` (no `managed` range then).
+
+## Schema (`schema/mod.rs`)
+
+| Type | Fields |
+|------|--------|
+| `MentionsConfig` | `names: Vec<NameSource>` (was `Vec<String>`) |
+| `NameSource` (new) | `field: String`, `scope: Scope`, `case: CaseRule` |
+| `Scope` (new) | `globs: Vec<String>` (compiled to a `GlobSet`), `doc_types: BTreeSet<String>`; `All` when absent |
+| `CaseRule` (new) | `Exact \| Ignore` (names: 001 term normalization; numberings: ASCII folding) |
+| `Numbering` (new) | `name`, `description`, `pattern` (validated subset, compiled), `registers: BTreeSet<DocId>`, `register_types: BTreeSet<String>`, `scope: Scope`, `case: CaseRule`, `undefined: Advisory \| Finding`, `entries: bool` |
+| `Schema` | `numberings: BTreeMap<String, Numbering>` |
+
+## Mentions (`mentions.rs`)
+
+| Type | Change |
+|------|--------|
+| `MentionKind` | `+ Path`, `+ Key` (order for ties: Address > Key > Name > Term; Path never ties) |
+| `MentionStatus` | `+ Dismissed` |
+| `Mention` | `+ notlink_command: String` |
+| `Definition` (new) | `numbering`, `key` (as written), `folded_key`, `doc`, `form`, `range`, `line`, `owner` (innermost addressable item; entry address when `entries`) |
+| `KeyIndex` (new) | `BTreeMap<(numbering, folded_key), Vec<Definition>>`; duplicates within one register → `numbering.duplicate` |
+| `UndefinedCitation` (new) | `path`, `line`, `column`, `source`, `numbering`, `key`, `text`, `status: Open \| Dismissed`, `hint: Vec<String>`, `notlink_command` |
+| `AmbiguousKey` (new) | `numbering`, `key`, `definitions: Vec<Address>` |
+| `ScopeMembership` (new) | per document: bitset over name sources and numberings (R9) |
+| `PathIndex` (new) | `BTreeMap<String /* corpus path */, DocIndex>` for resolution (R5) |
+
+Suggestion key: `(from: Address, to: String, text: String)` where `to` is an address or
+`<numbering>:<key>`. Same key type for review lines and notlinks records.
+
+## Not-a-link records (`notlinks.rs`, on `record_file.rs`)
+
+| Type | Fields / rules |
+|------|----------------|
+| `Notlink` | `from`, `to`, `text`, `reason` (non-empty); key `(from, to, text)`; one JSON line |
+| `NotlinksCheck` | `not_canonical: Option<u32>`, `conflicts: Vec<Vec<u32>>`, `malformed: Vec<Malformed>` |
+| States | `applies` (key matches a current mention/undefined citation, any status but linked/marked) → `used`; otherwise `unused` |
+
+`EditPlan` gains `notlinks: Option<String>` (new file content), written by `fs::apply_plan` with
+the other root files.
+
+## Review (`review.rs`, new)
+
+| Type | Fields |
+|------|--------|
+| `ReviewLine` (out) | key fields, `kind`, `suggested_type`, `locations: Vec<Location>`, `decision: null` |
+| `Decision` (in) | key, `Accept{ref_type}` or `Reject{reason}`; source line number |
+| `ApplyOutcome` | `edits`, counts (`accepted`, `rejected`, `already_linked`, `already_dismissed`, `undecided`), `refused: Option<Vec<LineRefusal>>` |
+| `LineRefusal` | `line`, `code` (`review.*`), `message`, optional `rule`, `path`, `value` |
+
+State: review lines are derived, never stored by plumb. Apply: parse → check all → in-memory
+edits in key order → one validation → write all or nothing (R11).
+
+## Entries (US6)
+
+| Type | Change |
+|------|--------|
+| `Address` (`model.rs`) | third form `<doc-id>@<key>`; `is_entry()`, `entry_key()`; key alphabet `[A-Za-z0-9._-]+` |
+| Graph nodes | entry nodes with a `Contains` edge from the owner; `propagates()` unchanged (Contains propagates) |
+| `LockNode` | entry addresses allowed (no `src`) |
+| `snapshot::node_text` | entry branch: the entry's range |
+| `canon::fingerprints` | takes entry ranges besides section ranges (same offset split) |
+| Markers | inline reference marker inside an entry's row/item → a reference with the entry as source |
+
+Relationships: `Numbering` 1–n `Definition`; `Definition` 0–1 entry node; `Mention(kind=Key)` →
+`Definition.owner`; `Notlink` key ↔ `Mention`/`UndefinedCitation` key; `ReviewLine` key ↔ the
+same.

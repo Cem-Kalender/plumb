@@ -1,0 +1,99 @@
+# Contract: `plumb.notlinks` and review files
+
+Covers FR-020–FR-026, FR-035, FR-040–FR-045. Style and rules follow `plumb.acks`
+([001 lock-format](../../001-plumb-consistency-cli/contracts/lock-format.md)); everything not stated
+here is as for `plumb.acks`.
+
+## `plumb.notlinks`
+
+Location: the corpus root, next to `plumb.acks`. Absent file = no records. Written only by
+`plumb notlink`, `plumb notlink --prune`, `plumb notlink --normalize`, `plumb mentions --apply`
+and `plumb rename-id`; every write produces the canonical form.
+
+```jsonl
+{"plumb_notlinks":1}
+{"from":"agent-claude#layout","to":"glossary","text":"Glossary","reason":"the heading word, not the document"}
+{"from":"policies-retention#scope","to":"adr:ADR-100","text":"ADR-100","reason":"reserved number, decided next quarter"}
+```
+
+| Key (in this order) | Meaning |
+|---------------------|---------|
+| `from` | The mentioning item's address (file, section or entry address). |
+| `to` | The mentioned item's address; for an undefined citation, `<numbering>:<key>` (`:` never occurs in an address, so the two forms cannot be confused). |
+| `text` | The matched text as written (a JSON string). For a `path` mention, the path as written; for a `term` or case-`ignore` name, the text as written, not normalized. |
+| `reason` | Non-empty JSON string; newlines escaped (one record per line). |
+
+- **Key**: (`from`, `to`, `text`). Sort: by key, byte order of each component. Header first, once.
+- **Applies** (FR-023): while at least one current mention (or undefined citation) has the key.
+  Matching compares `text` byte-exactly with the occurrence as written. No fingerprint is stored.
+- **Unused**: no current mention has the key (the text was removed, a reference now links it, the
+  key became defined, or an address no longer exists). Listed by `plumb mentions --all`
+  (`unused_notlinks`), removed by `plumb notlink --prune`. Never a finding.
+- Recommended `.gitattributes`: `plumb.notlinks merge=union` (setup docs add the line).
+
+| State | `validate` reports | Effect | Repair |
+|-------|--------------------|--------|--------|
+| Lines out of order or exact duplicates | `notlinks.not-canonical` (error, once, at the first differing line) | records read normally | `plumb notlink --normalize` |
+| Two lines with one key and different `reason` | `notlinks.conflict` (error, one per key, both lines) | the key still dismisses | delete one line, then `--normalize` |
+| Not valid JSON, missing or extra key, empty `reason`, `from`/`to` not address-shaped | `notlinks.malformed` (error) | line ignored; input error for commands that read the file (exit 5, error kind `notlinks`) | fix by hand |
+
+`plumb rename-id <old> <new>` rewrites `from` and `to` (and the address part of nothing else) in
+the same single step as references, acks, escalations and the lock; records whose `to` is
+`<numbering>:<key>` are untouched by ID renames.
+
+## Review file (`plumb mentions --review`, `plumb mentions --apply`)
+
+JSON Lines, header first. `--review` writes it to stdout (never to a file); the agent edits a
+copy and passes it to `--apply <path>` (`-` = stdin). MCP passes the same lines as structured
+input (contracts/mcp.md).
+
+```jsonl
+{"plumb_review":1}
+{"from":"agent-claude#layout","to":"decisions","text":"docs/decisions.md","kind":"path","suggested_type":"see-also","locations":[{"path":"CLAUDE.md","line":14,"column":5}],"decision":null}
+{"from":"policies-retention#scope","to":"adr:ADR-100","text":"ADR-100","kind":"undefined","suggested_type":null,"locations":[{"path":"policies/retention.md","line":22,"column":31}],"decision":null}
+```
+
+Lines written by `--review`: one per key of an unlinked mention (all kinds) or undefined
+citation, sorted by key; `locations` sorted by (path, line, column); `kind` is `address`, `name`,
+`term`, `path`, `key` or `undefined`; `suggested_type` as 003/FR-006 (or `null`); `decision`
+always `null`. Narrowing (`<target>…`, `--touched`) as `plumb mentions`.
+
+Lines read by `--apply`:
+
+| Field | Required | Values |
+|-------|----------|--------|
+| `from`, `to`, `text` | yes | the key, exactly as `--review` wrote it |
+| `decision` | yes | `"accept"` or `"reject"`; `null` is an error |
+| `type` | for `accept` | a reference type of the schema (may equal `suggested_type`; never taken from it implicitly) |
+| `reason` | for `reject` | non-empty string |
+| any other field | no | ignored (so the `--review` line can be edited in place) |
+
+Omitted keys are not decided and stay as they are. `undefined` lines accept only `reject`.
+
+### Checks before any write (FR-043)
+
+Every line is checked; on any failure nothing is written, exit 1, and `refused` lists every bad
+line once, sorted by line number, with a code:
+
+| Code | Condition |
+|------|-----------|
+| `review.header` | first line is not `{"plumb_review":1}` |
+| `review.malformed` | not a JSON object, or a required field missing or of the wrong type |
+| `review.undecided` | `decision` is `null` |
+| `review.unknown-key` | no current unlinked mention or undefined citation has the key (changed since `--review`, already dismissed, or never existed) |
+| `review.conflict` | the key appears again with a different decision, type or reason (exact repeats are allowed) |
+| `review.missing-type` / `review.missing-reason` | accept without `type` / reject without `reason` |
+| `review.accept-undefined` | `accept` on an `undefined` line |
+| `review.link-refused` | `plumb link <from> <type> <to>` would refuse: the link refusal's rule and message are carried (unknown type, self reference, `constraint.forbid`, an entry or section source that cannot hold a marker, …) |
+
+A key that is already linked when `--apply` runs (an earlier apply, or a reference added by hand)
+is not an error: it is counted as `already_linked` and nothing is written for it.
+
+### Writes (FR-044)
+
+All accepted links and rejections are computed in memory on one parsed corpus, then written with
+the shared atomic writer: each changed knowledge file once, then `plumb.notlinks` once. The
+result's `edits` is `link`'s shape (sorted paths, `create`/`modify`). Each file's bytes equal what
+the equivalent sequence of `plumb link` calls (in key order) and `plumb notlink` calls would
+produce. Re-applying the same file writes nothing (`edits` empty, all counted `already_linked` or
+`already_dismissed`).
