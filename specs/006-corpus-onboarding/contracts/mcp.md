@@ -13,6 +13,11 @@ JSON cap with whole-entry cuts and `omitted` counts apply unchanged (`crates/plu
 | `notlink` (new) | `notlink` | `from`, `to`, `text`, `reason`; or `prune: true`; or `normalize: true` | as the CLI |
 | `link`, `impact`, `requirements`, `stale`, `ack`, `escalate`, `coverage` | as before | addresses may be entry addresses (US6) | descriptions mention `<doc-id>@<key>` only when the schema enables entries |
 
+The MCP `impact` and `requirements` tools follow spec FR-025 (b): a malformed `plumb.notlinks`
+line sets `complete: false` and appears in `notlinks_problems`; the tool result is not an error.
+The MCP `mentions`, `status` and `mentions_apply` tools follow FR-025 (a): the input error
+`notlinks` is reported as for other input errors, with the result still included.
+
 `mentions_apply` never fills a decision: an item without `decision` is a JSON-schema validation
 error of the tool input; `decision: null` is not allowed by the input schema.
 

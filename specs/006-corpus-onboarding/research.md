@@ -72,21 +72,27 @@ node and of the section that runs to the end of the file (`snapshot::node_text`,
 gains the added line break and blank line when they are hard-reference targets (analysis round
 3). Decision: on a first write of a Markdown block into a corpus file that is untouched against
 the committed lock, `plumb plugin` also rewrites that file's `src` in `plumb.lock` and the text
-of that file's entries in `plumb.snapshot` (fingerprints unchanged by construction: the added
+of that file's records in `plumb.snapshot` (fingerprints unchanged by construction: the added
 bytes are whitespace outside canon's tokens and the block is cut), following `rename-id`'s rule
 (001/FR-005a: refresh only for files untouched before). A rewrite of an existing block changes
-nothing outside it, so lock and snapshot are left alone. An unreadable or unparseable lock or
-snapshot makes plugin refuse before writing (exit 5). Before a first write, plugin also parses
+nothing outside it, so lock and snapshot are left alone. Plugin reads the lock and snapshot
+only when such a first write into a corpus file is planned; an unreadable or unparseable one
+then makes plugin refuse before writing (exit 5). Every other run, including `--check`, never
+reads them (005 behaviour). A state file whose bytes do not change is not written or listed. Before a first write, plugin also parses
 the planned new text and refuses with `managed-block` when the corpus reading would not see the
 appended block as a block (file ending inside an unclosed fence or HTML comment, FR-005).
 
 **Restructuring of `plumb plugin`'s write loop** (honest scope): today
 `crates/plumb/src/commands/plugin.rs` (around lines 330-345) writes every planned path on its own
 with `settings::write`, sequentially, project-relative. 006 splits it: the non-corpus paths keep
-that loop; the corpus Markdown block files plus `plumb.lock` and `plumb.snapshot` become one
-`EditPlan` (corpus-root-relative `FileEdit`s with the normalized `before`, so `fs::apply_plan`'s
-check that disk content is unchanged applies) written by `fs::apply_plan` after the others. The
-plugin result (`PluginResult.paths`) gains `lock` and `snapshot` entries when written
+that loop; the corpus Markdown block files plus `plumb.lock` and `plumb.snapshot` are written as
+one batch after the others, with `fs::apply_plan`'s discipline (check every target against disk,
+temporary files, renames in sorted order). Block files are written from
+`managed_block::apply`'s output as raw bytes: `fs::apply_plan`'s `planned_bytes` turns every `\n`
+into `\r\n` when the raw file contains any `\r\n`, which would re-encode a file with mixed line
+endings and change bytes outside the block (analysis round 4), so that conversion is not applied
+to them; a test uses a mixed-ending `AGENTS.md`. The
+plugin result (`PluginResult.paths`) gains `lock` and `snapshot` items when those files' bytes change
 (contracts/cli.md). With `--host all`, `AGENTS.md` and `GEMINI.md` first writes share one lock and
 one snapshot rewrite. `--check` does not list lock or snapshot.
 
@@ -145,8 +151,10 @@ except space), used for `entries-key-alphabet`, and (b) a maximum match length (
 → capped at 64 characters, the key length limit stated in the contract). The AST is printed back
 as a `regex` pattern with explicit ASCII classes only (`[0-9]` for `\d`, `[!-~]` for `.`,
 negated classes as explicit ASCII complements), wrapped as `^(?:…)$`; with `case = "ignore"` the
-printer expands every ASCII letter, in literals and classes, into its two-case class (`a` →
-`[aA]`, `[a-c]` → `[a-cA-C]`), and never uses `(?i)`, because Unicode-aware `(?i)` would also
+printer expands every ASCII letter in literals into its two-case class (`a` → `[aA]`); for a
+class it first takes the member set as written, adds the other case of every letter in it
+(non-letters unchanged, so `[Z-a]` gains `z` and `A` only), and only then complements a negated
+class (so `[^a-z]` excludes both cases); it never uses `(?i)`, because Unicode-aware `(?i)` would also
 match look-alikes such as U+212A KELVIN SIGN for `k` and U+017F LONG S for `s`; and compiled with the
 `regex` crate (Unicode on; the classes are ASCII by construction, so `&str` matching is valid).
 `regex` is a new direct dependency of `plumb-core` (already in `Cargo.lock`; one-line reason:
@@ -172,8 +180,8 @@ Glob-like patterns: no repetition counts.
 **Decision**: Extend `TextBlock` with a `form` (`Paragraph`, `Heading{level}`, `TableRow{header}`,
 `ListItem{top_level}`) and the byte range of the row or item (for list items: up to the next sibling
 item's start, computed when the item closes). Definitions are read from blocks of register
-documents: first cell of a body row, first text of a top-level list item, heading text, each
-trimmed, matched against the numbering's pattern at offset 0 with a token boundary after.
+documents: first cell of a body row, first text of a top-level list item, text of a heading of
+level 2–6 (a level-1 heading is the document title), each trimmed, matched against the numbering's pattern at offset 0 with a token boundary after.
 
 **Rationale**: `TextBlock` already exists per row and per tight list item; it lacks only the form
 and range. Loose list items produce Paragraph blocks today, so the item start is tracked on
@@ -258,7 +266,11 @@ the key part is any non-empty string of ASCII letters, digits, `-`, `_`, `.` (ke
 alphabet make `entries = true` a schema error). Graph: entry nodes with a `Contains` edge from
 the owner section or file. Lock: node lines with the entry address and `fp` (no `src`), so the
 lock reader learns one address form. Snapshot: `node_text` for an entry is the row's or item's
-byte range (heading definitions: the section's range). Fingerprint: canon tokens in the entry's
+byte range. Only table-row and list-item definitions become entry nodes (analysis round 4):
+a heading-defined key resolves to the innermost addressable item containing the heading (its
+section when anchored), `<doc-id>@<key>` is accepted as an alias of that address and reported and
+written as it, and markers under the heading stay 001 section markers, so 001/FR-007b, existing
+edges and acks are untouched when `entries = true` is switched on. Fingerprint: canon tokens in the entry's
 range (the same offset split as sections).
 
 Accepted by the lead (2026-11-29). Older plumb binaries reject a lock with entry addresses (strict reader). This only happens when a

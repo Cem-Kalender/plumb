@@ -40,15 +40,16 @@ and `plumb rename-id`; every write produces the canonical form.
 
 Readers and writers (spec FR-025): the mention-state readers `plumb mentions` (all modes),
 `plumb notlink`, `plumb status` and the MCP `mentions`, `mentions_apply`, `notlink` and `status`
-tools; the advisory mention lists of `impact`, `requirements` and the post-edit hook; and
-`plumb rename-id` (rewrites it). No other command reads it: `validate`, `lock`, `stale`, `check`
+tools; the advisory mention lists of `impact`, `requirements` (CLI and MCP tools) and the
+post-edit hook; and `plumb rename-id` (rewrites it, listing kept malformed lines in its result's
+`notlinks_problems`). No other command reads it: `validate`, `lock`, `stale`, `check`
 and the stop hook are independent of it.
 
 | State | Reported by the readers in `notlinks_problems` as | Effect | Repair |
 |-------|--------------------|--------|--------|
 | Lines out of order or exact duplicates | `notlinks.not-canonical` (once, at the first differing line) | records read normally | `plumb notlink --normalize` |
 | Two lines with one key and different `reason` | `notlinks.conflict` (one per key, both lines) | the key still dismisses; `notlink` and `mentions --apply` refuse to write (exit 1) | delete one line, then `--normalize` |
-| Not valid JSON, missing or extra key, empty `reason`, `from` not an address (file, section or entry form), `to` neither an address nor `<numbering>:<key>` | `notlinks.malformed` | line ignored; mention-state readers: input error `notlinks` (exit 5, `complete: false`, result still printed), and `notlink`/`mentions --apply` write nothing; advisory lists of `impact`/`requirements`/post-edit hook: listed or one notice line, exit code unchanged; `rename-id`: line kept byte for byte | fix by hand |
+| Not valid JSON, missing or extra key, empty `reason`, `from` not an address (file, section or entry form), `to` neither an address nor `<numbering>:<key>` | `notlinks.malformed` | line ignored; mention-state readers: input error `notlinks` (exit 5, `complete: false`, result still printed), and `notlink`/`mentions --apply` write nothing; advisory lists of `impact`/`requirements` (CLI and MCP): `complete: false` and listed, exit code unchanged; post-edit hook: one notice line, exit 0; `rename-id`: line kept byte for byte | fix by hand |
 
 `plumb rename-id <old> <new>` rewrites `from` and `to` of well-formed records in the same single
 step as references, acks, escalations and the lock, keeps malformed lines byte for byte, and
@@ -87,7 +88,11 @@ Omitted keys are not decided and stay as they are. `undefined` lines accept only
 ### Checks before any write (FR-043)
 
 Every line is checked; on any failure nothing is written, exit 1, and `refused` lists every bad
-line once, sorted by line number, with a code:
+line once, sorted by line number, with one code. When several codes apply to one line, the
+first in this order wins: `review.header`, `review.malformed`, `review.strict-numbering`,
+`review.unknown-key`, `review.undecided`, `review.conflict`, `review.missing-type` /
+`review.missing-reason`, `review.accept-undefined`, `review.link-refused` (so an `accept` on a
+strict numbering's citation is `review.strict-numbering`):
 
 | Code | Condition |
 |------|-----------|

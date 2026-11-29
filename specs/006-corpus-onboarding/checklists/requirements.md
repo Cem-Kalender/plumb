@@ -53,3 +53,8 @@
   FR-030/FR-062, FR-035 strict numberings, FR-036 status, FR-040/FR-043, changes table) and
   re-read end to end for consistency with plan, research, data model, contracts and tasks. All
   items still pass.
+- Iteration 5 (2026-11-29, analysis round 4 with lead decisions): FR-007 (lock/snapshot read
+  only for a planned first write; raw-byte block writes), FR-025 (b) `complete: false` with a
+  recorded Principle III deviation, FR-062 exception, FR-031/FR-050–FR-053 (heading keys resolve
+  to sections, levels 2–6), changes table; consistency re-read of the changed areas. All items
+  pass.

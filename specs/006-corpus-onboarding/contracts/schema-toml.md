@@ -47,7 +47,7 @@ register_types = []                # and/or document types whose documents defin
 scope = ["policies/**", "type:procedure", "CLAUDE.md"]   # citing files; default whole corpus
 case = "exact"                     # or "ignore" (ASCII case folding of the key)
 undefined = "advisory"             # or "finding"
-entries = false                    # true: definitions are addressable entries (US6)
+entries = false                    # true: table-row and list-item definitions are entries (US6)
 ```
 
 | Key | Required | Rule / error code |
@@ -88,9 +88,13 @@ complement within printable ASCII except space. Everything else (`^`, `$`, `\b`,
 characters) is `invalid-pattern` with the 1-based character position. A pattern that can match
 the empty string is `pattern-matches-empty`. Keys are at most 64 characters long.
 
-With `case = "ignore"`, every ASCII letter in literals and classes matches both cases (plumb
-expands it into a two-case class); non-ASCII characters never match, so look-alikes such as
-U+212A KELVIN SIGN do not match `k`.
+With `case = "ignore"`, every ASCII letter in literals and classes matches both cases;
+non-ASCII characters never match, so look-alikes such as U+212A KELVIN SIGN do not match `k`.
+For a class, plumb first takes its member set as written (ranges expanded), adds the other case
+of every letter in it (non-letters unchanged), and only then complements a negated class within
+printable ASCII except space. Examples: `[^a-z]` with `ignore` matches neither `b` nor `B`;
+`[Z-a]` (`Z`, the six punctuation characters between, and `a`) with `ignore` matches `Z`, `z`,
+`a`, `A` and that punctuation, but not `b` or `B`.
 
 Matching is **leftmost-longest at each position**: at each token start (003/FR-001 boundaries:
 neighbours are not ASCII letter, digit, `-`, `_`), every candidate end that is a token boundary
@@ -111,7 +115,7 @@ of another definition's nested content, or footnote):
 |------|-----------------|--------------|
 | table row (not the header row) | the first cell's text, trimmed, starts with a pattern match followed by a token boundary | the match |
 | list item (top-level list) | the item's first paragraph text, trimmed, starts with a match followed by a token boundary | the match |
-| heading (levels 1–6) | the heading text, trimmed, starts with a match followed by a token boundary | the match |
+| heading (levels 2–6 only; a level-1 heading is the document title) | the heading text, trimmed, starts with a match followed by a token boundary | the match; with `entries = true` it is still no entry node, it resolves to its section (contracts/syntax.md) |
 
 Emphasis, code spans and links around the key are allowed (`**ADR-12**`, `[ADR-12](#x)`): the
 text is the rendered inline text. A key defined twice in one register: `numbering.duplicate` at

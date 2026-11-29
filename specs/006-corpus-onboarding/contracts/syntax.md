@@ -32,14 +32,20 @@ fingerprint, `src` or snapshot change; block plus a text change elsewhere → th
   before the block (005's `apply`), which changes the file's `src` and the snapshot text of the
   file node and of the section that runs to the end of the file. When the file is a corpus file
   untouched against the committed lock, plugin rewrites in the same write: that file's `src` in
-  `plumb.lock`, and the text of that file's entries in `plumb.snapshot` (fingerprints unchanged);
-  every other line of both files stays byte for byte (the `rename-id` rule of 001/FR-005a). An
-  already touched file: neither file is changed. No lock or no snapshot: that file is not
-  written. Tested for originals ending with no newline, one newline and a blank line, LF and
-  CRLF, with the file and its last section as hard-reference targets.
-- `plumb.lock` or `plumb.snapshot` present but unreadable or unparseable when a first write into a
-  corpus file is planned: plugin refuses before writing anything (exit 5, input error `lock` or
-  `snapshot`).
+  `plumb.lock`, and the text of that file's records in `plumb.snapshot` (fingerprints unchanged);
+  every other line of both files stays byte for byte (the `rename-id` rule of 001/FR-005a). A
+  state file whose bytes do not change (e.g. no node of the file is a hard-reference target) is
+  not written. An already touched file: neither the lock nor the snapshot is changed. No lock or
+  no snapshot: that file is not written. Tested for originals ending with no newline, one newline
+  and a blank line, LF, CRLF and mixed line endings, with the file and its last section as
+  hard-reference targets.
+- Every byte of a block file outside the block is preserved exactly, including mixed line
+  endings: the block file is written from 005's `apply` output as raw bytes, never re-encoded from
+  a normalized text (`fs::apply_plan`'s CRLF restoration is not applied to it).
+- Plugin reads `plumb.lock` and `plumb.snapshot` only when a first write into a corpus file is
+  planned; if one is then present but unreadable or unparseable, plugin refuses before writing
+  anything (exit 5, input error `lock` or `snapshot`). Every other run, including `--check`, never
+  reads them and behaves as in 005.
 - If plugin's line-based block location differs from the corpus reading above (marker lines
   inside a code fence), or the planned new text would not be read as a block (the file ends
   inside an unclosed code fence or HTML comment), plugin refuses with `managed-block` (exit 5) and
@@ -85,8 +91,8 @@ citation. Resolution of key K in file F:
 
 1. F is a register of the numbering and defines K → its own definition;
 2. else the definitions of K in registers of numberings whose scope contains F: exactly one →
-   `key` mention of the innermost addressable item containing it (entry when `entries = true`,
-   else the owner section or file); several → ambiguous (listed once per (key, candidate set));
+   `key` mention of the innermost addressable item containing it (the entry for a table-row or
+   list-item definition when `entries = true`, else the owner section or file); several → ambiguous (listed once per (key, candidate set));
 3. none → undefined citation (`kind: "undefined"`, `to: "<numbering>:<key>"`), hint: up to two
    defined keys of that numbering immediately before and after K in (length, byte) order.
 
@@ -105,7 +111,7 @@ address (longest).
 |-----------------|----------------------------------|
 | table row | the row's source line |
 | list item | from the item's marker to the start of the next sibling item or the list's end |
-| heading | the heading's section range (as an unanchored heading would have) |
+| heading (levels 2–6) | **no entry node**: the key resolves to the innermost addressable item containing the heading (its own section when it has an anchor marker, else the enclosing section or file); `<doc-id>@<key>` is accepted as an alias of that address and is reported, and written by `plumb link`, as that address |
 
 Forward compatibility: only schemas with `entries = true` produce entry lines in the lock and
 snapshot. A plumb older than 006 rejects such a lock (strict reader), as it already rejects such
@@ -125,10 +131,10 @@ Inline reference marker in an entry (the only new placement):
 
 Valid only inside a table row or list item that is an entry; elsewhere still `marker.misplaced`.
 `plumb link decisions@ADR-12 requires reg-data-act#article-5` writes it at the end of the row's
-first cell (table) or at the end of the item's first line (list). Reference markers of a
-heading-defined entry use the heading's marker block; their source is the entry, and 001's
-`anchor.required` does not apply to a heading that is an entry (the entry address names it; a
-change to 001/FR-007b listed in the spec's changes table).
+first cell (table) or at the end of the item's first line (list). A heading-defined key is a
+section (table above): markers under that heading are 001 section markers exactly as before
+(anchor required, 001/FR-007b unchanged), and `plumb link decisions@ADR-7 …` with a heading key
+as source writes as `plumb link <its section address> …` would.
 
 Entry keys and anchors cannot collide (FR-055 holds by construction: `@` versus `#`), so no
 collision finding exists; `numbering.duplicate` as in schema-toml.md.

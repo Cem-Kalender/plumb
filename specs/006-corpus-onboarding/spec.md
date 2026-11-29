@@ -66,7 +66,8 @@ is confidential and none of its content appears in this spec or its fixtures.
   with it (FR-031).
 - **Citation**: an occurrence of a key of a numbering in the text of a file in that numbering's
   scope. A citation is **defined** when the key has a definition in scope, **undefined** otherwise.
-- **Entry**: a definition made addressable as its own graph node (User Story 6).
+- **Entry**: a table-row or list-item definition made addressable as its own graph node (User
+  Story 6); heading definitions resolve to their section instead.
 - **Not-a-link record**: a reviewed decision, committed in `plumb.notlinks`, that a mention is
   not a link (FR-020–FR-026).
 - **Review file**: the list of mention suggestions with one explicit accept or reject decision
@@ -116,6 +117,19 @@ is confidential and none of its content appears in this spec or its fixtures.
 - Citations of strict numberings cannot be dismissed (FR-035).
 - Open undefined citations never select `plumb status`'s next step (FR-036).
 
+### Session 2026-11-29 (lead decisions during analysis round 4)
+
+- In `impact`, `requirements` (CLI and MCP) and the post-edit hook, a malformed `plumb.notlinks`
+  line sets `complete: false` and is listed; the exit code is unchanged. This is a recorded
+  deviation from Principle III (plan.md, Complexity Tracking) (FR-025).
+- Plugin reads the lock and snapshot only when a first block write into a corpus file is planned
+  (FR-007); block files keep every byte outside the block, mixed line endings included.
+- The `notlinks` input error in `mentions` and `status` is an FR-062 exception amending
+  003/FR-008 and FR-012.
+- Heading-defined keys are not entry nodes: they resolve to their section; only levels 2–6
+  define keys; 001/FR-007b is unchanged (FR-031, FR-051, FR-053).
+- `review.strict-numbering` takes precedence over other codes on the same line.
+
 Every other choice is made in this spec and recorded under Assumptions.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -152,7 +166,7 @@ text outside the block of `AGENTS.md` and confirm its dependents are reported as
    it is stale, and `plumb lock --check` still matches; `plumb plugin --check` reports the
    mismatch for a hand edit, as 005. **Given** a locked, untouched `AGENTS.md` without a block
    (ending with or without a final newline, LF or CRLF), **When** `plumb plugin` writes the first
-   block, **Then** `plumb.lock`'s `src` and the file's `plumb.snapshot` entries are updated in
+   block, **Then** `plumb.lock`'s `src` and the file's `plumb.snapshot` records are updated in
    the same write, the file is not touched and `plumb lock --check` matches (FR-007).
 4. **Given** text in the managed block that names a document ID, a file path or a configured name,
    **When** `plumb mentions --all` runs, **Then** nothing in the block is reported.
@@ -317,7 +331,7 @@ boundary after the match), and that every defined citation is a `key` mention of
    "finding"`, **Then** it is also a `citation.undefined` validation finding and `plumb validate`
    exits 1.
 2. **Given** the same text citing `ADR-12`, **Then** it is a `key` mention of the innermost
-   addressable item containing the definition of `ADR-12` (the entry once User Story 6 is built,
+   addressable item containing the definition of `ADR-12` (the entry when the definition is a table row or list item and `entries = true`,
    otherwise its section or file), unlinked unless a reference covers it.
 3. **Given** two registers each defining `B1` with numberings scoped to `policies/**` and
    `procedures/**`, **Then** `B1` in a policy cites the first register's `B1`, in a procedure the
@@ -402,7 +416,8 @@ stale, and `plumb requirements` of the policy shows only the row's text.
 - **Register in a table with a header row**: the header row never defines a key, even when its
   first cell matches the pattern (contracts/schema-toml.md); a key in it is a citation.
 - **Entry text** (US6): a table row is the row's cells; a list item is the item including its
-  nested content up to the next sibling item; a heading definition is the heading's section.
+  nested content up to the next sibling item; a heading definition is no entry and resolves to
+  its section (FR-051).
 - **Very large registers**: one register of 10,000 lines with 2,000 entries stays within the
   performance budget (SC-009).
 
@@ -461,14 +476,17 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   can make the source hash or the snapshot text unchanged for all of them. Instead, when the
   file was untouched against the committed lock before the write (the rule `rename-id` follows,
   001/FR-005a), `plumb plugin` MUST in the same write update that file's `src` in `plumb.lock`
-  and the text of that file's entries in `plumb.snapshot` (the hard-reference targets among the
+  and the text of that file's records in `plumb.snapshot` (the hard-reference targets among the
   file and its sections) to the written content; their fingerprints are unchanged by
-  construction. A file that was already touched stays touched and neither file is changed for
-  it; without a lock (or snapshot) nothing is written to it. If `plumb.lock` or `plumb.snapshot`
-  exists but cannot be read or parsed, `plumb plugin` refuses before writing anything (exit 5,
-  input error naming the file). So a first write never makes `plumb lock --check` fail and never
-  makes a file touched. When written, `plumb.lock` and `plumb.snapshot` are listed in the plugin
-  result (contracts/cli.md).
+  construction. A file that was already touched stays touched and neither the lock nor the
+  snapshot is changed for it; without a lock (or snapshot) nothing is written to it. Only when
+  such a first write into a corpus file is planned does plugin read `plumb.lock` and
+  `plumb.snapshot`; if one exists but cannot be read or parsed then, it refuses before writing
+  anything (exit 5, input error naming the file). Every other plugin run, including `--check`,
+  never reads them and behaves as in 005. So a first write never makes `plumb lock --check` fail
+  and never makes a file touched. `plumb.lock` and `plumb.snapshot` are listed in the plugin
+  result only when their bytes change (contracts/cli.md). Every byte of a block file outside the
+  block is preserved exactly, including mixed line endings (no line-ending normalization).
 - **FR-007a**: `plumb plugin` MUST preserve an instruction file's frontmatter byte for byte: it
   appends a new block at the end of the file (as 005) or replaces an existing block in place, never
   writes before or inside the frontmatter, and never adds, removes or changes frontmatter. A file
@@ -555,12 +573,16 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
     still printed (as `status` does for other input errors); `notlink` and `mentions --apply`
     refuse to write (exit 5; exit 1 for a conflict, as `ack`). Not-canonical lines and conflicts
     are reported without changing the exit code of the read-only readers.
-  - In (b), a malformed line is reported in the advisory output (`notlinks_problems` in JSON; one
-    notice line in the post-edit hook's mention block, which has no JSON result) and the exit
-    code is unchanged; outside their advisory mention lists and `notlinks_problems`, the results
-    of `impact` and `requirements` never depend on the file (plan.md, Under strain).
+  - In (b), which includes the MCP `impact` and `requirements` tools, a malformed line sets
+    `complete: false` and is listed in `notlinks_problems` (the post-edit hook prints one notice
+    line in its mention block and marks its output incomplete the way it reports other input
+    problems); the exit code is unchanged (the hook exits 0, as all hooks do). Outside their
+    advisory mention lists, `notlinks_problems` and `complete`, the results of `impact` and
+    `requirements` never depend on the file. This unchanged exit code is a recorded deviation
+    from Principle III (plan.md, Complexity Tracking).
   - In (c), `rename-id` rewrites well-formed records in the same single step (001/FR-005a), keeps
-    malformed lines byte for byte, and never refuses because of this file.
+    malformed lines byte for byte, never refuses because of this file, and lists the malformed
+    lines it kept in its result's `notlinks_problems`.
   - `validate`, `lock`, `stale`, `check` and the stop hook never read it.
 - **FR-026**: 003/FR-007's "no other way to dismiss a mention" is replaced: a mention can be
   dismissed by a mention marker in the text (unchanged) or by a not-a-link record. Both are
@@ -590,8 +612,9 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   corpus.
 - **FR-031**: In a register, a key MUST be **defined** by exactly these forms, at top level (not
   nested in a blockquote, per 001's container rule): a table row whose first cell's text starts
-  with a key token; a list item whose text starts with a key token; a heading whose text starts
-  with a key token. A key defined twice in one register is a finding (`numbering.duplicate`) at
+  with a key token; a list item whose text starts with a key token; a heading of level 2 to 6
+  whose text starts with a key token (a level-1 heading is the document title, never a
+  definition). A key defined twice in one register is a finding (`numbering.duplicate`) at
   both places. Keys defined in several registers of the same numbering are resolved per FR-033.
 - **FR-032**: Citations MUST be found with 003/FR-003's text rules: only text (not code, markers,
   frontmatter, link destinations, the managed block), non-overlapping, leftmost-longest. A
@@ -664,23 +687,31 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 
 **Entries (User Story 6, built last)**
 
-- **FR-050**: When a numbering enables `entries`, each definition (FR-031) MUST be an **entry**: a
+- **FR-050**: When a numbering enables `entries`, each table-row or list-item definition (FR-031)
+  MUST be an **entry** (heading definitions resolve to their section, FR-051): a
   graph node of a new kind `entry`, contained in its innermost section (or file), with an address
   formed from the register's ID and the key. The exact address syntax is fixed in the contracts; it
   MUST be distinguishable from a section address without reading the corpus, and the key appears
   byte-exact as written in the register.
-- **FR-051**: An entry's text is: for a table row, the row's cells; for a list item, the item with
-  its nested content up to the next sibling item; for a heading, that heading's section. The lock
-  and snapshot MUST record a fingerprint and text per entry, with 001's canonicalization.
+- **FR-051**: Only table-row and list-item definitions become entries. An entry's text is: for a
+  table row, the row's cells; for a list item, the item with its nested content up to the next
+  sibling item. The lock and snapshot MUST record a fingerprint and text per entry, with 001's
+  canonicalization. A heading-defined key is not an entry node: it resolves to the innermost
+  addressable item containing the heading (the heading's own section when it has an anchor), and
+  `<doc-id>@<key>` for it is accepted as an alias of that address, reported and written
+  (`plumb link`) as the section or file address. Markers under such a heading stay 001 section
+  markers, unchanged.
 - **FR-052**: References MAY target entries (frontmatter and markers). A change to an entry is a
   change to the entry, its enclosing sections and its file (001/FR-015 extended); a dependent of
   the entry is stale only when the entry's fingerprint changes.
 - **FR-053**: An entry MAY declare references with inline reference markers inside its row or list
   item; that is the only new marker placement, and `plumb link` writes there for an entry source.
-  An entry's mentions have the entry as mentioning item.
+  An entry's mentions have the entry as mentioning item. `plumb link` with a heading-defined key
+  as source writes as for the section it resolves to (FR-051); 001/FR-007b is unchanged.
 - **FR-054**: `link`, `impact`, `requirements`, `stale`, `ack`, `escalate`, `rename-id`, `graph`,
   `coverage` (node kind `entry` in selectors), `view` and the MCP tools MUST accept and report
-  entry addresses. `requirements` and `stale` show the entry's text, not the register's.
+  entry addresses (and the heading-key alias of FR-051, resolved to its section).
+  `requirements` and `stale` show the entry's text, not the register's.
 - **FR-055**: Entry addresses and section addresses MUST NOT be ambiguous. This holds by
   syntax: the entry form uses a separator that never occurs in a section address
   (contracts/syntax.md), so no collision finding is needed.
@@ -696,8 +727,10 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 - **FR-061**: All new behaviour MUST be deterministic: byte-identical output and edits for the
   same input, independent of file enumeration order and thread count; review keys, record order
   and apply edits included.
-- **FR-062**: Everything except FR-034's opt-in and the findings named in FR-004,
-  FR-005, FR-030 (`numbering.unknown-register`) and FR-031 is advisory: it MUST NOT change validation outcomes, graph
+- **FR-062**: Everything except FR-034's opt-in, the findings named in FR-004, FR-005, FR-030
+  (`numbering.unknown-register`) and FR-031, and the `notlinks` input error of FR-025 (a) (exit
+  5 in `mentions` and `status`, only when a `plumb.notlinks` file exists and has a malformed
+  line) is advisory: it MUST NOT change validation outcomes, graph
   edges, impact or requirements entries, staleness, completion, lock decisions or exit codes of
   existing commands.
 - **FR-063**: Performance (Principle VI): on the 2,000-file corpus plus one 10,000-line register
@@ -728,14 +761,15 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 | 003/FR-012 (status) | Undefined-citation counts and advisory line; dismissed not counted; next-step rule unchanged (FR-036). |
 | 003/FR-014–FR-017 (coverage) | Selector node kind `entry` (FR-054, US6). |
 | 004 `view` | Shows entry nodes (FR-054, US6). |
-| 001 markers contract, 001/FR-007b | Inline reference markers inside an entry (FR-053, US6); a heading that is an entry may carry reference markers without an anchor marker, with the entry as source (contracts/syntax.md). |
+| 001 markers contract | Inline reference markers inside an entry (a table row or list item; FR-053, US6). Headings and their marker blocks are unchanged. |
 | 001/FR-005a (rename-id) | Also rewrites `plumb.notlinks` and entry addresses (FR-025, FR-054). |
 | 001/FR-015 (change propagation) | Entries propagate to their sections and file (FR-052, US6 only). |
 | 003/FR-003, Non-goals | Code spans and link destinations are read as path evidence (FR-010); "mentions of files by path or by markdown link destination" is no longer a non-goal. |
 | 003/FR-007 | Not-a-link records are a second way to dismiss a mention (FR-026). |
 | 003/FR-001a, FR-006 | Scoped and case-insensitive names (FR-027, FR-028). |
 | 003/FR-009, FR-013 | `--review`, `--apply`; new kinds and status; MCP `mentions_apply` (FR-040–FR-046). |
-| 002/005 `plumb plugin` | `plugin-in-corpus` not raised for `AGENTS.md` and `GEMINI.md`; a first block write refreshes the file's `src` in `plumb.lock` and its `plumb.snapshot` entries when untouched, and the result's `paths` then lists `plumb.lock`/`plumb.snapshot`; refusal when block locations disagree or lock/snapshot are unreadable (FR-005, FR-007; contracts/cli.md). |
+| 002/005 `plumb plugin` | `plugin-in-corpus` not raised for `AGENTS.md` and `GEMINI.md`; a first block write into an untouched corpus file refreshes its `src` in `plumb.lock` and its `plumb.snapshot` records, and the result's `paths` then lists the files whose bytes changed; refusal when block locations disagree, or when such a first write is planned and the lock or snapshot is unreadable; every other run, including `--check`, as 005 (FR-005, FR-007; contracts/cli.md). |
+| 003/FR-008, 003/FR-012 | A malformed `plumb.notlinks` line is the input error `notlinks` (exit 5, `complete: false`) in `mentions` and `status`; in `impact`, `requirements` and the post-edit hook it sets `complete: false` with unchanged exit codes (FR-025, FR-062). Occurs only when the file exists and is malformed. |
 | Example schema, README, CHANGELOG 0.1.1 note | Instruction files included again; migration documented (FR-008, FR-009). |
 
 ### Key Entities

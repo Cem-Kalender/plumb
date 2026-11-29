@@ -78,13 +78,15 @@ Pre-design check (2026-11-29):
 - [x] **II. Schema single source**: scopes, case, numberings, undefined severity and entries come
   from `plumb.toml`; the instruction-file type is ordinary schema; guide text names schema values
   only.
-- [x] **III. Fail loudly** (re-run after analysis round 3): damaged blocks, markers in blocks,
+- [x] **III. Fail loudly** (re-run after analysis round 4; passes with one recorded deviation): damaged blocks, markers in blocks,
   duplicate definitions and unknown register IDs are validation findings; a malformed
   `plumb.notlinks` line is the input error `notlinks` (exit 5, `complete: false`, result still
   printed) in every command whose primary result is the mention state (`mentions` in all modes,
   `status`, `notlink`, MCP `mentions`/`status`/`mentions_apply`); review files are refused as a
-  whole with every bad line; an unreadable lock or snapshot makes `plumb plugin` refuse before
-  writing; plumb-owned files are counted, not hidden. One strain, below.
+  whole with every bad line; an unreadable lock or snapshot makes `plumb plugin` refuse before a
+  first block write; plumb-owned files are counted, not hidden. **One deviation**: in `impact`,
+  `requirements` and the post-edit hook a malformed `plumb.notlinks` line sets `complete: false`
+  but does not change the exit code; recorded in Complexity Tracking.
 - [x] **IV. Machine-first**: every new output has JSON and a schema; additive within format 1; no
   new exit code.
 - [x] **V. Explicit over inferred**: paths, names and keys only produce advisory mentions; a
@@ -96,16 +98,6 @@ Pre-design check (2026-11-29):
   deterministic, with one-line reasons.
 
 **Under strain (no violation)**:
-- **III / advisory mention lists**: `impact`, `requirements` and the post-edit hook read
-  `plumb.notlinks` only to hide dismissed mentions in their advisory mention lists. A malformed
-  line there is reported inside that advisory output (`notlinks_problems` in JSON; one notice line
-  in the hook text) and their exit code stays as it is. Reason: their primary result (dependents,
-  requirements, the hook's impact text and blocking decision) does not depend on the file, and
-  Principle III's "partial results MUST NOT be presented as complete" is met for the part that
-  does depend on it, because the notice says the list may show dismissed mentions as unlinked.
-  Making `impact` exit 5 for an advisory side file would let a bad advisory record block the
-  primary impact answer and the hooks, which 003/FR-008 forbids for mentions. `validate`, `lock`,
-  `stale`, `check` and the stop hook never read the file.
 - **V / 001 FR-008**: markdown link destinations become mention evidence. They still never create
   an edge; 001/FR-008 is unchanged and tested (the `ordinary-links` fixture result is unchanged).
 - **III**: undefined citations are advisory by default (clarification FR-034). A citation in prose
@@ -114,7 +106,8 @@ Pre-design check (2026-11-29):
 - **I**: entry recognition depends on table and list structure from pulldown-cmark, already the
   parser of record; canon uses the same `options()` (research R1).
 
-Post-design re-check (after Phase 1): all items pass. The design adds one committed state file
+Post-design re-check (after Phase 1): all items pass; III with the one deviation recorded in
+Complexity Tracking. The design adds one committed state file
 (`plumb.notlinks`), which is input, not a cache (Technical Constraints: state).
 
 ## Project Structure
@@ -217,7 +210,7 @@ scripted grading against the truth set; results in `evals/agent/results/after-00
 10. **`plumb.notlinks` is read only by mention readers** (FR-025); malformed lines are an input
     error there, an advisory notice in impact/requirements/post-edit lists; validate, lock,
     stale, check and the stop hook never read it.
-11. **First block write refreshes `src` in `plumb.lock` and the file's `plumb.snapshot` entries**
+11. **First block write refreshes `src` in `plumb.lock` and the file's `plumb.snapshot` records**
     of an untouched corpus file (rename-id rule), because no plumb-owned range can make the
     first write hash-neutral (research R3).
 12. **`instructions` uses `dir = "."`**, with a `plumb new` fix; fixtures follow the example
@@ -225,10 +218,11 @@ scripted grading against the truth set; results in `evals/agent/results/after-00
 
 ## Complexity Tracking
 
-No constitution violations. Deviations from the planning input:
+One constitution deviation (Principle III, first row) and deviations from the planning input:
 
 | Deviation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
+| **Principle III**: `impact`, `requirements` (CLI and MCP) and the post-edit hook keep their exit code when `plumb.notlinks` has a malformed line; they set `complete: false` and list it in `notlinks_problems` (the hook: one notice line, exit 0 as all hooks) | They read the file only to hide dismissed mentions in an advisory list; their primary result (dependents, requirements, the hook's impact text) does not depend on it, and 003/FR-008 says advisory mention state never changes their exit codes. The output still says the result is incomplete. | Exit 5, as for a malformed `plumb.acks`: a bad advisory record would block the primary impact answer, requirements and agent hooks, which 003/FR-008 forbids. |
 | Generic `record_file` module for a third JSON-lines file | One implementation of `plumb.notlinks`'s canonical/conflict/malformed rules. | A third copy of the acks code: three places for the same bugs. |
 | `link` split into checks + text edit | Bulk apply within budget with byte-identical edits. | Calling `link` per accept: 1,500 parses and 3,000 validations. |
 | New address form (US6) | Entries must be addressable without an anchor in every row. | Per-row anchor markers: thousands of hand edits per register; markers cannot sit on their own line inside a table row. |
