@@ -32,7 +32,7 @@ Validation rules: a `plumb:` comment inside `managed` → `marker.in-managed-blo
 | `MentionKind` | `+ Path`, `+ Key` (order for ties: Address > Key > Name > Term; Path never ties) |
 | `MentionStatus` | `+ Dismissed` |
 | `Mention` | `+ notlink_command: String` |
-| `Definition` (new) | `numbering`, `key` (as written), `folded_key`, `doc`, `form` (row, list item, heading of level 2–6), `range`, `line`, `owner` (innermost addressable item; the entry address for a row or list item when `entries`; a heading definition always resolves to its section or file) |
+| `Definition` (new) | `numbering`, `key` (as written), `folded_key`, `doc`, `form` (row, list item, heading of level 2–6), `range`, `line`, `owner` (innermost addressable item; the entry address for a row or list item when `entries`; a heading definition: the innermost addressable item containing the heading — anchored section, enclosing section or file — used only for citation resolution) |
 | `KeyIndex` (new) | `BTreeMap<(numbering, folded_key), Vec<Definition>>`; duplicates within one register → `numbering.duplicate` |
 | `UndefinedCitation` (new) | `path`, `line`, `column`, `source`, `numbering`, `key`, `text`, `status: Open \| Dismissed`, `hint: Vec<String>`, `notlink_command` (`null` for a strict numbering, which cannot be dismissed) |
 | `AmbiguousKey` (new) | `numbering`, `key`, `definitions: Vec<Address>` |
@@ -70,7 +70,7 @@ edits in key order → one validation → write all or nothing (R11).
 
 | Type | Change |
 |------|--------|
-| `Address` (`model.rs`) | third form `<doc-id>@<key>`; `is_entry()`, `entry_key()`; key alphabet `[A-Za-z0-9._-]+`; for a heading-defined key it is an alias resolved to the section or file address (no entry node) |
+| `Address` (`model.rs`) | third form `<doc-id>@<key>`; `is_entry()`, `entry_key()`; key alphabet `[A-Za-z0-9._-]+`; names entry nodes only (a heading-defined key is never an address; `<doc-id>@<key>` without an entry node is an unknown target) |
 | Graph nodes | entry nodes with a `Contains` edge from the owner; `propagates()` unchanged (Contains propagates) |
 | `LockNode` | entry addresses allowed (no `src`) |
 | `snapshot::node_text` | entry branch: the entry's range |

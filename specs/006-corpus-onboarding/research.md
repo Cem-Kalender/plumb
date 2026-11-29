@@ -82,23 +82,35 @@ reads them (005 behaviour). A state file whose bytes do not change is not writte
 the planned new text and refuses with `managed-block` when the corpus reading would not see the
 appended block as a block (file ending inside an unclosed fence or HTML comment, FR-005).
 
-**Restructuring of `plumb plugin`'s write loop** (honest scope): today
-`crates/plumb/src/commands/plugin.rs` (around lines 330-345) writes every planned path on its own
-with `settings::write`, sequentially, project-relative. 006 splits it: the non-corpus paths keep
-that loop; the corpus Markdown block files plus `plumb.lock` and `plumb.snapshot` are written as
-one batch after the others, with `fs::apply_plan`'s discipline (check every target against disk,
-temporary files, renames in sorted order). Block files are written from
-`managed_block::apply`'s output as raw bytes: `fs::apply_plan`'s `planned_bytes` turns every `\n`
-into `\r\n` when the raw file contains any `\r\n`, which would re-encode a file with mixed line
-endings and change bytes outside the block (analysis round 4), so that conversion is not applied
-to them; a test uses a mixed-ending `AGENTS.md`. The
-plugin result (`PluginResult.paths`) gains `lock` and `snapshot` items when those files' bytes change
-(contracts/cli.md). With `--host all`, `AGENTS.md` and `GEMINI.md` first writes share one lock and
-one snapshot rewrite. `--check` does not list lock or snapshot.
+**Restructuring of `plumb plugin`'s write loop** (honest scope, revised in analysis round 5):
+today `crates/plumb/src/commands/plugin.rs` (around lines 330-345) writes every planned path on
+its own with `settings::write`, sequentially, project-relative, and `fs::apply_plan` writes
+`FileEdit`s only through `planned_bytes`, which checks `normalize(raw) == before` and turns every
+`\n` into `\r\n` when the raw file contains any `\r\n` (`fs.rs:638-662`); that would re-encode a
+block file with mixed line endings. 006:
+- adds a **raw-content file kind** to `EditPlan`/`fs::apply_plan` (`edit/mod.rs`, `fs.rs`): its
+  `before` is compared with the raw bytes on disk and its new content is written unchanged;
+- runs **every refusal check of a plugin run before any write** (`plugin-in-corpus`,
+  `root-outside-project`, damaged or disagreeing blocks, planned text not read as a block,
+  unreadable lock/snapshot when a first corpus write is planned, symbolic links, unparseable
+  shared files);
+- writes **every planned path in one `fs::apply_plan` batch** rooted at the project directory:
+  block files (raw kind), `plumb.lock` and `plumb.snapshot` (raw kind, rendered by the core), and
+  the generated and shared files that `settings::write` wrote before (raw kind with their
+  computed bytes). If a path kind `settings::write` handles today cannot go through the batch
+  (for example a missing parent directory), T021 extends `apply_plan` for it rather than
+  splitting the batch. The batch checks every target, writes all temporary files, then renames in
+  sorted order; a rename that fails partway is reported as today's `ApplyError { written }`
+  (the paths renamed so far are `written`, the rest `not-written`, exit 5), which is the one
+  remaining partial case, as in 001/005. A failed check or temporary write writes nothing.
+
+The plugin result (`PluginResult.paths`) gains `lock` and `snapshot` items when those files'
+bytes change (contracts/cli.md). With `--host all`, `AGENTS.md` and `GEMINI.md` first writes
+share one lock and one snapshot rewrite. `--check` does not list lock or snapshot.
 
 Tests: first write into an `AGENTS.md` that ends with no newline, one newline and a blank line,
 each LF and CRLF, with a lock and with the file node and its last section as hard-reference
-targets (snapshot entries present); `--host all` writing `AGENTS.md` and `GEMINI.md` in one run;
+targets (snapshot records present); `--host all` writing `AGENTS.md` and `GEMINI.md` in one run;
 an already touched file; no lock; an unreadable lock and an unreadable snapshot (refused, nothing
 written); `--check` output. Afterwards no file is touched and `lock --check` matches.
 
@@ -219,8 +231,8 @@ malformed lines byte for byte). It is **not** loaded by `load_state_files` (`fs.
 command, unlike `plumb.acks`: only the readers of spec FR-025 load it, through a separate
 `load_notlinks` that returns records plus `notlinks_problems`. A malformed line is the input
 error `notlinks` (exit 5, `complete: false`, result still printed) in the mention-state readers
-(FR-025 (a)); the advisory lists of `impact`, `requirements` and the post-edit hook report it as a
-notice with unchanged exit codes (FR-025 (b); plan.md Under strain); every other command never
+(FR-025 (a)); the advisory lists of `impact`, `requirements` and the post-edit hook set
+`complete: false` and list it, with unchanged exit codes (FR-025 (b); plan.md Complexity Tracking); every other command never
 loads the file. Problem codes `notlinks.*` are never validation findings; `notlink` and `mentions
 --apply` refuse to write a malformed (exit 5) or conflicting (exit 1) file.
 
@@ -266,11 +278,12 @@ the key part is any non-empty string of ASCII letters, digits, `-`, `_`, `.` (ke
 alphabet make `entries = true` a schema error). Graph: entry nodes with a `Contains` edge from
 the owner section or file. Lock: node lines with the entry address and `fp` (no `src`), so the
 lock reader learns one address form. Snapshot: `node_text` for an entry is the row's or item's
-byte range. Only table-row and list-item definitions become entry nodes (analysis round 4):
-a heading-defined key resolves to the innermost addressable item containing the heading (its
-section when anchored), `<doc-id>@<key>` is accepted as an alias of that address and reported and
-written as it, and markers under the heading stay 001 section markers, so 001/FR-007b, existing
-edges and acks are untouched when `entries = true` is switched on. Fingerprint: canon tokens in the entry's
+byte range. Only table-row and list-item definitions become entry nodes (analysis rounds 4 and 5): a
+heading-defined key is never an address (no alias); it matters only for citation resolution,
+where a citation resolves to the innermost addressable item containing the heading (anchored
+section, enclosing section or file). Markers under the heading stay 001 section markers, so
+001/FR-007b, existing edges and acks are untouched when `entries = true` is switched on.
+`<doc-id>@<key>` naming no entry node is an unknown target. Fingerprint: canon tokens in the entry's
 range (the same offset split as sections).
 
 Accepted by the lead (2026-11-29). Older plumb binaries reject a lock with entry addresses (strict reader). This only happens when a

@@ -7,8 +7,9 @@ here is as for `plumb.acks`.
 ## `plumb.notlinks`
 
 Location: the corpus root, next to `plumb.acks`. A record for an undefined citation only
-dismisses it in advisory numberings. Citations of a numbering with `undefined = "finding"` cannot
-be dismissed: `notlink` refuses them (`notlink.strict-numbering`), `--review` writes no line for
+dismisses it in advisory numberings. **Undefined** citations of a numbering with `undefined =
+"finding"` cannot be dismissed (its `key` mentions are reviewed, linked and dismissed like any
+mention): `notlink` refuses them (`notlink.strict-numbering`), `--review` writes no line for
 them, `--apply` refuses them (`review.strict-numbering`), and an existing record for one (written
 before the numbering became strict) is never applied and is listed as unused. Absent file = no
 records. Written only by
@@ -90,9 +91,10 @@ Omitted keys are not decided and stay as they are. `undefined` lines accept only
 Every line is checked; on any failure nothing is written, exit 1, and `refused` lists every bad
 line once, sorted by line number, with one code. When several codes apply to one line, the
 first in this order wins: `review.header`, `review.malformed`, `review.strict-numbering`,
-`review.unknown-key`, `review.undecided`, `review.conflict`, `review.missing-type` /
-`review.missing-reason`, `review.accept-undefined`, `review.link-refused` (so an `accept` on a
-strict numbering's citation is `review.strict-numbering`):
+`review.unknown-key`, `review.undecided`, `review.conflict`, `review.accept-undefined`,
+`review.missing-type` / `review.missing-reason`, `review.link-refused` (so an `accept` on a
+strict numbering's undefined citation is `review.strict-numbering`, and an `accept` without
+`type` on an `undefined` line is `review.accept-undefined`):
 
 | Code | Condition |
 |------|-----------|
@@ -103,7 +105,7 @@ strict numbering's citation is `review.strict-numbering`):
 | `review.conflict` | the key appears again with a different decision, type or reason (exact repeats are allowed) |
 | `review.missing-type` / `review.missing-reason` | accept without `type` / reject without `reason` |
 | `review.accept-undefined` | `accept` on an `undefined` line |
-| `review.strict-numbering` | the key is a citation of a numbering with `undefined = "finding"` (such citations cannot be dismissed; `--review` never writes them) |
+| `review.strict-numbering` | the key is an undefined citation of a numbering with `undefined = "finding"` (such citations cannot be dismissed; `--review` never writes them) |
 | `review.link-refused` | `plumb link <from> <type> <to>` would refuse: the link refusal's rule and message are carried (unknown type, self reference, `constraint.forbid`, an entry or section source that cannot hold a marker, …) |
 
 A key that is already linked (an earlier apply, or a reference added by hand) or already

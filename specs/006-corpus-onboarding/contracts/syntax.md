@@ -40,8 +40,12 @@ fingerprint, `src` or snapshot change; block plus a text change elsewhere → th
   and a blank line, LF, CRLF and mixed line endings, with the file and its last section as
   hard-reference targets.
 - Every byte of a block file outside the block is preserved exactly, including mixed line
-  endings: the block file is written from 005's `apply` output as raw bytes, never re-encoded from
-  a normalized text (`fs::apply_plan`'s CRLF restoration is not applied to it).
+  endings: the block file goes through `fs::apply_plan`'s new raw-content kind (checked against
+  the raw bytes on disk, written unchanged), never re-encoded from a normalized text.
+- All refusal checks of a plugin run happen before any write, and every planned path (block
+  files, `plumb.lock`, `plumb.snapshot`, generated and shared files) is written in one
+  `fs::apply_plan` batch, so the lock and snapshot refresh is never separated from the block
+  write (research R3).
 - Plugin reads `plumb.lock` and `plumb.snapshot` only when a first write into a corpus file is
   planned; if one is then present but unreadable or unparseable, plugin refuses before writing
   anything (exit 5, input error `lock` or `snapshot`). Every other run, including `--check`, never
@@ -111,7 +115,7 @@ address (longest).
 |-----------------|----------------------------------|
 | table row | the row's source line |
 | list item | from the item's marker to the start of the next sibling item or the list's end |
-| heading (levels 2–6) | **no entry node**: the key resolves to the innermost addressable item containing the heading (its own section when it has an anchor marker, else the enclosing section or file); `<doc-id>@<key>` is accepted as an alias of that address and is reported, and written by `plumb link`, as that address |
+| heading (levels 2–6) | **no entry node and never an address**: the key only matters for citation resolution, where a citation resolves to the innermost addressable item containing the heading (anchored section, enclosing section or file); `<doc-id>@<key>` for it is an unknown target |
 
 Forward compatibility: only schemas with `entries = true` produce entry lines in the lock and
 snapshot. A plumb older than 006 rejects such a lock (strict reader), as it already rejects such
@@ -131,10 +135,12 @@ Inline reference marker in an entry (the only new placement):
 
 Valid only inside a table row or list item that is an entry; elsewhere still `marker.misplaced`.
 `plumb link decisions@ADR-12 requires reg-data-act#article-5` writes it at the end of the row's
-first cell (table) or at the end of the item's first line (list). A heading-defined key is a
-section (table above): markers under that heading are 001 section markers exactly as before
-(anchor required, 001/FR-007b unchanged), and `plumb link decisions@ADR-7 …` with a heading key
-as source writes as `plumb link <its section address> …` would.
+first cell (table) or at the end of the item's first line (list). Markers under a heading that
+defines a key are 001 section markers exactly as before (anchor required, 001/FR-007b
+unchanged). `<doc-id>@<key>` addresses entry nodes only: in a CLI or MCP argument, frontmatter
+or a marker, one that names no entry node (for example a heading-defined key) is an unknown
+target, refused or reported with a suggestion naming the address that contains the key; address
+mention scanning matches it only when the entry node exists.
 
 Entry keys and anchors cannot collide (FR-055 holds by construction: `@` versus `#`), so no
 collision finding exists; `numbering.duplicate` as in schema-toml.md.

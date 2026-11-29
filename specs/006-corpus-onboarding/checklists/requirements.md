@@ -58,3 +58,7 @@
   recorded Principle III deviation, FR-062 exception, FR-031/FR-050–FR-053 (heading keys resolve
   to sections, levels 2–6), changes table; consistency re-read of the changed areas. All items
   pass.
+- Iteration 6 (2026-11-29, analysis round 5 with lead decisions): no heading alias (FR-051,
+  FR-053, FR-054), strict-numbering rules limited to undefined citations (FR-023, FR-024,
+  FR-035, FR-043), FR-062 completion exception, one raw-content `apply_plan` batch for plugin
+  (FR-007, R3), changes-table rows for reference targets and address mentions. All items pass.

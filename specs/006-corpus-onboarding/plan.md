@@ -18,7 +18,7 @@
     table rows, list items and headings, `key` mentions and undefined citations (R6–R8);
   - `plumb.notlinks` on a small generic record-file module (R10); `dismissed` status;
   - review lines and bulk apply on one parse with a split `link` (R11);
-  - entries: a third address form `<doc-id>@<key>`, entry nodes, lock and snapshot entries,
+  - entries: a third address form `<doc-id>@<key>`, entry nodes, entry lines in lock and snapshot,
     inline reference markers in entries (R12), built last.
 - **CLI additions** (`plumb`, thin): `mentions --review|--apply`, `notlink`, the narrowed
   `plugin-in-corpus` check and the first-write lock/snapshot refresh in `plumb plugin` (R3, a
@@ -149,7 +149,7 @@ crates/
 │   ├── review.rs            # NEW: review lines, decision parsing, apply planning (R11)
 │   ├── edit/link.rs         # CHANGED: split into local checks + text edit (R11); entry sources (US6)
 │   ├── edit/new.rs          # CHANGED: dir = "." writes at the corpus root (R16)
-│   ├── edit/mod.rs          # CHANGED: EditPlan.notlinks
+│   ├── edit/mod.rs          # CHANGED: EditPlan.notlinks; FileEdit raw-content variant (R3)
 │   ├── edit/rename.rs       # CHANGED: notlinks; entry addresses (US6)
 │   ├── validate/*.rs        # CHANGED: new rule codes (finding.rs), numbering and block findings
 │   ├── model.rs, graph.rs, lockfile.rs, stale.rs   # CHANGED (US6): entry address, nodes, lock lines, fingerprints
@@ -157,8 +157,8 @@ crates/
 ├── plumb/src/
 │   ├── cli.rs               # CHANGED: mentions --review/--apply, notlink
 │   ├── commands/{mentions,notlink}.rs # CHANGED/NEW (thin)
-│   ├── commands/plugin.rs   # CHANGED: in_corpus skips Markdown blocks; write loop split: corpus block files + plumb.lock + plumb.snapshot through one fs::apply_plan, other paths via settings::write as today (R3)
-│   ├── fs.rs                # CHANGED: load_notlinks (FR-025 readers only); plumb.notlinks in apply_plan
+│   ├── commands/plugin.rs   # CHANGED: in_corpus skips Markdown blocks; all refusal checks before any write; every planned path (raw-content block files, plumb.lock, plumb.snapshot, generated and shared files) in one fs::apply_plan batch rooted at the project directory (R3)
+│   ├── fs.rs                # CHANGED: load_notlinks (FR-025 readers only); plumb.notlinks in apply_plan; raw-content file kind (byte-exact, checked against raw disk bytes, R3)
 │   ├── hook/mod.rs          # CHANGED: post-edit block additions
 │   ├── mcp/tools.rs         # CHANGED: mentions review, mentions_apply, notlink
 │   └── render.rs            # CHANGED: text for new outputs
@@ -206,10 +206,10 @@ scripted grading against the truth set; results in `evals/agent/results/after-00
 8. **`numbering.unknown-register` is a finding** (unknown register *types* stay schema errors):
    the schema is valid without a corpus (contracts/schema-toml.md); listed in FR-062.
 9. **Undefined-citation suppression** reuses `plumb.notlinks` with `to = <numbering>:<key>`, for
-   advisory numberings only; strict numberings refuse records (FR-035).
-10. **`plumb.notlinks` is read only by mention readers** (FR-025); malformed lines are an input
-    error there, an advisory notice in impact/requirements/post-edit lists; validate, lock,
-    stale, check and the stop hook never read it.
+   advisory numberings only; strict numberings refuse records for their undefined citations (FR-035).
+10. **`plumb.notlinks` is read only by the FR-025 readers**; a malformed line is the input error
+    `notlinks` in the mention-state readers and `complete: false` (exit code unchanged) in
+    impact/requirements/post-edit; validate, lock, stale, check and the stop hook never read it.
 11. **First block write refreshes `src` in `plumb.lock` and the file's `plumb.snapshot` records**
     of an untouched corpus file (rename-id rule), because no plumb-owned range can make the
     first write hash-neutral (research R3).
@@ -222,7 +222,7 @@ One constitution deviation (Principle III, first row) and deviations from the pl
 
 | Deviation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
-| **Principle III**: `impact`, `requirements` (CLI and MCP) and the post-edit hook keep their exit code when `plumb.notlinks` has a malformed line; they set `complete: false` and list it in `notlinks_problems` (the hook: one notice line, exit 0 as all hooks) | They read the file only to hide dismissed mentions in an advisory list; their primary result (dependents, requirements, the hook's impact text) does not depend on it, and 003/FR-008 says advisory mention state never changes their exit codes. The output still says the result is incomplete. | Exit 5, as for a malformed `plumb.acks`: a bad advisory record would block the primary impact answer, requirements and agent hooks, which 003/FR-008 forbids. |
+| **Principle III**: `impact`, `requirements` (CLI and MCP) and the post-edit hook keep their exit code when `plumb.notlinks` has a malformed line; they set `complete: false` and list it in `notlinks_problems` (the hook: one notice line, exit 0 as all hooks) | They read the file only to hide dismissed mentions in an advisory list; their primary result (dependents, requirements, the hook's impact text) does not depend on it. 003/FR-008's exit-code clause (advisory mention state never changes exit codes) is kept; its completion clause is amended (spec changes table, FR-062 exception), so the output says the result is incomplete. | Exit 5, as for a malformed `plumb.acks`: a bad advisory record would block the primary impact answer, requirements and agent hooks, which 003/FR-008 forbids. |
 | Generic `record_file` module for a third JSON-lines file | One implementation of `plumb.notlinks`'s canonical/conflict/malformed rules. | A third copy of the acks code: three places for the same bugs. |
 | `link` split into checks + text edit | Bulk apply within budget with byte-identical edits. | Calling `link` per accept: 1,500 parses and 3,000 validations. |
 | New address form (US6) | Entries must be addressable without an anchor in every row. | Per-row anchor markers: thousands of hand edits per register; markers cannot sit on their own line inside a table row. |

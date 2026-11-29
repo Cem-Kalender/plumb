@@ -108,13 +108,13 @@ is confidential and none of its content appears in this spec or its fixtures.
 - Unknown register types are schema errors; unknown register IDs are the finding
   `numbering.unknown-register` (FR-030, FR-062).
 - A first block write refreshes the file's `src` in `plumb.lock` and its `plumb.snapshot`
-  entries when the file was untouched; an unreadable lock or snapshot makes plugin refuse
-  (FR-007).
+  records when the file was untouched; an unreadable lock or snapshot makes plugin refuse when
+  such a first write is planned (FR-007; scope narrowed in round 4).
 - Managed-block marker lines inside code are content (FR-002a); no percent-decoding (FR-011).
 - `plumb.notlinks` is read only by the readers of FR-025; a malformed line is an input error in
-  the mention-state readers and a notice in the advisory lists; validate, lock, stale, check and
-  the stop hook never read it.
-- Citations of strict numberings cannot be dismissed (FR-035).
+  the mention-state readers; validate, lock, stale, check and the stop hook never read it. (The
+  advisory-list behaviour was superseded in round 4: `complete: false`, see below.)
+- Undefined citations of strict numberings cannot be dismissed (FR-035).
 - Open undefined citations never select `plumb status`'s next step (FR-036).
 
 ### Session 2026-11-29 (lead decisions during analysis round 4)
@@ -126,9 +126,22 @@ is confidential and none of its content appears in this spec or its fixtures.
   (FR-007); block files keep every byte outside the block, mixed line endings included.
 - The `notlinks` input error in `mentions` and `status` is an FR-062 exception amending
   003/FR-008 and FR-012.
-- Heading-defined keys are not entry nodes: they resolve to their section; only levels 2–6
-  define keys; 001/FR-007b is unchanged (FR-031, FR-051, FR-053).
-- `review.strict-numbering` takes precedence over other codes on the same line.
+- Heading-defined keys are not entry nodes; only levels 2–6 define keys; 001/FR-007b is
+  unchanged (FR-031, FR-051, FR-053).
+- `review.strict-numbering` takes precedence over every code except `review.header` and
+  `review.malformed` (contracts/files.md).
+
+### Session 2026-11-29 (lead decisions during analysis round 5)
+
+- No heading alias: `<doc-id>@<key>` addresses entry nodes only (table-row and list-item
+  definitions with `entries = true`). A heading-defined key matters only for citation
+  resolution and is never an address (FR-051).
+- `plumb plugin` writes block files, `plumb.lock` and `plumb.snapshot` in one `fs::apply_plan`
+  batch with a raw-content file kind; all refusal checks happen before any write (FR-007).
+- FR-025 (b)'s `complete: false` is an FR-062 exception and amends 003/FR-008's completion
+  clause.
+- Strict-numbering rules apply to **undefined** citations only; `key` mentions of strict
+  numberings are reviewed, linked and dismissed like any mention (FR-035).
 
 Every other choice is made in this spec and recorded under Assumptions.
 
@@ -553,13 +566,13 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   with its key (mentioning item, mentioned item, matched text) exists, whatever else changes in
   the mentioning item; it does not pin a fingerprint. A record that matches no such mention or
   citation (the text is gone, or a reference or mention marker now covers it), and every record
-  for a citation of a numbering with `undefined = "finding"` (FR-035), is **unused**: listed by
+  for an undefined citation of a numbering with `undefined = "finding"` (FR-035), is **unused**: listed by
   `plumb mentions --all` and removed by `plumb notlink --prune`; a record never changes any
   non-mention result.
 - **FR-024**: plumb MUST provide `plumb notlink <mentioning> <mentioned> --text <text> --reason
   <reason>` (refused unless that mention or undefined citation currently exists and is unlinked
-  or open, as `ack` refuses a pair that is not stale; a citation of a numbering with `undefined =
-  "finding"` is refused with `notlink.strict-numbering`, exit 1, fix "define the key or correct
+  or open, as `ack` refuses a pair that is not stale; an undefined citation of a numbering with
+  `undefined = "finding"` is refused with `notlink.strict-numbering`, exit 1, fix "define the key or correct
   the citation"), `plumb notlink --prune` and `plumb notlink --normalize` (refuses on
   conflicting lines), with JSON output and exit codes as `ack`'s.
 - **FR-025**: `plumb.notlinks` is read only by (a) the **mention-state readers**: `plumb mentions`
@@ -635,10 +648,12 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 - **FR-035**: In a numbering with advisory undefined citations, an intentional citation of an
   undefined key (a reserved number) MAY be recorded in `plumb.notlinks` (mentioned item:
   numbering and key) with a reason; it then stops being reported and is unused once the key
-  becomes defined. In a numbering with `undefined = "finding"`, citations cannot be dismissed:
-  `plumb notlink` refuses them (`notlink.strict-numbering`), `mentions --review` writes no line
-  for them, `mentions --apply` refuses a line naming one (`review.strict-numbering`), and an
-  existing record for one is never applied and is listed as unused.
+  becomes defined. In a numbering with `undefined = "finding"`, **undefined** citations cannot
+  be dismissed: `plumb notlink` refuses them (`notlink.strict-numbering`), `mentions --review`
+  writes no line for them, `mentions --apply` refuses a line naming one
+  (`review.strict-numbering`), and an existing record for one is never applied and is listed as
+  unused. Defined citations (`key` mentions) of a strict numbering are reviewed, linked and
+  dismissed like any other mention.
 - **FR-036**: Undefined citations MUST appear in full in `plumb mentions` (own list, with counts),
   in `plumb status` (counts for touched files and the corpus) and in the MCP `mentions` result.
   The post-edit hook lists only the undefined citations in the edited file itself (never inbound
@@ -662,8 +677,8 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   reason. Lines may be omitted (undecided suggestions are left alone); a line with
   `"decision": null` is an error. Other fields on a line are ignored.
 - **FR-043**: Apply MUST check every line before writing anything: the key must be a current
-  suggestion (an unlinked mention, or an open undefined citation of an advisory numbering; a
-  citation of a strict numbering is refused with `review.strict-numbering`, FR-035), or one
+  suggestion (an unlinked mention, or an open undefined citation of an advisory numbering; an
+  undefined citation of a strict numbering is refused with `review.strict-numbering`, FR-035), or one
   already linked or already
   dismissed, which is counted (`already_linked`, `already_dismissed`) and written nothing for, so
   re-applying a file is idempotent; an accept must be a link `plumb link` would accept (001/FR-035 and its
@@ -696,21 +711,21 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 - **FR-051**: Only table-row and list-item definitions become entries. An entry's text is: for a
   table row, the row's cells; for a list item, the item with its nested content up to the next
   sibling item. The lock and snapshot MUST record a fingerprint and text per entry, with 001's
-  canonicalization. A heading-defined key is not an entry node: it resolves to the innermost
-  addressable item containing the heading (the heading's own section when it has an anchor), and
-  `<doc-id>@<key>` for it is accepted as an alias of that address, reported and written
-  (`plumb link`) as the section or file address. Markers under such a heading stay 001 section
-  markers, unchanged.
+  canonicalization. A heading-defined key is not an entry node and is never an address:
+  `<doc-id>@<key>` addresses entry nodes only. A heading-defined key matters only for citation
+  resolution (FR-033): a citation of it resolves to the innermost addressable item containing
+  the heading (anchored section, enclosing section or file). Markers under such a heading stay
+  001 section markers, unchanged.
 - **FR-052**: References MAY target entries (frontmatter and markers). A change to an entry is a
   change to the entry, its enclosing sections and its file (001/FR-015 extended); a dependent of
   the entry is stale only when the entry's fingerprint changes.
 - **FR-053**: An entry MAY declare references with inline reference markers inside its row or list
   item; that is the only new marker placement, and `plumb link` writes there for an entry source.
-  An entry's mentions have the entry as mentioning item. `plumb link` with a heading-defined key
-  as source writes as for the section it resolves to (FR-051); 001/FR-007b is unchanged.
+  An entry's mentions have the entry as mentioning item. 001/FR-007b is unchanged.
 - **FR-054**: `link`, `impact`, `requirements`, `stale`, `ack`, `escalate`, `rename-id`, `graph`,
   `coverage` (node kind `entry` in selectors), `view` and the MCP tools MUST accept and report
-  entry addresses (and the heading-key alias of FR-051, resolved to its section).
+  entry addresses; `<doc-id>@<key>` naming no entry node (for example a heading-defined key)
+  is an unknown target, refused with a suggestion naming the address it is contained in.
   `requirements` and `stale` show the entry's text, not the register's.
 - **FR-055**: Entry addresses and section addresses MUST NOT be ambiguous. This holds by
   syntax: the entry form uses a separator that never occurs in a section address
@@ -728,9 +743,10 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   same input, independent of file enumeration order and thread count; review keys, record order
   and apply edits included.
 - **FR-062**: Everything except FR-034's opt-in, the findings named in FR-004, FR-005, FR-030
-  (`numbering.unknown-register`) and FR-031, and the `notlinks` input error of FR-025 (a) (exit
-  5 in `mentions` and `status`, only when a `plumb.notlinks` file exists and has a malformed
-  line) is advisory: it MUST NOT change validation outcomes, graph
+  (`numbering.unknown-register`) and FR-031, the `notlinks` input error of FR-025 (a) (exit 5 in
+  `mentions` and `status`), and FR-025 (b)'s `complete: false` in `impact` and `requirements`
+  (exit code unchanged), both only when a `plumb.notlinks` file exists and has a malformed line,
+  is advisory: it MUST NOT change validation outcomes, graph
   edges, impact or requirements entries, staleness, completion, lock decisions or exit codes of
   existing commands.
 - **FR-063**: Performance (Principle VI): on the 2,000-file corpus plus one 10,000-line register
@@ -755,6 +771,8 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 | 001 output-json contract | `validate` gains `plumb_owned_files` (FR-006); `graph` node kind `entry` (US6). |
 | 001 `plumb new` | `dir = "."` writes at the corpus root instead of failing (FR-008). |
 | 002 snapshot contract (`plumb.snapshot`) | Managed block cut from node text (FR-002); entry lines (FR-051, US6). |
+| 001/FR-006–FR-007b (reference targets) | Targets may also be entry addresses `<doc-id>@<key>` (FR-052, US6); `<doc-id>@<key>` naming no entry node is an unknown target. |
+| 003/FR-001 (address mentions) | Address mentions include entry addresses `<id>@<key>` of existing entry nodes (US6). |
 | 003/FR-003 (tie order) | Key inserted: Address > Key > Name > Term (FR-033). |
 | 003/FR-010 (post-edit block) | Adds path and key mentions and the edited file's undefined citations; hides dismissed mentions (FR-022, FR-036). |
 | 003/FR-011 (impact, requirements lists) | Include path and key mentions; exclude dismissed ones (FR-014, FR-022). |
@@ -769,7 +787,7 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 | 003/FR-001a, FR-006 | Scoped and case-insensitive names (FR-027, FR-028). |
 | 003/FR-009, FR-013 | `--review`, `--apply`; new kinds and status; MCP `mentions_apply` (FR-040–FR-046). |
 | 002/005 `plumb plugin` | `plugin-in-corpus` not raised for `AGENTS.md` and `GEMINI.md`; a first block write into an untouched corpus file refreshes its `src` in `plumb.lock` and its `plumb.snapshot` records, and the result's `paths` then lists the files whose bytes changed; refusal when block locations disagree, or when such a first write is planned and the lock or snapshot is unreadable; every other run, including `--check`, as 005 (FR-005, FR-007; contracts/cli.md). |
-| 003/FR-008, 003/FR-012 | A malformed `plumb.notlinks` line is the input error `notlinks` (exit 5, `complete: false`) in `mentions` and `status`; in `impact`, `requirements` and the post-edit hook it sets `complete: false` with unchanged exit codes (FR-025, FR-062). Occurs only when the file exists and is malformed. |
+| 003/FR-008, 003/FR-012 | Amended: a malformed `plumb.notlinks` line is the input error `notlinks` (exit 5, `complete: false`) in `mentions` and `status`; in `impact`, `requirements` and the post-edit hook it sets `complete: false` (003/FR-008's completion clause amended) with unchanged exit codes (003/FR-008's exit-code clause kept) (FR-025, FR-062). Occurs only when the file exists and is malformed. |
 | Example schema, README, CHANGELOG 0.1.1 note | Instruction files included again; migration documented (FR-008, FR-009). |
 
 ### Key Entities

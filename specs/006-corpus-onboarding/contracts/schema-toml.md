@@ -115,7 +115,7 @@ of another definition's nested content, or footnote):
 |------|-----------------|--------------|
 | table row (not the header row) | the first cell's text, trimmed, starts with a pattern match followed by a token boundary | the match |
 | list item (top-level list) | the item's first paragraph text, trimmed, starts with a match followed by a token boundary | the match |
-| heading (levels 2–6 only; a level-1 heading is the document title) | the heading text, trimmed, starts with a match followed by a token boundary | the match; with `entries = true` it is still no entry node, it resolves to its section (contracts/syntax.md) |
+| heading (levels 2–6 only; a level-1 heading is the document title) | the heading text, trimmed, starts with a match followed by a token boundary | the match; never an entry node or an address, also with `entries = true`; a citation of it resolves to the innermost addressable item containing the heading (contracts/syntax.md) |
 
 Emphasis, code spans and links around the key are allowed (`**ADR-12**`, `[ADR-12](#x)`): the
 text is the rendered inline text. A key defined twice in one register: `numbering.duplicate` at

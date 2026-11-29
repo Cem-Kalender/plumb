@@ -14,7 +14,7 @@ exhaustively on `kind` or `status` values must handle the new values (as 003 not
 | `mentions [<target>…] [--touched] [--all]` | unchanged arguments; results gain kinds `path`, `key`, the status `dismissed` (with `--all`), `undefined` citations, `ambiguous_keys`, `unused_notlinks` (with `--all`), `notlinks_problems` | — | as 003; 5 also for a malformed `plumb.notlinks` line (result still printed, `complete: false`) | FR-014, FR-022, FR-036 |
 | `mentions --review [<target>…] [--touched]` | review lines (contracts/files.md) on stdout; with `--format json` the lines are in `result.lines` (array of objects) | — | 0; 1 bad target; 5 input error (including a malformed `plumb.notlinks` line) | FR-040 |
 | `mentions --apply <file\|->` | apply a review file | `.md` files, `plumb.notlinks` | 0 applied (or nothing to do); 1 refused (nothing written); 5 input error or write failure | FR-042–FR-045 |
-| `notlink <from> <to> --text <text> --reason <r>` | record one not-a-link decision; refused (exit 1) unless a current unlinked mention or open undefined citation of an advisory numbering has the key (`notlink.strict-numbering` for a strict numbering's citation) | `plumb.notlinks` | 0/1/5 | FR-024 |
+| `notlink <from> <to> --text <text> --reason <r>` | record one not-a-link decision; refused (exit 1) unless a current unlinked mention or open undefined citation of an advisory numbering has the key (`notlink.strict-numbering` for a strict numbering's undefined citation) | `plumb.notlinks` | 0/1/5 | FR-024 |
 | `notlink --prune` | remove unused records | `plumb.notlinks` | 0/5 | FR-023 |
 | `notlink --normalize` | canonical form; refuses on conflicts | `plumb.notlinks` | 0/1/5 | FR-025 |
 | `plugin …` | `plugin-in-corpus` not raised for Markdown managed blocks (`AGENTS.md`, `GEMINI.md`); first block write into an untouched corpus file refreshes `plumb.lock`/`plumb.snapshot` (below) | as 005, plus `<kb>/plumb.lock` and/or `<kb>/plumb.snapshot` on a first write when their bytes change | as 005; 5 also when a first block write into a corpus file is planned and the lock or snapshot is unreadable, or for a block the corpus would not read as one; every other run (including `--check`) as 005 | FR-005, FR-007 |
@@ -70,8 +70,9 @@ MCP `mentions`/`status`/`mentions_apply`). In `impact` and `requirements` (CLI a
 notice line in its mention block and reports the incompleteness as it reports other input
 problems, exiting 0 (spec FR-025; a recorded Principle III deviation, plan.md). `rename-id`'s
 result lists the malformed lines it kept byte for byte. `notlink` and `mentions --apply` refuse to
-write a malformed (exit 5) or conflicting (exit 1) file. `notlink` refuses a citation of a
-numbering with `undefined = "finding"` with code `notlink.strict-numbering` (exit 1).
+write a malformed (exit 5) or conflicting (exit 1) file. `notlink` refuses an undefined citation
+of a numbering with `undefined = "finding"` with code `notlink.strict-numbering` (exit 1); `key`
+mentions of such a numbering are dismissed like any mention.
 
 `status`: `mentions` gains `undefined: { "touched", "corpus" }`; `dismissed` mentions are not
 counted as unlinked; open undefined citations in touched files are shown in their own advisory
@@ -103,10 +104,10 @@ all`, first writes into `AGENTS.md` and `GEMINI.md` in one run refresh both file
 lock write and one snapshot write. Plugin reads the lock and snapshot only when such a first
 write into a corpus file is planned. `plumb plugin --check` never lists `plumb.lock` or
 `plumb.snapshot` (they are checked by `plumb lock --check`); it reports the block files as 005
-does. Write order: the non-corpus paths are written with `settings::write` as today; then the
-corpus block files, `plumb.lock` and `plumb.snapshot` are written together as one batch (each
-checked against its content on disk first, temporary files, renames in sorted order, as
-`fs::apply_plan`); block files are written from `managed_block::apply`'s output as raw bytes,
-so every byte outside the block, mixed line endings included, is preserved (no CRLF
-re-encoding). A failure there marks those paths `not-written` and reports the input error, as
-the existing loop does.
+does. Writes (research R3): every refusal check runs before any write; then every planned path
+(block files, `plumb.lock`, `plumb.snapshot`, generated and shared files) is written in one
+`fs::apply_plan` batch rooted at the project directory, through a raw-content file kind that is
+checked against the raw bytes on disk and written unchanged (so every byte outside a block,
+mixed line endings included, is preserved). A failed check or temporary write writes nothing
+(exit 5); a rename failing partway is the one partial case, reported as 001's `ApplyError`
+(renamed paths `written`, the rest `not-written`, exit 5).
