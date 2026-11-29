@@ -31,10 +31,9 @@ Expected: at least 90% of `expected/hub-links.txt` (SC-001); none from fenced bl
 ## 3. Review and apply (US4) with rejections (US3)
 
 ```sh
-plumb mentions --review > review.jsonl
-# decide every line: scripts/decide.py fills decisions from expected/decisions.jsonl (fixture helper)
-plumb mentions --apply review.jsonl             # one command
-plumb mentions --apply review.jsonl             # second run: edits empty
+plumb mentions --review > review.jsonl           # compare its keys with expected/decisions.jsonl
+plumb mentions --apply expected/decisions.jsonl  # the hand-decided review file; one command
+plumb mentions --apply expected/decisions.jsonl  # second run: edits empty
 plumb validate && plumb lock
 plumb mentions                                  # rejected false suggestions not listed (SC-002)
 ```
