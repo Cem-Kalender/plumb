@@ -181,3 +181,215 @@ fn foundational_refactors_change_no_output() {
         changed.join("\n")
     );
 }
+
+// ---- 006 T068 (SC-010): only the listed additive differences from plumb 0.1.1 ----
+
+/// Pre-006 fixtures with code spans or link destinations naming corpus files: their path
+/// mentions are hand-written expectations (`cli_mentions.rs`,
+/// `path_mentions_in_pre_006_fixtures`), so `mentions --all` and `status` (its unlinked count)
+/// are not compared with 0.1.1. The test checks that no other fixture has a path mention.
+const PATH_FIXTURES: [&str; 2] = ["ordinary-links", "validate-clean"];
+
+/// Keys 006 adds to the JSON results (contracts/cli.md, additive within format 1): removed
+/// wherever they occur before the comparison. `undefined` and `dismissed` are removed only in
+/// `counts` and in `status`'s `mentions`, where 0.1.1 has neither.
+const ADDED_KEYS: [&str; 6] = [
+    "plumb_owned_files",
+    "notlinks_problems",
+    "unused_notlinks",
+    "notlink_command",
+    "ambiguous_keys",
+    "undefined_dismissed",
+];
+
+fn sc010_golden_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/sc010_0_1_1.golden")
+}
+
+/// The output with 006's additive fields removed and the `frontmatter.missing` fix (FR-001a,
+/// new text) blanked; everything else is kept byte for byte (re-serialized compactly).
+fn sc010_normalize(stdout: &str, top: bool) -> String {
+    fn strip(v: &mut serde_json::Value, parent: &str) {
+        match v {
+            serde_json::Value::Object(m) => {
+                for k in ADDED_KEYS {
+                    m.remove(k);
+                }
+                if parent == "counts" || parent == "mentions" {
+                    m.remove("undefined");
+                }
+                if parent == "counts" {
+                    m.remove("dismissed");
+                }
+                if parent == "" {
+                    // `mentions --all`'s list of undefined citations sits in the result.
+                    m.remove("undefined");
+                }
+                if m.get("rule").and_then(|r| r.as_str()) == Some("frontmatter.missing") {
+                    m.insert("fix".into(), "<fix>".into());
+                }
+                for (k, x) in m.iter_mut() {
+                    strip(x, k);
+                }
+            }
+            serde_json::Value::Array(a) => a.iter_mut().for_each(|x| strip(x, parent)),
+            _ => {}
+        }
+    }
+    match serde_json::from_str::<serde_json::Value>(stdout) {
+        Ok(mut v) => {
+            if let Some(r) = v.get_mut("result") {
+                strip(r, if top { "" } else { "result" });
+            }
+            v.to_string()
+        }
+        Err(_) => stdout.to_string(),
+    }
+}
+
+/// (command, exit code, hash of the normalized output) of the five outputs for `rel`, run by
+/// `run` (the in-process CLI, or the 0.1.1 binary when blessing).
+fn sc010_outputs(
+    rel: &str,
+    run: &dyn Fn(&[&str], &Path) -> (i32, String, String),
+) -> Vec<(String, i32, u64)> {
+    let root = fixtures().join(rel);
+    let path_fixture = PATH_FIXTURES.contains(&rel);
+    let mut out = Vec::new();
+    for args in [
+        &["--format", "json", "validate"][..],
+        &["--format", "json", "graph"],
+        &["--format", "json", "mentions", "--all"],
+        &["--format", "json", "status"],
+    ] {
+        if path_fixture && matches!(args[2], "mentions" | "status") {
+            continue;
+        }
+        let (code, stdout, stderr) = run(args, &root);
+        let text = format!(
+            "{}\u{0}{stderr}",
+            sc010_normalize(&stdout, args[2] == "mentions")
+        );
+        out.push((args[2..].join(" "), code, fnv(text.as_bytes())));
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let copy = tmp.path().join("kb");
+    copy_dir(&root, &copy);
+    let (code, stdout, stderr) = run(&["--format", "json", "lock"], &copy);
+    let read = |name: &str| std::fs::read(copy.join(name)).unwrap_or_default();
+    let mut bytes = format!("{}\u{0}{stderr}\u{0}", sc010_normalize(&stdout, false))
+        .replace(&copy.to_string_lossy().into_owned(), "<root>")
+        .into_bytes();
+    bytes.extend(read("plumb.lock"));
+    bytes.push(0);
+    bytes.extend(read("plumb.snapshot"));
+    out.push(("lock".to_string(), code, fnv(&bytes)));
+    out
+}
+
+fn pre_006_corpora() -> Vec<String> {
+    let mut all = Vec::new();
+    corpora(&fixtures(), &mut all);
+    // Also new in 006 (`guard_006.golden` recorded them as written): `review-apply` (US4) and
+    // the names-table cases of `mentions-schema-errors` (US3), which 0.1.1 cannot read.
+    const NEW_CASES_IN_006: [&str; 6] = [
+        "review-apply",
+        "mentions-schema-errors/bad-case",
+        "mentions-schema-errors/duplicate-name-table",
+        "mentions-schema-errors/empty-scope",
+        "mentions-schema-errors/unknown-name-key",
+        "mentions-schema-errors/unknown-scope-type",
+    ];
+    let mut v: Vec<String> = all
+        .into_iter()
+        .filter(|r| {
+            let top = r.split('/').next();
+            !NEW_IN_006.iter().any(|n| top == Some(*n))
+                && !NEW_CASES_IN_006
+                    .iter()
+                    .any(|n| r == n || r.starts_with(&format!("{n}/")))
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+/// SC-010: on every pre-006 fixture, `validate`, `graph`, `mentions --all`, `status` and `lock`
+/// (with the written `plumb.lock` and `plumb.snapshot`) give the exit code and output of plumb
+/// 0.1.1 once 006's additive fields are removed and the `frontmatter.missing` fix is blanked
+/// (`sc010_0_1_1.golden`, written from the 0.1.1 release binary with
+/// `PLUMB_SC010_BLESS_WITH=<path to plumb 0.1.1>`). The example-schema lines and the guide
+/// sections are the same input for both (the fixture schemas are read as they are now).
+#[test]
+fn sc010_only_additive_differences_from_0_1_1() {
+    if let Some(bin) = std::env::var_os("PLUMB_SC010_BLESS_WITH") {
+        let run = |args: &[&str], cwd: &Path| {
+            let o = std::process::Command::new(&bin)
+                .args(args)
+                .current_dir(cwd)
+                .output()
+                .unwrap();
+            (
+                o.status.code().unwrap_or(-1),
+                String::from_utf8_lossy(&o.stdout).into_owned(),
+                String::from_utf8_lossy(&o.stderr).into_owned(),
+            )
+        };
+        let mut text = String::new();
+        for rel in pre_006_corpora() {
+            for (cmd, code, h) in sc010_outputs(&rel, &run) {
+                text.push_str(&format!("{rel}\t{cmd}\t{code}\t{h:016x}\n"));
+            }
+        }
+        std::fs::write(sc010_golden_path(), text).unwrap();
+        return;
+    }
+    let run = |args: &[&str], cwd: &Path| {
+        let o = run_cli(args, cwd, &WalkdirLister, Some(1));
+        (o.code, o.stdout, o.stderr)
+    };
+    let golden = std::fs::read_to_string(sc010_golden_path()).expect("sc010_0_1_1.golden");
+    let mut want: BTreeMap<String, Vec<(String, i32, u64)>> = BTreeMap::new();
+    for line in golden.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        want.entry(f[0].to_string()).or_default().push((
+            f[1].to_string(),
+            f[2].parse().unwrap(),
+            u64::from_str_radix(f[3], 16).unwrap(),
+        ));
+    }
+    let corpora = pre_006_corpora();
+    assert_eq!(
+        want.keys().cloned().collect::<Vec<_>>(),
+        corpora,
+        "the golden covers every pre-006 fixture"
+    );
+    let mut changed = Vec::new();
+    for rel in &corpora {
+        // The scan behind PATH_FIXTURES: no other pre-006 fixture has a path mention.
+        if !PATH_FIXTURES.contains(&rel.as_str()) {
+            let o = run_cli(
+                &["--format", "json", "mentions", "--all"],
+                &fixtures().join(rel),
+                &WalkdirLister,
+                Some(1),
+            );
+            assert!(
+                !o.stdout.contains("\"kind\": \"path\""),
+                "{rel} has a path mention: add it to PATH_FIXTURES with hand-written expectations"
+            );
+        }
+        let got = sc010_outputs(rel, &run);
+        assert_eq!(got.len(), want[rel].len(), "{rel}");
+        for (w, g) in want[rel].iter().zip(&got) {
+            if w != g {
+                changed.push(format!("{rel}: {} (exit {} → {})", w.0, w.1, g.1));
+            }
+        }
+    }
+    assert!(
+        changed.is_empty(),
+        "outputs differ from 0.1.1 beyond SC-010's additive fields:\n{}",
+        changed.join("\n")
+    );
+}

@@ -2133,6 +2133,47 @@ fn sweep_004() {
     );
 }
 
+/// 006 Polish (T068), part of `sweep_006`: the read-only outputs not swept by the stories, on
+/// the onboarding fixture (validation, graph, status, staleness, lock check, review) and on the
+/// schema-error fixtures 006 added (numberings, the names table form) and `new-root-dir`.
+fn sweep_006_polish() {
+    for fmt in ["json", "text"] {
+        for args in [
+            &["validate"][..],
+            &["graph"][..],
+            &["status"][..],
+            &["stale"][..],
+            &["lock", "--check"][..],
+            &["check"][..],
+        ] {
+            let mut full = vec!["--format", fmt];
+            full.extend_from_slice(args);
+            assert_deterministic(&full, &fixture_dir("onboarding"));
+        }
+        let mut cases: Vec<String> = Vec::new();
+        for dir in ["numbering-schema-errors", "mentions-schema-errors"] {
+            for e in std::fs::read_dir(fixture_dir(dir)).unwrap() {
+                let p = e.unwrap().path();
+                if p.join("plumb.toml").is_file() {
+                    cases.push(format!(
+                        "{dir}/{}",
+                        p.file_name().unwrap().to_string_lossy()
+                    ));
+                }
+            }
+        }
+        cases.push("new-root-dir".to_string());
+        cases.sort();
+        for case in &cases {
+            for args in [&["validate"][..], &["mentions", "--all"][..]] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, &fixture_dir(case));
+            }
+        }
+    }
+}
+
 /// 006 US4 (T050), part of `sweep_006`: `mentions --review` output, and the bytes `mentions
 /// --apply` writes (a full and a partial review file) and its output, identical under shuffled
 /// listings and 1/8 threads.
@@ -2191,6 +2232,7 @@ fn sweep_006_us4() {
 fn sweep_006() {
     use plumb::fs::WalkdirLister;
     sweep_006_us4();
+    sweep_006_polish();
     for fmt in ["json", "text"] {
         for args in [
             &["mentions", "--all"][..],
