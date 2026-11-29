@@ -44,7 +44,7 @@ fn expect(path: &str, cfg: &Config<'_>, list: &[Exp<'_>]) -> Vec<Mention> {
     list.iter()
         .map(|&(line, column, source, target, kind, text, status)| {
             let ref_type = match kind {
-                A | N | MentionKind::Path => cfg.addresses,
+                A | MentionKind::Key | N | MentionKind::Path => cfg.addresses,
                 T => cfg.terms,
             };
             let ty = match ref_type {
@@ -720,4 +720,49 @@ fn inbound_equals_full_scan_on_the_generated_corpus() {
         assert_eq!(inbound_positions(&c, &parsed, &targets), want);
     }
     assert_eq!(checked, 5);
+}
+
+/// 006 T056/T057 (FR-036): the post-edit block's undefined citations equal the full scan's
+/// open undefined citations in the edited file, on every fixture; the inbound scan covers
+/// `key` mentions (checked above on every fixture, including `numbering` with scopes and case
+/// `ignore`, and `onboarding`).
+#[test]
+fn post_edit_undefined_citations_equal_the_full_scan() {
+    let mut checked = 0;
+    for (name, c) in common::corpora_with_schema() {
+        if c.schema.numberings.is_empty() {
+            continue;
+        }
+        let parsed = c.parse();
+        let full = mentions(
+            &c,
+            &MentionsRequest {
+                targets: &[],
+                touched: false,
+                all: true,
+            },
+        )
+        .result;
+        if matches!(name.as_str(), "numbering" | "onboarding") {
+            assert!(
+                full.entries.iter().any(|m| m.kind == MentionKind::Key),
+                "{name}: key mentions"
+            );
+        }
+        for d in &parsed.documents {
+            let want: Vec<_> = full
+                .undefined
+                .iter()
+                .filter(|u| {
+                    u.path == d.path && u.status == plumb_core::mentions::CitationStatus::Open
+                })
+                .cloned()
+                .collect();
+            let got = plumb_core::mentions::post_edit_block(&c, &parsed, &d.path, &BTreeSet::new())
+                .undefined;
+            assert_eq!(got, want, "{name}: {}", d.path.as_str());
+            checked += usize::from(!want.is_empty());
+        }
+    }
+    assert!(checked >= 3, "{checked}");
 }

@@ -531,7 +531,11 @@ fn file_text(
     } else {
         plumb_core::mentions::innermost_items(parsed, &r.changed)
     };
-    let (outbound, inbound) = plumb_core::mentions::post_edit(corpus, parsed, &rel_path, &items);
+    let plumb_core::mentions::PostEditMentions {
+        outbound,
+        inbound,
+        undefined,
+    } = plumb_core::mentions::post_edit_block(corpus, parsed, &rel_path, &items);
     // 006 FR-025 (b): a malformed `plumb.notlinks` line: one notice line in the mention block,
     // and the output is incomplete (dismissed mentions may be listed).
     let (problems, notlinks_ok) = plumb_core::notlinks::advisory_state(corpus);
@@ -569,6 +573,37 @@ fn file_text(
                         m.marker,
                         render::esc(&m.notlink_command)
                     )
+                })
+                .collect(),
+            command: "plumb mentions".into(),
+        });
+    }
+    // 006 FR-036: the undefined citations in the edited file only (never inbound ones), under
+    // the same cap.
+    if !undefined.is_empty() {
+        blocks.push(Block {
+            head: Some(
+                "Cites keys that no register defines (advisory unless the numbering makes them findings; define the key, correct the citation, or record that it is intentional):"
+                    .to_string(),
+            ),
+            entries: undefined
+                .iter()
+                .map(|u| {
+                    let mut e = format!(
+                        "- {}:{} {} cites {} (numbering {}), not defined",
+                        render::esc(u.path.as_str()),
+                        u.line,
+                        u.source,
+                        render::esc(&u.text),
+                        u.numbering
+                    );
+                    if !u.hint.is_empty() {
+                        e.push_str(&format!("; nearest defined: {}", u.hint.join(", ")));
+                    }
+                    if let Some(c) = &u.notlink_command {
+                        e.push_str(&format!("\n  or intentional: {}", render::esc(c)));
+                    }
+                    e
                 })
                 .collect(),
             command: "plumb mentions".into(),

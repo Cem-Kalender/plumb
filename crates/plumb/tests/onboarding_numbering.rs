@@ -90,7 +90,6 @@ fn advisory_citations_change_no_exit_code() {
 /// SC-005: exactly the planted undefined citations are reported (`ADR-7a` is no citation; every
 /// defined citation is not in the list).
 #[test]
-#[ignore = "needs T056/T057 (citations in mentions, `undefined` in the mentions result)"]
 fn undefined_citations_match_the_truth_set() {
     let (code, v) = json(&["mentions", "--all"], &onboarding());
     assert_eq!(code, 0);
@@ -111,7 +110,6 @@ fn undefined_citations_match_the_truth_set() {
 /// SC-003: every defined `B` citation is a `key` mention of the register its numbering's scope
 /// selects (a policy's `B1` the policy register's, a procedure's the procedure register's).
 #[test]
-#[ignore = "needs T056/T057 (`key` mentions)"]
 fn b_citations_resolve_per_scope() {
     let (code, v) = json(&["mentions", "--all"], &onboarding());
     assert_eq!(code, 0);
@@ -158,7 +156,6 @@ fn b_citations_resolve_per_scope() {
 /// `citation.undefined` finding per planted undefined citation (validate never reads
 /// `plumb.notlinks`).
 #[test]
-#[ignore = "needs T056 (`citation.undefined` findings)"]
 fn strict_numberings_make_exactly_those_findings() {
     let strict = copy_with_schema(|s| {
         s.replace(
@@ -202,4 +199,482 @@ fn strict_numberings_make_exactly_those_findings() {
         .collect();
     want.sort();
     assert_eq!(got, want);
+}
+
+// 006 T056/T057 on the hand-written numbering fixture (`tests/fixtures/numbering/`, T051).
+
+fn numbering() -> std::path::PathBuf {
+    fixture_dir("numbering")
+}
+
+fn read_numbering_json(rel: &str) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(numbering().join(rel)).unwrap()).unwrap()
+}
+
+/// A temporary copy of the numbering fixture.
+fn numbering_copy() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&numbering(), dir.path());
+    dir
+}
+
+/// FR-033, FR-034: `mentions --all` lists exactly `expected/undefined.json` (dismissed
+/// `ADR-101` included; the strict `ctl` citations without a `notlink_command`) and exactly the
+/// `key` mentions of `expected/key-mentions.json`; no key is ambiguous.
+#[test]
+fn numbering_fixture_matches_its_truth_set() {
+    let (code, v) = json(&["mentions", "--all"], &numbering());
+    assert_eq!(code, 0, "{v}");
+    let r = &v["result"];
+    let undefined: Vec<Value> = r["undefined"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| {
+            let mut u = u.clone();
+            let o = u.as_object_mut().unwrap();
+            let cmd = o.remove("notlink_command").unwrap();
+            let strict = o["numbering"] == "ctl";
+            assert_eq!(cmd.is_null(), strict, "{u}");
+            if !strict {
+                let to = format!(
+                    "{}:{}",
+                    o["numbering"].as_str().unwrap(),
+                    o["key"].as_str().unwrap()
+                );
+                assert!(cmd.as_str().unwrap().contains(&to), "{cmd}");
+            }
+            u
+        })
+        .collect();
+    assert_eq!(
+        Value::Array(undefined),
+        read_numbering_json("expected/undefined.json")
+    );
+    // `key-mentions.json` names the numbering and the defined key; a mention carries neither,
+    // so they are derived from the text (the numbering by prefix, the key in upper case for the
+    // case-`ignore` numberings, which are all upper case in the registers).
+    let numbering_of = |m: &Value| -> &str {
+        let t = m["text"].as_str().unwrap().to_ascii_uppercase();
+        let path = m["path"].as_str().unwrap();
+        match t.split('-').next().unwrap() {
+            "ADR" => "adr",
+            "KPI" => "kpi",
+            "STD" => "std",
+            "CTL" => "ctl",
+            _ if path.starts_with("policies/") => "b-policies",
+            _ => "b-procedures",
+        }
+    };
+    let keys: Vec<Value> = r["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["kind"] == "key")
+        .map(|m| {
+            let n = numbering_of(m);
+            let text = m["text"].as_str().unwrap();
+            let key = if matches!(n, "adr" | "kpi" | "std") {
+                text.to_ascii_uppercase()
+            } else {
+                text.to_string()
+            };
+            serde_json::json!({
+                "path": m["path"], "line": m["line"], "column": m["column"],
+                "source": m["source"], "numbering": n, "key": key, "text": text,
+                "target": m["target"],
+            })
+        })
+        .collect();
+    assert_eq!(
+        Value::Array(keys),
+        read_numbering_json("expected/key-mentions.json")
+    );
+    assert_eq!(r["ambiguous_keys"], serde_json::json!([]));
+    assert_eq!(r["counts"]["undefined"], 7);
+    assert_eq!(r["counts"]["undefined_dismissed"], 1);
+    // FR-035: the record for the strict `CTL-8` is never applied and is listed as unused.
+    let unused: Vec<&str> = r["unused_notlinks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| u["to"].as_str().unwrap())
+        .collect();
+    assert_eq!(unused, ["ctl:CTL-8"]);
+    // Without `--all`: the open ones only, the counts unchanged.
+    let (_, v) = json(&["mentions"], &numbering());
+    let open: Vec<&str> = v["result"]["undefined"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| u["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        open,
+        [
+            "CTL-8", "ADR-100", "ADR-123", "B30", "KPI-9", "CTL-9", "B12"
+        ]
+    );
+    assert_eq!(v["result"]["counts"], r["counts"]);
+}
+
+fn findings(root: &Path) -> (i32, Value) {
+    let (code, v) = json(&["validate"], root);
+    let f: Vec<Value> = v["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            serde_json::json!({
+                "rule": f["rule"], "path": f["path"], "line": f["line"], "value": f["value"],
+                "related": f["related"].as_array().unwrap().iter()
+                    .map(|l| format!("{}:{}", l["path"].as_str().unwrap(), l["line"]))
+                    .collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    (code, Value::Array(f))
+}
+
+/// FR-034: `citation.undefined` only for `undefined = "finding"` (`ctl`, and `adr` in the
+/// variant), with its fix; validate never reads `plumb.notlinks`, so the recorded `ADR-101` is a
+/// finding in the variant.
+#[test]
+fn numbering_fixture_findings() {
+    let (code, got) = findings(&numbering());
+    assert_eq!(code, 1);
+    assert_eq!(got, read_numbering_json("expected/findings.json"));
+    let (_, v) = json(&["validate"], &numbering());
+    let f = v["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["rule"] == "citation.undefined")
+        .unwrap()
+        .clone();
+    assert_eq!(
+        f["message"],
+        "key `CTL-8` of numbering `ctl` is not defined in any register"
+    );
+    assert_eq!(
+        f["fix"],
+        "define the key in a register or correct the citation"
+    );
+    let dir = numbering_copy();
+    std::fs::copy(
+        numbering().join("variants/adr-finding.toml"),
+        dir.path().join("plumb.toml"),
+    )
+    .unwrap();
+    let (code, got) = findings(dir.path());
+    assert_eq!(code, 1);
+    assert_eq!(
+        got,
+        read_numbering_json("expected/findings-adr-finding.json")
+    );
+}
+
+fn cli(args: &[&str], root: &Path) -> (i32, Value) {
+    json(args, root)
+}
+
+/// FR-035 with `plumb notlink`: an open undefined citation of an advisory numbering is
+/// recorded and then dismissed; a strict numbering's undefined citation is refused with
+/// `notlink.strict-numbering` while a `key` mention of the same numbering is recorded; a
+/// dismissed citation is `already-dismissed`; `--prune` removes the record for the strict
+/// citation only.
+#[test]
+fn notlink_on_citations() {
+    let dir = numbering_copy();
+    let root = dir.path();
+    let (code, v) = cli(
+        &[
+            "notlink",
+            "pol-retention#scope",
+            "adr:ADR-100",
+            "--text",
+            "ADR-100",
+            "--reason",
+            "reserved",
+        ],
+        root,
+    );
+    assert_eq!(code, 0, "{v}");
+    let (_, v) = cli(&["mentions", "--all"], root);
+    let u = v["result"]["undefined"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["key"] == "ADR-100")
+        .unwrap()
+        .clone();
+    assert_eq!(u["status"], "dismissed");
+    assert_eq!(v["result"]["counts"]["undefined_dismissed"], 2);
+    let (code, v) = cli(
+        &[
+            "notlink",
+            "pol-retention#controls",
+            "ctl:CTL-9",
+            "--text",
+            "CTL-9",
+            "--reason",
+            "r",
+        ],
+        root,
+    );
+    assert_eq!(code, 1, "{v}");
+    assert_eq!(v["result"]["refused"]["code"], "notlink.strict-numbering");
+    let (code, v) = cli(
+        &[
+            "notlink",
+            "pol-retention#controls",
+            "register-controls",
+            "--text",
+            "CTL-2",
+            "--reason",
+            "only an example",
+        ],
+        root,
+    );
+    assert_eq!(code, 0, "{v}");
+    let (code, v) = cli(
+        &[
+            "notlink",
+            "pol-archive#archive",
+            "adr:ADR-101",
+            "--text",
+            "ADR-101",
+            "--reason",
+            "r",
+        ],
+        root,
+    );
+    assert_eq!(code, 1, "{v}");
+    assert_eq!(v["result"]["refused"]["code"], "notlink.already-dismissed");
+    let (code, v) = cli(
+        &[
+            "notlink",
+            "pol-retention#scope",
+            "adr:ADR-12",
+            "--text",
+            "ADR-12",
+            "--reason",
+            "r",
+        ],
+        root,
+    );
+    assert_eq!(code, 1, "{v}");
+    assert_eq!(v["result"]["refused"]["code"], "notlink.no-mention");
+    let (code, v) = cli(&["notlink", "--prune"], root);
+    assert_eq!(code, 0, "{v}");
+    let pruned: Vec<&str> = v["result"]["pruned"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["to"].as_str().unwrap())
+        .collect();
+    assert_eq!(pruned, ["ctl:CTL-8"]);
+}
+
+/// A small locked corpus whose only open advisory output after the edit is one undefined
+/// citation in a touched file; `numberings` decides whether the schema declares `adr`.
+fn status_corpus(numberings: bool) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let schema = std::fs::read_to_string(numbering().join("plumb.toml")).unwrap();
+    let mut schema = without_numberings(&schema);
+    if numberings {
+        schema.push_str(
+            "\n[numberings.adr]\ndescription = \"Decisions, for example ADR-1.\"\npattern = \"ADR-[0-9]+\"\nregisters = [\"register-decisions\"]\n",
+        );
+    }
+    std::fs::write(root.join("plumb.toml"), schema).unwrap();
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    std::fs::create_dir_all(root.join("policies")).unwrap();
+    std::fs::write(
+        root.join("docs/decisions.md"),
+        "---\nid: register-decisions\ntype: register\ntitle: Decisions\n---\n\n# Decisions\n\n| Key | Decision |\n|-----|----------|\n| ADR-1 | Keep it simple |\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("policies/p.md"),
+        "---\nid: pol-p\ntype: policy\ntitle: P\n---\n\n# P\n\nNothing cited yet.\n",
+    )
+    .unwrap();
+    let (code, v) = cli(&["lock"], root);
+    assert_eq!(code, 0, "{v}");
+    std::fs::write(
+        root.join("policies/p.md"),
+        "---\nid: pol-p\ntype: policy\ntitle: P\n---\n\n# P\n\nSee ADR-7.\n",
+    )
+    .unwrap();
+    dir
+}
+
+/// FR-036: status counts open undefined citations in touched files and the corpus, shows them
+/// in their own advisory line, and never selects the next step by them (the next step is as
+/// without the numbering).
+#[test]
+fn status_shows_undefined_citations_without_a_next_step() {
+    let with = status_corpus(true);
+    let without = status_corpus(false);
+    let (code, v) = cli(&["status"], with.path());
+    let (code0, v0) = cli(&["status"], without.path());
+    assert_eq!(code, code0);
+    let m = &v["result"]["mentions"];
+    assert_eq!(m["touched"], 0, "{v}");
+    assert_eq!(
+        m["undefined"],
+        serde_json::json!({"touched": 1, "corpus": 1})
+    );
+    assert_eq!(
+        v0["result"]["mentions"]["undefined"],
+        serde_json::json!({"touched": 0, "corpus": 0})
+    );
+    assert_eq!(v["result"]["next_step"], v0["result"]["next_step"]);
+    let text = run_cli(&["status"], with.path(), &WalkdirLister, Some(1)).stdout;
+    assert!(
+        text.contains("1 citation of an undefined key in touched files, 1 in the corpus (advisory; plumb mentions --touched)."),
+        "{text}"
+    );
+    let text0 = run_cli(&["status"], without.path(), &WalkdirLister, Some(1)).stdout;
+    assert!(!text0.contains("undefined key"), "{text0}");
+}
+
+/// T058 (contracts/mcp.md "Guide sections" 3): the guide's "Numbered items" section is derived
+/// from the schema: one subsection per numbering with its description, pattern and case,
+/// registers, scope and undefined rule; the CLI guide names `plumb notlink`, the MCP guide the
+/// tool; absent without numberings, and the mention kinds name numbered keys only with them.
+#[test]
+fn guide_numbered_items_are_schema_derived() {
+    use plumb_core::guide::{Access, CorpusRoot, generate_for};
+    let toml = std::fs::read_to_string(numbering().join("plumb.toml")).unwrap();
+    let schema = plumb_core::schema::parse_schema(&toml).unwrap();
+    let root = CorpusRoot::default_location();
+    let cli = generate_for(&schema, &root, Access::Cli);
+    let at = cli.find("\n## Numbered items\n").expect("section");
+    let section = &cli[at..];
+    assert!(section.contains(
+        "\n### `ctl`\n\nControls. Citing a control key that no register defines is an error.\n\n- Pattern: `CTL-[0-9]+` (letter case as written)\n- Registers: `register-controls`\n- Cited from: the whole knowledge base\n- Undefined citations: validation findings (`citation.undefined`): define the key in a register or correct the citation; they cannot be recorded as not a link\n"
+    ), "{section}");
+    assert!(section.contains(
+        "- Registers: `register-procedure-checks`\n- Cited from: `procedures/**`, documents of type `procedure`\n"
+    ));
+    assert!(section.contains("- Registers: documents of type `standard`\n"));
+    assert!(section.contains("- Pattern: `ADR-[0-9]+` (any letter case)\n"));
+    assert!(section.contains(
+        "record an intentional one (a reserved number) with `plumb notlink` and a reason"
+    ));
+    assert_eq!(section.matches("\n### ").count(), 6);
+    assert!(cli.contains("names a document, section or numbered key without"));
+    let mcp = generate_for(&schema, &root, Access::Mcp);
+    assert!(mcp.contains("with the `notlink` tool and a reason"));
+    let plain = plumb_core::schema::parse_schema(&without_numberings(&toml)).unwrap();
+    let g = generate_for(&plain, &root, Access::Cli);
+    assert!(!g.contains("Numbered items") && !g.contains("numbered key"));
+    assert_eq!(g, generate_for(&plain, &root, Access::Cli));
+}
+
+/// A temporary corpus with the numbering fixture's types, `numberings` appended to the schema,
+/// and `files` (path, body) as documents (frontmatter from the path: `docs/<x>.md` is the
+/// register `register-<x>`, `policies/<x>.md` the policy `pol-<x>`).
+fn small_corpus(numberings: &str, files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let schema = std::fs::read_to_string(numbering().join("plumb.toml")).unwrap();
+    std::fs::write(
+        root.join("plumb.toml"),
+        format!("{}{numberings}", without_numberings(&schema)),
+    )
+    .unwrap();
+    for (path, body) in files {
+        let (dir_name, stem) = path.trim_end_matches(".md").split_once('/').unwrap();
+        let (id, ty) = match dir_name {
+            "docs" => (format!("register-{stem}"), "register"),
+            _ => (format!("pol-{stem}"), "policy"),
+        };
+        std::fs::create_dir_all(root.join(dir_name)).unwrap();
+        std::fs::write(
+            root.join(path),
+            format!("---\nid: {id}\ntype: {ty}\ntitle: {stem}\n---\n\n# {stem}\n\n{body}"),
+        )
+        .unwrap();
+    }
+    dir
+}
+
+/// FR-033, FR-034: the hint lists up to two defined keys before and up to two after the cited
+/// key in (length, byte) order; two numberings sharing a pattern pool their definitions for a
+/// file in both scopes (one is a `key` mention, two are an ambiguous key listed once, none is an
+/// undefined citation of each numbering); a register's own definition always wins.
+#[test]
+fn hints_ambiguity_and_own_definitions() {
+    let nums = "\n[numberings.p]\ndescription = \"P keys.\"\npattern = \"B[0-9]+\"\nregisters = [\"register-a\"]\n\n[numberings.q]\ndescription = \"Q keys.\"\npattern = \"B[0-9]+\"\nregisters = [\"register-b\"]\n";
+    let dir = small_corpus(
+        nums,
+        &[
+            (
+                "docs/a.md",
+                "- B1 first\n- B2 second\n- B5 fifth\n- B10 tenth\n- B11 eleventh\n\nSee B1 and B3.\n",
+            ),
+            ("docs/b.md", "- B1 other first\n- B3 third\n"),
+            ("policies/x.md", "Cites B1, B3, B7 and B0.\n"),
+        ],
+    );
+    let (code, v) = json(&["mentions", "--all"], dir.path());
+    assert_eq!(code, 0, "{v}");
+    let r = &v["result"];
+    assert_eq!(
+        r["ambiguous_keys"],
+        serde_json::json!([{"numbering": "p", "key": "B1", "definitions": ["register-a", "register-b"]}])
+    );
+    let keys: Vec<(String, String, String)> = r["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["kind"] == "key")
+        .map(|m| {
+            (
+                m["source"].as_str().unwrap().to_string(),
+                m["text"].as_str().unwrap().to_string(),
+                m["target"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    // In `register-a`, `B1` is its own definition; `B3` is `q`'s (the file is in its scope).
+    let want = |s: &str, t: &str, g: &str| (s.to_string(), t.to_string(), g.to_string());
+    assert_eq!(
+        keys,
+        [
+            want("register-a", "B3", "register-b"),
+            want("pol-x", "B3", "register-b")
+        ]
+    );
+    let undefined: Vec<(String, String, Vec<String>)> = r["undefined"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| {
+            (
+                u["numbering"].as_str().unwrap().to_string(),
+                u["key"].as_str().unwrap().to_string(),
+                u["hint"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|h| h.as_str().unwrap().to_string())
+                    .collect(),
+            )
+        })
+        .collect();
+    let h = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert_eq!(
+        undefined,
+        [
+            ("p".into(), "B7".into(), h(&["B2", "B5", "B10", "B11"])),
+            ("q".into(), "B7".into(), h(&["B1", "B3"])),
+            ("p".into(), "B0".into(), h(&["B1", "B2"])),
+            ("q".into(), "B0".into(), h(&["B1", "B3"])),
+        ]
+    );
 }

@@ -386,14 +386,21 @@ propose a field.
 
 /// What a mention can name under `schema` (003 contracts/guide.md): documents and sections,
 /// plus configured names with `[mentions] names` and defined terms with `[mentions] terms`.
-fn mention_kinds(schema: &Schema) -> &'static str {
+fn mention_kinds(schema: &Schema) -> String {
     let m = &schema.mentions;
-    match (!m.names.is_empty(), m.terms.is_some()) {
-        (false, false) => "a document or section",
-        (true, false) => "a document, section or configured name",
-        (false, true) => "a document, section or defined term",
-        (true, true) => "a document, section, configured name or defined term",
+    let mut kinds = vec!["document", "section"];
+    if !m.names.is_empty() {
+        kinds.push("configured name");
     }
+    if m.terms.is_some() {
+        kinds.push("defined term");
+    }
+    // 006: with numberings, citations of defined keys are mentions too.
+    if !schema.numberings.is_empty() {
+        kinds.push("numbered key");
+    }
+    let last = kinds.pop().expect("at least two kinds");
+    format!("a {} or {last}", kinds.join(", "))
 }
 
 /// 003 FR-034 (contracts/guide.md "How to reach plumb"): the three whole-corpus question tools
@@ -604,7 +611,76 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
             constraint(&mut s, c);
         }
     }
+    numbered_items(&mut s, schema, access);
     s
+}
+
+/// 006 FR-030–FR-035 (contracts/mcp.md "Guide sections" 3): the "Numbered items" section, only
+/// when the schema declares numberings: how keys are defined and cited, then per numbering its
+/// description, pattern, registers, scope and whether undefined citations are findings.
+fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
+    if schema.numberings.is_empty() {
+        return;
+    }
+    let (mentions, notlink) = match access {
+        Access::Mcp => ("`mentions`", "the `notlink` tool"),
+        Access::Cli => ("`plumb mentions`", "`plumb notlink`"),
+    };
+    let _ = write!(
+        s,
+        "\n## Numbered items\n\n\
+         Registers number their items with keys. A register defines a key by a table row whose \
+         first cell starts with it, a top-level list item that starts with it, or a heading of \
+         level 2 to 6 that starts with it. Cite an item in prose by its key as the register writes \
+         it (a whole token, not inside a longer word). {mentions} lists a citation of a defined \
+         key as a `key` mention of the section or file that defines it (declare the reference or \
+         mark it, as for any mention), and a citation of a key that no register defines as an \
+         undefined citation. Never cite a key you have not seen defined; when a key is missing, \
+         ask the user whether to define it in the register or correct the citation.\n"
+    );
+    for n in schema.numberings.values() {
+        let mut registers: Vec<String> = n.registers.iter().map(|r| code(r)).collect();
+        registers.extend(
+            n.register_types
+                .iter()
+                .map(|t| format!("documents of type {}", code(t))),
+        );
+        let scope = match &n.scope {
+            crate::schema::Scope::All => "the whole knowledge base".to_string(),
+            crate::schema::Scope::Listed { globs, doc_types } => globs
+                .iter()
+                .map(|g| code(g))
+                .chain(
+                    doc_types
+                        .iter()
+                        .map(|t| format!("documents of type {}", code(t))),
+                )
+                .collect::<Vec<_>>()
+                .join(", "),
+        };
+        let case = match n.case {
+            crate::schema::CaseRule::Exact => "letter case as written",
+            crate::schema::CaseRule::Ignore => "any letter case",
+        };
+        let undefined = match n.undefined {
+            crate::schema::UndefinedRule::Advisory => format!(
+                "advisory; record an intentional one (a reserved number) with {notlink} and a reason"
+            ),
+            crate::schema::UndefinedRule::Finding => "validation findings (`citation.undefined`): \
+                 define the key in a register or correct the citation; they cannot be recorded as \
+                 not a link"
+                .to_string(),
+        };
+        let _ = write!(
+            s,
+            "\n### {}\n\n{}\n\n- Pattern: {} ({case})\n- Registers: {}\n- Cited from: {scope}\n\
+             - Undefined citations: {undefined}\n",
+            code(&n.name),
+            paragraph(&n.description),
+            code(&n.pattern),
+            registers.join(", "),
+        );
+    }
 }
 
 /// The decision rules (002 FR-050): rule 5 lists the reference types from the schema, hard

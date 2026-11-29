@@ -407,7 +407,7 @@
           "$ref": "#/$defs/MentionStatus"
         },
         "ref_type": {
-          "description": "The suggested reference type: `[mentions].addresses` for address, name and path\nmentions, `[mentions].terms` for term mentions; `null` when not configured.",
+          "description": "The suggested reference type: `[mentions].addresses` for address, key, name and path\nmentions, `[mentions].terms` for term mentions; `null` when not configured.",
           "type": [
             "string",
             "null"
@@ -442,12 +442,21 @@
     },
     "MentionKind": {
       "description": "data-model.md `Mention.kind`. The order is the tie-break order at equal start and length.",
-      "type": "string",
-      "enum": [
-        "address",
-        "name",
-        "term",
-        "path"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "address",
+            "name",
+            "term",
+            "path"
+          ]
+        },
+        {
+          "description": "006 FR-033: a citation of a key defined in a register (its definition's innermost\naddressable item is the mentioned item).",
+          "type": "string",
+          "const": "key"
+        }
       ]
     },
     "MentionStatus": {

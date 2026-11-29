@@ -672,6 +672,35 @@ impl Matcher {
         }
         out
     }
+
+    /// 006 FR-032 (the mention scan's fourth candidate source): every token start in `text`
+    /// where a key begins, with the key's end (leftmost-longest at that start), in order. Unlike
+    /// [`Self::keys_in`] a start may lie inside another start's key: the scan decides which
+    /// candidate consumes the text. The unanchored prefilter finds each start.
+    pub fn key_starts(&self, text: &str) -> Vec<Range<usize>> {
+        let b = text.as_bytes();
+        let mut out = Vec::new();
+        let mut from = 0;
+        while from <= b.len() {
+            let Some(m) = self.search.find_at(text, from) else {
+                break;
+            };
+            let i = m.start();
+            if (i == 0 || !is_token_byte(b[i - 1]))
+                && let Some(j) = self.match_at(text, i)
+            {
+                out.push(i..j);
+            }
+            from = next_char(text, i);
+        }
+        out
+    }
+
+    /// Whether `text` may contain a key: the unanchored prefilter matches somewhere (the
+    /// inbound scan's document test; never false when [`Self::key_starts`] finds a key).
+    pub fn may_contain(&self, text: &str) -> bool {
+        self.search.is_match(text)
+    }
 }
 
 fn next_char(text: &str, i: usize) -> usize {
@@ -934,6 +963,20 @@ mod tests {
             exact("ADR-[0-9]+", "ADR-12 and ADR-123"),
             ["ADR-12", "ADR-123"]
         );
+    }
+
+    /// `key_starts` lists every start, also one inside another start's key, and agrees with
+    /// `keys_in` on the non-overlapping ones.
+    #[test]
+    fn key_starts_lists_every_start() {
+        let m = Matcher::compile("K[0-9](\\.K[0-9])?", CaseRule::Exact).unwrap();
+        let text = "K1.K2 xK3 K4";
+        let got: Vec<&str> = m.key_starts(text).into_iter().map(|r| &text[r]).collect();
+        assert_eq!(got, ["K1.K2", "K2", "K4"]);
+        let kept: Vec<&str> = m.keys_in(text).into_iter().map(|r| &text[r]).collect();
+        assert_eq!(kept, ["K1.K2", "K4"]);
+        assert!(m.may_contain(text));
+        assert!(!m.may_contain("no keys here"));
     }
 
     #[test]

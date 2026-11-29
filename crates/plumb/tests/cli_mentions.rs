@@ -78,12 +78,14 @@ fn result(targets: &[&str], touched: bool, all: bool, entries: Value, counts: [u
         "entries": entries,
         "unused_markers": [],
         "ambiguous_names": [],
-        "counts": {"unlinked": counts[0], "linked": counts[1], "marked": counts[2], "dismissed": 0},
+        "counts": {"unlinked": counts[0], "linked": counts[1], "marked": counts[2], "dismissed": 0, "undefined": 0, "undefined_dismissed": 0},
         "config": {"addresses": null, "terms": null, "names": []},
         "graph_findings": 0,
         "refused": null,
         "unused_notlinks": [],
-        "notlinks_problems": []
+        "notlinks_problems": [],
+        "undefined": [],
+        "ambiguous_keys": []
     })
 }
 
@@ -532,7 +534,7 @@ fn path_mentions_fixture() {
     assert_eq!(got, want);
     assert_eq!(
         v["result"]["counts"],
-        json!({"unlinked": 13, "linked": 1, "marked": 1, "dismissed": 0})
+        json!({"unlinked": 13, "linked": 1, "marked": 1, "dismissed": 0, "undefined": 0, "undefined_dismissed": 0})
     );
     // FR-014: advisory; validate is clean and no path creates an edge.
     let validate = plumb(&["--format", "json", "validate"], &dir);

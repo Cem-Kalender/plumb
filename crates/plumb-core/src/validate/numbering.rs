@@ -1,15 +1,17 @@
-//! 006 numbering findings (US5): `numbering.duplicate` (FR-031) and
-//! `numbering.unknown-register` (FR-030). `citation.undefined` (FR-034) comes with the citation
-//! scan (T056).
+//! 006 numbering findings (US5): `numbering.duplicate` (FR-031),
+//! `numbering.unknown-register` (FR-030) and, for numberings with `undefined = "finding"` only,
+//! `citation.undefined` (FR-034) from the mention scan's citations (never reading
+//! `plumb.notlinks`).
 
 use super::finding::{Issue, RuleCode};
 use super::{Hint, Pending};
-use crate::Corpus;
 use crate::model::{Location, RelPath};
 use crate::numbering::{self, KeyIndex};
 use crate::parse::Document;
+use crate::{Corpus, Parsed};
 
-pub fn check(corpus: &Corpus, docs: &[Document], out: &mut Vec<Pending>) {
+pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
+    let docs: &[Document] = &parsed.documents;
     let schema = &corpus.schema;
     if schema.numberings.is_empty() {
         return;
@@ -62,5 +64,20 @@ pub fn check(corpus: &Corpus, docs: &[Document], out: &mut Vec<Pending>) {
                 .collect();
             out.push(Pending::new(f, Hint::None));
         }
+    }
+    // FR-034: strict numberings' undefined citations (the same scan as `plumb mentions`).
+    for u in crate::mentions::strict_undefined(corpus, parsed) {
+        let f = Issue::new(
+            RuleCode::CitationUndefined,
+            u.line,
+            u.key.as_str(),
+            format!(
+                "key `{}` of numbering `{}` is not defined in any register",
+                u.key, u.numbering
+            ),
+            "define the key in a register or correct the citation",
+        )
+        .at(&u.path);
+        out.push(Pending::new(f, Hint::None));
     }
 }

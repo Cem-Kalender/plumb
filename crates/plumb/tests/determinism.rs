@@ -2267,3 +2267,95 @@ fn sweep_006() {
         }
     }
 }
+
+/// 006 `sweep_006`, US5 (T059): numberings. On `numbering` (with and without the
+/// `undefined = "finding"` variant for `adr`) and `onboarding`: `validate`, `mentions`,
+/// `mentions --all`, `status`, `impact` of a register and `requirements` of a citing policy,
+/// text and JSON, identical under shuffled listings and 1/8 threads; `notlink` on an undefined
+/// citation writes the same bytes in any listing order; and the same corpus with CRLF line
+/// endings gives the same `mentions --all` and `validate` output.
+#[test]
+fn sweep_006_us5() {
+    use plumb::fs::WalkdirLister;
+    let variant = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("numbering"), variant.path());
+    std::fs::copy(
+        fixture_dir("numbering").join("variants/adr-finding.toml"),
+        variant.path().join("plumb.toml"),
+    )
+    .unwrap();
+    let roots = [
+        (fixture_dir("numbering"), "pol-retention"),
+        (variant.path().to_path_buf(), "pol-retention"),
+        (fixture_dir("onboarding"), "policies/access-invoice-0010.md"),
+    ];
+    for (root, citing) in &roots {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["validate"][..],
+                &["mentions"][..],
+                &["mentions", "--all"][..],
+                &["status"][..],
+                &["impact", "register-decisions"][..],
+                &["requirements", citing][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, root);
+            }
+        }
+    }
+    let args = [
+        "notlink",
+        "pol-retention#scope",
+        "adr:ADR-100",
+        "--text",
+        "ADR-100",
+        "--reason",
+        "reserved",
+    ];
+    let written: Vec<String> = [(0usize, Some(1usize)), (1, Some(8)), (2, Some(1))]
+        .iter()
+        .map(|&(l, threads)| {
+            let dir = tempfile::tempdir().unwrap();
+            copy_dir(&fixture_dir("numbering"), dir.path());
+            let listers: [&dyn plumb::fs::Lister; 3] = [
+                &WalkdirLister,
+                &common::ShuffledLister { seed: 0x9e37_79b9 },
+                &common::ShuffledLister { seed: 42 },
+            ];
+            let out = common::run_cli(&args, dir.path(), listers[l], threads);
+            assert_eq!(out.code, 0, "{}", out.stdout);
+            std::fs::read_to_string(dir.path().join("plumb.notlinks")).unwrap()
+        })
+        .collect();
+    assert!(written.windows(2).all(|w| w[0] == w[1]));
+    assert!(
+        written[0].contains("\"to\":\"adr:ADR-100\""),
+        "{}",
+        written[0]
+    );
+    // CRLF: the same positions and results.
+    let crlf = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("numbering"), crlf.path());
+    fn to_crlf(dir: &std::path::Path) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                to_crlf(&p);
+            } else if p.extension().is_some_and(|x| x == "md") {
+                let t = std::fs::read_to_string(&p).unwrap();
+                std::fs::write(&p, t.replace('\n', "\r\n")).unwrap();
+            }
+        }
+    }
+    to_crlf(crlf.path());
+    for args in [
+        &["--format", "json", "mentions", "--all"][..],
+        &["--format", "json", "validate"],
+    ] {
+        let lf = common::run_cli(args, &fixture_dir("numbering"), &WalkdirLister, Some(1));
+        let cr = common::run_cli(args, crlf.path(), &WalkdirLister, Some(1));
+        assert_eq!((lf.code, &lf.stdout), (cr.code, &cr.stdout), "{args:?}");
+    }
+}

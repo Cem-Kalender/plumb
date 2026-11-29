@@ -24,6 +24,12 @@
 //! `validate`, `graph`, `status` and `lock` stay byte-identical (none of them reads
 //! `plumb.notlinks`, and status's `notlinks_problems` is absent when empty). The new
 //! `mentions-schema-errors` cases of the names table form (exit 3) are recorded too.
+//!
+//! Rewritten in US5 (numberings, FR-036, contracts/cli.md): `mentions --all` of every fixture,
+//! whose result gains `undefined`, `ambiguous_keys` and `counts.undefined` /
+//! `counts.undefined_dismissed`, and `status`, whose `mentions` gains `undefined: { touched,
+//! corpus }` (all empty or zero: no pre-006 fixture declares a numbering); no exit code changed,
+//! and `validate`, `graph` and `lock` stay byte-identical.
 
 mod common;
 

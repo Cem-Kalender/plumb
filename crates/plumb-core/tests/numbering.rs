@@ -149,7 +149,8 @@ fn numbering_fixture_definitions() {
 }
 
 /// The `numbering.duplicate` findings of the numbering fixture, as `expected/findings.json`
-/// states them (the `citation.undefined` findings there come with T056).
+/// states them (the `citation.undefined` findings there are checked with the CLI in
+/// `crates/plumb/tests/onboarding_numbering.rs`, `numbering_fixture_findings`).
 #[test]
 fn numbering_fixture_duplicate_findings() {
     let corpus = load_fixture("numbering");

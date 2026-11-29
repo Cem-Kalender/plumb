@@ -308,6 +308,8 @@ const SPECS: [Spec; 16] = [
             list("entries", TextMap::Always),
             list("unused_markers", TextMap::Always),
             list("ambiguous_names", TextMap::Always),
+            list("undefined", TextMap::Always),
+            list("ambiguous_keys", TextMap::Always),
             list("unused_notlinks", TextMap::Always),
         ],
         narrow: "call mentions with `targets`, `touched` or `limit`",
@@ -1125,7 +1127,10 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "A target was refused: correct it as `result.refused.fix` says, then call mentions again.".into(),
                 None,
             ),
-            "mentions" if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0 => (
+            "mentions"
+                if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0
+                    || open_advisory_undefined(r) =>
+            (
                 "link-mentions",
                 "For each unlinked mention: declare the reference (`link_command`, or the link tool) when the text depends on or refers to the named item, otherwise mark it as a plain mention (`marker`) or record that it is not a link (`notlink_command`, or the notlink tool). Mentions are advisory: they never block.".into(),
                 Some("plumb mentions".into()),
@@ -1149,6 +1154,15 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
             other => unreachable!("no tool `{other}`"),
         },
     }
+}
+
+/// 006 contracts/mcp.md "Guidance": whether a `mentions` result lists an open undefined
+/// citation of an advisory numbering (one with a `notlink_command`).
+fn open_advisory_undefined(r: &Value) -> bool {
+    r["undefined"].as_array().is_some_and(|u| {
+        u.iter()
+            .any(|c| c["status"] == "open" && c["notlink_command"].is_string())
+    })
 }
 
 /// Build the tool result from the CLI's envelope and text.

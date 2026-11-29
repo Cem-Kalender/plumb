@@ -19,6 +19,7 @@ FR-010–FR-014, contracts/syntax.md "Path mentions").
 | name | a value of a field listed in `[mentions] names` (each item of a list field), carried by exactly one document | exact | as for addresses, at each end of the value whose character there is a letter, digit, `-` or `_` (a value such as `§ 4` or `(A)` is its own boundary at its non-letter end) |
 | term | a term declared in exactly one file (the `[terms]` field), only with `[mentions] terms` | case-insensitive; any whitespace run counts as one space | the characters around it are not Unicode letters or digits |
 | path | an inline code span holding only a path, or a link or image destination, that resolves to a corpus file (see [Paths](#paths)) | exact, byte for byte | the whole code span or destination |
+| key | a citation of a key that a register of a numbering defines (see [Numberings](#numberings)) | the numbering's `case` (ASCII only) | as for addresses |
 
 Scanned for addresses, names and terms: body text, headings, list items, table cells (each cell
 on its own), link text, and the text between inline HTML tags. Not scanned: frontmatter, code
@@ -29,7 +30,7 @@ never overlaps another mention; a link such as `[rule-x](rules/x.md)` gives an a
 (its text) and a path mention (its destination), and one declared reference links both.
 
 Matches never overlap: the earliest-starting match wins, then the longest; at equal start and
-length an address wins over a name and a name over a term. Not a mention: the item's own file
+length an address wins over a key, a key over a name and a name over a term. Not a mention: the item's own file
 or one of its sections, and the document's own names and terms. An ID or anchor declared twice,
 and a name carried by two documents, are never matched (ambiguous names are listed).
 
@@ -152,6 +153,57 @@ they are.
 A record is reviewed in the diff like a mention marker. Never record a real dependency as not a
 link: declare the reference instead.
 
+## Numberings
+
+A numbering (`[numberings.<name>]` in `plumb.toml`, specification:
+`specs/006-corpus-onboarding/contracts/schema-toml.md`) declares the keys of a register, such as
+`ADR-12`, and where they are cited:
+
+```toml
+[numberings.adr]
+description = "Architecture decisions. Cite a decision by its key, for example ADR-12."
+pattern = "ADR-[1-9][0-9]*"     # a whole token; a small regular-expression subset
+registers = ["register-decisions"]   # document IDs; `register_types` for document types
+scope = ["policies/**", "type:procedure"]   # citing files (optional; default the whole corpus)
+case = "ignore"                 # ASCII letters only (optional; default "exact")
+undefined = "finding"           # optional; default "advisory"
+```
+
+**Definitions.** In a register, a key is defined by a top-level table row whose first cell starts
+with it (not a header row), a top-level list item that starts with it, or a heading of level 2 to
+6 that starts with it; emphasis and a code span around the key are fine. A key defined twice in
+one register is the finding `numbering.duplicate` at both places; a register ID that names no
+document is `numbering.unknown-register`.
+
+**Citations.** Keys are found in the same text as other mentions (never in code, markers,
+frontmatter, link destinations or plumb's managed block), as whole tokens: `ADR-7a` is no
+citation, and `ADR-123` is its own citation when only `ADR-12` is defined. A citation of key K in
+file F resolves as follows:
+
+1. F is a register of the numbering and defines K: its own definition (nothing reported; a
+   register cites its own keys even outside the numbering's scope);
+2. otherwise the definitions of K in the registers of the numberings whose `scope` contains F:
+   exactly one is a `key` mention of the innermost section (with an anchor) or file containing
+   the definition; several are ambiguous for F (`ambiguous_keys`, once per key and set of
+   definitions; no mention); with numberings that share a pattern (two `B` registers with
+   disjoint scopes) each file sees only the registers in its scope;
+3. none: an **undefined citation**.
+
+An undefined citation is listed in `undefined` with its path, line, column, mentioning item,
+numbering, key and text, and a `hint`: up to two defined keys of the numbering immediately before
+K and up to two immediately after it, ordered by length, then byte by byte (`ADR-99` comes before
+`ADR-100`). It is advisory like every mention, unless the numbering sets `undefined = "finding"`:
+then it is also the validation finding `citation.undefined` (exit 1), with the fix "define the key
+in a register or correct the citation".
+
+An intentional citation of an undefined key of an advisory numbering (a reserved number) is
+recorded with `plumb notlink <from> <numbering>:<key> --text <key> --reason <why>` and is then
+dismissed; the record is unused once the key becomes defined. Undefined citations of a numbering
+with `undefined = "finding"` cannot be dismissed: `plumb notlink` refuses them
+(`notlink.strict-numbering`, exit 1), their `notlink_command` is `null`, and an existing record
+for one is never applied and is listed as unused (validation never reads `plumb.notlinks`).
+`key` mentions of any numbering are linked, marked and recorded as not a link like any mention.
+
 ## `[mentions]` in `plumb.toml`
 
 ```toml
@@ -189,9 +241,9 @@ used by two documents with disjoint scopes is matched in each scope and is not a
 
 | Where | What |
 |-------|------|
-| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked, marked and dismissed ones, unused markers and unused not-a-link records. Counts per status, ambiguous names, `notlinks_problems`. Exit 0; 1 for a refused target; 5 for a malformed `plumb.notlinks` line (result still printed). |
-| Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items. Cut first under the output cap. |
+| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked, marked and dismissed ones, unused markers and unused not-a-link records. Open undefined citations in `undefined` (with `--all` also dismissed ones). Counts per status (`undefined`, `undefined_dismissed` among them), ambiguous names and keys, `notlinks_problems`. Exit 0; 1 for a refused target; 5 for a malformed `plumb.notlinks` line (result still printed). |
+| Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items; then the open undefined citations in the edited file only (never ones in other files). Cut first under the output cap. |
 | `plumb impact` | `mentions`: unlinked mentions, in other documents, of the queried items and of every listed dependent (a what-if question about a regulation reaches the rule text that names its dependent). |
 | `plumb requirements` | `mentions`: unlinked mentions in the queried item's own text. |
-| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. |
+| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. Open undefined citations: `mentions.undefined` counts and, when there are any, their own advisory line; they never select the next step. |
 | MCP | the `mentions` and `notlink` tools; `mentions` in the `impact`, `requirements` and `status` results. |

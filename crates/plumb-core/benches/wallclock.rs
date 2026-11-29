@@ -32,13 +32,15 @@
 //! paragraph was appended to that rule file's first section.
 //!
 //! 006 T003 (research R13), on `plumb_fixtures::onboarding(1, 2000)` (instruction files,
-//! backticked paths and links, a 10,000-line register with 1,999 keys, two `B` registers): the
-//! spike prototypes of `plumb_core::spike006`: (v) the full mention scan with paths and keys
-//! (003's scan, every path mention resolved, every key cited), (w) the post-edit path with the
-//! mention additions after one register row was edited (the 003 post-edit work of (q) plus the
-//! register's outbound path mentions and citations, its inbound path mentions and the inbound
-//! citations of its keys), (x) an in-memory apply of 1,500 decisions (one parse, suggestions,
-//! 1,500 reference markers, one validation). Stop-and-report thresholds: 300 ms, 150 ms, 1.5 s.
+//! backticked paths and links, a 10,000-line register with 1,999 keys, two `B` registers, the
+//! numberings `adr`, `b-policies`, `b-procedures`): (v) the full mention scan with paths and keys
+//! (`mentions::all`: every address, name, path and key mention and every undefined citation;
+//! the real scan since T056), (w) the post-edit path after one register row was edited (the 003
+//! post-edit work of (q) with `mentions::post_edit_block`: the register's outbound mentions and
+//! undefined citations, and the inbound mentions of its changed items, keys included, through
+//! the prefilter), (x) the spike prototype `plumb_core::spike006::apply`: an in-memory apply of
+//! 1,500 decisions (one parse, suggestions, 1,500 reference markers, one validation).
+//! Stop-and-report thresholds: 300 ms, 150 ms, 1.5 s.
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use plumb_core::Corpus;
@@ -516,8 +518,6 @@ fn t004(c: &mut Criterion) {
 }
 
 fn t006(c: &mut Criterion) {
-    use std::collections::BTreeSet;
-
     use plumb_core::spike006::{self, Numbering};
 
     let o = plumb_fixtures::onboarding(1, 2000);
@@ -545,10 +545,26 @@ fn t006(c: &mut Criterion) {
     };
     let nums = numberings();
     let parsed = corpus.parse();
-    let [mentions, paths, defs, citations] = spike006::full_scan(&corpus, &parsed, &nums);
+    let scan = plumb_core::mentions::mentions(
+        &corpus,
+        &plumb_core::mentions::MentionsRequest {
+            targets: &[],
+            touched: false,
+            all: true,
+        },
+    )
+    .result;
+    let count =
+        |k: plumb_core::mentions::MentionKind| scan.entries.iter().filter(|m| m.kind == k).count();
+    let (mentions, paths, keys) = (
+        scan.entries.len(),
+        count(plumb_core::mentions::MentionKind::Path),
+        count(plumb_core::mentions::MentionKind::Key),
+    );
+    let undefined = scan.undefined.len();
     let (applied, findings) = spike006::apply(&corpus, &nums, 1500);
     eprintln!(
-        "T006 corpus: {} files, {} register lines; {mentions} mentions ({paths} of them path mentions), {defs} definitions, {citations} citations; apply: {applied} decisions, {findings} findings after",
+        "T006 corpus: {} files, {} register lines; {mentions} mentions ({paths} path, {keys} key mentions), {undefined} undefined citations; apply: {applied} decisions, {findings} findings after",
         corpus.files().len(),
         g.files["docs/decisions.md"].lines().count()
     );
@@ -580,36 +596,56 @@ fn t006(c: &mut Criterion) {
             },
         );
         let changes = plumb_core::text_change::changes_in_file(c, &parsed, &path);
-        let changed: BTreeSet<Address> = r.result.changed.iter().cloned().collect();
-        let (outbound, inb) = plumb_core::mentions::post_edit(c, &parsed, &path, &changed);
-        let added = spike006::post_edit_additions(&parsed, &path, &nums);
+        let items = plumb_core::mentions::innermost_items(&parsed, &r.result.changed);
+        let block = plumb_core::mentions::post_edit_block(c, &parsed, &path, &items);
         (
             r.result.changed.len(),
             changes.len(),
-            outbound.len() + inb.len(),
-            added,
+            block.outbound.len() + block.inbound.len(),
+            block.undefined.len(),
         )
     };
-    let (n_changed, n_changes, n_mentions, n_added) = post_edit(&edited);
+    let (n_changed, n_changes, n_mentions, n_undefined) = post_edit(&edited);
     eprintln!(
-        "T006 post-edit {path}: {n_changed} changed items, {n_changes} text changes, {n_mentions} 003 mentions, {n_added} path mentions and citations"
+        "T006 post-edit {path}: {n_changed} changed items, {n_changes} text changes, {n_mentions} mentions (outbound and inbound), {n_undefined} undefined citations in the file"
     );
 
     let mut group = c.benchmark_group("t006");
     group.sample_size(10);
     group.bench_function("v_full_scan_paths_keys_2000", |b| {
-        b.iter(|| std::hint::black_box(spike006::full_scan(&corpus, &parsed, &nums)))
+        b.iter(|| std::hint::black_box(plumb_core::mentions::all(&corpus, &parsed)))
     });
     group.bench_function("w_post_edit_register_2000", |b| {
         b.iter(|| std::hint::black_box(post_edit(&edited)))
     });
-    // Breakdown of (w): parse alone, and the 006 additions alone on a parsed corpus.
+    // Breakdown of (w): parse alone, and the mention block alone on a parsed corpus.
     let edited_parsed = edited.parse();
+    let edited_items = plumb_core::mentions::innermost_items(
+        &edited_parsed,
+        &plumb_core::impact::impact_changed_parsed(
+            &edited,
+            &edited_parsed,
+            &plumb_core::impact::ChangedRequest {
+                target: path.as_str(),
+                soft: false,
+                fallback: true,
+            },
+        )
+        .result
+        .changed,
+    );
     group.bench_function("w1_parse_edited_2000", |b| {
         b.iter(|| std::hint::black_box(edited.parse()))
     });
-    group.bench_function("w2_post_edit_additions_only_2000", |b| {
-        b.iter(|| std::hint::black_box(spike006::post_edit_additions(&edited_parsed, &path, &nums)))
+    group.bench_function("w2_post_edit_mention_block_only_2000", |b| {
+        b.iter(|| {
+            std::hint::black_box(plumb_core::mentions::post_edit_block(
+                &edited,
+                &edited_parsed,
+                &path,
+                &edited_items,
+            ))
+        })
     });
     group.bench_function("x_apply_1500_2000", |b| {
         b.iter(|| std::hint::black_box(spike006::apply(&corpus, &nums, 1500)))

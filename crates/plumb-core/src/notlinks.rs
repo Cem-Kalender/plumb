@@ -444,11 +444,12 @@ pub fn notlink(corpus: &Corpus, req: &NotlinkRequest<'_>) -> NotlinkRun {
             "a non-empty --reason is required: say why the text is not a link".into(),
         );
     }
-    if Address::parse(req.from).is_none() || Address::parse(req.to).is_none() {
+    let citation = is_citation_target(req.to);
+    if Address::parse(req.from).is_none() || (Address::parse(req.to).is_none() && !citation) {
         return refuse(
             corpus,
             "notlink.address",
-            "the mentioning and the mentioned item must be addresses `<id>[#<anchor>]`".into(),
+            "the mentioning and the mentioned item must be addresses `<id>[#<anchor>]` (the mentioned item may also be `<numbering>:<key>` for an undefined citation)".into(),
         );
     }
     if let Err(r) = writable(corpus, false) {
@@ -460,7 +461,28 @@ pub fn notlink(corpus: &Corpus, req: &NotlinkRequest<'_>) -> NotlinkRun {
         req.text.to_string(),
     );
     let parsed = corpus.parse();
-    match crate::mentions::status_of(corpus, &parsed, &key) {
+    // 006 FR-035: an undefined citation (`to = <numbering>:<key>`).
+    let status = if citation {
+        use crate::mentions::CitationState;
+        match crate::mentions::citation_state(corpus, &parsed, &key) {
+            Some(CitationState::Strict) => {
+                let numbering = req.to.split_once(':').map_or("", |(n, _)| n);
+                return refuse(
+                    corpus,
+                    "notlink.strict-numbering",
+                    format!(
+                        "numbering `{numbering}` sets undefined = \"finding\": its undefined citations cannot be recorded as not a link; define the key in a register or correct the citation"
+                    ),
+                );
+            }
+            Some(CitationState::Open) => Some(MentionStatus::Unlinked),
+            Some(CitationState::Dismissed) => Some(MentionStatus::Dismissed),
+            None => None,
+        }
+    } else {
+        crate::mentions::status_of(corpus, &parsed, &key)
+    };
+    match status {
         None => refuse(
             corpus,
             "notlink.no-mention",

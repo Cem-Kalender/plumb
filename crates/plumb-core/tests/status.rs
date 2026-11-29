@@ -128,7 +128,7 @@ fn clean() {
             "inert_escalations": [],
             "touched_findings": [],
             "next_step": step("none", NOTHING, None),
-            "mentions": {"touched": 0, "corpus": 1}
+            "mentions": {"touched": 0, "corpus": 1, "undefined": {"touched": 0, "corpus": 0}}
         })
     );
 }
@@ -162,7 +162,7 @@ fn changed_and_unresolved() {
             "inert_escalations": [],
             "touched_findings": [],
             "next_step": step("review", REVIEW_ONE, Some("plumb stale")),
-            "mentions": {"touched": 0, "corpus": 0}
+            "mentions": {"touched": 0, "corpus": 0, "undefined": {"touched": 0, "corpus": 0}}
         })
     );
 }
@@ -186,7 +186,7 @@ fn only_escalated() {
                 &format!("The knowledge base is waiting on the user's decision on 1 escalated item: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} Answer the question; the agent then updates, acknowledges or fixes the item."),
                 None
             ),
-            "mentions": {"touched": 0, "corpus": 0}
+            "mentions": {"touched": 0, "corpus": 0, "undefined": {"touched": 0, "corpus": 0}}
         })
     );
     assert_eq!(
@@ -205,7 +205,7 @@ fn only_escalated() {
                 &format!("The knowledge base is waiting on the user's decision on 2 escalated items: (1) proc-archiving#step-1 on rule-retention#period: {Q_PAIR} (2) procedures/disputes.md: {Q_FINDING} (finding constraint.min [0]) Answer each question; the agent then updates, acknowledges or fixes each item."),
                 None
             ),
-            "mentions": {"touched": 0, "corpus": 0}
+            "mentions": {"touched": 0, "corpus": 0, "undefined": {"touched": 0, "corpus": 0}}
         })
     );
 }
@@ -233,7 +233,7 @@ fn touched_findings_first() {
                 "Fix the 1 validation finding in files changed since the last lock, or escalate it to the user if only the user can decide.",
                 Some("plumb validate")
             ),
-            "mentions": {"touched": 0, "corpus": 0}
+            "mentions": {"touched": 0, "corpus": 0, "undefined": {"touched": 0, "corpus": 0}}
         })
     );
 }
@@ -260,7 +260,7 @@ fn no_lock() {
                 "Nothing is open, but there is no lock yet. Record the current state, so later changes can be checked against it.",
                 Some("plumb lock")
             ),
-            "mentions": {"touched": 1, "corpus": 1}
+            "mentions": {"touched": 1, "corpus": 1, "undefined": {"touched": 0, "corpus": 0}}
         })
     );
     // 003 FR-012 (lead decision): without a lock every file is touched, so the unlinked
@@ -273,7 +273,10 @@ fn no_lock() {
     );
     files.insert(dunning.into(), text);
     let r = report(&files);
-    assert_eq!(r["mentions"], json!({"touched": 0, "corpus": 0}));
+    assert_eq!(
+        r["mentions"],
+        json!({"touched": 0, "corpus": 0, "undefined": {"touched": 0, "corpus": 0}})
+    );
     assert_eq!(
         r["next_step"],
         step(
@@ -320,7 +323,7 @@ fn lock_outdated() {
             "inert_escalations": [],
             "touched_findings": [],
             "next_step": step("lock", LOCK_OUTDATED, Some("plumb lock")),
-            "mentions": {"touched": 0, "corpus": 0}
+            "mentions": {"touched": 0, "corpus": 0, "undefined": {"touched": 0, "corpus": 0}}
         })
     );
 }
@@ -346,7 +349,7 @@ fn inert_escalations() {
             }],
             "touched_findings": [],
             "next_step": step("review", REVIEW_ONE, Some("plumb stale")),
-            "mentions": {"touched": 0, "corpus": 0}
+            "mentions": {"touched": 0, "corpus": 0, "undefined": {"touched": 0, "corpus": 0}}
         })
     );
     // A finding escalation whose finding is gone is inert too; one whose finding exists is not.
@@ -568,7 +571,10 @@ fn link_mentions_before_lock_after_findings() {
     );
     files.insert(p.into(), text);
     let r = report(&files);
-    assert_eq!(r["mentions"], json!({"touched": 1, "corpus": 2}));
+    assert_eq!(
+        r["mentions"],
+        json!({"touched": 1, "corpus": 2, "undefined": {"touched": 0, "corpus": 0}})
+    );
     assert_eq!(
         r["next_step"],
         step(
@@ -589,5 +595,8 @@ fn link_mentions_before_lock_after_findings() {
     files.insert(p.into(), text);
     let r = report(&files);
     assert_eq!(r["next_step"]["kind"], "fix-findings");
-    assert_eq!(r["mentions"], json!({"touched": 1, "corpus": 2}));
+    assert_eq!(
+        r["mentions"],
+        json!({"touched": 1, "corpus": 2, "undefined": {"touched": 0, "corpus": 0}})
+    );
 }

@@ -63,6 +63,17 @@ pub enum NextStepKind {
 pub struct StatusMentions {
     pub touched: usize,
     pub corpus: usize,
+    /// 006 FR-036: open undefined citations in touched files and in the corpus (advisory;
+    /// never selects the next step).
+    pub undefined: StatusUndefined,
+}
+
+/// 006 contracts/cli.md `status.mentions.undefined`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct StatusUndefined {
+    pub touched: usize,
+    pub corpus: usize,
 }
 
 /// data-model.md `NextStep`: what to do next, in plain words, and the command that does it or
@@ -134,10 +145,14 @@ pub fn status(corpus: &Corpus) -> StatusRun {
     let mut errors = corpus.input_errors.clone();
     errors.sort();
     // 003: advisory counts, after the completion check is final (Principle V).
-    let (touched, total) = crate::mentions::unlinked_counts(corpus, &parsed);
+    let counts = crate::mentions::status_counts(corpus, &parsed);
     let mentions = StatusMentions {
-        touched,
-        corpus: total,
+        touched: counts.unlinked_touched,
+        corpus: counts.unlinked_corpus,
+        undefined: StatusUndefined {
+            touched: counts.undefined_touched,
+            corpus: counts.undefined_corpus,
+        },
     };
     let next_step = next_step(
         &c,

@@ -584,3 +584,25 @@ threshold), (w2) 96 ms. The committed prototype first finds the next position wh
 unanchored pattern matches (`regex`'s literal prefilter) and runs the leftmost-longest test only
 there; definitions and citations are the same (2,069 and 633). The numbering scan of T054 keeps
 this prefilter.
+
+### T056 — the real citation scan replaces the spike prototype (2026-11-29)
+
+Same machine and corpus as T003, one round, other work running (load average 7–11 on 18
+cores). (v) and (w) now run the real code: (v) is `mentions::all` (every address, name, path and
+`key` mention with its status, every undefined citation: 1,612 mentions, 942 of them path and 563
+key mentions, 70 undefined citations); (w) uses `mentions::post_edit_block` (the edited
+register's outbound mentions and undefined citations, and the inbound mentions of its changed
+items through the prefilter, `key` mentions included). The numbering-scan prototype is removed
+from `plumb_core::spike006`; (x) is still the apply prototype (T045 replaces it).
+
+| Benchmark | Median | Threshold |
+|-----------|--------|-----------|
+| (v) full mention scan with paths and keys | 41.9 ms | 300 ms |
+| (w) post-edit after one row of `docs/decisions.md` changed | 56.2 ms | 150 ms |
+| (w1) parse of the edited corpus alone | 17.6 ms | — |
+| (w2) the post-edit mention block alone | 14.1 ms | — |
+| (x) in-memory apply of 1,500 decisions (prototype) | 51.8 ms | 1.5 s |
+
+The scan keeps the prefilter: each text block's key starts come from the numbering's unanchored
+pattern (`Matcher::key_starts`), and the inbound scan reads a document only when a numbering
+with a definition in a target document applies to it and its pattern matches the block text.

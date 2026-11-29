@@ -251,6 +251,19 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
             docs.join(", ")
         ));
     }
+    // 006 FR-034, FR-036: undefined citations, then keys defined in several registers in scope.
+    for u in &r.undefined {
+        lines.extend(undefined_lines(u));
+    }
+    for a in &r.ambiguous_keys {
+        let defs: Vec<&str> = a.definitions.iter().map(|d| d.as_str()).collect();
+        lines.push(format!(
+            "ambiguous key `{}` (numbering {}): defined in {}; never matched",
+            esc(&a.key),
+            a.numbering,
+            defs.join(", ")
+        ));
+    }
     // 006 FR-023: records that dismiss nothing (`--all`).
     for u in &r.unused_notlinks {
         lines.push(format!(
@@ -262,6 +275,40 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
         ));
     }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));
+    lines
+}
+
+/// One undefined citation (006 FR-034): `<path>:<line>:<column>  <source> cites <key>
+/// (numbering <n>), not defined[; nearest defined: <keys>]`, then for an open citation of an
+/// advisory numbering the not-a-link command; a dismissed one ends in `, not a link`.
+pub fn undefined_lines(u: &plumb_core::mentions::UndefinedCitation) -> Vec<String> {
+    use plumb_core::mentions::CitationStatus;
+    let mut first = format!(
+        "{}:{}:{}  {} cites {} (numbering {}), not defined",
+        esc(u.path.as_str()),
+        u.line,
+        u.column,
+        u.source,
+        esc(&u.text),
+        u.numbering
+    );
+    if !u.hint.is_empty() {
+        first.push_str(&format!("; nearest defined: {}", u.hint.join(", ")));
+    }
+    if u.status == CitationStatus::Dismissed {
+        first.push_str(", not a link");
+        return vec![first];
+    }
+    let mut lines = vec![first];
+    match &u.notlink_command {
+        Some(c) => lines.push(format!(
+            "  define the key, correct the citation, or record it as intentional:  {}",
+            esc(c)
+        )),
+        None => lines.push(
+            "  define the key in a register or correct the citation (a validation finding)".into(),
+        ),
+    }
     lines
 }
 
@@ -306,6 +353,25 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
         s.push_str(" (incomplete: some input could not be processed)");
     }
     lines.push(s);
+    // 006 FR-036: only when there are undefined citations (the 003 line otherwise).
+    if r.counts.undefined + r.counts.undefined_dismissed > 0 {
+        let dismissed = if r.counts.undefined_dismissed > 0 {
+            format!(
+                " ({} recorded as intentional)",
+                r.counts.undefined_dismissed
+            )
+        } else {
+            String::new()
+        };
+        lines.push(format!(
+            "{}{dismissed}.",
+            plural(
+                r.counts.undefined,
+                "citation of an undefined key",
+                "citations of undefined keys"
+            )
+        ));
+    }
     lines
 }
 
@@ -1002,6 +1068,19 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
         "Unlinked mentions: {} in touched files, {} in the corpus (plumb mentions --touched).",
         r.mentions.touched, r.mentions.corpus
     ));
+    // 006 FR-036: its own advisory line, only when there are any; never a next step.
+    let u = &r.mentions.undefined;
+    if u.touched + u.corpus > 0 {
+        lines.push(format!(
+            "{} in touched files, {} in the corpus (advisory; plumb mentions --touched).",
+            plural(
+                u.touched,
+                "citation of an undefined key",
+                "citations of undefined keys"
+            ),
+            u.corpus
+        ));
+    }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     if !r.inert_escalations.is_empty() {
         lines.push(format!(

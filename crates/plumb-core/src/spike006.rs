@@ -1,8 +1,9 @@
-//! 006 T003 performance spike (research R13), not part of plumb's interface: prototypes of a
-//! numbering scan with `regex` (R6) and an in-memory bulk apply (R11), measured by
-//! `benches/wallclock.rs` (`t006`) on the generated onboarding corpus. The stories replace each
-//! prototype with the real implementation (T054, T045); path resolution is already the real one
-//! (T029, `mentions::resolve_path`).
+//! 006 T003 performance spike (research R13), not part of plumb's interface: the prototype of
+//! an in-memory bulk apply (R11), measured by `benches/wallclock.rs` (`t006`) on the generated
+//! onboarding corpus, until T045 replaces it. The numbering-scan prototype was replaced by the
+//! real scan (T056: `mentions` with `numbering::Matcher`); the key matching left here serves only
+//! the apply prototype's suggestions. Path resolution is the real one (T029,
+//! `mentions::resolve_path`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -96,103 +97,6 @@ pub fn keys_in<'t>(n: &Numbering, text: &'t str) -> Vec<(usize, &'t str)> {
         }
     }
     out
-}
-
-/// Definitions (keys at the start of a register's text blocks) and citations (every other key
-/// in scope): (definitions, defined citations, undefined citations).
-pub fn key_scan(parsed: &Parsed, numberings: &[Numbering]) -> (usize, usize, usize) {
-    let mut defs: Vec<BTreeSet<&str>> = vec![BTreeSet::new(); numberings.len()];
-    for (k, n) in numberings.iter().enumerate() {
-        for d in &parsed.documents {
-            if d.id
-                .as_ref()
-                .is_some_and(|id| n.registers.contains(id.as_str()))
-            {
-                for b in &d.text_blocks {
-                    if let Some((0, key)) = keys_in(n, b.text.trim_start()).first() {
-                        defs[k].insert(key);
-                    }
-                }
-            }
-        }
-    }
-    let (mut defined, mut undefined) = (0, 0);
-    for d in &parsed.documents {
-        let (a, u) = citations_in(d, numberings, &defs);
-        defined += a;
-        undefined += u;
-    }
-    (defs.iter().map(BTreeSet::len).sum(), defined, undefined)
-}
-
-fn citations_in(d: &Document, numberings: &[Numbering], defs: &[BTreeSet<&str>]) -> (usize, usize) {
-    let (mut defined, mut undefined) = (0, 0);
-    for (k, n) in numberings.iter().enumerate() {
-        // A register's own keys are definitions or citations of itself (not reported).
-        let register =
-            d.id.as_ref()
-                .is_some_and(|id| n.registers.contains(id.as_str()));
-        if register || !d.path.as_str().starts_with(&n.scope) {
-            continue;
-        }
-        for b in &d.text_blocks {
-            for (_, key) in keys_in(n, &b.text) {
-                if defs[k].contains(key) {
-                    defined += 1;
-                } else {
-                    undefined += 1;
-                }
-            }
-        }
-    }
-    (defined, undefined)
-}
-
-/// The full mention scan with paths and keys: the mention scan (with path mentions since
-/// T029), the path mentions among them, the key scan.
-pub fn full_scan(corpus: &Corpus, parsed: &Parsed, numberings: &[Numbering]) -> [usize; 4] {
-    let (mentions, _) = crate::mentions::all(corpus, parsed);
-    let paths = mentions
-        .iter()
-        .filter(|m| m.kind == crate::mentions::MentionKind::Path)
-        .count();
-    let (defs, defined, undefined) = key_scan(parsed, numberings);
-    [mentions.len(), paths, defs, defined + undefined]
-}
-
-/// The post-edit additions for an edited file: its own path mentions and citations, the
-/// inbound path mentions of it, and the inbound citations of its keys when it is a register.
-pub fn post_edit_additions(parsed: &Parsed, path: &RelPath, numberings: &[Numbering]) -> usize {
-    let index = path_index(parsed);
-    let Some(&me) = index.get(path.as_str()) else {
-        return 0;
-    };
-    let doc = &parsed.documents[me];
-    let outbound = path_mentions(&index, doc).len();
-    let inbound = parsed
-        .documents
-        .iter()
-        .map(|d| {
-            path_mentions(&index, d)
-                .iter()
-                .filter(|(_, t)| *t == me)
-                .count()
-        })
-        .sum::<usize>();
-    let is_register = numberings.iter().any(|n| {
-        doc.id
-            .as_ref()
-            .is_some_and(|id| n.registers.contains(id.as_str()))
-    });
-    let keys = if is_register {
-        let (_, defined, undefined) = key_scan(parsed, numberings);
-        defined + undefined
-    } else {
-        let none: Vec<BTreeSet<&str>> = vec![BTreeSet::new(); numberings.len()];
-        let (a, u) = citations_in(doc, numberings, &none);
-        a + u
-    };
-    outbound + inbound + keys
 }
 
 /// research R11 prototype of `mentions --apply`: one parse, the suggestions (path mentions and

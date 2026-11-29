@@ -143,7 +143,7 @@ fn records_dismiss_mentions_and_unused_ones_are_listed() {
     assert_eq!(listed(&v), basic_unlinked());
     assert_eq!(
         v["result"]["counts"],
-        json!({"unlinked": 3, "linked": 1, "marked": 0, "dismissed": 2})
+        json!({"unlinked": 3, "linked": 1, "marked": 0, "dismissed": 2, "undefined": 0, "undefined_dismissed": 0})
     );
     assert_eq!(v["result"]["unused_notlinks"], json!([]));
     assert_eq!(v["result"]["notlinks_problems"], json!([]));

@@ -1638,3 +1638,71 @@ fn malformed_notlinks_through_the_tools() {
         assert_eq!(r["isError"], code == 5, "{tool}");
     }
 }
+
+// --- 006 US5 (T057): undefined citations through the tools ---------------------------------
+
+/// The project's `kb` replaced by the numbering fixture (`tests/fixtures/numbering/`).
+fn numbering_kb(d: &Path) {
+    let kb = d.join("kb");
+    std::fs::remove_dir_all(&kb).unwrap();
+    mcp_session::copy_dir(&common_fixture("numbering"), &kb);
+}
+
+/// The `mentions` tool lists `undefined` and `ambiguous_keys` as the CLI does; open undefined
+/// citations of advisory numberings select `link-mentions` even without unlinked mentions
+/// (contracts/mcp.md "Guidance"); `notlink` refuses a strict numbering's citation as the CLI.
+#[test]
+fn undefined_citations_through_the_tools() {
+    let r = equivalent(numbering_kb, "mentions", json!({}), &["mentions"]);
+    let sc = &r["structuredContent"];
+    assert_eq!(sc["result"]["undefined"].as_array().unwrap().len(), 7);
+    assert_eq!(sc["guidance"]["kind"], "link-mentions");
+    // Only undefined citations left: every `key` mention recorded as not a link.
+    let only_undefined = |d: &Path| {
+        numbering_kb(d);
+        let (_, out) = cli(d, "json", &["mentions"]);
+        let v: Value = serde_json::from_str(&out).unwrap();
+        for m in v["result"]["entries"].as_array().unwrap() {
+            let (code, out) = cli(
+                d,
+                "json",
+                &[
+                    "notlink",
+                    m["source"].as_str().unwrap(),
+                    m["target"].as_str().unwrap(),
+                    "--text",
+                    m["text"].as_str().unwrap(),
+                    "--reason",
+                    "an example",
+                ],
+            );
+            // A key with several occurrences is recorded once.
+            assert!(
+                code == 0 || out.contains("notlink.already-dismissed"),
+                "{out}"
+            );
+        }
+    };
+    let r = equivalent(only_undefined, "mentions", json!({}), &["mentions"]);
+    let sc = &r["structuredContent"];
+    assert_eq!(sc["result"]["counts"]["unlinked"], 0);
+    assert_eq!(sc["guidance"]["kind"], "link-mentions");
+    let r = equivalent(
+        numbering_kb,
+        "notlink",
+        json!({"from": "pol-retention#controls", "to": "ctl:CTL-9", "text": "CTL-9", "reason": "r"}),
+        &[
+            "notlink",
+            "pol-retention#controls",
+            "ctl:CTL-9",
+            "--text",
+            "CTL-9",
+            "--reason",
+            "r",
+        ],
+    );
+    assert_eq!(
+        r["structuredContent"]["result"]["refused"]["code"],
+        "notlink.strict-numbering"
+    );
+}

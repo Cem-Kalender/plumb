@@ -1463,3 +1463,53 @@ fn post_edit_lists_path_mentions() {
         ]
     );
 }
+
+const UNDEFINED_HEAD: &str = "Cites keys that no register defines (advisory unless the numbering makes them findings; define the key, correct the citation, or record that it is intentional):";
+
+/// 006 T057 (FR-036): the post-edit block lists the open undefined citations of the edited
+/// file only: editing `policies/retention.md` lists its five, never `policies/archive.md`'s or
+/// `procedures/intake.md`'s; editing the register `docs/decisions.md` lists none, although other
+/// files cite keys of it that it does not define (no inbound undefined citations), while its
+/// inbound `key` mentions are listed.
+#[test]
+fn post_edit_lists_the_undefined_citations_of_the_edited_file_only() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("numbering"), dir.path());
+    let file = abs(dir.path(), "policies/retention.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    let head_at = ctx.find(UNDEFINED_HEAD).unwrap_or_else(|| panic!("{ctx}"));
+    let entries: Vec<&str> = ctx[head_at..]
+        .lines()
+        .skip(1)
+        .take_while(|l| l.starts_with("- ") || l.starts_with("  "))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            "- policies/retention.md:12 pol-retention#scope cites ADR-100 (numbering adr), not defined; nearest defined: ADR-98, ADR-99",
+            "  or intentional: plumb notlink pol-retention#scope adr:ADR-100 --text ADR-100 --reason '<why the key is cited although no register defines it>'",
+            "- policies/retention.md:12 pol-retention#scope cites ADR-123 (numbering adr), not defined; nearest defined: ADR-98, ADR-99",
+            "  or intentional: plumb notlink pol-retention#scope adr:ADR-123 --text ADR-123 --reason '<why the key is cited although no register defines it>'",
+            "- policies/retention.md:18 pol-retention#controls cites B30 (numbering b-policies), not defined; nearest defined: B10, B20",
+            "  or intentional: plumb notlink pol-retention#controls b-policies:B30 --text B30 --reason '<why the key is cited although no register defines it>'",
+            "- policies/retention.md:18 pol-retention#controls cites KPI-9 (numbering kpi), not defined; nearest defined: KPI-3, KPI-4",
+            "  or intentional: plumb notlink pol-retention#controls kpi:KPI-9 --text KPI-9 --reason '<why the key is cited although no register defines it>'",
+            "- policies/retention.md:20 pol-retention#controls cites CTL-9 (numbering ctl), not defined; nearest defined: CTL-2, CTL-3",
+        ]
+    );
+    let file = abs(dir.path(), "docs/decisions.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(!ctx.contains(UNDEFINED_HEAD), "{ctx}");
+    assert!(
+        ctx.contains("- rules/access.md:8 rule-access names register-decisions#log"),
+        "{ctx}"
+    );
+}
