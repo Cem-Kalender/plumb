@@ -74,8 +74,21 @@ is confidential and none of its content appears in this spec or its fixtures.
 
 ## Clarifications
 
-Three open questions are marked in the requirements (FR-001a, FR-023, FR-034), the most the
-speckit workflow allows. Every other choice is made in this spec and recorded under Assumptions.
+### Session 2026-11-29 (session lead, holding the owner's mandate for 006 clarifications)
+
+- Q: Do instruction files in the corpus need frontmatter written into them, or may the schema
+  assign their identity by path? → A: Frontmatter (ID and type), like every other document; no
+  identity-by-path mechanism. Frontmatter is the first thing in the file; `plumb plugin` preserves
+  existing frontmatter when it writes or updates its block, never writes before it, and never adds
+  or changes frontmatter itself (FR-001a, FR-007a).
+- Q: How long does a not-a-link record apply? → A: As long as a mention with the same key
+  (mentioning item, mentioned item, matched text) exists, whatever else changes in the item; no
+  fingerprint pinning. Once no such mention exists it is unused, listed by `plumb mentions --all`
+  and removed by `plumb notlink --prune` (FR-023).
+- Q: Is an undefined citation advisory or a finding? → A: Advisory by default; a numbering may set
+  a schema option that makes its undefined citations validation findings (FR-034).
+
+Every other choice is made in this spec and recorded under Assumptions.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -188,7 +201,7 @@ by the lifecycle, and that scoped and case-insensitive names match exactly the h
    --reason "the word, not the document"`, **Then** `plumb.notlinks` gains one sorted line, and
    `plumb mentions` lists the mention as `dismissed` only with `--all`.
 2. **Given** a not-a-link record, **When** the agent edits other text of the same section,
-   **Then** the record's behaviour follows FR-023 (an open question).
+   **Then** the record still applies and the mention stays dismissed (FR-023).
 3. **Given** a record whose mention no longer exists, **When** `plumb mentions --all` runs,
    **Then** it is listed as unused; `plumb notlink --prune` removes exactly the unused records.
 4. **Given** a union-merged `plumb.notlinks` with unsorted or duplicate lines, **When** validation
@@ -260,7 +273,9 @@ undefined citations are reported and every defined citation is a `key` mention o
 1. **Given** a numbering `adr` with pattern `ADR-[0-9]+`, register `decisions`, and a table whose
    rows start with `ADR-1` … `ADR-99`, **When** `policies/retention.md` cites `ADR-100`, **Then**
    it is reported as an undefined citation with path, line, column, key, numbering and the
-   nearest defined keys as a hint, at the severity FR-034 sets.
+   nearest defined keys as a hint, as advisory output; **Given** the numbering sets `undefined =
+   "finding"`, **Then** it is also a `citation.undefined` validation finding and `plumb validate`
+   exits 1.
 2. **Given** the same text citing `ADR-12`, **Then** it is a `key` mention of the innermost
    addressable item containing the definition of `ADR-12` (the entry once User Story 6 is built,
    otherwise its section or file), unlinked unless a reference covers it.
@@ -362,12 +377,10 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   include them: same frontmatter, ID, validation, references, mentions, lock, staleness and hook
   behaviour as any other document. plumb MUST NOT treat them specially except for the managed
   block (FR-002–FR-005) and the plumb-owned file case (FR-006).
-- **FR-001a**: How an instruction file gets its ID and document type: it carries frontmatter like
-  every document, and the example schema declares an instruction-file document type
-  [NEEDS CLARIFICATION: Do instruction files in the corpus need frontmatter (ID and type) written
-  into them, like every other document, or may the schema assign their identity by path, so the
-  files hosts read stay free of frontmatter? Recommended: frontmatter, one rule for all
-  documents.]
+- **FR-001a**: An instruction file in the corpus MUST carry frontmatter (ID and document type) like
+  every other document, as the first thing in the file, before any content and before a managed
+  block. There is no other way to give an instruction file an identity (no assignment by path).
+  The example schema declares an instruction-file document type (FR-008).
 - **FR-002**: The managed block (005: plumb's begin and end markers in Markdown form) MUST be
   plumb-owned content in every corpus file: its lines, markers included, are removed before the
   canonical rendering, so they are excluded from fingerprints (001/FR-019, FR-020d), from the source
@@ -390,6 +403,12 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   every other generated or edited path (the skill, settings and hook files, `.codex/config.toml`,
   the Claude Code plugin files), because those files are entirely generated and are not
   documents. Writing or rewriting the block MUST NOT change any lock or touched state (FR-002).
+- **FR-007a**: `plumb plugin` MUST preserve an instruction file's frontmatter byte for byte: it
+  appends a new block at the end of the file (as 005) or replaces an existing block in place, never
+  writes before or inside the frontmatter, and never adds, removes or changes frontmatter. A file
+  it creates holds only the block (plumb-owned, FR-006). A block found before the frontmatter
+  leaves the frontmatter unparsed; validation then reports `frontmatter.missing` with the fix
+  "move plumb's block below the frontmatter".
 - **FR-008**: The example schema (`examples/schema/plumb.toml`) MUST no longer exclude `AGENTS.md`,
   `CLAUDE.md` and `GEMINI.md`, and MUST declare a document type for instruction files with a
   description that tells agents when to use it. `README.md` and the other exclusions stay.
@@ -441,13 +460,9 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   impact, requirements or MCP, not counted in status's unlinked counts and not driving its next
   step.
 - **FR-023**: A record's lifecycle when text changes:
-  [NEEDS CLARIFICATION: Should a not-a-link record keep applying as long as a mention with the same
-  key (mentioning item, mentioned item, matched text) exists, even after other edits to that
-  item; or should it also pin the mentioning item's fingerprint, like an acknowledgement, so it
-  stops applying (and the suggestion reappears) whenever that item's text changes? Recommended:
-  key only — it survives unrelated edits of large sections and is listed as unused when the
-  mention disappears.]
-  In either case: a record that matches no current mention is **unused**, listed by `plumb mentions
+  a record applies as long as a mention with its key (mentioning item, mentioned item, matched
+  text) exists, whatever else changes in the mentioning item; it does not pin a fingerprint. A
+  record that matches no current mention is **unused**, listed by `plumb mentions
   --all` and removed by `plumb notlink --prune`; a record never changes any non-mention result.
 - **FR-024**: plumb MUST provide `plumb notlink <mentioning> <mentioned> --text <text> --reason
   <reason>` (refused unless that mention currently exists and is unlinked, as `ack` refuses a
@@ -476,7 +491,7 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 - **FR-030**: `plumb.toml` MAY declare numberings: each has a name, a description (Principle II), a
   key pattern, the registers (document IDs and/or document types whose documents define keys), an
   optional `scope` (path globs and/or document types of citing files; default the whole corpus),
-  an optional `case` (`exact` default, or `ignore`), and an optional `entries` switch for User
+  an optional `case` (`exact` default, or `ignore`), an optional `undefined` (`advisory` default, or `finding`, FR-034), and an optional `entries` switch for User
   Story 6. The pattern language MUST be a deterministic regular-expression subset with no
   backreferences or lookaround, matched as a whole token (003/FR-001 boundaries); its exact
   grammar is fixed in the schema contract. An invalid pattern, unknown register, document type or
@@ -497,11 +512,10 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   address wins over a key, a key over a name, a name over a term.
 - **FR-034**: Undefined citations MUST be reported with path, line, column, mentioning item, key,
   numbering, and as a deterministic hint the defined keys nearest in the numbering's order.
-  Severity: [NEEDS CLARIFICATION: Is an undefined citation (a) advisory only, listed like unlinked
-  mentions and never changing an exit code; (b) a validation finding (error) by default; or (c)
-  advisory by default, with a per-numbering schema option to make it a validation finding?
-  Recommended: (c) — prose citations are not declared references (Principle V), yet a register
-  owner can opt into fail-loudly where numbering is strict.]
+  Severity: advisory by default (like unlinked mentions: no exit code changes). A numbering MAY
+  set `undefined = "finding"`; its undefined citations are then validation findings (rule
+  `citation.undefined`, error) with the fix "define the key in a register, correct the citation,
+  or record it as intentional (FR-035)"; a recorded intentional citation is not a finding.
 - **FR-035**: An intentional citation of an undefined key (a reserved number) MAY be recorded in
   `plumb.notlinks` (mentioned item: numbering and key) with a reason; it then stops being reported
   and is unused once the key becomes defined.
@@ -575,7 +589,7 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 - **FR-061**: All new behaviour MUST be deterministic: byte-identical output and edits for the
   same input, independent of file enumeration order and thread count; review keys, record order
   and apply edits included.
-- **FR-062**: Everything except FR-034's opt-in (if chosen) and the findings named in FR-004,
+- **FR-062**: Everything except FR-034's opt-in and the findings named in FR-004,
   FR-005, FR-025, FR-031 and FR-055 is advisory: it MUST NOT change validation outcomes, graph
   edges, impact or requirements entries, staleness, completion, lock decisions or exit codes of
   existing commands.
@@ -597,7 +611,7 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 | 001/FR-019–FR-020d, FR-024 (fingerprints, source hash) | The managed block is removed before canonical rendering and before the source hash (FR-002). |
 | 001 findings contract | New rules `marker.in-managed-block`, `managed-block.damaged`, `notlinks.*`, `numbering.duplicate`, entry/anchor collision (FR-004, FR-005, FR-025, FR-031, FR-055); undefined citations per FR-034. |
 | 001 lock-format contract | New file `plumb.notlinks` (FR-020); entries in lock and snapshot (FR-051, US6 only). |
-| 001 schema-toml contract | `[mentions] names` table form with `scope` and `case` (FR-027); numberings (FR-030). |
+| 001 schema-toml contract | `[mentions] names` table form with `scope` and `case` (FR-027); numberings with `undefined` (FR-030, FR-034). |
 | 001 markers contract | Inline reference markers inside an entry (FR-053, US6 only). |
 | 001/FR-005a (rename-id) | Also rewrites `plumb.notlinks` and entry addresses (FR-025, FR-054). |
 | 001/FR-015 (change propagation) | Entries propagate to their sections and file (FR-052, US6 only). |
@@ -645,7 +659,7 @@ expected outcome for every planted item.
   reported from code blocks, globs, line suffixes or paths outside the corpus.
 - **SC-002** (false suggestions clear): after the planted false suggestions are rejected once, 0 of
   them are listed by `plumb mentions`, before and after an unrelated edit to their sections
-  (subject to FR-023's answer), and 100% of genuinely new mentions are still listed.
+  (FR-023), and 100% of genuinely new mentions are still listed.
 - **SC-003** (scoped numbering): every citation of the reused `B` numbering resolves to the
   register in scope (100% against the expected outcome); 0 are reported as ambiguous.
 - **SC-004** (setup effort): declaring the fixture's full truth set of links and rejections takes

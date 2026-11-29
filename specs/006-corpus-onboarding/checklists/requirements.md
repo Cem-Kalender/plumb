@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,9 +31,8 @@
 
 ## Notes
 
-- Three [NEEDS CLARIFICATION] markers remain by design (FR-001a instruction-file identity,
-  FR-023 not-a-link lifecycle, FR-034 undefined-citation severity); each has a recommended
-  answer. Resolve with `/speckit-clarify` before `/speckit-plan`.
+- Iteration 2 (2026-11-29): the three clarifications (FR-001a, FR-023, FR-034) were answered by
+  the session lead and recorded under Clarifications; no markers remain. All items pass.
 - "No implementation details": as in specs 001–005, the spec names plumb's own commands, files
   (`plumb.notlinks`, `plumb.toml`) and JSON contracts, because they are the product's user-facing
   interface (Principle IV), not an implementation choice. No language, library or code structure
