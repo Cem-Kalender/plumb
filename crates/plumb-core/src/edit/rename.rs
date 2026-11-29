@@ -18,7 +18,6 @@
 
 use std::collections::BTreeMap;
 
-use super::acks::rename_in_acks;
 use super::{
     Edit, EditPlan, LineEdits, Refusal, line_starts, line_text, refs_lists, replace_id_value,
     replace_marker_arg, set_line, unknown_address, write_refs_list,
@@ -478,7 +477,19 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         (out != *l).then(|| render_lock(&out))
     });
 
-    let acks = match corpus.acks.as_deref().map(|t| rename_in_acks(t, &map_addr)) {
+    // 006 US6: acknowledgements and escalations recorded at a refreshed fingerprint keep
+    // applying (an entry rename touches nothing).
+    let refresh_fp = |a: &Address, fp: &str| {
+        refreshed
+            .get(a)
+            .filter(|(before, _)| before == fp)
+            .map(|(_, after)| after.clone())
+    };
+    let acks = match corpus
+        .acks
+        .as_deref()
+        .map(|t| super::acks::rename_in_acks_refreshing(t, &map_addr, &refresh_fp))
+    {
         None => None,
         Some(Ok(text)) => text,
         Some(Err(message)) => {
@@ -506,10 +517,11 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         })
         .flatten();
     let escalations = match corpus.escalations.as_deref().map(|t| {
-        super::escalate::rename_in_escalations(
+        super::escalate::rename_in_escalations_refreshing(
             t,
             &map_addr,
             moved_path.as_ref().map(|(a, b)| (a, b)),
+            &refresh_fp,
         )
     }) {
         None => None,

@@ -98,7 +98,8 @@ impl fmt::Display for AnchorId {
 
 /// `<doc-id>`, `<doc-id>#<anchor-id>` or (006 US6) the entry form `<doc-id>@<key>`. Total order:
 /// byte order of the string, so a file sorts directly before its own sections (data-model.md
-/// `Address`); entries sort after them (`@` is above `#` and `-`).
+/// `Address`). Entries are not contiguous with them: `@` (0x40) is above `-` (0x2d), so
+/// `rule-a@K` sorts after `rule-a-x`; nothing relies on an ID's addresses being adjacent.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(transparent)]

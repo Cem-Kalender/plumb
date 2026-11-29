@@ -579,7 +579,12 @@ pub fn parse_document_with(
                 loc: loc(r.line),
             }),
             (None, _) => {
-                issues.push(markdown::misplaced(r.line, &r.raw));
+                let mut issue = markdown::misplaced(r.line, &r.raw);
+                if entry_numberings.iter().any(|n| n.is_register(&doc)) {
+                    // 006 US6: in a register with entries, an entry's row or item holds one.
+                    issue.fix = "move the marker into the row or list item of the entry it belongs to (a row or item whose text starts with a key), or directly under the heading of its section".to_string();
+                }
+                issues.push(issue);
                 doc.ignored_declarations.push(r.line);
                 doc.ignored_references += 1;
             }
