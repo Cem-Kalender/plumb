@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 use crate::edit::link::{introduced, source_document, syntax_checks, text_edit};
 use crate::edit::{ByteEdit, EditEntry, EditPlan, FileEdit, Refusal};
 use crate::impact::TargetError;
-use crate::mentions::{MentionStatus, MentionsRequest};
+use crate::mentions::{CitationStatus, MentionStatus, MentionsRequest};
 use crate::model::{Address, RelPath};
 use crate::notlinks::{Notlink, NotlinksProblem, OwnedKey};
 use crate::schema::{ConstraintKind, Selector, UndefinedRule};
@@ -101,7 +101,8 @@ impl ReviewRun {
 }
 
 /// `plumb mentions --review [<target>…] [--touched]` (FR-040): the unlinked mentions of
-/// `plumb mentions` (same narrowing), one line per key, sorted by key.
+/// `plumb mentions` (same narrowing) and its open undefined citations of advisory numberings
+/// (kind `undefined`, reject-only), one line per key, sorted by key.
 pub fn review(corpus: &Corpus, targets: &[String], touched: bool) -> ReviewRun {
     let m = crate::mentions::mentions(
         corpus,
@@ -134,6 +135,28 @@ pub fn review(corpus: &Corpus, targets: &[String], touched: bool) -> ReviewRun {
             path: e.path.clone(),
             line: e.line,
             column: e.column,
+        });
+    }
+    // 006 FR-035, FR-040: open undefined citations of advisory numberings (reject-only; a strict
+    // numbering's have no `notlink_command` and get no line).
+    for u in &m.result.undefined {
+        if u.status != CitationStatus::Open || u.notlink_command.is_none() {
+            continue;
+        }
+        let key = crate::mentions::citation_key(u);
+        let line = by_key.entry(key.clone()).or_insert_with(|| ReviewLine {
+            from: key.0.clone(),
+            to: key.1.clone(),
+            text: key.2.clone(),
+            kind: "undefined",
+            suggested_type: None,
+            locations: Vec::new(),
+            decision: (),
+        });
+        line.locations.push(ReviewLocation {
+            path: u.path.clone(),
+            line: u.line,
+            column: u.column,
         });
     }
     let lines = by_key
@@ -279,19 +302,39 @@ fn suggestions(corpus: &Corpus, parsed: &Parsed) -> BTreeMap<OwnedKey, Suggestio
         MentionStatus::Linked => 3,
     };
     let mut best: BTreeMap<OwnedKey, MentionStatus> = BTreeMap::new();
-    for m in crate::mentions::all(corpus, parsed).0 {
-        let key = (
-            m.source.as_str().to_string(),
-            m.target.as_str().to_string(),
-            m.text,
-        );
-        best.entry(key)
+    let (mentions, undefined) = crate::mentions::all_with_undefined(corpus, parsed);
+    // 006 FR-035: undefined citations of advisory numberings are suggestions too (open or
+    // dismissed); a strict numbering's are not (its lines are `review.strict-numbering`).
+    let citations = undefined
+        .iter()
+        .filter(|u| u.notlink_command.is_some())
+        .map(|u| {
+            let (k0, k1, k2) = crate::mentions::citation_key(u);
+            let status = match u.status {
+                CitationStatus::Open => MentionStatus::Unlinked,
+                CitationStatus::Dismissed => MentionStatus::Dismissed,
+            };
+            (k0, k1, k2, status)
+        });
+    let all = mentions
+        .into_iter()
+        .map(|m| {
+            (
+                m.source.as_str().to_string(),
+                m.target.as_str().to_string(),
+                m.text,
+                m.status,
+            )
+        })
+        .chain(citations);
+    for (from, to, text, status) in all {
+        best.entry((from, to, text))
             .and_modify(|s| {
-                if rank(m.status) < rank(*s) {
-                    *s = m.status;
+                if rank(status) < rank(*s) {
+                    *s = status;
                 }
             })
-            .or_insert(m.status);
+            .or_insert(status);
     }
     best.into_iter()
         .map(|(k, s)| {
@@ -554,6 +597,18 @@ pub fn apply(corpus: &Corpus, text: &str) -> ApplyRun {
     let mut rejects: Vec<(Notlink, Vec<u32>)> = Vec::new();
     for (key, (choice, ls)) in &decided {
         let s = states[key];
+        // contracts/files.md precedence: `review.accept-undefined` applies to an accept on an
+        // undefined line whatever its state (open or already dismissed).
+        if s.undefined && matches!(choice, Choice::Accept(_)) {
+            let message = format!(
+                "{} is an undefined citation: it can only be rejected (with a reason), or the key defined",
+                show(key)
+            );
+            for &n in ls {
+                bad.insert(n, refusal(n, Code::AcceptUndefined, message.clone()));
+            }
+            continue;
+        }
         match s.state {
             State::Linked => {
                 counts.already_linked += 1;
@@ -566,13 +621,6 @@ pub fn apply(corpus: &Corpus, text: &str) -> ApplyRun {
             State::Open => {}
         }
         let code = match choice {
-            Choice::Accept(_) if s.undefined => Some((
-                Code::AcceptUndefined,
-                format!(
-                    "{} is an undefined citation: it can only be rejected (with a reason), or the key defined",
-                    show(key)
-                ),
-            )),
             Choice::Accept(None) => Some((
                 Code::MissingType,
                 "an accept needs a `type`: a reference type of plumb.toml".to_string(),

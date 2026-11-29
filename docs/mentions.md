@@ -227,6 +227,11 @@ key is decided together), sorted by key, with the context to decide (`kind`, `su
 every location) and `"decision": null`; it takes the narrowing of `plumb mentions` (targets,
 `--touched`) and writes no file. With `--format json` the lines are in `result.lines`.
 
+Open undefined citations of advisory numberings get lines too (`"kind": "undefined"`, `to` is
+`<numbering>:<key>`, no `suggested_type`); they can only be rejected (an accept is
+`review.accept-undefined`), which records them as intentional. Undefined citations of a numbering
+with `undefined = "finding"` get no line, and a line naming one is `review.strict-numbering`.
+
 `--apply` reads the edited file (`-` is stdin). A line decides with `"decision": "accept"` and a
 `"type"` (a reference type of `plumb.toml`; `suggested_type` is never taken implicitly), or
 `"decision": "reject"` and a non-empty `"reason"`; other fields are ignored, so the review line

@@ -525,8 +525,8 @@ fn mcp_argument_errors() {
 
 /// FR-035: a line naming an undefined citation of a numbering with `undefined = "finding"` is
 /// `review.strict-numbering`, also for an accept (which would also be `review.accept-undefined`)
-/// and before `review.unknown-key`. (The `review.accept-undefined` case needs US5's citations:
-/// T057.)
+/// and before `review.unknown-key`. (`review.accept-undefined` is tested with US5's citations
+/// in `onboarding_numbering.rs`, `review_and_apply_of_citations`.)
 #[test]
 fn strict_numbering_lines_are_refused() {
     let dir = tempfile::tempdir().unwrap();

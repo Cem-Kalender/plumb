@@ -2044,6 +2044,19 @@ pub fn all(corpus: &Corpus, parsed: &Parsed) -> (Vec<Mention>, Vec<UnusedMarker>
     )
 }
 
+/// Every mention of the corpus with its status and every undefined citation, each sorted (one
+/// scan; the review's suggestion states, 006 FR-043).
+pub fn all_with_undefined(
+    corpus: &Corpus,
+    parsed: &Parsed,
+) -> (Vec<Mention>, Vec<UndefinedCitation>) {
+    let e = MentionIndex::new(corpus, parsed).everything();
+    (
+        e.mentions.into_iter().map(|(m, _)| m).collect(),
+        e.undefined.into_iter().map(|(u, _)| u).collect(),
+    )
+}
+
 /// The ambiguous names of the corpus (data-model.md `AmbiguousName`), sorted.
 pub fn ambiguous_names(corpus: &Corpus, parsed: &Parsed) -> Vec<AmbiguousName> {
     MentionIndex::new(corpus, parsed).ambiguous_names

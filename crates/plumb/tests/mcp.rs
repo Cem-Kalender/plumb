@@ -1705,4 +1705,45 @@ fn undefined_citations_through_the_tools() {
         r["structuredContent"]["result"]["refused"]["code"],
         "notlink.strict-numbering"
     );
+    // `review` lists the `undefined` lines as the CLI; `mentions_apply` refuses an accept on one
+    // and writes a reject, with the CLI's result.
+    let r = equivalent(
+        numbering_kb,
+        "mentions",
+        json!({"review": true}),
+        &["mentions", "--review"],
+    );
+    let lines = r["structuredContent"]["result"]["lines"]
+        .as_array()
+        .unwrap();
+    assert_eq!(lines.iter().filter(|l| l["kind"] == "undefined").count(), 5);
+    for (decision, code) in [
+        (json!({"decision": "accept", "type": "see-also"}), 1),
+        (json!({"decision": "reject", "reason": "reserved"}), 0),
+    ] {
+        let mut item =
+            json!({"from": "pol-retention#scope", "to": "adr:ADR-100", "text": "ADR-100"});
+        item.as_object_mut()
+            .unwrap()
+            .extend(decision.as_object().unwrap().clone());
+        let (a, b) = (project(), project());
+        numbering_kb(a.path());
+        numbering_kb(b.path());
+        let mut line = item.clone();
+        line.as_object_mut()
+            .unwrap()
+            .insert("kind".into(), json!("undefined"));
+        std::fs::write(
+            a.path().join("r.jsonl"),
+            format!("{{\"plumb_review\":1}}\n{line}\n"),
+        )
+        .unwrap();
+        let (cli_code, out) = cli(a.path(), "json", &["mentions", "--apply", "r.jsonl"]);
+        std::fs::remove_file(a.path().join("r.jsonl")).unwrap();
+        assert_eq!(cli_code, code, "{out}");
+        let r = mcp_call(b.path(), "mentions_apply", json!({"decisions": [item]}));
+        let want: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(r["structuredContent"]["result"], want["result"]);
+        assert_eq!(tree(a.path()), tree(b.path()));
+    }
 }

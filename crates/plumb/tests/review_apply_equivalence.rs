@@ -335,10 +335,9 @@ fn onboarding_path_and_name_decisions_equal_individual_calls() {
     assert_eq!(plumb(&["lock", "--check"], a.path()).code, 0);
 }
 
-/// SC-004 on the whole truth set, citations included: needs US5's `key` mentions and
-/// undefined citations (T056/T057); until then their lines are `review.unknown-key`.
+/// SC-004 on the whole truth set, citations included (US5's `key` mentions and undefined
+/// citations, T056/T057).
 #[test]
-#[ignore = "needs US5 T056"]
 fn onboarding_full_decisions_review_apply_validate_lock() {
     let all = std::fs::read_to_string(fixture_dir("onboarding").join("expected/decisions.jsonl"))
         .unwrap();

@@ -678,3 +678,117 @@ fn hints_ambiguity_and_own_definitions() {
         ]
     );
 }
+
+/// T057 (FR-035, FR-040, FR-043; contracts/files.md): `mentions --review` writes one
+/// `undefined` line per open undefined citation of an advisory numbering (no line for the strict
+/// `ctl`, none for the dismissed `ADR-101`); `--apply` refuses an accept on an undefined line with
+/// `review.accept-undefined` (also when already dismissed), writes a reject as `plumb notlink`
+/// would, counts a dismissed one as `already_dismissed`, and decides a strict numbering's `key`
+/// mention like any mention.
+#[test]
+fn review_and_apply_of_citations() {
+    let dir = numbering_copy();
+    let root = dir.path();
+    let (code, v) = cli(&["mentions", "--review"], root);
+    assert_eq!(code, 0, "{v}");
+    let undefined: Vec<(String, String, Value)> = v["result"]["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|l| l["kind"] == "undefined")
+        .map(|l| {
+            assert_eq!(l["suggested_type"], Value::Null);
+            assert_eq!(l["decision"], Value::Null);
+            (
+                l["to"].as_str().unwrap().to_string(),
+                l["text"].as_str().unwrap().to_string(),
+                l["locations"].clone(),
+            )
+        })
+        .collect();
+    let tos: Vec<&str> = undefined.iter().map(|u| u.0.as_str()).collect();
+    assert_eq!(
+        tos,
+        [
+            "b-policies:B30",
+            "kpi:KPI-9",
+            "adr:ADR-100",
+            "adr:ADR-123",
+            "b-procedures:B12"
+        ]
+    );
+    assert_eq!(
+        undefined[2].2,
+        serde_json::json!([{"path": "policies/retention.md", "line": 12, "column": 1}])
+    );
+    let apply = |lines: &[&str]| {
+        let mut text = String::from("{\"plumb_review\":1}\n");
+        for l in lines {
+            text.push_str(l);
+            text.push('\n');
+        }
+        std::fs::write(root.join("r.jsonl"), text).unwrap();
+        let out = cli(&["mentions", "--apply", "r.jsonl"], root);
+        std::fs::remove_file(root.join("r.jsonl")).unwrap();
+        out
+    };
+    let accept_open = r#"{"from":"pol-retention#scope","to":"adr:ADR-100","text":"ADR-100","decision":"accept","type":"see-also"}"#;
+    let accept_dismissed = r#"{"from":"pol-archive#archive","to":"adr:ADR-101","text":"ADR-101","decision":"accept","type":"see-also"}"#;
+    let before = std::fs::read_to_string(root.join("plumb.notlinks")).unwrap();
+    let (code, v) = apply(&[accept_open, accept_dismissed]);
+    assert_eq!(code, 1, "{v}");
+    let codes: Vec<(u64, &str)> = v["result"]["refused"]["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| (l["line"].as_u64().unwrap(), l["code"].as_str().unwrap()))
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            (2, "review.accept-undefined"),
+            (3, "review.accept-undefined")
+        ]
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("plumb.notlinks")).unwrap(),
+        before
+    );
+    let (code, v) = apply(&[
+        r#"{"from":"pol-retention#scope","to":"adr:ADR-100","text":"ADR-100","decision":"reject","reason":"reserved"}"#,
+        r#"{"from":"pol-archive#archive","to":"adr:ADR-101","text":"ADR-101","decision":"reject","reason":"reserved"}"#,
+        r#"{"from":"pol-retention#controls","to":"register-controls","text":"CTL-2","decision":"accept","type":"see-also"}"#,
+    ]);
+    assert_eq!(code, 0, "{v}");
+    let r = &v["result"];
+    assert_eq!(
+        (
+            r["accepted"].as_u64(),
+            r["rejected"].as_u64(),
+            r["already_dismissed"].as_u64()
+        ),
+        (Some(1), Some(1), Some(1)),
+        "{v}"
+    );
+    let notlinks = std::fs::read_to_string(root.join("plumb.notlinks")).unwrap();
+    assert!(notlinks.contains(r#"{"from":"pol-retention#scope","to":"adr:ADR-100","text":"ADR-100","reason":"reserved"}"#), "{notlinks}");
+    let (_, v) = cli(&["mentions", "--review"], root);
+    let open: Vec<&str> = v["result"]["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|l| l["kind"] == "undefined")
+        .map(|l| l["to"].as_str().unwrap())
+        .collect();
+    assert!(!open.contains(&"adr:ADR-100"), "{open:?}");
+    // A strict numbering's undefined citation that exists: `review.strict-numbering`, not
+    // `review.accept-undefined`.
+    let (code, v) = apply(&[
+        r#"{"from":"pol-retention#controls","to":"ctl:CTL-9","text":"CTL-9","decision":"accept","type":"see-also"}"#,
+    ]);
+    assert_eq!(code, 1);
+    assert_eq!(
+        v["result"]["refused"]["lines"][0]["code"],
+        "review.strict-numbering"
+    );
+}
