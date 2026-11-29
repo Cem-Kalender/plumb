@@ -54,7 +54,8 @@ hand-written `expected/` truth set.
 
 **Performance Goals**: FR-063 on the 2,000-file generated corpus with `--onboarding` (one
 10,000-line register, 2,000 definitions, 1,000 path references): validation and graph < 2 s,
-post-edit hook < 200 ms, `mentions` and `mentions --apply` (1,500 decisions) < 2 s. Measured
+post-edit hook < 200 ms, `mentions` and `mentions --apply` (1,500 decisions) < 2 s, the apply
+budget excluding the operating system's per-file flush (FR-063, amended in Polish). Measured
 first (Phase 1 of tasks; R13 stop-and-report thresholds).
 
 **Constraints**: byte-identical output and edits; no git, network or daemon in the core;

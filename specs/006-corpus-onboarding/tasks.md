@@ -231,8 +231,8 @@ US5 checkpoint passes; lowest priority but part of this spec (lead decision 2026
 
 ## Phase 10: Acceptance — A/B agent evaluation ([LEAD], eval repository branch `002-agent-eval`)
 
-- [ ] T072 [LEAD] Add scenario `onboard` to the eval harness (research R14): the synthetic onboarding fixture without references, task "declare the references this knowledge base relies on and lock it", truth set from `tests/fixtures/onboarding/expected/`, scripted grading (plumb tool calls, cost, recall, precision, references without an accept line).
-- [ ] T073 [LEAD] Run Claude only, same model, prompt and budget: arm A plumb 0.1.1 plugin, arm B plumb with 006, 3 runs each; write `evals/agent/results/after-006.md` and judge SC-004 and SC-007; report to the owner before any merge to main.
+- [X] T072 [LEAD] Add scenario `onboard` to the eval harness (research R14): the synthetic onboarding fixture without references, task "declare the references this knowledge base relies on and lock it", truth set from `tests/fixtures/onboarding/expected/`, scripted grading (plumb tool calls, cost, recall, precision, references without an accept line). Done on `002-agent-eval` (scenario `onboard`, scripted grader, self-test).
+- [X] T073 [LEAD] Run Claude only, same model, prompt and budget: arm A plumb 0.1.1 plugin, arm B plumb with 006, 3 runs each; write `evals/agent/results/after-006.md` and judge SC-004 and SC-007; report to the owner before any merge to main. Done: arm A 0.1.1 mean 276.7 plumb calls, $2.23, recall 1.0; arm B 0.1.2 mean 20.0 calls (−92.8%), $1.33, recall 1.0, 0 references without accept, 0 hub links missed. SC-007 met; SC-004 met as worded (scripted path 4 invocations; agents used 16–26). Results in `evals/agent/results/after-006.md`; reported to the owner.
 
 ---
 

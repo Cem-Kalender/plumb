@@ -60,6 +60,12 @@
 - **Entries** (`entries = true` on a numbering): table-row and list-item definitions are graph
   nodes with the address `<doc-id>@<key>`, accepted by every command that takes an address; a
   reference marker may stand inside an entry.
+- **Changed rule code**: a reference target `<id>@<key>` is now an entry address in every
+  corpus. One that names no entry is `ref.unknown-target` (it was `ref.malformed` in 0.1.1),
+  also in corpora without numberings; the exit code is unchanged.
+- **New input error**: `plumb mentions`, `plumb status`, `plumb notlink` and their MCP tools exit
+  5 when `plumb.notlinks` has a malformed line or cannot be read (`impact`, `requirements` and
+  the post-edit hook report it in `notlinks_problems` with `complete: false` instead).
 - **Format 1, additive**: new mention kinds `path` and `key`, the status `dismissed`, node kind
   `entry`, and the result fields listed above; no existing field or exit code changed (pinned by
   `sc010_only_additive_differences_from_0_1_1` against 0.1.1 on every pre-006 fixture).
@@ -67,8 +73,13 @@
   `entries = true`, is rejected by plumb older than 006 (which also rejects such a schema).
   Corpora without entries keep a lock every earlier plumb reads.
 - **Performance**: on the 2,000-file onboarding corpus, validation, `mentions` and the post-edit
-  hook stay far below their budgets; `mentions --apply` of 1,500 decisions takes about 2.5 s on
-  macOS, dominated by one full sync per written file (docs/benchmarks.md, "Onboarding (006)").
+  hook stay far below their budgets. `mentions --apply` of 1,500 decisions is 444 ms of plumb's
+  work; end to end it takes about 2.5 s on macOS, because every written file is flushed to disk
+  as with any other plumb write. The spec's apply budget excludes that flush (FR-063;
+  docs/benchmarks.md, "T067"). On corpora without the 006 features, the instruction-count benchmarks stay within 3%
+  of 0.1.1.
+- Generated hook and MCP commands carry `--expect-version 0.1.2`: after upgrading, run
+  `plumb plugin` (with your `--host` options) again and commit the result.
 
 ## 0.1.1
 

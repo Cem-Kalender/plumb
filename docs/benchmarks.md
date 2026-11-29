@@ -683,5 +683,7 @@ every temporary file is synced before the renames (`File::sync_all`, which is `F
 macOS, a full drive-cache flush per file: 730 files). Sequential syncs measured 3,410 ms; the
 temporary files are now written and synced in parallel (results in target order, the first
 failure and the cleanup as before), 2,485 ms. With the sync removed (measurement only, not
-committed) the same apply takes 444 ms. Decision (spec 006 FR-063, 2026-11-29): the apply budget covers plumb's own work, which is 444 ms and within budget; the per-file durable flush is kept and excluded from the budget, so a bulk apply is as durable as `plumb link`.
+committed) the same apply takes 444 ms. Decision (spec 006 FR-063, 2026-11-29): the apply
+budget covers plumb's own work, which is 444 ms and within budget; the per-file durable flush is
+kept and excluded from the budget, so a bulk apply is as durable as `plumb link`.
 
