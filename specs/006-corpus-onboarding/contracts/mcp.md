@@ -8,7 +8,7 @@ JSON cap with whole-entry cuts and `omitted` counts apply unchanged (`crates/plu
 
 | Tool | CLI | Parameters | Change |
 |------|-----|------------|--------|
-| `mentions` | `mentions` / `mentions --review` | `targets?`, `touched?`, `all?`, `review?: bool`, `limit?` | new `review`; results gain the fields of contracts/cli.md; capped lists add `undefined`, `ambiguous_keys`, `unused_notlinks`, `lines` |
+| `mentions` | `mentions` / `mentions --review` | `targets?`, `touched?`, `all?`, `review?: bool`, `limit?` | new `review`; `all` with `review` is an argument error, as the CLI's exit 2; results gain the fields of contracts/cli.md; capped lists add `undefined`, `ambiguous_keys`, `unused_notlinks`, `lines` |
 | `mentions_apply` (new) | `mentions --apply -` | `decisions: [{ from, to, text, decision: "accept"\|"reject", type?, reason? }]` (min 1) | builds the review file (header + one line per item, in the given order) and runs apply; result as the CLI's |
 | `notlink` (new) | `notlink` | `from`, `to`, `text`, `reason`; or `prune: true`; or `normalize: true` | as the CLI |
 | `link`, `impact`, `requirements`, `stale`, `ack`, `escalate`, `coverage` | as before | addresses may be entry addresses (US6) | descriptions mention `<doc-id>@<key>` only when the schema enables entries |
@@ -34,8 +34,7 @@ Added to the generated guide (`plumb guide`, the skill, the host-neutral copy), 
 parts in angle brackets:
 
 1. **Onboarding an existing knowledge base**: include the instruction files (they need
-   frontmatter of type `<instruction doc type, if the schema has one whose description names
-   instruction files; else omitted>`); run `plumb mentions --review > review.jsonl`; decide
+   frontmatter, ID and type, like every document); run `plumb mentions --review > review.jsonl`; decide
    every line: `accept` with a type when the text depends on or refers to the item (hard or soft
    by 002's rule), `reject` with a reason otherwise; never reject to silence a real dependency;
    `plumb mentions --apply review.jsonl`; `plumb validate`; `plumb lock`.

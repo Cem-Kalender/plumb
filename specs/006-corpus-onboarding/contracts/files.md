@@ -80,14 +80,19 @@ line once, sorted by line number, with a code:
 | `review.header` | first line is not `{"plumb_review":1}` |
 | `review.malformed` | not a JSON object, or a required field missing or of the wrong type |
 | `review.undecided` | `decision` is `null` |
-| `review.unknown-key` | no current unlinked mention or undefined citation has the key (changed since `--review`, already dismissed, or never existed) |
+| `review.unknown-key` | no current mention (any status) or undefined citation has the key (the text changed since `--review`, or it never existed) |
 | `review.conflict` | the key appears again with a different decision, type or reason (exact repeats are allowed) |
 | `review.missing-type` / `review.missing-reason` | accept without `type` / reject without `reason` |
 | `review.accept-undefined` | `accept` on an `undefined` line |
 | `review.link-refused` | `plumb link <from> <type> <to>` would refuse: the link refusal's rule and message are carried (unknown type, self reference, `constraint.forbid`, an entry or section source that cannot hold a marker, …) |
 
-A key that is already linked when `--apply` runs (an earlier apply, or a reference added by hand)
-is not an error: it is counted as `already_linked` and nothing is written for it.
+A key that is already linked (an earlier apply, or a reference added by hand) or already
+dismissed (an earlier reject, a `plumb notlink`, or a mention marker) when `--apply` runs is not
+an error, whatever the line's decision: it is counted as `already_linked` or `already_dismissed`
+and nothing is written for it. Re-applying the same file therefore writes nothing (FR-043, FR-044).
+
+The MCP tool `mentions_apply` rejects a missing or null decision already in its input schema;
+the CLI reports the same case as `review.undecided`. Both refuse and write nothing.
 
 ### Writes (FR-044)
 

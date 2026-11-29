@@ -87,8 +87,10 @@ resolve `Docs/X.md`, breaking determinism across platforms.
 
 **Decision**: Use the `regex` crate (already in `Cargo.lock` through dev tooling; becomes a direct
 dependency of `plumb-core`; one-line reason: "finite-automaton regex for schema-declared key
-patterns, linear time, deterministic") with a validating pre-parse through `regex-syntax` that
-rejects anything outside the subset (contracts/schema-toml.md). Matches are found per text block
+patterns, linear time, deterministic") built with `unicode(false)`, preceded by a small hand-written
+lexical check that rejects what the subset excludes and `regex` would accept (`^`, `$`, `\b`,
+`\B`, `\A`, `\z`, `\p`/`\P`, inline flags `(?`); backreferences and lookaround are already
+unsupported by `regex` and reported with its error position. No `regex-syntax` dependency. Matches are found per text block
 with one combined automaton (`RegexSet` to pick the numbering, then the single pattern for the
 span), filtered to token boundaries, leftmost-longest by the scanner's existing `best_at` rule.
 
@@ -101,7 +103,7 @@ Glob-like patterns: no repetition counts.
 ## R7 — Definitions and the per-row structure
 
 **Decision**: Extend `TextBlock` with a `form` (`Paragraph`, `Heading{level}`, `TableRow{header}`,
-`ListItem{depth}`) and the byte range of the row or item (for list items: up to the next sibling
+`ListItem{top_level}`) and the byte range of the row or item (for list items: up to the next sibling
 item's start, computed when the item closes). Definitions are read from blocks of register
 documents: first cell of a body row, first text of a top-level list item, heading text, each
 trimmed, matched against the numbering's pattern at offset 0 with a token boundary after.
@@ -193,8 +195,8 @@ still `marker.misplaced`.
 
 **Decision**: Measure first (tasks Phase 1): the generator gains `--onboarding` (instruction files,
 backticked paths, registers incl. one 10,000-line register, numbering citations). Budgets from
-FR-063. Stop-and-report thresholds: full mentions scan with paths and keys > 300 ms or post-edit
-> 150 ms on 2,000 files + register.
+FR-063. Stop-and-report thresholds: full mentions scan with paths and keys > 300 ms, post-edit
+> 150 ms, or an in-memory apply of 1,500 decisions > 1.5 s on 2,000 files + register.
 
 ## R14 — Agent A/B evaluation
 

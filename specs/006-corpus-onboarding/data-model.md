@@ -6,7 +6,7 @@ In-memory types in `plumb-core` (IO-free) unless noted. Existing types are named
 
 | Type | Change | Fields / rules |
 |------|--------|----------------|
-| `Document` (`parse/mod.rs`) | extended | `managed: Option<Range<usize>>` (well-formed block, R1); `src` computed without the block; `code_spans: Vec<CodeSpan>`, `link_dests: Vec<LinkDest>` (R4); `plumb_owned: bool` files never become `Document`s (counted on `Corpus`) |
+| `Document` (`parse/mod.rs`) | extended | `managed: Option<Range<usize>>` (well-formed block, R1); `src` computed without the block; `code_spans: Vec<CodeSpan>`, `link_dests: Vec<LinkDest>` (R4); plumb-owned files never become `Document`s; they are counted in `Corpus.plumb_owned_files` |
 | `CodeSpan` (new) | | `block: usize` (owning `TextBlock`), `text: String` (trimmed content), `at: usize` (source byte offset of the content), `line`, `column` |
 | `LinkDest` (new) | | `block: usize`, `dest: String` (percent-decoded), `fragment: Option<String>`, `at`, `line`, `column` |
 | `TextBlock` (`parse/markdown.rs`) | extended | `form: BlockForm` = `Paragraph \| Heading{level} \| TableRow{header: bool} \| ListItem{top_level: bool}`; `range: Range<usize>` of the row or item (list item: to next sibling, R7) |

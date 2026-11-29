@@ -43,3 +43,8 @@
   synthetic.
 - Validation iteration 1 fixed: inconsistent mention-overlap rule (FR-014 vs edge case), an
   unclear incomplete-result clause (FR-005), a path form in a scenario.
+- Iteration 3 (2026-11-29, after `/speckit-analyze`): spec amended for idempotent re-apply
+  (FR-043, US4 scenario 3), fixture key ranges (US5 Independent Test), FR-055 satisfied by
+  syntax, SC-010 reworded to allow only listed additive differences, two case rules made
+  explicit (Assumptions), `frontmatter.missing` fix without type guessing (US1 scenario 9). All
+  items still pass.

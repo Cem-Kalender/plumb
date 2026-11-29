@@ -48,8 +48,8 @@ early measurement of the new scans and the bulk apply (research R13).
 corpus, the builder stops and reports the numbers to the lead before any later task starts.
 
 - [ ] T001 Add an `--onboarding` mode to `crates/plumb-fixtures/src/generate.rs` and `crates/plumb-fixtures/src/main.rs` on its own RNG stream (`seed ^ ONBOARDING_STREAM`; seed-1 output of `generate` unchanged, `seed_one_is_stable` still passes): an `instructions` document type, root and nested `CLAUDE.md`/`AGENTS.md`/`GEMINI.md` with frontmatter whose text points to documents by backticked paths (with distractors: globs, `:line` suffixes, fenced blocks, outside paths), markdown links between documents, a `docs/decisions.md` register (table rows `ADR-1`…`ADR-n`, scalable to 10,000 lines), two registers reusing `B1`, `B2`, … with scoped numberings, planted undefined citations, a glossary with a common-word `label` name field, and no declared references for the onboarding links. Output byte-identical per seed (extend the generator's determinism test).
-- [ ] T002 [P] Generate and commit `tests/fixtures/onboarding/` (seed 6, about 300 files) with the exact regeneration command in `tests/fixtures/onboarding/README.md`, and write the hand-checked truth set `tests/fixtures/onboarding/expected/` (`hub-links.txt`, `path-negatives.txt`, `false-suggestions.jsonl`, `undefined.json`, `b-numbering.json`, `decisions.jsonl` with one accept/reject per suggestion). Review every expected line by hand against the corpus text.
-- [ ] T003 Spike: prototype path-source recording (`CodeSpan`, `LinkDest`, data-model.md `CodeSpan.text`, `LinkDest.dest`) in `crates/plumb-core/src/parse/markdown.rs`, the path resolver (research R5) and a numbering scan with `regex` (R6) behind a non-public function; add wallclock cases to `crates/plumb-core/benches/wallclock.rs` (paths + keys full scan, post-edit inbound, apply of 1,500 decisions in memory) on the generated 2,000-file `--onboarding` corpus.
+- [ ] T002 [P] Generate and commit `tests/fixtures/onboarding/` (seed 6, about 300 files, including the 10,000-line `docs/decisions.md` register with keys `ADR-1`…`ADR-1999` and planted undefined citations outside that range) with the exact regeneration command in `tests/fixtures/onboarding/README.md`, and write the hand-checked truth set `tests/fixtures/onboarding/expected/` (`hub-links.txt`, `path-negatives.txt`, `false-suggestions.jsonl`, `undefined.json`, `b-numbering.json`, `decisions.jsonl` with one accept/reject per suggestion). Review every expected line by hand against the corpus text.
+- [ ] T003 Spike (adds `regex` to `crates/plumb-core/Cargo.toml` with its one-line reason): prototype path-source recording (`CodeSpan`, `LinkDest`, data-model.md `CodeSpan.text`, `LinkDest.dest`) in `crates/plumb-core/src/parse/markdown.rs`, the path resolver (research R5) and a numbering scan with `regex` (R6) behind a non-public function; add wallclock cases to `crates/plumb-core/benches/wallclock.rs` (paths + keys full scan, post-edit inbound, apply of 1,500 decisions in memory) on the generated 2,000-file `--onboarding` corpus.
 - [ ] T004 Measure T003 and record the numbers in `docs/benchmarks.md` (new "Onboarding (006)" section) and in `specs/006-corpus-onboarding/research.md` R13 ("Measured"). **Stop** per the rule above.
 - [ ] T005 [P] Check that no existing fixture, example or eval schema uses `@` in a reference target, a `[numberings]` table, a file named `plumb.notlinks`, or the table form of `[mentions] names`; record the result in research.md R12.
 
@@ -62,12 +62,12 @@ corpus, the builder stops and reports the numbers to the lead before any later t
 **Purpose**: shared types and refactors that every story needs; all existing goldens stay
 byte-identical.
 
-- [ ] T006 Write the failing guard test `crates/plumb/tests/guard_006.rs`: every existing fixture's `validate`, `graph`, `mentions --all`, `lock` (in a temp copy) and `status` JSON stays byte-identical to the committed goldens after the foundational refactors (SC-010).
+- [ ] T006 Write the failing guard test `crates/plumb/tests/guard_006.rs`: every existing fixture's `validate`, `graph`, `mentions --all`, `lock` (in a temp copy) and `status` JSON stays byte-identical to the committed goldens after the foundational refactors (Phase 2 changes no output; SC-010's additive differences start in the stories).
 - [ ] T007 [P] Add `crates/plumb-core/src/record_file.rs`: generic JSON-lines record file (header, `line()`, `key()`, conflict predicate, read with `Malformed`, check → not-canonical/conflicts/malformed, canonical render), with unit tests mirroring `acks.rs`'s cases; acks and escalations are not migrated (research R10).
 - [ ] T008 [P] Extend `TextBlock` in `crates/plumb-core/src/parse/markdown.rs` with `form` and `range` (data-model.md `TextBlock.form`, `TextBlock.range`; research R7), tracking list-item starts on `Tag::Item` and table header rows; unit tests for tight/loose lists, nested lists, header rows.
-- [ ] T009 [P] Record `CodeSpan` and `LinkDest` (data-model.md `CodeSpan.block`, `CodeSpan.at`, `LinkDest.fragment`) in the same pass, with owners via `assign_owners` in `crates/plumb-core/src/parse/mod.rs` (promote the T003 prototype); the 003 `\0` boundaries stay as they are.
-- [ ] T010 [P] Schema types in `crates/plumb-core/src/schema/mod.rs`: `NameSource`, `Scope`, `CaseRule`, `Numbering` (data-model.md `Numbering.pattern`, `Numbering.undefined`, `Numbering.entries`), `MentionsConfig.names: Vec<NameSource>`; the 003 string form maps to `NameSource { scope: All, case: Exact }`. Parsing comes per story.
-- [ ] T011 [P] Add `crates/plumb-core/src/scope.rs` (compiled `GlobSet` + doc types, per-document membership bitset, research R9) and add `globset` and `regex` to `crates/plumb-core/Cargo.toml` with one-line reasons in the commit message.
+- [ ] T009 Record `CodeSpan` (after T008, same file) and `LinkDest` (data-model.md `CodeSpan.block`, `CodeSpan.at`, `LinkDest.fragment`) in the same pass, with owners via `assign_owners` in `crates/plumb-core/src/parse/mod.rs` (promote the T003 prototype); the 003 `\0` boundaries stay as they are.
+- [ ] T010 Schema types (after T011) in `crates/plumb-core/src/schema/mod.rs`: `NameSource`, `Scope`, `CaseRule`, `Numbering` (data-model.md `Numbering.pattern`, `Numbering.undefined`, `Numbering.entries`), `MentionsConfig.names: Vec<NameSource>`; the 003 string form maps to `NameSource { scope: All, case: Exact }`. Parsing comes per story.
+- [ ] T011 [P] Add `crates/plumb-core/src/scope.rs` (compiled `GlobSet` + doc types, per-document membership bitset, research R9) and add `globset` to `crates/plumb-core/Cargo.toml` with a one-line reason in the commit message (`regex` comes with T003).
 - [ ] T012 Split `crates/plumb-core/src/edit/link.rs` into local checks and a pure text edit (research R11); `link` keeps its exact behaviour (existing `cli_edit.rs` goldens unchanged).
 - [ ] T013 Add the new rule codes to `crates/plumb-core/src/validate/finding.rs` (`marker.in-managed-block`, `managed-block.damaged`, `notlinks.not-canonical`, `notlinks.conflict`, `notlinks.malformed`, `numbering.duplicate`, `numbering.unknown-register`, `citation.undefined`) and `InputErrorKind::Notlinks` in `crates/plumb-core/src/lib.rs`, unused until their stories.
 
@@ -84,16 +84,16 @@ T007 and T010; US4 after US3.
 
 - [ ] T014 [P] [US1] Fixtures `tests/fixtures/instruction-files/` (root `CLAUDE.md`, `AGENTS.md` with frontmatter, text and a managed block; nested `GEMINI.md`; a CRLF `AGENTS.md` variant; a block-only `AGENTS.md`; a block before frontmatter) and `tests/fixtures/managed-block-broken/` (each `Damage` case; a `plumb:requires` marker inside the block), with hand-written expected findings.
 - [ ] T015 [P] [US1] Canon fixture pairs in `crates/plumb-core/tests/canon_managed_block.rs`: block added, changed, removed → identical file and section fingerprints, `src` and snapshot text; block change plus a text change elsewhere → only that change (FR-002).
-- [ ] T016 [P] [US1] CLI tests in `crates/plumb/tests/cli_instruction_files.rs`: validate goldens; `plumb plugin --host all` not refused and frontmatter preserved byte for byte (FR-007, FR-007a); lock, regenerate with another `--expect-version`, `lock --check` matches and `stale` is empty (SC-006); `plugin-in-corpus` still raised for the skill and settings paths (snapshot `claude_guard__plugin_in_corpus.snap` unchanged); `mentions --all` lists nothing from the block; 0.1.1 schema behaves as before.
+- [ ] T016 [P] [US1] CLI tests (including `plumb plugin` exit 5 `managed-block` on each damaged fixture, FR-005) in `crates/plumb/tests/cli_instruction_files.rs`: validate goldens; `plumb plugin --host all` not refused and frontmatter preserved byte for byte (FR-007, FR-007a); lock, regenerate with another `--expect-version`, `lock --check` matches and `stale` is empty (SC-006); `plugin-in-corpus` still raised for the skill and settings paths (snapshot `claude_guard__plugin_in_corpus.snap` unchanged); `mentions --all` lists nothing from the block; 0.1.1 schema behaves as before.
 
 ### Implementation
 
 - [ ] T017 [US1] Public `locate_range` in `crates/plumb-core/src/managed_block.rs` over the private `locate` (research R1); plugin behaviour unchanged.
-- [ ] T018 [US1] In `crates/plumb-core/src/parse/mod.rs`: compute `Document.managed` (data-model.md `Document.managed`), `managed-block.damaged` findings, `src` without the block, and the plumb-owned file rule (`Document.plumb_owned`, counted as `plumb_owned_files`, FR-006).
+- [ ] T018 [US1] In `crates/plumb-core/src/parse/mod.rs`: compute `Document.managed` (data-model.md `Document.managed`), `managed-block.damaged` findings, `src` without the block, and the plumb-owned file rule (counted in `Corpus.plumb_owned_files`, data-model.md; FR-006).
 - [ ] T019 [US1] In `crates/plumb-core/src/parse/markdown.rs`: skip events inside the managed range (no text blocks, headings, markers, code spans, link destinations); `marker.in-managed-block` for `plumb:` comments there (FR-003, FR-004).
 - [ ] T020 [US1] In `crates/plumb-core/src/canon.rs`: drop tokens in the managed range for file and section fingerprints; in `crates/plumb-core/src/snapshot.rs`: cut the block from `node_text` (FR-002).
 - [ ] T021 [US1] In `crates/plumb/src/commands/plugin.rs` `in_corpus`: skip Markdown managed-block paths (research R3; FR-007); update the refusal docs in `docs/hosts.md` and `docs/exit-codes.md`.
-- [ ] T022 [US1] Example schema `examples/schema/plumb.toml` and example corpus: drop `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` from exclude, add the `instructions` type, add `CLAUDE.md` with frontmatter (FR-008; contracts/schema-toml.md); `validate` `frontmatter.missing` fix text names the instruction type when the file is an instruction file (FR-001a, US1 scenario 9).
+- [ ] T022 [US1] Example schema `examples/schema/plumb.toml` and example corpus: drop `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` from exclude, add the `instructions` type, add `CLAUDE.md` with frontmatter (FR-008; contracts/schema-toml.md); `frontmatter.missing` fix shows the frontmatter to add and lists the schema's declared document types, with no file-name-based guess (FR-001a, US1 scenario 9; Principle II).
 - [ ] T023 [US1] JSON: `plumb_owned_files` in the validate result (`crates/plumb-core/src/output.rs`), schemas regenerated; text rendering in `crates/plumb/src/render.rs`.
 - [ ] T024 [US1] Migration docs: README "Set up", `CHANGELOG.md` (unreleased: instruction files back in the example, how to adopt from 0.1.1, FR-009), `docs/hosts.md`.
 - [ ] T025 [US1] Determinism: add instruction-file fixtures and the plugin-in-corpus case to `sweep_006`.
@@ -132,7 +132,8 @@ frontmatter-bearing `AGENTS.md` written by every host combination.
 
 - [ ] T033 [P] [US3] Fixtures `tests/fixtures/notlinks-basic/` (records applying, dismissed status, unused records), `tests/fixtures/notlinks-union-merge/` (unsorted, duplicates, conflict), `tests/fixtures/notlinks-malformed/` (each malformed case) with hand-written findings and exit codes (contracts/files.md table).
 - [ ] T034 [P] [US3] Fixture `tests/fixtures/names-scoped/` (two documents sharing a name with disjoint scopes; a scope by `type:`; `case = "ignore"` with three spellings; a value ambiguous in one scope only) and schema-error cases in `tests/fixtures/mentions-schema-errors/` (`empty-scope`, bad `case`, unknown `type:`, duplicate field in string and table form).
-- [ ] T035 [P] [US3] CLI tests `crates/plumb/tests/cli_notlink.rs`: `notlink` add/refuse/prune/normalize goldens; record survives an unrelated edit of the same section (FR-023) and becomes unused when the text is removed; `rename-id` rewrites records in one step (`crates/plumb/tests/cli_edit.rs` extension); MCP `notlink` tool in `crates/plumb/tests/mcp.rs`.
+- [ ] T035 [P] [US3] CLI tests `crates/plumb/tests/cli_notlink.rs`: `notlink` add/refuse/prune/normalize goldens; record survives an unrelated edit of the same section (FR-023) and becomes unused when the text is removed; `rename-id` rewrites records in one step (`crates/plumb/tests/cli_edit.rs` extension); MCP `notlink` tool in `crates/plumb/tests/mcp.rs`; invariance: adding records and scopes changes no result or exit code of non-mention commands (extend `crates/plumb/tests/mentions_invariance.rs`, US3 scenario 8, FR-062).
+- [ ] T035a [P] [US3] Onboarding acceptance `crates/plumb/tests/onboarding_notlinks.rs`: record every line of `tests/fixtures/onboarding/expected/false-suggestions.jsonl` with `plumb notlink`; none is listed by `plumb mentions`, also after an unrelated edit to each mentioning section; every other planted mention is still listed (SC-002).
 
 ### Implementation
 
@@ -154,7 +155,7 @@ suggestions recorded by `notlink`.
 
 ### Tests (write first, must fail)
 
-- [ ] T042 [P] [US4] Fixture `tests/fixtures/review-apply/` with a review file deciding every suggestion and `bad-reviews/` (one file per refusal code of contracts/files.md, plus a file with several bad lines), hand-written expected results.
+- [ ] T042 [P] [US4] Fixture `tests/fixtures/review-apply/` with a review file deciding every suggestion and `bad-reviews/` (one file per refusal code of contracts/files.md except `review.accept-undefined`, which is tested in T057, plus a file with several bad lines, plus a re-apply of an already-applied file with rejects → counted, nothing written), hand-written expected results.
 - [ ] T043 [P] [US4] Equivalence test `crates/plumb/tests/review_apply_equivalence.rs`: applying the review file produces byte-identical files to the sequence of `plumb link` (in key order) and `plumb notlink` calls, on `review-apply` and on `tests/fixtures/onboarding/` with `expected/decisions.jsonl`; second apply writes nothing; partial files leave undecided suggestions untouched; no reference exists without an accept line (FR-045).
 - [ ] T044 [P] [US4] Refusal tests `crates/plumb/tests/cli_mentions_review.rs`: every bad review → exit 1, nothing written (files and `plumb.notlinks` byte-identical), every bad line listed sorted; a combined `constraint.max` violation names every contributing line (research R11); MCP `mentions_apply` same results.
 
@@ -163,7 +164,7 @@ suggestions recorded by `notlink`.
 - [ ] T045 [US4] `crates/plumb-core/src/review.rs`: review lines (data-model.md `ReviewLine.locations`, `ReviewLine.decision` always null), decision parsing (`Decision`), all checks of contracts/files.md, in-memory application with the split link (T012), one validation, refusal attribution (`LineRefusal`), `ApplyOutcome` counts.
 - [ ] T046 [US4] CLI `mentions --review` and `mentions --apply <file|->` in `crates/plumb/src/cli.rs` and `crates/plumb/src/commands/mentions.rs` (mutual exclusion exit 2), writes through `fs::apply_plan`.
 - [ ] T047 [US4] MCP: `review` option on `mentions` and the `mentions_apply` tool with an input schema that forbids a null decision (contracts/mcp.md); guidance `fix-review`.
-- [ ] T048 [US4] Guide sections "Onboarding an existing knowledge base" and "Not a link" in `crates/plumb-core/src/guide.rs` (contracts/mcp.md); guide and plugin goldens; `guide --check` / `plugin --check`.
+- [ ] T048 [US4] Guide sections "Onboarding an existing knowledge base", "Not a link" and "plumb's block in instruction files" in `crates/plumb-core/src/guide.rs` (contracts/mcp.md); guide and plugin goldens; `guide --check` / `plugin --check`.
 - [ ] T049 [US4] JSON schemas `schemas/mentions-review.schema.json`, `schemas/mentions-apply.schema.json`; text rendering; `docs/mentions.md` section "Review and apply".
 - [ ] T050 [US4] Determinism: review output and apply edits in `sweep_006` (shuffled listing, 1 and 8 threads).
 
@@ -178,16 +179,16 @@ apply + validate + lock (SC-004).
 
 ### Tests (write first, must fail)
 
-- [ ] T051 [P] [US5] Fixture `tests/fixtures/numbering/`: register `docs/decisions.md` (table rows, a header row, emphasis around keys, a row citing another key), a list-based register, a heading-based register, two scoped `B` numberings, planted undefined citations (`ADR-100`, `ADR-7a` as its own token), a duplicate key, `case = "ignore"`, an intentional undefined citation recorded in `plumb.notlinks`; variant with `undefined = "finding"`; hand-written expected mentions, citations and findings.
+- [ ] T051 [P] [US5] Fixture `tests/fixtures/numbering/`: register `docs/decisions.md` (table rows, a header row, emphasis around keys, a row citing another key), a list-based register, a heading-based register, two scoped `B` numberings, planted undefined citations (`ADR-100` against keys `ADR-1`…`ADR-99`; `ADR-7a` as an expected non-citation, no token boundary), a duplicate key, `case = "ignore"`, an intentional undefined citation recorded in `plumb.notlinks`; variant with `undefined = "finding"`; hand-written expected mentions, citations and findings.
 - [ ] T052 [P] [US5] Fixture `tests/fixtures/numbering-schema-errors/`: invalid pattern (lookaround, backreference, anchor), pattern matching empty, missing description, unknown register type, empty scope, bad name; unknown register ID as a finding (`numbering.unknown-register`).
 - [ ] T053 [P] [US5] Onboarding acceptance `crates/plumb/tests/onboarding_numbering.rs`: `expected/undefined.json` and `expected/b-numbering.json` matched exactly (SC-003, SC-005); invariance: advisory citations change no exit code; with `undefined = "finding"` validate exits 1 with exactly those findings.
 
 ### Implementation
 
-- [ ] T054 [US5] `crates/plumb-core/src/numbering.rs`: pattern-subset validation via `regex-syntax` and compilation (research R6), definitions from `TextBlock.form` (FR-031; data-model.md `Definition.form`), `KeyIndex`, `numbering.duplicate`, `numbering.unknown-register`.
+- [ ] T054 [US5] `crates/plumb-core/src/numbering.rs`: pattern-subset lexical check and compilation with `regex` (`unicode(false)`, research R6), definitions from `TextBlock.form` (FR-031; data-model.md `Definition.form`), `KeyIndex`, `numbering.duplicate`, `numbering.unknown-register`.
 - [ ] T055 [US5] Parse `[numberings.<name>]` in `crates/plumb-core/src/schema/parse.rs` with every error code of contracts/schema-toml.md.
 - [ ] T056 [US5] Citations in `crates/plumb-core/src/mentions.rs`: fourth candidate source with tie order Address > Key > Name > Term, resolution per FR-033 with scopes (T011), `key` mentions, `UndefinedCitation` with deterministic hint, `ambiguous_keys`, dismissal via `plumb.notlinks` (`to = <numbering>:<key>`), `citation.undefined` findings for `undefined = "finding"` in `crates/plumb-core/src/validate/`.
-- [ ] T057 [US5] Outputs: `mentions` fields `undefined`, `ambiguous_keys`, counts; status `mentions.undefined`; post-edit block; MCP; review lines with `kind: "undefined"` (reject-only, `review.accept-undefined`); schemas and rendering.
+- [ ] T057 [US5] Outputs: `mentions` fields `undefined`, `ambiguous_keys`, counts; status `mentions.undefined`; post-edit block; MCP; review lines with `kind: "undefined"` (reject-only; the `review.accept-undefined` bad-review fixture and test are written first in this task); schemas and rendering.
 - [ ] T058 [US5] Guide section "Numbered items" (schema-derived) in `crates/plumb-core/src/guide.rs`; `docs/mentions.md` section "Numberings".
 - [ ] T059 [US5] Determinism: numbering fixtures in `sweep_006`.
 
@@ -207,7 +208,7 @@ after US1–US5 are merged and the lead confirms; the whole phase may be cut or 
 
 ### Implementation
 
-- [ ] T062 [US6] [CUT] `Address` entry form `<doc-id>@<key>` in `crates/plumb-core/src/model.rs` (data-model.md `Address`), parsing everywhere addresses are accepted (CLI targets, markers, frontmatter refs, MCP).
+- [ ] T062 [US6] [CUT] `Address` entry form `<doc-id>@<key>` in `crates/plumb-core/src/model.rs` (data-model.md `Address`, key alphabet `[A-Za-z0-9._-]+`; schema error `entries-key-alphabet` in `crates/plumb-core/src/schema/parse.rs`), parsing everywhere addresses are accepted (CLI targets, markers, frontmatter refs, MCP).
 - [ ] T063 [US6] [CUT] Entry nodes and `Contains` edges in `crates/plumb-core/src/graph.rs`; entry fingerprints in `crates/plumb-core/src/canon.rs`; lock lines in `crates/plumb-core/src/lockfile.rs`; `stale::current_fingerprints`; snapshot `node_text` entry branch.
 - [ ] T064 [US6] [CUT] Inline reference markers inside entries (`crates/plumb-core/src/parse/markdown.rs`) and `link` with an entry source (`crates/plumb-core/src/edit/link.rs`); `rename-id` for entry addresses (`crates/plumb-core/src/edit/rename.rs`), rewriting the key in the definition.
 - [ ] T065 [US6] [CUT] `key` mentions target entries; `coverage` node kind `entry`; `view` shows entries; JSON `kind: "entry"`; schemas; guide addressing text.
@@ -219,8 +220,8 @@ after US1–US5 are merged and the lead confirms; the whole phase may be cut or 
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T067 [P] gungraun benchmarks in `crates/plumb-core/benches/instructions.rs` (path + key scan, post-edit with mentions, apply of 1,500 decisions) and wallclock numbers on reference hardware in `docs/benchmarks.md` "Onboarding (006)"; confirm FR-063 / SC-009.
-- [ ] T068 [P] Full determinism sweep `sweep_006` over every new fixture and output; golden review of every changed snapshot.
+- [ ] T067 [P] gungraun benchmarks in `crates/plumb-core/benches/instructions.rs` (full validation and graph build on the `--onboarding` corpus with register and numberings, path + key scan, post-edit with mentions, apply of 1,500 decisions) and wallclock numbers on reference hardware in `docs/benchmarks.md` "Onboarding (006)"; confirm FR-063 / SC-009.
+- [ ] T068 [P] Full determinism sweep `sweep_006` over every new fixture and output; a golden-diff test asserting that, for pre-006 fixtures, the only differences from the 0.1.1 goldens are the additive fields and guide text listed in contracts/cli.md and contracts/mcp.md, and no exit code or finding changed (SC-010).
 - [ ] T069 [P] Docs: `docs/mentions.md` complete, README commands table (`notlink`, `mentions --review|--apply`), `docs/lock-format.md` (`plumb.notlinks`), `docs/exit-codes.md`, `CHANGELOG.md` entry for 006 (additive within format 1; new kind and status values).
 - [ ] T070 Constitution review of `git diff main...HEAD` (Principles I–VIII, plan.md "Under strain") recorded in plan.md Complexity Tracking.
 - [ ] T071 Quickstart run (`specs/006-corpus-onboarding/quickstart.md` sections 1–5) on a scratch copy of the onboarding fixture; record the outcome in quickstart.md.
@@ -268,6 +269,6 @@ file (`mentions.rs`, `schema/parse.rs`) are sequential.
 
 ## Notes
 
-- Task counts: Setup 5, Foundational 8, US1 12, US2 7, US3 9, US4 9, US5 9, US6 7 [CUT],
-  Polish 5, Acceptance 2 — 73 in total.
+- Task counts: Setup 5, Foundational 8, US1 12, US2 7, US3 10, US4 9, US5 9, US6 7 [CUT],
+  Polish 5, Acceptance 2 — 74 in total.
 - No task changes 001–005 behaviour for corpora without the new inputs (T006 guard).

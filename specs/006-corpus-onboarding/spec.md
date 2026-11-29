@@ -138,7 +138,8 @@ text outside the block of `AGENTS.md` and confirm its dependents are reported as
    **Then** behaviour is exactly 0.1.1's (they stay outside the corpus; plugin writes the block).
 9. **Given** an instruction file newly included in the corpus without frontmatter, **When** `plumb
    validate` runs, **Then** it reports `frontmatter.missing` with a fix that shows the frontmatter
-   to add for the schema's instruction-file document type.
+   to add (ID and type) and lists the schema's document types (with the example schema,
+   `instructions` among them); plumb does not guess which type an instruction file should have.
 
 ---
 
@@ -243,9 +244,11 @@ individual `plumb link` and `plumb notlink` calls, byte for byte.
    reject exactly as `plumb notlink` would, and the result lists every edit; a second run changes
    nothing.
 3. **Given** a review file with a line whose decision is empty, an accept without a type, a reject
-   without a reason, an unknown or no-longer-unlinked suggestion key, or two conflicting lines for
-   one key, **When** it is applied, **Then** nothing at all is written and every bad line is
-   reported with its line number.
+   without a reason, a key that names no current mention or undefined citation, or two
+   conflicting lines for one key, **When** it is applied, **Then** nothing at all is written and
+   every bad line is reported with its line number. A key that is already linked or already
+   dismissed (for example by an earlier apply of the same file) is not an error: it is counted and
+   nothing is written for it.
 4. **Given** a review file that contains only some of the suggestions, **Then** only those are
    applied; the rest stay unlinked and are not touched.
 5. **Given** the same corpus and review file, **Then** the edits are byte-identical across runs and
@@ -265,8 +268,9 @@ like a name.
 needs a schema declaration per register and helps fewer turns than US1–US4.
 
 **Independent Test**: On the onboarding fixture with a numbering declared for `docs/decisions.md`
-(keys `ADR-1` … `ADR-99`) and planted citations `ADR-100` and `ADR-7a`, confirm exactly the planted
-undefined citations are reported and every defined citation is a `key` mention of the right item.
+(keys `ADR-1` … `ADR-1999`) and planted undefined citations such as `ADR-2500`, confirm exactly
+the planted undefined citations are reported, that `ADR-7a` is no citation at all (no token
+boundary after the match), and that every defined citation is a `key` mention of the right item.
 
 **Acceptance Scenarios**:
 
@@ -538,7 +542,9 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   reason. Lines may be omitted (undecided suggestions are left alone); a line with
   `"decision": null` is an error. Other fields on a line are ignored.
 - **FR-043**: Apply MUST check every line before writing anything: the key must be a current
-  unlinked suggestion; an accept must be a link `plumb link` would accept (FR-035 of 001 and its
+  suggestion (an unlinked mention or open undefined citation), or one already linked or already
+  dismissed, which is counted (`already_linked`, `already_dismissed`) and written nothing for, so
+  re-applying a file is idempotent; an accept must be a link `plumb link` would accept (FR-035 of 001 and its
   refusals); a reject must have a reason; a key may appear once (exact duplicates allowed). Any
   failure refuses the whole file (exit 1), lists every bad line with its line number and reason,
   and writes nothing.
@@ -575,8 +581,9 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 - **FR-054**: `link`, `impact`, `requirements`, `stale`, `ack`, `escalate`, `rename-id`, `graph`,
   `coverage` (node kind `entry` in selectors), `view` and the MCP tools MUST accept and report
   entry addresses. `requirements` and `stale` show the entry's text, not the register's.
-- **FR-055**: Entry keys and section anchors of one file MUST NOT collide in a way that makes an
-  address ambiguous; a collision is a finding.
+- **FR-055**: Entry addresses and section addresses MUST NOT be ambiguous. This holds by
+  syntax: the entry form uses a separator that never occurs in a section address
+  (contracts/syntax.md), so no collision finding is needed.
 
 **Cross-cutting**
 
@@ -590,11 +597,11 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   same input, independent of file enumeration order and thread count; review keys, record order
   and apply edits included.
 - **FR-062**: Everything except FR-034's opt-in and the findings named in FR-004,
-  FR-005, FR-025, FR-031 and FR-055 is advisory: it MUST NOT change validation outcomes, graph
+  FR-005, FR-025 and FR-031 is advisory: it MUST NOT change validation outcomes, graph
   edges, impact or requirements entries, staleness, completion, lock decisions or exit codes of
   existing commands.
 - **FR-063**: Performance (Principle VI): on the 2,000-file corpus plus one 10,000-line register
-  with 2,000 definitions and 1,000 path references, full validation and graph build stay under 2 s,
+  with about 2,000 definitions and 1,000 path references, full validation and graph build stay under 2 s,
   the post-edit hook under 200 ms, `mentions` (all kinds) and `mentions --apply` of 1,500
   decisions under 2 s, on reference hardware, gated by instruction-count benchmarks.
 - **FR-064**: Fixture corpora MUST be synthetic (Principle VII), including the onboarding fixture of
@@ -609,7 +616,7 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 | Item | Change |
 |------|--------|
 | 001/FR-019–FR-020d, FR-024 (fingerprints, source hash) | The managed block is removed before canonical rendering and before the source hash (FR-002). |
-| 001 findings contract | New rules `marker.in-managed-block`, `managed-block.damaged`, `notlinks.*`, `numbering.duplicate`, entry/anchor collision (FR-004, FR-005, FR-025, FR-031, FR-055); undefined citations per FR-034. |
+| 001 findings contract | New rules `marker.in-managed-block`, `managed-block.damaged`, `notlinks.*`, `numbering.duplicate`, `numbering.unknown-register` (FR-004, FR-005, FR-025, FR-031); undefined citations per FR-034. |
 | 001 lock-format contract | New file `plumb.notlinks` (FR-020); entries in lock and snapshot (FR-051, US6 only). |
 | 001 schema-toml contract | `[mentions] names` table form with `scope` and `case` (FR-027); numberings with `undefined` (FR-030, FR-034). |
 | 001 markers contract | Inline reference markers inside an entry (FR-053, US6 only). |
@@ -631,7 +638,8 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 - **Path mention**: source (code span or link destination), candidate path, resolved file, optional
   anchor; a mention of kind `path`.
 - **Name source**: field, scope, case.
-- **Numbering**: name, description, key pattern, registers, scope, case, entries switch.
+- **Numbering**: name, description, key pattern, registers, scope, case, undefined severity,
+  entries switch.
 - **Definition**: numbering, key, register, form (row, list item, heading), location.
 - **Citation**: key, location, mentioning item, resolution (defined → definition, ambiguous,
   undefined).
@@ -681,9 +689,12 @@ expected outcome for every planted item.
   most that entry's text (not the register's).
 - **SC-009** (budget): the targets of FR-063 hold on reference hardware; instruction-count
   benchmarks cover path mentions, numbering, apply and (if built) entries.
-- **SC-010** (no regression, determinism): every existing golden and fixture result is unchanged
-  for corpora without instruction files, numberings, `plumb.notlinks` or path references; all new
-  outputs are byte-identical across runs with varied file order and thread counts.
+- **SC-010** (no regression, determinism): for corpora without instruction files, numberings,
+  `plumb.notlinks` or path references, every existing golden and fixture result is unchanged
+  except for the additive fields and fixed guide text listed in contracts/cli.md and
+  contracts/mcp.md (checked by a test that diffs old and new goldens and allows only those);
+  every exit code and every finding is unchanged; all new outputs are byte-identical across runs
+  with varied file order and thread counts.
 
 ## Assumptions
 
@@ -709,7 +720,9 @@ expected outcome for every planted item.
   canonical writes, `--prune`, `--normalize`) so reviewers and tools see a familiar shape.
 - **Reasons are required** for rejections and records, as for acknowledgements; a review file may
   repeat one reason on many lines.
-- **Case `ignore`** uses 001's term normalization so that one case rule exists in plumb.
+- **Case `ignore`**: for names, 001's term normalization (names are prose, as terms are); for
+  numbering keys, ASCII case folding only (keys are identifiers, and US6 entry keys are ASCII).
+  Two rules, each matching what it compares.
 - **Agent eval** (SC-007) runs Claude only, with the existing eval harness on branch
   `002-agent-eval`; fixtures are synthetic and committed.
 

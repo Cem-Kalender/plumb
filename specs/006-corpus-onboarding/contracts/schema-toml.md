@@ -58,7 +58,7 @@ entries = false                    # true: definitions are addressable entries (
 | `scope` | no | scope list |
 | `case` | no | `exact` / `ignore`; `ignore` folds ASCII letters only (keys are identifiers) |
 | `undefined` | no | `advisory` (default) / `finding` |
-| `entries` | no | `false` (default) / `true` |
+| `entries` | no | `false` (default) / `true`; with `true`, a pattern that can match characters outside `[A-Za-z0-9._-]` is `entries-key-alphabet` |
 
 The numbering name is `[a-z0-9]+(-[a-z0-9]+)*` (`invalid-name`). Two numberings may share
 registers. A numbering name is also the prefix of `to` for undefined citations in

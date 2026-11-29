@@ -23,7 +23,7 @@
   `plugin-in-corpus` check (R3), MCP `mentions_apply` and `notlink`, post-edit block additions.
 - **Dependencies**: `regex` (direct, plumb-core; already in `Cargo.lock`) and `globset` (added to
   the core's dependencies; already a workspace dependency of the CLI). One-line reasons in
-  research R6, R9.
+  research R6, R9. No `regex-syntax` (R6 uses a lexical subset check).
 - **Testing**: test-first as 001–005: hand-written fixtures and goldens (insta), determinism
   sweep `sweep_006`, gungraun gate, a seeded synthetic onboarding fixture, and an agent A/B run
   as final acceptance.
@@ -59,7 +59,7 @@ additive JSON format 1; no change to any existing finding, exit code or result f
 without the new inputs (SC-010).
 
 **Scale/Scope**: 1 new subcommand (`notlink`) and 2 new modes of `mentions`; 2 new MCP tools;
-9 new finding rule codes; 1 new schema table; 1 new corpus-root file; 1 new address form (US6);
+8 new finding rule codes; 1 new schema table; 1 new corpus-root file; 1 new address form (US6);
 about 65 FRs.
 
 ## Constitution Check
@@ -90,6 +90,9 @@ Pre-design check (2026-11-29):
 **Under strain (no violation)**:
 - **V / 001 FR-008**: markdown link destinations become mention evidence. They still never create
   an edge; 001/FR-008 is unchanged and tested (the `ordinary-links` fixture result is unchanged).
+- **III**: undefined citations are advisory by default (clarification FR-034). A citation in prose
+  is not a declared reference, so Principle III's "unresolved reference is an error" does not
+  apply; a numbering opts into `undefined = "finding"` where it should fail loudly.
 - **I**: entry recognition depends on table and list structure from pulldown-cmark, already the
   parser of record; canon uses the same `options()` (research R1).
 
