@@ -51,6 +51,7 @@ fn json_of(out: &common::Output) -> Value {
 const ENTRY: &str = "procedures/dunning.md:29:49  proc-dunning#step-2 names rule-payment-terms#standard-term (address), no declared reference
   link:  plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term
   or mark as a plain mention:  <!-- plumb:mention rule-payment-terms#standard-term -->
+  or record as not a link:  plumb notlink proc-dunning#step-2 rule-payment-terms#standard-term --text rule-payment-terms#standard-term --reason '<why it is not a link>'
 ";
 const ADVISORY: &str = "Mentions are advisory: they never fail validate, check, lock or CI.";
 
@@ -66,7 +67,8 @@ fn mention(line: u32, status: &str) -> Value {
         "status": status,
         "ref_type": null,
         "link_command": "plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
-        "marker": "<!-- plumb:mention rule-payment-terms#standard-term -->"
+        "marker": "<!-- plumb:mention rule-payment-terms#standard-term -->",
+        "notlink_command": "plumb notlink proc-dunning#step-2 rule-payment-terms#standard-term --text rule-payment-terms#standard-term --reason '<why it is not a link>'"
     })
 }
 
@@ -76,10 +78,12 @@ fn result(targets: &[&str], touched: bool, all: bool, entries: Value, counts: [u
         "entries": entries,
         "unused_markers": [],
         "ambiguous_names": [],
-        "counts": {"unlinked": counts[0], "linked": counts[1], "marked": counts[2]},
+        "counts": {"unlinked": counts[0], "linked": counts[1], "marked": counts[2], "dismissed": 0},
         "config": {"addresses": null, "terms": null, "names": []},
         "graph_findings": 0,
-        "refused": null
+        "refused": null,
+        "unused_notlinks": [],
+        "notlinks_problems": []
     })
 }
 
@@ -213,6 +217,7 @@ fn touched_only() {
             "procedures/credit-note.md:25:6  proc-credit-note#step-2 names rule-reminders (address), no declared reference
   link:  plumb link proc-credit-note#step-2 '<requires|see-also|uses-term>' rule-reminders
   or mark as a plain mention:  <!-- plumb:mention rule-reminders -->
+  or record as not a link:  plumb notlink proc-credit-note#step-2 rule-reminders --text rule-reminders --reason '<why it is not a link>'
 1 unlinked mention (0 linked, 0 marked). {ADVISORY}\n"
         )
     );
@@ -527,7 +532,7 @@ fn path_mentions_fixture() {
     assert_eq!(got, want);
     assert_eq!(
         v["result"]["counts"],
-        json!({"unlinked": 13, "linked": 1, "marked": 1})
+        json!({"unlinked": 13, "linked": 1, "marked": 1, "dismissed": 0})
     );
     // FR-014: advisory; validate is clean and no path creates an edge.
     let validate = plumb(&["--format", "json", "validate"], &dir);
@@ -629,4 +634,73 @@ fn path_mentions_in_pre_006_fixtures() {
             "linked"
         )]
     );
+}
+
+/// 006 US3 scenarios 6 and 7 (FR-027, FR-028) on `tests/fixtures/names-scoped` (README there):
+/// names are matched only in their scope; one value with disjoint scopes is matched in each
+/// scope and is not ambiguous; a value ambiguous in one scope is matched in another; case
+/// `ignore` matches every spelling, the default only the exact bytes.
+#[test]
+fn scoped_names() {
+    let dir = fixture_dir("names-scoped");
+    let out = assert_deterministic(&["--format", "json", "mentions", "--all"], &dir);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let v = json_of(&out);
+    let got: Vec<(String, u64, u64, String, String)> = v["result"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            assert_eq!(m["kind"], "name");
+            assert_eq!(m["status"], "unlinked");
+            (
+                m["path"].as_str().unwrap().to_string(),
+                m["line"].as_u64().unwrap(),
+                m["column"].as_u64().unwrap(),
+                m["target"].as_str().unwrap().to_string(),
+                m["text"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    let row = |p: &str, l: u64, c: u64, t: &str, x: &str| {
+        (p.to_string(), l, c, t.to_string(), x.to_string())
+    };
+    assert_eq!(
+        got,
+        [
+            // `Ledger` in policies: the label of def-ledger; `ledger` is no mention (exact).
+            row("policies/payments.md", 8, 28, "def-ledger", "Ledger"),
+            // Case `ignore`: three spellings, each as written.
+            row("policies/payments.md", 10, 5, "def-glossary", "glossary"),
+            row("policies/payments.md", 10, 19, "def-glossary", "Glossary"),
+            row("policies/payments.md", 10, 36, "def-glossary", "GLOSSARY"),
+            // In a rule: the short names of the registers.
+            row("rules/payments.md", 8, 11, "register-ledger", "Ledger"),
+            row("rules/payments.md", 9, 22, "register-vault", "Vault"),
+            row("rules/payments.md", 10, 9, "def-glossary", "Glossary"),
+        ]
+    );
+    // `Vault` is ambiguous in policies only: listed once.
+    assert_eq!(
+        v["result"]["ambiguous_names"],
+        json!([{"name": "Vault", "field": "label", "documents": ["def-vault-a", "def-vault-b"]}])
+    );
+    // The inbound scan (impact) agrees with the full scan, scoped and folded.
+    let v = json_of(&plumb(
+        &["--format", "json", "impact", "def-glossary"],
+        &dir,
+    ));
+    let at: Vec<(u64, u64)> = v["result"]["mentions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| (m["line"].as_u64().unwrap(), m["column"].as_u64().unwrap()))
+        .collect();
+    assert_eq!(at, [(10, 5), (10, 19), (10, 36), (10, 9)]);
+    let v = json_of(&plumb(
+        &["--format", "json", "impact", "register-ledger"],
+        &dir,
+    ));
+    assert_eq!(v["result"]["mentions"].as_array().unwrap().len(), 1);
+    assert_eq!(v["result"]["mentions"][0]["path"], "rules/payments.md");
 }

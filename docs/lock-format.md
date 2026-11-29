@@ -160,6 +160,22 @@ simulate union-merged files for each row.
 - `plumb ack --prune` belongs on the main branch after `plumb lock`: pull requests need their
   acknowledgements for CI's comparison with the target branch's lock.
 
+## `plumb.notlinks`
+
+Not-a-link records (006, written by `plumb notlink`, `--prune`, `--normalize` and
+`plumb rename-id`) live in `plumb.notlinks` next to `plumb.acks`: one JSON line per record
+(`from`, `to`, `text`, `reason`) after the header `{"plumb_notlinks":1}`, sorted by
+(`from`, `to`, `text`), deduplicated, never written through a symbolic link. The format and its
+problems (`notlinks.not-canonical`, `notlinks.conflict`, `notlinks.malformed`, defined as the
+`acks.*` cases) are specified in
+[`specs/006-corpus-onboarding/contracts/files.md`](../specs/006-corpus-onboarding/contracts/files.md);
+`docs/mentions.md` ("Not a link") explains their use. Unlike `plumb.acks`, the file is read only
+by the mention commands (`mentions`, `notlink`, `status`), the advisory mention lists of
+`impact`, `requirements` and the post-edit hook, and `rename-id`; `validate`, `lock`, `stale`,
+`check` and the stop hook never read it, and its problems are never validation findings. Add
+`plumb.notlinks merge=union` to `.gitattributes` and run `plumb notlink --normalize` after a
+union merge.
+
 ## `plumb.escalations`
 
 Escalations (questions that wait on the user, written by `plumb escalate`) live in

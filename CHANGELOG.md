@@ -30,6 +30,21 @@
   document types.
 - **Fix, `plumb new`**: a document type with `dir = "."` writes `<slug>.md` at the corpus root;
   it panicked before.
+- **Not-a-link records** (`plumb.notlinks`): `plumb notlink <from> <to> --text <text> --reason
+  <why>` records that a mention is not a link, without editing the text; `--prune` removes
+  records whose mention is gone, `--normalize` repairs a union merge (add `plumb.notlinks
+  merge=union` to `.gitattributes`). A recorded mention has the new status `dismissed`: listed
+  only by `plumb mentions --all`, never by the hooks, `impact`, `requirements` or MCP, and not
+  counted as unlinked by `status`. Mentions gain `notlink_command`; the `mentions` result gains
+  `counts.dismissed`, `unused_notlinks` and `notlinks_problems`; `impact`, `requirements` and
+  `status` gain `notlinks_problems` (only when there are problems), `rename-id` too for the
+  malformed lines it kept. New MCP tool `notlink`. Only the mention commands, the advisory lists
+  of `impact`, `requirements` and the post-edit hook, and `rename-id` read the file: `validate`,
+  `lock`, `stale`, `check` and the stop hook never do.
+- **Scoped and case-insensitive names**: an entry of `[mentions] names` may be a table
+  `{ field, scope, case }`; `scope` lists path globs and `type:<doc_type>` entries of the
+  mentioning files, `case = "ignore"` matches every spelling. A value is ambiguous only in the
+  files that see several of its documents.
 
 ## 0.1.1
 

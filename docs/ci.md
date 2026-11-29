@@ -71,11 +71,13 @@ files, not whether the host loaded them.
 ```text
 plumb.acks merge=union
 plumb.escalations merge=union
+plumb.notlinks merge=union
 ```
 
-Both files hold one entry per line, so entries added on different branches merge without
-conflicts. After a union merge, run `plumb ack --normalize` and `plumb escalate --normalize`
-(`plumb validate` reports `acks.not-canonical` / `escalations.not-canonical` until then).
+All three files hold one entry per line, so entries added on different branches merge without
+conflicts. After a union merge, run `plumb ack --normalize`, `plumb escalate --normalize` and
+`plumb notlink --normalize` (`plumb validate` reports `acks.not-canonical` /
+`escalations.not-canonical` until then; `plumb mentions` reports `notlinks.not-canonical`).
 `plumb.lock` is not union-merged: after a conflict take either side and run `plumb lock`.
 
 ## plumb's own CI

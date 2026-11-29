@@ -17,6 +17,13 @@
 //! pre-006 fixtures with code spans or link destinations naming corpus files; their path
 //! mentions are pinned by hand in `cli_mentions.rs` (`path_mentions_in_pre_006_fixtures`).
 //! `validate`, `graph` and `lock` stay byte-identical everywhere (FR-014).
+//!
+//! Rewritten in US3 (not-a-link records, FR-022, contracts/cli.md): `mentions --all` of every
+//! fixture, whose result gains `counts.dismissed`, `unused_notlinks` and `notlinks_problems` and
+//! whose mentions gain `notlink_command` (the third resolution); no exit code changed, and
+//! `validate`, `graph`, `status` and `lock` stay byte-identical (none of them reads
+//! `plumb.notlinks`, and status's `notlinks_problems` is absent when empty). The new
+//! `mentions-schema-errors` cases of the names table form (exit 3) are recorded too.
 
 mod common;
 
@@ -27,10 +34,14 @@ use common::run_cli;
 use plumb::fs::WalkdirLister;
 
 /// Fixture corpora added by 006: not guarded here (their own tests pin them).
-const NEW_IN_006: [&str; 5] = [
+const NEW_IN_006: [&str; 9] = [
     "instruction-files",
     "managed-block-broken",
+    "names-scoped",
     "new-root-dir",
+    "notlinks-basic",
+    "notlinks-malformed",
+    "notlinks-union-merge",
     "onboarding",
     "path-mentions",
 ];

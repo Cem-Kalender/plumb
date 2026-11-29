@@ -163,6 +163,27 @@ pub(crate) fn dispatch(
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
         Command::Check => commands::check::run(cli, env, out),
         Command::Status => commands::status::run(cli, env, out),
+        Command::Notlink {
+            from,
+            to,
+            text,
+            reason,
+            prune,
+            normalize,
+        } => commands::notlink::run(
+            cli,
+            env,
+            commands::notlink::Args {
+                from: from.as_deref(),
+                to: to.as_deref(),
+                text: text.as_deref(),
+                reason: reason.as_deref(),
+                prune: *prune,
+                normalize: *normalize,
+            },
+            out,
+            err,
+        ),
         Command::Ack {
             dependent,
             on,
@@ -321,6 +342,21 @@ pub(crate) fn load(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> Result<Corp
         .map_err(|LoadError::Schema(errors)| emit_errors(cli, out, errors))
 }
 
+/// [`load`] for the readers of `plumb.notlinks` (006 spec FR-025): the corpus with the file
+/// read by [`fs::load_notlinks`] (`strict` for the mention-state readers).
+pub(crate) fn load_reading_notlinks(
+    cli: &Cli,
+    env: &Env<'_>,
+    out: &mut dyn Write,
+    strict: bool,
+) -> Result<Corpus, i32> {
+    let mut corpus = load(cli, env, out)?;
+    if let Ok(root) = resolve_root(cli, env) {
+        fs::load_notlinks(&root, &mut corpus, strict);
+    }
+    Ok(corpus)
+}
+
 /// Input errors as output errors (paths are corpus-relative).
 pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
     errors
@@ -387,6 +423,10 @@ pub(crate) fn located_input_errors(
                 // 002 US2: the committed snapshot cannot be read (a malformed one has lines and
                 // is a content error; the baseline's snapshot is located by `stale`).
                 (InputErrorKind::Snapshot, None) if e.path == fs::SNAPSHOT_FILE => root
+                    .as_ref()
+                    .map(|r| (r.join(&e.path), "make it a readable regular file")),
+                // 006: `plumb.notlinks` cannot be read (a malformed one has lines).
+                (InputErrorKind::Notlinks, None) => root
                     .as_ref()
                     .map(|r| (r.join(&e.path), "make it a readable regular file")),
                 (InputErrorKind::InvalidPath, _) => root.as_ref().map(|r| {

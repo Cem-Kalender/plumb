@@ -76,10 +76,18 @@
           "items": {
             "type": "string"
           }
+        },
+        "notlinks_problems": {
+          "description": "006 FR-025 (c), `rename-id` only: the malformed `plumb.notlinks` lines kept byte for\nbyte (absent when there are none).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NotlinksProblem"
+          }
         }
       },
       "required": [
-        "edits"
+        "edits",
+        "notlinks_problems"
       ]
     },
     "EditEntry": {
@@ -222,6 +230,44 @@
       "required": [
         "path",
         "line"
+      ]
+    },
+    "NotlinksProblem": {
+      "description": "contracts/cli.md `notlinks_problems`: one problem of `plumb.notlinks`.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "`notlinks.not-canonical`, `notlinks.conflict` or `notlinks.malformed`.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The 1-based line (the first line of a conflict); absent only when the file could not be\nread at all.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "lines": {
+          "description": "A conflict's lines.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
       ]
     },
     "OutputError": {

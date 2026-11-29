@@ -9,7 +9,7 @@ use plumb_core::output::Envelope;
 use crate::cli::Cli;
 use crate::commands::impact::{corpus_relative, explain_outside};
 use crate::exit::Exit;
-use crate::{Env, load, located_input_errors, render, resolve_root};
+use crate::{Env, located_input_errors, render, resolve_root};
 
 /// Exit 0 whenever the mentions were computed (unlinked mentions are never a failure), 1 when
 /// a narrowing target was refused, 5 when any input could not be read, 3 on schema errors.
@@ -21,7 +21,7 @@ pub fn run(
     all: bool,
     out: &mut dyn Write,
 ) -> i32 {
-    let corpus = match load(cli, env, out) {
+    let corpus = match crate::load_reading_notlinks(cli, env, out, true) {
         Ok(c) => c,
         Err(code) => return code,
     };

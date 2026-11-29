@@ -160,7 +160,15 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
     for m in &r.mentions {
         lines.extend(mention_lines(Some(IMPACT_MENTION), m));
     }
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines
+}
+
+/// 006 FR-025: one line per problem of `plumb.notlinks`.
+pub fn notlinks_problem_lines(p: &[plumb_core::notlinks::NotlinksProblem]) -> Vec<String> {
+    p.iter()
+        .map(|p| format!("plumb.notlinks: {}: {}", p.code, esc(&p.message)))
+        .collect()
 }
 
 /// 003 FR-026 (contracts/guide.md "Output wording"): the last line of `impact`,
@@ -205,6 +213,10 @@ pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> 
     if m.status == MentionStatus::Unlinked {
         lines.push(format!("  link:  {}", esc(&m.link_command)));
         lines.push(format!("  or mark as a plain mention:  {}", m.marker));
+        lines.push(format!(
+            "  or record as not a link:  {}",
+            esc(&m.notlink_command)
+        ));
     }
     lines
 }
@@ -239,6 +251,17 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
             docs.join(", ")
         ));
     }
+    // 006 FR-023: records that dismiss nothing (`--all`).
+    for u in &r.unused_notlinks {
+        lines.push(format!(
+            "unused not-a-link record plumb.notlinks:{}  {} names {} ({}); remove with plumb notlink --prune",
+            u.line,
+            u.from,
+            esc(&u.to),
+            esc(&serde_json::to_string(&u.text).expect("strings serialize"))
+        ));
+    }
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines
 }
 
@@ -267,8 +290,14 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
             )
         ));
     }
+    // 006: dismissed mentions are counted only when there are any (the 003 line otherwise).
+    let dismissed = if r.counts.dismissed > 0 {
+        format!(", {} not a link", r.counts.dismissed)
+    } else {
+        String::new()
+    };
     let mut s = format!(
-        "{} ({} linked, {} marked). Mentions are advisory: they never fail validate, check, lock or CI.",
+        "{} ({} linked, {} marked{dismissed}). Mentions are advisory: they never fail validate, check, lock or CI.",
         plural(r.counts.unlinked, "unlinked mention", "unlinked mentions"),
         r.counts.linked,
         r.counts.marked
@@ -371,6 +400,7 @@ pub fn requirements_lines(r: &RequirementsResult) -> Vec<String> {
     for m in &r.mentions {
         lines.extend(mention_lines(Some(REQUIREMENTS_MENTION), m));
     }
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines
 }
 
@@ -671,6 +701,48 @@ pub fn refusal_line(r: &Refusal) -> String {
     s
 }
 
+/// `notlink` text output (as `ack`'s): one line per added or pruned record, the refusal, the
+/// problems of `plumb.notlinks`, and a summary line.
+pub fn notlink_lines(r: &plumb_core::notlinks::NotlinkResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(x) = &r.refused {
+        lines.push(format!(
+            "plumb notlink: refused ({}): {}",
+            x.code,
+            esc(&x.message)
+        ));
+        lines.extend(notlinks_problem_lines(&r.notlinks_problems));
+        return lines;
+    }
+    let entry = |n: &plumb_core::notlinks::Notlink| {
+        format!(
+            "{} names {} ({}) — {}",
+            n.from,
+            esc(&n.to),
+            esc(&serde_json::to_string(&n.text).expect("strings serialize")),
+            esc(&n.reason)
+        )
+    };
+    for n in &r.added {
+        lines.push(format!("not a link: {}", entry(n)));
+    }
+    for n in &r.pruned {
+        lines.push(format!("pruned: {}", entry(n)));
+    }
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
+    lines.push(format!(
+        "plumb notlink: {} added, {} pruned{}",
+        r.added.len(),
+        r.pruned.len(),
+        if r.normalized {
+            ", plumb.notlinks normalized"
+        } else {
+            ""
+        }
+    ));
+    lines
+}
+
 /// `ack` text output: one line per added or pruned entry, the refusal, and a summary line.
 pub fn ack_lines(r: &plumb_core::acks::AckResult) -> Vec<String> {
     let mut lines = Vec::new();
@@ -930,6 +1002,7 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
         "Unlinked mentions: {} in touched files, {} in the corpus (plumb mentions --touched).",
         r.mentions.touched, r.mentions.corpus
     ));
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     if !r.inert_escalations.is_empty() {
         lines.push(format!(
             "Escalations that no longer apply ({}); remove them with plumb escalate --prune:",

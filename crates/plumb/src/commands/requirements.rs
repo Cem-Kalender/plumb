@@ -8,12 +8,12 @@ use plumb_core::requirements::{RequirementsRequest, requirements};
 use crate::cli::{Cli, Format};
 use crate::commands::impact::{corpus_relative, explain_outside};
 use crate::exit::Exit;
-use crate::{Env, load, located_input_errors, render, resolve_root};
+use crate::{Env, located_input_errors, render, resolve_root};
 
 /// Exit 0 when the requirements were computed, 1 when the target was refused, 5 when any input
 /// could not be read (contracts/cli.md).
 pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Write) -> i32 {
-    let corpus = match load(cli, env, out) {
+    let corpus = match crate::load_reading_notlinks(cli, env, out, false) {
         Ok(c) => c,
         Err(code) => return code,
     };

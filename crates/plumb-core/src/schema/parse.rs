@@ -637,7 +637,7 @@ impl Cx {
             .flat_map(|d| d.fields.keys().map(String::as_str))
             .collect();
         let mut names: Vec<NameSource> = Vec::new();
-        for name in self.string_list("mentions", t, "names").unwrap_or_default() {
+        for (name, scope, case) in self.name_entries(t, doc_types) {
             if terms.is_some_and(|tt| tt.field == name) {
                 self.err(
                     "mentions.names",
@@ -662,13 +662,150 @@ impl Cx {
                     format!("field `{name}` is listed more than once"),
                 );
             } else {
-                names.push(NameSource::exact(&name));
+                names.push(NameSource {
+                    field: name,
+                    scope,
+                    case,
+                });
             }
         }
         MentionsConfig {
             addresses,
             terms: terms_type,
             names,
+        }
+    }
+
+    /// 006 FR-027 (contracts/schema-toml.md): the entries of `[mentions] names`, each a field
+    /// name (003 string form: whole corpus, exact) or a table `{ field, scope?, case? }`. An
+    /// entry with an error is left out (the error is recorded).
+    fn name_entries(
+        &mut self,
+        t: &Table,
+        doc_types: &BTreeMap<String, DocType>,
+    ) -> Vec<(String, super::Scope, super::CaseRule)> {
+        const KEY: &str = "mentions.names";
+        let Some(value) = t.get("names") else {
+            return Vec::new();
+        };
+        let Value::Array(items) = value else {
+            self.err(
+                KEY,
+                "invalid-value",
+                "must be a list of field names or `{ field, scope, case }` tables",
+            );
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for item in items {
+            match item {
+                Value::String(f) => {
+                    out.push((f.clone(), super::Scope::All, super::CaseRule::Exact))
+                }
+                Value::Table(e) => {
+                    self.unknown_keys_hinted(KEY, e, &["field", "scope", "case"]);
+                    let field = self.string(KEY, e, "field", true);
+                    let scope = match e.get("scope") {
+                        None => Some(super::Scope::All),
+                        Some(v) => self.scope_list(&join(KEY, "scope"), v, doc_types),
+                    };
+                    let case = match e.get("case") {
+                        None => Some(super::CaseRule::Exact),
+                        Some(v) => self.case_rule(&join(KEY, "case"), v),
+                    };
+                    if let (Some(f), Some(sc), Some(c)) = (field, scope, case) {
+                        out.push((f, sc, c));
+                    }
+                }
+                _ => self.err(
+                    KEY,
+                    "invalid-value",
+                    "each entry must be a field name or a `{ field, scope, case }` table",
+                ),
+            }
+        }
+        out
+    }
+
+    /// 006 contracts/schema-toml.md "super::Scope lists": a non-empty list of corpus path globs and
+    /// `type:<doc_type>` elements (shared by names and numberings).
+    fn scope_list(
+        &mut self,
+        key: &str,
+        value: &Value,
+        doc_types: &BTreeMap<String, DocType>,
+    ) -> Option<super::Scope> {
+        let Value::Array(items) = value else {
+            self.err(
+                key,
+                "invalid-value",
+                "must be a list of path globs and `type:<doc_type>` entries",
+            );
+            return None;
+        };
+        if items.is_empty() {
+            self.err(
+                key,
+                "empty-scope",
+                "an empty scope matches nothing; omit `scope` for the whole corpus",
+            );
+            return None;
+        }
+        let mut globs = Vec::new();
+        let mut types = BTreeSet::new();
+        let mut ok = true;
+        for item in items {
+            let Value::String(text) = item else {
+                self.err(
+                    key,
+                    "invalid-value",
+                    "must be a list of path globs and `type:<doc_type>` entries",
+                );
+                return None;
+            };
+            if let Some(ty) = text.strip_prefix("type:") {
+                if doc_types.contains_key(ty) {
+                    types.insert(ty.to_string());
+                } else {
+                    let hint = crate::hints::closest(ty, doc_types.keys().map(String::as_str))
+                        .map(|s| format!(" (did you mean `type:{s}`?)"))
+                        .unwrap_or_default();
+                    self.err(
+                        key,
+                        "unknown-doc-type",
+                        format!("unknown document type `{ty}`{hint}"),
+                    );
+                    ok = false;
+                }
+            } else if let Err(e) = globset::GlobBuilder::new(text)
+                .literal_separator(true)
+                .build()
+            {
+                self.err(
+                    key,
+                    "invalid-value",
+                    format!("invalid glob `{text}`: {}", e.kind()),
+                );
+                ok = false;
+            } else {
+                globs.push(text.clone());
+            }
+        }
+        ok.then_some(super::Scope::Listed {
+            globs,
+            doc_types: types,
+        })
+    }
+
+    /// 006 `case`: `exact` or `ignore`.
+    fn case_rule(&mut self, key: &str, value: &Value) -> Option<super::CaseRule> {
+        match value.as_str() {
+            Some("exact") => Some(super::CaseRule::Exact),
+            Some("ignore") => Some(super::CaseRule::Ignore),
+            _ => {
+                self.err(key, "invalid-value", "must be `exact` or `ignore`");
+                None
+            }
         }
     }
 

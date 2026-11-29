@@ -115,6 +115,10 @@ pub struct ImpactResult {
     /// 003 (additive, FR-026): always `declared`: only declared references are followed;
     /// text that names an item without a reference is in `mentions`, never a dependent.
     pub covers: &'static str,
+    /// 006 (additive, FR-025 (b)): the problems of `plumb.notlinks` (absent when none). A
+    /// malformed line sets `complete: false`; the exit code is unchanged.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 
 /// FR-011: the unlinked mentions of `r`'s changed items and listed dependents (advisory; run
@@ -233,6 +237,7 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
         queried: true,
         mentions: Vec::new(),
         covers: "declared",
+        notlinks_problems: Vec::new(),
     };
     match resolve(corpus, &parsed, req.target) {
         Err(e) => result.refused = Some(e),
@@ -247,11 +252,13 @@ pub fn impact(corpus: &Corpus, req: &ImpactRequest<'_>) -> Impact {
     }
     // 003: advisory, after the result is final (Principle V).
     result.mentions = mentions_of(corpus, &parsed, &result);
+    let (problems, notlinks_ok) = crate::notlinks::advisory_state(corpus);
+    result.notlinks_problems = problems;
     let mut errors = corpus.input_errors.clone();
     errors.sort();
     Impact {
         result,
-        complete: validation.complete,
+        complete: validation.complete && notlinks_ok,
         errors,
     }
 }
@@ -292,6 +299,10 @@ pub fn impact_changed(corpus: &Corpus, req: &ChangedRequest<'_>) -> ImpactChange
     // 003: advisory, after the result is final (Principle V). The post-edit hook, which calls
     // `impact_changed_parsed`, shows its own mention block instead.
     run.result.mentions = mentions_of(corpus, &parsed, &run.result);
+    // 006 FR-025 (b): the advisory list may miss dismissals.
+    let (problems, notlinks_ok) = crate::notlinks::advisory_state(corpus);
+    run.result.notlinks_problems = problems;
+    run.complete &= notlinks_ok;
     run
 }
 
@@ -324,6 +335,7 @@ pub fn impact_changed_parsed(
         queried: false,
         mentions: Vec::new(),
         covers: "declared",
+        notlinks_problems: Vec::new(),
     };
     let mut file_findings = Vec::new();
     let section = Address::parse(req.target).is_some_and(|a| !a.is_file());
@@ -834,6 +846,7 @@ mod tests {
                 queried: true,
                 mentions: vec![],
                 covers: "declared",
+                notlinks_problems: vec![],
             };
             crate::work::take();
             let filter = RefFilter::hard(&c.schema);

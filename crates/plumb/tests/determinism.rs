@@ -2169,6 +2169,58 @@ fn sweep_006() {
             }
         }
     }
+    // US3 (T041): not-a-link records (canonical, union-merged, malformed) and scoped names.
+    for fixture in [
+        "notlinks-basic",
+        "notlinks-union-merge",
+        "notlinks-malformed",
+        "names-scoped",
+    ] {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["mentions"][..],
+                &["mentions", "--all"][..],
+                &["status"][..],
+                &["impact", "def-glossary"][..],
+                &["requirements", "policies-retention"][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, &fixture_dir(fixture));
+            }
+        }
+    }
+    // Writes: `notlink --normalize` of a union-merged file and `notlink` in any listing order
+    // write the same bytes.
+    for args in [
+        &["notlink", "--normalize"][..],
+        &[
+            "notlink",
+            "policies-retention#scope",
+            "def-ledger",
+            "--text",
+            "Ledger",
+            "--reason",
+            "the book",
+        ][..],
+    ] {
+        let written: Vec<String> = [(0usize, Some(1usize)), (1, Some(8)), (2, Some(1))]
+            .iter()
+            .map(|&(l, threads)| {
+                let dir = tempfile::tempdir().unwrap();
+                copy_dir(&fixture_dir("notlinks-union-merge"), dir.path());
+                let listers: [&dyn plumb::fs::Lister; 3] = [
+                    &WalkdirLister,
+                    &common::ShuffledLister { seed: 0x9e37_79b9 },
+                    &common::ShuffledLister { seed: 42 },
+                ];
+                let out = common::run_cli(args, dir.path(), listers[l], threads);
+                assert_eq!(out.code, 0, "{args:?}: {}", out.stdout);
+                std::fs::read_to_string(dir.path().join("plumb.notlinks")).unwrap()
+            })
+            .collect();
+        assert!(written.windows(2).all(|w| w[0] == w[1]), "{args:?}");
+    }
     for fmt in ["json", "text"] {
         let trees: Vec<std::collections::BTreeMap<String, String>> = [
             (0usize, Some(1usize)),

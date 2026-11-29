@@ -1,0 +1,5 @@
+{"plumb_notlinks":1}
+{"from":"policies-retention#scope","to":"def-glossary","text":"Glossary","reason":"the word, not the document"}
+{"plumb_notlinks":1}
+{"from":"policies-access#scope","to":"def-glossary","text":"Glossary","reason":"the page, not the document"}
+{"from":"policies-retention#scope","to":"def-glossary","text":"Glossary","reason":"the word, not the document"}

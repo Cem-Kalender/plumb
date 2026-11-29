@@ -78,6 +78,10 @@ pub struct RequirementsResult {
     /// 003 (additive, FR-026): always `declared`: only declared references are followed;
     /// text that names an item without a reference is in `mentions`, never a requirement.
     pub covers: &'static str,
+    /// 006 (additive, FR-025 (b)): the problems of `plumb.notlinks` (absent when none). A
+    /// malformed line sets `complete: false`; the exit code is unchanged.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 
 /// A requirements run: the result, whether all input was processed, and the input errors.
@@ -102,6 +106,7 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
         refused: None,
         mentions: Vec::new(),
         covers: "declared",
+        notlinks_problems: Vec::new(),
     };
     let mut queried: Option<Address> = None;
     match crate::impact::resolve(corpus, &parsed, req.target) {
@@ -139,11 +144,15 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
     if let Some(item) = &queried {
         result.mentions = crate::mentions::unlinked_in(corpus, &parsed, item);
     }
+    let (problems, notlinks_ok) = crate::notlinks::advisory_state(corpus);
+    result.notlinks_problems = problems;
     let mut errors = corpus.input_errors.clone();
     errors.sort();
     Requirements {
         result,
-        complete: corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
+        complete: corpus.input_errors.is_empty()
+            && parsed.documents.iter().all(|d| d.complete)
+            && notlinks_ok,
         errors,
     }
 }

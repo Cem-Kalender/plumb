@@ -76,13 +76,15 @@ A mention of item T in mentioning item N is
 1. **linked** when N, a section enclosing N, or N's file declares a reference of any type (hard
    or soft, frontmatter or marker) to T, to a node enclosing T, or to a node inside T;
 2. else **marked** when a mention marker naming T or a node enclosing T applies to it;
-3. else **unlinked**.
+3. else **dismissed** when `plumb.notlinks` has a record with its key (below);
+4. else **unlinked**.
 
-Only unlinked mentions are reported by default.
+Only unlinked mentions are reported by default; `--all` also lists linked, marked and dismissed
+ones.
 
 ## Resolving a mention
 
-Each unlinked mention comes with both resolutions:
+Each unlinked mention comes with three resolutions:
 
 - **Declare the reference** when the text depends on or refers to the named item:
   `plumb link <source> <type> <target>`. Whether the reference is hard (changes to the target
@@ -111,7 +113,42 @@ Each unlinked mention comes with both resolutions:
   does not parse is `marker.malformed`. `plumb rename-id` rewrites mention markers like
   reference markers.
 
-There is no other way to dismiss a mention: no ignore list, no configuration.
+- **Record that it is not a link** (006), without editing the text:
+  `plumb notlink <source> <target> --text <text> --reason <why>` (the mention's
+  `notlink_command`, with the reason to fill in). See "Not a link" below.
+
+## Not a link (`plumb.notlinks`)
+
+`plumb.notlinks`, at the corpus root next to `plumb.acks`, holds reviewed "not a link" decisions,
+one JSON line per record after a header line, sorted by key and deduplicated:
+
+```jsonl
+{"plumb_notlinks":1}
+{"from":"policies-retention#scope","to":"def-glossary","text":"Glossary","reason":"the word, not the document"}
+```
+
+The key is (`from`, `to`, `text`): the mentioning item, the mentioned item and the mention's
+text exactly as `plumb mentions` shows it (for a path mention the path as written). A record
+applies while an unlinked mention with its key exists, whatever else changes in the mentioning
+item; the mention is then **dismissed**: not listed without `--all`, not shown by the hooks,
+`impact`, `requirements` or MCP, and not counted as unlinked by `status`. A record whose mention
+is gone (the text was removed, or a reference or mention marker now covers it) is **unused**:
+`plumb mentions --all` lists it in `unused_notlinks`, and `plumb notlink --prune` removes exactly
+the unused records. `plumb notlink` refuses a key that is not a current unlinked mention.
+
+Only `plumb notlink` (`--prune`, `--normalize`) and `plumb rename-id` write the file, always in
+canonical form. Add `plumb.notlinks merge=union` to `.gitattributes`; after a union merge,
+`plumb notlink --normalize` repairs the order. The readers report its problems in
+`notlinks_problems` (`notlinks.not-canonical`, `notlinks.conflict`, `notlinks.malformed`),
+never as validation findings: a malformed line is an input error (exit 5, the result still
+printed) for `plumb mentions`, `plumb status` and `plumb notlink`, and only makes the mention
+lists of `impact`, `requirements` and the post-edit hook incomplete (`complete: false`, exit code
+unchanged). `validate`, `lock`, `stale`, `check` and the stop hook never read the file, so a
+record never changes their results. `rename-id` rewrites the records and keeps malformed lines as
+they are.
+
+A record is reviewed in the diff like a mention marker. Never record a real dependency as not a
+link: declare the reference instead.
 
 ## `[mentions]` in `plumb.toml`
 
@@ -126,13 +163,33 @@ Without the table only address mentions are reported, with no suggested type. An
 reference type or field, `terms` without `[terms]`, a duplicate or the terms field in `names`,
 or an unknown key is a schema error (exit 3).
 
+An entry of `names` may also be a table (006) that limits where its values are matched and how:
+
+```toml
+names = [
+  "code",                                                          # whole corpus, exact
+  { field = "label", scope = ["policies/**", "type:rule"], case = "ignore" },
+]
+```
+
+- `scope`: path globs (as in `[corpus]`) and `type:<doc_type>` entries naming the **mentioning**
+  files in which the names are matched; omitted: the whole corpus. An empty list, an unknown
+  type or a bad glob is a schema error.
+- `case`: `exact` (default, byte for byte) or `ignore` (each character lowercased, whitespace
+  runs as one space; the mention's `text` stays as written).
+
+A value is resolved per mentioning file among the documents that carry it through a name field
+whose scope contains the file: one is a `name` mention; several are ambiguous for that file only
+(`ambiguous_names` lists each value once per set of candidates) and never matched. So one label
+used by two documents with disjoint scopes is matched in each scope and is not ambiguous.
+
 ## Where mentions are shown
 
 | Where | What |
 |-------|------|
-| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked and marked ones and unused markers. Counts per status, ambiguous names. Exit 0; 1 for a refused target. |
+| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked, marked and dismissed ones, unused markers and unused not-a-link records. Counts per status, ambiguous names, `notlinks_problems`. Exit 0; 1 for a refused target; 5 for a malformed `plumb.notlinks` line (result still printed). |
 | Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items. Cut first under the output cap. |
 | `plumb impact` | `mentions`: unlinked mentions, in other documents, of the queried items and of every listed dependent (a what-if question about a regulation reaches the rule text that names its dependent). |
 | `plumb requirements` | `mentions`: unlinked mentions in the queried item's own text. |
 | `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. |
-| MCP | the `mentions` tool; `mentions` in the `impact`, `requirements` and `status` results. |
+| MCP | the `mentions` and `notlink` tools; `mentions` in the `impact`, `requirements` and `status` results. |

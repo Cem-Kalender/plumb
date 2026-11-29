@@ -1514,3 +1514,127 @@ fn guidance_says_what_the_result_covers() {
     let r = mcp_call(dir.path(), "stale", json!({}));
     assert_eq!(r["structuredContent"]["result"]["covers"], "declared-hard");
 }
+
+// --- 006 US3 (T035): the `notlink` tool and the FR-025 readers ------------------------------
+
+/// The `notlink` tool runs `plumb notlink` (record, prune, normalize) with the CLI's JSON, exit
+/// code and written files; a wrong combination of arguments is an argument error.
+#[test]
+fn notlink_tool_matches_the_cli() {
+    let none = |_: &Path| {};
+    let (from, to) = ("proc-dunning#step-2", "rule-payment-terms#standard-term");
+    let r = equivalent(
+        none,
+        "notlink",
+        json!({"from": from, "to": to, "text": to, "reason": "an example, not a dependency"}),
+        &[
+            "notlink",
+            from,
+            to,
+            "--text",
+            to,
+            "--reason",
+            "an example, not a dependency",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    assert_eq!(r["structuredContent"]["result"]["added"][0]["from"], from);
+    let r = equivalent(
+        none,
+        "notlink",
+        json!({"from": from, "to": to, "text": "standard term", "reason": "r"}),
+        &[
+            "notlink",
+            from,
+            to,
+            "--text",
+            "standard term",
+            "--reason",
+            "r",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    assert_eq!(
+        r["structuredContent"]["result"]["refused"]["code"],
+        "notlink.no-mention"
+    );
+    let unsorted = |d: &Path| {
+        std::fs::write(
+            d.join("kb/plumb.notlinks"),
+            format!(
+                "{{\"plumb_notlinks\":1}}\n{{\"from\":\"{from}\",\"to\":\"{to}\",\"text\":\"{to}\",\"reason\":\"r\"}}\n{{\"from\":\"a\",\"to\":\"b\",\"text\":\"gone\",\"reason\":\"r\"}}\n"
+            ),
+        )
+        .unwrap();
+    };
+    let r = equivalent(
+        unsorted,
+        "notlink",
+        json!({"normalize": true}),
+        &["notlink", "--normalize"],
+    );
+    assert_eq!(r["structuredContent"]["result"]["normalized"], true);
+    let r = equivalent(
+        unsorted,
+        "notlink",
+        json!({"prune": true}),
+        &["notlink", "--prune"],
+    );
+    assert_eq!(
+        r["structuredContent"]["result"]["pruned"][0]["text"],
+        "gone"
+    );
+    // The dismissed mention is gone from the mentions tool, as from the CLI.
+    let r = equivalent(unsorted, "mentions", json!({}), &["mentions"]);
+    assert_eq!(r["structuredContent"]["result"]["counts"]["dismissed"], 1);
+    assert_eq!(r["structuredContent"]["result"]["entries"], json!([]));
+    let dir = project();
+    for args in [
+        json!({}),
+        json!({"from": from, "to": to, "text": to}),
+        json!({"prune": true, "normalize": true}),
+        json!({"prune": true, "from": from}),
+    ] {
+        let r = mcp_call(dir.path(), "notlink", args.clone());
+        assert_eq!(r["isError"], true, "{args}");
+    }
+}
+
+/// FR-025 through the tools: a malformed line is an input error for `mentions` and `status`
+/// (exit 5, result included), and only `complete: false` for `impact` and `requirements`.
+#[test]
+fn malformed_notlinks_through_the_tools() {
+    let malformed = |d: &Path| {
+        std::fs::write(
+            d.join("kb/plumb.notlinks"),
+            "{\"plumb_notlinks\":1}\nnot json\n",
+        )
+        .unwrap();
+    };
+    for (tool, args, cli_args, code) in [
+        ("mentions", json!({}), &["mentions"][..], 5),
+        ("status", json!({}), &["status"], 5),
+        (
+            "impact",
+            json!({"target": "rule-payment-terms#standard-term"}),
+            &["impact", "rule-payment-terms#standard-term"],
+            0,
+        ),
+        (
+            "requirements",
+            json!({"target": "proc-dunning#step-2"}),
+            &["requirements", "proc-dunning#step-2"],
+            0,
+        ),
+    ] {
+        let r = equivalent(malformed, tool, args, cli_args);
+        let sc = &r["structuredContent"];
+        assert_eq!(sc["exit_code"], code, "{tool}");
+        assert_eq!(sc["complete"], false, "{tool}");
+        assert_eq!(
+            sc["result"]["notlinks_problems"][0]["code"], "notlinks.malformed",
+            "{tool}"
+        );
+        assert_eq!(r["isError"], code == 5, "{tool}");
+    }
+}

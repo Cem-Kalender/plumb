@@ -13,6 +13,7 @@ use plumb_core::{Corpus, InputError, InputErrorKind};
 use rayon::prelude::*;
 
 pub const SCHEMA_FILE: &str = "plumb.toml";
+pub use plumb_core::notlinks::NOTLINKS_FILE;
 pub use plumb_core::{ACKS_FILE, ESCALATIONS_FILE, LOCK_FILE, SNAPSHOT_FILE};
 
 /// One entry of a directory listing, relative to the corpus root.
@@ -407,6 +408,30 @@ fn load_state_files(root: &Path, corpus: &mut Corpus) {
     corpus.input_errors.sort();
 }
 
+/// 006 (spec FR-025, research R10): read `plumb.notlinks` into `corpus`. Called only by the
+/// readers of FR-025, never by [`load_corpus`]: with `strict` (the mention-state readers
+/// `mentions`, `status`, `notlink`) a malformed line or an unreadable file is the input error
+/// `notlinks` (exit 5); otherwise (`impact`, `requirements`, the post-edit hook, `rename-id`)
+/// problems are only reported in `notlinks_problems`. Absent = no records.
+pub fn load_notlinks(root: &Path, corpus: &mut Corpus, strict: bool) {
+    match read_optional(&root.join(NOTLINKS_FILE)) {
+        Ok(Some(text)) => corpus.set_notlinks(&text, strict),
+        Ok(None) => {}
+        Err(message) => {
+            if strict {
+                corpus.input_errors.push(InputError {
+                    path: NOTLINKS_FILE.into(),
+                    kind: InputErrorKind::Notlinks,
+                    line: None,
+                    message: message.clone(),
+                });
+                corpus.input_errors.sort();
+            }
+            corpus.notlinks_unreadable = Some(message);
+        }
+    }
+}
+
 /// The snapshot supplied with an explicit baseline (002 FR-017, contracts/cli.md `stale`):
 /// `--baseline-snapshot` (relative to the working directory; must exist), else the
 /// `plumb.snapshot` next to the baseline lock (optional). `Ok(None)` when neither exists; the
@@ -701,6 +726,7 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
         (ACKS_FILE, &plan.acks),
         (ESCALATIONS_FILE, &plan.escalations),
         (SNAPSHOT_FILE, &plan.snapshot),
+        (NOTLINKS_FILE, &plan.notlinks),
     ] {
         if let Some(t) = text {
             match check_no_symlinks(root, name) {

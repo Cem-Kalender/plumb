@@ -49,7 +49,7 @@ fn run(
     out: &mut dyn Write,
     plan: impl FnOnce(&Corpus) -> Edit,
 ) -> i32 {
-    let corpus = match load(cli, env, out) {
+    let mut corpus = match load(cli, env, out) {
         Ok(c) => c,
         Err(code) => return code,
     };
@@ -57,6 +57,10 @@ fn run(
         Ok(r) => r,
         Err(_) => unreachable!("load resolved the root"),
     };
+    // 006 FR-025 (c): rename-id rewrites `plumb.notlinks` (never refusing because of it).
+    if command == "rename-id" {
+        crate::fs::load_notlinks(&root, &mut corpus, false);
+    }
     let e = plan(&corpus);
     let mut errors = located_input_errors(cli, env, &e.errors, None);
     let mut complete = e.complete;

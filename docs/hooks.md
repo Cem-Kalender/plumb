@@ -56,10 +56,11 @@ Example (also in `examples/claude-code/settings.json`):
   tool name that does not exist simply never matches.
 - **`plumb` on the PATH**: the command must find the plumb binary; use an absolute path to it
   if it is not on the PATH of the shell Claude Code runs hooks in.
-- **`.gitattributes`**: add `plumb.acks merge=union` and `plumb.escalations merge=union`, so
-  acknowledgements and escalations added on different branches merge without conflicts. After a
-  union merge, run `plumb ack --normalize` and `plumb escalate --normalize` (`plumb validate`
-  reports `acks.not-canonical` / `escalations.not-canonical` until then).
+- **`.gitattributes`**: add `plumb.acks merge=union`, `plumb.escalations merge=union` and
+  `plumb.notlinks merge=union`, so acknowledgements, escalations and not-a-link records added on
+  different branches merge without conflicts. After a union merge, run `plumb ack --normalize`,
+  `plumb escalate --normalize` and `plumb notlink --normalize` (`plumb validate` reports
+  `acks.not-canonical` / `escalations.not-canonical` until then).
 
 ## Root resolution and the working directory
 

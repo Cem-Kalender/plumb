@@ -85,7 +85,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 15] = [
+const SPECS: [Spec; 16] = [
     Spec {
         name: "status",
         command: "status",
@@ -308,8 +308,29 @@ const SPECS: [Spec; 15] = [
             list("entries", TextMap::Always),
             list("unused_markers", TextMap::Always),
             list("ambiguous_names", TextMap::Always),
+            list("unused_notlinks", TextMap::Always),
         ],
         narrow: "call mentions with `targets`, `touched` or `limit`",
+        filter_text: false,
+    },
+    // 006 (contracts/mcp.md): `from`, `to`, `text`, `reason`; or `prune`; or `normalize`.
+    Spec {
+        name: "notlink",
+        command: "notlink",
+        params: &[
+            ("from", Kind::Str, false),
+            ("to", Kind::Str, false),
+            ("text", Kind::Str, false),
+            ("reason", Kind::Str, false),
+            ("prune", Kind::Bool, false),
+            ("normalize", Kind::Bool, false),
+        ],
+        write: true,
+        lists: &[
+            list("added", TextMap::Always),
+            list("pruned", TextMap::Always),
+        ],
+        narrow: "run the command below",
         filter_text: false,
     },
     // 003 US3: the profile is cut by its own rule (pairs inside each reference type, then
@@ -407,6 +428,22 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
     }
     for (k, _, required) in spec.params {
         if *required && !args.contains_key(*k) {
+            return Err(bad(k, format!("missing required argument `{k}`")));
+        }
+    }
+    if spec.name == "notlink" {
+        let has = |k: &str| args.contains_key(k);
+        let on = |k: &str| args.get(k).and_then(Value::as_bool).unwrap_or(false);
+        let record = ["from", "to", "text", "reason"];
+        let any = record.iter().any(|k| has(k));
+        let modes = usize::from(any) + usize::from(on("prune")) + usize::from(on("normalize"));
+        if modes != 1 {
+            return Err(bad(
+                "prune",
+                "give `from`, `to`, `text` and `reason` (one record), or `prune: true`, or `normalize: true`".into(),
+            ));
+        }
+        if any && let Some(k) = record.iter().find(|k| !has(k)) {
             return Err(bad(k, format!("missing required argument `{k}`")));
         }
     }
@@ -575,6 +612,24 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             argv.extend(["--".to_string(), s("dependent")]);
             // Lists the acknowledgements: what `ack` reports.
             (argv, vec!["stale".into()])
+        }
+        "notlink" => {
+            let argv = if a.flag("prune") {
+                vec!["notlink".to_string(), "--prune".to_string()]
+            } else if a.flag("normalize") {
+                vec!["notlink".to_string(), "--normalize".to_string()]
+            } else {
+                vec![
+                    "notlink".to_string(),
+                    format!("--text={}", s("text")),
+                    format!("--reason={}", s("reason")),
+                    "--".to_string(),
+                    s("from"),
+                    s("to"),
+                ]
+            };
+            // Lists the records and the mentions they dismiss.
+            (argv, vec!["mentions".into(), "--all".into()])
         }
         "new" => {
             let mut argv = vec!["new".to_string(), format!("--title={}", s("title"))];
@@ -1004,6 +1059,12 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 None,
             ),
             "ack" => ("none", "Acknowledged in plumb.acks.".into(), None),
+            "notlink" if code == 1 => (
+                "fix-error",
+                "The not-a-link record was refused: see `result.refused`.".into(),
+                None,
+            ),
+            "notlink" => ("none", "Done; plumb.notlinks is up to date.".into(), None),
             "new" | "link" | "rename_id" if code == 1 => (
                 "fix-error",
                 format!(
@@ -1066,7 +1127,7 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
             ),
             "mentions" if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0 => (
                 "link-mentions",
-                "For each unlinked mention: declare the reference (`link_command`, or the link tool) when the text depends on or refers to the named item, otherwise mark it as a plain mention (`marker`). Mentions are advisory: they never block.".into(),
+                "For each unlinked mention: declare the reference (`link_command`, or the link tool) when the text depends on or refers to the named item, otherwise mark it as a plain mention (`marker`) or record that it is not a link (`notlink_command`, or the notlink tool). Mentions are advisory: they never block.".into(),
                 Some("plumb mentions".into()),
             ),
             "mentions" => ("none", "No unlinked mentions.".into(), None),

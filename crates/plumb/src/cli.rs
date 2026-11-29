@@ -77,7 +77,8 @@ pub enum Command {
         /// Only mentioning items in files changed since the baseline lock.
         #[arg(long)]
         touched: bool,
-        /// Also list linked and marked mentions and unused mention markers.
+        /// Also list linked, marked and dismissed mentions, unused mention markers and unused
+        /// not-a-link records.
         #[arg(long)]
         all: bool,
     },
@@ -115,6 +116,24 @@ pub enum Command {
         caveat: Option<String>,
         #[arg(long)]
         prune: bool,
+        #[arg(long)]
+        normalize: bool,
+    },
+    /// Record that a mention is not a link (plumb.notlinks); prune or normalize the records.
+    Notlink {
+        /// The mentioning item (`<id>` or `<id>#<anchor>`).
+        from: Option<String>,
+        /// The mentioned item.
+        to: Option<String>,
+        /// The mention's text, exactly as `plumb mentions` shows it.
+        #[arg(long)]
+        text: Option<String>,
+        #[arg(long)]
+        reason: Option<String>,
+        /// Remove the records that no longer apply to a mention.
+        #[arg(long)]
+        prune: bool,
+        /// Rewrite plumb.notlinks in canonical form (after a union merge).
         #[arg(long)]
         normalize: bool,
     },
@@ -290,6 +309,7 @@ impl Command {
             Command::Status => "status",
             Command::Lock { .. } => "lock",
             Command::Ack { .. } => "ack",
+            Command::Notlink { .. } => "notlink",
             Command::Escalate { .. } => "escalate",
             Command::New { .. } => "new",
             Command::Link { .. } => "link",

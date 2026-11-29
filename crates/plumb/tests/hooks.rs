@@ -895,7 +895,7 @@ fn post_edit_s3_shows_article_3_after_the_dependents() {
     let tail: Vec<&str> = ctx
         .lines()
         .rev()
-        .take(6)
+        .take(7)
         .collect::<Vec<_>>()
         .into_iter()
         .rev()
@@ -905,10 +905,11 @@ fn post_edit_s3_shows_article_3_after_the_dependents() {
         [
             "plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:",
             r"direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n",
-            "Named without a declared reference (advisory; link it or mark it as a plain mention):",
+            "Named without a declared reference (advisory; link it, mark it as a plain mention, or record that it is not a link):",
             "- procedures/dunning.md:29 proc-dunning#step-2 names rule-payment-terms#standard-term",
             "  link: plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
             "  or mark: <!-- plumb:mention rule-payment-terms#standard-term -->",
+            "  or not a link: plumb notlink proc-dunning#step-2 rule-payment-terms#standard-term --text rule-payment-terms#standard-term --reason '<why it is not a link>'",
         ]
     );
     assert!(ctx.contains(&format!(
@@ -1295,8 +1296,7 @@ fn stop_blocked_names_escalated_passed_on_pair_with_origin() {
 
 // ---- 003 T023: the mention block of the post-edit hook (FR-010, contracts/cli.md) ----------
 
-const MENTION_HEAD: &str =
-    "Named without a declared reference (advisory; link it or mark it as a plain mention):";
+const MENTION_HEAD: &str = "Named without a declared reference (advisory; link it, mark it as a plain mention, or record that it is not a link):";
 
 /// US1 scenario 4: an edit of `procedures/dunning.md` (step 3) lists the unlinked mention in
 /// that file (`proc-dunning#step-2`, line 29), after the dependents and their declared-only
@@ -1310,7 +1310,7 @@ fn post_edit_lists_the_mentions_in_the_edited_file() {
         dir.path(),
         &stdin("post-edit.json", dir.path(), &file),
     ));
-    let tail: Vec<&str> = ctx.lines().rev().take(5).collect::<Vec<_>>();
+    let tail: Vec<&str> = ctx.lines().rev().take(6).collect::<Vec<_>>();
     assert_eq!(
         tail.into_iter().rev().collect::<Vec<_>>(),
         [
@@ -1319,6 +1319,7 @@ fn post_edit_lists_the_mentions_in_the_edited_file() {
             "- procedures/dunning.md:29 proc-dunning#step-2 names rule-payment-terms#standard-term",
             "  link: plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
             "  or mark: <!-- plumb:mention rule-payment-terms#standard-term -->",
+            "  or not a link: plumb notlink proc-dunning#step-2 rule-payment-terms#standard-term --text rule-payment-terms#standard-term --reason '<why it is not a link>'",
         ]
     );
 }

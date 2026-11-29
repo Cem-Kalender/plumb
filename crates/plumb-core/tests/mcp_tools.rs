@@ -242,7 +242,7 @@ fn expected_inputs() -> Value {
         },
         {
             "name": "mentions",
-            "description": "Lists text that names a document or section without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.",
+            "description": "Lists text that names a document or section without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it; otherwise mark it as a plain mention with the given marker, or record that it is not a link with `notlink`. Advisory: never blocks.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -252,8 +252,24 @@ fn expected_inputs() -> Value {
                         "description": "Only mentions in these files (corpus-relative paths), documents (IDs) or sections (`<id>#<anchor>`), their sections included."
                     },
                     "touched": {"type": "boolean", "description": "Only mentions in files changed since the baseline lock."},
-                    "all": {"type": "boolean", "description": "Also list linked and marked mentions and unused mention markers."},
+                    "all": {"type": "boolean", "description": "Also list linked, marked and dismissed (not a link) mentions, unused mention markers and unused not-a-link records."},
                     "limit": {"type": "integer", "minimum": 1, "description": "At most this many entries per list; the entries left out are counted in `omitted`, and `truncation` says so."}
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "notlink",
+            "description": "Records that one mention is not a link, with a reason, so it is no longer suggested. Give `from`, `to` and `text` exactly as `mentions` lists the mention (`source`, `target`, `text`) and the `reason`; or `prune: true` to remove the records that no longer apply after edits; or `normalize: true` to sort plumb.notlinks after a merge. Never to silence a real dependency: link it instead.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "from": {"type": "string", "description": "The mentioning item (`source` in mentions)."},
+                    "to": {"type": "string", "description": "The mentioned item (`target` in mentions)."},
+                    "text": {"type": "string", "description": "The mention's text, exactly as `text` in mentions."},
+                    "reason": {"type": "string", "description": "Why the text is not a link."},
+                    "prune": {"type": "boolean", "description": "Remove the records that no longer apply to a mention."},
+                    "normalize": {"type": "boolean", "description": "Rewrite plumb.notlinks in canonical form (after a merge)."}
                 },
                 "additionalProperties": false
             }
@@ -410,6 +426,7 @@ fn tools_list_on_the_example_schema() {
             "lock",
             "coverage",
             "mentions",
+            "notlink",
             "ref_profile"
         ]
     );
@@ -578,7 +595,7 @@ fn schema_hash_is_over_normalized_content() {
 #[test]
 fn mentions_description_follows_the_schema() {
     let base = include_str!("../../../examples/schema/plumb.toml");
-    let tail = " without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.";
+    let tail = " without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it; otherwise mark it as a plain mention with the given marker, or record that it is not a link with `notlink`. Advisory: never blocks.";
     let description = |schema: Option<&plumb_core::schema::Schema>| {
         tools(schema)
             .into_iter()

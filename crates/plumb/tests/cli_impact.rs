@@ -557,6 +557,7 @@ fn target_file_outside_the_root_is_explained() {
 const DUNNING_MENTION: &str = "named without a declared reference: procedures/dunning.md:29:49  proc-dunning#step-2 names rule-payment-terms#standard-term (address), no declared reference
   link:  plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term
   or mark as a plain mention:  <!-- plumb:mention rule-payment-terms#standard-term -->
+  or record as not a link:  plumb notlink proc-dunning#step-2 rule-payment-terms#standard-term --text rule-payment-terms#standard-term --reason '<why it is not a link>'
 ";
 
 fn dunning_mention_json() -> serde_json::Value {
@@ -571,7 +572,8 @@ fn dunning_mention_json() -> serde_json::Value {
         "status": "unlinked",
         "ref_type": null,
         "link_command": "plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
-        "marker": "<!-- plumb:mention rule-payment-terms#standard-term -->"
+        "marker": "<!-- plumb:mention rule-payment-terms#standard-term -->",
+        "notlink_command": "plumb notlink proc-dunning#step-2 rule-payment-terms#standard-term --text rule-payment-terms#standard-term --reason '<why it is not a link>'"
     }])
 }
 
@@ -674,7 +676,8 @@ fn impact_soft_lists_mentions_of_soft_referrers() {
          soft 1 rule-payment-terms#grace-period (soft) via rules/payment-terms.md:24\n\
          named without a declared reference: procedures/credit-note.md:25:5  proc-credit-note#step-2 names proc-dunning (address), no declared reference\n  \
          link:  plumb link proc-credit-note#step-2 '<requires|see-also|uses-term>' proc-dunning\n  \
-         or mark as a plain mention:  <!-- plumb:mention proc-dunning -->\n\
+         or mark as a plain mention:  <!-- plumb:mention proc-dunning -->\n  \
+         or record as not a link:  plumb notlink proc-credit-note#step-2 proc-dunning --text proc-dunning --reason '<why it is not a link>'\n\
          plumb impact: review if `def-grace-period` changes: 0 direct dependents, 0 transitive dependents, 3 soft referrers; 1 unlinked mention of these items (advisory)\n\
          Covers declared references only; text that names an item without a reference: plumb mentions.\n"
     );

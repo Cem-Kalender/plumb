@@ -9,13 +9,13 @@ use plumb_core::output::Envelope;
 
 use crate::cli::Cli;
 use crate::exit::Exit;
-use crate::{Env, load, located_input_errors, render};
+use crate::{Env, located_input_errors, render};
 
 /// Exit 0 whenever the overview was computed (the state is in the output; no lock is a state);
 /// 5 when some input could not be read (the overview is still printed, with next step
 /// `fix-error`); 3 on schema errors (no overview).
 pub fn run(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> i32 {
-    let corpus = match load(cli, env, out) {
+    let corpus = match crate::load_reading_notlinks(cli, env, out, true) {
         Ok(c) => c,
         Err(code) => return code,
     };

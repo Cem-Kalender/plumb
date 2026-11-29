@@ -89,6 +89,8 @@ pub struct EditPlan {
     pub escalations: Option<String>,
     /// 002 (FR-055): the re-keyed `plumb.snapshot` (`rename-id` only).
     pub snapshot: Option<String>,
+    /// 006 (FR-020): the new `plumb.notlinks` content (`notlink`, `rename-id`).
+    pub notlinks: Option<String>,
 }
 
 impl EditPlan {
@@ -98,6 +100,7 @@ impl EditPlan {
             && self.acks.is_none()
             && self.escalations.is_none()
             && self.snapshot.is_none()
+            && self.notlinks.is_none()
     }
 
     /// The paths written, sorted, with their kind (`plumb.lock` and `plumb.acks` included).
@@ -115,6 +118,7 @@ impl EditPlan {
             (self.acks.is_some(), crate::ACKS_FILE),
             (self.escalations.is_some(), crate::ESCALATIONS_FILE),
             (self.snapshot.is_some(), crate::SNAPSHOT_FILE),
+            (self.notlinks.is_some(), crate::notlinks::NOTLINKS_FILE),
         ] {
             if present {
                 out.push(EditEntry {
@@ -144,6 +148,9 @@ impl EditPlan {
         }
         if let Some(text) = &self.snapshot {
             out.snapshot = Some(text.clone());
+        }
+        if let Some(text) = &self.notlinks {
+            out.notlinks = Some(text.clone());
         }
         out
     }
@@ -255,6 +262,10 @@ pub struct EditOutput {
     pub fill_in: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub constraints: Option<Vec<String>>,
+    /// 006 FR-025 (c), `rename-id` only: the malformed `plumb.notlinks` lines kept byte for
+    /// byte (absent when there are none).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 
 /// A command run: the result, the plan (empty when refused or when nothing changes), whether
@@ -266,6 +277,8 @@ pub struct Edit {
     pub plan: EditPlan,
     pub complete: bool,
     pub errors: Vec<InputError>,
+    /// 006 FR-025 (c): `rename-id`'s kept malformed `plumb.notlinks` lines.
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 
 impl Edit {
@@ -277,6 +290,7 @@ impl Edit {
             id: self.new.as_ref().and_then(|n| n.id.clone()),
             fill_in: self.new.as_ref().map(|n| n.fill_in.clone()),
             constraints: self.new.as_ref().map(|n| n.constraints.clone()),
+            notlinks_problems: self.notlinks_problems.clone(),
         }
     }
 

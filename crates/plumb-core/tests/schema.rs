@@ -59,12 +59,18 @@ fn mentions_schema_error_fixtures() {
     assert_eq!(
         names,
         [
+            // 006 FR-027: the table form of `[mentions] names`.
+            "bad-case",
             "duplicate-name-field",
+            "duplicate-name-table",
+            "empty-scope",
             "reserved-name",
             "terms-without-terms",
             "unknown-field",
             "unknown-key",
-            "unknown-ref-type"
+            "unknown-name-key",
+            "unknown-ref-type",
+            "unknown-scope-type"
         ]
     );
     for dir in dirs {
@@ -369,4 +375,38 @@ fn view_table_parses_all_keys() {
         }
     );
     assert_eq!(s.view, ViewConfig::default());
+}
+
+/// 006 FR-027 (contracts/schema-toml.md): the table form of `[mentions] names` with `scope`
+/// (path globs and `type:` entries) and `case`; the string form keeps 003's meaning.
+#[test]
+fn names_table_form() {
+    use plumb_core::schema::{CaseRule, NameSource, Scope};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures");
+    let text = fs::read_to_string(root.join("names-scoped/plumb.toml")).unwrap();
+    let s = parse_schema(&text).unwrap();
+    let listed = |globs: &[&str], types: &[&str]| Scope::Listed {
+        globs: globs.iter().map(|g| g.to_string()).collect(),
+        doc_types: types.iter().map(|t| t.to_string()).collect(),
+    };
+    assert_eq!(
+        s.mentions.names,
+        [
+            NameSource {
+                field: "label".into(),
+                scope: listed(&["policies/**"], &[]),
+                case: CaseRule::Exact,
+            },
+            NameSource {
+                field: "short".into(),
+                scope: listed(&[], &["rule"]),
+                case: CaseRule::Exact,
+            },
+            NameSource {
+                field: "word".into(),
+                scope: Scope::All,
+                case: CaseRule::Ignore,
+            },
+        ]
+    );
 }

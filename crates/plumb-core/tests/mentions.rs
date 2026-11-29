@@ -63,6 +63,18 @@ fn expect(path: &str, cfg: &Config<'_>, list: &[Exp<'_>]) -> Vec<Mention> {
                 ref_type: ref_type.map(str::to_string),
                 link_command: format!("plumb link {source} {ty} {target}"),
                 marker: format!("<!-- plumb:mention {target} -->"),
+                // 006: the third resolution; the text is quoted unless it is a plain word.
+                notlink_command: format!(
+                    "plumb notlink {source} {target} --text {} --reason '<why it is not a link>'",
+                    if text
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || "#/._:=@+-".contains(c))
+                    {
+                        text.to_string()
+                    } else {
+                        format!("'{}'", text.replace('\'', "'\\''"))
+                    }
+                ),
             }
         })
         .collect()
@@ -158,7 +170,7 @@ fn mention_json_shape() {
     let m = &all_of(&load_fixture("mentions-basic"))[0];
     assert_eq!(
         serde_json::to_string(m).unwrap(),
-        r#"{"path":"procedures/one.md","line":8,"column":17,"source":"proc-one","target":"rule-alpha","kind":"address","text":"rule-alpha","status":"unlinked","ref_type":"see-also","link_command":"plumb link proc-one see-also rule-alpha","marker":"<!-- plumb:mention rule-alpha -->"}"#
+        r#"{"path":"procedures/one.md","line":8,"column":17,"source":"proc-one","target":"rule-alpha","kind":"address","text":"rule-alpha","status":"unlinked","ref_type":"see-also","link_command":"plumb link proc-one see-also rule-alpha","marker":"<!-- plumb:mention rule-alpha -->","notlink_command":"plumb notlink proc-one rule-alpha --text rule-alpha --reason '<why it is not a link>'"}"#
     );
 }
 

@@ -398,12 +398,23 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         acks,
         escalations,
         snapshot: None,
+        notlinks: None,
     };
     plan.snapshot = corpus
         .snapshot
         .as_deref()
         .and_then(|t| rename_snapshot(corpus, &plan, t, &map_addr));
-    Edit::planned(plan)
+    // 006 FR-025 (c): records are rewritten in the same step; malformed lines are kept byte for
+    // byte and listed, never a reason to refuse.
+    let (notlinks, notlinks_problems) = corpus
+        .notlinks
+        .as_deref()
+        .map(|t| crate::notlinks::rename(t, &map_addr))
+        .unwrap_or_default();
+    plan.notlinks = notlinks;
+    let mut edit = Edit::planned(plan);
+    edit.notlinks_problems = notlinks_problems;
+    edit
 }
 
 /// `plumb.snapshot` re-keyed for the rename (FR-055). An entry whose fingerprint still equals

@@ -87,6 +87,10 @@ fn generated() -> Vec<(String, String)> {
         ("lock", pretty(schema_for!(Envelope<LockResult>))),
         ("mentions", pretty(schema_for!(Envelope<MentionsResult>))),
         (
+            "notlink",
+            pretty(schema_for!(Envelope<plumb_core::notlinks::NotlinkResult>)),
+        ),
+        (
             "plugin",
             pretty(schema_for!(Envelope<plumb_core::plugin::PluginResult>)),
         ),

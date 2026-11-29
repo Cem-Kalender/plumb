@@ -83,6 +83,20 @@
               "type": "null"
             }
           ]
+        },
+        "unused_notlinks": {
+          "description": "006 FR-023: records of `plumb.notlinks` that apply to no current mention (with `all`;\nsorted by key). With narrowing, those whose mentioning item is in the scope.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UnusedNotlink"
+          }
+        },
+        "notlinks_problems": {
+          "description": "006 FR-025: the problems of `plumb.notlinks`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NotlinksProblem"
+          }
         }
       },
       "required": [
@@ -92,7 +106,9 @@
         "ambiguous_names",
         "counts",
         "config",
-        "graph_findings"
+        "graph_findings",
+        "unused_notlinks",
+        "notlinks_problems"
       ]
     },
     "MentionsScope": {
@@ -173,6 +189,10 @@
         "marker": {
           "description": "Resolution 2: the mention marker stating that the mention is not a reference.",
           "type": "string"
+        },
+        "notlink_command": {
+          "description": "006 resolution 3: the `plumb notlink` command that records that the text is not a link\n(with a placeholder for the reason), shell-quoted.",
+          "type": "string"
         }
       },
       "required": [
@@ -185,7 +205,8 @@
         "text",
         "status",
         "link_command",
-        "marker"
+        "marker",
+        "notlink_command"
       ]
     },
     "RelPath": {
@@ -208,11 +229,20 @@
     },
     "MentionStatus": {
       "description": "data-model.md `Mention.status`.",
-      "type": "string",
-      "enum": [
-        "unlinked",
-        "linked",
-        "marked"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "unlinked",
+            "linked",
+            "marked"
+          ]
+        },
+        {
+          "description": "006 FR-022: an unlinked mention whose key has a record in `plumb.notlinks`.",
+          "type": "string",
+          "const": "dismissed"
+        }
       ]
     },
     "UnusedMarker": {
@@ -328,12 +358,19 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0
+        },
+        "dismissed": {
+          "description": "006 FR-022: unlinked mentions with a not-a-link record.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
         }
       },
       "required": [
         "unlinked",
         "linked",
-        "marked"
+        "marked",
+        "dismissed"
       ]
     },
     "MentionsConfigView": {
@@ -441,6 +478,75 @@
         "numbering.duplicate",
         "numbering.unknown-register",
         "citation.undefined"
+      ]
+    },
+    "UnusedNotlink": {
+      "description": "contracts/cli.md `unused_notlinks`: a record that applies to no current mention.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "line": {
+          "description": "The record's 1-based line in `plumb.notlinks` (its first line when repeated).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "text",
+        "reason",
+        "line"
+      ]
+    },
+    "NotlinksProblem": {
+      "description": "contracts/cli.md `notlinks_problems`: one problem of `plumb.notlinks`.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "`notlinks.not-canonical`, `notlinks.conflict` or `notlinks.malformed`.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The 1-based line (the first line of a conflict); absent only when the file could not be\nread at all.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "lines": {
+          "description": "A conflict's lines.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
       ]
     },
     "OutputError": {

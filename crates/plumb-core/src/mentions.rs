@@ -49,7 +49,8 @@ use crate::parse::Document;
 use crate::parse::frontmatter::YamlNode;
 use crate::parse::lines::LineIndex;
 use crate::parse::markdown::{MentionMarker, MentionScope};
-use crate::schema::RefClass;
+use crate::schema::{CaseRule, RefClass};
+use crate::scope::{CompiledScope, ScopeMembership};
 use crate::validate::terms::normalize_term;
 use crate::{Corpus, InputError, Parsed};
 
@@ -84,6 +85,8 @@ pub enum MentionStatus {
     Unlinked,
     Linked,
     Marked,
+    /// 006 FR-022: an unlinked mention whose key has a record in `plumb.notlinks`.
+    Dismissed,
 }
 
 impl MentionStatus {
@@ -92,6 +95,7 @@ impl MentionStatus {
             MentionStatus::Unlinked => "unlinked",
             MentionStatus::Linked => "linked",
             MentionStatus::Marked => "marked",
+            MentionStatus::Dismissed => "dismissed",
         }
     }
 }
@@ -127,6 +131,9 @@ pub struct Mention {
     pub link_command: String,
     /// Resolution 2: the mention marker stating that the mention is not a reference.
     pub marker: String,
+    /// 006 resolution 3: the `plumb notlink` command that records that the text is not a link
+    /// (with a placeholder for the reason), shell-quoted.
+    pub notlink_command: String,
 }
 
 /// data-model.md `UnusedMarker.scope`.
@@ -217,6 +224,8 @@ pub struct MentionCounts {
     pub unlinked: usize,
     pub linked: usize,
     pub marked: usize,
+    /// 006 FR-022: unlinked mentions with a not-a-link record.
+    pub dismissed: usize,
 }
 
 /// data-model.md `MentionsResult.config`: the `[mentions]` table in force.
@@ -246,6 +255,11 @@ pub struct MentionsResult {
     pub graph_findings: usize,
     /// Set when a narrowing target was refused; the lists and counts are then empty.
     pub refused: Option<TargetError>,
+    /// 006 FR-023: records of `plumb.notlinks` that apply to no current mention (with `all`;
+    /// sorted by key). With narrowing, those whose mentioning item is in the scope.
+    pub unused_notlinks: Vec<crate::notlinks::UnusedNotlink>,
+    /// 006 FR-025: the problems of `plumb.notlinks`.
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 
 /// What `plumb mentions` lists.
@@ -281,6 +295,69 @@ struct Hit {
     text: String,
 }
 
+/// 006 FR-027/FR-028: a name value (as written, or folded for case `ignore`) and the
+/// documents carrying it, each with the name source it is carried through.
+#[derive(Clone, Debug)]
+struct NameCand {
+    value: String,
+    /// (document index, name source index), sorted.
+    carriers: Vec<(usize, usize)>,
+}
+
+/// 006 FR-027 (case `ignore`): 001's term normalization of a name value: each character
+/// lowercased on its own (Unicode default lowercase), whitespace runs as one space, trimmed.
+fn fold_name(v: &str) -> String {
+    let mut out = String::with_capacity(v.len());
+    for (i, w) in v.split_whitespace().enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        out.extend(w.chars().flat_map(char::to_lowercase));
+    }
+    out
+}
+
+/// The byte length of the text at the start of `rest` that folds ([`fold_name`]) to the
+/// folded `value`: each character lowercased, a space of `value` matching a whitespace run.
+fn match_folded(rest: &str, value: &str) -> Option<usize> {
+    let mut chars = rest.char_indices().peekable();
+    let mut buf: std::collections::VecDeque<char> = std::collections::VecDeque::new();
+    let mut end = 0;
+    for vc in value.chars() {
+        crate::work::step(1);
+        if vc == ' ' {
+            if !buf.is_empty() {
+                return None;
+            }
+            let mut n = 0;
+            while let Some(&(i, c)) = chars.peek() {
+                if !c.is_whitespace() {
+                    break;
+                }
+                chars.next();
+                n += 1;
+                end = i + c.len_utf8();
+            }
+            if n == 0 {
+                return None;
+            }
+            continue;
+        }
+        if buf.is_empty() {
+            let (i, c) = chars.next()?;
+            if c.is_whitespace() {
+                return None;
+            }
+            buf.extend(c.to_lowercase());
+            end = i + c.len_utf8();
+        }
+        if buf.pop_front()? != vc {
+            return None;
+        }
+    }
+    buf.is_empty().then_some(end)
+}
+
 /// An unambiguous document: its index in `Parsed.documents` and its unambiguous anchors.
 struct IdEntry<'a> {
     doc: usize,
@@ -295,17 +372,25 @@ pub struct MentionIndex<'a> {
     /// 006 research R5 `PathIndex`: corpus path → document index, for documents with a usable,
     /// unambiguous ID.
     paths: BTreeMap<&'a str, usize>,
-    /// Names that start with a token character, by their first token → (name, document
-    /// index), longest name first.
-    names: BTreeMap<&'a str, Vec<(&'a str, usize)>>,
+    /// Names that start with a token character, by their first token, longest name first
+    /// (case `exact`).
+    names: BTreeMap<String, Vec<NameCand>>,
     /// Names that start with another character, by that character, longest first.
-    punct_names: BTreeMap<char, Vec<(&'a str, usize)>>,
+    punct_names: BTreeMap<char, Vec<NameCand>>,
+    /// 006 FR-027: case-`ignore` names, folded ([`fold_name`]), by their folded first token.
+    folded_names: BTreeMap<String, Vec<NameCand>>,
+    /// Case-`ignore` names that start with another character, by that (folded) character.
+    folded_punct: BTreeMap<char, Vec<NameCand>>,
+    /// 006 research R9: each document's membership in each name source's scope.
+    membership: ScopeMembership,
     /// First word of a normalized term → (normalized term, document index), longest first.
     terms: BTreeMap<String, Vec<(String, usize)>>,
     /// Name values carried by more than one document, sorted (never matched).
     pub ambiguous_names: Vec<AmbiguousName>,
     /// The placeholder for the reference type in a link command without a suggested type.
     placeholder: String,
+    /// 006 FR-022: the keys of the not-a-link records (from, to, text).
+    dismissals: BTreeSet<crate::notlinks::OwnedKey>,
 }
 
 fn is_token_char(c: char) -> bool {
@@ -402,51 +487,148 @@ impl<'a> MentionIndex<'a> {
             ids.insert(id.as_str(), IdEntry { doc: i, anchors });
         }
 
-        // Names: value → (field, document) for every unambiguous document.
-        let mut carriers: BTreeMap<&'a str, BTreeSet<(&'a str, usize)>> = BTreeMap::new();
-        if !config.names.is_empty() {
-            for entry in ids.values() {
-                let doc = &parsed.documents[entry.doc];
-                for field in config.name_fields() {
-                    for v in field_values(doc, field) {
-                        if !v.is_empty() {
-                            carriers.entry(v).or_default().insert((field, entry.doc));
+        // Names (006 FR-027, FR-028): value → (document, name source) for every unambiguous
+        // document, per case rule; a value is resolved per mentioning file among the carriers
+        // whose name source has the file in scope.
+        let scopes: Vec<CompiledScope> = config
+            .names
+            .iter()
+            .map(|n| {
+                CompiledScope::compile(&n.scope).unwrap_or_else(|_| {
+                    CompiledScope::compile(&crate::schema::Scope::All).expect("whole corpus")
+                })
+            })
+            .collect();
+        let membership = ScopeMembership::new(
+            &scopes,
+            parsed
+                .documents
+                .iter()
+                .map(|d| (d.path.as_str(), d.doc_type.as_deref())),
+        );
+        let mut exact: BTreeMap<String, BTreeSet<(usize, usize)>> = BTreeMap::new();
+        // Folded value → (smallest spelling as written, carriers).
+        let mut folded: BTreeMap<String, (String, BTreeSet<(usize, usize)>)> = BTreeMap::new();
+        for entry in ids.values() {
+            let doc = &parsed.documents[entry.doc];
+            for (si, src) in config.names.iter().enumerate() {
+                for v in field_values(doc, &src.field) {
+                    crate::work::step(1);
+                    if v.is_empty() {
+                        continue;
+                    }
+                    match src.case {
+                        CaseRule::Exact => {
+                            exact
+                                .entry(v.to_string())
+                                .or_default()
+                                .insert((entry.doc, si));
+                        }
+                        CaseRule::Ignore => {
+                            let f = fold_name(v);
+                            if f.is_empty() {
+                                continue;
+                            }
+                            let e = folded
+                                .entry(f)
+                                .or_insert_with(|| (v.to_string(), BTreeSet::new()));
+                            if v < e.0.as_str() {
+                                e.0 = v.to_string();
+                            }
+                            e.1.insert((entry.doc, si));
                         }
                     }
                 }
             }
         }
-        let mut names: BTreeMap<&'a str, Vec<(&'a str, usize)>> = BTreeMap::new();
-        let mut punct_names: BTreeMap<char, Vec<(&'a str, usize)>> = BTreeMap::new();
+        // FR-028: a value is ambiguous for the mentioning files that see several of its
+        // documents in scope; listed once per (value, field, candidate set).
         let mut ambiguous_names = Vec::new();
-        for (value, set) in carriers {
-            let docs: BTreeSet<usize> = set.iter().map(|(_, d)| *d).collect();
-            if let [doc] = docs.iter().copied().collect::<Vec<_>>()[..] {
-                let first = leading_token(value);
-                if !first.is_empty() {
-                    names.entry(first).or_default().push((value, doc));
-                } else if let Some(c) = value.chars().next() {
-                    punct_names.entry(c).or_default().push((value, doc));
+        let mentioning: Vec<usize> = ids.values().map(|e| e.doc).collect();
+        let mut ambiguity = |shown: &str, carriers: &BTreeSet<(usize, usize)>| {
+            let docs: BTreeSet<usize> = carriers.iter().map(|(d, _)| *d).collect();
+            if docs.len() < 2 {
+                return;
+            }
+            let mut sets: BTreeSet<Vec<usize>> = BTreeSet::new();
+            for &m in &mentioning {
+                crate::work::step(1);
+                let set: BTreeSet<usize> = carriers
+                    .iter()
+                    .filter(|(_, si)| membership.contains(m, *si))
+                    .map(|(d, _)| *d)
+                    .collect();
+                if set.len() > 1 {
+                    sets.insert(set.into_iter().collect());
                 }
-            } else {
-                let documents: Vec<Address> = docs
+            }
+            for set in sets {
+                let documents: Vec<Address> = set
                     .iter()
                     .filter_map(|d| parsed.documents[*d].file_address())
                     .collect();
-                let fields: BTreeSet<&str> = set.iter().map(|(f, _)| *f).collect();
+                let fields: BTreeSet<&str> = carriers
+                    .iter()
+                    .filter(|(d, _)| set.contains(d))
+                    .map(|(_, si)| config.names[*si].field.as_str())
+                    .collect();
                 for field in fields {
                     ambiguous_names.push(AmbiguousName {
-                        name: value.to_string(),
+                        name: shown.to_string(),
                         field: field.to_string(),
                         documents: documents.clone(),
                     });
                 }
             }
+        };
+        let mut names: BTreeMap<String, Vec<NameCand>> = BTreeMap::new();
+        let mut punct_names: BTreeMap<char, Vec<NameCand>> = BTreeMap::new();
+        for (value, carriers) in &exact {
+            ambiguity(value, carriers);
+            let cand = NameCand {
+                value: value.clone(),
+                carriers: carriers.iter().copied().collect(),
+            };
+            let first = leading_token(value);
+            if !first.is_empty() {
+                names.entry(first.to_string()).or_default().push(cand);
+            } else if let Some(c) = value.chars().next() {
+                punct_names.entry(c).or_default().push(cand);
+            }
         }
-        for v in names.values_mut().chain(punct_names.values_mut()) {
-            v.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(b.0)));
+        let mut folded_names: BTreeMap<String, Vec<NameCand>> = BTreeMap::new();
+        let mut folded_punct: BTreeMap<char, Vec<NameCand>> = BTreeMap::new();
+        for (value, (shown, carriers)) in &folded {
+            ambiguity(shown, carriers);
+            let cand = NameCand {
+                value: value.clone(),
+                carriers: carriers.iter().copied().collect(),
+            };
+            let first = leading_token(value);
+            if !first.is_empty() {
+                folded_names
+                    .entry(first.to_string())
+                    .or_default()
+                    .push(cand);
+            } else if let Some(c) = value.chars().next() {
+                folded_punct.entry(c).or_default().push(cand);
+            }
+        }
+        for v in names
+            .values_mut()
+            .chain(punct_names.values_mut())
+            .chain(folded_names.values_mut())
+            .chain(folded_punct.values_mut())
+        {
+            v.sort_by(|a, b| {
+                b.value
+                    .len()
+                    .cmp(&a.value.len())
+                    .then(a.value.cmp(&b.value))
+            });
         }
         ambiguous_names.sort();
+        ambiguous_names.dedup();
 
         // Terms: declared in exactly one file, by an unambiguous document.
         let mut terms: BTreeMap<String, Vec<(String, usize)>> = BTreeMap::new();
@@ -502,9 +684,13 @@ impl<'a> MentionIndex<'a> {
             paths,
             names,
             punct_names,
+            folded_names,
+            folded_punct,
+            membership,
             terms,
             ambiguous_names,
             placeholder: format!("<{}>", types.join("|")),
+            dismissals: crate::notlinks::keys(corpus),
         }
     }
 
@@ -557,12 +743,17 @@ impl<'a> MentionIndex<'a> {
                 }
                 let token_start = is_token_char(c) && !before.is_some_and(is_token_char);
                 let word_start = c.is_alphanumeric() && !before.is_some_and(char::is_alphanumeric);
-                let punct = !is_token_char(c) && self.punct_names.contains_key(&c);
+                let punct = !is_token_char(c)
+                    && (self.punct_names.contains_key(&c)
+                        || (!self.folded_punct.is_empty()
+                            && c.to_lowercase()
+                                .next()
+                                .is_some_and(|l| self.folded_punct.contains_key(&l))));
                 if !token_start && !word_start && !punct {
                     continue;
                 }
                 let Some((end, kind, target)) =
-                    self.best_at(text, p, token_start, word_start, punct, &mut word)
+                    self.best_at(di, text, p, token_start, word_start, punct, &mut word)
                 else {
                     continue;
                 };
@@ -649,8 +840,10 @@ impl<'a> MentionIndex<'a> {
     }
 
     /// The best candidate starting at `p`: (end, kind, target).
+    #[allow(clippy::too_many_arguments)]
     fn best_at(
         &self,
+        di: usize,
         text: &str,
         p: usize,
         token_start: bool,
@@ -695,13 +888,23 @@ impl<'a> MentionIndex<'a> {
                 }
             }
             crate::work::lookup(self.names.len());
-            if let Some(cands) = self.names.get(token) {
-                for (name, doc) in cands {
-                    crate::work::step(1);
-                    if name_fits(name)
-                        && let Some(file) = self.parsed.documents[*doc].file_address()
+            for cand in self.names.get(token).into_iter().flatten() {
+                crate::work::step(1);
+                if name_fits(&cand.value)
+                    && let Some(file) = self.resolve_name(di, cand)
+                {
+                    offer(p + cand.value.len(), MentionKind::Name, file);
+                    break; // longest first
+                }
+            }
+            if !self.folded_names.is_empty() {
+                crate::work::lookup(self.folded_names.len());
+                let folded = token.to_ascii_lowercase();
+                for cand in self.folded_names.get(&folded).into_iter().flatten() {
+                    if let Some(len) = self.folded_fits(rest, cand)
+                        && let Some(file) = self.resolve_name(di, cand)
                     {
-                        offer(p + name.len(), MentionKind::Name, file);
+                        offer(p + len, MentionKind::Name, file);
                         break; // longest first
                     }
                 }
@@ -710,13 +913,26 @@ impl<'a> MentionIndex<'a> {
         if punct {
             let c = rest.chars().next().expect("a character at p");
             crate::work::lookup(self.punct_names.len());
-            for (name, doc) in self.punct_names.get(&c).into_iter().flatten() {
+            for cand in self.punct_names.get(&c).into_iter().flatten() {
                 crate::work::step(1);
-                if name_fits(name)
-                    && let Some(file) = self.parsed.documents[*doc].file_address()
+                if name_fits(&cand.value)
+                    && let Some(file) = self.resolve_name(di, cand)
                 {
-                    offer(p + name.len(), MentionKind::Name, file);
+                    offer(p + cand.value.len(), MentionKind::Name, file);
                     break; // longest first
+                }
+            }
+            if let Some(l) = c.to_lowercase().next()
+                && !self.folded_punct.is_empty()
+            {
+                crate::work::lookup(self.folded_punct.len());
+                for cand in self.folded_punct.get(&l).into_iter().flatten() {
+                    if let Some(len) = self.folded_fits(rest, cand)
+                        && let Some(file) = self.resolve_name(di, cand)
+                    {
+                        offer(p + len, MentionKind::Name, file);
+                        break; // longest first
+                    }
                 }
             }
         }
@@ -739,6 +955,32 @@ impl<'a> MentionIndex<'a> {
             }
         }
         best
+    }
+
+    /// FR-028: the document a name value names in mentioning document `di`: the only carrier
+    /// whose name source has `di` in scope; `None` when none or several (ambiguous for `di`).
+    fn resolve_name(&self, di: usize, cand: &NameCand) -> Option<Address> {
+        let mut found: Option<usize> = None;
+        for &(doc, si) in &cand.carriers {
+            crate::work::step(1);
+            if !self.membership.contains(di, si) {
+                continue;
+            }
+            match found {
+                None => found = Some(doc),
+                Some(d) if d == doc => {}
+                Some(_) => return None,
+            }
+        }
+        self.parsed.documents[found?].file_address()
+    }
+
+    /// FR-027 (case `ignore`): the length of the text at the start of `rest` that folds to
+    /// `cand`'s value, with the name boundary rule at its end.
+    fn folded_fits(&self, rest: &str, cand: &NameCand) -> Option<usize> {
+        let len = match_folded(rest, &cand.value)?;
+        (!cand.value.ends_with(is_token_char) || !rest[len..].starts_with(is_token_char))
+            .then_some(len)
     }
 
     /// The occurrences in document `di` only.
@@ -765,10 +1007,21 @@ impl<'a> MentionIndex<'a> {
         let mut needles: BTreeSet<&str> = BTreeSet::new();
         let mut lower_needles: BTreeSet<String> = BTreeSet::new();
         for cands in self.names.values().chain(self.punct_names.values()) {
-            for (name, d) in cands {
+            for cand in cands {
                 crate::work::step(1);
-                if target_docs.contains(d) {
-                    needles.insert(name);
+                if cand.carriers.iter().any(|(d, _)| target_docs.contains(d)) {
+                    needles.insert(&cand.value);
+                }
+            }
+        }
+        // 006: a case-`ignore` name's first chunk, folded as the block text is.
+        for cands in self.folded_names.values().chain(self.folded_punct.values()) {
+            for cand in cands {
+                crate::work::step(1);
+                if cand.carriers.iter().any(|(d, _)| target_docs.contains(d))
+                    && let Some(first) = cand.value.split(' ').next()
+                {
+                    lower_needles.insert(fold_lower(first));
                 }
             }
         }
@@ -913,6 +1166,15 @@ impl<'a> MentionIndex<'a> {
                 MentionStatus::Linked
             } else if marked {
                 MentionStatus::Marked
+            } else if !self.dismissals.is_empty() && {
+                crate::work::lookup(self.dismissals.len());
+                self.dismissals.contains(&(
+                    h.source.as_str().to_string(),
+                    h.target.as_str().to_string(),
+                    h.text.clone(),
+                ))
+            } {
+                MentionStatus::Dismissed
             } else {
                 MentionStatus::Unlinked
             };
@@ -948,6 +1210,13 @@ impl<'a> MentionIndex<'a> {
             ref_type,
             link_command,
             marker: format!("<!-- plumb:mention {} -->", h.target),
+            notlink_command: format!(
+                "plumb notlink {} {} --text {} --reason {}",
+                shell_word(h.source.as_str()),
+                shell_word(h.target.as_str()),
+                shell_word(&h.text),
+                shell_word("<why it is not a link>")
+            ),
         }
     }
 
@@ -1022,6 +1291,51 @@ impl<'a> MentionIndex<'a> {
 struct Everything {
     mentions: Vec<(Mention, usize)>,
     unused: Vec<(UnusedMarker, usize)>,
+}
+
+/// The keys of the dismissed mentions (the records in use).
+fn dismissed(e: &Everything) -> BTreeSet<crate::notlinks::OwnedKey> {
+    e.mentions
+        .iter()
+        .filter(|(m, _)| m.status == MentionStatus::Dismissed)
+        .map(|(m, _)| {
+            (
+                m.source.as_str().to_string(),
+                m.target.as_str().to_string(),
+                m.text.clone(),
+            )
+        })
+        .collect()
+}
+
+/// 006 FR-023: the keys of the records of `plumb.notlinks` that dismiss a current mention
+/// (`notlink --prune` keeps exactly these).
+pub fn dismissed_keys(corpus: &Corpus, parsed: &Parsed) -> BTreeSet<crate::notlinks::OwnedKey> {
+    dismissed(&MentionIndex::new(corpus, parsed).everything())
+}
+
+/// 006 FR-024: the status of the mention with key `(from, to, text)` (the best one when the
+/// mentioning item mentions the same text several times: unlinked first), `None` when no
+/// current mention has the key. Scans only the mentioning item's document.
+pub fn status_of(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    key: &crate::notlinks::OwnedKey,
+) -> Option<MentionStatus> {
+    let index = MentionIndex::new(corpus, parsed);
+    let from = Address::parse(&key.0)?;
+    let di = index.doc_of(&from)?;
+    let hits = index.scan_doc_hits(di);
+    let (ms, _) = index.classify_doc(di, &hits);
+    ms.into_iter()
+        .filter(|m| m.source.as_str() == key.0 && m.target.as_str() == key.1 && m.text == key.2)
+        .map(|m| m.status)
+        .min_by_key(|s| match s {
+            MentionStatus::Unlinked => 0,
+            MentionStatus::Dismissed => 1,
+            MentionStatus::Marked => 2,
+            MentionStatus::Linked => 3,
+        })
 }
 
 /// The byte length of the text at the start of `text` that matches the normalized `term`
@@ -1213,6 +1527,8 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         },
         graph_findings: crate::impact::dropped_declarations(corpus, &parsed),
         refused: None,
+        unused_notlinks: Vec::new(),
+        notlinks_problems: crate::notlinks::corpus_problems(corpus),
     };
     let mut narrow: Vec<Address> = Vec::new();
     for t in req.targets {
@@ -1252,6 +1568,12 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
             && (narrow.is_empty() || narrow.iter().any(|n| within(doc, item, n)))
     };
     let everything = index.everything();
+    // 006 FR-023: the records that dismiss no current mention (whole corpus), narrowed below.
+    let unused_notlinks = if req.all {
+        crate::notlinks::unused(corpus, &dismissed(&everything))
+    } else {
+        Vec::new()
+    };
     for (m, di) in everything.mentions {
         if !in_scope(di, &m.source) {
             continue;
@@ -1260,6 +1582,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
             MentionStatus::Unlinked => result.counts.unlinked += 1,
             MentionStatus::Linked => result.counts.linked += 1,
             MentionStatus::Marked => result.counts.marked += 1,
+            MentionStatus::Dismissed => result.counts.dismissed += 1,
         }
         if req.all || m.status == MentionStatus::Unlinked {
             result.entries.push(m);
@@ -1283,6 +1606,16 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
             };
             if in_scope(di, &item) {
                 result.unused_markers.push(u);
+            }
+        }
+        let narrowed = touched.is_some() || !narrow.is_empty();
+        for u in unused_notlinks {
+            // With narrowing: only records whose mentioning item is a current item in scope.
+            let keep = !narrowed
+                || Address::parse(&u.from)
+                    .is_some_and(|from| index.doc_of(&from).is_some_and(|di| in_scope(di, &from)));
+            if keep {
+                result.unused_notlinks.push(u);
             }
         }
     }
@@ -1428,6 +1761,27 @@ mod tests {
             c.insert_file(RelPath::new(p).unwrap(), content);
         }
         c
+    }
+
+    /// 006 FR-027: case-`ignore` names fold each character on its own and read a whitespace
+    /// run as one space.
+    #[test]
+    fn folded_names() {
+        use super::{fold_name, match_folded};
+        assert_eq!(
+            fold_name("  Data   PROTECTION\tOfficer "),
+            "data protection officer"
+        );
+        assert_eq!(
+            match_folded("DATA\n  Protection x", "data protection"),
+            Some(17)
+        );
+        assert_eq!(match_folded("Data-protection", "data protection"), None);
+        assert_eq!(match_folded("GLOSSARY.", "glossary"), Some(8));
+        assert_eq!(match_folded("Glossar", "glossary"), None);
+        // `İ` lowercases to two characters (`i` and a combining dot).
+        assert_eq!(match_folded("İx", &fold_name("İx")), Some(3));
+        assert_eq!(match_folded("Ix", &fold_name("İx")), None);
     }
 
     /// The full scan with statuses, the inbound scan and the unlinked counts are linear: 4× the

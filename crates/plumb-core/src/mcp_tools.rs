@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::schema::{RefClass, Schema};
 
 /// Every tool, in the contract's order (contracts/mcp.md "Tools").
-pub const TOOL_NAMES: [&str; 15] = [
+pub const TOOL_NAMES: [&str; 16] = [
     "status",
     "check",
     "validate",
@@ -26,6 +26,7 @@ pub const TOOL_NAMES: [&str; 15] = [
     "lock",
     "coverage",
     "mentions",
+    "notlink",
     "ref_profile",
 ];
 
@@ -206,6 +207,7 @@ fn committed(command: &str) -> &'static str {
         "lock" => include_str!("../../../schemas/lock.schema.json"),
         "coverage" => include_str!("../../../schemas/coverage.schema.json"),
         "mentions" => include_str!("../../../schemas/mentions.schema.json"),
+        "notlink" => include_str!("../../../schemas/notlink.schema.json"),
         "ref-profile" => include_str!("../../../schemas/ref-profile.schema.json"),
         other => unreachable!("no committed schema for `{other}`"),
     }
@@ -302,8 +304,9 @@ fn mentions_description(schema: Option<&Schema>) -> &'static str {
                 "Lists text that names ",
                 $kinds,
                 " without a declared reference. For each one: declare the reference with `link` \
-                 when the text depends on or refers to it, or mark it as a plain mention with the \
-                 given marker. Advisory: never blocks."
+                 when the text depends on or refers to it; otherwise mark it as a plain mention \
+                 with the given marker, or record that it is not a link with `notlink`. Advisory: \
+                 never blocks."
             )
         };
     }
@@ -593,13 +596,42 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
                     ),
                     (
                         "all",
-                        boolean("Also list linked and marked mentions and unused mention markers."),
+                        boolean(
+                            "Also list linked, marked and dismissed (not a link) mentions, unused mention markers and unused not-a-link records.",
+                        ),
                     ),
                     ("limit", limit()),
                 ],
                 &[],
             ),
             "mentions",
+        ),
+        "notlink" => (
+            "Records that one mention is not a link, with a reason, so it is no longer suggested. Give `from`, `to` and `text` exactly as `mentions` lists the mention (`source`, `target`, `text`) and the `reason`; or `prune: true` to remove the records that no longer apply after edits; or `normalize: true` to sort plumb.notlinks after a merge. Never to silence a real dependency: link it instead.",
+            object(
+                vec![
+                    (
+                        "from",
+                        string("The mentioning item (`source` in mentions)."),
+                    ),
+                    ("to", string("The mentioned item (`target` in mentions).")),
+                    (
+                        "text",
+                        string("The mention's text, exactly as `text` in mentions."),
+                    ),
+                    ("reason", string("Why the text is not a link.")),
+                    (
+                        "prune",
+                        boolean("Remove the records that no longer apply to a mention."),
+                    ),
+                    (
+                        "normalize",
+                        boolean("Rewrite plumb.notlinks in canonical form (after a merge)."),
+                    ),
+                ],
+                &[],
+            ),
+            "notlink",
         ),
         "ref_profile" => (
             "Shows which (source type → target type) pairs occur per reference type, with counts and examples, and suggests constraints to copy into plumb.toml. Use before writing or reviewing constraints, and after importing material. Never writes.",

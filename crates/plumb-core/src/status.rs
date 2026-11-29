@@ -100,6 +100,10 @@ pub struct StatusReport {
     pub next_step: NextStep,
     /// 003 (additive, FR-012): unlinked mentions in touched files and in the corpus.
     pub mentions: StatusMentions,
+    /// 006 (additive, FR-025 (a)): the problems of `plumb.notlinks` (absent when none); a
+    /// malformed line is also the input error `notlinks`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 
 /// A status run.
@@ -154,6 +158,7 @@ pub fn status(corpus: &Corpus) -> StatusRun {
             touched_findings: c.findings,
             next_step,
             mentions,
+            notlinks_problems: crate::notlinks::corpus_problems(corpus),
         },
         complete: corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
         errors,
