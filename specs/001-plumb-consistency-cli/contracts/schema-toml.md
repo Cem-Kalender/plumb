@@ -11,7 +11,7 @@ schema_version = 1
 
 [corpus]
 include = ["**/*.md"]
-exclude = ["README.md", "drafts/**", "**/.*/**"]
+exclude = ["README.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "drafts/**", "**/.*/**"]
 
 [id]
 slug_max_len = 60

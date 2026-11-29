@@ -67,12 +67,14 @@ fn refusal(code: &str, message: String, fix: String) -> PluginRefusal {
 /// directory `cproject`) is resolved on disk as far as it exists (symbolic links, and the
 /// on-disk spelling on a case-insensitive filesystem) before it is compared with the canonical
 /// corpus root `croot`, so `KB/gen` or a link to the root cannot hide a path inside it.
+/// Also returns the exclude patterns that keep every such path out of the corpus: sorted, each
+/// once, as TOML strings separated by commas, ready to copy into `[corpus] exclude`.
 fn in_corpus<'p>(
     schema: &plumb_core::schema::Schema,
     croot: &Path,
     cproject: &Path,
     paths: impl Iterator<Item = &'p str>,
-) -> Option<&'p str> {
+) -> Option<(&'p str, String)> {
     let set = |patterns: &[String]| {
         let mut b = globset::GlobSetBuilder::new();
         for p in patterns {
@@ -83,17 +85,61 @@ fn in_corpus<'p>(
         b.build().ok()
     };
     let (include, exclude) = (set(&schema.corpus.include)?, set(&schema.corpus.exclude)?);
-    paths.into_iter().find(|p| {
+    let mut first = None;
+    let mut patterns = std::collections::BTreeSet::new();
+    for p in paths {
         let joined = cproject.join(p);
         let resolved = crate::commands::guide::resolve(&joined).unwrap_or(joined);
-        let rel = resolved.strip_prefix(croot).ok().map(|r| {
+        let Some(rel) = resolved.strip_prefix(croot).ok().map(|r| {
             r.components()
                 .map(|c| c.as_os_str().to_string_lossy().into_owned())
                 .collect::<Vec<_>>()
                 .join("/")
-        });
-        rel.is_some_and(|r| include.is_match(&r) && !exclude.is_match(&r))
-    })
+        }) else {
+            continue;
+        };
+        if include.is_match(&rel) && !exclude.is_match(&rel) {
+            first.get_or_insert(p);
+            patterns.insert(exclude_pattern(&rel));
+        }
+    }
+    let patterns = patterns
+        .iter()
+        .map(|p| toml_string(p))
+        .collect::<Vec<_>>()
+        .join(", ");
+    first.map(|p| (p, patterns))
+}
+
+/// The `[corpus] exclude` pattern the `plugin-in-corpus` refusal names for a generated path
+/// (corpus-relative, `/`-separated): `**/.*/**` when the path lies in a hidden directory (it
+/// excludes all of them, like the example schema), otherwise the path itself with glob
+/// metacharacters escaped (e.g. `AGENTS.md` at the corpus root, which `**/.*/**` does not
+/// exclude), so the pattern matches exactly that path.
+fn exclude_pattern(rel: &str) -> String {
+    let mut dirs = rel.split('/').rev().skip(1);
+    if dirs.any(|d| d.starts_with('.')) {
+        "**/.*/**".into()
+    } else {
+        // `globset::escape` brackets `? * [ ] { }`; a backslash escapes on Unix, so it is
+        // bracketed too (a path component cannot contain one on Windows).
+        globset::escape(rel).replace('\\', "[\\]")
+    }
+}
+
+/// `s` as a TOML basic string: quote, backslash and control characters escaped.
+fn toml_string(s: &str) -> String {
+    let mut out = String::from('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 pub fn run(
@@ -189,11 +235,13 @@ pub fn run(
             .map(|f| f.path.as_str())
             .chain(b.edits.iter().map(|e| e.path.as_str()))
             .chain(b.blocks.iter().map(|k| k.path.as_str()));
-        if let Some(p) = in_corpus(&schema, &croot, &cproject, paths) {
+        if let Some((p, pattern)) = in_corpus(&schema, &croot, &cproject, paths) {
             result.refused = Some(refusal(
                 "plugin-in-corpus",
                 format!("`{p}` would be a corpus file: the schema includes it"),
-                "exclude the generated files in plumb.toml, for example with \"**/.*/**\" in [corpus] exclude, or generate them outside the corpus root".into(),
+                format!(
+                    "exclude the generated files in plumb.toml, for example with {pattern} in [corpus] exclude, or generate them outside the corpus root"
+                ),
             ));
         }
     }
@@ -331,4 +379,62 @@ pub fn run(
         },
     );
     code.code()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::exclude_pattern;
+
+    /// Paths with a backslash in a directory name: possible on Unix only (on Windows a
+    /// backslash is a path separator, so no generated path contains one).
+    #[cfg(unix)]
+    const BACKSLASH_CASES: [(&str, &str); 2] = [
+        ("g\\n/skills/plumb/SKILL.md", "g[\\]n/skills/plumb/SKILL.md"),
+        (
+            "g\\[n/skills/plumb/SKILL.md",
+            "g[\\][[]n/skills/plumb/SKILL.md",
+        ),
+    ];
+    #[cfg(not(unix))]
+    const BACKSLASH_CASES: [(&str, &str); 0] = [];
+
+    /// The refusal names a pattern that really excludes the generated path.
+    #[test]
+    fn exclude_pattern_excludes_the_generated_path() {
+        for (rel, want) in [
+            ("AGENTS.md", "AGENTS.md"),
+            ("GEMINI.md", "GEMINI.md"),
+            (".claude/plumb/skills/plumb/SKILL.md", "**/.*/**"),
+            (".agents/skills/plumb/SKILL.md", "**/.*/**"),
+            ("gen/skills/plumb/SKILL.md", "gen/skills/plumb/SKILL.md"),
+            (".hidden.md", ".hidden.md"),
+            (
+                "g[e]n/skills/plumb/SKILL.md",
+                "g[[]e[]]n/skills/plumb/SKILL.md",
+            ),
+            ("g{a,b}n/x*?.md", "g[{]a,b[}]n/x[*][?].md"),
+        ]
+        .into_iter()
+        .chain(BACKSLASH_CASES)
+        {
+            assert_eq!(exclude_pattern(rel), want, "{rel}");
+            // The pattern matches the path it was made for, as `[corpus] exclude` reads it.
+            let glob = globset::GlobBuilder::new(&exclude_pattern(rel))
+                .literal_separator(true)
+                .build()
+                .unwrap()
+                .compile_matcher();
+            assert!(glob.is_match(rel), "{rel}");
+        }
+    }
+
+    /// The hint's patterns are valid TOML strings that read back as the pattern.
+    #[test]
+    fn toml_string_round_trips() {
+        for s in ["AGENTS.md", "g\"n", "g\\n", "g[\\]n", "a\tb\nc\u{7f}"] {
+            let doc = format!("x = {}", super::toml_string(s));
+            let v: toml::Value = toml::from_str(&doc).unwrap();
+            assert_eq!(v["x"].as_str(), Some(s), "{doc}");
+        }
+    }
 }
