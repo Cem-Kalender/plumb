@@ -158,7 +158,7 @@ crates/
 │   ├── cli.rs               # CHANGED: mentions --review/--apply, notlink
 │   ├── commands/{mentions,notlink}.rs # CHANGED/NEW (thin)
 │   ├── commands/plugin.rs   # CHANGED: in_corpus skips Markdown blocks; all refusal checks before any write; non-corpus paths via settings::write as 005 (first); corpus block files + plumb.lock + plumb.snapshot last, in one fs::apply_plan batch rooted at the corpus root (R3)
-│   ├── fs.rs                # CHANGED: load_notlinks (FR-025 readers only); plumb.notlinks in apply_plan; raw-content file kind (absent stays absent, else equal to raw disk bytes; written unchanged, R3); test-only fault injection behind the `fault-injection` cargo feature (T016)
+│   ├── fs.rs                # CHANGED: load_notlinks (FR-025 readers only); plumb.notlinks in apply_plan; raw-content file kind (absent stays absent, else equal to raw disk bytes; written unchanged, R3); test-only fault injection behind the `fault-injection` cargo feature (declared in crates/plumb/Cargo.toml, off by default; CI step `cargo test -p plumb --features fault-injection`; T016)
 │   ├── hook/mod.rs          # CHANGED: post-edit block additions
 │   ├── mcp/tools.rs         # CHANGED: mentions review, mentions_apply, notlink
 │   └── render.rs            # CHANGED: text for new outputs

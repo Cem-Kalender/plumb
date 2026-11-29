@@ -56,7 +56,7 @@ the other root files.
 
 | Type | Change |
 |------|--------|
-| `FileEdit` (`edit/mod.rs`) | new raw-content kind for plumb plugin's corpus batch (research R3): `path: RelPath` (a corpus block file at the corpus root), `before: Option<Vec<u8>>` (`None`: must still be absent; `Some`: must equal the raw bytes on disk), `content: Vec<u8>` written unchanged (no BOM or CRLF restoration) |
+| `FileEdit` (`edit/mod.rs`) | new raw-content variant for plumb plugin's corpus batch (research R3; plan.md calls it a variant too): `path: RelPath` (a corpus block file at the corpus root), `before: Option<String>` (`None`: must still be absent; `Some`: must equal the file's text on disk exactly, as read without BOM or line-ending normalization), `content: String` written unchanged (no BOM or CRLF restoration). The exact field layout follows today's `FileEdit` struct; only the semantics above are binding |
 
 ## Review (`review.rs`, new)
 
