@@ -776,9 +776,13 @@ pub struct Definition {
     pub owner: Option<usize>,
 }
 
-/// Whether a block of this form can define a key (FR-031).
-fn defining_form(form: BlockForm) -> bool {
-    match form {
+/// Whether a block can define a key (FR-031): a top-level (not in a blockquote, list item or
+/// footnote) non-header table row, list item, or heading of level 2–6.
+fn defining_form(block: &TextBlock) -> bool {
+    if !block.top_level {
+        return false;
+    }
+    match block.form {
         BlockForm::TableRow { header } => !header,
         BlockForm::ListItem { top_level } => top_level,
         BlockForm::Heading { level } => level >= 2,
@@ -832,7 +836,7 @@ pub fn definitions_in(
     let mut lines: Option<LineIndex> = None;
     let mut out = Vec::new();
     for (bi, block) in doc.text_blocks.iter().enumerate() {
-        if !defining_form(block.form) {
+        if !defining_form(block) {
             continue;
         }
         let Some((key, at)) = defined_key(&n.matcher, doc, bi, block) else {

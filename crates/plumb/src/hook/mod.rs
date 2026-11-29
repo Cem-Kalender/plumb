@@ -598,7 +598,8 @@ fn file_text(
                         u.numbering
                     );
                     if !u.hint.is_empty() {
-                        e.push_str(&format!("; nearest defined: {}", u.hint.join(", ")));
+                        let hint: Vec<String> = u.hint.iter().map(|h| render::esc(h)).collect();
+                        e.push_str(&format!("; nearest defined: {}", hint.join(", ")));
                     }
                     if let Some(c) = &u.notlink_command {
                         e.push_str(&format!("\n  or intentional: {}", render::esc(c)));

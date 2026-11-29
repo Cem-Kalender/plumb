@@ -1224,14 +1224,28 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
             "mentions"
                 if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0
                     || open_advisory_undefined(r) =>
-            (
-                "link-mentions",
-                "For each unlinked mention: declare the reference (`link_command`, or the link tool) when the text depends on or refers to the named item, otherwise mark it as a plain mention (`marker`) or record that it is not a link (`notlink_command`, or the notlink tool). Mentions are advisory: they never block. To decide many at once: call mentions with `review: true`, then mentions_apply with your decisions.".into(),
-                Some("plumb mentions".into()),
-            ),
+            {
+                let mut message = String::new();
+                if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0 {
+                    message.push_str("For each unlinked mention: declare the reference (`link_command`, or the link tool) when the text depends on or refers to the named item, otherwise mark it as a plain mention (`marker`) or record that it is not a link (`notlink_command`, or the notlink tool). Mentions are advisory: they never block. ");
+                }
+                // 006 FR-034, FR-035: open undefined citations of advisory numberings.
+                if open_advisory_undefined(r) {
+                    message.push_str("For each undefined citation (`undefined`): define the key in a register or correct the citation, or record an intentional one (a reserved number) as not a link (`notlink_command`, or the notlink tool); it is advisory. ");
+                }
+                message.push_str("To decide many at once: call mentions with `review: true`, then mentions_apply with your decisions.");
+                ("link-mentions", message, Some("plumb mentions".into()))
+            }
             "mentions" if r["lines"].as_array().is_some_and(|l| !l.is_empty()) => (
                 "link-mentions",
-                "Decide every line: `accept` with a `type` when the text depends on or refers to the named item (hard or soft by decision rule 5), `reject` with a `reason` otherwise; never reject to silence a real dependency. Then call mentions_apply with the decisions (`from`, `to`, `text` as listed).".into(),
+                format!(
+                    "Decide every line: `accept` with a `type` when the text depends on or refers to the named item (hard or soft by decision rule 5), `reject` with a `reason` otherwise; never reject to silence a real dependency.{} Then call mentions_apply with the decisions (`from`, `to`, `text` as listed).",
+                    if r["lines"].as_array().is_some_and(|l| l.iter().any(|x| x["kind"] == "undefined")) {
+                        " Lines of kind `undefined` (a key no register defines) can only be rejected, with a reason, when the citation is intentional; otherwise define the key or correct the citation."
+                    } else {
+                        ""
+                    }
+                ),
                 Some("plumb mentions --review".into()),
             ),
             "mentions" if r["lines"].is_array() => (

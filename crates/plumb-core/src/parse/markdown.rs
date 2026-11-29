@@ -150,6 +150,9 @@ pub struct TextBlock {
     /// 006 `TextBlock.range`: source range of the paragraph, heading or table row; for a list
     /// item, from its marker to the start of the next sibling item or the list's end.
     pub range: Range<usize>,
+    /// 006 FR-031: the block is not inside a blockquote, list item, footnote or definition
+    /// list (for a list item's own text: its list is not; `BlockForm::ListItem.top_level`).
+    pub top_level: bool,
 }
 
 /// 003 data-model.md `MentionMarker.scope`.
@@ -314,9 +317,14 @@ impl TextCollector {
             }
             (form, _) => (form, range),
         };
+        let top_level = match form {
+            BlockForm::ListItem { top_level } => top_level,
+            _ => self.depth == 0,
+        };
         self.current = Some(TextBlock {
             form,
             range,
+            top_level,
             ..TextBlock::default()
         });
         self.explicit = explicit;

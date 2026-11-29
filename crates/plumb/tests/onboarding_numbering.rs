@@ -792,3 +792,52 @@ fn review_and_apply_of_citations() {
         "review.strict-numbering"
     );
 }
+
+/// FR-031: a table row or heading inside a blockquote or a list item defines no key, so a
+/// citation of it is an undefined citation, not a `key` mention (the review's repro).
+#[test]
+fn nested_rows_and_headings_define_nothing() {
+    let nums = "\n[numberings.adr]\ndescription = \"Decisions.\"\npattern = \"ADR-[0-9]+\"\nregisters = [\"register-a\"]\n";
+    let dir = small_corpus(
+        nums,
+        &[
+            (
+                "docs/a.md",
+                "| Key | Text |\n|-----|------|\n| ADR-1 | top row |\n\n> | Key | Text |\n> |-----|------|\n> | ADR-500 | quoted row |\n\n> ### ADR-501 quoted heading\n\n- item\n\n  ### ADR-502 heading in an item\n",
+            ),
+            (
+                "policies/x.md",
+                "Cites ADR-1, ADR-500, ADR-501 and ADR-502.\n",
+            ),
+        ],
+    );
+    let (code, v) = json(&["mentions", "--all"], dir.path());
+    assert_eq!(code, 0, "{v}");
+    let r = &v["result"];
+    let keys: Vec<&str> = r["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["kind"] == "key")
+        .map(|m| m["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(keys, ["ADR-1"]);
+    let undefined: Vec<(&str, &str)> = r["undefined"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| (u["path"].as_str().unwrap(), u["key"].as_str().unwrap()))
+        .collect();
+    // In the register they are citations of its own numbering too (no definition of them).
+    assert_eq!(
+        undefined,
+        [
+            ("docs/a.md", "ADR-500"),
+            ("docs/a.md", "ADR-501"),
+            ("docs/a.md", "ADR-502"),
+            ("policies/x.md", "ADR-500"),
+            ("policies/x.md", "ADR-501"),
+            ("policies/x.md", "ADR-502"),
+        ]
+    );
+}

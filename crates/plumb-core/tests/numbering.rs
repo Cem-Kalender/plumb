@@ -281,3 +281,64 @@ fn code_span_definitions() {
         ]
     );
 }
+
+/// FR-031 (contracts/schema-toml.md "Definitions"): only top-level table rows, list items and
+/// headings define keys. The same forms inside a blockquote, a list item or a footnote define
+/// nothing; their keys stay citations (here: of the register's own numbering, undefined).
+#[test]
+fn definitions_are_top_level_only() {
+    let example = fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/schema/plumb.toml"),
+    )
+    .unwrap();
+    let schema = parse_schema(&format!(
+        "{example}\n[numberings.c]\ndescription = \"Checks.\"\npattern = \"C[0-9]+\"\nregisters = [\"rule-checks\"]\n"
+    ))
+    .unwrap();
+    let mut corpus = plumb_core::Corpus::new(schema);
+    let text = "---\nid: rule-checks\ntype: rule\ntitle: Checks\n---\n# Checks\n\n\
+| Key | Text |\n|-----|------|\n| C1 | top row |\n\n## C2 top heading\n\n- C3 top item\n\n\
+> | Key | Text |\n> |-----|------|\n> | C10 | quoted row |\n\n\
+> ### C11 quoted heading\n\n\
+- item\n\n  | Key | Text |\n  |-----|------|\n  | C12 | row in an item |\n\n\
+- item\n\n  ### C13 heading in an item\n\n\
+Note.[^n]\n\n[^n]: Footnote.\n\n    | Key | Text |\n    |-----|------|\n    | C14 | row in a footnote |\n\n\
+[^m]: Footnote.\n\n    ### C15 heading in a footnote\n";
+    corpus.insert_file(
+        plumb_core::model::RelPath::new("rules/checks.md").unwrap(),
+        text,
+    );
+    let parsed = corpus.parse();
+    let compiled = numbering::compile(&corpus.schema);
+    let index = KeyIndex::build(&compiled, &parsed.documents, |_| Some(text));
+    let got: Vec<&str> = index
+        .defs
+        .values()
+        .flatten()
+        .map(|d| d.key.as_str())
+        .collect();
+    assert_eq!(got, ["C1", "C2", "C3"]);
+    // The nested forms parse as the forms they are (the container rule, not the form, excludes
+    // them). Footnotes are not enabled in plumb's Markdown options, so text indented under a
+    // footnote label is an indented code block: no text block at all (and so no definition).
+    let blocks = &parsed.documents[0].text_blocks;
+    for key in ["C14", "C15"] {
+        assert!(!blocks.iter().any(|b| b.text.contains(key)), "{key}");
+    }
+    for key in ["C10", "C11", "C12", "C13"] {
+        let b = blocks
+            .iter()
+            .find(|b| b.text.contains(key))
+            .unwrap_or_else(|| panic!("{key}"));
+        assert!(!b.top_level, "{key}: {:?}", b.form);
+        assert!(
+            matches!(
+                b.form,
+                plumb_core::parse::markdown::BlockForm::TableRow { .. }
+                    | plumb_core::parse::markdown::BlockForm::Heading { .. }
+            ),
+            "{key}: {:?}",
+            b.form
+        );
+    }
+}
