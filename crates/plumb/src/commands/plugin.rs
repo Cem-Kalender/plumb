@@ -385,6 +385,19 @@ pub fn run(
 mod tests {
     use super::exclude_pattern;
 
+    /// Paths with a backslash in a directory name: possible on Unix only (on Windows a
+    /// backslash is a path separator, so no generated path contains one).
+    #[cfg(unix)]
+    const BACKSLASH_CASES: [(&str, &str); 2] = [
+        ("g\\n/skills/plumb/SKILL.md", "g[\\]n/skills/plumb/SKILL.md"),
+        (
+            "g\\[n/skills/plumb/SKILL.md",
+            "g[\\][[]n/skills/plumb/SKILL.md",
+        ),
+    ];
+    #[cfg(not(unix))]
+    const BACKSLASH_CASES: [(&str, &str); 0] = [];
+
     /// The refusal names a pattern that really excludes the generated path.
     #[test]
     fn exclude_pattern_excludes_the_generated_path() {
@@ -400,12 +413,10 @@ mod tests {
                 "g[[]e[]]n/skills/plumb/SKILL.md",
             ),
             ("g{a,b}n/x*?.md", "g[{]a,b[}]n/x[*][?].md"),
-            ("g\\n/skills/plumb/SKILL.md", "g[\\]n/skills/plumb/SKILL.md"),
-            (
-                "g\\[n/skills/plumb/SKILL.md",
-                "g[\\][[]n/skills/plumb/SKILL.md",
-            ),
-        ] {
+        ]
+        .into_iter()
+        .chain(BACKSLASH_CASES)
+        {
             assert_eq!(exclude_pattern(rel), want, "{rel}");
             // The pattern matches the path it was made for, as `[corpus] exclude` reads it.
             let glob = globset::GlobBuilder::new(&exclude_pattern(rel))
