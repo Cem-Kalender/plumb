@@ -637,6 +637,20 @@ pub struct ApplyError {
 /// byte-order mark and CRLF line endings restored (the plan works on normalized content).
 fn planned_bytes(root: &Path, f: &plumb_core::edit::FileEdit) -> Result<String, String> {
     let path = root.join(f.path.as_str());
+    if f.raw {
+        // 006 research R3: absent stays absent, otherwise the raw bytes on disk must equal
+        // `before`; the content is written unchanged (no line-ending or BOM restoration).
+        let current = read_optional(&path)?;
+        return match (f.kind, current) {
+            ("create", None) => Ok(f.after()),
+            ("create", Some(_)) => Err("already exists; nothing was written".to_string()),
+            (_, None) => Err("no longer exists; nothing was written".to_string()),
+            (_, Some(raw)) if raw != f.before => {
+                Err("changed since it was read; nothing was written".to_string())
+            }
+            (_, Some(_)) => Ok(f.after()),
+        };
+    }
     if f.kind == "create" {
         return match std::fs::symlink_metadata(&path) {
             Ok(_) => Err("already exists; nothing was written".to_string()),
@@ -711,6 +725,7 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
             .map_err(|e| format!("cannot write: {}", e.kind()))
+            .and_then(|()| injected_fault(rel))
             .and_then(|()| write_temp(&target, bytes, i));
         match written {
             Ok(tmp) => temps.push((tmp, target, rel.clone())),
@@ -739,6 +754,22 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
             });
         }
     }
+    Ok(())
+}
+
+/// 006 T016, test only: with the `fault-injection` feature, the temporary write of the target
+/// named by `PLUMB_FAULT_TEMP_WRITE` fails. Never compiled into release builds (the feature is
+/// off by default).
+#[cfg(feature = "fault-injection")]
+fn injected_fault(rel: &str) -> Result<(), String> {
+    match std::env::var("PLUMB_FAULT_TEMP_WRITE") {
+        Ok(t) if t == rel => Err("cannot write: injected fault".to_string()),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(not(feature = "fault-injection"))]
+fn injected_fault(_rel: &str) -> Result<(), String> {
     Ok(())
 }
 

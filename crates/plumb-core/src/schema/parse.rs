@@ -1031,7 +1031,9 @@ mod tests {
     #[test]
     fn example_schema_parses() {
         let s = parse_schema(EXAMPLE).expect("example schema is valid");
-        assert_eq!(s.doc_types.len(), 4);
+        // 006 FR-008: the four example types plus `instructions` at the corpus root.
+        assert_eq!(s.doc_types.len(), 5);
+        assert_eq!(s.doc_types["instructions"].dir, ".");
         assert_eq!(s.ref_types["requires"].class, RefClass::Hard);
         assert!(!s.ref_types["requires"].allow_cycles);
         assert_eq!(s.constraints.len(), 2);

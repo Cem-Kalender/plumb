@@ -47,9 +47,32 @@ pub struct FileEdit {
     pub kind: &'static str,
     pub before: String,
     pub edits: Vec<ByteEdit>,
+    /// 006 research R3 (data-model.md `FileEdit`, raw-content kind): `before` is the file's raw
+    /// text on disk (no byte-order mark or line-ending normalization) and the content is written
+    /// unchanged; a `create` requires the file to be still absent. `plumb plugin`'s corpus
+    /// batch writes managed-block files this way, so every byte outside the block is kept.
+    pub raw: bool,
 }
 
 impl FileEdit {
+    /// A raw-content file: `before` is `None` when the file must still be absent (it is
+    /// created), else the exact text on disk; `content` is written as it is.
+    pub fn raw_content(path: RelPath, before: Option<String>, content: String) -> FileEdit {
+        let kind = if before.is_some() { "modify" } else { "create" };
+        let before = before.unwrap_or_default();
+        FileEdit {
+            path,
+            kind,
+            edits: vec![ByteEdit {
+                start: 0,
+                end: before.len(),
+                text: content,
+            }],
+            before,
+            raw: true,
+        }
+    }
+
     /// The content after the edits.
     pub fn after(&self) -> String {
         apply_edits(&self.before, &self.edits)
@@ -555,6 +578,7 @@ impl LineEdits {
             kind: "modify",
             before: text.to_string(),
             edits,
+            raw: false,
         })
     }
 }

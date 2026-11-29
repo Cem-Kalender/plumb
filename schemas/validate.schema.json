@@ -63,13 +63,20 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0
+        },
+        "plumb_owned_files": {
+          "description": "006 FR-006: corpus files holding only plumb's managed block and whitespace; skipped as\nplumb-owned (not documents, not counted in `files`).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
         }
       },
       "required": [
         "findings",
         "cycles",
         "counts",
-        "files"
+        "files",
+        "plumb_owned_files"
       ]
     },
     "Finding": {

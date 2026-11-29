@@ -569,7 +569,7 @@ fn plugin_in_corpus_is_refused() {
     let project = tmp.path();
     copy_dir(&fixture_dir("invoicing"), project);
     let toml = read(project, "plumb.toml").replace(
-        "exclude = [\"README.md\", \"AGENTS.md\", \"CLAUDE.md\", \"GEMINI.md\", \"drafts/**\", \"**/.*/**\"]",
+        "exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]",
         "exclude = [\"README.md\"]",
     );
     std::fs::write(project.join("plumb.toml"), toml).unwrap();
@@ -604,7 +604,7 @@ fn plugin_in_corpus_is_refused_through_case_variants_and_links() {
     let toml = std::fs::read_to_string(fixture_dir("invoicing").join("plumb.toml"))
         .unwrap()
         .replace(
-            "exclude = [\"README.md\", \"AGENTS.md\", \"CLAUDE.md\", \"GEMINI.md\", \"drafts/**\", \"**/.*/**\"]",
+            "exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]",
             "exclude = []",
         );
     assert!(toml.contains("exclude = []"));

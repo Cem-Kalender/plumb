@@ -222,10 +222,12 @@ pub struct PluginResult {
 pub struct PluginPath {
     /// Relative to the project directory.
     pub path: String,
-    /// `file` (owned by plumb), `keys` (plumb's keys in a shared JSON file) or `block` (plumb's
-    /// managed block in a shared text file, spec 005).
+    /// `file` (owned by plumb), `keys` (plumb's keys in a shared JSON file), `block` (plumb's
+    /// managed block in a shared text file, spec 005), or `lock` / `snapshot` (spec 006:
+    /// `plumb.lock` / `plumb.snapshot` refreshed by a first block write into a corpus file).
     pub kind: String,
-    /// Writing: `written` or `unchanged`. `--check`: `match`, `missing` or `differs`.
+    /// Writing: `written`, `unchanged` or `not-written` (a write before it failed). `--check`:
+    /// `match`, `missing` or `differs`.
     pub state: String,
 }
 
@@ -653,6 +655,92 @@ fn edit_text(text: &str, op: &JsonOp) -> Option<String> {
             }
         }
     }
+}
+
+/// 006 FR-005 (research R1, R3): whether the corpus reads a Markdown block file (normalized
+/// text) as `plumb plugin`'s line-based location does. `Err` explains the disagreement: marker
+/// lines the corpus reads as content (in code, a blockquote or a list item), or damaged markers.
+pub fn corpus_reads_block_as_located(normalized: &str) -> Result<(), String> {
+    use crate::managed_block::{Style, locate_range};
+    let lines = locate_range(normalized, Style::Markdown);
+    let corpus = crate::parse::markdown::managed_block(normalized).map_err(|(d, _)| d);
+    if lines == corpus {
+        Ok(())
+    } else {
+        Err(match (lines, corpus) {
+            (Ok(_), Err(d)) => format!("the corpus reads its plumb markers as damaged ({d})"),
+            _ => "plumb's marker lines are inside a code block, blockquote, list item or HTML comment, so the corpus does not read them as plumb's block".into(),
+        })
+    }
+}
+
+/// 006 FR-007 (research R3): `plumb.lock` and `plumb.snapshot` after `plumb plugin`'s first
+/// block writes into corpus files. `writes` are (corpus path, normalized text before, normalized
+/// text after) of each file that had no block. For a file untouched against the lock (its `src`
+/// equals the lock's), the lock's `src` becomes that of the written text and the snapshot
+/// records of the file and its sections take the written text (fingerprints are unchanged by
+/// construction: the block is not content, the added line breaks are whitespace); a touched or
+/// unlocked file changes nothing (the `rename-id` rule, 001/FR-005a). `lock` and `snapshot` are
+/// the committed texts, already checked to be readable; each result is `Some` only when its
+/// bytes change. Without a lock nothing is refreshed.
+pub fn refresh_after_first_writes(
+    schema: &Schema,
+    lock: Option<&str>,
+    snapshot: Option<&str>,
+    writes: &[(crate::model::RelPath, String, String)],
+) -> (Option<String>, Option<String>) {
+    use crate::model::Address;
+    let Some(lock_text) = lock else {
+        return (None, None);
+    };
+    let (mut parsed_lock, _) = crate::lockfile::read_lock(lock_text);
+    let mut parsed_snapshot = snapshot.and_then(|t| crate::snapshot::read(t).ok());
+    let (mut lock_changed, mut snapshot_changed) = (false, false);
+    for (path, before, after) in writes {
+        let old = crate::parse::parse_document(path, before, schema);
+        let Some(id) = old.id.clone() else {
+            continue;
+        };
+        let Some(node) = parsed_lock.nodes.get_mut(&Address::file(&id)) else {
+            continue;
+        };
+        if node.path != *path || node.src.as_deref() != Some(old.src.as_str()) {
+            continue; // touched: stays touched
+        }
+        let mut corpus = crate::Corpus::new(schema.clone());
+        corpus.insert_file(path.clone(), after);
+        let parsed = corpus.parse();
+        let Some(new) = parsed.documents.first() else {
+            continue;
+        };
+        if node.src.as_deref() != Some(new.src.as_str()) {
+            node.src = Some(new.src.clone());
+            lock_changed = true;
+        }
+        if let Some(s) = parsed_snapshot.as_mut() {
+            let fps = crate::stale::current_fingerprints(&parsed);
+            for (address, e) in s.entries.iter_mut() {
+                if address.doc_id() == id.as_str()
+                    && fps.get(address).copied() == Some(e.fp.as_str())
+                    && let Some(t) = crate::snapshot::node_text(&corpus, &parsed, address)
+                    && t != e.text
+                {
+                    e.text = t;
+                    snapshot_changed = true;
+                }
+            }
+        }
+    }
+    let lock_out = lock_changed
+        .then(|| crate::lockfile::render_lock(&parsed_lock))
+        .filter(|t| t != lock_text);
+    let snapshot_out = match (snapshot, parsed_snapshot) {
+        (Some(text), Some(s)) if snapshot_changed => {
+            Some(crate::snapshot::render(&s)).filter(|t| t != text)
+        }
+        _ => None,
+    };
+    (lock_out, snapshot_out)
 }
 
 #[cfg(test)]

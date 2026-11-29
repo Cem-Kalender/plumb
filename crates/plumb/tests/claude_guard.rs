@@ -786,7 +786,7 @@ fn plugin_outputs() {
         let toml = std::fs::read_to_string(p.join("plumb.toml"))
             .unwrap()
             .replace(
-                "exclude = [\"README.md\", \"AGENTS.md\", \"CLAUDE.md\", \"GEMINI.md\", \"drafts/**\", \"**/.*/**\"]",
+                "exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]",
                 "exclude = [\"README.md\"]",
             );
         std::fs::write(p.join("plumb.toml"), toml).unwrap();

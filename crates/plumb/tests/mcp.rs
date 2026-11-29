@@ -1203,14 +1203,32 @@ fn session_ref_profile() {
 /// MCP equals CLI (SC-017 for the new tool) on invoicing: all types, one type, a refusal.
 #[test]
 fn ref_profile_equals_the_cli() {
-    let r = equivalent(no_change, "ref_profile", json!({}), &["ref-profile"]);
+    // 006: with the example schema's `instructions` type the full profile of invoicing has 30
+    // suggestions, and its text passes the 9,000-character cap of `content[0]` (entries dropped
+    // and counted, as specified); the structured result is still the CLI's, and the text is
+    // compared on the `requires` profile, which fits.
+    let p = project();
+    let (code, json_out) = cli(p.path(), "json", &["ref-profile"]);
+    let r = mcp_call(project().path(), "ref_profile", json!({}));
+    let mut stripped = r["structuredContent"].clone();
+    for k in ["exit_code", "guidance", "truncation"] {
+        stripped.as_object_mut().unwrap().remove(k);
+    }
+    assert_eq!(code, 0);
+    assert_eq!(stripped, serde_json::from_str::<Value>(&json_out).unwrap());
     assert_eq!(r["structuredContent"]["exit_code"], 0);
     assert_eq!(
         r["structuredContent"]["result"]["suggestions"]
             .as_array()
             .unwrap()
             .len(),
-        22
+        30
+    );
+    equivalent(
+        no_change,
+        "ref_profile",
+        json!({"ref_type": "requires"}),
+        &["ref-profile", "--ref-type", "requires"],
     );
     equivalent(
         no_change,

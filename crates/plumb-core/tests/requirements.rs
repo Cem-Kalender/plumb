@@ -362,6 +362,11 @@ fn default_filter_keeps_every_requirements_result() {
             "nist-slice",
             "terms/mentions",
             "view-",
+            // 006: its fixtures are not part of this regression either.
+            "instruction-files",
+            "managed-block-broken",
+            "new-root-dir",
+            "onboarding",
         ]
         .iter()
         .any(|p| name.starts_with(p))

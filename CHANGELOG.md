@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased — spec 006: onboarding an existing knowledge base
+
+- **Instruction files in the corpus**: `examples/schema/plumb.toml` no longer excludes
+  `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` and declares the `instructions` document type
+  (`dir = "."`). plumb's managed block in any corpus file is plumb's own: it is left out of
+  fingerprints, source hashes, `plumb.snapshot` texts, sections, mentions and markers, so
+  rewriting it never makes a file touched or stale. New findings `managed-block.damaged`
+  (damaged markers) and `marker.in-managed-block` (a `plumb:` marker inside the block). A
+  corpus file holding only the block is plumb-owned, not a document: `validate` counts it in
+  the new field `plumb_owned_files`. A block written before the frontmatter gives
+  `frontmatter.missing` with the fix "move plumb's block below the frontmatter".
+- **`plumb plugin`**: no longer refused with `plugin-in-corpus` for `AGENTS.md` and `GEMINI.md`
+  (other generated paths keep the refusal). On a first block write into a locked, untouched
+  corpus file it also refreshes that file's `src` in `plumb.lock` and its `plumb.snapshot`
+  records in the same write; the result's `paths` then lists them with the new kinds `lock` and
+  `snapshot` (only when their bytes change; never with `--check`). New exit-5 refusals (code
+  `managed-block`) when its line-based block location and the corpus reading disagree, or when
+  an appended block would not be read as a block; and when such a first write is planned and
+  `plumb.lock` or `plumb.snapshot` cannot be read. Paths outside the corpus are written first,
+  exactly as before; the corpus block files with `plumb.lock`/`plumb.snapshot` last, in one
+  batch.
+- **Upgrading from 0.1.1**: a schema that still excludes the instruction files behaves exactly
+  as in 0.1.1. To include them: remove them from `[corpus] exclude`, add the `instructions`
+  type, run `plumb validate` and follow its fixes (frontmatter first in each file), run
+  `plumb plugin` again, then `plumb lock`. Nothing is migrated automatically and no file is
+  rewritten by an upgrade.
+- **`frontmatter.missing`**: the fix shows the frontmatter to add and lists the schema's
+  document types.
+- **Fix, `plumb new`**: a document type with `dir = "."` writes `<slug>.md` at the corpus root;
+  it panicked before.
+
 ## 0.1.1
 
 - **Example schema**: `examples/schema/plumb.toml` excludes the agent instruction files

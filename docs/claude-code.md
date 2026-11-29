@@ -73,7 +73,9 @@ shared files (`.claude/settings.json`, `.mcp.json`, `.claude-plugin/marketplace.
 only its own keys (in `hooks`, only its own matcher groups) and keeps everything else, in its
 order. It refuses a file that is not valid JSON and any path that is or passes through a
 symbolic link, writes atomically, and refuses to generate files that would become corpus files
-(`plugin-in-corpus`: exclude them, for example with `**/.*/**`).
+(`plugin-in-corpus`: exclude them, for example with `**/.*/**`). `AGENTS.md` and `GEMINI.md` are
+the exception (spec 006): plumb writes only its block there, which the corpus does not read
+([hosts.md](hosts.md)).
 
 `plumb lock` writes `plumb.snapshot` next to `plumb.lock`: plumb's record of the texts as of the
 last lock (for the old → new text of a change), not live content. A plain text search finds

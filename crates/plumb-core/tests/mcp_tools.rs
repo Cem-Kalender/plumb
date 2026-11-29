@@ -148,6 +148,7 @@ fn expected_inputs() -> Value {
                         "description": "The document type (from the schema).",
                         "oneOf": [
                             {"const": "definition", "description": "The single authoritative definition of one or more terms."},
+                            {"const": "instructions", "description": "Agent instruction file (CLAUDE.md, AGENTS.md, GEMINI.md). Points agents to the documents they must read; plumb plugin may append its block at the end, below your text."},
                             {"const": "procedure", "description": "Step-by-step instructions that carry out rules."},
                             {"const": "regulation", "description": "External law or regulation, quoted or summarized. Use for text the organization does not control."},
                             {"const": "rule", "description": "An internal rule that implements one or more regulations."}
@@ -292,6 +293,7 @@ fn selector(description: &str) -> Value {
                     "type": "string",
                     "oneOf": [
                         {"const": "definition", "description": "The single authoritative definition of one or more terms."},
+                        {"const": "instructions", "description": "Agent instruction file (CLAUDE.md, AGENTS.md, GEMINI.md). Points agents to the documents they must read; plumb plugin may append its block at the end, below your text."},
                         {"const": "procedure", "description": "Step-by-step instructions that carry out rules."},
                         {"const": "regulation", "description": "External law or regulation, quoted or summarized. Use for text the organization does not control."},
                         {"const": "rule", "description": "An internal rule that implements one or more regulations."}
@@ -491,10 +493,17 @@ fn enums_follow_the_schema() {
         .collect();
     assert_eq!(
         consts,
-        ["definition", "memo", "procedure", "regulation", "rule"]
+        [
+            "definition",
+            "instructions",
+            "memo",
+            "procedure",
+            "regulation",
+            "rule"
+        ]
     );
     assert_eq!(
-        new.input_schema["properties"]["doc_type"]["oneOf"][1]["description"],
+        new.input_schema["properties"]["doc_type"]["oneOf"][2]["description"],
         "An internal memo."
     );
     // 003: `coverage` selects document types from the same enum.

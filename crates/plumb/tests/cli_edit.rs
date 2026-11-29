@@ -45,6 +45,25 @@ fn json(args: &[&str], dir: &Path) -> (i32, serde_json::Value) {
     (out.code, serde_json::from_str(&out.stdout).unwrap())
 }
 
+/// 006 T022 (research R16, bug fix): a type with `dir = "."` writes `<slug>.md` at the corpus
+/// root; before the fix `plumb new` panicked on the path `./<slug>.md`.
+#[test]
+fn new_with_root_dir_writes_at_the_corpus_root() {
+    let dir = fixture_copy("new-root-dir");
+    let (code, v) = json(&["new", "instructions", "--title", "Claude"], dir.path());
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(
+        v["result"]["edits"],
+        serde_json::json!([{"path": "claude.md", "kind": "create"}])
+    );
+    assert_eq!(
+        fs::read_to_string(dir.path().join("claude.md")).unwrap(),
+        expected("new-root-dir", "new-claude.md")
+    );
+    let out = run_cli(&["validate"], dir.path(), &WalkdirLister, None);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+}
+
 #[test]
 fn new_writes_the_file_and_refuses_collisions() {
     let dir = fixture_copy("scaffold");

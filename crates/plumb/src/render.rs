@@ -104,6 +104,12 @@ pub fn validate_summary(v: &Validation) -> String {
             plural(r.files, "file", "files")
         ),
     };
+    if r.plumb_owned_files > 0 {
+        s.push_str(&format!(
+            " ({} with only plumb's block skipped)",
+            plural(r.plumb_owned_files, "file", "files")
+        ));
+    }
     if !v.complete {
         s.push_str(" (incomplete: some input could not be processed)");
     }
@@ -967,6 +973,7 @@ pub fn plugin_lines(r: &plumb_core::plugin::PluginResult) -> Vec<String> {
             let what = match p.kind.as_str() {
                 "keys" => " (plumb's keys)",
                 "block" => " (plumb's block)",
+                "lock" | "snapshot" => " (refreshed for plumb's first block)",
                 _ => "",
             };
             format!("{} {}{what}", p.state, esc(&p.path))
@@ -1222,6 +1229,7 @@ mod tests {
                 cycles: vec![],
                 counts: Default::default(),
                 files,
+                plumb_owned_files: 0,
             },
             complete: true,
             errors: vec![],

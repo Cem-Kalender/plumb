@@ -40,9 +40,22 @@ files byte for byte. Everything outside is kept byte for byte. A file with damag
 unparseable `.codex/config.toml`, `mcp_servers.plumb` defined outside plumb's block, a
 `.cursor/hooks.json` whose `version` is not 1, a symbolic link on a planned path, or a file that
 cannot be parsed is refused with exit 5, and nothing is written ([exit-codes.md](exit-codes.md)).
-A generated path that would be a corpus file (for example `AGENTS.md` when the corpus root is the
-repository root and the schema includes `**/*.md`) is refused with `plugin-in-corpus` (exit 1):
-exclude it in `plumb.toml`.
+`AGENTS.md` and `GEMINI.md` may be corpus documents (spec 006): plumb changes them only inside
+its block, and the corpus never reads the block (no fingerprint, source hash, snapshot text,
+mention or marker comes from it; a `plumb:` marker inside it is the finding
+`marker.in-managed-block`). Give them frontmatter (type `instructions` in the example schema)
+before your text; plumb appends its block at the end and never touches the frontmatter. A first
+block write into a locked, untouched corpus file also refreshes that file's `src` in
+`plumb.lock` and its `plumb.snapshot` records in the same write (result kinds `lock` and
+`snapshot`), so `plumb lock --check` keeps matching. Any other generated path that would be a
+corpus file (for example `.agents/skills/plumb/SKILL.md` when the schema does not exclude
+`**/.*/**`) is refused with `plugin-in-corpus` (exit 1): exclude it in `plumb.toml`.
+
+Upgrading from 0.1.1: a schema that still excludes `AGENTS.md`, `CLAUDE.md` and `GEMINI.md`
+behaves exactly as before. To include them, remove them from `[corpus] exclude`, add the
+`instructions` document type (see [examples/schema/plumb.toml](../examples/schema/plumb.toml)),
+run `plumb validate` and follow its fixes (each instruction file needs frontmatter), run
+`plumb plugin` again (no longer refused), then `plumb lock`. Nothing is migrated automatically.
 
 The guide (`.agents/skills/plumb/SKILL.md`) is the Claude Code guide with one wording change: the
 project directory is "the repository root, the directory that contains `.agents/`". With several

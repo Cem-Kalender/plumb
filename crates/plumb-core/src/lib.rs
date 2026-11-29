@@ -171,13 +171,17 @@ impl Corpus {
     pub fn parse(&self) -> Parsed {
         let files: Vec<(&RelPath, &str)> =
             self.files.iter().map(|(p, c)| (p, c.as_str())).collect();
-        let mut documents = parse::parse_all(&files, &self.schema);
+        let (mut documents, plumb_owned_files) = parse::parse_all(&files, &self.schema);
         // Sorted by document ID (documents without an ID last), then path (T017, R8).
         documents.sort_by(|a, b| {
             (a.id.is_none(), a.id.as_ref(), &a.path).cmp(&(b.id.is_none(), b.id.as_ref(), &b.path))
         });
         let graph = graph::Graph::build(&documents, &self.schema);
-        Parsed { documents, graph }
+        Parsed {
+            documents,
+            graph,
+            plumb_owned_files,
+        }
     }
 }
 
@@ -186,6 +190,9 @@ impl Corpus {
 pub struct Parsed {
     pub documents: Vec<parse::Document>,
     pub graph: graph::Graph,
+    /// 006 data-model.md `Parsed.plumb_owned_files` (FR-006): corpus files holding only plumb's
+    /// managed block and whitespace, which are not documents.
+    pub plumb_owned_files: usize,
 }
 
 /// Normalize file content: `\r\n` → `\n` and a leading UTF-8 byte order mark removed. All

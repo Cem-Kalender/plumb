@@ -172,6 +172,9 @@ pub struct Document {
     pub code_spans: Vec<markdown::CodeSpan>,
     /// 006 data-model.md `Document.link_dests` (research R4), in source order.
     pub link_dests: Vec<markdown::LinkDest>,
+    /// 006 data-model.md `Document.managed`: the byte range of plumb's well-formed managed
+    /// block (research R1), excluded from everything plumb reads (FR-002).
+    pub managed: Option<std::ops::Range<usize>>,
 }
 
 impl Document {
@@ -237,11 +240,12 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
         findings: Vec::new(),
         complete: true,
         fingerprint: String::new(),
-        src: crate::canon::source_hash(content),
+        src: crate::canon::source_hash(&without(content, md.managed.as_ref())),
         text_blocks,
         mention_markers,
         code_spans: md.code_spans,
         link_dests: md.link_dests,
+        managed: md.managed.clone(),
     };
     // 006 research R4: the mentioning item of a path mention source is the innermost section
     // containing it, by source offset (as for text blocks).
@@ -264,7 +268,21 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
                 1,
                 "",
                 "file has no frontmatter block",
-                "start the file with a `---` block containing at least `id` and `type`, or exclude it from the corpus in plumb.toml",
+                match &md.managed {
+                    // FR-007a: plumb's block written before the frontmatter.
+                    Some(m)
+                        if content[..m.start].trim().is_empty()
+                            && content[m.end..].trim_start().starts_with("---\n") =>
+                    {
+                        "move plumb's block below the frontmatter".to_string()
+                    }
+                    // FR-001a, US1 scenario 9: the frontmatter to add and the schema's types; no
+                    // guess from the file name (Principle II).
+                    _ => format!(
+                        "start the file with a `---` block containing at least `id` and `type` (`---`, `id: <prefix>-<slug>`, `type: <document type>`, `---`; document types in plumb.toml: {}), or exclude it from the corpus in plumb.toml",
+                        doc_type_list(schema)
+                    ),
+                },
             )),
         },
         Some(block) => {
@@ -412,7 +430,8 @@ pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Documen
     };
     let ranges: Vec<std::ops::Range<usize>> =
         doc.sections.iter().map(|s| s.range.clone()).collect();
-    let (file_fp, section_fps) = crate::canon::fingerprints(content, fm, &ranges);
+    let (file_fp, section_fps) =
+        crate::canon::fingerprints(content, fm, &ranges, doc.managed.as_ref());
     doc.fingerprint = file_fp;
     for (s, fp) in doc.sections.iter_mut().zip(section_fps) {
         s.fingerprint = fp;
@@ -612,11 +631,41 @@ fn frontmatter_refs(
 
 /// Parse every file of the corpus in parallel; the result is in `RelPath` order (rayon's
 /// indexed collect preserves order), independent of thread scheduling.
-pub fn parse_all(files: &[(&RelPath, &str)], schema: &Schema) -> Vec<Document> {
-    files
+/// Parse every file. 006 FR-006: plumb-owned files (only a managed block and whitespace) are
+/// not documents; they are counted (second value).
+pub fn parse_all(files: &[(&RelPath, &str)], schema: &Schema) -> (Vec<Document>, usize) {
+    let parsed: Vec<Option<Document>> = files
         .par_iter()
-        .map(|(path, content)| parse_document(path, content, schema))
-        .collect()
+        .map(|(path, content)| {
+            (!markdown::plumb_owned(content)).then(|| parse_document(path, content, schema))
+        })
+        .collect();
+    let owned = parsed.iter().filter(|d| d.is_none()).count();
+    (parsed.into_iter().flatten().collect(), owned)
+}
+
+/// The schema's document types, sorted, for fix hints.
+fn doc_type_list(schema: &Schema) -> String {
+    if schema.doc_types.is_empty() {
+        return "none declared".into();
+    }
+    schema
+        .doc_types
+        .keys()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// `content` with the byte range `managed` (plumb's block) left out.
+pub(crate) fn without<'a>(
+    content: &'a str,
+    managed: Option<&std::ops::Range<usize>>,
+) -> std::borrow::Cow<'a, str> {
+    match managed {
+        Some(m) => format!("{}{}", &content[..m.start], &content[m.end..]).into(),
+        None => content.into(),
+    }
 }
 
 #[cfg(test)]

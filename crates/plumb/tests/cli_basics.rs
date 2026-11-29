@@ -354,7 +354,7 @@ fn error_on_excluded_dir_with_includable_descendants_is_reported() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
     let schema = plumb_fixtures::EXAMPLE_SCHEMA.replace(
-        "exclude = [\"README.md\", \"AGENTS.md\", \"CLAUDE.md\", \"GEMINI.md\", \"drafts/**\", \"**/.*/**\"]",
+        "exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]",
         "exclude = [\"secret\"]",
     );
     assert!(schema.contains("exclude = [\"secret\"]"));

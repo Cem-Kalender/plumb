@@ -2132,3 +2132,73 @@ fn sweep_004() {
         corpora.len() * 4
     );
 }
+
+/// 006 `sweep_006` (each story adds its fixtures and outputs). US1 (T025): `validate`, `graph`,
+/// `mentions --all` and `status` on the instruction-file fixtures (`instruction-files`,
+/// `managed-block-broken`), and `plumb plugin --host all` with the instruction files in the
+/// corpus (first block writes into a locked `AGENTS.md` and `GEMINI.md`, refreshing
+/// `plumb.lock` and `plumb.snapshot`), each variant on a fresh copy: exit code, output and every
+/// written byte identical under shuffled listings and 1/8 threads.
+#[test]
+fn sweep_006() {
+    use plumb::fs::WalkdirLister;
+    for fixture in ["instruction-files", "managed-block-broken"] {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["validate"][..],
+                &["graph"][..],
+                &["mentions", "--all"][..],
+                &["status"][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, &fixture_dir(fixture));
+            }
+        }
+    }
+    for fmt in ["json", "text"] {
+        let trees: Vec<std::collections::BTreeMap<String, String>> = [
+            (0usize, Some(1usize)),
+            (1, Some(8)),
+            (2, Some(1)),
+            (0, Some(8)),
+        ]
+        .iter()
+        .map(|&(l, threads)| {
+            let dir = tempfile::tempdir().unwrap();
+            copy_dir(&fixture_dir("instruction-files"), dir.path());
+            std::fs::write(
+                dir.path().join("AGENTS.md"),
+                "---\nid: agent-agents\ntype: instructions\ntitle: Agent instructions\n---\n# Agent instructions\n\n## Workflow\n<!-- plumb:anchor workflow -->\n\nRun the checks.",
+            )
+            .unwrap();
+            std::fs::write(
+                dir.path().join("GEMINI.md"),
+                "---\nid: agent-gemini\ntype: instructions\ntitle: Gemini instructions\n---\n# Gemini instructions\n",
+            )
+            .unwrap();
+            let listers: [&dyn plumb::fs::Lister; 3] = [
+                &WalkdirLister,
+                &common::ShuffledLister { seed: 0x9e37_79b9 },
+                &common::ShuffledLister { seed: 42 },
+            ];
+            let lock = common::run_cli(&["lock"], dir.path(), listers[l], threads);
+            assert_eq!(lock.code, 0, "{}", lock.stdout);
+            let out = common::run_cli(
+                &["--format", fmt, "plugin", "--host", "all"],
+                dir.path(),
+                listers[l],
+                threads,
+            );
+            assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+            assert!(out.stdout.contains("plumb.lock"), "{}", out.stdout);
+            let mut t = tree(dir.path());
+            t.insert("stdout".into(), out.stdout);
+            t
+        })
+        .collect();
+        for t in &trees[1..] {
+            assert_eq!(&trees[0], t, "{fmt}");
+        }
+    }
+}

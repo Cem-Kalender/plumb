@@ -6,7 +6,11 @@
 //!
 //! The golden is written from the code before the refactors with `PLUMB_GUARD_006_BLESS=1`; a
 //! story that changes one of these outputs on purpose (SC-010's additive differences) rewrites
-//! it in the same commit and says why.
+//! it in the same commit and says why. Rewritten in US1: `validate` gains `plumb_owned_files`,
+//! the example schema (copied by the fixture schemas) gains the `instructions` type, so type
+//! lists in fixes name it, and the `frontmatter.missing` fix shows the frontmatter to add; no
+//! exit code changed, and every other byte of the five outputs was compared with the pre-006
+//! binary on all fixtures.
 
 mod common;
 
@@ -15,6 +19,14 @@ use std::path::{Path, PathBuf};
 
 use common::run_cli;
 use plumb::fs::WalkdirLister;
+
+/// Fixture corpora added by 006: not guarded here (their own tests pin them).
+const NEW_IN_006: [&str; 4] = [
+    "instruction-files",
+    "managed-block-broken",
+    "new-root-dir",
+    "onboarding",
+];
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures")
@@ -103,7 +115,10 @@ fn foundational_refactors_change_no_output() {
         let mut all = Vec::new();
         corpora(&fixtures(), &mut all);
         let mut text = String::new();
-        for rel in all.iter().filter(|r| !r.starts_with("onboarding")) {
+        for rel in all
+            .iter()
+            .filter(|r| !NEW_IN_006.iter().any(|n| r.split('/').next() == Some(*n)))
+        {
             for (cmd, code, h) in outputs(rel) {
                 text.push_str(&format!("{rel}\t{cmd}\t{code}\t{h:016x}\n"));
             }

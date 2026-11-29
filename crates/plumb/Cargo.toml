@@ -12,6 +12,11 @@ path = "src/lib.rs"
 name = "plumb"
 path = "src/main.rs"
 
+[features]
+# 006 T016: test-only fault injection in `fs::apply_plan` (`PLUMB_FAULT_TEMP_WRITE`); off by
+# default, so never in release builds.
+fault-injection = []
+
 [dependencies]
 plumb-core.workspace = true
 clap.workspace = true

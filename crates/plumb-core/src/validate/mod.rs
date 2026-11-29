@@ -93,6 +93,9 @@ pub struct ValidateResult {
     pub counts: BTreeMap<String, usize>,
     /// Number of corpus files that were validated.
     pub files: usize,
+    /// 006 FR-006: corpus files holding only plumb's managed block and whitespace; skipped as
+    /// plumb-owned (not documents, not counted in `files`).
+    pub plumb_owned_files: usize,
 }
 
 /// A validation run: the result, whether every input was fully processed, and the input
@@ -208,6 +211,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
             cycles,
             counts,
             files: docs.len(),
+            plumb_owned_files: parsed.plumb_owned_files,
         },
         complete,
         errors,

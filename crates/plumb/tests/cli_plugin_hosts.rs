@@ -729,35 +729,55 @@ fn gemini_claude_options() {
     assert!(have.contains_key(".claude/settings.json") && have.contains_key(".mcp.json"));
 }
 
-/// The invoicing schema without its exclusion of the agent instruction files, so `AGENTS.md`
-/// and `GEMINI.md` at the corpus root are corpus files (the `plugin-in-corpus` refusal).
+/// The invoicing schema, which follows the 006 example schema: the agent instruction files are
+/// not excluded, so `AGENTS.md` and `GEMINI.md` at the corpus root are corpus files.
 fn schema_including_instruction_files() -> String {
     let toml = std::fs::read_to_string(fixture_dir("invoicing").join("plumb.toml")).unwrap();
-    let excluded = "\"AGENTS.md\", \"CLAUDE.md\", \"GEMINI.md\", ";
-    assert!(toml.contains(excluded));
-    toml.replace(excluded, "")
+    assert!(toml.contains("exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]"));
+    toml
 }
 
-/// A corpus root at the project directory that includes `*.md`: `GEMINI.md` would be a corpus
-/// file, refused with `plugin-in-corpus` (as 002), nothing written.
+/// 006 FR-007, FR-007a (was 005's refusal): a corpus root at the project directory that
+/// includes `*.md`: `GEMINI.md` is a corpus file, plumb plugin is not refused, writes its block
+/// and keeps the frontmatter byte for byte.
 #[test]
-fn gemini_pointer_in_corpus_is_refused() {
+fn gemini_pointer_in_corpus_is_written() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().canonicalize().unwrap();
     std::fs::write(p.join("plumb.toml"), schema_including_instruction_files()).unwrap();
+    let gemini = "---\nid: agent-gemini\ntype: instructions\ntitle: Gemini instructions\n---\n# Gemini instructions\n\nKeep it short.\n";
+    std::fs::write(p.join("GEMINI.md"), gemini).unwrap();
+    let out = run(&p, &["plugin", "--host", "gemini"]);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(
+        out.stdout.contains("written GEMINI.md (plumb's block)"),
+        "{}",
+        out.stdout
+    );
+    let after = std::fs::read_to_string(p.join("GEMINI.md")).unwrap();
+    assert!(
+        after.starts_with(&format!("{gemini}\n<!-- >>> plumb ")),
+        "{after}"
+    );
+}
+
+/// 006 FR-007: a generated skill inside the corpus is still refused with `plugin-in-corpus`
+/// (dot directories included by the schema), nothing written.
+#[test]
+fn skill_in_corpus_is_still_refused() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().canonicalize().unwrap();
+    let toml = schema_including_instruction_files().replace(
+        "exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]",
+        "exclude = [\"README.md\", \"drafts/**\"]",
+    );
+    std::fs::write(p.join("plumb.toml"), toml).unwrap();
     let out = run(&p, &["plugin", "--host", "gemini"]);
     assert_eq!(out.code, 1, "{}", out.stdout);
     assert!(
         out.stdout.starts_with(
-            "plumb plugin: refused (plugin-in-corpus): `GEMINI.md` would be a corpus file"
+            "plumb plugin: refused (plugin-in-corpus): `.agents/skills/plumb/SKILL.md` would be a corpus file"
         ),
-        "{}",
-        out.stdout
-    );
-    // The fix names a pattern that excludes the file (`**/.*/**` would not).
-    assert!(
-        out.stdout
-            .contains("for example with \"GEMINI.md\" in [corpus] exclude"),
         "{}",
         out.stdout
     );
@@ -1266,21 +1286,36 @@ fn all_symlink_on_a_planned_path_writes_nothing() {
     }
 }
 
-/// A corpus root at the project directory whose schema includes `**/*.md`: `AGENTS.md` (the
-/// first planned path that would be a corpus file; dot directories are excluded) is refused with
-/// `plugin-in-corpus`, nothing written.
+/// 006 FR-007, FR-007a (was 005's refusal): a corpus root at the project directory whose
+/// schema includes `**/*.md`: `--host all` writes the blocks into `AGENTS.md` and `GEMINI.md`
+/// (dot directories are excluded), not refused, frontmatter kept; both files hold only the
+/// block, so they are plumb-owned and validation stays clean.
 #[test]
-fn all_pointer_in_corpus_names_agents_md() {
+fn all_pointer_in_corpus_writes_the_blocks() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().canonicalize().unwrap();
     std::fs::write(p.join("plumb.toml"), schema_including_instruction_files()).unwrap();
+    let agents = "---\nid: agent-agents\ntype: instructions\ntitle: Agent instructions\n---\n# Agent instructions\n";
+    std::fs::write(p.join("AGENTS.md"), agents).unwrap();
     let out = run(&p, &["plugin", "--host", "all"]);
-    assert_eq!(out.code, 1, "{}", out.stdout);
-    assert_eq!(
-        out.stdout,
-        "plumb plugin: refused (plugin-in-corpus): `AGENTS.md` would be a corpus file: the schema includes it — fix: exclude the generated files in plumb.toml, for example with \"AGENTS.md\", \"GEMINI.md\" in [corpus] exclude, or generate them outside the corpus root\nplumb plugin: refused, nothing written\n"
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(
+        out.stdout.contains("written AGENTS.md (plumb's block)"),
+        "{}",
+        out.stdout
     );
-    assert_eq!(tree(&p).keys().collect::<Vec<_>>(), ["plumb.toml"]);
+    assert!(
+        out.stdout.contains("written GEMINI.md (plumb's block)"),
+        "{}",
+        out.stdout
+    );
+    let after = std::fs::read_to_string(p.join("AGENTS.md")).unwrap();
+    assert!(
+        after.starts_with(&format!("{agents}\n<!-- >>> plumb ")),
+        "{after}"
+    );
+    let v = run(&p, &["validate"]);
+    assert_eq!(v.code, 0, "{}", v.stdout);
 }
 
 /// `--host all` is byte-identical across runs on fresh projects (files, stdout, exit code), in

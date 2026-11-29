@@ -40,7 +40,8 @@ impl Style {
     }
 
     /// Whether `line` (trimmed) is a begin marker of this style (any text between the arrows).
-    fn is_begin(self, line: &str) -> bool {
+    /// Shared with the corpus reading of 006 (`parse::markdown`, research R1).
+    pub fn is_begin(self, line: &str) -> bool {
         let t = line.trim();
         match self {
             Style::Markdown => t.starts_with("<!-- >>> plumb") && t.ends_with(">>> -->"),
@@ -48,7 +49,8 @@ impl Style {
         }
     }
 
-    fn is_end(self, line: &str) -> bool {
+    /// Whether `line` (trimmed) is the end marker of this style.
+    pub fn is_end(self, line: &str) -> bool {
         line.trim() == self.end()
     }
 }
@@ -115,14 +117,32 @@ fn locate(ls: &[Line<'_>], style: Style) -> Result<Option<(usize, usize)>, Damag
     let ends: Vec<usize> = (0..ls.len())
         .filter(|&i| style.is_end(ls[i].text))
         .collect();
-    match (begins.as_slice(), ends.as_slice()) {
+    classify(&begins, &ends).map_err(|(d, _)| d)
+}
+
+/// The block from the positions (in source order) of its begin and end marker lines, or the
+/// damage with the position of the first offending marker: the second begin, a begin without
+/// an end, the first end that does not close the begin, an end before the begin. Shared by the
+/// line-based location of `plumb plugin` and the corpus reading (006 research R1, R2), which
+/// counts top-level marker lines only.
+pub fn classify<P: Copy + Ord>(begins: &[P], ends: &[P]) -> Result<Option<(P, P)>, (Damage, P)> {
+    match (begins, ends) {
         ([], []) => Ok(None),
-        ([_, _, ..], _) => Err(Damage::TwoBegins),
-        ([_], []) => Err(Damage::BeginWithoutEnd),
-        ([], [_, ..]) | ([_], [_, _, ..]) => Err(Damage::EndWithoutBegin),
-        ([b], [e]) if e < b => Err(Damage::EndBeforeBegin),
+        ([_, b2, ..], _) => Err((Damage::TwoBegins, *b2)),
+        ([b], []) => Err((Damage::BeginWithoutEnd, *b)),
+        ([], [e, ..]) => Err((Damage::EndWithoutBegin, *e)),
+        ([b], [e1, e2, ..]) => Err((Damage::EndWithoutBegin, if e1 < b { *e1 } else { *e2 })),
+        ([b], [e]) if e < b => Err((Damage::EndBeforeBegin, *e)),
         ([b], [e]) => Ok(Some((*b, *e))),
     }
+}
+
+/// 006 research R1: the byte range of the Markdown block in `text` by lines (begin line start to
+/// end line end, line break included), as `plumb plugin` locates it. `plumb plugin` compares it
+/// with the corpus reading (`parse::markdown::managed_block`) and refuses when they differ.
+pub fn locate_range(text: &str, style: Style) -> Result<Option<std::ops::Range<usize>>, Damage> {
+    let ls = lines(text);
+    Ok(locate(&ls, style)?.map(|(b, e)| ls[b].start..ls[e].end))
 }
 
 /// The block in `text`, from its begin line to its end line, without line breaks (`None`: the

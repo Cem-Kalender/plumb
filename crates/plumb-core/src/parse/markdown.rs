@@ -8,6 +8,7 @@ use pulldown_cmark::{Event, LinkType, MetadataBlockKind, Options, Parser, Tag, T
 
 use super::lines::LineIndex;
 use super::markers::{LineClass, MarkerKind, plumb_comments};
+use crate::managed_block::{Damage, Style, classify};
 use crate::validate::finding::{Issue, RuleCode};
 
 /// The frontmatter block as found by pulldown-cmark.
@@ -49,6 +50,8 @@ pub struct ParsedMarkdown {
     pub code_spans: Vec<CodeSpan>,
     /// 006 research R4: link and image destinations (not autolinks), in source order.
     pub link_dests: Vec<LinkDest>,
+    /// 006 research R1: the byte range of plumb's well-formed managed block (FR-002).
+    pub managed: Option<Range<usize>>,
 }
 
 /// 006 data-model.md `CodeSpan`: an inline code span, a path mention source (research R4).
@@ -545,6 +548,84 @@ impl TextCollector {
     }
 }
 
+/// 006 research R1, R2 (FR-002a): plumb's managed block as the corpus reads it. A begin or end
+/// marker counts only as a top-level HTML block whose only content is that marker line; marker
+/// lines in code, blockquotes or list items are content. The markers found are classified with
+/// 005's damage cases ([`crate::managed_block::classify`]): `Ok(Some(range))` from the begin
+/// line's start to the end line's end (line break included), `Ok(None)` without markers, or the
+/// damage with the source offset of the first offending marker line.
+pub fn managed_block(src: &str) -> Result<Option<Range<usize>>, (Damage, usize)> {
+    if !(src.contains("<!-- >>> plumb") || src.contains("<!-- <<< plumb")) {
+        return Ok(None);
+    }
+    let style = Style::Markdown;
+    let line_start = |at: usize| src[..at].rfind('\n').map_or(0, |i| i + 1);
+    let line_end = |at: usize| src[at..].find('\n').map_or(src.len(), |i| at + i + 1);
+    let (mut begins, mut ends) = (Vec::new(), Vec::new());
+    let mut depth = 0usize;
+    let mut html: Option<(usize, String)> = None;
+    for (event, range) in Parser::new_ext(src, options()).into_offset_iter() {
+        if let Some((start, text)) = html.as_mut() {
+            match event {
+                Event::Html(t) => text.push_str(&t),
+                Event::End(TagEnd::HtmlBlock) => {
+                    let (start, text) = (*start, std::mem::take(text));
+                    html = None;
+                    let line = text.trim();
+                    if !line.contains('\n') {
+                        if style.is_begin(line) {
+                            begins.push(line_start(start));
+                        } else if style.is_end(line) {
+                            ends.push(line_start(start));
+                        }
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
+        match event {
+            Event::Start(Tag::HtmlBlock) if depth == 0 => html = Some((range.start, String::new())),
+            Event::Start(
+                Tag::BlockQuote(_)
+                | Tag::List(_)
+                | Tag::Item
+                | Tag::FootnoteDefinition(_)
+                | Tag::DefinitionList
+                | Tag::DefinitionListTitle
+                | Tag::DefinitionListDefinition,
+            ) => depth += 1,
+            Event::End(
+                TagEnd::BlockQuote(_)
+                | TagEnd::List(_)
+                | TagEnd::Item
+                | TagEnd::FootnoteDefinition
+                | TagEnd::DefinitionList
+                | TagEnd::DefinitionListTitle
+                | TagEnd::DefinitionListDefinition,
+            ) => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    classify(&begins, &ends).map(|found| found.map(|(b, e)| b..line_end(e)))
+}
+
+/// 006 FR-006: a file whose content outside a well-formed managed block is empty or only
+/// whitespace is plumb-owned: not a document.
+pub fn plumb_owned(src: &str) -> bool {
+    matches!(managed_block(src), Ok(Some(r)) if src[..r.start].trim().is_empty() && src[r.end..].trim().is_empty())
+}
+
+fn in_managed_block(line: u32, text: &str) -> Issue {
+    Issue::new(
+        RuleCode::MarkerInManagedBlock,
+        line,
+        text.trim(),
+        "marker inside plumb's managed block: the block is plumb-owned and markers there are not read",
+        "move it outside plumb's block, which `plumb plugin` rewrites",
+    )
+}
+
 /// pulldown-cmark options used everywhere plumb parses markdown.
 pub fn options() -> Options {
     Options::ENABLE_TABLES | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
@@ -613,6 +694,40 @@ fn level1(line: u32, text: &str) -> Issue {
 /// already stripped by the parser).
 type HtmlPiece = (usize, String);
 
+/// Whether `src[gap]` is blank once plumb's managed block (if it lies there) is left out: the
+/// text before and after the block belongs together as if the block were absent (FR-002).
+fn blank_outside(src: &str, gap: Range<usize>, managed: Option<&Range<usize>>) -> bool {
+    let Some(text) = src.get(gap.clone()) else {
+        return false;
+    };
+    match managed {
+        Some(m) if gap.start <= m.start && m.end <= gap.end => {
+            src[gap.start..m.start].trim().is_empty() && src[m.end..gap.end].trim().is_empty()
+        }
+        _ => text.trim().is_empty(),
+    }
+}
+
+/// The text of an HTML block's pieces, and a map from a position in it to the source offset.
+fn join_pieces(pieces: &[HtmlPiece]) -> (String, impl Fn(usize) -> usize + '_) {
+    let mut text = String::new();
+    let mut map: Vec<(usize, usize)> = Vec::new();
+    for (src_start, piece) in pieces {
+        map.push((text.len(), *src_start));
+        text.push_str(piece);
+    }
+    let src_of = move |pos: usize| {
+        let (text_start, src_start) = map
+            .iter()
+            .rev()
+            .find(|(t, _)| *t <= pos)
+            .copied()
+            .unwrap_or((0, 0));
+        src_start + (pos - text_start)
+    };
+    (text, src_of)
+}
+
 pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     let mut out = ParsedMarkdown {
         frontmatter: None,
@@ -623,7 +738,24 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         text_blocks: Vec::new(),
         code_spans: Vec::new(),
         link_dests: Vec::new(),
+        managed: None,
     };
+    match managed_block(src) {
+        Ok(m) => out.managed = m,
+        Err((damage, at)) => {
+            let line_end = src[at..].find('\n').map_or(src.len(), |i| at + i);
+            out.issues.push(Issue::new(
+                RuleCode::ManagedBlockDamaged,
+                lines.line(at),
+                src[at..line_end].trim(),
+                format!("plumb's managed block is damaged: {damage}; the file is read as if it had no block"),
+                "fix or remove plumb's markers, then run plumb plugin again",
+            ));
+        }
+    }
+    let managed = out.managed.clone();
+    // HTML block text inside the managed block, read only for `plumb:` comments (FR-004).
+    let mut managed_html: Option<Vec<HtmlPiece>> = None;
     let mut collector = TextCollector::default();
     // Index of the heading whose marker block is still open, and the source offset where the
     // zone's last element (the heading or a marker block) ended. Any non-blank source text
@@ -644,6 +776,35 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
 
     for (event, range) in Parser::new_ext(src, options()).into_offset_iter() {
         let is_first = std::mem::replace(&mut first, false);
+        // 006 FR-003, FR-004: nothing inside plumb's block is read; a `plumb:` comment there is
+        // a finding.
+        if managed.as_ref().is_some_and(|m| m.contains(&range.start)) {
+            match (&event, managed_html.as_mut()) {
+                (Event::Start(Tag::HtmlBlock), _) => managed_html = Some(Vec::new()),
+                (Event::Html(t), Some(pieces)) => pieces.push((range.start, t.to_string())),
+                (Event::End(TagEnd::HtmlBlock), Some(_)) => {
+                    let pieces = managed_html.take().unwrap_or_default();
+                    let (text, src_of) = join_pieces(&pieces);
+                    for c in plumb_comments(&text) {
+                        if !matches!(c.class, LineClass::NotPlumb) {
+                            let line = lines.line(src_of(c.range.start));
+                            out.issues
+                                .push(in_managed_block(line, &text[c.range.clone()]));
+                        }
+                    }
+                }
+                (Event::InlineHtml(t), _) => {
+                    for c in plumb_comments(t) {
+                        if !matches!(c.class, LineClass::NotPlumb) {
+                            let line = lines.line(range.start + c.range.start);
+                            out.issues.push(in_managed_block(line, &t[c.range.clone()]));
+                        }
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
         if in_metadata {
             match event {
                 Event::Text(text) => {
@@ -662,10 +823,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
                 Event::Html(text) => pieces.push((range.start, text.into_string())),
                 Event::End(TagEnd::HtmlBlock) => {
                     let (block, pieces) = html_block.take().unwrap_or_default();
-                    if src
-                        .get(zone_end..block.start)
-                        .is_none_or(|gap| !gap.trim().is_empty())
-                    {
+                    if !blank_outside(src, zone_end..block.start, managed.as_ref()) {
                         zone = None;
                     }
                     zone_end = block.end;
@@ -1186,6 +1344,74 @@ mod tests {
         let p = parse("Run ` CLAUDE.md ` now.\n");
         assert_eq!(p.code_spans[0].text, "CLAUDE.md");
         assert_eq!(p.code_spans[0].column, 7);
+    }
+
+    const B: &str =
+        "<!-- >>> plumb (generated by plumb plugin; edit plumb.toml, not this block) >>> -->";
+    const E: &str = "<!-- <<< plumb <<< -->";
+
+    #[test]
+    fn managed_block_is_not_read() {
+        let src = format!(
+            "## A\n<!-- plumb:anchor a -->\n\nText `x.md`.\n\n{B}\nRead `docs/y.md` and [z](z.md).\n\n## Inside\n<!-- plumb:anchor inside -->\n<!-- plumb:requires rule-x -->\n{E}\n\nAfter.\n"
+        );
+        let p = parse(&src);
+        let m = p.managed.clone().unwrap();
+        assert!(src[m.clone()].starts_with(B) && src[m.clone()].ends_with(&format!("{E}\n")));
+        let texts: Vec<&str> = p.text_blocks.iter().map(|b| b.text.as_str()).collect();
+        assert_eq!(texts, ["A", "Text \0.", "After."]);
+        assert_eq!(p.headings.len(), 1);
+        assert_eq!(p.code_spans.len(), 1);
+        assert!(p.link_dests.is_empty());
+        assert_eq!(
+            issues(&p),
+            [
+                ("marker.in-managed-block", 10),
+                ("marker.in-managed-block", 11)
+            ]
+        );
+        assert!(!plumb_owned(&src));
+        assert!(plumb_owned(&format!("\n{B}\nx\n{E}\n\n")));
+        assert!(!plumb_owned(&format!("{B}\nx\n")));
+    }
+
+    #[test]
+    fn marker_lines_in_containers_or_code_are_content() {
+        for src in [
+            format!("```\n{B}\nx\n{E}\n```\n"),
+            format!("    {B}\n    x\n    {E}\n"),
+            format!("> {B}\n> x\n> {E}\n"),
+            format!("- {B}\n  x\n  {E}\n"),
+            format!("```\n{B}\n```\n"),
+        ] {
+            let p = parse(&src);
+            assert_eq!(p.managed, None, "{src:?}");
+            assert!(p.issues.is_empty(), "{src:?}: {:?}", p.issues);
+            assert_eq!(managed_block(&src), Ok(None));
+        }
+        // A fence holding marker lines and a real block after it: the real block only.
+        let src = format!("```\n{B}\n{E}\n```\n\n{B}\nx\n{E}\n");
+        let m = parse(&src).managed.unwrap();
+        assert_eq!(m.start, src.rfind(B).unwrap());
+    }
+
+    #[test]
+    fn damaged_markers_are_findings() {
+        for (src, line) in [
+            (format!("Text.\n\n{B}\nx\n"), 3),
+            (format!("Text.\n\n{E}\n"), 3),
+            (format!("{B}\n{B}\n{E}\n"), 2),
+            (format!("{E}\n\n{B}\n"), 1),
+            (format!("{B}\n{E}\n\n{E}\n"), 4),
+        ] {
+            let p = parse(&src);
+            assert_eq!(p.managed, None, "{src:?}");
+            assert_eq!(issues(&p), [("managed-block.damaged", line)], "{src:?}");
+            // Read as if there were no block: the text after a begin is content.
+            assert!(!plumb_owned(&src));
+        }
+        let p = parse(&format!("Text.\n\n{B}\nx\n"));
+        assert!(p.text_blocks.iter().any(|b| b.text == "x"));
     }
 
     #[test]

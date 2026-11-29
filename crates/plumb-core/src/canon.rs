@@ -383,8 +383,14 @@ pub fn fingerprints(
     content: &str,
     frontmatter: FrontmatterInput<'_>,
     sections: &[Range<usize>],
+    managed: Option<&Range<usize>>,
 ) -> (String, Vec<String>) {
-    let tokens = body_tokens(content);
+    let mut tokens = body_tokens(content);
+    // 006 research R1 (FR-002): plumb's managed block is not content; its tokens are dropped by
+    // offset, so the offsets of the others (and the section split) are unchanged.
+    if let Some(m) = managed {
+        tokens.retain(|t| !m.contains(&t.offset));
+    }
     let hash = |slice: &[Token], h: &mut blake3::Hasher| {
         for t in slice {
             crate::work::step(1);
@@ -488,7 +494,7 @@ mod tests {
         let measure = |n| {
             let (s, r) = doc(n);
             crate::work::take();
-            fingerprints(&s, FrontmatterInput::None, &r);
+            fingerprints(&s, FrontmatterInput::None, &r, None);
             crate::work::take()
         };
         let (small, large) = (measure(500), measure(2000));

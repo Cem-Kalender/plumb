@@ -34,6 +34,9 @@ jobs:
       - run: cargo test --workspace
       # The committed JSON Schemas must match the output types (schemas/, T113).
       - run: cargo test -p plumb-core --features json-schema
+      # 006 T016: the batch-failure test needs the test-only fault injection.
+      - run: cargo test -p plumb --features fault-injection --test cli_instruction_files
+      - run: cargo clippy -p plumb --all-targets --features fault-injection -- -D warnings
       - run: cargo bench --workspace --no-run
 
   # The release binaries the browser tests run (004 T068): `plumb` and `plumb-fixtures` (the

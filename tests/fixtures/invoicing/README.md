@@ -17,6 +17,11 @@ naming `rule-payment-terms` (the eval's knowledge base gets the same step-2 text
 and `proc-credit-note#step-2` uses "grace period" without a reference to its definition. Both
 are mentions without a declared reference (003 US1).
 
+006 T022a: `plumb.toml` follows the 006 example schema (the agent instruction files are no
+longer excluded, the `instructions` document type is declared), so it is still identical to
+`examples/schema/plumb.toml` but no longer a byte copy of the eval's `plumb.toml`, which keeps
+the 0.1.1 lines; the documents are unchanged and `plumb.lock` still matches.
+
 This README is excluded by the schema (`README.md`). It is the base fixture for 002 US1–US5 and
 US8: story fixtures copy it and change it. Keep it identical to the eval's knowledge base; if the
 eval's knowledge base changes, copy it again and re-run `plumb lock`.
