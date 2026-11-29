@@ -754,6 +754,13 @@ fn gemini_pointer_in_corpus_is_refused() {
         "{}",
         out.stdout
     );
+    // The fix names a pattern that excludes the file (`**/.*/**` would not).
+    assert!(
+        out.stdout
+            .contains("for example with \"GEMINI.md\" in [corpus] exclude"),
+        "{}",
+        out.stdout
+    );
     assert_eq!(tree(&p).keys().collect::<Vec<_>>(), ["plumb.toml"]);
 }
 
@@ -1271,7 +1278,7 @@ fn all_pointer_in_corpus_names_agents_md() {
     assert_eq!(out.code, 1, "{}", out.stdout);
     assert_eq!(
         out.stdout,
-        "plumb plugin: refused (plugin-in-corpus): `AGENTS.md` would be a corpus file: the schema includes it — fix: exclude the generated files in plumb.toml, for example with \"**/.*/**\" in [corpus] exclude, or generate them outside the corpus root\nplumb plugin: refused, nothing written\n"
+        "plumb plugin: refused (plugin-in-corpus): `AGENTS.md` would be a corpus file: the schema includes it — fix: exclude the generated files in plumb.toml, for example with \"AGENTS.md\", \"GEMINI.md\" in [corpus] exclude, or generate them outside the corpus root\nplumb plugin: refused, nothing written\n"
     );
     assert_eq!(tree(&p).keys().collect::<Vec<_>>(), ["plumb.toml"]);
 }

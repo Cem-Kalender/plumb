@@ -72,7 +72,9 @@ fn in_corpus<'p>(
     croot: &Path,
     cproject: &Path,
     paths: impl Iterator<Item = &'p str>,
-) -> Option<&'p str> {
+) -> Option<(&'p str, String)> {
+    // The first generated path that would be a corpus file, and the exclude patterns (sorted,
+    // each once, quoted and comma-separated) that keep every such path out of the corpus.
     let set = |patterns: &[String]| {
         let mut b = globset::GlobSetBuilder::new();
         for p in patterns {
@@ -83,17 +85,43 @@ fn in_corpus<'p>(
         b.build().ok()
     };
     let (include, exclude) = (set(&schema.corpus.include)?, set(&schema.corpus.exclude)?);
-    paths.into_iter().find(|p| {
+    let mut first = None;
+    let mut patterns = std::collections::BTreeSet::new();
+    for p in paths {
         let joined = cproject.join(p);
         let resolved = crate::commands::guide::resolve(&joined).unwrap_or(joined);
-        let rel = resolved.strip_prefix(croot).ok().map(|r| {
+        let Some(rel) = resolved.strip_prefix(croot).ok().map(|r| {
             r.components()
                 .map(|c| c.as_os_str().to_string_lossy().into_owned())
                 .collect::<Vec<_>>()
                 .join("/")
-        });
-        rel.is_some_and(|r| include.is_match(&r) && !exclude.is_match(&r))
-    })
+        }) else {
+            continue;
+        };
+        if include.is_match(&rel) && !exclude.is_match(&rel) {
+            first.get_or_insert(p);
+            patterns.insert(exclude_pattern(&rel));
+        }
+    }
+    let patterns = patterns
+        .iter()
+        .map(|p| format!("\"{p}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    first.map(|p| (p, patterns))
+}
+
+/// The `[corpus] exclude` pattern the `plugin-in-corpus` refusal names for a generated path
+/// (corpus-relative, `/`-separated): `**/.*/**` when the path lies in a hidden directory (it
+/// excludes all of them, like the example schema), otherwise the path itself (e.g. `AGENTS.md`
+/// at the corpus root, which `**/.*/**` does not exclude).
+fn exclude_pattern(rel: &str) -> String {
+    let mut dirs = rel.split('/').rev().skip(1);
+    if dirs.any(|d| d.starts_with('.')) {
+        "**/.*/**".into()
+    } else {
+        rel.into()
+    }
 }
 
 pub fn run(
@@ -189,11 +217,13 @@ pub fn run(
             .map(|f| f.path.as_str())
             .chain(b.edits.iter().map(|e| e.path.as_str()))
             .chain(b.blocks.iter().map(|k| k.path.as_str()));
-        if let Some(p) = in_corpus(&schema, &croot, &cproject, paths) {
+        if let Some((p, pattern)) = in_corpus(&schema, &croot, &cproject, paths) {
             result.refused = Some(refusal(
                 "plugin-in-corpus",
                 format!("`{p}` would be a corpus file: the schema includes it"),
-                "exclude the generated files in plumb.toml, for example with \"**/.*/**\" in [corpus] exclude, or generate them outside the corpus root".into(),
+                format!(
+                    "exclude the generated files in plumb.toml, for example with {pattern} in [corpus] exclude, or generate them outside the corpus root"
+                ),
             ));
         }
     }
@@ -331,4 +361,24 @@ pub fn run(
         },
     );
     code.code()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::exclude_pattern;
+
+    /// The refusal names a pattern that really excludes the generated path.
+    #[test]
+    fn exclude_pattern_excludes_the_generated_path() {
+        for (rel, want) in [
+            ("AGENTS.md", "AGENTS.md"),
+            ("GEMINI.md", "GEMINI.md"),
+            (".claude/plumb/skills/plumb/SKILL.md", "**/.*/**"),
+            (".agents/skills/plumb/SKILL.md", "**/.*/**"),
+            ("gen/skills/plumb/SKILL.md", "gen/skills/plumb/SKILL.md"),
+            (".hidden.md", ".hidden.md"),
+        ] {
+            assert_eq!(exclude_pattern(rel), want, "{rel}");
+        }
+    }
 }
