@@ -100,6 +100,22 @@ is confidential and none of its content appears in this spec or its fixtures.
   `plumb mentions` and `plumb status` (FR-036).
 - SC-007 targets confirmed as written.
 
+### Session 2026-11-29 (lead decisions during analysis rounds 2 and 3)
+
+- The `instructions` type uses `dir = "."`, with a `plumb new` fix; fixtures follow the example
+  schema (FR-008).
+- Unknown register types are schema errors; unknown register IDs are the finding
+  `numbering.unknown-register` (FR-030, FR-062).
+- A first block write refreshes the file's `src` in `plumb.lock` and its `plumb.snapshot`
+  entries when the file was untouched; an unreadable lock or snapshot makes plugin refuse
+  (FR-007).
+- Managed-block marker lines inside code are content (FR-002a); no percent-decoding (FR-011).
+- `plumb.notlinks` is read only by the readers of FR-025; a malformed line is an input error in
+  the mention-state readers and a notice in the advisory lists; validate, lock, stale, check and
+  the stop hook never read it.
+- Citations of strict numberings cannot be dismissed (FR-035).
+- Open undefined citations never select `plumb status`'s next step (FR-036).
+
 Every other choice is made in this spec and recorded under Assumptions.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -136,8 +152,8 @@ text outside the block of `AGENTS.md` and confirm its dependents are reported as
    it is stale, and `plumb lock --check` still matches; `plumb plugin --check` reports the
    mismatch for a hand edit, as 005. **Given** a locked, untouched `AGENTS.md` without a block
    (ending with or without a final newline, LF or CRLF), **When** `plumb plugin` writes the first
-   block, **Then** `plumb.lock`'s `src` for it is updated in the same write, the file is not
-   touched and `plumb lock --check` matches (FR-007).
+   block, **Then** `plumb.lock`'s `src` and the file's `plumb.snapshot` entries are updated in
+   the same write, the file is not touched and `plumb lock --check` matches (FR-007).
 4. **Given** text in the managed block that names a document ID, a file path or a configured name,
    **When** `plumb mentions --all` runs, **Then** nothing in the block is reported.
 5. **Given** a `plumb:` reference or anchor marker written inside the managed block, **When**
@@ -383,8 +399,8 @@ stale, and `plumb requirements` of the policy shows only the row's text.
   like other lists, never silently.
 - **Key in a register's row that is cited by the same row** ("ADR-12: replaces ADR-9"): the first
   token is the definition, `ADR-9` is a citation.
-- **Register in a table with a header row**: the header row defines nothing unless its first cell
-  matches the pattern.
+- **Register in a table with a header row**: the header row never defines a key, even when its
+  first cell matches the pattern (contracts/schema-toml.md); a key in it is a citation.
 - **Entry text** (US6): a table row is the row's cells; a list item is the item including its
   nested content up to the next sibling item; a heading definition is the heading's section.
 - **Very large registers**: one register of 10,000 lines with 2,000 entries stays within the
@@ -413,9 +429,9 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   hash that decides whether a file is touched (001/FR-024), from `plumb.snapshot` text, and from
   section boundaries and section text.
 - **FR-002a**: A managed block is recognized only where its marker lines are top-level HTML
-  comment lines of the document (the same rule as plumb markers). Marker lines inside a fenced
-  or indented code block, a blockquote or a list item are content, like every marker inside
-  code (001/FR-007e): never a block, never damaged.
+  comment lines of the document. Marker lines inside a fenced or indented code block are content,
+  like markers inside code (001/FR-007e); marker lines inside a blockquote or list item are not a
+  block either. Neither is ever a block or damaged.
 - **FR-003**: Nothing inside the managed block MAY produce a mention (003), a citation (FR-033), a
   path mention, an anchor, a reference or an edge.
 - **FR-004**: A `plumb:` marker inside the managed block MUST be a validation finding (new rule
@@ -427,7 +443,10 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   existed (fail loudly; no line of the file is silently dropped). `plumb plugin` keeps 005's exit-5
   refusal for such files, and also refuses (exit 5, `managed-block`) when its line-based block
   location and the corpus reading of FR-002a disagree (for example marker lines inside a fenced
-  code block), so it never rewrites text the corpus reads as content.
+  code block), so it never rewrites text the corpus reads as content. Before a first write it
+  also applies the corpus reading to the planned new text and refuses the same way when the
+  appended block would not be read as a block (for example a file ending inside an unclosed
+  fenced code block or an open HTML comment).
 - **FR-006**: A corpus file whose content outside a well-formed managed block is empty or only
   whitespace MUST be skipped as plumb-owned: no finding, no node, not counted as a file without an
   ID.
@@ -439,11 +458,17 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   first write (appending a new block) also adds bytes outside the block: a line break when the
   last line is unterminated and one blank separator line, as 005 writes it. Because several
   different original files end up with the same bytes after a first write, no range definition
-  can make the source hash unchanged for all of them; instead `plumb plugin` MUST, in the same
-  write, update that file's `src` in `plumb.lock` to the written content when the file was
-  untouched before the write (the rule `rename-id` follows, 001/FR-005a). A file that was already
-  touched stays touched; without a lock nothing is written to a lock. So a first write never
-  makes `plumb lock --check` fail and never makes a file touched.
+  can make the source hash or the snapshot text unchanged for all of them. Instead, when the
+  file was untouched against the committed lock before the write (the rule `rename-id` follows,
+  001/FR-005a), `plumb plugin` MUST in the same write update that file's `src` in `plumb.lock`
+  and the text of that file's entries in `plumb.snapshot` (the hard-reference targets among the
+  file and its sections) to the written content; their fingerprints are unchanged by
+  construction. A file that was already touched stays touched and neither file is changed for
+  it; without a lock (or snapshot) nothing is written to it. If `plumb.lock` or `plumb.snapshot`
+  exists but cannot be read or parsed, `plumb plugin` refuses before writing anything (exit 5,
+  input error naming the file). So a first write never makes `plumb lock --check` fail and never
+  makes a file touched. When written, `plumb.lock` and `plumb.snapshot` are listed in the plugin
+  result (contracts/cli.md).
 - **FR-007a**: `plumb plugin` MUST preserve an instruction file's frontmatter byte for byte: it
   appends a new block at the end of the file (as 005) or replaces an existing block in place, never
   writes before or inside the frontmatter, and never adds, removes or changes frontmatter. A file
@@ -473,7 +498,7 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 - **FR-011**: A **candidate path** is a relative or root-relative path using `/` as separator,
   ending in the file name of a corpus file (extension included), optionally followed (link
   destinations only) by `#<fragment>`. Not candidates: anything with a URL scheme, a query
-  (`?`), whitespace (code spans), glob characters (`*`, `?`, `[`), a trailing `/`, a `:line` or
+  (`?`), whitespace, glob characters (`*`, `?`, `[`), a trailing `/`, a `:line` or
   other suffix, or a backslash. There is no percent-decoding: a destination such as
   `my%20file.md` is taken literally and resolves only if a corpus file has that literal name.
 - **FR-012**: A candidate path MUST resolve, in this order, (1) relative to the directory of the
@@ -509,24 +534,34 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   a record applies as long as an unlinked (then dismissed) mention or open undefined citation
   with its key (mentioning item, mentioned item, matched text) exists, whatever else changes in
   the mentioning item; it does not pin a fingerprint. A record that matches no such mention or
-  citation (the text is gone, or a reference or mention marker now covers it) is **unused**, listed by `plumb mentions
-  --all` and removed by `plumb notlink --prune`; a record never changes any non-mention result.
+  citation (the text is gone, or a reference or mention marker now covers it), and every record
+  for a citation of a numbering with `undefined = "finding"` (FR-035), is **unused**: listed by
+  `plumb mentions --all` and removed by `plumb notlink --prune`; a record never changes any
+  non-mention result.
 - **FR-024**: plumb MUST provide `plumb notlink <mentioning> <mentioned> --text <text> --reason
-  <reason>` (refused unless that mention currently exists and is unlinked, as `ack` refuses a
-  pair that is not stale), `plumb notlink --prune` and `plumb notlink --normalize` (refuses on
+  <reason>` (refused unless that mention or undefined citation currently exists and is unlinked
+  or open, as `ack` refuses a pair that is not stale; a citation of a numbering with `undefined =
+  "finding"` is refused with `notlink.strict-numbering`, exit 1, fix "define the key or correct
+  the citation"), `plumb notlink --prune` and `plumb notlink --normalize` (refuses on
   conflicting lines), with JSON output and exit codes as `ack`'s.
-- **FR-025**: `plumb.notlinks` is read only by `plumb mentions` (all modes, including `--review`
-  and `--apply`), `plumb notlink`, `plumb status`, the MCP `mentions`, `mentions_apply`,
-  `notlink` and `status` tools, and the advisory mention lists of the post-edit hook, `impact`
-  and `requirements`. Its problems (`notlinks.not-canonical`, `notlinks.conflict`,
-  `notlinks.malformed`, defined as the corresponding `acks.*` cases) are reported by those readers
-  as a `notlinks_problems` list, never as validation findings. A malformed or conflicting file
-  makes `notlink` and `mentions --apply` refuse to write it (exit 5 for malformed, exit 1 for
-  conflict, as `ack`); for every other reader the bad lines are ignored with a notice and exit
-  codes are unchanged. `validate`, `lock`, `stale`, `impact` and `requirements` results, `check`
-  and the hooks' outcomes and exit codes never depend on it. `plumb rename-id` MUST rewrite
-  well-formed records in the same single step (001/FR-005a), keep malformed lines byte for byte,
-  and never refuse because of this file.
+- **FR-025**: `plumb.notlinks` is read only by (a) the **mention-state readers**: `plumb mentions`
+  (all modes, including `--review` and `--apply`), `plumb notlink`, `plumb status`, and the MCP
+  `mentions`, `mentions_apply`, `notlink` and `status` tools; (b) the **advisory mention lists**
+  of `impact`, `requirements` and the post-edit hook; and (c) `plumb rename-id`, which rewrites
+  it. Its problems (`notlinks.not-canonical`, `notlinks.conflict`, `notlinks.malformed`, defined
+  as the corresponding `acks.*` cases) are reported by the readers in a `notlinks_problems` list,
+  never as validation findings.
+  - In (a), a malformed line is the input error `notlinks`: exit 5, `complete: false`, the result
+    still printed (as `status` does for other input errors); `notlink` and `mentions --apply`
+    refuse to write (exit 5; exit 1 for a conflict, as `ack`). Not-canonical lines and conflicts
+    are reported without changing the exit code of the read-only readers.
+  - In (b), a malformed line is reported in the advisory output (`notlinks_problems` in JSON; one
+    notice line in the post-edit hook's mention block, which has no JSON result) and the exit
+    code is unchanged; outside their advisory mention lists and `notlinks_problems`, the results
+    of `impact` and `requirements` never depend on the file (plan.md, Under strain).
+  - In (c), `rename-id` rewrites well-formed records in the same single step (001/FR-005a), keeps
+    malformed lines byte for byte, and never refuses because of this file.
+  - `validate`, `lock`, `stale`, `check` and the stop hook never read it.
 - **FR-026**: 003/FR-007's "no other way to dismiss a mention" is replaced: a mention can be
   dismissed by a mention marker in the text (unchanged) or by a not-a-link record. Both are
   reviewed in the diff.
@@ -575,9 +610,12 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   citation". Validation never reads `plumb.notlinks` (FR-025), so for such a numbering a
   not-a-link record does not remove the finding (strict numbering stays strict).
 - **FR-035**: In a numbering with advisory undefined citations, an intentional citation of an
-  undefined key (a reserved number) MAY be recorded in
-  `plumb.notlinks` (mentioned item: numbering and key) with a reason; it then stops being reported
-  and is unused once the key becomes defined.
+  undefined key (a reserved number) MAY be recorded in `plumb.notlinks` (mentioned item:
+  numbering and key) with a reason; it then stops being reported and is unused once the key
+  becomes defined. In a numbering with `undefined = "finding"`, citations cannot be dismissed:
+  `plumb notlink` refuses them (`notlink.strict-numbering`), `mentions --review` writes no line
+  for them, `mentions --apply` refuses a line naming one (`review.strict-numbering`), and an
+  existing record for one is never applied and is listed as unused.
 - **FR-036**: Undefined citations MUST appear in full in `plumb mentions` (own list, with counts),
   in `plumb status` (counts for touched files and the corpus) and in the MCP `mentions` result.
   The post-edit hook lists only the undefined citations in the edited file itself (never inbound
@@ -589,7 +627,7 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 **Bulk review (User Story 4)**
 
 - **FR-040**: `plumb mentions --review [<target>…] [--touched]` MUST output the unlinked mentions
-  (and undefined citations, reject-only) as a review list: JSON Lines, one line per suggestion key,
+  (and the open undefined citations of advisory numberings, reject-only; FR-035) as a review list: JSON Lines, one line per suggestion key,
   sorted by key, each with the key, mentioning item, mentioned item, kind, matched text, every
   location (path, line, column), the suggested reference type (003/FR-006, or none), and
   `"decision": null`. It is a rendering of `plumb mentions`'s result and writes no file.
@@ -601,9 +639,11 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
   reason. Lines may be omitted (undecided suggestions are left alone); a line with
   `"decision": null` is an error. Other fields on a line are ignored.
 - **FR-043**: Apply MUST check every line before writing anything: the key must be a current
-  suggestion (an unlinked mention or open undefined citation), or one already linked or already
+  suggestion (an unlinked mention, or an open undefined citation of an advisory numbering; a
+  citation of a strict numbering is refused with `review.strict-numbering`, FR-035), or one
+  already linked or already
   dismissed, which is counted (`already_linked`, `already_dismissed`) and written nothing for, so
-  re-applying a file is idempotent; an accept must be a link `plumb link` would accept (FR-035 of 001 and its
+  re-applying a file is idempotent; an accept must be a link `plumb link` would accept (001/FR-035 and its
   refusals); a reject must have a reason; a key may appear once (exact duplicates allowed). Any
   failure refuses the whole file (exit 1), lists every bad line with its line number and reason,
   and writes nothing.
@@ -688,14 +728,14 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 | 003/FR-012 (status) | Undefined-citation counts and advisory line; dismissed not counted; next-step rule unchanged (FR-036). |
 | 003/FR-014–FR-017 (coverage) | Selector node kind `entry` (FR-054, US6). |
 | 004 `view` | Shows entry nodes (FR-054, US6). |
-| 001 markers contract | Inline reference markers inside an entry (FR-053, US6 only). |
+| 001 markers contract, 001/FR-007b | Inline reference markers inside an entry (FR-053, US6); a heading that is an entry may carry reference markers without an anchor marker, with the entry as source (contracts/syntax.md). |
 | 001/FR-005a (rename-id) | Also rewrites `plumb.notlinks` and entry addresses (FR-025, FR-054). |
 | 001/FR-015 (change propagation) | Entries propagate to their sections and file (FR-052, US6 only). |
 | 003/FR-003, Non-goals | Code spans and link destinations are read as path evidence (FR-010); "mentions of files by path or by markdown link destination" is no longer a non-goal. |
 | 003/FR-007 | Not-a-link records are a second way to dismiss a mention (FR-026). |
 | 003/FR-001a, FR-006 | Scoped and case-insensitive names (FR-027, FR-028). |
 | 003/FR-009, FR-013 | `--review`, `--apply`; new kinds and status; MCP `mentions_apply` (FR-040–FR-046). |
-| 002/005 `plugin-in-corpus` | Not raised for `AGENTS.md` and `GEMINI.md`; first block write refreshes the file's lock `src` when untouched; refusal when block locations disagree (FR-005, FR-007). |
+| 002/005 `plumb plugin` | `plugin-in-corpus` not raised for `AGENTS.md` and `GEMINI.md`; a first block write refreshes the file's `src` in `plumb.lock` and its `plumb.snapshot` entries when untouched, and the result's `paths` then lists `plumb.lock`/`plumb.snapshot`; refusal when block locations disagree or lock/snapshot are unreadable (FR-005, FR-007; contracts/cli.md). |
 | Example schema, README, CHANGELOG 0.1.1 note | Instruction files included again; migration documented (FR-008, FR-009). |
 
 ### Key Entities
@@ -754,11 +794,11 @@ expected outcome for every planted item.
   calls and lower cost per run with 006; recall of declared links against the truth set at least
   equal to the 0.1.1 arm; 0 references written without an explicit accept decision; 0
   instruction-file links missed that the fixture's truth set marks as path-referenced.
-- **SC-008** (entries, US6 only): on the 10,000-line register, a change to one entry makes only
+- **SC-008** (entries, US6): on the 10,000-line register, a change to one entry makes only
   that entry's dependents stale (0 false stale), and `plumb requirements` of a dependent shows at
   most that entry's text (not the register's).
 - **SC-009** (budget): the targets of FR-063 hold on reference hardware; instruction-count
-  benchmarks cover path mentions, numbering, apply and (if built) entries.
+  benchmarks cover path mentions, numbering, apply and entries.
 - **SC-010** (no regression, determinism): for corpora without instruction files, numberings,
   `plumb.notlinks` or path references, every existing golden and fixture result is unchanged
   except for the additive fields and fixed guide text listed in contracts/cli.md and
@@ -807,7 +847,8 @@ expected outcome for every planted item.
   paths.
 - Paths in fenced code blocks, paths with line suffixes, globs, URLs, or paths resolved against a
   directory other than the mentioning file's and the corpus root.
-- Writing generated files other than the managed block into corpus files.
+- Writing generated content into corpus documents other than the managed block (FR-007's
+  refresh of `plumb.lock` and `plumb.snapshot` changes state files, not documents).
 - Automatic migration of 0.1.1 schemas or instruction files.
 - Entries defined by anything other than a declared numbering (no per-row anchors derived from
   text).

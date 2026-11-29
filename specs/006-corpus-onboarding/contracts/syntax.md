@@ -29,13 +29,21 @@ fingerprint, `src` or snapshot change; block plus a text change elsewhere → th
 `plumb plugin` and corpus files:
 - Rewriting an existing block changes only the block's bytes; nothing else changes.
 - A first write appends a line break to an unterminated last line and one blank separator line
-  before the block (005's `apply`), which changes the file's `src`. When the file is a corpus
-  file untouched against the committed lock, plugin writes `plumb.lock` in the same write with
-  that file's `src` set to the new value (other lock lines unchanged; the `rename-id` rule of
-  001/FR-005a). Tested for originals ending with no newline, one newline and a blank line, LF and
-  CRLF.
+  before the block (005's `apply`), which changes the file's `src` and the snapshot text of the
+  file node and of the section that runs to the end of the file. When the file is a corpus file
+  untouched against the committed lock, plugin rewrites in the same write: that file's `src` in
+  `plumb.lock`, and the text of that file's entries in `plumb.snapshot` (fingerprints unchanged);
+  every other line of both files stays byte for byte (the `rename-id` rule of 001/FR-005a). An
+  already touched file: neither file is changed. No lock or no snapshot: that file is not
+  written. Tested for originals ending with no newline, one newline and a blank line, LF and
+  CRLF, with the file and its last section as hard-reference targets.
+- `plumb.lock` or `plumb.snapshot` present but unreadable or unparseable when a first write into a
+  corpus file is planned: plugin refuses before writing anything (exit 5, input error `lock` or
+  `snapshot`).
 - If plugin's line-based block location differs from the corpus reading above (marker lines
-  inside a code fence), plugin refuses with `managed-block` (exit 5) and writes nothing.
+  inside a code fence), or the planned new text would not be read as a block (the file ends
+  inside an unclosed code fence or HTML comment), plugin refuses with `managed-block` (exit 5) and
+  writes nothing.
 
 ## Path mentions (kind `path`)
 
@@ -102,7 +110,7 @@ address (longest).
 Forward compatibility: only schemas with `entries = true` produce entry lines in the lock and
 snapshot. A plumb older than 006 rejects such a lock (strict reader), as it already rejects such
 a schema (`unknown-key`); the CHANGELOG states this. Corpora without entries keep a lock that every
-1.x reader accepts.
+earlier plumb accepts.
 
 Graph: node kind `entry`, `Contains` edge from the owner section (or file). Propagation as
 sections (001/FR-015): an entry change is a change of its owners. Lock: `{"node":"decisions@ADR-12",
@@ -117,9 +125,10 @@ Inline reference marker in an entry (the only new placement):
 
 Valid only inside a table row or list item that is an entry; elsewhere still `marker.misplaced`.
 `plumb link decisions@ADR-12 requires reg-data-act#article-5` writes it at the end of the row's
-first cell (table) or at the end of the item's first line (list). Reference markers inside a
-heading-defined entry use the section's marker block (the heading then needs no anchor: the
-entry address names it).
+first cell (table) or at the end of the item's first line (list). Reference markers of a
+heading-defined entry use the heading's marker block; their source is the entry, and 001's
+`anchor.required` does not apply to a heading that is an entry (the entry address names it; a
+change to 001/FR-007b listed in the spec's changes table).
 
 Entry keys and anchors cannot collide (FR-055 holds by construction: `@` versus `#`), so no
 collision finding exists; `numbering.duplicate` as in schema-toml.md.

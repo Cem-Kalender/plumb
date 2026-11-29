@@ -9,10 +9,12 @@ initialized as a git repository. Expected outcomes are the hand-written files in
 
 ```sh
 cd /tmp/onboard && plumb validate              # 0 findings: CLAUDE.md, AGENTS.md carry frontmatter
-plumb plugin --host all                         # not refused (plugin-in-corpus not raised for AGENTS.md/GEMINI.md)
+plumb lock                                      # lock before the first block write
+plumb plugin --host all                         # not refused; first write lists <kb>/plumb.lock and <kb>/plumb.snapshot
 head -5 AGENTS.md                               # frontmatter unchanged, first
-plumb lock && plumb plugin --host all --expect-version 9.9.9   # regenerate the block differently
-plumb lock --check && plumb stale               # match; nothing stale
+plumb lock --check && plumb stale && plumb status   # match; nothing stale; nothing touched
+# edit one line inside plumb's block by hand, then:
+plumb lock --check && plumb plugin --host all --check   # lock still matches; plugin --check reports the block mismatch
 ```
 
 Damaged block: delete the end marker in `AGENTS.md` → `plumb validate` reports

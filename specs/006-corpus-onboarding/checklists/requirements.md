@@ -48,3 +48,8 @@
   syntax, SC-010 reworded to allow only listed additive differences, two case rules made
   explicit (Assumptions), `frontmatter.missing` fix without type guessing (US1 scenario 9). All
   items still pass.
+- Iteration 4 (2026-11-29, analysis rounds 2 and 3 with lead decisions): spec amended (FR-002a,
+  FR-005, FR-007 lock and snapshot refresh, FR-008 `dir = "."`, FR-011, FR-023–FR-025 readers,
+  FR-030/FR-062, FR-035 strict numberings, FR-036 status, FR-040/FR-043, changes table) and
+  re-read end to end for consistency with plan, research, data model, contracts and tasks. All
+  items still pass.

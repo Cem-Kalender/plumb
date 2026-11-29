@@ -21,7 +21,7 @@ Validation rules: a `plumb:` comment inside `managed` → `marker.in-managed-blo
 | `MentionsConfig` | `names: Vec<NameSource>` (was `Vec<String>`) |
 | `NameSource` (new) | `field: String`, `scope: Scope`, `case: CaseRule` |
 | `Scope` (new) | `globs: Vec<String>` (compiled to a `GlobSet`), `doc_types: BTreeSet<String>`; `All` when absent |
-| `CaseRule` (new) | `Exact \| Ignore` (names: 001 term normalization; numberings: ASCII folding) |
+| `CaseRule` (new) | `Exact \| Ignore` (names: 001 term normalization; numberings: ASCII letters expanded to two-case classes, never `(?i)`, R6) |
 | `Numbering` (new) | `name`, `description`, `pattern` (validated subset, compiled), `registers: BTreeSet<DocId>`, `register_types: BTreeSet<String>`, `scope: Scope`, `case: CaseRule`, `undefined: Advisory \| Finding`, `entries: bool` |
 | `Schema` | `numberings: BTreeMap<String, Numbering>` |
 
@@ -34,7 +34,7 @@ Validation rules: a `plumb:` comment inside `managed` → `marker.in-managed-blo
 | `Mention` | `+ notlink_command: String` |
 | `Definition` (new) | `numbering`, `key` (as written), `folded_key`, `doc`, `form`, `range`, `line`, `owner` (innermost addressable item; entry address when `entries`) |
 | `KeyIndex` (new) | `BTreeMap<(numbering, folded_key), Vec<Definition>>`; duplicates within one register → `numbering.duplicate` |
-| `UndefinedCitation` (new) | `path`, `line`, `column`, `source`, `numbering`, `key`, `text`, `status: Open \| Dismissed`, `hint: Vec<String>`, `notlink_command` |
+| `UndefinedCitation` (new) | `path`, `line`, `column`, `source`, `numbering`, `key`, `text`, `status: Open \| Dismissed`, `hint: Vec<String>`, `notlink_command` (`null` for a strict numbering, which cannot be dismissed) |
 | `AmbiguousKey` (new) | `numbering`, `key`, `definitions: Vec<Address>` |
 | `ScopeMembership` (new) | per document: bitset over name sources and numberings (R9) |
 | `PathIndex` (new) | `BTreeMap<String /* corpus path */, DocIndex>` for resolution (R5) |
@@ -48,7 +48,8 @@ Suggestion key: `(from: Address, to: String, text: String)` where `to` is an add
 |------|----------------|
 | `Notlink` | `from`, `to`, `text`, `reason` (non-empty); key `(from, to, text)`; one JSON line |
 | `NotlinksCheck` | `not_canonical: Option<u32>`, `conflicts: Vec<Vec<u32>>`, `malformed: Vec<Malformed>` |
-| States | `applies` (key matches a current mention/undefined citation, any status but linked/marked) → `used`; otherwise `unused` |
+| States | `applies` (key matches a current unlinked mention or open undefined citation of an advisory numbering) → `used` (the mention or citation is then dismissed); otherwise, including every record for a strict numbering's citation, `unused` |
+| `NotlinksLoad` (new) | `records`, `problems: Vec<NotlinksProblem>` (`code`, `line`, `lines`, `message`), `malformed: bool` → input error `notlinks` in the mention-state readers only (spec FR-025) |
 
 `EditPlan` gains `notlinks: Option<String>` (new file content), written by `fs::apply_plan` with
 the other root files.

@@ -11,13 +11,13 @@ exhaustively on `kind` or `status` values must handle the new values (as 003 not
 
 | Command | Purpose | Writes | Exit | FR |
 |---------|---------|--------|------|----|
-| `mentions [<target>…] [--touched] [--all]` | unchanged arguments; results gain kinds `path`, `key`, the status `dismissed` (with `--all`), `undefined` citations, `ambiguous_keys`, `unused_notlinks` (with `--all`) | — | as 003 | FR-014, FR-022, FR-036 |
-| `mentions --review [<target>…] [--touched]` | review lines (contracts/files.md) on stdout; with `--format json` the lines are in `result.lines` (array of objects) | — | 0; 1 bad target; 5 input error | FR-040 |
+| `mentions [<target>…] [--touched] [--all]` | unchanged arguments; results gain kinds `path`, `key`, the status `dismissed` (with `--all`), `undefined` citations, `ambiguous_keys`, `unused_notlinks` (with `--all`), `notlinks_problems` | — | as 003; 5 also for a malformed `plumb.notlinks` line (result still printed, `complete: false`) | FR-014, FR-022, FR-036 |
+| `mentions --review [<target>…] [--touched]` | review lines (contracts/files.md) on stdout; with `--format json` the lines are in `result.lines` (array of objects) | — | 0; 1 bad target; 5 input error (including a malformed `plumb.notlinks` line) | FR-040 |
 | `mentions --apply <file\|->` | apply a review file | `.md` files, `plumb.notlinks` | 0 applied (or nothing to do); 1 refused (nothing written); 5 input error or write failure | FR-042–FR-045 |
-| `notlink <from> <to> --text <text> --reason <r>` | record one not-a-link decision; refused (exit 1) unless a current unlinked mention or undefined citation has the key | `plumb.notlinks` | 0/1/5 | FR-024 |
+| `notlink <from> <to> --text <text> --reason <r>` | record one not-a-link decision; refused (exit 1) unless a current unlinked mention or open undefined citation of an advisory numbering has the key (`notlink.strict-numbering` for a strict numbering's citation) | `plumb.notlinks` | 0/1/5 | FR-024 |
 | `notlink --prune` | remove unused records | `plumb.notlinks` | 0/5 | FR-023 |
 | `notlink --normalize` | canonical form; refuses on conflicts | `plumb.notlinks` | 0/1/5 | FR-025 |
-| `plugin …` | `plugin-in-corpus` not raised for Markdown managed blocks (`AGENTS.md`, `GEMINI.md`) | as 005 | as 005 | FR-007 |
+| `plugin …` | `plugin-in-corpus` not raised for Markdown managed blocks (`AGENTS.md`, `GEMINI.md`); first block write into an untouched corpus file refreshes `plumb.lock`/`plumb.snapshot` (below) | as 005, plus `<kb>/plumb.lock` and `<kb>/plumb.snapshot` on a first write | as 005; 5 also for an unreadable lock/snapshot or a block the corpus would not read as one | FR-005, FR-007 |
 | `link`, `impact`, `requirements`, `stale`, `ack`, `escalate`, `rename-id`, `coverage`, `graph`, `view` | accept and report entry addresses (US6) | as before | as before | FR-054 |
 
 `--review`, `--apply` and `--all` are mutually exclusive (exit 2). `--apply` takes no targets.
@@ -35,7 +35,7 @@ exhaustively on `kind` or `status` values must handle the new values (as 003 not
 
 | Field | Content |
 |-------|---------|
-| `undefined` | `[UndefinedCitation]`: `{ "path", "line", "column", "source", "numbering", "key", "text", "status": "open"|"dismissed", "hint": [key], "notlink_command" }`, sorted by (path, line, column) |
+| `undefined` | `[UndefinedCitation]`: `{ "path", "line", "column", "source", "numbering", "key", "text", "status": "open"|"dismissed", "hint": [key], "notlink_command" }` (`notlink_command` is `null` for a numbering with `undefined = "finding"`), sorted by (path, line, column) |
 | `ambiguous_keys` | `[{ "numbering", "key", "definitions": [address] }]` once per (key, candidate set) |
 | `unused_notlinks` | with `--all`: `[{ "from", "to", "text", "reason", "line" }]` |
 | `counts` | gains `dismissed`, `undefined`, `undefined_dismissed` |
@@ -63,8 +63,13 @@ with `undefined = "finding"`); the result gains `plumb_owned_files`. `validate` 
 
 `notlinks_problems` (additive, on the results of every reader listed in contracts/files.md):
 `[{ "code": "notlinks.not-canonical"|"notlinks.conflict"|"notlinks.malformed", "line", "lines"?,
-"message" }]`. Input error kind `notlinks` (exit 5) only for `notlink` and `mentions --apply`
-writing a malformed file.
+"message" }]`. A malformed line is the input error kind `notlinks` (exit 5, `complete: false`,
+result still printed) in the mention-state readers (`mentions` in all modes, `status`, `notlink`,
+MCP `mentions`/`status`/`mentions_apply`); in the advisory mention lists of `impact` and
+`requirements` it is only listed here, and the post-edit hook's mention block prints one notice
+line; their exit codes are unchanged (spec FR-025). `notlink` and `mentions --apply` refuse to
+write a malformed (exit 5) or conflicting (exit 1) file. `notlink` refuses a citation of a
+numbering with `undefined = "finding"` with code `notlink.strict-numbering` (exit 1).
 
 `status`: `mentions` gains `undefined: { "touched", "corpus" }`; `dismissed` mentions are not
 counted as unlinked; open undefined citations in touched files are shown in their own advisory
@@ -84,3 +89,18 @@ undefined-citation lists are in `plumb mentions` and `plumb status` (FR-036).
 
 Renderings of the JSON. The mentions listing groups by kind; the review output in text mode is
 the JSON Lines themselves (it is a file format, not a report).
+
+## `plumb plugin` result additions (FR-007)
+
+When a first block write refreshes the lock and snapshot, `paths` (002 plugin result; sorted as
+today) gains `{ "path": "<kb>/plumb.lock", "kind": "lock", "state": "written" }` and
+`{ "path": "<kb>/plumb.snapshot", "kind": "snapshot", "state": "written" }` (project-relative paths
+like the others), and text output prints `written <kb>/plumb.lock` and `written
+<kb>/plumb.snapshot` lines. `kind` values `lock` and `snapshot` are new (additive). With `--host
+all`, first writes into `AGENTS.md` and `GEMINI.md` in one run refresh both files' entries in one
+lock write and one snapshot write. `plumb plugin --check` never lists `plumb.lock` or
+`plumb.snapshot` (they are checked by `plumb lock --check`); it reports the block files as 005
+does. Write order: the non-corpus paths are written with `settings::write` as today; then the
+corpus block files, `plumb.lock` and `plumb.snapshot` are written together through
+`fs::apply_plan` (each checked against its content on disk first); a failure there marks those
+paths `not-written` and reports the input error, as the existing loop does.

@@ -6,11 +6,12 @@
 
 ## Summary
 
-006 extends the 0.1.1 binary; it does not restructure it.
+006 extends the 0.1.1 binary; apart from `plumb plugin`'s write loop (R3) it restructures nothing.
 
 - **Core additions** (`plumb-core`, IO-free):
-  - managed-block awareness in parsing, canon, source hash and snapshot (R1, R2), reusing
-    `managed_block.rs`'s locator;
+  - managed-block awareness in parsing, canon, source hash and snapshot (R1, R2): the block is
+    located by the parser (top-level HTML only), sharing `managed_block.rs`'s marker text and
+    damage cases;
   - code-span and link-destination records in the text collector and a `path` mention kind with
     in-memory path resolution (R4, R5);
   - name sources with scope and case (R9); `[numberings]` with a regex subset, definitions from
@@ -20,10 +21,12 @@
   - entries: a third address form `<doc-id>@<key>`, entry nodes, lock and snapshot entries,
     inline reference markers in entries (R12), built last.
 - **CLI additions** (`plumb`, thin): `mentions --review|--apply`, `notlink`, the narrowed
-  `plugin-in-corpus` check (R3), MCP `mentions_apply` and `notlink`, post-edit block additions.
+  `plugin-in-corpus` check and the first-write lock/snapshot refresh in `plumb plugin` (R3, a
+  restructuring of its write loop), MCP `mentions_apply` and `notlink`, post-edit block
+  additions.
 - **Dependencies**: `regex` (direct, plumb-core; already in `Cargo.lock`) and `globset` (added to
   the core's dependencies; already a workspace dependency of the CLI). One-line reasons in
-  research R6, R9. No `regex-syntax` (R6 uses a lexical subset check).
+  research R6, R9. No `regex-syntax` (R6 uses plumb's own subset parser).
 - **Testing**: test-first as 001–005: hand-written fixtures and goldens (insta), determinism
   sweep `sweep_006`, gungraun gate, a seeded synthetic onboarding fixture, and an agent A/B run
   as final acceptance.
@@ -55,12 +58,13 @@ post-edit hook < 200 ms, `mentions` and `mentions --apply` (1,500 decisions) < 2
 first (Phase 1 of tasks; R13 stop-and-report thresholds).
 
 **Constraints**: byte-identical output and edits; no git, network or daemon in the core;
-additive JSON format 1; no change to any existing finding, exit code or result for corpora
-without the new inputs (SC-010).
+additive JSON format 1; no change to any existing finding or exit code, and no result change
+beyond SC-010's listed additive differences, for corpora without the new inputs.
 
 **Scale/Scope**: 1 new subcommand (`notlink`) and 2 new modes of `mentions`; 2 new MCP tools;
-5 new finding rule codes plus 3 `notlinks.*` problem codes reported outside validate; 1 new schema table; 1 new corpus-root file; 1 new address form (US6);
-52 FRs.
+5 new finding rule codes plus 3 `notlinks.*` problem codes reported outside validate; 1 new
+schema table; 1 new corpus-root file; 1 new address form (US6); 2 new plugin result kinds
+(`lock`, `snapshot`); 53 FRs.
 
 ## Constitution Check
 
@@ -74,9 +78,13 @@ Pre-design check (2026-11-29):
 - [x] **II. Schema single source**: scopes, case, numberings, undefined severity and entries come
   from `plumb.toml`; the instruction-file type is ordinary schema; guide text names schema values
   only.
-- [x] **III. Fail loudly**: damaged blocks, markers in blocks, malformed notlinks, duplicate
-  definitions and unknown registers are findings; review files are refused as a whole with every
-  bad line; plumb-owned files are counted, not hidden.
+- [x] **III. Fail loudly** (re-run after analysis round 3): damaged blocks, markers in blocks,
+  duplicate definitions and unknown register IDs are validation findings; a malformed
+  `plumb.notlinks` line is the input error `notlinks` (exit 5, `complete: false`, result still
+  printed) in every command whose primary result is the mention state (`mentions` in all modes,
+  `status`, `notlink`, MCP `mentions`/`status`/`mentions_apply`); review files are refused as a
+  whole with every bad line; an unreadable lock or snapshot makes `plumb plugin` refuse before
+  writing; plumb-owned files are counted, not hidden. One strain, below.
 - [x] **IV. Machine-first**: every new output has JSON and a schema; additive within format 1; no
   new exit code.
 - [x] **V. Explicit over inferred**: paths, names and keys only produce advisory mentions; a
@@ -88,6 +96,16 @@ Pre-design check (2026-11-29):
   deterministic, with one-line reasons.
 
 **Under strain (no violation)**:
+- **III / advisory mention lists**: `impact`, `requirements` and the post-edit hook read
+  `plumb.notlinks` only to hide dismissed mentions in their advisory mention lists. A malformed
+  line there is reported inside that advisory output (`notlinks_problems` in JSON; one notice line
+  in the hook text) and their exit code stays as it is. Reason: their primary result (dependents,
+  requirements, the hook's impact text and blocking decision) does not depend on the file, and
+  Principle III's "partial results MUST NOT be presented as complete" is met for the part that
+  does depend on it, because the notice says the list may show dismissed mentions as unlinked.
+  Making `impact` exit 5 for an advisory side file would let a bad advisory record block the
+  primary impact answer and the hooks, which 003/FR-008 forbids for mentions. `validate`, `lock`,
+  `stale`, `check` and the stop hook never read the file.
 - **V / 001 FR-008**: markdown link destinations become mention evidence. They still never create
   an edge; 001/FR-008 is unchanged and tested (the `ordinary-links` fixture result is unchanged).
 - **III**: undefined citations are advisory by default (clarification FR-034). A citation in prose
@@ -106,7 +124,7 @@ Post-design re-check (after Phase 1): all items pass. The design adds one commit
 ```text
 specs/006-corpus-onboarding/
 ├── plan.md              # This file
-├── research.md          # Phase 0: R1–R15
+├── research.md          # Phase 0: R1–R16
 ├── data-model.md        # Phase 1
 ├── quickstart.md        # Phase 1: end-to-end validation incl. the A/B run
 ├── contracts/
@@ -124,19 +142,20 @@ specs/006-corpus-onboarding/
 ```text
 crates/
 ├── plumb-core/src/
-│   ├── managed_block.rs     # CHANGED: public locate_range (R1)
+│   ├── managed_block.rs     # CHANGED: public locate_range for plugin's disagreement check; shared marker text and Damage (R1)
 │   ├── parse/mod.rs         # CHANGED: managed range, src without block, plumb-owned files, owners for spans/dests
-│   ├── parse/markdown.rs    # CHANGED: skip block; CodeSpan/LinkDest; BlockForm + ranges (R4, R7); inline ref markers in entries (US6)
+│   ├── parse/markdown.rs    # CHANGED: parser-aware block location, skip block; CodeSpan/LinkDest, close() keeps span blocks; BlockForm + ranges (R4, R7); inline ref markers in entries (US6)
 │   ├── canon.rs             # CHANGED: drop tokens in the managed range; entry ranges (US6)
 │   ├── snapshot.rs          # CHANGED: cut block; entry text (US6)
 │   ├── schema/{mod,parse}.rs# CHANGED: NameSource, Scope, CaseRule, Numbering (+ errors)
 │   ├── scope.rs             # NEW: compiled scopes, per-document membership (R9)
-│   ├── numbering.rs         # NEW: pattern subset check, definitions, KeyIndex (R6, R7)
+│   ├── numbering.rs         # NEW: pattern subset parser, ASCII regex printing, longest-at-position matching, definitions, KeyIndex (R6, R7)
 │   ├── mentions.rs          # CHANGED: Path, Key kinds; undefined citations; dismissed; scoped names
 │   ├── record_file.rs       # NEW: generic JSON-lines record file (R10)
 │   ├── notlinks.rs          # NEW: plumb.notlinks read/check/render/prune/normalize
 │   ├── review.rs            # NEW: review lines, decision parsing, apply planning (R11)
 │   ├── edit/link.rs         # CHANGED: split into local checks + text edit (R11); entry sources (US6)
+│   ├── edit/new.rs          # CHANGED: dir = "." writes at the corpus root (R16)
 │   ├── edit/mod.rs          # CHANGED: EditPlan.notlinks
 │   ├── edit/rename.rs       # CHANGED: notlinks; entry addresses (US6)
 │   ├── validate/*.rs        # CHANGED: new rule codes (finding.rs), numbering and block findings
@@ -145,8 +164,8 @@ crates/
 ├── plumb/src/
 │   ├── cli.rs               # CHANGED: mentions --review/--apply, notlink
 │   ├── commands/{mentions,notlink}.rs # CHANGED/NEW (thin)
-│   ├── commands/plugin.rs   # CHANGED: in_corpus skips Markdown blocks (R3)
-│   ├── fs.rs                # CHANGED: plumb.notlinks in load_state_files / apply_plan
+│   ├── commands/plugin.rs   # CHANGED: in_corpus skips Markdown blocks; write loop split: corpus block files + plumb.lock + plumb.snapshot through one fs::apply_plan, other paths via settings::write as today (R3)
+│   ├── fs.rs                # CHANGED: load_notlinks (FR-025 readers only); plumb.notlinks in apply_plan
 │   ├── hook/mod.rs          # CHANGED: post-edit block additions
 │   ├── mcp/tools.rs         # CHANGED: mentions review, mentions_apply, notlink
 │   └── render.rs            # CHANGED: text for new outputs
@@ -174,7 +193,7 @@ scripted grading against the truth set; results in `evals/agent/results/after-00
    and ranges, CodeSpan/LinkDest records, link split (no behaviour change, goldens unchanged).
 3. US1 (block + plugin) and US2 (path mentions) in parallel.
 4. US3 (notlinks + scopes + case), then US4 (review/apply; needs US3 for rejections).
-5. US5 (numberings), independent of US3/US4 after the foundation.
+5. US5 (numberings): its core after the foundation; undefined-citation dismissal and review lines need US3/US4.
 6. US6 (entries), lowest priority, not optional: starts after the US5 checkpoint passes.
 7. Polish: docs, migration notes, determinism sweep, benchmarks; then the A/B run ([LEAD]).
 
@@ -184,7 +203,8 @@ scripted grading against the truth set; results in `evals/agent/results/after-00
    ranges stay aligned (R1); the source hash excludes the block (spec Assumptions).
 2. **Path sources recorded in the existing single pass** (R4); 003 text mentions unchanged.
 3. **Path resolution is lexical and in memory**, byte-exact (R5).
-4. **`regex` for numbering patterns**, restricted by a validating pre-parse (R6).
+4. **Numbering patterns**: own subset parser, compiled to an anchored `regex` with ASCII-only
+   classes (two-case classes for `case = "ignore"`), longest match at each position (R6).
 5. **Entry address `<doc-id>@<key>`**; no key/anchor collision is possible (R12, FR-055).
 6. **Bulk apply = one parse, sequential in-memory text edits, one validation** (R11), with
    combined-finding attribution to every contributing line.
@@ -192,14 +212,16 @@ scripted grading against the truth set; results in `evals/agent/results/after-00
    migrated (R10).
 8. **`numbering.unknown-register` is a finding** (unknown register *types* stay schema errors):
    the schema is valid without a corpus (contracts/schema-toml.md); listed in FR-062.
-10. **`plumb.notlinks` is read only by mention readers** (FR-025); its problems never change
-    validate, lock, stale, check or hook outcomes.
-11. **First block write refreshes the lock `src`** of an untouched corpus file (rename-id rule),
-    because no plumb-owned range can make the first write hash-neutral (research R3).
-12. **Pattern subset parser + anchored `regex`, longest-at-position** (research R6).
-13. **`instructions` uses `dir = "."`**, with a `plumb new` fix; fixtures follow the example
+9. **Undefined-citation suppression** reuses `plumb.notlinks` with `to = <numbering>:<key>`, for
+   advisory numberings only; strict numberings refuse records (FR-035).
+10. **`plumb.notlinks` is read only by mention readers** (FR-025); malformed lines are an input
+    error there, an advisory notice in impact/requirements/post-edit lists; validate, lock,
+    stale, check and the stop hook never read it.
+11. **First block write refreshes `src` in `plumb.lock` and the file's `plumb.snapshot` entries**
+    of an untouched corpus file (rename-id rule), because no plumb-owned range can make the
+    first write hash-neutral (research R3).
+12. **`instructions` uses `dir = "."`**, with a `plumb new` fix; fixtures follow the example
     schema (research R16).
-9. **Undefined-citation suppression** reuses `plumb.notlinks` with `to = <numbering>:<key>`.
 
 ## Complexity Tracking
 
@@ -210,3 +232,4 @@ No constitution violations. Deviations from the planning input:
 | Generic `record_file` module for a third JSON-lines file | One implementation of `plumb.notlinks`'s canonical/conflict/malformed rules. | A third copy of the acks code: three places for the same bugs. |
 | `link` split into checks + text edit | Bulk apply within budget with byte-identical edits. | Calling `link` per accept: 1,500 parses and 3,000 validations. |
 | New address form (US6) | Entries must be addressable without an anchor in every row. | Per-row anchor markers: thousands of hand edits per register; markers cannot sit on their own line inside a table row. |
+| `plumb plugin` writes `plumb.lock`/`plumb.snapshot` on a first block write | A first write changes bytes outside the block; without the refresh the first `plumb plugin` run makes `lock --check` fail (research R3). | A larger plumb-owned range: impossible (different originals give identical bytes); narrowing FR-007 to rewrites: breaks CI for every adopter. |

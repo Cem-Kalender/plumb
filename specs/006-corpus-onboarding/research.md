@@ -36,8 +36,9 @@ wrong lines.
 
 ## R2 — Damaged blocks and plumb-owned files
 
-**Decision**: Reuse `managed_block.rs`'s Markdown parse. Its `Damage` error (`BeginWithoutEnd`,
-`EndWithoutBegin`, `TwoBegins`, `EndBeforeBegin`) becomes the finding
+**Decision**: Classify the top-level marker lines found by the parser (R1) with
+`managed_block.rs`'s `Damage` cases (`BeginWithoutEnd`, `EndWithoutBegin`, `TwoBegins`,
+`EndBeforeBegin`); a damage becomes the finding
 `managed-block.damaged` at the marker line; no range is stripped then (the file is read as if no
 block existed, FR-005). A file whose normalized content outside a well-formed block is whitespace
 only is skipped while parsing (`plumb-owned`), before frontmatter checks (FR-006). `Corpus` is
@@ -54,8 +55,9 @@ create a failing file on first run in a corpus that includes `AGENTS.md`.
 (`AGENTS.md`, `GEMINI.md`) in that check. All other kinds
 (`owned` files, shared JSON, `.codex/config.toml`) keep the refusal. The planned block write keeps
 005's `managed_block::apply` (append at the end after exactly one blank line, or replace the
-bytes from begin to end line; CRLF/LF kept), which never reads or touches bytes before the block,
-so frontmatter is preserved (FR-007a) without a code change; a test pins this with a
+bytes from begin to end line; CRLF/LF kept), which never touches the frontmatter or any byte
+except at the end of the file (first write) or inside the block (rewrite), so frontmatter is
+preserved (FR-007a) without a code change; a test pins this with a
 frontmatter-bearing `AGENTS.md` and a CRLF variant.
 
 **First write and the lock** (corrected after analysis round 2): `apply` does touch bytes
@@ -64,13 +66,35 @@ then one blank separator line (`managed_block.rs:174-184`). The source hash of t
 the block therefore changes on a first write. Extending the plumb-owned range over those bytes
 cannot fix this: the originals `text`, `text\n` and `text\n\n` all become
 `text\n\n<block>` after a first write, so no range read from the final bytes reproduces all three
-original hashes. Decision: on a write of a Markdown block into a corpus file that is untouched
-against the committed lock, `plumb plugin` also rewrites that file's `src` in `plumb.lock` to the
-hash of the written content (outside the block), in the same atomic write (`fs::apply_plan`),
-following `rename-id`'s rule (001/FR-005a: refresh `src` only for files untouched before). A
-rewrite of an existing block changes nothing outside it, so the lock is left alone. Tests: first
-write into an `AGENTS.md` that ends with no newline, one newline and a blank line, each LF and
-CRLF, with a lock; afterwards no file is touched and `lock --check` matches.
+original hashes. The same holds for `plumb.snapshot`: `lock --check` also regenerates the
+snapshot and compares it byte for byte (`lockfile.rs:364-382`), and the snapshot text of the file
+node and of the section that runs to the end of the file (`snapshot::node_text`, `terminated`)
+gains the added line break and blank line when they are hard-reference targets (analysis round
+3). Decision: on a first write of a Markdown block into a corpus file that is untouched against
+the committed lock, `plumb plugin` also rewrites that file's `src` in `plumb.lock` and the text
+of that file's entries in `plumb.snapshot` (fingerprints unchanged by construction: the added
+bytes are whitespace outside canon's tokens and the block is cut), following `rename-id`'s rule
+(001/FR-005a: refresh only for files untouched before). A rewrite of an existing block changes
+nothing outside it, so lock and snapshot are left alone. An unreadable or unparseable lock or
+snapshot makes plugin refuse before writing (exit 5). Before a first write, plugin also parses
+the planned new text and refuses with `managed-block` when the corpus reading would not see the
+appended block as a block (file ending inside an unclosed fence or HTML comment, FR-005).
+
+**Restructuring of `plumb plugin`'s write loop** (honest scope): today
+`crates/plumb/src/commands/plugin.rs` (around lines 330-345) writes every planned path on its own
+with `settings::write`, sequentially, project-relative. 006 splits it: the non-corpus paths keep
+that loop; the corpus Markdown block files plus `plumb.lock` and `plumb.snapshot` become one
+`EditPlan` (corpus-root-relative `FileEdit`s with the normalized `before`, so `fs::apply_plan`'s
+check that disk content is unchanged applies) written by `fs::apply_plan` after the others. The
+plugin result (`PluginResult.paths`) gains `lock` and `snapshot` entries when written
+(contracts/cli.md). With `--host all`, `AGENTS.md` and `GEMINI.md` first writes share one lock and
+one snapshot rewrite. `--check` does not list lock or snapshot.
+
+Tests: first write into an `AGENTS.md` that ends with no newline, one newline and a blank line,
+each LF and CRLF, with a lock and with the file node and its last section as hard-reference
+targets (snapshot entries present); `--host all` writing `AGENTS.md` and `GEMINI.md` in one run;
+an already touched file; no lock; an unreadable lock and an unreadable snapshot (refused, nothing
+written); `--check` output. Afterwards no file is touched and `lock --check` matches.
 
 **Alternatives**: Drop the refusal entirely: the skill file and settings would become corpus
 documents without frontmatter (failing validation). Narrow FR-007 to rewrites only: the first
@@ -120,7 +144,10 @@ computes (a) the set of characters a match can contain (literals, classes, `.` =
 except space), used for `entries-key-alphabet`, and (b) a maximum match length (unbounded `*`/`+`
 → capped at 64 characters, the key length limit stated in the contract). The AST is printed back
 as a `regex` pattern with explicit ASCII classes only (`[0-9]` for `\d`, `[!-~]` for `.`,
-negated classes as explicit ASCII complements), wrapped as `^(?:…)$`, and compiled with the
+negated classes as explicit ASCII complements), wrapped as `^(?:…)$`; with `case = "ignore"` the
+printer expands every ASCII letter, in literals and classes, into its two-case class (`a` →
+`[aA]`, `[a-c]` → `[a-cA-C]`), and never uses `(?i)`, because Unicode-aware `(?i)` would also
+match look-alikes such as U+212A KELVIN SIGN for `k` and U+017F LONG S for `s`; and compiled with the
 `regex` crate (Unicode on; the classes are ASCII by construction, so `&str` matching is valid).
 `regex` is a new direct dependency of `plumb-core` (already in `Cargo.lock`; one-line reason:
 "finite-automaton regex for schema-declared key patterns, linear time, deterministic"); no
@@ -182,10 +209,12 @@ golden risk; a later cleanup may). Wiring follows the existing pattern: a `notli
 (`fs.rs:685`), and `edit/rename.rs` (a `rename_in_notlinks` beside `rename_in_acks`, keeping
 malformed lines byte for byte). It is **not** loaded by `load_state_files` (`fs.rs:348`) for every
 command, unlike `plumb.acks`: only the readers of spec FR-025 load it, through a separate
-`load_notlinks` that returns records plus `notlinks_problems` and never raises an input error
-for other commands. Problem codes `notlinks.*` are reported in those readers' results, not as
-validation findings; `notlink` and `mentions --apply` refuse to write a malformed (exit 5) or
-conflicting (exit 1) file.
+`load_notlinks` that returns records plus `notlinks_problems`. A malformed line is the input
+error `notlinks` (exit 5, `complete: false`, result still printed) in the mention-state readers
+(FR-025 (a)); the advisory lists of `impact`, `requirements` and the post-edit hook report it as a
+notice with unchanged exit codes (FR-025 (b); plan.md Under strain); every other command never
+loads the file. Problem codes `notlinks.*` are never validation findings; `notlink` and `mentions
+--apply` refuse to write a malformed (exit 5) or conflicting (exit 1) file.
 
 **Alternatives**: A third copy of the acks code (fastest, but a third place for the same bugs);
 migrating acks and escalations now (touches 001/002 goldens for no 006 benefit).
@@ -251,7 +280,7 @@ FR-063. Stop-and-report thresholds: full mentions scan with paths and keys > 300
 
 **Decision**: Eval repository branch `002-agent-eval`, new scenario "onboard": the agent gets the
 synthetic onboarding fixture without references and the task "declare the references this
-knowledge base relies on and lock it". Arm A: plumb 0.1.1 plugin; arm B: plumb with 006. Claude
+knowledge base relies on and lock it". Arm A: plumb 0.1.1 plugin (its example schema, with the instruction files then added to the corpus by the task so both arms see the same documents); arm B: plumb with 006. Claude
 only, same model, prompt and budget, 3 runs per arm. Metrics (SC-007): plumb tool calls, cost,
 recall and precision against the truth set, references without an accept line (from the review
 files and the final diff). Graded by script, not by a model.
@@ -259,7 +288,8 @@ files and the final diff). Graded by script, not by a model.
 ## R15 — Synthetic onboarding fixture
 
 **Decision**: Generated by `plumb-fixtures` with a fixed seed (`--onboarding`, seed 6), committed
-as `tests/fixtures/onboarding/` (about 300 files) together with a hand-written `expected/` truth
+as `tests/fixtures/onboarding/` (about 300 files, including the 10,000-line `docs/decisions.md`
+register with keys `ADR-1`…`ADR-1999`) together with a hand-written `expected/` truth
 set (hub links, false suggestions, undefined citations, `B` numbering resolutions). The generated
 2,000-file benchmark corpus uses the same option at larger size. All names and contents are
 invented.
@@ -279,10 +309,13 @@ in the synthetic `tests/fixtures/onboarding/` and `tests/fixtures/instruction-fi
 
 The ripple is deliberate and planned (tasks T022a): the example schema must stay byte-identical to
 the TOML block in 001's contracts/schema-toml.md (`example_schema_matches_contract`); every fixture
-schema must contain the example's lines in order (`fixture_schemas_extend_the_example_schema`, 89
-fixture schemas carry today's exclude line), so all of them gain the new exclude line and the
+schema that extends the example must contain its lines in order
+(`fixture_schemas_extend_the_example_schema`; 82 fixture schemas carry today's exact exclude line,
+the rest are listed deviations or schema-error fixtures), so all of them gain the new exclude line and the
 `instructions` type; the invoicing fixture README's "byte copy" note and
-`schema_including_instruction_files()` (`cli_plugin_hosts.rs:734`) are updated; every guide, skill
+`schema_including_instruction_files()` (`cli_plugin_hosts.rs:734`) and the tests that use the
+literal old exclude line (`cli_plugin.rs:572`, `:607`, `claude_guard.rs:789`, `cli_basics.rs:357`)
+are updated; every guide, skill
 and host golden derived from the example gains the `instructions` doc-type section, an allowed
 SC-010 difference. Fixtures stay extending the example (no new `DELIBERATE_DEVIATIONS`), because the
 test's purpose is that fixtures exercise the shipped schema.

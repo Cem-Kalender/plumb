@@ -25,7 +25,8 @@ Descriptions (fixed text plus schema names, Principle II):
   suggested."
 
 Guidance (`guidance` field, 002 rules): `mentions` with unlinked > 0 or open undefined
-citations → `link-mentions`, message names the review workflow (`mentions` with `review`, then
+citations of advisory numberings → `link-mentions` (this is the MCP tool's guidance, not
+`plumb status`'s next step, which ignores undefined citations, FR-036), message names the review workflow (`mentions` with `review`, then
 `mentions_apply`); `mentions_apply` refused → `fix-review` with the refused lines.
 
 ## Guide sections (FR-047)

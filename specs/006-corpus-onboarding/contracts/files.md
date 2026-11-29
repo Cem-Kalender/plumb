@@ -7,8 +7,11 @@ here is as for `plumb.acks`.
 ## `plumb.notlinks`
 
 Location: the corpus root, next to `plumb.acks`. A record for an undefined citation only
-dismisses it in advisory numberings; a `citation.undefined` validation finding (`undefined =
-"finding"`) is never removed by a record, because `validate` does not read this file. Absent file = no records. Written only by
+dismisses it in advisory numberings. Citations of a numbering with `undefined = "finding"` cannot
+be dismissed: `notlink` refuses them (`notlink.strict-numbering`), `--review` writes no line for
+them, `--apply` refuses them (`review.strict-numbering`), and an existing record for one (written
+before the numbering became strict) is never applied and is listed as unused. Absent file = no
+records. Written only by
 `plumb notlink`, `plumb notlink --prune`, `plumb notlink --normalize`, `plumb mentions --apply`
 and `plumb rename-id`; every write produces the canonical form.
 
@@ -26,23 +29,26 @@ and `plumb rename-id`; every write produces the canonical form.
 | `reason` | Non-empty JSON string; newlines escaped (one record per line). |
 
 - **Key**: (`from`, `to`, `text`). Sort: by key, byte order of each component. Header first, once.
-- **Applies** (FR-023): while at least one current mention (or undefined citation) has the key.
+- **Applies** (FR-023): while at least one current unlinked mention, or open undefined citation
+  of an advisory numbering, has the key (that mention or citation is then shown as dismissed).
   Matching compares `text` byte-exactly with the occurrence as written. No fingerprint is stored.
-- **Unused**: no current mention has the key (the text was removed, a reference now links it, the
-  key became defined, or an address no longer exists). Listed by `plumb mentions --all`
+- **Unused**: nothing it could apply to (the text was removed, a reference or mention marker now
+  covers it, the key became defined, an address no longer exists, or the citation belongs to a
+  numbering with `undefined = "finding"`). Listed by `plumb mentions --all`
   (`unused_notlinks`), removed by `plumb notlink --prune`. Never a finding.
 - Recommended `.gitattributes`: `plumb.notlinks merge=union` (setup docs add the line).
 
-Readers (spec FR-025): `plumb mentions` (all modes), `plumb notlink`, `plumb status`, the MCP
-`mentions`, `mentions_apply`, `notlink` and `status` tools, and the advisory mention lists of the
-post-edit hook, `impact` and `requirements`. No other command reads the file; `validate`, `lock`,
-`stale`, `check`, the stop hook and every exit code outside the readers are independent of it.
+Readers and writers (spec FR-025): the mention-state readers `plumb mentions` (all modes),
+`plumb notlink`, `plumb status` and the MCP `mentions`, `mentions_apply`, `notlink` and `status`
+tools; the advisory mention lists of `impact`, `requirements` and the post-edit hook; and
+`plumb rename-id` (rewrites it). No other command reads it: `validate`, `lock`, `stale`, `check`
+and the stop hook are independent of it.
 
 | State | Reported by the readers in `notlinks_problems` as | Effect | Repair |
 |-------|--------------------|--------|--------|
 | Lines out of order or exact duplicates | `notlinks.not-canonical` (once, at the first differing line) | records read normally | `plumb notlink --normalize` |
 | Two lines with one key and different `reason` | `notlinks.conflict` (one per key, both lines) | the key still dismisses; `notlink` and `mentions --apply` refuse to write (exit 1) | delete one line, then `--normalize` |
-| Not valid JSON, missing or extra key, empty `reason`, `from`/`to` not address-shaped | `notlinks.malformed` | line ignored with a notice; `notlink` and `mentions --apply` refuse to write (exit 5, error kind `notlinks`); other readers keep their exit codes | fix by hand |
+| Not valid JSON, missing or extra key, empty `reason`, `from` not an address (file, section or entry form), `to` neither an address nor `<numbering>:<key>` | `notlinks.malformed` | line ignored; mention-state readers: input error `notlinks` (exit 5, `complete: false`, result still printed), and `notlink`/`mentions --apply` write nothing; advisory lists of `impact`/`requirements`/post-edit hook: listed or one notice line, exit code unchanged; `rename-id`: line kept byte for byte | fix by hand |
 
 `plumb rename-id <old> <new>` rewrites `from` and `to` of well-formed records in the same single
 step as references, acks, escalations and the lock, keeps malformed lines byte for byte, and
@@ -61,8 +67,8 @@ input (contracts/mcp.md).
 {"from":"policies-retention#scope","to":"adr:ADR-100","text":"ADR-100","kind":"undefined","suggested_type":null,"locations":[{"path":"policies/retention.md","line":22,"column":31}],"decision":null}
 ```
 
-Lines written by `--review`: one per key of an unlinked mention (all kinds) or undefined
-citation, sorted by key; `locations` sorted by (path, line, column); `kind` is `address`, `name`,
+Lines written by `--review`: one per key of an unlinked mention (all kinds) or open undefined
+citation of an advisory numbering (none for `undefined = "finding"` numberings), sorted by key; `locations` sorted by (path, line, column); `kind` is `address`, `name`,
 `term`, `path`, `key` or `undefined`; `suggested_type` as 003/FR-006 (or `null`); `decision`
 always `null`. Narrowing (`<target>…`, `--touched`) as `plumb mentions`.
 
@@ -92,6 +98,7 @@ line once, sorted by line number, with a code:
 | `review.conflict` | the key appears again with a different decision, type or reason (exact repeats are allowed) |
 | `review.missing-type` / `review.missing-reason` | accept without `type` / reject without `reason` |
 | `review.accept-undefined` | `accept` on an `undefined` line |
+| `review.strict-numbering` | the key is a citation of a numbering with `undefined = "finding"` (such citations cannot be dismissed; `--review` never writes them) |
 | `review.link-refused` | `plumb link <from> <type> <to>` would refuse: the link refusal's rule and message are carried (unknown type, self reference, `constraint.forbid`, an entry or section source that cannot hold a marker, …) |
 
 A key that is already linked (an earlier apply, or a reference added by hand) or already

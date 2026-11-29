@@ -76,7 +76,10 @@ quantifier  = "?" | "*" | "+" | "{" m "}" | "{" m "," n "}"      ; m <= n <= 64,
 atom        = literal | "." | class | "\d" | escaped | "(" pattern ")"
 literal     = printable ASCII except  . [ ] ( ) { } | ? * + \ ^ $  and space
 escaped     = "\" one of  . [ ] ( ) { } | ? * + \ - ^ $
-class       = "[" ["^"] 1*(char | char "-" char | "\d") "]"         ; ASCII printable only
+class       = "[" ["^"] 1*(char | char "-" char | "\d") "]"
+char        = printable ASCII except space, "]", "\" and "-"
+            | "\" one of  ] \ - ^ [            ; escaped inside a class
+            ; "^" is literal except as the first character; a range needs lo <= hi
 ```
 
 `.` is any printable ASCII character except space; `\d` is `[0-9]`; a negated class is its
@@ -84,6 +87,10 @@ complement within printable ASCII except space. Everything else (`^`, `$`, `\b`,
 `\D`, `\p`, other escapes, `(?…)` flags or groups, lazy quantifiers, `{m,}`, non-ASCII
 characters) is `invalid-pattern` with the 1-based character position. A pattern that can match
 the empty string is `pattern-matches-empty`. Keys are at most 64 characters long.
+
+With `case = "ignore"`, every ASCII letter in literals and classes matches both cases (plumb
+expands it into a two-case class); non-ASCII characters never match, so look-alikes such as
+U+212A KELVIN SIGN do not match `k`.
 
 Matching is **leftmost-longest at each position**: at each token start (003/FR-001 boundaries:
 neighbours are not ASCII letter, digit, `-`, `_`), every candidate end that is a token boundary
