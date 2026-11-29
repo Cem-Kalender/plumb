@@ -489,10 +489,10 @@ pub struct MentionIndex<'a> {
     names: BTreeMap<String, Vec<NameCand>>,
     /// Names that start with another character, by that character, longest first.
     punct_names: BTreeMap<char, Vec<NameCand>>,
-    /// 006 FR-027: case-`ignore` names, folded ([`fold_name`]), by their folded first token.
-    folded_names: BTreeMap<String, Vec<NameCand>>,
-    /// Case-`ignore` names that start with another character, by that (folded) character.
-    folded_punct: BTreeMap<char, Vec<NameCand>>,
+    /// 006 FR-027: case-`ignore` names, folded ([`fold_name`]), by their folded first
+    /// character, longest first. Looked up with the first character of the text's character
+    /// lowercased, so `İ` (two characters lowercased) and `K` (Kelvin sign) find their names.
+    folded_first: BTreeMap<char, Vec<NameCand>>,
     /// 006 research R9: each document's membership in each name source's scope.
     membership: ScopeMembership,
     /// First word of a normalized term → (normalized term, document index), longest first.
@@ -666,46 +666,65 @@ impl<'a> MentionIndex<'a> {
         // documents in scope; listed once per (value, field, candidate set).
         let mut ambiguous_names = Vec::new();
         let mentioning: Vec<usize> = ids.values().map(|e| e.doc).collect();
-        let mut ambiguity = |shown: &str, carriers: &BTreeSet<(usize, usize)>| {
-            let docs: BTreeSet<usize> = carriers.iter().map(|(d, _)| *d).collect();
-            if docs.len() < 2 {
-                return;
-            }
-            let mut sets: BTreeSet<Vec<usize>> = BTreeSet::new();
-            for &m in &mentioning {
-                crate::work::step(1);
-                let set: BTreeSet<usize> = carriers
-                    .iter()
-                    .filter(|(_, si)| membership.contains(m, *si))
-                    .map(|(d, _)| *d)
-                    .collect();
-                if set.len() > 1 {
-                    sets.insert(set.into_iter().collect());
+        // FR-028 across case rules: an occurrence of an exact value `v` is also an occurrence of
+        // the case-`ignore` value `fold_name(v)`, so their carriers are candidates together. A
+        // set already listed for an exact spelling is not listed again for the folded value.
+        let mut listed: BTreeMap<String, BTreeSet<Vec<usize>>> = BTreeMap::new();
+        // `exact`: the value is an exact spelling (its sets are recorded under `key`, the
+        // folded value); otherwise the folded value `key` (sets recorded there are skipped).
+        let mut ambiguity =
+            |shown: &str, key: &str, exact: bool, carriers: &BTreeSet<(usize, usize)>| {
+                let docs: BTreeSet<usize> = carriers.iter().map(|(d, _)| *d).collect();
+                if docs.len() < 2 {
+                    return;
                 }
-            }
-            for set in sets {
-                let documents: Vec<Address> = set
-                    .iter()
-                    .filter_map(|d| parsed.documents[*d].file_address())
-                    .collect();
-                let fields: BTreeSet<&str> = carriers
-                    .iter()
-                    .filter(|(d, _)| set.contains(d))
-                    .map(|(_, si)| config.names[*si].field.as_str())
-                    .collect();
-                for field in fields {
-                    ambiguous_names.push(AmbiguousName {
-                        name: shown.to_string(),
-                        field: field.to_string(),
-                        documents: documents.clone(),
-                    });
+                let mut sets: BTreeSet<Vec<usize>> = BTreeSet::new();
+                for &m in &mentioning {
+                    crate::work::step(1);
+                    let set: BTreeSet<usize> = carriers
+                        .iter()
+                        .filter(|(_, si)| membership.contains(m, *si))
+                        .map(|(d, _)| *d)
+                        .collect();
+                    if set.len() > 1 {
+                        sets.insert(set.into_iter().collect());
+                    }
                 }
-            }
-        };
+                for set in sets {
+                    let seen = listed.entry(key.to_string()).or_default();
+                    if exact {
+                        seen.insert(set.clone());
+                    } else if seen.contains(&set) {
+                        continue;
+                    }
+                    let documents: Vec<Address> = set
+                        .iter()
+                        .filter_map(|d| parsed.documents[*d].file_address())
+                        .collect();
+                    let fields: BTreeSet<&str> = carriers
+                        .iter()
+                        .filter(|(d, _)| set.contains(d))
+                        .map(|(_, si)| config.names[*si].field.as_str())
+                        .collect();
+                    for field in fields {
+                        ambiguous_names.push(AmbiguousName {
+                            name: shown.to_string(),
+                            field: field.to_string(),
+                            documents: documents.clone(),
+                        });
+                    }
+                }
+            };
         let mut names: BTreeMap<String, Vec<NameCand>> = BTreeMap::new();
         let mut punct_names: BTreeMap<char, Vec<NameCand>> = BTreeMap::new();
         for (value, carriers) in &exact {
-            ambiguity(value, carriers);
+            let key = fold_name(value);
+            match folded.get(&key) {
+                Some((_, more)) => {
+                    ambiguity(value, &key, true, &carriers.union(more).copied().collect())
+                }
+                None => ambiguity(value, &key, true, carriers),
+            }
             let cand = NameCand {
                 value: value.clone(),
                 carriers: carriers.iter().copied().collect(),
@@ -717,29 +736,21 @@ impl<'a> MentionIndex<'a> {
                 punct_names.entry(c).or_default().push(cand);
             }
         }
-        let mut folded_names: BTreeMap<String, Vec<NameCand>> = BTreeMap::new();
-        let mut folded_punct: BTreeMap<char, Vec<NameCand>> = BTreeMap::new();
+        let mut folded_first: BTreeMap<char, Vec<NameCand>> = BTreeMap::new();
         for (value, (shown, carriers)) in &folded {
-            ambiguity(shown, carriers);
+            ambiguity(shown, value, false, carriers);
             let cand = NameCand {
                 value: value.clone(),
                 carriers: carriers.iter().copied().collect(),
             };
-            let first = leading_token(value);
-            if !first.is_empty() {
-                folded_names
-                    .entry(first.to_string())
-                    .or_default()
-                    .push(cand);
-            } else if let Some(c) = value.chars().next() {
-                folded_punct.entry(c).or_default().push(cand);
+            if let Some(c) = value.chars().next() {
+                folded_first.entry(c).or_default().push(cand);
             }
         }
         for v in names
             .values_mut()
             .chain(punct_names.values_mut())
-            .chain(folded_names.values_mut())
-            .chain(folded_punct.values_mut())
+            .chain(folded_first.values_mut())
         {
             v.sort_by(|a, b| {
                 b.value
@@ -832,8 +843,7 @@ impl<'a> MentionIndex<'a> {
             paths,
             names,
             punct_names,
-            folded_names,
-            folded_punct,
+            folded_first,
             membership,
             terms,
             ambiguous_names,
@@ -1076,20 +1086,20 @@ impl<'a> MentionIndex<'a> {
                 }
                 let token_start = is_token_char(c) && !before.is_some_and(is_token_char);
                 let word_start = c.is_alphanumeric() && !before.is_some_and(char::is_alphanumeric);
-                let punct = !is_token_char(c)
-                    && (self.punct_names.contains_key(&c)
-                        || (!self.folded_punct.is_empty()
-                            && c.to_lowercase()
-                                .next()
-                                .is_some_and(|l| self.folded_punct.contains_key(&l))));
-                if !token_start && !word_start && !punct && here.is_empty() {
+                let punct = !is_token_char(c) && self.punct_names.contains_key(&c);
+                let folded = !self.folded_first.is_empty()
+                    && c.to_lowercase()
+                        .next()
+                        .is_some_and(|l| self.folded_first.contains_key(&l));
+                if !token_start && !word_start && !punct && !folded && here.is_empty() {
                     continue;
                 }
+                let after_token = before.is_some_and(is_token_char);
                 let Some((end, kind, cited)) = self.best_at(
                     di,
                     text,
                     p,
-                    (token_start, word_start, punct),
+                    (token_start, word_start, punct, after_token),
                     &here,
                     &mut word,
                 ) else {
@@ -1197,18 +1207,20 @@ impl<'a> MentionIndex<'a> {
         }
     }
 
-    /// The best candidate starting at `p`: (end, kind, what it names). `starts` is (token
-    /// start, word start, name punctuation); `keys` the key candidates (numbering, end) at `p`.
+    /// The best candidate starting at `p`: (end, kind, what it names).
+    /// `at`: (token start, word start, an exact name starts with this non-token character,
+    /// the previous character is a token character); `keys` the key candidates (numbering,
+    /// end) at `p`.
     fn best_at(
         &self,
         di: usize,
         text: &str,
         p: usize,
-        starts: (bool, bool, bool),
+        at: (bool, bool, bool, bool),
         keys: &[(usize, usize)],
         word: &mut String,
     ) -> Option<Best> {
-        let (token_start, word_start, punct) = starts;
+        let (token_start, word_start, punct, after_token) = at;
         let mut best: Option<Best> = None;
         let mut offer_cited = |end: usize, kind: MentionKind, cited: Cited| {
             if best
@@ -1254,54 +1266,55 @@ impl<'a> MentionIndex<'a> {
                     None => offer(file_end, MentionKind::Address, file),
                 }
             }
+        }
+        // FR-028: every name value matching here, exact and case-`ignore` alike, as (length,
+        // value); per length, longest first, the in-scope carriers of all of them together
+        // decide: one document is a mention, several are ambiguous (try a shorter length).
+        let mut matched: Vec<(usize, &NameCand)> = Vec::new();
+        let c = rest.chars().next().expect("a character at p");
+        if token_start {
             crate::work::lookup(self.names.len());
-            for cand in self.names.get(token).into_iter().flatten() {
+            for cand in self.names.get(leading_token(rest)).into_iter().flatten() {
                 crate::work::step(1);
-                if name_fits(&cand.value)
-                    && let Some(file) = self.resolve_name(di, cand)
-                {
-                    offer(p + cand.value.len(), MentionKind::Name, file);
-                    break; // longest first
-                }
-            }
-            if !self.folded_names.is_empty() {
-                crate::work::lookup(self.folded_names.len());
-                let folded = token.to_ascii_lowercase();
-                for cand in self.folded_names.get(&folded).into_iter().flatten() {
-                    if let Some(len) = self.folded_fits(rest, cand)
-                        && let Some(file) = self.resolve_name(di, cand)
-                    {
-                        offer(p + len, MentionKind::Name, file);
-                        break; // longest first
-                    }
+                if name_fits(&cand.value) {
+                    matched.push((cand.value.len(), cand));
                 }
             }
         }
         if punct {
-            let c = rest.chars().next().expect("a character at p");
             crate::work::lookup(self.punct_names.len());
             for cand in self.punct_names.get(&c).into_iter().flatten() {
                 crate::work::step(1);
-                if name_fits(&cand.value)
-                    && let Some(file) = self.resolve_name(di, cand)
-                {
-                    offer(p + cand.value.len(), MentionKind::Name, file);
-                    break; // longest first
+                if name_fits(&cand.value) {
+                    matched.push((cand.value.len(), cand));
                 }
             }
-            if let Some(l) = c.to_lowercase().next()
-                && !self.folded_punct.is_empty()
-            {
-                crate::work::lookup(self.folded_punct.len());
-                for cand in self.folded_punct.get(&l).into_iter().flatten() {
-                    if let Some(len) = self.folded_fits(rest, cand)
-                        && let Some(file) = self.resolve_name(di, cand)
-                    {
-                        offer(p + len, MentionKind::Name, file);
-                        break; // longest first
-                    }
+        }
+        if let Some(l) = c.to_lowercase().next()
+            && !self.folded_first.is_empty()
+        {
+            crate::work::lookup(self.folded_first.len());
+            for cand in self.folded_first.get(&l).into_iter().flatten() {
+                crate::work::step(1);
+                // A value starting with a token character needs a token boundary before it.
+                if cand.value.starts_with(is_token_char) && after_token {
+                    continue;
+                }
+                if let Some(len) = self.folded_fits(rest, cand) {
+                    matched.push((len, cand));
                 }
             }
+        }
+        matched.sort_by_key(|m| std::cmp::Reverse(m.0));
+        let mut i = 0;
+        while i < matched.len() {
+            let len = matched[i].0;
+            let j = i + matched[i..].iter().take_while(|m| m.0 == len).count();
+            if let Some(file) = self.resolve_names(di, matched[i..j].iter().map(|m| m.1)) {
+                offer(p + len, MentionKind::Name, file);
+                break;
+            }
+            i = j;
         }
         if word_start && !self.terms.is_empty() {
             // 001 normalization (`str::to_lowercase`, so a final sigma reads as `ς`): the
@@ -1324,11 +1337,16 @@ impl<'a> MentionIndex<'a> {
         best
     }
 
-    /// FR-028: the document a name value names in mentioning document `di`: the only carrier
-    /// whose name source has `di` in scope; `None` when none or several (ambiguous for `di`).
-    fn resolve_name(&self, di: usize, cand: &NameCand) -> Option<Address> {
+    /// FR-028: the document that name values matching one occurrence name in mentioning
+    /// document `di`: the only carrier whose name source has `di` in scope; `None` when none or
+    /// several (ambiguous for `di`).
+    fn resolve_names<'c>(
+        &self,
+        di: usize,
+        cands: impl Iterator<Item = &'c NameCand>,
+    ) -> Option<Address> {
         let mut found: Option<usize> = None;
-        for &(doc, si) in &cand.carriers {
+        for &(doc, si) in cands.flat_map(|c| &c.carriers) {
             crate::work::step(1);
             if !self.membership.contains(di, si) {
                 continue;
@@ -1387,7 +1405,7 @@ impl<'a> MentionIndex<'a> {
             }
         }
         // 006: a case-`ignore` name's first chunk, folded as the block text is.
-        for cands in self.folded_names.values().chain(self.folded_punct.values()) {
+        for cands in self.folded_first.values() {
             for cand in cands {
                 crate::work::step(1);
                 if cand.carriers.iter().any(|(d, _)| target_docs.contains(d))

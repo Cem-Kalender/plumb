@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::schema::{RefClass, Schema};
 
 /// Every tool, in the contract's order (contracts/mcp.md "Tools").
-pub const TOOL_NAMES: [&str; 16] = [
+pub const TOOL_NAMES: [&str; 17] = [
     "status",
     "check",
     "validate",
@@ -26,6 +26,7 @@ pub const TOOL_NAMES: [&str; 16] = [
     "lock",
     "coverage",
     "mentions",
+    "mentions_apply",
     "notlink",
     "ref_profile",
 ];
@@ -207,6 +208,8 @@ fn committed(command: &str) -> &'static str {
         "lock" => include_str!("../../../schemas/lock.schema.json"),
         "coverage" => include_str!("../../../schemas/coverage.schema.json"),
         "mentions" => include_str!("../../../schemas/mentions.schema.json"),
+        "mentions-review" => include_str!("../../../schemas/mentions-review.schema.json"),
+        "mentions-apply" => include_str!("../../../schemas/mentions-apply.schema.json"),
         "notlink" => include_str!("../../../schemas/notlink.schema.json"),
         "ref-profile" => include_str!("../../../schemas/ref-profile.schema.json"),
         other => unreachable!("no committed schema for `{other}`"),
@@ -228,7 +231,7 @@ pub fn result_extension() -> Value {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "lock", "none"]
+                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "fix-review", "lock", "none"]
                 },
                 "message": {"type": "string"},
                 "command": {"type": ["string", "null"]}
@@ -279,6 +282,22 @@ pub fn output_schema(command: &str) -> Value {
     if let Some(Value::Array(req)) = s.get_mut("required") {
         req.push(json!("exit_code"));
         req.push(json!("guidance"));
+    }
+    // 006 (contracts/mcp.md): the `mentions` tool with `review: true` returns the result of
+    // `mentions --review`, so its `result` may also be that one.
+    if command == "mentions" {
+        let review: Value =
+            serde_json::from_str(committed("mentions-review")).expect("committed schemas parse");
+        if let Some(Value::Array(any)) = s["properties"]["result"].get_mut("anyOf") {
+            any.insert(1, review["properties"]["result"].clone());
+        }
+        if let (Some(Value::Object(defs)), Some(Value::Object(more))) =
+            (s.get_mut("$defs"), review.get("$defs"))
+        {
+            for (k, v) in more {
+                defs.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+        }
     }
     s
 }
@@ -600,11 +619,53 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
                             "Also list linked, marked and dismissed (not a link) mentions, unused mention markers and unused not-a-link records.",
                         ),
                     ),
+                    (
+                        "review",
+                        boolean(
+                            "Return the suggestions as review lines (`result.lines`, one per suggestion key, `decision` null) to decide and pass to `mentions_apply`. Not with `all`.",
+                        ),
+                    ),
                     ("limit", limit()),
                 ],
                 &[],
             ),
             "mentions",
+        ),
+        "mentions_apply" => (
+            "Applies your reviewed decisions on suggestions from `mentions` with `review: true`: each `accept` (with a reference type) declares the reference, each `reject` (with a reason) records that the text is not a link. Nothing is linked without an accept. Refused as a whole when any item is invalid or out of date.",
+            object(
+                vec![(
+                    "decisions",
+                    json!({
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "One item per decided suggestion; `from`, `to` and `text` exactly as the review line has them. Suggestions without an item stay as they are.",
+                        "items": object(
+                            vec![
+                                ("from", string("The mentioning item (`from` of the review line).")),
+                                ("to", string("The mentioned item (`to` of the review line).")),
+                                ("text", string("The matched text (`text` of the review line).")),
+                                (
+                                    "decision",
+                                    json!({
+                                        "type": "string",
+                                        "enum": ["accept", "reject"],
+                                        "description": "`accept`: declare the reference (needs `type`); `reject`: the text is not a link (needs `reason`)."
+                                    }),
+                                ),
+                                (
+                                    "type",
+                                    string("For `accept`: the reference type to declare (a reference type of plumb.toml; the suggested type is never taken implicitly)."),
+                                ),
+                                ("reason", string("For `reject`: why the text is not a link.")),
+                            ],
+                            &["from", "to", "text", "decision"],
+                        ),
+                    }),
+                )],
+                &["decisions"],
+            ),
+            "mentions-apply",
         ),
         "notlink" => (
             "Records that one mention is not a link, with a reason, so it is no longer suggested. Give `from`, `to` and `text` exactly as `mentions` lists the mention (`source`, `target`, `text`) and the `reason`; or `prune: true` to remove the records that no longer apply after edits; or `normalize: true` to sort plumb.notlinks after a merge. Never to silence a real dependency: link it instead.",

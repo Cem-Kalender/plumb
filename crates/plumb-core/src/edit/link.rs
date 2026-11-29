@@ -23,7 +23,7 @@ use crate::{Corpus, Parsed};
 
 /// Findings of `after` that `before` does not have, compared as multisets by (rule, path,
 /// value) so that lines shifted by the insertion do not count.
-fn introduced(before: &[Finding], after: &[Finding]) -> Vec<Finding> {
+pub(crate) fn introduced(before: &[Finding], after: &[Finding]) -> Vec<Finding> {
     let mut count: BTreeMap<(&str, &str, &str), usize> = BTreeMap::new();
     for f in before {
         *count

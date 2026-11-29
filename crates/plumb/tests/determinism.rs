@@ -2133,6 +2133,52 @@ fn sweep_004() {
     );
 }
 
+/// 006 US4 (T050), part of `sweep_006`: `mentions --review` output, and the bytes `mentions
+/// --apply` writes (a full and a partial review file) and its output, identical under shuffled
+/// listings and 1/8 threads.
+fn sweep_006_us4() {
+    use plumb::fs::WalkdirLister;
+    for fmt in ["json", "text"] {
+        for fixture in ["review-apply", "onboarding"] {
+            assert_deterministic(
+                &["--format", fmt, "mentions", "--review"],
+                &fixture_dir(fixture),
+            );
+        }
+        for review in [
+            "review.jsonl",
+            "review-partial.jsonl",
+            "bad-reviews/several.jsonl",
+        ] {
+            let runs: Vec<(i32, String, std::collections::BTreeMap<String, String>)> = [
+                (0usize, Some(1usize)),
+                (1, Some(8)),
+                (2, Some(1)),
+                (0, Some(8)),
+            ]
+            .iter()
+            .map(|&(l, threads)| {
+                let dir = tempfile::tempdir().unwrap();
+                copy_dir(&fixture_dir("review-apply"), dir.path());
+                let listers: [&dyn plumb::fs::Lister; 3] = [
+                    &WalkdirLister,
+                    &common::ShuffledLister { seed: 0x9e37_79b9 },
+                    &common::ShuffledLister { seed: 42 },
+                ];
+                let out = common::run_cli(
+                    &["--format", fmt, "mentions", "--apply", review],
+                    dir.path(),
+                    listers[l],
+                    threads,
+                );
+                (out.code, out.stdout, tree(dir.path()))
+            })
+            .collect();
+            assert!(runs.windows(2).all(|w| w[0] == w[1]), "{fmt} {review}");
+        }
+    }
+}
+
 /// 006 `sweep_006` (each story adds its fixtures and outputs). US1 (T025): `validate`, `graph`,
 /// `mentions --all` and `status` on the instruction-file fixtures (`instruction-files`,
 /// `managed-block-broken`), and `plumb plugin --host all` with the instruction files in the
@@ -2144,6 +2190,7 @@ fn sweep_004() {
 #[test]
 fn sweep_006() {
     use plumb::fs::WalkdirLister;
+    sweep_006_us4();
     for fmt in ["json", "text"] {
         for args in [
             &["mentions", "--all"][..],

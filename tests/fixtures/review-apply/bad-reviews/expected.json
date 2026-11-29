@@ -1,0 +1,13 @@
+{
+  "conflict.jsonl": [[2, "review.conflict"], [3, "review.conflict"], [4, "review.conflict"], [5, "review.conflict"]],
+  "header.jsonl": [[1, "review.header"]],
+  "link-refused-combined.jsonl": [[2, "review.link-refused", "constraint.max"], [3, "review.link-refused", "constraint.max"]],
+  "link-refused.jsonl": [[2, "review.link-refused", "constraint.forbid"], [3, "review.link-refused", "ref.unknown-type"], [4, "review.link-refused", "ref.unknown-type"]],
+  "malformed.jsonl": [[2, "review.malformed"], [3, "review.malformed"], [4, "review.malformed"], [5, "review.malformed"], [6, "review.malformed"], [7, "review.malformed"]],
+  "missing-reason.jsonl": [[2, "review.missing-reason"], [3, "review.missing-reason"]],
+  "missing-type.jsonl": [[2, "review.missing-type"], [3, "review.missing-type"]],
+  "precedence.jsonl": [[1, "review.header"], [2, "review.malformed"], [3, "review.unknown-key"], [4, "review.conflict"], [5, "review.conflict"], [6, "review.undecided"]],
+  "several.jsonl": [[3, "review.missing-type"], [6, "review.unknown-key"], [7, "review.malformed"], [8, "review.link-refused", "ref.unknown-type"]],
+  "undecided.jsonl": [[2, "review.undecided"]],
+  "unknown-key.jsonl": [[2, "review.unknown-key"], [3, "review.unknown-key"], [4, "review.unknown-key"]]
+}

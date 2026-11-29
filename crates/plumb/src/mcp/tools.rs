@@ -43,6 +43,9 @@ enum Kind {
     Selector,
     /// An integer of at least 1 (`coverage.max_depth`).
     Count,
+    /// 006 `mentions_apply.decisions`: at least one `{from, to, text, decision, type?,
+    /// reason?}`, strings, `decision` `accept` or `reject` (never null).
+    Decisions,
 }
 
 /// Whether a list's entries are the first blocks of the text output: one line per entry plus
@@ -54,6 +57,9 @@ enum TextMap {
     WhenNoErrors,
     /// Not in the text output (`validate`'s cycles).
     Never,
+    /// 006: the entries follow one first line when the list is not empty (the review file's
+    /// header, the refusal line of `mentions --apply`).
+    AfterHeader,
 }
 
 /// A list inside `result` that may be narrowed and cut: `result.<parent…>.<key>`.
@@ -85,7 +91,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 16] = [
+const SPECS: [Spec; 17] = [
     Spec {
         name: "status",
         command: "status",
@@ -301,6 +307,7 @@ const SPECS: [Spec; 16] = [
             ("targets", Kind::StrList, false),
             ("touched", Kind::Bool, false),
             ("all", Kind::Bool, false),
+            ("review", Kind::Bool, false),
             ("limit", Kind::Limit, false),
         ],
         write: false,
@@ -311,8 +318,27 @@ const SPECS: [Spec; 16] = [
             list("undefined", TextMap::Always),
             list("ambiguous_keys", TextMap::Always),
             list("unused_notlinks", TextMap::Always),
+            // 006: `review: true` (the review file: its header, then one line per entry).
+            list("lines", TextMap::AfterHeader),
         ],
         narrow: "call mentions with `targets`, `touched` or `limit`",
+        filter_text: false,
+    },
+    // 006 (contracts/mcp.md): `mentions --apply -` with the review file built from `decisions`.
+    Spec {
+        name: "mentions_apply",
+        command: "mentions",
+        params: &[("decisions", Kind::Decisions, true)],
+        write: true,
+        lists: &[
+            list("edits", TextMap::WhenNoErrors),
+            ListRef {
+                parent: &["refused"],
+                key: "lines",
+                text: TextMap::AfterHeader,
+            },
+        ],
+        narrow: "run the command below",
         filter_text: false,
     },
     // 006 (contracts/mcp.md): `from`, `to`, `text`, `reason`; or `prune`; or `normalize`.
@@ -403,6 +429,9 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
             }),
             Kind::Selector => v.as_object().is_some_and(selector_ok),
             Kind::Count => v.as_u64().is_some_and(|n| n >= 1),
+            Kind::Decisions => v
+                .as_array()
+                .is_some_and(|a| !a.is_empty() && a.iter().all(decision_ok)),
         };
         if !ok {
             let want = match kind {
@@ -415,6 +444,9 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
                     "an object with optional `doc_types` (array of strings), `kind` (`file`, `section` or `any`) and `where` (array of objects with exactly the strings `field` (a name without `=`), `op` (`=` or `!=`) and `value`)"
                 }
                 Kind::Count => "an integer of at least 1",
+                Kind::Decisions => {
+                    "a non-empty array of objects with the strings `from`, `to`, `text` and `decision` (`accept` or `reject`, never null), and optionally the strings `type` and `reason`"
+                }
             };
             return Err(bad(k, format!("argument `{k}` must be {want}")));
         }
@@ -432,6 +464,17 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
         if *required && !args.contains_key(*k) {
             return Err(bad(k, format!("missing required argument `{k}`")));
         }
+    }
+    // 006: `review` and `all` are exclusive, as `--review` and `--all` (exit 2).
+    if spec.name == "mentions"
+        && [("review"), ("all")]
+            .iter()
+            .all(|k| args.get(*k).and_then(Value::as_bool).unwrap_or(false))
+    {
+        return Err(bad(
+            "review",
+            "give `review: true` or `all: true`, not both".into(),
+        ));
     }
     if spec.name == "notlink" {
         let has = |k: &str| args.contains_key(k);
@@ -473,6 +516,42 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
         }
     }
     Ok(Args(args))
+}
+
+/// One `mentions_apply` decision (contracts/mcp.md): the key strings, `decision` `accept` or
+/// `reject`, optional string `type` and `reason`, nothing else.
+fn decision_ok(v: &Value) -> bool {
+    v.as_object().is_some_and(|o| {
+        ["from", "to", "text"]
+            .iter()
+            .all(|k| o.get(*k).is_some_and(Value::is_string))
+            && matches!(
+                o.get("decision").and_then(Value::as_str),
+                Some("accept" | "reject")
+            )
+            && o.iter().all(|(k, v)| match k.as_str() {
+                "from" | "to" | "text" | "decision" => true,
+                "type" | "reason" => v.is_string(),
+                _ => false,
+            })
+    })
+}
+
+/// The review file `mentions_apply` passes to `mentions --apply -`: the header, then one line
+/// per decision, in the given order.
+fn review_file(a: &Args<'_>) -> String {
+    let mut s = String::from(plumb_core::review::REVIEW_HEADER);
+    s.push('\n');
+    for d in
+        a.0.get("decisions")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+    {
+        s.push_str(&d.to_string());
+        s.push('\n');
+    }
+    s
 }
 
 /// A `coverage` selector object (contracts/mcp.md): only `doc_types`, `kind` and `where`, of
@@ -690,9 +769,13 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             argv.extend(opts);
             (argv, words)
         }
+        "mentions_apply" => (
+            vec!["mentions".into(), "--apply".into(), "-".into()],
+            vec!["mentions".into(), "--apply".into(), "<file>".into()],
+        ),
         "mentions" => {
             let mut argv = vec!["mentions".to_string()];
-            for flag in ["touched", "all"] {
+            for flag in ["touched", "all", "review"] {
                 if a.flag(flag) {
                     argv.push(format!("--{flag}"));
                 }
@@ -733,7 +816,7 @@ struct Run {
     text: Option<Vec<u8>>,
 }
 
-fn run(ctx: &Ctx<'_, '_>, argv: Vec<OsString>, text_copy: bool) -> Run {
+fn run(ctx: &Ctx<'_, '_>, argv: Vec<OsString>, text_copy: bool, input: &str) -> Run {
     let mut cli = match Cli::try_parse_from(argv) {
         Ok(c) => c,
         Err(e) => {
@@ -751,7 +834,7 @@ fn run(ctx: &Ctx<'_, '_>, argv: Vec<OsString>, text_copy: bool) -> Run {
     let env = ctx.env;
     let go = |cli: &Cli| {
         let (mut o, mut e) = (Vec::new(), Vec::new());
-        let code = crate::dispatch(cli, env, &Ok(String::new()), &mut o, &mut e);
+        let code = crate::dispatch(cli, env, &Ok(input.to_string()), &mut o, &mut e);
         (code, o, e)
     };
     let (code, stdout, stderr) = match &ctx.pool {
@@ -813,13 +896,19 @@ pub fn call(ctx: &Ctx<'_, '_>, name: &str, args: &Map<String, Value>) -> Result<
             Err(clap) => (2, Vec::new(), clap.render().to_string().into_bytes()),
         },
         Ok(root) => {
-            let r = run(ctx, argv(Some(&root), "json"), spec.write);
+            // 006: `mentions_apply` passes its decisions as the review file on stdin.
+            let input = if spec.name == "mentions_apply" {
+                review_file(&a)
+            } else {
+                String::new()
+            };
+            let r = run(ctx, argv(Some(&root), "json"), spec.write, &input);
             let text = match r.text {
                 Some(t) => t,
                 None if spec.write => Vec::new(),
                 None if r.stdout.is_empty() => r.stderr.clone(),
                 None => {
-                    let t = run(ctx, argv(Some(&root), "text"), false);
+                    let t = run(ctx, argv(Some(&root), "text"), false, "");
                     if t.stdout.is_empty() {
                         t.stderr
                     } else {
@@ -1132,8 +1221,28 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                     || open_advisory_undefined(r) =>
             (
                 "link-mentions",
-                "For each unlinked mention: declare the reference (`link_command`, or the link tool) when the text depends on or refers to the named item, otherwise mark it as a plain mention (`marker`) or record that it is not a link (`notlink_command`, or the notlink tool). Mentions are advisory: they never block.".into(),
+                "For each unlinked mention: declare the reference (`link_command`, or the link tool) when the text depends on or refers to the named item, otherwise mark it as a plain mention (`marker`) or record that it is not a link (`notlink_command`, or the notlink tool). Mentions are advisory: they never block. To decide many at once: call mentions with `review: true`, then mentions_apply with your decisions.".into(),
                 Some("plumb mentions".into()),
+            ),
+            "mentions" if r["lines"].as_array().is_some_and(|l| !l.is_empty()) => (
+                "link-mentions",
+                "Decide every line: `accept` with a `type` when the text depends on or refers to the named item (hard or soft by decision rule 5), `reject` with a `reason` otherwise; never reject to silence a real dependency. Then call mentions_apply with the decisions (`from`, `to`, `text` as listed).".into(),
+                Some("plumb mentions --review".into()),
+            ),
+            "mentions" if r["lines"].is_array() => (
+                "none",
+                "No suggestions to review.".into(),
+                None,
+            ),
+            "mentions_apply" if code == 1 => (
+                "fix-review",
+                "Refused, nothing was written: fix every line in `result.refused.lines` (line n is item n-1 of `decisions`; line 1 is the header), then call mentions_apply again with all decisions.".into(),
+                None,
+            ),
+            "mentions_apply" => (
+                "none",
+                "Applied: the accepted references are declared and the rejections recorded in plumb.notlinks. Call validate, then lock.".into(),
+                None,
             ),
             "mentions" => ("none", "No unlinked mentions.".into(), None),
             "ref_profile" if code == 1 => (
@@ -1516,8 +1625,20 @@ fn text_rendering(
             TextMap::Always => true,
             TextMap::WhenNoErrors => no_errors,
             TextMap::Never => false,
+            TextMap::AfterHeader => true,
         })
         .collect();
+    // 006: a non-empty `AfterHeader` list's entries follow the text's first line, which stays.
+    let header = spec
+        .lists
+        .iter()
+        .zip(lists)
+        .any(|(l, v)| l.text == TextMap::AfterHeader && !v.is_empty());
+    let head: Vec<String> = if header {
+        lines.first().map(|l| l.to_string()).into_iter().collect()
+    } else {
+        Vec::new()
+    };
     let n: usize = lists
         .iter()
         .zip(&mapped)
@@ -1528,7 +1649,7 @@ fn text_rendering(
     // with two spaces (e.g. a passed-on pair's old-text line, render.rs). The first `n` blocks
     // are the entries of the mapped lists, in list order.
     let mut blocks: Vec<Vec<String>> = Vec::new();
-    let mut at = 0;
+    let mut at = head.len();
     while blocks.len() < n && at < lines.len() {
         let mut b = vec![lines[at].to_string()];
         at += 1;
@@ -1559,7 +1680,10 @@ fn text_rendering(
         (Vec::new(), Vec::new())
     } else {
         (
-            lines.iter().map(|s| vec![s.to_string()]).collect(),
+            lines[head.len()..]
+                .iter()
+                .map(|s| vec![s.to_string()])
+                .collect(),
             Vec::new(),
         )
     };
@@ -1572,7 +1696,8 @@ fn text_rendering(
         next.push_str(&format!(" (`{c}`)"));
     }
     let compose = |entries: &[Vec<String>], omitted: usize| {
-        let mut all: Vec<String> = entries.concat();
+        let mut all: Vec<String> = head.clone();
+        all.extend(entries.concat());
         all.extend(tail.iter().cloned());
         if omitted > 0 {
             all.push(notice(omitted, full_command));
@@ -1586,12 +1711,18 @@ fn text_rendering(
     }
     // Over the cap: every line clipped, whole entries (blocks) kept in order while they fit.
     let fixed: Vec<String> = tail.iter().map(|t| clip(t)).collect();
+    let head: Vec<String> = head.iter().map(|t| clip(t)).collect();
     let next = clip(&next);
     let total = omitted + entries.len();
     let reserve = notice(total, full_command).chars().count() + 1;
-    let mut used: usize =
-        fixed.iter().map(|l| l.chars().count() + 1).sum::<usize>() + next.chars().count() + reserve;
-    let mut kept_lines = Vec::new();
+    let mut used: usize = fixed
+        .iter()
+        .chain(&head)
+        .map(|l| l.chars().count() + 1)
+        .sum::<usize>()
+        + next.chars().count()
+        + reserve;
+    let mut kept_lines = head;
     let mut kept_entries = 0;
     for e in entries.drain(..) {
         let e: Vec<String> = e.iter().map(|l| clip(l)).collect();

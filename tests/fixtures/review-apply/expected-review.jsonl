@@ -1,0 +1,13 @@
+{"plumb_review":1}
+{"from":"agent-claude","to":"policies-access","text":"policies/access.md","kind":"path","suggested_type":"see-also","locations":[{"path":"CLAUDE.md","line":8,"column":7}],"decision":null}
+{"from":"agent-claude#layout","to":"def-glossary","text":"definitions/glossary.md","kind":"path","suggested_type":"see-also","locations":[{"path":"CLAUDE.md","line":13,"column":4}],"decision":null}
+{"from":"agent-claude#layout","to":"def-ledger","text":"definitions/ledger.md","kind":"path","suggested_type":"see-also","locations":[{"path":"CLAUDE.md","line":14,"column":16}],"decision":null}
+{"from":"def-ledger","to":"policies-access","text":"policies-access","kind":"address","suggested_type":"see-also","locations":[{"path":"definitions/ledger.md","line":9,"column":59}],"decision":null}
+{"from":"policies-access#scope","to":"def-glossary","text":"Glossary","kind":"name","suggested_type":"see-also","locations":[{"path":"policies/access.md","line":11,"column":15}],"decision":null}
+{"from":"policies-access#scope","to":"def-ledger","text":"../definitions/ledger.md","kind":"path","suggested_type":"see-also","locations":[{"path":"policies/access.md","line":12,"column":26}],"decision":null}
+{"from":"policies-backup","to":"def-ledger","text":"def-ledger","kind":"address","suggested_type":"see-also","locations":[{"path":"policies/backup.md","line":11,"column":55}],"decision":null}
+{"from":"policies-payments","to":"def-glossary","text":"def-glossary","kind":"address","suggested_type":"see-also","locations":[{"path":"policies/payments.md","line":8,"column":59}],"decision":null}
+{"from":"policies-payments","to":"def-ledger","text":"def-ledger","kind":"address","suggested_type":"see-also","locations":[{"path":"policies/payments.md","line":8,"column":28}],"decision":null}
+{"from":"policies-retention#scope","to":"def-glossary","text":"Glossary","kind":"name","suggested_type":"see-also","locations":[{"path":"policies/retention.md","line":11,"column":5},{"path":"policies/retention.md","line":11,"column":61}],"decision":null}
+{"from":"policies-retention#scope","to":"def-ledger","text":"Ledger","kind":"name","suggested_type":"see-also","locations":[{"path":"policies/retention.md","line":12,"column":10}],"decision":null}
+{"from":"policies-retention#terms","to":"def-glossary","text":"def-glossary","kind":"address","suggested_type":"see-also","locations":[{"path":"policies/retention.md","line":17,"column":32}],"decision":null}

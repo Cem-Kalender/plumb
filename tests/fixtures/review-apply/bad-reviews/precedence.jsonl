@@ -1,0 +1,6 @@
+{"plumb_review":"1"}
+{"from":"x"}
+{"from":"policies-access#scope","to":"def-glossary","text":"glossary","decision":null}
+{"from":"policies-payments","to":"def-ledger","text":"def-ledger","decision":"accept"}
+{"from":"policies-payments","to":"def-ledger","text":"def-ledger","decision":"accept","type":"requires"}
+{"from":"def-ledger","to":"policies-access","text":"policies-access","decision":null,"reason":""}

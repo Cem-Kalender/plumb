@@ -1,0 +1,7 @@
+{"plumb_review":1}
+{"from":"policies-payments","to":"def-ledger","text":"def-ledger","decision":"accept","type":"requires"}
+{"from":"policies-payments","to":"def-ledger","text":"def-ledger","decision":"accept","type":"see-also"}
+{"from":"def-ledger","to":"policies-access","text":"policies-access","decision":"reject","reason":"one reason"}
+{"from":"def-ledger","to":"policies-access","text":"policies-access","decision":"reject","reason":"another reason"}
+{"from":"agent-claude#layout","to":"def-glossary","text":"definitions/glossary.md","decision":"accept","type":"see-also"}
+{"from":"agent-claude#layout","to":"def-glossary","text":"definitions/glossary.md","decision":"accept","type":"see-also"}

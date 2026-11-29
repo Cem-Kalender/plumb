@@ -253,8 +253,38 @@ fn expected_inputs() -> Value {
                     },
                     "touched": {"type": "boolean", "description": "Only mentions in files changed since the baseline lock."},
                     "all": {"type": "boolean", "description": "Also list linked, marked and dismissed (not a link) mentions, unused mention markers and unused not-a-link records."},
+                    "review": {"type": "boolean", "description": "Return the suggestions as review lines (`result.lines`, one per suggestion key, `decision` null) to decide and pass to `mentions_apply`. Not with `all`."},
                     "limit": {"type": "integer", "minimum": 1, "description": "At most this many entries per list; the entries left out are counted in `omitted`, and `truncation` says so."}
                 },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "mentions_apply",
+            "description": "Applies your reviewed decisions on suggestions from `mentions` with `review: true`: each `accept` (with a reference type) declares the reference, each `reject` (with a reason) records that the text is not a link. Nothing is linked without an accept. Refused as a whole when any item is invalid or out of date.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "decisions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "One item per decided suggestion; `from`, `to` and `text` exactly as the review line has them. Suggestions without an item stay as they are.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "from": {"type": "string", "description": "The mentioning item (`from` of the review line)."},
+                                "to": {"type": "string", "description": "The mentioned item (`to` of the review line)."},
+                                "text": {"type": "string", "description": "The matched text (`text` of the review line)."},
+                                "decision": {"type": "string", "enum": ["accept", "reject"], "description": "`accept`: declare the reference (needs `type`); `reject`: the text is not a link (needs `reason`)."},
+                                "type": {"type": "string", "description": "For `accept`: the reference type to declare (a reference type of plumb.toml; the suggested type is never taken implicitly)."},
+                                "reason": {"type": "string", "description": "For `reject`: why the text is not a link."}
+                            },
+                            "required": ["from", "to", "text", "decision"],
+                            "additionalProperties": false
+                        }
+                    }
+                },
+                "required": ["decisions"],
                 "additionalProperties": false
             }
         },
@@ -354,7 +384,7 @@ fn extension() -> Value {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "lock", "none"]
+                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "fix-review", "lock", "none"]
                 },
                 "message": {"type": "string"},
                 "command": {"type": ["string", "null"]}
@@ -426,6 +456,7 @@ fn tools_list_on_the_example_schema() {
             "lock",
             "coverage",
             "mentions",
+            "mentions_apply",
             "notlink",
             "ref_profile"
         ]
@@ -435,8 +466,25 @@ fn tools_list_on_the_example_schema() {
         let command = match name.as_str() {
             "rename_id" => "rename-id",
             "ref_profile" => "ref-profile",
+            "mentions_apply" => "mentions-apply",
             other => other,
         };
+        if name == "mentions" {
+            // 006: `review: true` returns `mentions --review`'s result: one more alternative,
+            // and its definitions.
+            let review = committed("mentions-review");
+            assert_eq!(
+                schema["properties"]["result"],
+                json!({"anyOf": [base_result(&committed(command)), review["properties"]["result"], {"type": "null"}]})
+            );
+            for (k, v) in review["$defs"].as_object().unwrap() {
+                assert_eq!(&schema["$defs"][k], v, "mentions $defs.{k}");
+            }
+            for (k, v) in committed(command)["$defs"].as_object().unwrap() {
+                assert_eq!(&schema["$defs"][k], v, "mentions $defs.{k}");
+            }
+            continue;
+        }
         let base = committed(command);
         // Every key of the committed schema is kept, in order, except `result` (which may
         // also be null) and the three added properties.
@@ -481,6 +529,10 @@ fn tools_list_on_the_example_schema() {
         required.extend([json!("exit_code"), json!("guidance")]);
         assert_eq!(schema["required"], Value::Array(required), "{name}");
     }
+}
+
+fn base_result(base: &Value) -> Value {
+    base["properties"]["result"].clone()
 }
 
 /// Byte-identical for the same schema and plumb version.

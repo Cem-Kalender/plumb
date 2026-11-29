@@ -414,6 +414,11 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
     plan.notlinks = notlinks;
     let mut edit = Edit::planned(plan);
     edit.notlinks_problems = notlinks_problems;
+    // A file that cannot be read is not rewritten: listed, and the result is incomplete.
+    if corpus.notlinks_unreadable.is_some() {
+        edit.notlinks_problems = crate::notlinks::corpus_problems(corpus);
+        edit.complete = false;
+    }
     edit
 }
 

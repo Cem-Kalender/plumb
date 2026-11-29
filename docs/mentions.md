@@ -204,6 +204,49 @@ with `undefined = "finding"` cannot be dismissed: `plumb notlink` refuses them
 for one is never applied and is listed as unused (validation never reads `plumb.notlinks`).
 `key` mentions of any numbering are linked, marked and recorded as not a link like any mention.
 
+## Review and apply
+
+To decide many suggestions at once (onboarding an existing knowledge base), write them as a
+review file, decide each line, and apply the file in one command:
+
+```sh
+plumb mentions --review > review.jsonl      # one line per suggestion, "decision": null
+# edit review.jsonl: decide the lines you want to decide now
+plumb mentions --apply review.jsonl          # or: … | plumb mentions --apply -
+plumb validate && plumb lock
+```
+
+```jsonl
+{"plumb_review":1}
+{"from":"agent-claude#layout","to":"def-glossary","text":"definitions/glossary.md","kind":"path","suggested_type":"see-also","locations":[{"path":"CLAUDE.md","line":13,"column":4}],"decision":"accept","type":"see-also"}
+{"from":"policies-retention#scope","to":"def-glossary","text":"Glossary","kind":"name","suggested_type":"see-also","locations":[{"path":"policies/retention.md","line":11,"column":5}],"decision":"reject","reason":"the word, not the document"}
+```
+
+`--review` writes one line per suggestion key (`from`, `to`, `text`; every occurrence with that
+key is decided together), sorted by key, with the context to decide (`kind`, `suggested_type`,
+every location) and `"decision": null`; it takes the narrowing of `plumb mentions` (targets,
+`--touched`) and writes no file. With `--format json` the lines are in `result.lines`.
+
+`--apply` reads the edited file (`-` is stdin). A line decides with `"decision": "accept"` and a
+`"type"` (a reference type of `plumb.toml`; `suggested_type` is never taken implicitly), or
+`"decision": "reject"` and a non-empty `"reason"`; other fields are ignored, so the review line
+can be edited in place. A line left out stays undecided (`undecided` counts them). Each accept is
+written exactly as `plumb link <from> <type> <to>` writes it, in key order, and each reject
+exactly as `plumb notlink`; nothing is linked without an accept.
+
+Every line is checked first; when any line is bad, nothing is written (exit 1) and
+`result.refused.lines` lists every bad line once, sorted, with one code: `review.header`,
+`review.malformed`, `review.strict-numbering`, `review.unknown-key` (the text changed since the
+review), `review.undecided` (`"decision": null`), `review.conflict` (one key decided twice
+differently), `review.accept-undefined`, `review.missing-type`, `review.missing-reason`,
+`review.link-refused` (what `plumb link` would refuse, with its rule: an unknown type, a self
+reference, a `forbid` constraint, …; a `max` constraint exceeded by several accepts together
+refuses each of them), and `notlinks.conflict` when `plumb.notlinks` has conflicting records and
+the file rejects something. A key that is already linked or dismissed is counted
+(`already_linked`, `already_dismissed`) and written nothing for, so applying the same file again
+changes nothing. The MCP tools are `mentions` with `review: true` and `mentions_apply`, whose
+input schema never allows a missing or null decision.
+
 ## `[mentions]` in `plumb.toml`
 
 ```toml

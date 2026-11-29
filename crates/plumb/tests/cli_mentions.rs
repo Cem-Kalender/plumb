@@ -706,3 +706,151 @@ fn scoped_names() {
     assert_eq!(v["result"]["mentions"].as_array().unwrap().len(), 1);
     assert_eq!(v["result"]["mentions"][0]["path"], "rules/payments.md");
 }
+
+/// FR-028 across case rules (US3 review): an `exact` name and a case-`ignore` name of different
+/// documents that match the same text are candidates together, so the occurrence is ambiguous
+/// (listed, never matched). `names-scoped` with `short` unscoped and `register-gl` carrying the
+/// short name `Glossary`, while `def-glossary` has the case-`ignore` word `glossary`.
+#[test]
+fn exact_and_folded_names_resolve_together() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("names-scoped"), dir.path());
+    replace(
+        dir.path(),
+        "plumb.toml",
+        "{ field = \"short\", scope = [\"type:rule\"] }",
+        "{ field = \"short\" }",
+    );
+    std::fs::write(
+        dir.path().join("registers/gl.md"),
+        "---\nid: register-gl\ntype: register\ntitle: GL register\nshort: Glossary\n---\n# GL register\n\nThe general ledger.\n",
+    )
+    .unwrap();
+    let out = assert_deterministic(&["--format", "json", "mentions", "--all"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let v = json_of(&out);
+    let got: Vec<(String, u64, u64, String)> = v["result"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            (
+                m["path"].as_str().unwrap().to_string(),
+                m["line"].as_u64().unwrap(),
+                m["column"].as_u64().unwrap(),
+                m["target"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    let row = |p: &str, l: u64, c: u64, t: &str| (p.to_string(), l, c, t.to_string());
+    assert_eq!(
+        got,
+        [
+            // `short` is now matched everywhere: in the definitions and the notes.
+            row("definitions/ledger.md", 7, 3, "register-ledger"),
+            row("definitions/vault-a.md", 7, 3, "register-vault"),
+            row("definitions/vault-b.md", 7, 3, "register-vault"),
+            row("notes/payments.md", 8, 3, "register-ledger"),
+            row("notes/payments.md", 8, 16, "register-vault"),
+            // `glossary` and `GLOSSARY` only fold to the word; `Glossary` (10:19) is also the
+            // exact short name of register-gl: ambiguous, not matched. `Ledger` and `Vault` in
+            // policies are ambiguous between the label and the short name.
+            row("policies/payments.md", 10, 5, "def-glossary"),
+            row("policies/payments.md", 10, 36, "def-glossary"),
+            // In the rule `Glossary` is ambiguous too.
+            row("rules/payments.md", 8, 11, "register-ledger"),
+            row("rules/payments.md", 9, 22, "register-vault"),
+        ]
+    );
+    let amb = |name: &str, field: &str, docs: &[&str]| json!({"name": name, "field": field, "documents": docs});
+    assert_eq!(
+        v["result"]["ambiguous_names"],
+        json!([
+            amb("Glossary", "short", &["def-glossary", "register-gl"]),
+            amb("Glossary", "word", &["def-glossary", "register-gl"]),
+            amb("Ledger", "label", &["def-ledger", "register-ledger"]),
+            amb("Ledger", "short", &["def-ledger", "register-ledger"]),
+            amb(
+                "Vault",
+                "label",
+                &["def-vault-a", "def-vault-b", "register-vault"]
+            ),
+            amb(
+                "Vault",
+                "short",
+                &["def-vault-a", "def-vault-b", "register-vault"]
+            ),
+        ])
+    );
+    // The inbound scan agrees: impact of register-gl lists no mention, of def-glossary the two
+    // unambiguous spellings.
+    let v = json_of(&plumb(
+        &["--format", "json", "impact", "register-gl"],
+        dir.path(),
+    ));
+    assert_eq!(v["result"]["mentions"], json!([]));
+    let v = json_of(&plumb(
+        &["--format", "json", "impact", "def-glossary"],
+        dir.path(),
+    ));
+    let at: Vec<(u64, u64)> = v["result"]["mentions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| (m["line"].as_u64().unwrap(), m["column"].as_u64().unwrap()))
+        .collect();
+    assert_eq!(at, [(10, 5), (10, 36)]);
+}
+
+/// FR-027: a case-`ignore` name whose first character lowercases to another or to two
+/// characters (Kelvin sign, `İ`) matches every spelling, itself included.
+#[test]
+fn folded_names_with_special_first_characters() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("names-scoped"), dir.path());
+    replace(
+        dir.path(),
+        "definitions/glossary.md",
+        "word: glossary\n",
+        "word: \"\u{212A}elvin\"\n",
+    );
+    replace(
+        dir.path(),
+        "definitions/ledger.md",
+        "label: Ledger\n",
+        "label: Ledger\nword: \u{130}zmir\n",
+    );
+    replace(
+        dir.path(),
+        "notes/payments.md",
+        "A Ledger",
+        "\u{212A}elvin, kelvin, KELVIN, \u{130}zmir and i\u{307}zmir. A Ledger",
+    );
+    let v = json_of(&plumb(
+        &["--format", "json", "mentions", "notes/payments.md"],
+        dir.path(),
+    ));
+    let got: Vec<(String, String)> = v["result"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            (
+                m["text"].as_str().unwrap().to_string(),
+                m["target"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    let g = |t: &str| (t.to_string(), "def-glossary".to_string());
+    let l = |t: &str| (t.to_string(), "def-ledger".to_string());
+    assert_eq!(
+        got,
+        [
+            g("\u{212A}elvin"),
+            g("kelvin"),
+            g("KELVIN"),
+            l("\u{130}zmir"),
+            l("i\u{307}zmir"),
+        ]
+    );
+}
