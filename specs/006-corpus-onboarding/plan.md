@@ -227,3 +227,36 @@ One constitution deviation (Principle III, first row) and deviations from the pl
 | `link` split into checks + text edit | Bulk apply within budget with byte-identical edits. | Calling `link` per accept: 1,500 parses and 3,000 validations. |
 | New address form (US6) | Entries must be addressable without an anchor in every row. | Per-row anchor markers: thousands of hand edits per register; markers cannot sit on their own line inside a table row. |
 | `plumb plugin` writes `plumb.lock`/`plumb.snapshot` on a first block write | A first write changes bytes outside the block; without the refresh the first `plumb plugin` run makes `lock --check` fail (research R3). | A larger plumb-owned range: impossible (different originals give identical bytes); narrowing FR-007 to rewrites: breaks CI for every adopter. |
+
+### Constitution review of `git diff main...HEAD` (T070, Polish, 2026-11-29)
+
+Reviewed after all six stories and the Polish changes (749 files, mostly fixtures and goldens).
+
+- **I. Determinism**: pass. No hash maps, clocks or randomness in the new code (the only
+  environment read is the test-only `PLUMB_FAULT_TEMP_WRITE` behind the `fault-injection`
+  feature); `sweep_006` covers every new fixture and output under shuffled listings and 1/8
+  threads, including the bytes `mentions --apply`, `notlink`, `link` and `rename-id` write. The
+  Polish change that writes temporary files in parallel collects results in target order, so the
+  reported failure and the cleanup are those of the sequential loop.
+- **II. Schema single source**: pass. Scopes, case rules, numberings, `undefined` and `entries`
+  come from `plumb.toml`; the guide's new sections are fixed text.
+- **III. Fail loudly**: pass with the one deviation in the table above (malformed
+  `plumb.notlinks` in the advisory lists of `impact`, `requirements` and the post-edit hook).
+- **IV. Machine-first**: pass. Every new result is JSON with a schema, additive within format 1;
+  `sc010_only_additive_differences_from_0_1_1` pins that on every pre-006 fixture no exit code or
+  other field changed against the 0.1.1 binary. No new exit code.
+- **V. Explicit over inferred**: pass. Path, key and name mentions stay advisory; a reference
+  exists only after `link` or an `accept` line; `suggested_type` is never applied.
+- **VI. Performance**: **under strain**. The instruction-count gate is green again after Polish
+  (the 006 scanner, parse and address work cost less than main on corpora without 006 features;
+  docs/benchmarks.md "T067"), and validation, `mentions` and the post-edit hook are far below
+  FR-063's budgets. `mentions --apply` of 1,500 decisions takes 2.5 s end to end on the reference
+  machine (budget 2 s): 160 ms of work and about 2 s of `F_FULLFSYNC`, one per written file (730
+  files), which macOS issues for `File::sync_all`. Open decision for the spec owner: keep the
+  per-file full sync (and amend FR-063 for bulk writes), or sync bulk writes differently (one
+  `fsync` per file and a single full flush, which needs a platform call; or no per-file sync).
+- **VII. Realistic corpora**: pass. Every fixture is synthetic; the onboarding corpus reproduces
+  the evidence's patterns (instruction files, backticked paths, a 10,000-line register, two `B`
+  registers) with hand-written expectations.
+- **VIII. Minimal footprint**: pass. Two dependencies (`regex`, `globset`), both already in the
+  lock file, with one-line reasons in `Cargo.toml`; the spike module is removed.
