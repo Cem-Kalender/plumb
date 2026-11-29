@@ -110,16 +110,16 @@ frontmatter-bearing `AGENTS.md` written by every host combination.
 
 ### Tests (write first, must fail)
 
-- [ ] T026 [P] [US2] Fixture `tests/fixtures/path-mentions/` covering every positive and negative of contracts/syntax.md (relative to file, relative to root, leading `/`, `..`, fragment = anchor, fragment ≠ anchor, percent-encoding (`my%20file.md` does not resolve to `my file.md`), a list item whose only content is a code span (path mention with an inline mention marker in the same item applying), a reference-style link (location = the link) and an unused reference definition (nothing), reference links, images, `:12`, globs, trailing `/`, case mismatch, backslash, URL, whitespace, fenced block, excluded target, outside root, self mention, `plumb:` comment in a code span) with a hand-written expected mention list.
-- [ ] T027 [P] [US2] Core tests `crates/plumb-core/tests/path_mentions.rs` (resolution order, linked/marked by 003 rules, self rule) and the invariance test extension in `crates/plumb/tests/mentions_invariance.rs`: adding/removing path mentions changes no result or exit code of validate, check, stop hook, lock, stale, impact, requirements (FR-014; `ordinary-links` fixture result unchanged).
-- [ ] T028 [P] [US2] Onboarding acceptance `crates/plumb/tests/onboarding_paths.rs`: on `tests/fixtures/onboarding/`, path mentions from instruction files cover ≥ 90% of `expected/hub-links.txt` and none of `expected/path-negatives.txt` (SC-001).
+- [X] T026 [P] [US2] Fixture `tests/fixtures/path-mentions/` covering every positive and negative of contracts/syntax.md (relative to file, relative to root, leading `/`, `..`, fragment = anchor, fragment ≠ anchor, percent-encoding (`my%20file.md` does not resolve to `my file.md`), a list item whose only content is a code span (path mention with an inline mention marker in the same item applying), a reference-style link (location = the link) and an unused reference definition (nothing), reference links, images, `:12`, globs, trailing `/`, case mismatch, backslash, URL, whitespace, fenced block, excluded target, outside root, self mention, `plumb:` comment in a code span) with a hand-written expected mention list.
+- [X] T027 [P] [US2] Core tests `crates/plumb-core/tests/path_mentions.rs` (resolution order, linked/marked by 003 rules, self rule) and the invariance test extension in `crates/plumb/tests/mentions_invariance.rs`: adding/removing path mentions changes no result or exit code of validate, check, stop hook, lock, stale, impact, requirements (FR-014; `ordinary-links` fixture result unchanged).
+- [X] T028 [P] [US2] Onboarding acceptance `crates/plumb/tests/onboarding_paths.rs`: on `tests/fixtures/onboarding/`, path mentions from instruction files cover ≥ 90% of `expected/hub-links.txt` and none of `expected/path-negatives.txt` (SC-001).
 
 ### Implementation
 
-- [ ] T029 [US2] `PathIndex` and resolver in `crates/plumb-core/src/mentions.rs` (data-model.md `PathIndex`; research R5); `MentionKind::Path` hits from `CodeSpan`/`LinkDest`, with the mentioning item = the span's owner. Mentioning item by source offset as recorded in T009; block-scoped inline mention markers apply through the kept block (research R4). No percent-decoding.
-- [ ] T030 [US2] Wire path mentions through every 003 output: `mentions`, post-edit hook block (`crates/plumb/src/hook/mod.rs`), `impact`/`requirements` advisory lists, `status` counts, MCP `mentions` (`crates/plumb/src/mcp/tools.rs`); the inbound prefilter in the post-edit path includes path mentions of the edited file.
-- [ ] T031 [US2] JSON `kind: "path"` (schemas regenerated), text rendering, `docs/mentions.md` section "Paths".
-- [ ] T032 [US2] Determinism: path fixtures in `sweep_006`.
+- [X] T029 [US2] `PathIndex` and resolver in `crates/plumb-core/src/mentions.rs` (data-model.md `PathIndex`; research R5); `MentionKind::Path` hits from `CodeSpan`/`LinkDest`, with the mentioning item = the span's owner. Mentioning item by source offset as recorded in T009; block-scoped inline mention markers apply through the kept block (research R4). No percent-decoding.
+- [X] T030 [US2] Wire path mentions through every 003 output: `mentions`, post-edit hook block (`crates/plumb/src/hook/mod.rs`), `impact`/`requirements` advisory lists, `status` counts, MCP `mentions` (`crates/plumb/src/mcp/tools.rs`); the inbound prefilter in the post-edit path includes path mentions of the edited file.
+- [X] T031 [US2] JSON `kind: "path"` (schemas regenerated), text rendering, `docs/mentions.md` section "Paths".
+- [X] T032 [US2] Determinism: path fixtures in `sweep_006`.
 
 **Checkpoint**: US2 independently testable; SC-001 met on the onboarding fixture.
 

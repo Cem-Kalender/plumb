@@ -2138,11 +2138,24 @@ fn sweep_004() {
 /// `managed-block-broken`), and `plumb plugin --host all` with the instruction files in the
 /// corpus (first block writes into a locked `AGENTS.md` and `GEMINI.md`, refreshing
 /// `plumb.lock` and `plumb.snapshot`), each variant on a fresh copy: exit code, output and every
-/// written byte identical under shuffled listings and 1/8 threads.
+/// written byte identical under shuffled listings and 1/8 threads. US2 (T032): the same four
+/// outputs on `path-mentions`, plus `mentions --all`, `impact` of a path-mentioned document
+/// (inbound path mentions) and `requirements` of an instruction file on `onboarding`.
 #[test]
 fn sweep_006() {
     use plumb::fs::WalkdirLister;
-    for fixture in ["instruction-files", "managed-block-broken"] {
+    for fmt in ["json", "text"] {
+        for args in [
+            &["mentions", "--all"][..],
+            &["impact", "register-decisions"][..],
+            &["requirements", "CLAUDE.md"][..],
+        ] {
+            let mut full = vec!["--format", fmt];
+            full.extend_from_slice(args);
+            assert_deterministic(&full, &fixture_dir("onboarding"));
+        }
+    }
+    for fixture in ["instruction-files", "managed-block-broken", "path-mentions"] {
         for fmt in ["json", "text"] {
             for args in [
                 &["validate"][..],

@@ -21,6 +21,11 @@
 //!   declared in exactly one file, compared under 001's normalization (lowercase, whitespace runs
 //!   as one space), ending at a word boundary; only when `[mentions].terms` is set.
 //!
+//! - **path** (006 FR-010–FR-013): an inline code span holding only a path, or a link or image
+//!   destination, that resolves byte-exactly to a corpus file (relative to the mentioning file,
+//!   then to the corpus root; [`resolve_path`]). Code spans and destinations are not part of the
+//!   scanned text, so path mentions never overlap the others.
+//!
 //! Candidates at the same start are ranked by length, then address > name > term; the winner
 //! consumes its range (leftmost-longest). Mentions of the mentioning document itself (its file,
 //! its sections, its names and terms) are consumed but not reported (FR-004). Documents
@@ -56,6 +61,8 @@ pub enum MentionKind {
     Address,
     Name,
     Term,
+    // 006 FR-010: a path in an inline code span or a link or image destination.
+    Path,
 }
 
 impl MentionKind {
@@ -64,6 +71,7 @@ impl MentionKind {
             MentionKind::Address => "address",
             MentionKind::Name => "name",
             MentionKind::Term => "term",
+            MentionKind::Path => "path",
         }
     }
 }
@@ -107,11 +115,12 @@ pub struct Mention {
     pub target: Address,
     pub kind: MentionKind,
     /// The matched text, with every whitespace run (a line break, several spaces) as one
-    /// space.
+    /// space; for a `path` mention the path as written (a link destination without its
+    /// `#fragment`, not percent-decoded).
     pub text: String,
     pub status: MentionStatus,
-    /// The suggested reference type: `[mentions].addresses` for address and name mentions,
-    /// `[mentions].terms` for term mentions; `null` when not configured.
+    /// The suggested reference type: `[mentions].addresses` for address, name and path
+    /// mentions, `[mentions].terms` for term mentions; `null` when not configured.
     pub ref_type: Option<String>,
     /// Resolution 1: the `plumb link` command that declares the reference (with the suggested
     /// type, or a placeholder naming the hard and soft reference types), shell-quoted.
@@ -283,6 +292,9 @@ pub struct MentionIndex<'a> {
     corpus: &'a Corpus,
     parsed: &'a Parsed,
     ids: BTreeMap<&'a str, IdEntry<'a>>,
+    /// 006 research R5 `PathIndex`: corpus path → document index, for documents with a usable,
+    /// unambiguous ID.
+    paths: BTreeMap<&'a str, usize>,
     /// Names that start with a token character, by their first token → (name, document
     /// index), longest name first.
     names: BTreeMap<&'a str, Vec<(&'a str, usize)>>,
@@ -479,10 +491,15 @@ impl<'a> MentionIndex<'a> {
                     .map(|t| t.name.as_str())
             })
             .collect();
+        let paths = ids
+            .values()
+            .map(|e| (parsed.documents[e.doc].path.as_str(), e.doc))
+            .collect();
         MentionIndex {
             corpus,
             parsed,
             ids,
+            paths,
             names,
             punct_names,
             terms,
@@ -569,6 +586,65 @@ impl<'a> MentionIndex<'a> {
                     text: collapse_ws(&text[p..end]),
                 });
             }
+        }
+        self.scan_paths(di, out);
+    }
+
+    /// 006 FR-010–FR-013: the path mentions of document `di` (code spans and link or image
+    /// destinations), appended to `out`. A mention of the document itself is not reported.
+    fn scan_paths(&self, di: usize, out: &mut Vec<Hit>) {
+        let doc = &self.parsed.documents[di];
+        let sources = doc
+            .code_spans
+            .iter()
+            .map(|s| (s.owner, s.block, s.at, s.line, s.column, &s.text, None))
+            .chain(doc.link_dests.iter().map(|l| {
+                (
+                    l.owner,
+                    l.block,
+                    l.at,
+                    l.line,
+                    l.column,
+                    &l.dest,
+                    l.fragment.as_deref(),
+                )
+            }));
+        for (owner, block, at, line, column, text, fragment) in sources {
+            crate::work::step(1);
+            let Some(target) = self.path_target(&doc.path, text, fragment) else {
+                continue;
+            };
+            if self.doc_of(&target) == Some(di) {
+                continue; // own file (FR-004)
+            }
+            let Some(source) = self.item_at(doc, owner) else {
+                continue;
+            };
+            out.push(Hit {
+                doc: di,
+                block,
+                at,
+                line,
+                column,
+                source,
+                target,
+                kind: MentionKind::Path,
+                text: text.clone(),
+            });
+        }
+    }
+
+    /// FR-012, FR-013: the item a candidate path written in the file at `from` names: the
+    /// resolved document's section when `fragment` is one of its unambiguous anchors, else the
+    /// file.
+    fn path_target(&self, from: &RelPath, path: &str, fragment: Option<&str>) -> Option<Address> {
+        crate::work::lookup(self.paths.len());
+        let di = resolve_path(&self.paths, from.as_str(), path)?;
+        let id = self.parsed.documents[di].id.as_ref()?;
+        let entry = self.ids.get(id.as_str())?;
+        match fragment.filter(|f| entry.anchors.contains(f)) {
+            Some(a) => Address::parse(&format!("{id}#{a}")),
+            None => Some(Address::file(id)),
         }
     }
 
@@ -678,7 +754,8 @@ impl<'a> MentionIndex<'a> {
     /// Research R5: the occurrences, anywhere in the corpus, whose target is one of `targets`.
     /// A document is scanned only if its text blocks contain one of the targets' IDs or names,
     /// or (terms enabled) the first word of one of their terms in the block text, both read
-    /// through [`fold_lower`]; that prefilter only skips documents that cannot contain a match,
+    /// through [`fold_lower`], or (006) one of its code spans or link destinations ends in the
+    /// file name of a target's document; that prefilter only skips documents that cannot contain a match,
     /// so the result equals the full scan restricted to the targets.
     fn inbound_hits(&self, targets: &BTreeSet<Address>) -> Vec<Hit> {
         let target_docs: BTreeSet<usize> = targets.iter().filter_map(|t| self.doc_of(t)).collect();
@@ -701,14 +778,23 @@ impl<'a> MentionIndex<'a> {
                 lower_needles.insert(fold_lower(first));
             }
         }
+        // 006: a path source can resolve to a target only when its last segment is the
+        // target's file name (resolution is byte-exact).
+        let mut file_names: BTreeSet<&str> = BTreeSet::new();
         for d in &target_docs {
-            if let Some(id) = &self.parsed.documents[*d].id {
+            let doc = &self.parsed.documents[*d];
+            if let Some(id) = &doc.id {
                 needles.insert(id.as_str());
             }
+            file_names.insert(last_segment(doc.path.as_str()));
         }
         let mut out = Vec::new();
         for (i, doc) in self.parsed.documents.iter().enumerate() {
             crate::work::step(1);
+            let named = |p: &str| {
+                crate::work::lookup(file_names.len());
+                file_names.contains(last_segment(p))
+            };
             let hit = doc.text_blocks.iter().any(|b| {
                 crate::work::step(1);
                 needles.iter().any(|n| b.text.contains(n))
@@ -716,7 +802,8 @@ impl<'a> MentionIndex<'a> {
                         let lower = fold_lower(&b.text);
                         lower_needles.iter().any(|n| lower.contains(n.as_str()))
                     })
-            });
+            }) || doc.code_spans.iter().any(|s| named(&s.text))
+                || doc.link_dests.iter().any(|l| named(&l.dest));
             if !hit {
                 continue;
             }
@@ -838,7 +925,9 @@ impl<'a> MentionIndex<'a> {
     fn mention(&self, doc: &Document, h: &Hit, status: MentionStatus) -> Mention {
         let config = &self.corpus.schema.mentions;
         let ref_type = match h.kind {
-            MentionKind::Address | MentionKind::Name => config.addresses.clone(),
+            MentionKind::Address | MentionKind::Name | MentionKind::Path => {
+                config.addresses.clone()
+            }
             MentionKind::Term => config.terms.clone(),
         };
         let link_command = format!(
@@ -1004,6 +1093,59 @@ fn fold_lower(s: &str) -> String {
     } else {
         lower
     }
+}
+
+/// The last `/`-separated segment of `p`.
+fn last_segment(p: &str) -> &str {
+    p.rsplit('/').next().unwrap_or(p)
+}
+
+/// 006 contracts/syntax.md: a candidate path is `["/"] segment *("/" segment)`, each segment
+/// one or more characters other than `/`, `\`, whitespace, `*`, `?`, `[`, `]`, `:` and `#`, the
+/// last one containing a `.`.
+fn valid_path(c: &str) -> bool {
+    let body = c.strip_prefix('/').unwrap_or(c);
+    !body.is_empty()
+        && body.split('/').all(|s| {
+            !s.is_empty()
+                && !s.chars().any(|ch| {
+                    ch.is_whitespace() || matches!(ch, '\\' | '*' | '?' | '[' | ']' | ':' | '#')
+                })
+        })
+        && last_segment(body).contains('.')
+}
+
+/// Lexical `.`/`..` normalization of path segments; `None` when they leave the root.
+fn normalize_segments<'s>(parts: impl Iterator<Item = &'s str>) -> Option<String> {
+    let mut out: Vec<&str> = Vec::new();
+    for p in parts {
+        match p {
+            "" | "." => {}
+            ".." => {
+                out.pop()?;
+            }
+            p => out.push(p),
+        }
+    }
+    Some(out.join("/"))
+}
+
+/// 006 FR-011, FR-012 (research R5): the document (by `index`, corpus path → document) that the
+/// candidate path `c`, written in the file at corpus path `from`, names: relative to `from`'s
+/// directory first, then to the corpus root (a leading `/`: the root only); `.` and `..`
+/// normalized lexically, a path leaving the root resolves to nothing; byte-exact, no
+/// percent-decoding.
+pub fn resolve_path<T: Copy>(index: &BTreeMap<&str, T>, from: &str, c: &str) -> Option<T> {
+    if !valid_path(c) {
+        return None;
+    }
+    let lookup = |p: Option<String>| p.and_then(|p| index.get(p.as_str()).copied());
+    if let Some(rest) = c.strip_prefix('/') {
+        return lookup(normalize_segments(rest.split('/')));
+    }
+    let dir = from.rsplit_once('/').map_or("", |(d, _)| d);
+    lookup(normalize_segments(dir.split('/').chain(c.split('/'))))
+        .or_else(|| lookup(normalize_segments(c.split('/'))))
 }
 
 /// `s` with every whitespace run as one space (data-model.md `Mention.text`: a line break or

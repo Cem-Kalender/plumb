@@ -387,14 +387,14 @@
           "$ref": "#/$defs/MentionKind"
         },
         "text": {
-          "description": "The matched text, with every whitespace run (a line break, several spaces) as one\nspace.",
+          "description": "The matched text, with every whitespace run (a line break, several spaces) as one\nspace; for a `path` mention the path as written (a link destination without its\n`#fragment`, not percent-decoded).",
           "type": "string"
         },
         "status": {
           "$ref": "#/$defs/MentionStatus"
         },
         "ref_type": {
-          "description": "The suggested reference type: `[mentions].addresses` for address and name mentions,\n`[mentions].terms` for term mentions; `null` when not configured.",
+          "description": "The suggested reference type: `[mentions].addresses` for address, name and path\nmentions, `[mentions].terms` for term mentions; `null` when not configured.",
           "type": [
             "string",
             "null"
@@ -428,7 +428,8 @@
       "enum": [
         "address",
         "name",
-        "term"
+        "term",
+        "path"
       ]
     },
     "MentionStatus": {

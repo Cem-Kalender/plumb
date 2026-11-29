@@ -1,7 +1,8 @@
-//! 006 T003 performance spike (research R13), not part of plumb's interface: prototypes of path
-//! resolution (research R5), a numbering scan with `regex` (R6) and an in-memory bulk apply
-//! (R11), measured by `benches/wallclock.rs` (`t006`) on the generated onboarding corpus. The
-//! stories replace each prototype with the real implementation (T029, T054, T045).
+//! 006 T003 performance spike (research R13), not part of plumb's interface: prototypes of a
+//! numbering scan with `regex` (R6) and an in-memory bulk apply (R11), measured by
+//! `benches/wallclock.rs` (`t006`) on the generated onboarding corpus. The stories replace each
+//! prototype with the real implementation (T054, T045); path resolution is already the real one
+//! (T029, `mentions::resolve_path`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,7 +12,8 @@ use crate::model::RelPath;
 use crate::parse::Document;
 use crate::{Corpus, Parsed};
 
-/// research R5: corpus path → index into `Parsed::documents`, for documents with an ID.
+/// research R5: corpus path → index into `Parsed::documents`, for documents with an ID. The
+/// resolver itself is the real one (T029, [`crate::mentions::resolve_path`]).
 pub fn path_index(parsed: &Parsed) -> BTreeMap<&str, usize> {
     parsed
         .documents
@@ -22,49 +24,6 @@ pub fn path_index(parsed: &Parsed) -> BTreeMap<&str, usize> {
         .collect()
 }
 
-/// contracts/syntax.md: `["/"] segment *("/" segment)`, last segment with a `.`.
-fn valid_path(c: &str) -> bool {
-    let body = c.strip_prefix('/').unwrap_or(c);
-    !body.is_empty()
-        && body.split('/').all(|s| {
-            !s.is_empty()
-                && !s.chars().any(|ch| {
-                    ch.is_whitespace() || matches!(ch, '\\' | '*' | '?' | '[' | ']' | ':' | '#')
-                })
-        })
-        && body.rsplit('/').next().is_some_and(|l| l.contains('.'))
-}
-
-/// Lexical `.`/`..` normalization; `None` when leaving the root.
-fn normalize<'a>(parts: impl Iterator<Item = &'a str>) -> Option<String> {
-    let mut out: Vec<&str> = Vec::new();
-    for p in parts {
-        match p {
-            "." => {}
-            ".." => {
-                out.pop()?;
-            }
-            p => out.push(p),
-        }
-    }
-    Some(out.join("/"))
-}
-
-/// research R5: resolve candidate `c` written in the file at `from`.
-pub fn resolve(index: &BTreeMap<&str, usize>, from: &RelPath, c: &str) -> Option<usize> {
-    if !valid_path(c) {
-        return None;
-    }
-    if let Some(rest) = c.strip_prefix('/') {
-        return normalize(rest.split('/')).and_then(|p| index.get(p.as_str()).copied());
-    }
-    let dir = from.as_str().rsplit_once('/').map_or("", |(d, _)| d);
-    let relative = normalize(dir.split('/').filter(|s| !s.is_empty()).chain(c.split('/')));
-    relative
-        .and_then(|p| index.get(p.as_str()).copied())
-        .or_else(|| normalize(c.split('/')).and_then(|p| index.get(p.as_str()).copied()))
-}
-
 /// Path mentions of `doc` (code spans and link destinations): (source offset, target document).
 pub fn path_mentions(index: &BTreeMap<&str, usize>, doc: &Document) -> Vec<(usize, usize)> {
     let me = index.get(doc.path.as_str()).copied();
@@ -72,7 +31,9 @@ pub fn path_mentions(index: &BTreeMap<&str, usize>, doc: &Document) -> Vec<(usiz
         .iter()
         .map(|s| (s.at, s.text.as_str()))
         .chain(doc.link_dests.iter().map(|l| (l.at, l.dest.as_str())))
-        .filter_map(|(at, c)| resolve(index, &doc.path, c).map(|t| (at, t)))
+        .filter_map(|(at, c)| {
+            crate::mentions::resolve_path(index, doc.path.as_str(), c).map(|t| (at, t))
+        })
         .filter(|(_, t)| Some(*t) != me)
         .collect()
 }
@@ -187,27 +148,16 @@ fn citations_in(d: &Document, numberings: &[Numbering], defs: &[BTreeSet<&str>])
     (defined, undefined)
 }
 
-/// Every path mention of the corpus: (document, source offset, target).
-pub fn all_path_mentions(parsed: &Parsed) -> Vec<(usize, usize, usize)> {
-    let index = path_index(parsed);
-    parsed
-        .documents
-        .iter()
-        .enumerate()
-        .flat_map(|(i, d)| {
-            path_mentions(&index, d)
-                .into_iter()
-                .map(move |(at, t)| (i, at, t))
-        })
-        .collect()
-}
-
-/// The full mention scan with paths and keys: 003's scan, every path mention, the key scan.
+/// The full mention scan with paths and keys: the mention scan (with path mentions since
+/// T029), the path mentions among them, the key scan.
 pub fn full_scan(corpus: &Corpus, parsed: &Parsed, numberings: &[Numbering]) -> [usize; 4] {
     let (mentions, _) = crate::mentions::all(corpus, parsed);
-    let paths = all_path_mentions(parsed);
+    let paths = mentions
+        .iter()
+        .filter(|m| m.kind == crate::mentions::MentionKind::Path)
+        .count();
     let (defs, defined, undefined) = key_scan(parsed, numberings);
-    [mentions.len(), paths.len(), defs, defined + undefined]
+    [mentions.len(), paths, defs, defined + undefined]
 }
 
 /// The post-edit additions for an edited file: its own path mentions and citations, the

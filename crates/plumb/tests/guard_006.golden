@@ -225,8 +225,8 @@ nist-slice-wrong-enhances	status	0	d90d0221f80e766d
 nist-slice-wrong-enhances	lock	0	464bc6b96010ec48
 ordinary-links	validate	1	f6e841372f8752bc
 ordinary-links	graph	1	57b8cdeb7aba656a
-ordinary-links	mentions --all	0	0c4e9e6552882450
-ordinary-links	status	0	476e87c1e37a8442
+ordinary-links	mentions --all	0	778e5c25e05aab33
+ordinary-links	status	0	472f4a6ac20eeeba
 ordinary-links	lock	1	58d4b8071fabef00
 orphan-refs	validate	1	8769237323a0e8a2
 orphan-refs	graph	1	aa2dd0e1a31b714b
@@ -395,7 +395,7 @@ validate-broken	status	0	d4ac18fe1195d085
 validate-broken	lock	1	e594492a2a1214b1
 validate-clean	validate	0	ded3a916a32f6698
 validate-clean	graph	0	47ac29b251311f9d
-validate-clean	mentions --all	0	6563e81c52dd86b8
+validate-clean	mentions --all	0	c3b3951668ac0663
 validate-clean	status	0	13d341ce9f0aa28e
 validate-clean	lock	0	5a053321daa34695
 view-edge	validate	1	b6e76cbed5bc1f11

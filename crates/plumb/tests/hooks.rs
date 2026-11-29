@@ -1420,3 +1420,45 @@ fn post_edit_mentions_never_displace_dependents() {
         )
     );
 }
+
+/// 006 T030 (US2, FR-014): the mention block lists path mentions too, in the edited file
+/// (outbound) and, through the inbound prefilter, in another document naming the edited item by
+/// path. `rules/retention.md` (section `period`) gains a code span naming
+/// `procedures/dunning.md`, and `procedures/dunning.md` a link to `../rules/retention.md`; the
+/// edit is the S5 edit of `rule-retention#period`.
+#[test]
+fn post_edit_lists_path_mentions() {
+    let dir = invoicing_edit(
+        "rules/retention.md",
+        "for 7 years",
+        "for 5 years (see `procedures/dunning.md`)",
+    );
+    let dunning = dir.path().join("procedures/dunning.md");
+    let text = std::fs::read_to_string(&dunning).unwrap();
+    std::fs::write(
+        &dunning,
+        format!("{text}\nKeep the [retention rule](../rules/retention.md#period) in mind.\n"),
+    )
+    .unwrap();
+    let file = abs(dir.path(), "rules/retention.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    let head_at = ctx.find(MENTION_HEAD).unwrap_or_else(|| panic!("{ctx}"));
+    let entries: Vec<&str> = ctx[head_at..]
+        .lines()
+        .filter(|l| l.starts_with("- "))
+        .collect();
+    let last = text.lines().count() + 2;
+    assert_eq!(
+        entries,
+        [
+            "- rules/retention.md:13 rule-retention#period names proc-dunning".to_string(),
+            format!(
+                "- procedures/dunning.md:{last} proc-dunning#step-3 names rule-retention#period"
+            ),
+        ]
+    );
+}

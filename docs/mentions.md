@@ -8,7 +8,8 @@ stop hook, and never change a finding, an exit code, a graph edge, a dependent o
 result.
 
 Specification: `specs/003-agent-knowledge-access/` (spec.md FR-001–FR-013,
-contracts/syntax.md, contracts/cli.md).
+contracts/syntax.md, contracts/cli.md); path mentions: `specs/006-corpus-onboarding/` (spec.md
+FR-010–FR-014, contracts/syntax.md "Path mentions").
 
 ## What counts as a mention
 
@@ -17,11 +18,15 @@ contracts/syntax.md, contracts/cli.md).
 | address | an unambiguous document ID, or `<id>#<anchor>` of an unambiguous section (a `#anchor` that is no section of that document falls back to the ID) | exact | the characters around it are not ASCII letters, digits, `-` or `_` |
 | name | a value of a field listed in `[mentions] names` (each item of a list field), carried by exactly one document | exact | as for addresses, at each end of the value whose character there is a letter, digit, `-` or `_` (a value such as `§ 4` or `(A)` is its own boundary at its non-letter end) |
 | term | a term declared in exactly one file (the `[terms]` field), only with `[mentions] terms` | case-insensitive; any whitespace run counts as one space | the characters around it are not Unicode letters or digits |
+| path | an inline code span holding only a path, or a link or image destination, that resolves to a corpus file (see [Paths](#paths)) | exact, byte for byte | the whole code span or destination |
 
-Scanned: body text, headings, list items, table cells (each cell on its own), link text, and the
-text between inline HTML tags. Not scanned: frontmatter, code spans, fenced and indented code,
-HTML comments (all plumb markers), the HTML tags themselves, link and image destinations,
-image text, autolinks. Text split by emphasis (`**late** fee`) is joined.
+Scanned for addresses, names and terms: body text, headings, list items, table cells (each cell
+on its own), link text, and the text between inline HTML tags. Not scanned: frontmatter, code
+spans, fenced and indented code, HTML comments (all plumb markers), the HTML tags themselves,
+link and image destinations, image text, autolinks. Text split by emphasis (`**late** fee`) is
+joined. Code spans and link and image destinations are read for paths only, so a path mention
+never overlaps another mention; a link such as `[rule-x](rules/x.md)` gives an address mention
+(its text) and a path mention (its destination), and one declared reference links both.
 
 Matches never overlap: the earliest-starting match wins, then the longest; at equal start and
 length an address wins over a name and a name over a term. Not a mention: the item's own file
@@ -30,7 +35,39 @@ and a name carried by two documents, are never matched (ambiguous names are list
 
 The **mentioning item** is the innermost anchored section containing the text, or the file.
 The **mentioned item** is the section or file the address names, the document carrying the
-name, or the file declaring the term.
+name, the file declaring the term, or the file (or section) the path names.
+
+## Paths
+
+A path mention is read from exactly two places:
+
+- an **inline code span** whose whole content (spaces around it removed) is a path, as
+  instruction files usually write them: `` `docs/decisions.md` ``; its position is the start of
+  the content;
+- the **destination of a markdown link or image**, inline (`[the register](../docs/decisions.md)`,
+  position: the start of the destination) or reference-style (`[the register][reg]` with
+  `[reg]: ../docs/decisions.md`, position: the link; a definition no link uses gives nothing).
+
+A path is `/`-separated segments ending in a file name with a `.` (`docs/decisions.md`,
+`../rules/x.md`, `/rules/x.md`); a link destination may add `#<fragment>`. Not a path: anything
+with a URL scheme or a `:` (`https://…`, `docs/x.md:12`), a query `?`, whitespace (a sentence in a
+code span), glob characters (`*`, `?`, `[`, `]`), a trailing `/`, or a backslash. Destinations are
+taken as written: `my%20file.md` is not decoded, so it names only a file literally called
+`my%20file.md`.
+
+Resolution: relative to the mentioning file's directory first (as markdown renderers do), then
+relative to the corpus root (as instruction files usually write paths); a leading `/` means the
+corpus root only. `.` and `..` are normalized; a path that leaves the corpus root names nothing.
+Matching is byte-exact, also on case-insensitive file systems (`Docs/X.md` does not name
+`docs/x.md`). A path that names no file, an excluded or non-corpus file, or a file without a
+usable, unambiguous ID is no mention and no finding. A fragment equal to an anchor of that file
+names that section; any other fragment (a heading slug) is ignored and the file is meant.
+
+`text` is the path as written (for a link, without its `#fragment`). Not sources: fenced and
+indented code blocks, autolinks, raw HTML, HTML comments, frontmatter, and plumb's managed block
+in instruction files. A `plumb:` comment inside a code span is code, never a marker. The file's
+own path is a self mention and not reported. A markdown link still never declares a reference:
+path mentions are advisory like every mention.
 
 ## Linked, marked, unlinked
 

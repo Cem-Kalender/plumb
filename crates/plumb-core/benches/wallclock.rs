@@ -548,7 +548,7 @@ fn t006(c: &mut Criterion) {
     let [mentions, paths, defs, citations] = spike006::full_scan(&corpus, &parsed, &nums);
     let (applied, findings) = spike006::apply(&corpus, &nums, 1500);
     eprintln!(
-        "T006 corpus: {} files, {} register lines; {mentions} 003 mentions, {paths} path mentions, {defs} definitions, {citations} citations; apply: {applied} decisions, {findings} findings after",
+        "T006 corpus: {} files, {} register lines; {mentions} mentions ({paths} of them path mentions), {defs} definitions, {citations} citations; apply: {applied} decisions, {findings} findings after",
         corpus.files().len(),
         g.files["docs/decisions.md"].lines().count()
     );

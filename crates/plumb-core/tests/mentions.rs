@@ -44,7 +44,7 @@ fn expect(path: &str, cfg: &Config<'_>, list: &[Exp<'_>]) -> Vec<Mention> {
     list.iter()
         .map(|&(line, column, source, target, kind, text, status)| {
             let ref_type = match kind {
-                A | N => cfg.addresses,
+                A | N | MentionKind::Path => cfg.addresses,
                 T => cfg.terms,
             };
             let ty = match ref_type {

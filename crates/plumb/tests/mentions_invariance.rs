@@ -22,6 +22,14 @@
 //! returned texts. The test also checks that the variants really differ in their mentions
 //! (more mentions with the table, marked mentions with the markers), so it cannot pass because
 //! nothing changed.
+//!
+//! 006 T027 (US2, FR-014): path mentions are in every variant of the fixtures that have them
+//! (code spans and link destinations naming corpus files, e.g. `ordinary-links`,
+//! `path-mentions`, `instruction-files`); the marker variant injects a marker after each path
+//! mention's code span or inline link, so path mentions change from unlinked to marked, and the
+//! test checks that this happens in several fixtures. Adding path mentions to an unchanged
+//! corpus (pre-006 versus now) is covered by `guard_006`: `validate`, `graph` and `lock` stay
+//! byte-identical on every pre-006 fixture while `mentions --all` gains them.
 
 mod common;
 
@@ -206,12 +214,29 @@ fn inject(dir: &Path) -> (BTreeMap<String, String>, usize) {
         let mut inserts: BTreeMap<usize, String> = BTreeMap::new();
         for m in all.iter().filter(|m| m.path == d.path) {
             let at = offset(text, m.line, m.column);
-            let end = at + m.text.len();
-            if text.get(at..end) == Some(m.text.as_str()) {
-                inserts
-                    .entry(end)
-                    .or_insert_with(|| format!("<!-- plumb:mention {} -->", m.target));
+            let mut end = at + m.text.len();
+            if text.get(at..end) != Some(m.text.as_str()) {
+                continue; // e.g. a reference-style link (located at the link)
             }
+            if m.kind == plumb_core::mentions::MentionKind::Path {
+                // 006: after the code span's closing backticks or the inline link's `)` (a
+                // marker inside the span would be code, inside the destination a new path).
+                let code = text[..at].trim_end_matches(' ').ends_with('`');
+                let rest = &text[end..];
+                let line_end = rest.find('\n').unwrap_or(rest.len());
+                let skip = if code {
+                    let spaces = rest.len() - rest.trim_start_matches(' ').len();
+                    let ticks = rest[spaces..].len() - rest[spaces..].trim_start_matches('`').len();
+                    (ticks > 0).then_some(spaces + ticks)
+                } else {
+                    rest[..line_end].find(')').map(|i| i + 1)
+                };
+                let Some(skip) = skip else { continue };
+                end += skip;
+            }
+            inserts
+                .entry(end)
+                .or_insert_with(|| format!("<!-- plumb:mention {} -->", m.target));
         }
         // Marker-block lines in place of the blank line after a section's marker block.
         let lines: Vec<&str> = text.split_inclusive('\n').collect();
@@ -431,19 +456,32 @@ fn outputs(dir: &Path) -> Outputs {
     out
 }
 
-/// (mentions, marked) of `plumb mentions --all` in `dir`.
-fn mention_counts(dir: &Path) -> (u64, u64) {
+/// (mentions, marked, marked path mentions) of `plumb mentions --all` in `dir`.
+fn mention_counts(dir: &Path) -> (u64, u64, u64) {
     let (_, out) = run(dir, &["mentions", "--all"], "");
     let v: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
     let c = &v["result"]["counts"];
     let n = |k: &str| c[k].as_u64().unwrap_or(0);
-    (n("unlinked") + n("linked") + n("marked"), n("marked"))
+    let marked_paths = v["result"]["entries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["kind"] == "path" && m["status"] == "marked")
+        .count() as u64;
+    (
+        n("unlinked") + n("linked") + n("marked"),
+        n("marked"),
+        marked_paths,
+    )
 }
 
 #[test]
 fn mentions_change_no_result_and_no_exit_code() {
     let (mut fixtures_run, mut compared) = (0, 0);
-    let (mut more_with_table, mut marked_with_markers) = (0, 0);
+    let (mut more_with_table, mut marked_with_markers, mut marked_paths) = (0, 0, 0);
+    // 006 (T027, FR-014): fixtures whose committed text has path mentions (code spans and link
+    // destinations naming corpus files) are run as they are, so their path mentions are part
+    // of every variant; the marker variant also marks path mentions.
     // Besides every fixture: invoicing without its snapshot, so the lock is out of date (next
     // step `lock`) while the corpus has an unlinked mention; a leak of mentions into the
     // lock-is-current decision turns it into `none` there.
@@ -481,7 +519,7 @@ fn mentions_change_no_result_and_no_exit_code() {
                 variants.push((format!("table {ti} markers 1"), files));
             }
         }
-        let mut base: Option<(String, Outputs, (u64, u64))> = None;
+        let mut base: Option<(String, Outputs, (u64, u64, u64))> = None;
         for (label, files) in variants {
             let dir = write_tree(&files);
             let got = outputs(dir.path());
@@ -509,6 +547,9 @@ fn mentions_change_no_result_and_no_exit_code() {
                     if label.ends_with("markers 1") && counts.1 > base_counts.1 {
                         marked_with_markers += 1;
                     }
+                    if label.ends_with("markers 1") && counts.2 > base_counts.2 {
+                        marked_paths += 1;
+                    }
                 }
             }
         }
@@ -522,6 +563,7 @@ fn mentions_change_no_result_and_no_exit_code() {
     // The variants really differ in their mentions: the comparison is not vacuous.
     assert!(more_with_table > 10, "{more_with_table}");
     assert!(marked_with_markers > 10, "{marked_with_markers}");
+    assert!(marked_paths > 3, "{marked_paths}");
 }
 
 /// The JSON entries of `v[key]` as comparable values.

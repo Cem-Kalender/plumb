@@ -11,6 +11,12 @@
 //! lists in fixes name it, and the `frontmatter.missing` fix shows the frontmatter to add; no
 //! exit code changed, and every other byte of the five outputs was compared with the pre-006
 //! binary on all fixtures.
+//!
+//! Rewritten in US2 (path mentions, FR-010): `mentions --all` of `ordinary-links` and
+//! `validate-clean`, and `status` of `ordinary-links` (its unlinked-mention count line), the only
+//! pre-006 fixtures with code spans or link destinations naming corpus files; their path
+//! mentions are pinned by hand in `cli_mentions.rs` (`path_mentions_in_pre_006_fixtures`).
+//! `validate`, `graph` and `lock` stay byte-identical everywhere (FR-014).
 
 mod common;
 
@@ -21,11 +27,12 @@ use common::run_cli;
 use plumb::fs::WalkdirLister;
 
 /// Fixture corpora added by 006: not guarded here (their own tests pin them).
-const NEW_IN_006: [&str; 4] = [
+const NEW_IN_006: [&str; 5] = [
     "instruction-files",
     "managed-block-broken",
     "new-root-dir",
     "onboarding",
+    "path-mentions",
 ];
 
 fn fixtures() -> PathBuf {

@@ -329,3 +329,304 @@ fn schema_error_exit_3() {
     assert_eq!(v["errors"][0]["code"], "unknown-ref-type");
     assert_eq!(plumb(&["mentions"], dir.path()).code, 3);
 }
+
+/// 006 T026 (US2; FR-010–FR-014; contracts/syntax.md "Path mentions") on
+/// `tests/fixtures/path-mentions`: every path mention, hand-written from the fixture text as
+/// (path, line, column, source, target, text, status). Not listed, by design: the self mentions
+/// (`CLAUDE.md` in `CLAUDE.md`, `retention.md` in `rules/retention.md`), every distractor of
+/// `CLAUDE.md#distractors` (`:12` suffix, glob, trailing `/`, case mismatch, backslash,
+/// sentence, URL, query, excluded `drafts/plan.md`, non-corpus `README.md` and `notes.txt`,
+/// leaving the root, whitespace, a `plumb:` comment in a code span, `my%20file.md` not decoded
+/// to `docs/my file.md`, an autolink), the fenced and indented code blocks, raw HTML, plumb's
+/// managed block, the path in `rules/archive.md`'s frontmatter title, `missing.md`, the link
+/// leaving the root and the unused reference definition `[unused]`.
+#[test]
+fn path_mentions_fixture() {
+    let dir = fixture_dir("path-mentions");
+    let out = plumb(&["--format", "json", "mentions", "--all"], &dir);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let v = json_of(&out);
+    let got: Vec<(String, u64, u64, String, String, String, String)> = v["result"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| {
+            assert_eq!(m["kind"], "path", "{m}");
+            assert_eq!(m["ref_type"], "see-also", "{m}");
+            let s = |k: &str| m[k].as_str().unwrap().to_string();
+            (
+                s("path"),
+                m["line"].as_u64().unwrap(),
+                m["column"].as_u64().unwrap(),
+                s("source"),
+                s("target"),
+                s("text"),
+                s("status"),
+            )
+        })
+        .collect();
+    let row = |p: &str, l: u64, c: u64, s: &str, t: &str, text: &str, st: &str| {
+        (
+            p.to_string(),
+            l,
+            c,
+            s.to_string(),
+            t.to_string(),
+            text.to_string(),
+            st.to_string(),
+        )
+    };
+    let (lay, over, links) = ("agent-claude#layout", "def-overview", "def-overview#links");
+    let want = vec![
+        row(
+            "CLAUDE.md",
+            11,
+            4,
+            lay,
+            "def-decisions",
+            "docs/decisions.md",
+            "unlinked",
+        ),
+        // Spaces around a code span's content are removed; the column is the content's.
+        row(
+            "CLAUDE.md",
+            12,
+            5,
+            lay,
+            "rule-retention",
+            "rules/retention.md",
+            "unlinked",
+        ),
+        row(
+            "CLAUDE.md",
+            13,
+            4,
+            lay,
+            "rule-archive",
+            "/rules/archive.md",
+            "unlinked",
+        ),
+        // The list item's only content is the code span; its inline mention marker applies.
+        row(
+            "CLAUDE.md",
+            14,
+            4,
+            lay,
+            "rule-retention",
+            "rules/retention.md",
+            "marked",
+        ),
+        // Relative to `docs/` first.
+        row(
+            "docs/overview.md",
+            11,
+            4,
+            over,
+            "def-decisions",
+            "decisions.md",
+            "unlinked",
+        ),
+        row(
+            "docs/overview.md",
+            12,
+            4,
+            over,
+            "def-checklist-docs",
+            "checklist.md",
+            "unlinked",
+        ),
+        // A leading `/`: the root only.
+        row(
+            "docs/overview.md",
+            13,
+            4,
+            over,
+            "def-checklist-root",
+            "/checklist.md",
+            "unlinked",
+        ),
+        // No `docs/CLAUDE.md`, no `docs/docs/decisions.md`: the corpus root.
+        row(
+            "docs/overview.md",
+            14,
+            4,
+            over,
+            "agent-claude",
+            "CLAUDE.md",
+            "unlinked",
+        ),
+        row(
+            "docs/overview.md",
+            16,
+            4,
+            over,
+            "def-decisions",
+            "docs/decisions.md",
+            "unlinked",
+        ),
+        // A fragment equal to an anchor names the section; another fragment the file.
+        row(
+            "docs/overview.md",
+            21,
+            15,
+            links,
+            "def-decisions#adr-log",
+            "decisions.md",
+            "unlinked",
+        ),
+        row(
+            "docs/overview.md",
+            21,
+            48,
+            links,
+            "def-decisions",
+            "./decisions.md",
+            "unlinked",
+        ),
+        // An image.
+        row(
+            "docs/overview.md",
+            21,
+            83,
+            links,
+            "rule-archive",
+            "../rules/archive.md",
+            "unlinked",
+        ),
+        // The frontmatter declares `see-also: rule-retention`: linked.
+        row(
+            "docs/overview.md",
+            22,
+            27,
+            links,
+            "rule-retention",
+            "../rules/retention.md",
+            "linked",
+        ),
+        // A reference-style link: located at the link, the definition's destination.
+        row(
+            "docs/overview.md",
+            23,
+            5,
+            links,
+            "rule-archive",
+            "../rules/archive.md",
+            "unlinked",
+        ),
+        // A table cell.
+        row(
+            "docs/overview.md",
+            27,
+            4,
+            links,
+            "rule-archive",
+            "../rules/archive.md",
+            "unlinked",
+        ),
+    ];
+    assert_eq!(got, want);
+    assert_eq!(
+        v["result"]["counts"],
+        json!({"unlinked": 13, "linked": 1, "marked": 1})
+    );
+    // FR-014: advisory; validate is clean and no path creates an edge.
+    let validate = plumb(&["--format", "json", "validate"], &dir);
+    assert_eq!(validate.code, 0, "{}", validate.stdout);
+    let graph = json_of(&plumb(&["--format", "json", "graph"], &dir));
+    let refs: Vec<&Value> = graph["result"]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] != "contains")
+        .collect();
+    assert_eq!(refs.len(), 1, "only the declared see-also: {refs:?}");
+    // Text output: the kind is named.
+    let text = plumb(&["mentions", "CLAUDE.md"], &dir);
+    assert!(
+        text.stdout.starts_with(
+            "CLAUDE.md:11:4  agent-claude#layout names def-decisions (path), no declared reference\n  link:  plumb link agent-claude#layout see-also def-decisions\n"
+        ),
+        "{}",
+        text.stdout
+    );
+}
+
+/// 006 T026/T068 precondition: the pre-006 fixtures whose text names corpus files by link
+/// destination gain exactly these path mentions (hand-written from the fixture text); nothing
+/// else in their `mentions --all` output changes.
+#[test]
+fn path_mentions_in_pre_006_fixtures() {
+    let paths = |fixture: &str| -> Vec<(String, u64, u64, String, String, String, String)> {
+        let v = json_of(&plumb(
+            &["--format", "json", "mentions", "--all"],
+            &fixture_dir(fixture),
+        ));
+        v["result"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|m| m["kind"] == "path")
+            .map(|m| {
+                let s = |k: &str| m[k].as_str().unwrap().to_string();
+                (
+                    s("path"),
+                    m["line"].as_u64().unwrap(),
+                    m["column"].as_u64().unwrap(),
+                    s("source"),
+                    s("target"),
+                    s("text"),
+                    s("status"),
+                )
+            })
+            .collect()
+    };
+    let row = |p: &str, l: u64, c: u64, s: &str, t: &str, text: &str, st: &str| {
+        (
+            p.to_string(),
+            l,
+            c,
+            s.to_string(),
+            t.to_string(),
+            text.to_string(),
+            st.to_string(),
+        )
+    };
+    // `See [the rule](../rules/target.md)` (line 8) and `[Reference-style][r]` (line 14, the
+    // link's position, through `[r]: ../rules/target.md`); `[by id](rule-target)` and
+    // `[section](rule-target#section)` name no file.
+    assert_eq!(
+        paths("ordinary-links"),
+        [
+            row(
+                "procedures/links.md",
+                8,
+                16,
+                "proc-links",
+                "rule-target",
+                "../rules/target.md",
+                "unlinked"
+            ),
+            row(
+                "procedures/links.md",
+                14,
+                1,
+                "proc-links#step",
+                "rule-target",
+                "../rules/target.md",
+                "unlinked"
+            ),
+        ]
+    );
+    assert_eq!(
+        paths("validate-clean"),
+        [row(
+            "procedures/invoice-approval.md",
+            31,
+            46,
+            "proc-invoice-approval#step-2",
+            "rule-payment-terms",
+            "../rules/payment-terms.md",
+            "linked"
+        )]
+    );
+}
