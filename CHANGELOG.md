@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased — spec 005: other agent hosts
+## 0.1.1
+
+- **Example schema**: `examples/schema/plumb.toml` excludes the agent instruction files
+  `AGENTS.md`, `CLAUDE.md` and `GEMINI.md`. They are not knowledge base documents; with the
+  knowledge base at the repository root they were corpus files (`frontmatter.missing`), and
+  `plumb plugin --host all` was refused with `plugin-in-corpus`. If you copied the example
+  before, add them to `[corpus] exclude` yourself.
+- **Fix, `plugin-in-corpus`**: the refusal's fix now names exclude patterns that really exclude
+  the generated files: `**/.*/**` for a file in a hidden directory, otherwise the file's path
+  (for example `"AGENTS.md", "GEMINI.md"`), all in one message. It suggested `**/.*/**` for every
+  file before, which does not exclude `AGENTS.md` or `GEMINI.md` at the corpus root.
+- Generated hook and MCP commands carry `--expect-version 0.1.1`: after upgrading, run
+  `plumb plugin` (with your `--host` options) again and commit the result.
+
+## 0.1.0 — spec 005: other agent hosts
 
 Additive within JSON output format 1; Claude Code output unchanged. Specification:
 `specs/005-host-agnostic/spec.md`; contracts: `specs/005-host-agnostic/contracts/`; user
@@ -32,7 +46,7 @@ to other hosts; no new plumb behaviour.
   unverified. End-to-end scripts per host in `tests/e2e/hosts/` (not yet run). How well
   non-Anthropic models act on plumb's feedback is not measured.
 
-## Unreleased — spec 004: knowledge graph view
+## 0.1.0 — spec 004: knowledge graph view
 
 Additive within JSON output format 1. Specification: `specs/004-knowledge-graph-view/spec.md`;
 contracts: `specs/004-knowledge-graph-view/contracts/`; user documentation:
@@ -48,7 +62,7 @@ contracts: `specs/004-knowledge-graph-view/contracts/`; user documentation:
 - **`plumb.toml`:** optional `[view]` table (`title`, `group_by`, `exclude`, `hide_ref_types`),
   validated for every command (exit 3).
 
-## Unreleased — spec 003: agent knowledge access
+## 0.1.0 — spec 003: agent knowledge access
 
 Additive within JSON output format 1. Specification: `specs/003-agent-knowledge-access/spec.md`;
 contracts: `specs/003-agent-knowledge-access/contracts/`; user documentation:
@@ -95,7 +109,7 @@ contracts: `specs/003-agent-knowledge-access/contracts/`; user documentation:
   committed guides generated before 003 as out of date (regenerate with `plumb guide` /
   `plumb plugin`).
 
-## Unreleased — spec 002: agent context
+## 0.1.0 — spec 002: agent context
 
 Everything below is additive within JSON output format 1 (`plumb_format: 1`); 001's outputs,
 files and exit codes keep their meaning. Specification: `specs/002-agent-context/spec.md`;

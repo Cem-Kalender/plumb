@@ -1,1 +1,1 @@
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: version mismatch — plugin generated for 9.9.9, running 0.1.0; install 9.9.9 or run plumb plugin again."}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: version mismatch — plugin generated for 9.9.9, running 0.1.1; install 9.9.9 or run plumb plugin again."}}
