@@ -9,7 +9,8 @@
   before, add them to `[corpus] exclude` yourself.
 - **Fix, `plugin-in-corpus`**: the refusal's fix now names exclude patterns that really exclude
   the generated files: `**/.*/**` for a file in a hidden directory, otherwise the file's path
-  (for example `"AGENTS.md", "GEMINI.md"`), all in one message. It suggested `**/.*/**` for every
+  with glob characters escaped (for example `"AGENTS.md", "GEMINI.md"`), all in one message,
+  written so they can be copied into `plumb.toml` as they are. It suggested `**/.*/**` for every
   file before, which does not exclude `AGENTS.md` or `GEMINI.md` at the corpus root.
 - Generated hook and MCP commands carry `--expect-version 0.1.1`: after upgrading, run
   `plumb plugin` (with your `--host` options) again and commit the result.

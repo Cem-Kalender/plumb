@@ -105,7 +105,7 @@ fn in_corpus<'p>(
     }
     let patterns = patterns
         .iter()
-        .map(|p| format!("\"{}\"", p.replace('\\', "\\\\").replace('"', "\\\"")))
+        .map(|p| toml_string(p))
         .collect::<Vec<_>>()
         .join(", ");
     first.map(|p| (p, patterns))
@@ -121,8 +121,25 @@ fn exclude_pattern(rel: &str) -> String {
     if dirs.any(|d| d.starts_with('.')) {
         "**/.*/**".into()
     } else {
-        globset::escape(rel)
+        // `globset::escape` brackets `? * [ ] { }`; a backslash escapes on Unix, so it is
+        // bracketed too (a path component cannot contain one on Windows).
+        globset::escape(rel).replace('\\', "[\\]")
     }
+}
+
+/// `s` as a TOML basic string: quote, backslash and control characters escaped.
+fn toml_string(s: &str) -> String {
+    let mut out = String::from('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 pub fn run(
@@ -383,6 +400,11 @@ mod tests {
                 "g[[]e[]]n/skills/plumb/SKILL.md",
             ),
             ("g{a,b}n/x*?.md", "g[{]a,b[}]n/x[*][?].md"),
+            ("g\\n/skills/plumb/SKILL.md", "g[\\]n/skills/plumb/SKILL.md"),
+            (
+                "g\\[n/skills/plumb/SKILL.md",
+                "g[\\][[]n/skills/plumb/SKILL.md",
+            ),
         ] {
             assert_eq!(exclude_pattern(rel), want, "{rel}");
             // The pattern matches the path it was made for, as `[corpus] exclude` reads it.
@@ -392,6 +414,16 @@ mod tests {
                 .unwrap()
                 .compile_matcher();
             assert!(glob.is_match(rel), "{rel}");
+        }
+    }
+
+    /// The hint's patterns are valid TOML strings that read back as the pattern.
+    #[test]
+    fn toml_string_round_trips() {
+        for s in ["AGENTS.md", "g\"n", "g\\n", "g[\\]n", "a\tb\nc\u{7f}"] {
+            let doc = format!("x = {}", super::toml_string(s));
+            let v: toml::Value = toml::from_str(&doc).unwrap();
+            assert_eq!(v["x"].as_str(), Some(s), "{doc}");
         }
     }
 }
