@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — spec 006: onboarding an existing knowledge base
+## 0.1.2 — spec 006: onboarding an existing knowledge base
 
 - **Instruction files in the corpus**: `examples/schema/plumb.toml` no longer excludes
   `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` and declares the `instructions` document type
