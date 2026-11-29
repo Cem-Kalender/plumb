@@ -31,9 +31,6 @@ pub mod review;
 pub mod schema;
 pub mod scope;
 pub mod snapshot;
-/// 006 T003 performance spike (research R13); not part of plumb's interface.
-#[doc(hidden)]
-pub mod spike006;
 pub mod stale;
 pub mod status;
 pub mod text_change;

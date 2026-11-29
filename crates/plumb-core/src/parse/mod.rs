@@ -837,8 +837,21 @@ fn doc_type_list(schema: &Schema) -> String {
 /// 006 FR-002: `content[range]` with plumb's managed block (as the corpus reads it) cut out:
 /// the text plumb shows of a file or section (requirements, view, snapshot) never holds it.
 pub fn text_outside_block(content: &str, range: std::ops::Range<usize>) -> String {
-    match markdown::managed_block(content) {
-        Ok(Some(m)) if m.start >= range.start && m.end <= range.end => {
+    text_outside(
+        content,
+        range,
+        markdown::managed_block(content).ok().flatten().as_ref(),
+    )
+}
+
+/// [`text_outside_block`] with the block already known (`Document.managed` of `content`).
+pub fn text_outside(
+    content: &str,
+    range: std::ops::Range<usize>,
+    managed: Option<&std::ops::Range<usize>>,
+) -> String {
+    match managed {
+        Some(m) if m.start >= range.start && m.end <= range.end => {
             format!(
                 "{}{}",
                 &content[range.start..m.start],

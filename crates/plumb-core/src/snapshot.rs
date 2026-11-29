@@ -99,7 +99,11 @@ pub fn node_text(corpus: &Corpus, parsed: &Parsed, address: &Address) -> Option<
     // 006 FR-002: plumb's managed block is cut out before the final newline rule.
     let cut = |r: std::ops::Range<usize>| -> Option<String> {
         content.get(r.clone())?;
-        Some(terminated(&crate::parse::text_outside_block(content, r)))
+        Some(terminated(&crate::parse::text_outside(
+            content,
+            r,
+            doc.managed.as_ref(),
+        )))
     };
     if let Some(key) = address.entry_key() {
         // 006 US6 (FR-051): the entry's own range.

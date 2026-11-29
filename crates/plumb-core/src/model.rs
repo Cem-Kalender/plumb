@@ -127,25 +127,29 @@ impl Address {
     /// `[a-z0-9]+(-[a-z0-9]+)*`, or (006 US6) `<id>@<key>` with a key of the entry key alphabet
     /// `[A-Za-z0-9._-]+`. Returns `None` for anything else (`ref.malformed`).
     pub fn parse(text: &str) -> Option<Address> {
-        if let Some((id, key)) = text.split_once('@') {
-            return (is_slug(id) && is_entry_key(key)).then(|| Address(text.to_string()));
-        }
-        let mut parts = text.split('#');
-        let id = parts.next()?;
-        let anchor = parts.next();
-        if parts.next().is_some() || !is_slug(id) {
-            return None;
-        }
-        match anchor {
-            None => Some(Address(id.to_string())),
-            Some(a) if is_slug(a) => Some(Address(format!("{id}#{a}"))),
-            Some(_) => None,
-        }
+        let ok = match text.bytes().position(|b| b == b'#' || b == b'@') {
+            None => is_slug(text),
+            Some(i) => {
+                let (id, rest) = (&text[..i], &text[i + 1..]);
+                is_slug(id)
+                    && if text.as_bytes()[i] == b'@' {
+                        is_entry_key(rest)
+                    } else {
+                        is_slug(rest)
+                    }
+            }
+        };
+        ok.then(|| Address(text.to_string()))
     }
 
     /// The document ID part.
     pub fn doc_id(&self) -> &str {
-        self.0.split(['#', '@']).next().unwrap_or("")
+        let end = self
+            .0
+            .bytes()
+            .position(|b| b == b'#' || b == b'@')
+            .unwrap_or(self.0.len());
+        &self.0[..end]
     }
 
     /// The anchor part, if this is a section address.
@@ -155,7 +159,7 @@ impl Address {
 
     /// A whole file (neither a section nor an entry).
     pub fn is_file(&self) -> bool {
-        !self.0.contains(['#', '@'])
+        !self.0.bytes().any(|b| b == b'#' || b == b'@')
     }
 
     /// 006 US6: an entry address `<id>@<key>`.

@@ -226,8 +226,8 @@ struct TextCollector {
     item_ends: Vec<usize>,
     /// The item number of the current block when it is a list item's first text.
     current_item: Option<usize>,
-    /// Per kept block: its item number when it is a list item's first text.
-    block_items: Vec<Option<usize>>,
+    /// (kept block index, item number) for the blocks that are a list item's first text.
+    block_items: Vec<(usize, usize)>,
 }
 
 /// A list item being read (research R7).
@@ -342,7 +342,9 @@ impl TextCollector {
                 || sources)
         {
             self.blocks.push(b);
-            self.block_items.push(item);
+            if let Some(item) = item {
+                self.block_items.push((self.blocks.len() - 1, item));
+            }
         }
     }
 
@@ -414,14 +416,13 @@ impl TextCollector {
     /// The kept blocks, list item ranges completed (without trailing blank lines).
     fn finish(mut self, src: &str) -> (Vec<TextBlock>, Vec<CodeSpan>, Vec<LinkDest>) {
         self.close();
-        for (b, item) in self.blocks.iter_mut().zip(&self.block_items) {
-            if let Some(id) = item {
-                let mut end = self.item_ends[*id];
-                while end > b.range.start + 1 && src[..end].ends_with("\n\n") {
-                    end -= 1;
-                }
-                b.range.end = end;
+        for &(bi, id) in &self.block_items {
+            let b = &mut self.blocks[bi];
+            let mut end = self.item_ends[id];
+            while end > b.range.start + 1 && src[..end].ends_with("\n\n") {
+                end -= 1;
             }
+            b.range.end = end;
         }
         (self.blocks, self.code_spans, self.link_dests)
     }
@@ -637,7 +638,9 @@ pub fn managed_block(src: &str) -> Result<Option<Range<usize>>, (Damage, usize)>
 /// 006 FR-006: a file whose content outside a well-formed managed block is empty or only
 /// whitespace is plumb-owned: not a document.
 pub fn plumb_owned(src: &str) -> bool {
-    matches!(managed_block(src), Ok(Some(r)) if src[..r.start].trim().is_empty() && src[r.end..].trim().is_empty())
+    // Such a file starts (after whitespace) with the begin marker: a cheap test first.
+    src.trim_start().starts_with("<!-- >>> plumb")
+        && matches!(managed_block(src), Ok(Some(r)) if src[..r.start].trim().is_empty() && src[r.end..].trim().is_empty())
 }
 
 fn in_managed_block(line: u32, text: &str) -> Issue {

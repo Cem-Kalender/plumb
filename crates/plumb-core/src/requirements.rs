@@ -345,7 +345,12 @@ impl<'a> Ctx<'a> {
             Some(r) => r.clone(),
         };
         content.get(range.clone())?;
-        Some(crate::parse::text_outside_block(content, range))
+        let managed = self
+            .docs
+            .get(a.doc_id())
+            .filter(|d| d.path == **path)
+            .and_then(|d| d.managed.as_ref());
+        Some(crate::parse::text_outside(content, range, managed))
     }
 
     /// The 0-1 BFS from the item addresses `targets` (each with its subsections; a section

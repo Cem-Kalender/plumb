@@ -38,8 +38,9 @@
 //! the real scan since T056), (w) the post-edit path after one register row was edited (the 003
 //! post-edit work of (q) with `mentions::post_edit_block`: the register's outbound mentions and
 //! undefined citations, and the inbound mentions of its changed items, keys included, through
-//! the prefilter), (x) the spike prototype `plumb_core::spike006::apply`: an in-memory apply of
-//! 1,500 decisions (one parse, suggestions, 1,500 reference markers, one validation).
+//! the prefilter), (x) `plumb mentions --apply` in memory (`review::apply`, T045) of a review
+//! file with 1,500 accepted suggestion keys (one parse, the checks, 1,500 reference markers, one
+//! validation).
 //! Stop-and-report thresholds: 300 ms, 150 ms, 1.5 s.
 
 use criterion::{Criterion, criterion_group, criterion_main};
@@ -518,32 +519,12 @@ fn t004(c: &mut Criterion) {
 }
 
 fn t006(c: &mut Criterion) {
-    use plumb_core::spike006::{self, Numbering};
-
     let o = plumb_fixtures::onboarding(1, 2000);
     let g = &o.generated;
     let mut corpus = Corpus::new(parse_schema(&g.schema).unwrap());
     for (p, content) in &g.files {
         corpus.insert_file(RelPath::new(p).unwrap(), content);
     }
-    let numberings = || {
-        vec![
-            Numbering::new("adr", "ADR-[1-9][0-9]*", &["register-decisions"], ""),
-            Numbering::new(
-                "b-policies",
-                "B[1-9][0-9]*",
-                &["register-policy-checks"],
-                "policies/",
-            ),
-            Numbering::new(
-                "b-procedures",
-                "B[1-9][0-9]*",
-                &["register-procedure-checks"],
-                "procedures/",
-            ),
-        ]
-    };
-    let nums = numberings();
     let parsed = corpus.parse();
     let scan = plumb_core::mentions::mentions(
         &corpus,
@@ -562,14 +543,34 @@ fn t006(c: &mut Criterion) {
         count(plumb_core::mentions::MentionKind::Key),
     );
     let undefined = scan.undefined.len();
-    let (applied, findings) = spike006::apply(&corpus, &nums, 1500);
+    // (x): the review file of the corpus with its first 1,500 suggestion keys accepted as
+    // `see-also` (the rest undecided), applied in memory (`plumb mentions --apply`).
+    let review = plumb_core::review::review(&corpus, &[], false);
+    let mut decisions = String::from(plumb_core::review::REVIEW_HEADER);
+    decisions.push('\n');
+    for l in review
+        .result
+        .lines
+        .iter()
+        .filter(|l| l.kind != "undefined")
+        .take(1500)
+    {
+        let mut v: serde_json::Value = serde_json::from_str(&l.to_line()).unwrap();
+        v["decision"] = "accept".into();
+        v["type"] = "see-also".into();
+        decisions.push_str(&v.to_string());
+        decisions.push('\n');
+    }
+    let apply = plumb_core::review::apply(&corpus, &decisions);
+    let applied = apply.result.accepted;
     eprintln!(
-        "T006 corpus: {} files, {} register lines; {mentions} mentions ({paths} path, {keys} key mentions), {undefined} undefined citations; apply: {applied} decisions, {findings} findings after",
+        "T006 corpus: {} files, {} register lines; {mentions} mentions ({paths} path, {keys} key mentions), {undefined} undefined citations; apply: {applied} accepted, refused: {}",
         corpus.files().len(),
-        g.files["docs/decisions.md"].lines().count()
+        g.files["docs/decisions.md"].lines().count(),
+        apply.result.refused.is_some()
     );
     assert_eq!(applied, 1500);
-    assert_eq!(findings, 0);
+    assert!(apply.result.refused.is_none());
 
     // The post-edit case: row ADR-12 of the register edited.
     let path = RelPath::new("docs/decisions.md").unwrap();
@@ -648,7 +649,7 @@ fn t006(c: &mut Criterion) {
         })
     });
     group.bench_function("x_apply_1500_2000", |b| {
-        b.iter(|| std::hint::black_box(spike006::apply(&corpus, &nums, 1500)))
+        b.iter(|| std::hint::black_box(plumb_core::review::apply(&corpus, &decisions)))
     });
     group.finish();
 }
