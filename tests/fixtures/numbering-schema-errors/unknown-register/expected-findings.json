@@ -1,0 +1,16 @@
+[
+  {
+    "rule": "numbering.unknown-register",
+    "path": "plumb.toml",
+    "line": 1,
+    "value": "register-checks",
+    "suggestion": null
+  },
+  {
+    "rule": "numbering.unknown-register",
+    "path": "plumb.toml",
+    "line": 1,
+    "value": "register-decisons",
+    "suggestion": "register-decisions"
+  }
+]

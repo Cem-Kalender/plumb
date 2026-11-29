@@ -19,6 +19,7 @@ pub mod mcp_tools;
 pub mod mentions;
 pub mod model;
 pub mod notlinks;
+pub mod numbering;
 pub mod output;
 pub mod parse;
 pub mod passed_on;

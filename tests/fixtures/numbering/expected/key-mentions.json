@@ -1,0 +1,132 @@
+[
+  {
+    "path": "policies/retention.md",
+    "line": 11,
+    "column": 18,
+    "source": "pol-retention#scope",
+    "numbering": "adr",
+    "key": "ADR-12",
+    "text": "ADR-12",
+    "target": "register-decisions#log"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 11,
+    "column": 43,
+    "source": "pol-retention#scope",
+    "numbering": "adr",
+    "key": "ADR-12",
+    "text": "adr-12",
+    "target": "register-decisions#log"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 11,
+    "column": 54,
+    "source": "pol-retention#scope",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40",
+    "target": "register-decisions#log"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 12,
+    "column": 73,
+    "source": "pol-retention#scope",
+    "numbering": "adr",
+    "key": "ADR-12",
+    "text": "ADR-12",
+    "target": "register-decisions#log"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 18,
+    "column": 8,
+    "source": "pol-retention#controls",
+    "numbering": "b-policies",
+    "key": "B3",
+    "text": "B3",
+    "target": "register-policy-checks"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 18,
+    "column": 26,
+    "source": "pol-retention#controls",
+    "numbering": "kpi",
+    "key": "KPI-2",
+    "text": "KPI-2",
+    "target": "register-kpis"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 18,
+    "column": 36,
+    "source": "pol-retention#controls",
+    "numbering": "kpi",
+    "key": "KPI-3",
+    "text": "kpi-3",
+    "target": "register-kpis"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 19,
+    "column": 32,
+    "source": "pol-retention#controls",
+    "numbering": "std",
+    "key": "STD-1",
+    "text": "STD-1",
+    "target": "std-encryption#at-rest"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 20,
+    "column": 10,
+    "source": "pol-retention#controls",
+    "numbering": "ctl",
+    "key": "CTL-2",
+    "text": "CTL-2",
+    "target": "register-controls"
+  },
+  {
+    "path": "procedures/intake.md",
+    "line": 14,
+    "column": 5,
+    "source": "proc-intake#steps",
+    "numbering": "b-procedures",
+    "key": "B1",
+    "text": "B1",
+    "target": "register-procedure-checks#b1"
+  },
+  {
+    "path": "procedures/intake.md",
+    "line": 14,
+    "column": 12,
+    "source": "proc-intake#steps",
+    "numbering": "b-procedures",
+    "key": "B3",
+    "text": "B3",
+    "target": "register-procedure-checks"
+  },
+  {
+    "path": "procedures/intake.md",
+    "line": 14,
+    "column": 36,
+    "source": "proc-intake#steps",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40",
+    "target": "register-decisions#log"
+  },
+  {
+    "path": "rules/access.md",
+    "line": 8,
+    "column": 53,
+    "source": "rule-access",
+    "numbering": "adr",
+    "key": "ADR-12",
+    "text": "ADR-12",
+    "target": "register-decisions#log"
+  }
+]

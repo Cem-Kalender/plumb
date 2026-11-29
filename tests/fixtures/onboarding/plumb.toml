@@ -110,3 +110,20 @@ kind = "string"
 [mentions]
 addresses = "see-also"
 names = ["label"]
+
+[numberings.adr]
+description = "Architecture decisions in the decision register. Cite a decision by its key, for example ADR-12."
+pattern = "ADR-[1-9][0-9]*"
+registers = ["register-decisions"]
+
+[numberings.b-policies]
+description = "Policy checks, cited from policies by their key, for example B3."
+pattern = "B[1-9][0-9]*"
+registers = ["register-policy-checks"]
+scope = ["policies/**"]
+
+[numberings.b-procedures]
+description = "Procedure checks, cited from procedures by their key, for example B3."
+pattern = "B[1-9][0-9]*"
+registers = ["register-procedure-checks"]
+scope = ["procedures/**"]

@@ -34,7 +34,7 @@ use common::run_cli;
 use plumb::fs::WalkdirLister;
 
 /// Fixture corpora added by 006: not guarded here (their own tests pin them).
-const NEW_IN_006: [&str; 9] = [
+const NEW_IN_006: [&str; 11] = [
     "instruction-files",
     "managed-block-broken",
     "names-scoped",
@@ -42,6 +42,8 @@ const NEW_IN_006: [&str; 9] = [
     "notlinks-basic",
     "notlinks-malformed",
     "notlinks-union-merge",
+    "numbering",
+    "numbering-schema-errors",
     "onboarding",
     "path-mentions",
 ];

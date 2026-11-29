@@ -35,8 +35,8 @@ cargo run -p plumb-fixtures -- generate --seed 6 --files 300 --onboarding --out 
 
 ## Numberings (added with US5)
 
-`plumb.toml` declares no numberings yet: the schema language gains them in US5 (T054, T055), and
-the generator's schema then gains these three, which `expected/` already assumes:
+`plumb.toml` declares these three numberings (added to the generator's schema with T055;
+`expected/` assumes them):
 
 | Name | Pattern | Registers | Scope |
 |------|---------|-----------|-------|

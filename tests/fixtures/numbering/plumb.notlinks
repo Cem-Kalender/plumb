@@ -1,0 +1,3 @@
+{"plumb_notlinks":1}
+{"from":"pol-archive#archive","to":"adr:ADR-101","text":"ADR-101","reason":"reserved number for the archive decision"}
+{"from":"pol-archive#archive","to":"ctl:CTL-8","text":"CTL-8","reason":"reserved control number"}

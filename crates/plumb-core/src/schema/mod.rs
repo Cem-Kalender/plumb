@@ -24,8 +24,8 @@ pub struct Schema {
     pub mentions: MentionsConfig,
     /// 004 `[view]` (data-model.md `ViewConfig`); the default when the table is absent.
     pub view: ViewConfig,
-    /// 006 `[numberings.<name>]` by name (data-model.md `Schema.numberings`); empty until the
-    /// table is parsed (US5).
+    /// 006 `[numberings.<name>]` by name (data-model.md `Schema.numberings`); empty without
+    /// the table.
     pub numberings: BTreeMap<String, Numbering>,
 }
 
@@ -155,8 +155,8 @@ pub enum CaseRule {
     Ignore,
 }
 
-/// 006 data-model.md `Numbering` (`[numberings.<name>]`, contracts/schema-toml.md). Parsed in
-/// US5; `pattern` is the validated subset, compiled by the numbering scanner.
+/// 006 data-model.md `Numbering` (`[numberings.<name>]`, contracts/schema-toml.md). `pattern`
+/// is the validated subset, compiled by [`crate::numbering`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Numbering {
     pub name: String,

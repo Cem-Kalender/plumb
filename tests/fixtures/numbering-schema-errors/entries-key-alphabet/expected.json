@@ -1,0 +1,7 @@
+[
+  {
+    "key": "numberings.adr.entries",
+    "code": "entries-key-alphabet",
+    "message": "with `entries = true`, keys may contain only ASCII letters, digits, `.`, `_` and `-` (they become part of `<doc-id>@<key>` addresses), but this pattern can match other characters"
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "key": "numberings.adr.description",
+    "code": "missing-description",
+    "message": "a description is required (FR-002)"
+  },
+  {
+    "key": "numberings.blank.description",
+    "code": "missing-description",
+    "message": "a description must not be empty (FR-002)"
+  }
+]
