@@ -221,7 +221,7 @@ fn sc010_normalize(stdout: &str, top: bool) -> String {
                 if parent == "counts" {
                     m.remove("dismissed");
                 }
-                if parent == "" {
+                if parent.is_empty() {
                     // `mentions --all`'s list of undefined citations sits in the result.
                     m.remove("undefined");
                 }
@@ -249,10 +249,10 @@ fn sc010_normalize(stdout: &str, top: bool) -> String {
 
 /// (command, exit code, hash of the normalized output) of the five outputs for `rel`, run by
 /// `run` (the in-process CLI, or the 0.1.1 binary when blessing).
-fn sc010_outputs(
-    rel: &str,
-    run: &dyn Fn(&[&str], &Path) -> (i32, String, String),
-) -> Vec<(String, i32, u64)> {
+/// A CLI run: (exit code, stdout, stderr).
+type Run<'a> = &'a dyn Fn(&[&str], &Path) -> (i32, String, String);
+
+fn sc010_outputs(rel: &str, run: Run<'_>) -> Vec<(String, i32, u64)> {
     let root = fixtures().join(rel);
     let path_fixture = PATH_FIXTURES.contains(&rel);
     let mut out = Vec::new();
