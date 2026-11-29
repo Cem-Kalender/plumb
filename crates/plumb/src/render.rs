@@ -293,7 +293,8 @@ pub fn undefined_lines(u: &plumb_core::mentions::UndefinedCitation) -> Vec<Strin
         u.numbering
     );
     if !u.hint.is_empty() {
-        first.push_str(&format!("; nearest defined: {}", u.hint.join(", ")));
+        let hint: Vec<String> = u.hint.iter().map(|h| esc(h)).collect();
+        first.push_str(&format!("; nearest defined: {}", hint.join(", ")));
     }
     if u.status == CitationStatus::Dismissed {
         first.push_str(", not a link");

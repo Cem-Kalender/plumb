@@ -1687,6 +1687,11 @@ fn undefined_citations_through_the_tools() {
     let sc = &r["structuredContent"];
     assert_eq!(sc["result"]["counts"]["unlinked"], 0);
     assert_eq!(sc["guidance"]["kind"], "link-mentions");
+    let message = sc["guidance"]["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("For each undefined citation (`undefined`)"),
+        "{message}"
+    );
     let r = equivalent(
         numbering_kb,
         "notlink",
@@ -1717,6 +1722,12 @@ fn undefined_citations_through_the_tools() {
         .as_array()
         .unwrap();
     assert_eq!(lines.iter().filter(|l| l["kind"] == "undefined").count(), 5);
+    assert!(
+        r["structuredContent"]["guidance"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("Lines of kind `undefined`")
+    );
     for (decision, code) in [
         (json!({"decision": "accept", "type": "see-also"}), 1),
         (json!({"decision": "reject", "reason": "reserved"}), 0),
