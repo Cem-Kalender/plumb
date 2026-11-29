@@ -80,11 +80,11 @@
           "type": "string"
         },
         "kind": {
-          "description": "`file` (owned by plumb), `keys` (plumb's keys in a shared JSON file) or `block` (plumb's\nmanaged block in a shared text file, spec 005).",
+          "description": "`file` (owned by plumb), `keys` (plumb's keys in a shared JSON file), `block` (plumb's\nmanaged block in a shared text file, spec 005), or `lock` / `snapshot` (spec 006:\n`plumb.lock` / `plumb.snapshot` refreshed by a first block write into a corpus file).",
           "type": "string"
         },
         "state": {
-          "description": "Writing: `written` or `unchanged`. `--check`: `match`, `missing` or `differs`.",
+          "description": "Writing: `written`, `unchanged` or `not-written` (a write before it failed). `--check`:\n`match`, `missing` or `differs`.",
           "type": "string"
         }
       },

@@ -1,0 +1,7 @@
+[
+  {
+    "key": "mentions.names.scopes",
+    "code": "unknown-key",
+    "message": "unknown key `scopes` (did you mean `scope`?)"
+  }
+]

@@ -2,7 +2,7 @@ schema_version = 1
 
 [corpus]
 include = ["**/*.md"]
-exclude = ["README.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "drafts/**", "**/.*/**"]
+exclude = ["README.md", "drafts/**", "**/.*/**"]
 
 [id]
 slug_max_len = 60
@@ -47,6 +47,15 @@ id_prefix = "def"
 dir = "definitions"
 [doc_types.definition.fields.title]
 description = "The primary term."
+required = true
+kind = "string"
+
+[doc_types.instructions]
+description = "Agent instruction file (CLAUDE.md, AGENTS.md, GEMINI.md). Points agents to the documents they must read; plumb plugin may append its block at the end, below your text."
+id_prefix = "agent"
+dir = "."
+[doc_types.instructions.fields.title]
+description = "What the instructions cover."
 required = true
 kind = "string"
 

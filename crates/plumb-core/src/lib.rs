@@ -18,13 +18,18 @@ pub mod managed_block;
 pub mod mcp_tools;
 pub mod mentions;
 pub mod model;
+pub mod notlinks;
+pub mod numbering;
 pub mod output;
 pub mod parse;
 pub mod passed_on;
 pub mod plugin;
 pub mod profile;
+pub mod record_file;
 pub mod requirements;
+pub mod review;
 pub mod schema;
+pub mod scope;
 pub mod snapshot;
 pub mod stale;
 pub mod status;
@@ -77,6 +82,9 @@ pub enum InputErrorKind {
     /// The snapshot belonging to the baseline is malformed (002 contracts/files.md); reported
     /// by the commands that need old text, never by `lock`, which rewrites it.
     Snapshot,
+    /// 006 FR-025 (a): a line of `plumb.notlinks` is malformed; raised only by the readers of
+    /// the mention state (`mentions`, `status`, `notlink` and their MCP tools).
+    Notlinks,
 }
 
 /// The in-memory input to every core operation (data-model.md `Corpus`).
@@ -108,6 +116,11 @@ pub struct Corpus {
     /// supplied snapshot, the committed one is used (its entries are shown only where their
     /// fingerprints match the baseline).
     pub baseline_snapshot: Option<text_change::SuppliedSnapshot>,
+    /// 006 `plumb.notlinks` text (normalized), set with [`Corpus::set_notlinks`] only by the
+    /// readers of spec FR-025; `None` for every other command and when the file is absent.
+    pub notlinks: Option<String>,
+    /// 006: why `plumb.notlinks` could not be read (set by an FR-025 reader).
+    pub notlinks_unreadable: Option<String>,
     pub input_errors: Vec<InputError>,
 }
 
@@ -123,6 +136,8 @@ impl Corpus {
             escalations: None,
             snapshot: None,
             baseline_snapshot: None,
+            notlinks: None,
+            notlinks_unreadable: None,
             input_errors: Vec::new(),
         }
     }
@@ -153,6 +168,21 @@ impl Corpus {
         self.escalations = Some(text);
     }
 
+    /// 006 (spec FR-025): set the `plumb.notlinks` text (normalized like corpus files). With
+    /// `strict` (the mention-state readers, FR-025 (a)) malformed lines become input errors of
+    /// kind `Notlinks` (exit 5), replacing those of a previous call; otherwise (the advisory
+    /// readers, FR-025 (b), and `rename-id`) they are only reported in `notlinks_problems`.
+    pub fn set_notlinks(&mut self, text: &str, strict: bool) {
+        let text = normalize(text);
+        self.input_errors
+            .retain(|e| e.kind != InputErrorKind::Notlinks);
+        if strict {
+            self.input_errors.extend(notlinks::input_errors(&text));
+            self.input_errors.sort();
+        }
+        self.notlinks = Some(text);
+    }
+
     /// The normalized files, in `RelPath` byte order.
     pub fn files(&self) -> &BTreeMap<RelPath, String> {
         &self.files
@@ -162,13 +192,17 @@ impl Corpus {
     pub fn parse(&self) -> Parsed {
         let files: Vec<(&RelPath, &str)> =
             self.files.iter().map(|(p, c)| (p, c.as_str())).collect();
-        let mut documents = parse::parse_all(&files, &self.schema);
+        let (mut documents, plumb_owned_files) = parse::parse_all(&files, &self.schema);
         // Sorted by document ID (documents without an ID last), then path (T017, R8).
         documents.sort_by(|a, b| {
             (a.id.is_none(), a.id.as_ref(), &a.path).cmp(&(b.id.is_none(), b.id.as_ref(), &b.path))
         });
         let graph = graph::Graph::build(&documents, &self.schema);
-        Parsed { documents, graph }
+        Parsed {
+            documents,
+            graph,
+            plumb_owned_files,
+        }
     }
 }
 
@@ -177,6 +211,9 @@ impl Corpus {
 pub struct Parsed {
     pub documents: Vec<parse::Document>,
     pub graph: graph::Graph,
+    /// 006 data-model.md `Parsed.plumb_owned_files` (FR-006): corpus files holding only plumb's
+    /// managed block and whitespace, which are not documents.
+    pub plumb_owned_files: usize,
 }
 
 /// Normalize file content: `\r\n` → `\n` and a leading UTF-8 byte order mark removed. All

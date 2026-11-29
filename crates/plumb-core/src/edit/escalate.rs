@@ -149,7 +149,14 @@ pub fn escalate_pair(corpus: &Corpus, req: &PairRequest<'_>) -> EscalateRun {
     let pairs = crate::stale::pairs(corpus, &parsed, lock);
     let entry = match crate::passed_on::select(&pairs, &dependent, &dependency, origin.as_ref()) {
         Ok(e) => e,
-        Err((code, message)) => return refuse(corpus, code, message),
+        Err((code, message)) => {
+            let note = crate::numbering::unknown_entry_note(
+                &corpus.schema,
+                &parsed,
+                &[&dependent, &dependency],
+            );
+            return refuse(corpus, code, format!("{message}{note}"));
+        }
     };
     match entry.status {
         StaleStatus::Unresolved if entry.current_fp == DELETED => refuse(
@@ -352,6 +359,17 @@ pub fn rename_in_escalations(
     map: &dyn Fn(&Address) -> Option<Address>,
     moved: Option<(&RelPath, &RelPath)>,
 ) -> Result<Option<String>, String> {
+    rename_in_escalations_refreshing(text, map, moved, &|_, _| None)
+}
+
+/// [`rename_in_escalations`], also replacing a recorded fingerprint of a pair escalation as
+/// [`super::acks::rename_in_acks_refreshing`] does (006 US6).
+pub fn rename_in_escalations_refreshing(
+    text: &str,
+    map: &dyn Fn(&Address) -> Option<Address>,
+    moved: Option<(&RelPath, &RelPath)>,
+    refresh: &dyn Fn(&Address, &str) -> Option<String>,
+) -> Result<Option<String>, String> {
     if let Err(e) = writable(text) {
         return Err(format!("{} (escalations.{})", e.message, e.code));
     }
@@ -362,6 +380,16 @@ pub fn rename_in_escalations(
         .map(|(_, mut e)| {
             match &mut e {
                 Escalation::Pair(p) => {
+                    if let Some(fp) = refresh(&p.dependency, &p.fp) {
+                        p.fp = fp;
+                        changed = true;
+                    }
+                    if let (Some(o), Some(ofp)) = (&p.origin, &p.origin_fp)
+                        && let Some(fp) = refresh(o, ofp)
+                    {
+                        p.origin_fp = Some(fp);
+                        changed = true;
+                    }
                     for x in [&mut p.dependent, &mut p.dependency]
                         .into_iter()
                         .chain(p.origin.as_mut())

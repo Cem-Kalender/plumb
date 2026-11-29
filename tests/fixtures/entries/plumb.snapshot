@@ -1,0 +1,26 @@
+plumb-snapshot 1
+@ register-checks@CHK-2 3f8b235df7b9c3cec25a5def7e841df8
+| - CHK-2 Compare the access log size with yesterday's. <!-- plumb:requires rule-logging -->
+|   - Investigate a drop of more than half.
+|   - Record the result in the operations log.
+@ register-decisions@ADR-12 fefcf509631c9881f46a1f79a18860ac
+| | ADR-12 | Keep access logs seven years | accepted |
+@ register-standards#std-1 4262807a1d1725c47b5ea06ed67a93df
+| ## STD-1 Encryption at rest
+| <!-- plumb:anchor std-1 -->
+|
+| Data at rest is encrypted with a key held outside the storage system.
+|
+@ rule-logging ec847fe8b3db5cfc1a3b7f38393e1a96
+| ---
+| id: rule-logging
+| type: rule
+| title: Log access to customer records
+| ---
+| # Log access to customer records
+|
+| ## Scope
+| <!-- plumb:anchor scope -->
+| <!-- plumb:requires register-standards#std-1 -->
+|
+| Every read of a customer record is logged with the reader and the time.

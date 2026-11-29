@@ -1,0 +1,8 @@
+{"from": "policies-access-reporting-0002#scope", "to": "def-glossary", "text": "Glossary", "reason": "the common word, not the document"}
+{"from": "policies-audit-invoice-0007#scope", "to": "def-glossary", "text": "Glossary", "reason": "the common word, not the document"}
+{"from": "policies-export-training-0014#scope", "to": "def-risk-incident-0217", "text": "Ledger", "reason": "the common word, not the document"}
+{"from": "policies-incident-release-0017#scope", "to": "def-glossary", "text": "Glossary", "reason": "the common word, not the document"}
+{"from": "policies-leave-vendor-0019#scope", "to": "def-risk-incident-0217", "text": "Ledger", "reason": "the common word, not the document"}
+{"from": "policies-risk-security-0009#scope", "to": "def-risk-incident-0217", "text": "Ledger", "reason": "the common word, not the document"}
+{"from": "policies-training-approval-0012#scope", "to": "def-glossary", "text": "Glossary", "reason": "the common word, not the document"}
+{"from": "policies-training-invoice-0004#scope", "to": "def-risk-incident-0217", "text": "Ledger", "reason": "the common word, not the document"}

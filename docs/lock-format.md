@@ -1,10 +1,11 @@
-# Corpus files: `plumb.lock`, `plumb.snapshot`, `plumb.acks`, `plumb.escalations`
+# Corpus files: `plumb.lock`, `plumb.snapshot`, `plumb.acks`, `plumb.escalations`, `plumb.notlinks`
 
-All four files live at the corpus root and are committed. This page is the user-facing copy of
+All five files live at the corpus root and are committed. This page is the user-facing copy of
 the file-format contracts, which are authoritative: 001's
 `specs/001-plumb-consistency-cli/contracts/lock-format.md` (`plumb.lock`, `plumb.acks` version 1)
 and 002's `specs/002-agent-context/contracts/files.md` (`plumb.snapshot`, `plumb.escalations`,
-`plumb.acks` version 2). Fingerprints are defined in [canonicalization.md](canonicalization.md).
+`plumb.acks` version 2) and 006's `specs/006-corpus-onboarding/contracts/files.md` and
+`contracts/syntax.md` (`plumb.notlinks`, entry lines). Fingerprints are defined in [canonicalization.md](canonicalization.md).
 
 Covers 001 FR-019, FR-025–FR-030 and 002 FR-005, FR-014–FR-018, FR-022, FR-039, FR-053.
 
@@ -35,6 +36,15 @@ Covers 001 FR-019, FR-025–FR-030 and 002 FR-005, FR-014–FR-018, FR-022, FR-0
 | header | `plumb_lock` | first |
 | node | `node` (address), `path`, `fp`, and for file nodes only `src` (source hash) | by address, byte order |
 | edge | `edge` (source address), `type`, `to` | after all nodes; by (source, type, target) |
+
+006: with a numbering that sets `entries = true`, each table-row or list-item definition of a
+key is an entry node with the address `<doc-id>@<key>`, written as a node line without `src`:
+`{"node":"register-decisions@ADR-12","path":"docs/decisions.md","fp":"…"}`; its fingerprint
+covers the row, or the item up to its next sibling. In `plumb.snapshot` an entry that is a
+hard-reference target is a record `@ register-decisions@ADR-12 <fp>` with the entry's text.
+**Forward compatibility:** only such schemas produce entry lines, and plumb older than 006
+rejects a lock with them (as it rejects the schema); corpora without entries keep a lock that
+every earlier plumb reads.
 
 Nodes are written for every file and anchored section that is a graph node: addresses that are
 ambiguous (an ID declared by two files, an anchor declared twice in its file) and files without
@@ -159,6 +169,22 @@ simulate union-merged files for each row.
   `plumb ack --normalize`.
 - `plumb ack --prune` belongs on the main branch after `plumb lock`: pull requests need their
   acknowledgements for CI's comparison with the target branch's lock.
+
+## `plumb.notlinks`
+
+Not-a-link records (006, written by `plumb notlink`, `--prune`, `--normalize` and
+`plumb rename-id`) live in `plumb.notlinks` next to `plumb.acks`: one JSON line per record
+(`from`, `to`, `text`, `reason`) after the header `{"plumb_notlinks":1}`, sorted by
+(`from`, `to`, `text`), deduplicated, never written through a symbolic link. The format and its
+problems (`notlinks.not-canonical`, `notlinks.conflict`, `notlinks.malformed`, defined as the
+`acks.*` cases) are specified in
+[`specs/006-corpus-onboarding/contracts/files.md`](../specs/006-corpus-onboarding/contracts/files.md);
+`docs/mentions.md` ("Not a link") explains their use. Unlike `plumb.acks`, the file is read only
+by the mention commands (`mentions`, `notlink`, `status`), the advisory mention lists of
+`impact`, `requirements` and the post-edit hook, and `rename-id`; `validate`, `lock`, `stale`,
+`check` and the stop hook never read it, and its problems are never validation findings. Add
+`plumb.notlinks merge=union` to `.gitattributes` and run `plumb notlink --normalize` after a
+union merge.
 
 ## `plumb.escalations`
 

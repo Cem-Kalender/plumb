@@ -357,11 +357,20 @@ fn default_filter_keeps_every_requirements_result() {
     for (name, corpus) in common::corpora_with_schema() {
         // 004: the view fixtures are not part of this regression either.
         if [
+            // 006 US5: the numbering fixtures are not part of this regression.
+            "numbering",
             "mentions-",
             "coverage-",
             "nist-slice",
             "terms/mentions",
             "view-",
+            // 006: its fixtures are not part of this regression either.
+            "instruction-files",
+            "managed-block-broken",
+            "new-root-dir",
+            "onboarding",
+            "review-apply",
+            "entries",
         ]
         .iter()
         .any(|p| name.starts_with(p))

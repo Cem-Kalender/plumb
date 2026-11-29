@@ -77,11 +77,17 @@ where
             return code;
         }
     };
-    let input = if matches!(cli.command, Command::Hook { .. }) {
+    // 006: `mentions --apply -` reads the review file from stdin, likewise all of it first.
+    let reads_stdin = matches!(cli.command, Command::Hook { .. })
+        || matches!(&cli.command, Command::Mentions { apply: Some(f), .. } if f == "-");
+    let input = if reads_stdin {
         let mut bytes = Vec::new();
         match stdin.read_to_end(&mut bytes) {
             Ok(_) => Ok(String::from_utf8_lossy(&bytes).into_owned()),
-            Err(e) => Err(format!("cannot read the hook input: {}", e.kind())),
+            Err(e) if matches!(cli.command, Command::Hook { .. }) => {
+                Err(format!("cannot read the hook input: {}", e.kind()))
+            }
+            Err(e) => Err(format!("cannot read standard input: {}", e.kind())),
         }
     } else {
         Ok(String::new())
@@ -146,9 +152,19 @@ pub(crate) fn dispatch(
         }
         Command::Coverage(args) => commands::coverage::run(cli, env, args, out),
         Command::Mentions {
+            apply: Some(file), ..
+        } => commands::mentions::run_apply(cli, env, file, input, out),
+        Command::Mentions {
+            targets,
+            touched,
+            review: true,
+            ..
+        } => commands::mentions::run_review(cli, env, targets, *touched, out),
+        Command::Mentions {
             targets,
             touched,
             all,
+            ..
         } => commands::mentions::run(cli, env, targets, *touched, *all, out),
         Command::Stale {
             baseline,
@@ -163,6 +179,27 @@ pub(crate) fn dispatch(
         Command::Lock { check } => commands::lock::run(cli, env, *check, out),
         Command::Check => commands::check::run(cli, env, out),
         Command::Status => commands::status::run(cli, env, out),
+        Command::Notlink {
+            from,
+            to,
+            text,
+            reason,
+            prune,
+            normalize,
+        } => commands::notlink::run(
+            cli,
+            env,
+            commands::notlink::Args {
+                from: from.as_deref(),
+                to: to.as_deref(),
+                text: text.as_deref(),
+                reason: reason.as_deref(),
+                prune: *prune,
+                normalize: *normalize,
+            },
+            out,
+            err,
+        ),
         Command::Ack {
             dependent,
             on,
@@ -321,6 +358,21 @@ pub(crate) fn load(cli: &Cli, env: &Env<'_>, out: &mut dyn Write) -> Result<Corp
         .map_err(|LoadError::Schema(errors)| emit_errors(cli, out, errors))
 }
 
+/// [`load`] for the readers of `plumb.notlinks` (006 spec FR-025): the corpus with the file
+/// read by [`fs::load_notlinks`] (`strict` for the mention-state readers).
+pub(crate) fn load_reading_notlinks(
+    cli: &Cli,
+    env: &Env<'_>,
+    out: &mut dyn Write,
+    strict: bool,
+) -> Result<Corpus, i32> {
+    let mut corpus = load(cli, env, out)?;
+    if let Ok(root) = resolve_root(cli, env) {
+        fs::load_notlinks(&root, &mut corpus, strict);
+    }
+    Ok(corpus)
+}
+
 /// Input errors as output errors (paths are corpus-relative).
 pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
     errors
@@ -334,6 +386,7 @@ pub fn input_output_errors(errors: &[InputError]) -> Vec<OutputError> {
                 InputErrorKind::Lock => "lock".into(),
                 InputErrorKind::Acks => "acks".into(),
                 InputErrorKind::Escalations => "escalations".into(),
+                InputErrorKind::Notlinks => "notlinks".into(),
             },
             path: Some(e.path.clone()),
             line: e.line,
@@ -386,6 +439,10 @@ pub(crate) fn located_input_errors(
                 // 002 US2: the committed snapshot cannot be read (a malformed one has lines and
                 // is a content error; the baseline's snapshot is located by `stale`).
                 (InputErrorKind::Snapshot, None) if e.path == fs::SNAPSHOT_FILE => root
+                    .as_ref()
+                    .map(|r| (r.join(&e.path), "make it a readable regular file")),
+                // 006: `plumb.notlinks` cannot be read (a malformed one has lines).
+                (InputErrorKind::Notlinks, None) => root
                     .as_ref()
                     .map(|r| (r.join(&e.path), "make it a readable regular file")),
                 (InputErrorKind::InvalidPath, _) => root.as_ref().map(|r| {

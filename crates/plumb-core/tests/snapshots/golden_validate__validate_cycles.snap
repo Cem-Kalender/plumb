@@ -311,7 +311,8 @@ expression: env.to_json()
     "counts": {
       "cycle": 4
     },
-    "files": 14
+    "files": 14,
+    "plumb_owned_files": 0
   },
   "errors": []
 }

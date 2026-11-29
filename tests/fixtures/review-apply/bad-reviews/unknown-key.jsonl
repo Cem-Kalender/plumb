@@ -1,0 +1,4 @@
+{"plumb_review":1}
+{"from":"policies-access#scope","to":"def-glossary","text":"glossary","decision":"accept","type":"see-also"}
+{"from":"policies-access","to":"def-glossary","text":"Glossary","decision":"accept","type":"see-also"}
+{"from":"def-nothing","to":"def-glossary","text":"Glossary","decision":"reject","reason":"gone"}

@@ -895,7 +895,7 @@ fn post_edit_s3_shows_article_3_after_the_dependents() {
     let tail: Vec<&str> = ctx
         .lines()
         .rev()
-        .take(6)
+        .take(7)
         .collect::<Vec<_>>()
         .into_iter()
         .rev()
@@ -905,10 +905,11 @@ fn post_edit_s3_shows_article_3_after_the_dependents() {
         [
             "plumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:",
             r"direct 1 reg-late-payment-act#article-3 (hard) via rules/payment-terms.md:17 (rule-payment-terms#standard-term requires) — text: ## Article 3 — Maximum payment term\n<!-- plumb:anchor article-3 -->\n\nA payment term agreed between businesses shall not exceed 60 calendar days from the invoice\ndate. A longer term in a contract or in general terms and conditions is void.\n\n",
-            "Named without a declared reference (advisory; link it or mark it as a plain mention):",
+            "Named without a declared reference (advisory; link it, mark it as a plain mention, or record that it is not a link):",
             "- procedures/dunning.md:29 proc-dunning#step-2 names rule-payment-terms#standard-term",
             "  link: plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
             "  or mark: <!-- plumb:mention rule-payment-terms#standard-term -->",
+            "  or not a link: plumb notlink proc-dunning#step-2 rule-payment-terms#standard-term --text rule-payment-terms#standard-term --reason '<why it is not a link>'",
         ]
     );
     assert!(ctx.contains(&format!(
@@ -1295,8 +1296,7 @@ fn stop_blocked_names_escalated_passed_on_pair_with_origin() {
 
 // ---- 003 T023: the mention block of the post-edit hook (FR-010, contracts/cli.md) ----------
 
-const MENTION_HEAD: &str =
-    "Named without a declared reference (advisory; link it or mark it as a plain mention):";
+const MENTION_HEAD: &str = "Named without a declared reference (advisory; link it, mark it as a plain mention, or record that it is not a link):";
 
 /// US1 scenario 4: an edit of `procedures/dunning.md` (step 3) lists the unlinked mention in
 /// that file (`proc-dunning#step-2`, line 29), after the dependents and their declared-only
@@ -1310,7 +1310,7 @@ fn post_edit_lists_the_mentions_in_the_edited_file() {
         dir.path(),
         &stdin("post-edit.json", dir.path(), &file),
     ));
-    let tail: Vec<&str> = ctx.lines().rev().take(5).collect::<Vec<_>>();
+    let tail: Vec<&str> = ctx.lines().rev().take(6).collect::<Vec<_>>();
     assert_eq!(
         tail.into_iter().rev().collect::<Vec<_>>(),
         [
@@ -1319,6 +1319,7 @@ fn post_edit_lists_the_mentions_in_the_edited_file() {
             "- procedures/dunning.md:29 proc-dunning#step-2 names rule-payment-terms#standard-term",
             "  link: plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
             "  or mark: <!-- plumb:mention rule-payment-terms#standard-term -->",
+            "  or not a link: plumb notlink proc-dunning#step-2 rule-payment-terms#standard-term --text rule-payment-terms#standard-term --reason '<why it is not a link>'",
         ]
     );
 }
@@ -1418,5 +1419,97 @@ fn post_edit_mentions_never_displace_dependents() {
             "plumb: list truncated, {} more entries omitted. Full list: plumb impact --changed rules/fees.md; plumb mentions",
             150 - shown + 2
         )
+    );
+}
+
+/// 006 T030 (US2, FR-014): the mention block lists path mentions too, in the edited file
+/// (outbound) and, through the inbound prefilter, in another document naming the edited item by
+/// path. `rules/retention.md` (section `period`) gains a code span naming
+/// `procedures/dunning.md`, and `procedures/dunning.md` a link to `../rules/retention.md`; the
+/// edit is the S5 edit of `rule-retention#period`.
+#[test]
+fn post_edit_lists_path_mentions() {
+    let dir = invoicing_edit(
+        "rules/retention.md",
+        "for 7 years",
+        "for 5 years (see `procedures/dunning.md`)",
+    );
+    let dunning = dir.path().join("procedures/dunning.md");
+    let text = std::fs::read_to_string(&dunning).unwrap();
+    std::fs::write(
+        &dunning,
+        format!("{text}\nKeep the [retention rule](../rules/retention.md#period) in mind.\n"),
+    )
+    .unwrap();
+    let file = abs(dir.path(), "rules/retention.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    let head_at = ctx.find(MENTION_HEAD).unwrap_or_else(|| panic!("{ctx}"));
+    let entries: Vec<&str> = ctx[head_at..]
+        .lines()
+        .filter(|l| l.starts_with("- "))
+        .collect();
+    let last = text.lines().count() + 2;
+    assert_eq!(
+        entries,
+        [
+            "- rules/retention.md:13 rule-retention#period names proc-dunning".to_string(),
+            format!(
+                "- procedures/dunning.md:{last} proc-dunning#step-3 names rule-retention#period"
+            ),
+        ]
+    );
+}
+
+const UNDEFINED_HEAD: &str = "Cites keys that no register defines (advisory unless the numbering makes them findings; define the key, correct the citation, or record that it is intentional):";
+
+/// 006 T057 (FR-036): the post-edit block lists the open undefined citations of the edited
+/// file only: editing `policies/retention.md` lists its five, never `policies/archive.md`'s or
+/// `procedures/intake.md`'s; editing the register `docs/decisions.md` lists none, although other
+/// files cite keys of it that it does not define (no inbound undefined citations), while its
+/// inbound `key` mentions are listed.
+#[test]
+fn post_edit_lists_the_undefined_citations_of_the_edited_file_only() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("numbering"), dir.path());
+    let file = abs(dir.path(), "policies/retention.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    let head_at = ctx.find(UNDEFINED_HEAD).unwrap_or_else(|| panic!("{ctx}"));
+    let entries: Vec<&str> = ctx[head_at..]
+        .lines()
+        .skip(1)
+        .take_while(|l| l.starts_with("- ") || l.starts_with("  "))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            "- policies/retention.md:12 pol-retention#scope cites ADR-100 (numbering adr), not defined; nearest defined: ADR-98, ADR-99",
+            "  or intentional: plumb notlink pol-retention#scope adr:ADR-100 --text ADR-100 --reason '<why the key is cited although no register defines it>'",
+            "- policies/retention.md:12 pol-retention#scope cites ADR-123 (numbering adr), not defined; nearest defined: ADR-98, ADR-99",
+            "  or intentional: plumb notlink pol-retention#scope adr:ADR-123 --text ADR-123 --reason '<why the key is cited although no register defines it>'",
+            "- policies/retention.md:18 pol-retention#controls cites B30 (numbering b-policies), not defined; nearest defined: B10, B20",
+            "  or intentional: plumb notlink pol-retention#controls b-policies:B30 --text B30 --reason '<why the key is cited although no register defines it>'",
+            "- policies/retention.md:18 pol-retention#controls cites KPI-9 (numbering kpi), not defined; nearest defined: KPI-3, KPI-4",
+            "  or intentional: plumb notlink pol-retention#controls kpi:KPI-9 --text KPI-9 --reason '<why the key is cited although no register defines it>'",
+            "- policies/retention.md:20 pol-retention#controls cites CTL-9 (numbering ctl), not defined; nearest defined: CTL-2, CTL-3",
+        ]
+    );
+    let file = abs(dir.path(), "docs/decisions.md");
+    let ctx = context(&hook(
+        "post-edit",
+        dir.path(),
+        &stdin("post-edit.json", dir.path(), &file),
+    ));
+    assert!(!ctx.contains(UNDEFINED_HEAD), "{ctx}");
+    assert!(
+        ctx.contains("- rules/access.md:8 rule-access names register-decisions#log"),
+        "{ctx}"
     );
 }

@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.1.2 — spec 006: onboarding an existing knowledge base
+
+- **Instruction files in the corpus**: `examples/schema/plumb.toml` no longer excludes
+  `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` and declares the `instructions` document type
+  (`dir = "."`). plumb's managed block in any corpus file is plumb's own: it is left out of
+  fingerprints, source hashes, `plumb.snapshot` texts, sections, mentions and markers, so
+  rewriting it never makes a file touched or stale. New findings `managed-block.damaged`
+  (damaged markers) and `marker.in-managed-block` (a `plumb:` marker inside the block). A
+  corpus file holding only the block is plumb-owned, not a document: `validate` counts it in
+  the new field `plumb_owned_files`. A block written before the frontmatter gives
+  `frontmatter.missing` with the fix "move plumb's block below the frontmatter".
+- **`plumb plugin`**: no longer refused with `plugin-in-corpus` for `AGENTS.md` and `GEMINI.md`
+  (other generated paths keep the refusal). On a first block write into a locked, untouched
+  corpus file it also refreshes that file's `src` in `plumb.lock` and its `plumb.snapshot`
+  records in the same write; the result's `paths` then lists them with the new kinds `lock` and
+  `snapshot` (only when their bytes change; never with `--check`). New exit-5 refusals (code
+  `managed-block`) when its line-based block location and the corpus reading disagree, or when
+  an appended block would not be read as a block; and when such a first write is planned and
+  `plumb.lock` or `plumb.snapshot` cannot be read. Paths outside the corpus are written first,
+  exactly as before; the corpus block files with `plumb.lock`/`plumb.snapshot` last, in one
+  batch.
+- **Upgrading from 0.1.1**: a schema that still excludes the instruction files behaves exactly
+  as in 0.1.1. To include them: remove them from `[corpus] exclude`, add the `instructions`
+  type, run `plumb validate` and follow its fixes (frontmatter first in each file), run
+  `plumb plugin` again, then `plumb lock`. Nothing is migrated automatically and no file is
+  rewritten by an upgrade.
+- **`frontmatter.missing`**: the fix shows the frontmatter to add and lists the schema's
+  document types.
+- **Fix, `plumb new`**: a document type with `dir = "."` writes `<slug>.md` at the corpus root;
+  it panicked before.
+- **Not-a-link records** (`plumb.notlinks`): `plumb notlink <from> <to> --text <text> --reason
+  <why>` records that a mention is not a link, without editing the text; `--prune` removes
+  records whose mention is gone, `--normalize` repairs a union merge (add `plumb.notlinks
+  merge=union` to `.gitattributes`). A recorded mention has the new status `dismissed`: listed
+  only by `plumb mentions --all`, never by the hooks, `impact`, `requirements` or MCP, and not
+  counted as unlinked by `status`. Mentions gain `notlink_command`; the `mentions` result gains
+  `counts.dismissed`, `unused_notlinks` and `notlinks_problems`; `impact`, `requirements` and
+  `status` gain `notlinks_problems` (only when there are problems), `rename-id` too for the
+  malformed lines it kept. New MCP tool `notlink`. Only the mention commands, the advisory lists
+  of `impact`, `requirements` and the post-edit hook, and `rename-id` read the file: `validate`,
+  `lock`, `stale`, `check` and the stop hook never do.
+- **Scoped and case-insensitive names**: an entry of `[mentions] names` may be a table
+  `{ field, scope, case }`; `scope` lists path globs and `type:<doc_type>` entries of the
+  mentioning files, `case = "ignore"` matches every spelling. A value is ambiguous only in the
+  files that see several of its documents.
+- **Path mentions**: a code span or link destination that names a corpus file (relative to the
+  file, or to the corpus root with a leading `/`; a `#fragment` naming an anchor names the
+  section) is a mention of kind `path`, advisory like every mention.
+- **Numberings** (`[numberings.<name>]`): keys such as `ADR-12` defined in register documents
+  (top-level table rows, list items, headings) and cited anywhere in scope; a citation is a
+  mention of kind `key`, an undefined key an undefined citation (`undefined` in the `mentions`
+  and `status` results, the finding `citation.undefined` only with `undefined = "finding"`).
+  New findings `numbering.duplicate`, `numbering.unknown-register`.
+- **Review and apply**: `plumb mentions --review` writes one line per suggestion;
+  `plumb mentions --apply <file|->` links every accept as `plumb link` would and records every
+  reject as `plumb notlink` would, all or nothing (`review.*` refusals). MCP: `mentions` with
+  `review: true`, `mentions_apply`.
+- **Entries** (`entries = true` on a numbering): table-row and list-item definitions are graph
+  nodes with the address `<doc-id>@<key>`, accepted by every command that takes an address; a
+  reference marker may stand inside an entry.
+- **Changed rule code**: a reference target `<id>@<key>` is now an entry address in every
+  corpus. One that names no entry is `ref.unknown-target` (it was `ref.malformed` in 0.1.1),
+  also in corpora without numberings; the exit code is unchanged.
+- **New input error**: `plumb mentions`, `plumb status` and `plumb notlink` exit 5 when
+  `plumb.notlinks` has a malformed line or cannot be read (their MCP tools return `isError` with
+  `exit_code: 5`); `impact` and `requirements` report it in `notlinks_problems` with
+  `complete: false` instead, and the post-edit hook adds a notice line.
+- **Format 1, additive**: new mention kinds `path` and `key`, the status `dismissed`, node kind
+  `entry`, and the result fields listed above; no existing field or exit code changed (pinned by
+  `sc010_only_additive_differences_from_0_1_1` against 0.1.1 on every pre-006 fixture).
+- **Forward compatibility**: a lock or snapshot with entry lines, produced only by schemas with
+  `entries = true`, is rejected by plumb older than 006 (which also rejects such a schema).
+  Corpora without entries keep a lock every earlier plumb reads.
+- **Performance**: on the 2,000-file onboarding corpus, validation, `mentions` and the post-edit
+  hook stay far below their budgets. `mentions --apply` of 1,500 decisions is 444 ms of plumb's
+  work; end to end it takes about 2.5 s on macOS, because every written file is flushed to disk
+  as with any other plumb write. The spec's apply budget excludes that flush (FR-063;
+  docs/benchmarks.md, "T067"). On corpora without the 006 features, the instruction-count
+  benchmarks stay within 3% of 0.1.1.
+- Generated hook and MCP commands carry `--expect-version 0.1.2`: after upgrading, run
+  `plumb plugin` (with your `--host` options) again and commit the result.
+
 ## 0.1.1
 
 - **Example schema**: `examples/schema/plumb.toml` excludes the agent instruction files

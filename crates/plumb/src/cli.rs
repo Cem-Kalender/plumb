@@ -69,17 +69,27 @@ pub enum Command {
     },
     /// Which X nodes have no path to (upstream) or from (downstream) any Y node (003).
     Coverage(crate::commands::coverage::CoverageArgs),
-    /// Text that names a document, section, configured name or defined term without a declared
-    /// reference (advisory; never a failure). Targets narrow to the mentioning items in a file
+    /// Text that names a document, section, configured name or defined term, or a path in a code
+    /// span or link that names a corpus file, without a declared reference (advisory; never a
+    /// failure). Targets narrow to the mentioning items in a file
     /// path, document ID or section address.
     Mentions {
         targets: Vec<String>,
         /// Only mentioning items in files changed since the baseline lock.
         #[arg(long)]
         touched: bool,
-        /// Also list linked and marked mentions and unused mention markers.
-        #[arg(long)]
+        /// Also list linked, marked and dismissed mentions, unused mention markers and unused
+        /// not-a-link records.
+        #[arg(long, conflicts_with_all = ["review", "apply"])]
         all: bool,
+        /// Write the unlinked mentions as a review file (JSON Lines) to stdout, one line per
+        /// suggestion with `"decision": null`, to decide and pass to --apply.
+        #[arg(long, conflicts_with = "apply")]
+        review: bool,
+        /// Apply a reviewed file (`-` reads stdin): each accept is linked as `plumb link`
+        /// would, each reject recorded as `plumb notlink` would; all or nothing.
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["targets", "touched"])]
+        apply: Option<String>,
     },
     /// Stale dependents and their status.
     Stale {
@@ -115,6 +125,24 @@ pub enum Command {
         caveat: Option<String>,
         #[arg(long)]
         prune: bool,
+        #[arg(long)]
+        normalize: bool,
+    },
+    /// Record that a mention is not a link (plumb.notlinks); prune or normalize the records.
+    Notlink {
+        /// The mentioning item (`<id>` or `<id>#<anchor>`).
+        from: Option<String>,
+        /// The mentioned item.
+        to: Option<String>,
+        /// The mention's text, exactly as `plumb mentions` shows it.
+        #[arg(long)]
+        text: Option<String>,
+        #[arg(long)]
+        reason: Option<String>,
+        /// Remove the records that no longer apply to a mention.
+        #[arg(long)]
+        prune: bool,
+        /// Rewrite plumb.notlinks in canonical form (after a union merge).
         #[arg(long)]
         normalize: bool,
     },
@@ -290,6 +318,7 @@ impl Command {
             Command::Status => "status",
             Command::Lock { .. } => "lock",
             Command::Ack { .. } => "ack",
+            Command::Notlink { .. } => "notlink",
             Command::Escalate { .. } => "escalate",
             Command::New { .. } => "new",
             Command::Link { .. } => "link",

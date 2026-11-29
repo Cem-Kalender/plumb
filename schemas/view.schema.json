@@ -340,7 +340,12 @@
         "acks.malformed",
         "escalations.not-canonical",
         "escalations.conflict",
-        "escalations.malformed"
+        "escalations.malformed",
+        "marker.in-managed-block",
+        "managed-block.damaged",
+        "numbering.duplicate",
+        "numbering.unknown-register",
+        "citation.undefined"
       ]
     },
     "RelPath": {

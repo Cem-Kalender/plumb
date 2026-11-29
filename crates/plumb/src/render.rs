@@ -104,6 +104,12 @@ pub fn validate_summary(v: &Validation) -> String {
             plural(r.files, "file", "files")
         ),
     };
+    if r.plumb_owned_files > 0 {
+        s.push_str(&format!(
+            " ({} with only plumb's block skipped)",
+            plural(r.plumb_owned_files, "file", "files")
+        ));
+    }
     if !v.complete {
         s.push_str(" (incomplete: some input could not be processed)");
     }
@@ -154,7 +160,15 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
     for m in &r.mentions {
         lines.extend(mention_lines(Some(IMPACT_MENTION), m));
     }
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines
+}
+
+/// 006 FR-025: one line per problem of `plumb.notlinks`.
+pub fn notlinks_problem_lines(p: &[plumb_core::notlinks::NotlinksProblem]) -> Vec<String> {
+    p.iter()
+        .map(|p| format!("plumb.notlinks: {}: {}", p.code, esc(&p.message)))
+        .collect()
 }
 
 /// 003 FR-026 (contracts/guide.md "Output wording"): the last line of `impact`,
@@ -199,6 +213,10 @@ pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> 
     if m.status == MentionStatus::Unlinked {
         lines.push(format!("  link:  {}", esc(&m.link_command)));
         lines.push(format!("  or mark as a plain mention:  {}", m.marker));
+        lines.push(format!(
+            "  or record as not a link:  {}",
+            esc(&m.notlink_command)
+        ));
     }
     lines
 }
@@ -233,6 +251,65 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
             docs.join(", ")
         ));
     }
+    // 006 FR-034, FR-036: undefined citations, then keys defined in several registers in scope.
+    for u in &r.undefined {
+        lines.extend(undefined_lines(u));
+    }
+    for a in &r.ambiguous_keys {
+        let defs: Vec<&str> = a.definitions.iter().map(|d| d.as_str()).collect();
+        lines.push(format!(
+            "ambiguous key `{}` (numbering {}): defined in {}; never matched",
+            esc(&a.key),
+            a.numbering,
+            defs.join(", ")
+        ));
+    }
+    // 006 FR-023: records that dismiss nothing (`--all`).
+    for u in &r.unused_notlinks {
+        lines.push(format!(
+            "unused not-a-link record plumb.notlinks:{}  {} names {} ({}); remove with plumb notlink --prune",
+            u.line,
+            u.from,
+            esc(&u.to),
+            esc(&serde_json::to_string(&u.text).expect("strings serialize"))
+        ));
+    }
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
+    lines
+}
+
+/// One undefined citation (006 FR-034): `<path>:<line>:<column>  <source> cites <key>
+/// (numbering <n>), not defined[; nearest defined: <keys>]`, then for an open citation of an
+/// advisory numbering the not-a-link command; a dismissed one ends in `, not a link`.
+pub fn undefined_lines(u: &plumb_core::mentions::UndefinedCitation) -> Vec<String> {
+    use plumb_core::mentions::CitationStatus;
+    let mut first = format!(
+        "{}:{}:{}  {} cites {} (numbering {}), not defined",
+        esc(u.path.as_str()),
+        u.line,
+        u.column,
+        u.source,
+        esc(&u.text),
+        u.numbering
+    );
+    if !u.hint.is_empty() {
+        let hint: Vec<String> = u.hint.iter().map(|h| esc(h)).collect();
+        first.push_str(&format!("; nearest defined: {}", hint.join(", ")));
+    }
+    if u.status == CitationStatus::Dismissed {
+        first.push_str(", not a link");
+        return vec![first];
+    }
+    let mut lines = vec![first];
+    match &u.notlink_command {
+        Some(c) => lines.push(format!(
+            "  define the key, correct the citation, or record it as intentional:  {}",
+            esc(c)
+        )),
+        None => lines.push(
+            "  define the key in a register or correct the citation (a validation finding)".into(),
+        ),
+    }
     lines
 }
 
@@ -261,8 +338,14 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
             )
         ));
     }
+    // 006: dismissed mentions are counted only when there are any (the 003 line otherwise).
+    let dismissed = if r.counts.dismissed > 0 {
+        format!(", {} not a link", r.counts.dismissed)
+    } else {
+        String::new()
+    };
     let mut s = format!(
-        "{} ({} linked, {} marked). Mentions are advisory: they never fail validate, check, lock or CI.",
+        "{} ({} linked, {} marked{dismissed}). Mentions are advisory: they never fail validate, check, lock or CI.",
         plural(r.counts.unlinked, "unlinked mention", "unlinked mentions"),
         r.counts.linked,
         r.counts.marked
@@ -271,11 +354,30 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
         s.push_str(" (incomplete: some input could not be processed)");
     }
     lines.push(s);
+    // 006 FR-036: only when there are undefined citations (the 003 line otherwise).
+    if r.counts.undefined + r.counts.undefined_dismissed > 0 {
+        let dismissed = if r.counts.undefined_dismissed > 0 {
+            format!(
+                " ({} recorded as intentional)",
+                r.counts.undefined_dismissed
+            )
+        } else {
+            String::new()
+        };
+        lines.push(format!(
+            "{}{dismissed}.",
+            plural(
+                r.counts.undefined,
+                "citation of an undefined key",
+                "citations of undefined keys"
+            )
+        ));
+    }
     lines
 }
 
 /// `error: <rule>: <message> [<value>] — fix: <fix>` for a refused target.
-fn target_error_line(e: &TargetError) -> String {
+pub(crate) fn target_error_line(e: &TargetError) -> String {
     let mut s = format!(
         "error: {}: {} [{}] — fix: {}",
         e.rule.as_str(),
@@ -365,6 +467,7 @@ pub fn requirements_lines(r: &RequirementsResult) -> Vec<String> {
     for m in &r.mentions {
         lines.extend(mention_lines(Some(REQUIREMENTS_MENTION), m));
     }
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines
 }
 
@@ -665,6 +768,48 @@ pub fn refusal_line(r: &Refusal) -> String {
     s
 }
 
+/// `notlink` text output (as `ack`'s): one line per added or pruned record, the refusal, the
+/// problems of `plumb.notlinks`, and a summary line.
+pub fn notlink_lines(r: &plumb_core::notlinks::NotlinkResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(x) = &r.refused {
+        lines.push(format!(
+            "plumb notlink: refused ({}): {}",
+            x.code,
+            esc(&x.message)
+        ));
+        lines.extend(notlinks_problem_lines(&r.notlinks_problems));
+        return lines;
+    }
+    let entry = |n: &plumb_core::notlinks::Notlink| {
+        format!(
+            "{} names {} ({}) — {}",
+            n.from,
+            esc(&n.to),
+            esc(&serde_json::to_string(&n.text).expect("strings serialize")),
+            esc(&n.reason)
+        )
+    };
+    for n in &r.added {
+        lines.push(format!("not a link: {}", entry(n)));
+    }
+    for n in &r.pruned {
+        lines.push(format!("pruned: {}", entry(n)));
+    }
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
+    lines.push(format!(
+        "plumb notlink: {} added, {} pruned{}",
+        r.added.len(),
+        r.pruned.len(),
+        if r.normalized {
+            ", plumb.notlinks normalized"
+        } else {
+            ""
+        }
+    ));
+    lines
+}
+
 /// `ack` text output: one line per added or pruned entry, the refusal, and a summary line.
 pub fn ack_lines(r: &plumb_core::acks::AckResult) -> Vec<String> {
     let mut lines = Vec::new();
@@ -924,6 +1069,20 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
         "Unlinked mentions: {} in touched files, {} in the corpus (plumb mentions --touched).",
         r.mentions.touched, r.mentions.corpus
     ));
+    // 006 FR-036: its own advisory line, only when there are any; never a next step.
+    let u = &r.mentions.undefined;
+    if u.touched + u.corpus > 0 {
+        lines.push(format!(
+            "{} in touched files, {} in the corpus (advisory; plumb mentions --touched).",
+            plural(
+                u.touched,
+                "citation of an undefined key",
+                "citations of undefined keys"
+            ),
+            u.corpus
+        ));
+    }
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     if !r.inert_escalations.is_empty() {
         lines.push(format!(
             "Escalations that no longer apply ({}); remove them with plumb escalate --prune:",
@@ -967,6 +1126,7 @@ pub fn plugin_lines(r: &plumb_core::plugin::PluginResult) -> Vec<String> {
             let what = match p.kind.as_str() {
                 "keys" => " (plumb's keys)",
                 "block" => " (plumb's block)",
+                "lock" | "snapshot" => " (refreshed for plumb's first block)",
                 _ => "",
             };
             format!("{} {}{what}", p.state, esc(&p.path))
@@ -1202,6 +1362,49 @@ pub fn view_lines(
     lines
 }
 
+/// 006 `plumb mentions --apply` (contracts/cli.md "Text output"): the refused lines, or the
+/// written paths and the counts.
+pub fn apply_lines(r: &plumb_core::review::ApplyResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(x) = &r.refused {
+        lines.push(format!(
+            "plumb mentions --apply: refused, nothing written: {}",
+            plural(x.lines.len(), "bad line", "bad lines")
+        ));
+        for l in &x.lines {
+            let rule = l
+                .rule
+                .map(|r| format!(" ({})", r.as_str()))
+                .unwrap_or_default();
+            lines.push(format!(
+                "line {}: {}{rule}: {}",
+                l.line,
+                l.code,
+                esc(&l.message)
+            ));
+        }
+        lines.extend(notlinks_problem_lines(&r.notlinks_problems));
+        return lines;
+    }
+    if r.edits.is_empty() {
+        lines.push("plumb mentions --apply: nothing to change".into());
+    }
+    for x in &r.edits {
+        let verb = if x.kind == "create" {
+            "created"
+        } else {
+            "modified"
+        };
+        lines.push(format!("{verb} {}", esc(x.path.as_str())));
+    }
+    lines.push(format!(
+        "{} accepted, {} rejected, {} already linked, {} already dismissed, {} undecided",
+        r.accepted, r.rejected, r.already_linked, r.already_dismissed, r.undecided
+    ));
+    lines.extend(notlinks_problem_lines(&r.notlinks_problems));
+    lines
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1222,6 +1425,7 @@ mod tests {
                 cycles: vec![],
                 counts: Default::default(),
                 files,
+                plumb_owned_files: 0,
             },
             complete: true,
             errors: vec![],

@@ -336,10 +336,12 @@ pub fn post_edit(
     if input.edited.is_empty() {
         return silent();
     }
-    let (root, corpus) = match load(cli, env) {
+    let (root, mut corpus) = match load(cli, env) {
         Ok(x) => x,
         Err(errors) => return post_error(error_lines(&errors), errors),
     };
+    // 006 FR-025 (b): read for the mention block only; problems never block the hook.
+    crate::fs::load_notlinks(&root, &mut corpus, false);
     let cwd = input.cwd.as_deref().unwrap_or(&env.cwd);
     // The edited paths below the corpus root, each once, in input order.
     let mut seen = std::collections::BTreeSet::new();
@@ -529,11 +531,32 @@ fn file_text(
     } else {
         plumb_core::mentions::innermost_items(parsed, &r.changed)
     };
-    let (outbound, inbound) = plumb_core::mentions::post_edit(corpus, parsed, &rel_path, &items);
+    let plumb_core::mentions::PostEditMentions {
+        outbound,
+        inbound,
+        undefined,
+    } = plumb_core::mentions::post_edit_block(corpus, parsed, &rel_path, &items);
+    // 006 FR-025 (b): a malformed `plumb.notlinks` line: one notice line in the mention block,
+    // and the output is incomplete (dismissed mentions may be listed).
+    let (problems, notlinks_ok) = plumb_core::notlinks::advisory_state(corpus);
+    if !notlinks_ok {
+        let first = problems.iter().find(|p| p.is_malformed());
+        blocks.push(Block {
+            head: Some(format!(
+                "plumb: plumb.notlinks is malformed{}, so mentions recorded as not a link may be listed below; fix it by hand (plumb mentions shows the problems).",
+                first
+                    .and_then(|p| p.line)
+                    .map(|l| format!(" (line {l})"))
+                    .unwrap_or_default()
+            )),
+            entries: Vec::new(),
+            command: String::new(),
+        });
+    }
     if !outbound.is_empty() || !inbound.is_empty() {
         blocks.push(Block {
             head: Some(
-                "Named without a declared reference (advisory; link it or mark it as a plain mention):"
+                "Named without a declared reference (advisory; link it, mark it as a plain mention, or record that it is not a link):"
                     .to_string(),
             ),
             entries: outbound
@@ -541,20 +564,53 @@ fn file_text(
                 .chain(&inbound)
                 .map(|m| {
                     format!(
-                        "- {}:{} {} names {}\n  link: {}\n  or mark: {}",
+                        "- {}:{} {} names {}\n  link: {}\n  or mark: {}\n  or not a link: {}",
                         render::esc(m.path.as_str()),
                         m.line,
                         m.source,
                         m.target,
                         render::esc(&m.link_command),
-                        m.marker
+                        m.marker,
+                        render::esc(&m.notlink_command)
                     )
                 })
                 .collect(),
             command: "plumb mentions".into(),
         });
     }
-    (head, blocks, run.complete)
+    // 006 FR-036: the undefined citations in the edited file only (never inbound ones), under
+    // the same cap.
+    if !undefined.is_empty() {
+        blocks.push(Block {
+            head: Some(
+                "Cites keys that no register defines (advisory unless the numbering makes them findings; define the key, correct the citation, or record that it is intentional):"
+                    .to_string(),
+            ),
+            entries: undefined
+                .iter()
+                .map(|u| {
+                    let mut e = format!(
+                        "- {}:{} {} cites {} (numbering {}), not defined",
+                        render::esc(u.path.as_str()),
+                        u.line,
+                        u.source,
+                        render::esc(&u.text),
+                        u.numbering
+                    );
+                    if !u.hint.is_empty() {
+                        let hint: Vec<String> = u.hint.iter().map(|h| render::esc(h)).collect();
+                        e.push_str(&format!("; nearest defined: {}", hint.join(", ")));
+                    }
+                    if let Some(c) = &u.notlink_command {
+                        e.push_str(&format!("\n  or intentional: {}", render::esc(c)));
+                    }
+                    e
+                })
+                .collect(),
+            command: "plumb mentions".into(),
+        });
+    }
+    (head, blocks, run.complete && notlinks_ok)
 }
 
 fn stop_error(lines: Vec<String>, errors: Vec<OutputError>) -> HookOutput {

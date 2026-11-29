@@ -1,0 +1,17 @@
+---
+source: crates/plumb/tests/cli_instruction_files.rs
+expression: v
+---
+{
+  "plumb_format": 1,
+  "command": "validate",
+  "complete": true,
+  "result": {
+    "findings": [],
+    "cycles": [],
+    "counts": {},
+    "files": 6,
+    "plumb_owned_files": 1
+  },
+  "errors": []
+}

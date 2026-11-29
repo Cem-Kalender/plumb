@@ -566,7 +566,7 @@ expression: env.to_json()
         "line": 3,
         "value": "definiton",
         "message": "unknown document type `definiton`",
-        "fix": "use one of the types in plumb.toml: definition, procedure, regulation, rule",
+        "fix": "use one of the types in plumb.toml: definition, instructions, procedure, regulation, rule",
         "suggestion": "definition",
         "related": [],
         "escalation_question": null
@@ -597,7 +597,7 @@ expression: env.to_json()
         "line": 1,
         "value": "",
         "message": "file has no frontmatter block",
-        "fix": "start the file with a `---` block containing at least `id` and `type`, or exclude it from the corpus in plumb.toml",
+        "fix": "start the file with a `---` block containing at least `id` and `type` (`---`, `id: <prefix>-<slug>`, `type: <document type>`, `---`; document types in plumb.toml: definition, instructions, procedure, regulation, rule), or exclude it from the corpus in plumb.toml",
         "related": [],
         "escalation_question": null
       },
@@ -617,7 +617,7 @@ expression: env.to_json()
         "line": 1,
         "value": "",
         "message": "the frontmatter has no `type`",
-        "fix": "add `type: <doc-type>`; known types: definition, procedure, regulation, rule",
+        "fix": "add `type: <doc-type>`; known types: definition, instructions, procedure, regulation, rule",
         "related": [],
         "escalation_question": null
       },

@@ -8,7 +8,8 @@ stop hook, and never change a finding, an exit code, a graph edge, a dependent o
 result.
 
 Specification: `specs/003-agent-knowledge-access/` (spec.md FR-001–FR-013,
-contracts/syntax.md, contracts/cli.md).
+contracts/syntax.md, contracts/cli.md); path mentions: `specs/006-corpus-onboarding/` (spec.md
+FR-010–FR-014, contracts/syntax.md "Path mentions").
 
 ## What counts as a mention
 
@@ -17,20 +18,59 @@ contracts/syntax.md, contracts/cli.md).
 | address | an unambiguous document ID, or `<id>#<anchor>` of an unambiguous section (a `#anchor` that is no section of that document falls back to the ID) | exact | the characters around it are not ASCII letters, digits, `-` or `_` |
 | name | a value of a field listed in `[mentions] names` (each item of a list field), carried by exactly one document | exact | as for addresses, at each end of the value whose character there is a letter, digit, `-` or `_` (a value such as `§ 4` or `(A)` is its own boundary at its non-letter end) |
 | term | a term declared in exactly one file (the `[terms]` field), only with `[mentions] terms` | case-insensitive; any whitespace run counts as one space | the characters around it are not Unicode letters or digits |
+| path | an inline code span holding only a path, or a link or image destination, that resolves to a corpus file (see [Paths](#paths)) | exact, byte for byte | the whole code span or destination |
+| key | a citation of a key that a register of a numbering defines (see [Numberings](#numberings)) | the numbering's `case` (ASCII only) | as for addresses |
 
-Scanned: body text, headings, list items, table cells (each cell on its own), link text, and the
-text between inline HTML tags. Not scanned: frontmatter, code spans, fenced and indented code,
-HTML comments (all plumb markers), the HTML tags themselves, link and image destinations,
-image text, autolinks. Text split by emphasis (`**late** fee`) is joined.
+Scanned for addresses, names and terms: body text, headings, list items, table cells (each cell
+on its own), link text, and the text between inline HTML tags. Not scanned: frontmatter, code
+spans, fenced and indented code, HTML comments (all plumb markers), the HTML tags themselves,
+link and image destinations, image text, autolinks. Text split by emphasis (`**late** fee`) is
+joined. Code spans and link and image destinations are read for paths only, so a path mention
+never overlaps another mention; a link such as `[rule-x](rules/x.md)` gives an address mention
+(its text) and a path mention (its destination), and one declared reference links both.
 
 Matches never overlap: the earliest-starting match wins, then the longest; at equal start and
-length an address wins over a name and a name over a term. Not a mention: the item's own file
+length an address wins over a key, a key over a name and a name over a term. Not a mention: the item's own file
 or one of its sections, and the document's own names and terms. An ID or anchor declared twice,
 and a name carried by two documents, are never matched (ambiguous names are listed).
 
 The **mentioning item** is the innermost anchored section containing the text, or the file.
 The **mentioned item** is the section or file the address names, the document carrying the
-name, or the file declaring the term.
+name, the file declaring the term, or the file (or section) the path names.
+
+## Paths
+
+A path mention is read from exactly two places:
+
+- an **inline code span** whose whole content (spaces around it removed) is a path, as
+  instruction files usually write them: `` `docs/decisions.md` ``; its position is the start of
+  the content;
+- the **destination of a markdown link or image**, inline (`[the register](../docs/decisions.md)`,
+  position: the start of the destination) or reference-style (`[the register][reg]` with
+  `[reg]: ../docs/decisions.md`, position: the link; a definition no link uses gives nothing).
+
+A path is `/`-separated segments ending in a file name with a `.` (`docs/decisions.md`,
+`../rules/x.md`, `/rules/x.md`); a link destination may add `#<fragment>`. Not a path: anything
+with a URL scheme or a `:` (`https://…`, `docs/x.md:12`), a query `?`, whitespace (a sentence in a
+code span), glob characters (`*`, `?`, `[`, `]`), a trailing `/`, or a backslash. Destinations are
+taken as written: `my%20file.md` is not decoded, so it names only a file literally called
+`my%20file.md`. (A link destination is read as Markdown reads it: backslash escapes and
+entities such as `&amp;` are decoded first; percent-encoding never is.) A last segment of `.` or
+`..` (`docs/x.md/.`) is not a file name and not a path.
+
+Resolution: relative to the mentioning file's directory first (as markdown renderers do), then
+relative to the corpus root (as instruction files usually write paths); a leading `/` means the
+corpus root only. `.` and `..` are normalized; a path that leaves the corpus root names nothing.
+Matching is byte-exact, also on case-insensitive file systems (`Docs/X.md` does not name
+`docs/x.md`). A path that names no file, an excluded or non-corpus file, or a file without a
+usable, unambiguous ID is no mention and no finding. A fragment equal to an anchor of that file
+names that section; any other fragment (a heading slug) is ignored and the file is meant.
+
+`text` is the path as written (for a link, without its `#fragment`). Not sources: fenced and
+indented code blocks, autolinks, raw HTML, HTML comments, frontmatter, and plumb's managed block
+in instruction files. A `plumb:` comment inside a code span is code, never a marker. The file's
+own path is a self mention and not reported. A markdown link still never declares a reference:
+path mentions are advisory like every mention.
 
 ## Linked, marked, unlinked
 
@@ -39,13 +79,15 @@ A mention of item T in mentioning item N is
 1. **linked** when N, a section enclosing N, or N's file declares a reference of any type (hard
    or soft, frontmatter or marker) to T, to a node enclosing T, or to a node inside T;
 2. else **marked** when a mention marker naming T or a node enclosing T applies to it;
-3. else **unlinked**.
+3. else **dismissed** when `plumb.notlinks` has a record with its key (below);
+4. else **unlinked**.
 
-Only unlinked mentions are reported by default.
+Only unlinked mentions are reported by default; `--all` also lists linked, marked and dismissed
+ones.
 
 ## Resolving a mention
 
-Each unlinked mention comes with both resolutions:
+Each unlinked mention comes with three resolutions:
 
 - **Declare the reference** when the text depends on or refers to the named item:
   `plumb link <source> <type> <target>`. Whether the reference is hard (changes to the target
@@ -74,7 +116,158 @@ Each unlinked mention comes with both resolutions:
   does not parse is `marker.malformed`. `plumb rename-id` rewrites mention markers like
   reference markers.
 
-There is no other way to dismiss a mention: no ignore list, no configuration.
+- **Record that it is not a link** (006), without editing the text:
+  `plumb notlink <source> <target> --text <text> --reason <why>` (the mention's
+  `notlink_command`, with the reason to fill in). See "Not a link" below.
+
+## Not a link (`plumb.notlinks`)
+
+`plumb.notlinks`, at the corpus root next to `plumb.acks`, holds reviewed "not a link" decisions,
+one JSON line per record after a header line, sorted by key and deduplicated:
+
+```jsonl
+{"plumb_notlinks":1}
+{"from":"policies-retention#scope","to":"def-glossary","text":"Glossary","reason":"the word, not the document"}
+```
+
+The key is (`from`, `to`, `text`): the mentioning item, the mentioned item and the mention's
+text exactly as `plumb mentions` shows it (for a path mention the path as written). A record
+applies while an unlinked mention with its key exists, whatever else changes in the mentioning
+item; the mention is then **dismissed**: not listed without `--all`, not shown by the hooks,
+`impact`, `requirements` or MCP, and not counted as unlinked by `status`. A record whose mention
+is gone (the text was removed, or a reference or mention marker now covers it) is **unused**:
+`plumb mentions --all` lists it in `unused_notlinks`, and `plumb notlink --prune` removes exactly
+the unused records. `plumb notlink` refuses a key that is not a current unlinked mention.
+
+Only `plumb notlink` (`--prune`, `--normalize`) and `plumb rename-id` write the file, always in
+canonical form. Add `plumb.notlinks merge=union` to `.gitattributes`; after a union merge,
+`plumb notlink --normalize` repairs the order. The readers report its problems in
+`notlinks_problems` (`notlinks.not-canonical`, `notlinks.conflict`, `notlinks.malformed`),
+never as validation findings: a malformed line is an input error (exit 5, the result still
+printed) for `plumb mentions`, `plumb status` and `plumb notlink`, and only makes the mention
+lists of `impact`, `requirements` and the post-edit hook incomplete (`complete: false`, exit code
+unchanged). `validate`, `lock`, `stale`, `check` and the stop hook never read the file, so a
+record never changes their results. `rename-id` rewrites the records and keeps malformed lines as
+they are.
+
+A record is reviewed in the diff like a mention marker. Never record a real dependency as not a
+link: declare the reference instead.
+
+## Numberings
+
+A numbering (`[numberings.<name>]` in `plumb.toml`, specification:
+`specs/006-corpus-onboarding/contracts/schema-toml.md`) declares the keys of a register, such as
+`ADR-12`, and where they are cited:
+
+```toml
+[numberings.adr]
+description = "Architecture decisions. Cite a decision by its key, for example ADR-12."
+pattern = "ADR-[1-9][0-9]*"     # a whole token; a small regular-expression subset
+registers = ["register-decisions"]   # document IDs; `register_types` for document types
+scope = ["policies/**", "type:procedure"]   # citing files (optional; default the whole corpus)
+case = "ignore"                 # ASCII letters only (optional; default "exact")
+undefined = "finding"           # optional; default "advisory"
+```
+
+**Definitions.** In a register, a key is defined by a top-level table row whose first cell starts
+with it (not a header row), a top-level list item that starts with it, or a heading of level 2 to
+6 that starts with it; emphasis and a code span around the key are fine. A key defined twice in
+one register is the finding `numbering.duplicate` at both places; a register ID that names no
+document is `numbering.unknown-register`.
+
+**Citations.** Keys are found in the same text as other mentions (never in code, markers,
+frontmatter, link destinations or plumb's managed block), as whole tokens: `ADR-7a` is no
+citation, and `ADR-123` is its own citation when only `ADR-12` is defined. A citation of key K in
+file F resolves as follows:
+
+1. F is a register of the numbering and defines K: its own definition (nothing reported; a
+   register cites its own keys even outside the numbering's scope);
+2. otherwise the definitions of K in the registers of the numberings whose `scope` contains F:
+   exactly one is a `key` mention of the innermost section (with an anchor) or file containing
+   the definition; several are ambiguous for F (`ambiguous_keys`, once per key and set of
+   definitions; no mention); with numberings that share a pattern (two `B` registers with
+   disjoint scopes) each file sees only the registers in its scope;
+3. none: an **undefined citation**.
+
+An undefined citation is listed in `undefined` with its path, line, column, mentioning item,
+numbering, key and text, and a `hint`: up to two defined keys of the numbering immediately before
+K and up to two immediately after it, ordered by length, then byte by byte (`ADR-99` comes before
+`ADR-100`). It is advisory like every mention, unless the numbering sets `undefined = "finding"`:
+then it is also the validation finding `citation.undefined` (exit 1), with the fix "define the key
+in a register or correct the citation".
+
+An intentional citation of an undefined key of an advisory numbering (a reserved number) is
+recorded with `plumb notlink <from> <numbering>:<key> --text <key> --reason <why>` and is then
+dismissed; the record is unused once the key becomes defined. Undefined citations of a numbering
+with `undefined = "finding"` cannot be dismissed: `plumb notlink` refuses them
+(`notlink.strict-numbering`, exit 1), their `notlink_command` is `null`, and an existing record
+for one is never applied and is listed as unused (validation never reads `plumb.notlinks`).
+`key` mentions of any numbering are linked, marked and recorded as not a link like any mention.
+
+### Entries
+
+With `entries = true` (only for a pattern of ASCII letters, digits, `-`, `_` and `.`), every
+table-row and list-item definition of the numbering is an **entry**: a graph node with the
+address `<doc-id>@<key>` (`register-decisions@ADR-12`), its own fingerprint (the row, or the item
+up to its next sibling) and a `Contains` edge from its section. Entry addresses work wherever an
+address does: `link`, `impact`, `requirements`, `stale`, `ack`, `escalate`, `rename-id`,
+`coverage`, `graph`, `view` and references in frontmatter or markers. A change to one row makes
+only that entry's dependents stale, and `requirements` shows the row's text, not the register's.
+A citation of the key is a `key` mention of the entry, and `<doc-id>@<key>` in text is one
+address mention. A reference marker may stand inside an entry (`| ADR-12 <!-- plumb:requires
+reg-data-act#article-5 --> | … |`; elsewhere inline it stays `marker.misplaced`), and `plumb
+link register-decisions@ADR-12 requires …` writes it at the end of the row's first cell or the
+item's first line. A heading definition is never an entry: `<doc-id>@<key>` for it is an unknown
+target with a suggestion naming the address that contains it. Entries add lines to `plumb.lock`
+that plumb older than 006 cannot read ([lock-format.md](lock-format.md)).
+
+## Review and apply
+
+To decide many suggestions at once (onboarding an existing knowledge base), write them as a
+review file, decide each line, and apply the file in one command:
+
+```sh
+plumb mentions --review > review.jsonl      # one line per suggestion, "decision": null
+# edit review.jsonl: decide the lines you want to decide now
+plumb mentions --apply review.jsonl          # or: … | plumb mentions --apply -
+plumb validate && plumb lock
+```
+
+```jsonl
+{"plumb_review":1}
+{"from":"agent-claude#layout","to":"def-glossary","text":"definitions/glossary.md","kind":"path","suggested_type":"see-also","locations":[{"path":"CLAUDE.md","line":13,"column":4}],"decision":"accept","type":"see-also"}
+{"from":"policies-retention#scope","to":"def-glossary","text":"Glossary","kind":"name","suggested_type":"see-also","locations":[{"path":"policies/retention.md","line":11,"column":5}],"decision":"reject","reason":"the word, not the document"}
+```
+
+`--review` writes one line per suggestion key (`from`, `to`, `text`; every occurrence with that
+key is decided together), sorted by key, with the context to decide (`kind`, `suggested_type`,
+every location) and `"decision": null`; it takes the narrowing of `plumb mentions` (targets,
+`--touched`) and writes no file. With `--format json` the lines are in `result.lines`.
+
+Open undefined citations of advisory numberings get lines too (`"kind": "undefined"`, `to` is
+`<numbering>:<key>`, no `suggested_type`); they can only be rejected (an accept is
+`review.accept-undefined`), which records them as intentional. Undefined citations of a numbering
+with `undefined = "finding"` get no line, and a line naming one is `review.strict-numbering`.
+
+`--apply` reads the edited file (`-` is stdin). A line decides with `"decision": "accept"` and a
+`"type"` (a reference type of `plumb.toml`; `suggested_type` is never taken implicitly), or
+`"decision": "reject"` and a non-empty `"reason"`; other fields are ignored, so the review line
+can be edited in place. A line left out stays undecided (`undecided` counts them). Each accept is
+written exactly as `plumb link <from> <type> <to>` writes it, in key order, and each reject
+exactly as `plumb notlink`; nothing is linked without an accept.
+
+Every line is checked first; when any line is bad, nothing is written (exit 1) and
+`result.refused.lines` lists every bad line once, sorted, with one code: `review.header`,
+`review.malformed`, `review.strict-numbering`, `review.unknown-key` (the text changed since the
+review), `review.undecided` (`"decision": null`), `review.conflict` (one key decided twice
+differently), `review.accept-undefined`, `review.missing-type`, `review.missing-reason`,
+`review.link-refused` (what `plumb link` would refuse, with its rule: an unknown type, a self
+reference, a `forbid` constraint, …; a `max` constraint exceeded by several accepts together
+refuses each of them), and `notlinks.conflict` when `plumb.notlinks` has conflicting records and
+the file rejects something. A key that is already linked or dismissed is counted
+(`already_linked`, `already_dismissed`) and written nothing for, so applying the same file again
+changes nothing. The MCP tools are `mentions` with `review: true` and `mentions_apply`, whose
+input schema never allows a missing or null decision.
 
 ## `[mentions]` in `plumb.toml`
 
@@ -89,13 +282,33 @@ Without the table only address mentions are reported, with no suggested type. An
 reference type or field, `terms` without `[terms]`, a duplicate or the terms field in `names`,
 or an unknown key is a schema error (exit 3).
 
+An entry of `names` may also be a table (006) that limits where its values are matched and how:
+
+```toml
+names = [
+  "code",                                                          # whole corpus, exact
+  { field = "label", scope = ["policies/**", "type:rule"], case = "ignore" },
+]
+```
+
+- `scope`: path globs (as in `[corpus]`) and `type:<doc_type>` entries naming the **mentioning**
+  files in which the names are matched; omitted: the whole corpus. An empty list, an unknown
+  type or a bad glob is a schema error.
+- `case`: `exact` (default, byte for byte) or `ignore` (each character lowercased, whitespace
+  runs as one space; the mention's `text` stays as written).
+
+A value is resolved per mentioning file among the documents that carry it through a name field
+whose scope contains the file: one is a `name` mention; several are ambiguous for that file only
+(`ambiguous_names` lists each value once per set of candidates) and never matched. So one label
+used by two documents with disjoint scopes is matched in each scope and is not ambiguous.
+
 ## Where mentions are shown
 
 | Where | What |
 |-------|------|
-| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked and marked ones and unused markers. Counts per status, ambiguous names. Exit 0; 1 for a refused target. |
-| Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items. Cut first under the output cap. |
+| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked, marked and dismissed ones, unused markers and unused not-a-link records. Open undefined citations in `undefined` (with `--all` also dismissed ones). Counts per status (`undefined`, `undefined_dismissed` among them), ambiguous names and keys, `notlinks_problems`. Exit 0; 1 for a refused target; 5 for a malformed `plumb.notlinks` line (result still printed). |
+| Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items; then the open undefined citations in the edited file only (never ones in other files). Cut first under the output cap. |
 | `plumb impact` | `mentions`: unlinked mentions, in other documents, of the queried items and of every listed dependent (a what-if question about a regulation reaches the rule text that names its dependent). |
 | `plumb requirements` | `mentions`: unlinked mentions in the queried item's own text. |
-| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. |
-| MCP | the `mentions` tool; `mentions` in the `impact`, `requirements` and `status` results. |
+| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. Open undefined citations: `mentions.undefined` counts and, when there are any, their own advisory line; they never select the next step. |
+| MCP | the `mentions` and `notlink` tools; `mentions` in the `impact`, `requirements` and `status` results. |

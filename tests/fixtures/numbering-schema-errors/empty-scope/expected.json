@@ -1,0 +1,7 @@
+[
+  {
+    "key": "numberings.adr.scope",
+    "code": "empty-scope",
+    "message": "an empty scope matches no file; omit `scope` for the whole corpus"
+  }
+]

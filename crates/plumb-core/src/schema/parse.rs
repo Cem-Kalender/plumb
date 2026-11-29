@@ -8,8 +8,10 @@ use toml::{Table, Value};
 
 use super::{
     AnchorFormat, Constraint, ConstraintKind, CorpusDef, DocType, FieldDef, FieldKind, GroupKey,
-    IdFormat, MentionsConfig, RefClass, RefType, Schema, Selector, TermsDef, ViewConfig,
+    IdFormat, MentionsConfig, NameSource, RefClass, RefType, Schema, Selector, TermsDef,
+    ViewConfig,
 };
+use super::{CaseRule, Numbering, Scope, UndefinedRule};
 use crate::coverage::{Condition, Op};
 use crate::model::is_slug;
 
@@ -223,6 +225,7 @@ impl Cx {
                 "constraints",
                 "mentions",
                 "view",
+                "numberings",
             ],
         );
         let version = match root.get("schema_version") {
@@ -304,6 +307,7 @@ impl Cx {
         let constraints = self.constraints(root, &doc_types, &ref_types);
         let mentions = self.mentions(root, terms.as_ref(), &doc_types, &ref_types);
         let view = self.view(root, terms.as_ref(), &doc_types, &ref_types);
+        let numberings = self.numberings(root, &doc_types);
 
         Schema {
             version,
@@ -316,6 +320,7 @@ impl Cx {
             constraints,
             mentions,
             view,
+            numberings,
         }
     }
 
@@ -634,8 +639,8 @@ impl Cx {
             .values()
             .flat_map(|d| d.fields.keys().map(String::as_str))
             .collect();
-        let mut names: Vec<String> = Vec::new();
-        for name in self.string_list("mentions", t, "names").unwrap_or_default() {
+        let mut names: Vec<NameSource> = Vec::new();
+        for (name, scope, case) in self.name_entries(t, doc_types) {
             if terms.is_some_and(|tt| tt.field == name) {
                 self.err(
                     "mentions.names",
@@ -653,14 +658,18 @@ impl Cx {
                     "unknown-field",
                     format!("field `{name}` is not declared for any doc type{hint}"),
                 );
-            } else if names.contains(&name) {
+            } else if names.iter().any(|n| n.field == name) {
                 self.err(
                     "mentions.names",
                     "duplicate-name-field",
                     format!("field `{name}` is listed more than once"),
                 );
             } else {
-                names.push(name);
+                names.push(NameSource {
+                    field: name,
+                    scope,
+                    case,
+                });
             }
         }
         MentionsConfig {
@@ -668,6 +677,302 @@ impl Cx {
             terms: terms_type,
             names,
         }
+    }
+
+    /// 006 FR-027 (contracts/schema-toml.md): the entries of `[mentions] names`, each a field
+    /// name (003 string form: whole corpus, exact) or a table `{ field, scope?, case? }`. An
+    /// entry with an error is left out (the error is recorded).
+    fn name_entries(
+        &mut self,
+        t: &Table,
+        doc_types: &BTreeMap<String, DocType>,
+    ) -> Vec<(String, super::Scope, super::CaseRule)> {
+        const KEY: &str = "mentions.names";
+        let Some(value) = t.get("names") else {
+            return Vec::new();
+        };
+        let Value::Array(items) = value else {
+            self.err(
+                KEY,
+                "invalid-value",
+                "must be a list of field names or `{ field, scope, case }` tables",
+            );
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for item in items {
+            match item {
+                Value::String(f) => {
+                    out.push((f.clone(), super::Scope::All, super::CaseRule::Exact))
+                }
+                Value::Table(e) => {
+                    self.unknown_keys_hinted(KEY, e, &["field", "scope", "case"]);
+                    let field = self.string(KEY, e, "field", true);
+                    let scope = match e.get("scope") {
+                        None => Some(super::Scope::All),
+                        Some(v) => self.scope_list(&join(KEY, "scope"), v, doc_types),
+                    };
+                    let case = match e.get("case") {
+                        None => Some(super::CaseRule::Exact),
+                        Some(v) => self.case_rule(&join(KEY, "case"), v),
+                    };
+                    if let (Some(f), Some(sc), Some(c)) = (field, scope, case) {
+                        out.push((f, sc, c));
+                    }
+                }
+                _ => self.err(
+                    KEY,
+                    "invalid-value",
+                    "each entry must be a field name or a `{ field, scope, case }` table",
+                ),
+            }
+        }
+        out
+    }
+
+    /// 006 `[numberings.<name>]` (contracts/schema-toml.md, spec FR-030, FR-034, FR-050). An
+    /// unknown register ID is not a schema error (the finding `numbering.unknown-register`).
+    fn numberings(
+        &mut self,
+        root: &Table,
+        doc_types: &BTreeMap<String, DocType>,
+    ) -> BTreeMap<String, Numbering> {
+        let mut out = BTreeMap::new();
+        let Some(all) = self.table("", root, "numberings") else {
+            return out;
+        };
+        for (name, value) in all {
+            let key = format!("numberings.{name}");
+            self.name(&key, name, "numbering");
+            let Value::Table(t) = value else {
+                self.err(key, "invalid-value", "must be a table");
+                continue;
+            };
+            self.unknown_keys_hinted(
+                &key,
+                t,
+                &[
+                    "description",
+                    "pattern",
+                    "registers",
+                    "register_types",
+                    "scope",
+                    "case",
+                    "undefined",
+                    "entries",
+                ],
+            );
+            let description = self.string(&key, t, "description", true);
+            let case = match self.string(&key, t, "case", false).as_deref() {
+                None | Some("exact") => CaseRule::Exact,
+                Some("ignore") => CaseRule::Ignore,
+                Some(_) => {
+                    self.err(
+                        join(&key, "case"),
+                        "invalid-value",
+                        "must be \"exact\" or \"ignore\"",
+                    );
+                    CaseRule::Exact
+                }
+            };
+            let undefined = match self.string(&key, t, "undefined", false).as_deref() {
+                None | Some("advisory") => UndefinedRule::Advisory,
+                Some("finding") => UndefinedRule::Finding,
+                Some(_) => {
+                    self.err(
+                        join(&key, "undefined"),
+                        "invalid-value",
+                        "must be \"advisory\" or \"finding\"",
+                    );
+                    UndefinedRule::Advisory
+                }
+            };
+            let entries = self.bool(&key, t, "entries", false);
+            let pattern = self.string(&key, t, "pattern", true);
+            if let Some(p) = &pattern {
+                match crate::numbering::Pattern::parse(p) {
+                    Err(e) => self.err(join(&key, "pattern"), e.code(), e.to_string()),
+                    Ok(parsed) => {
+                        if entries && !parsed.fits_entry_key_alphabet(case) {
+                            self.err(
+                                join(&key, "entries"),
+                                "entries-key-alphabet",
+                                "with `entries = true`, keys may contain only ASCII letters, digits, `.`, `_` and `-` (they become part of `<doc-id>@<key>` addresses), but this pattern can match other characters",
+                            );
+                        }
+                    }
+                }
+            }
+            let registers = self.string_list(&key, t, "registers").unwrap_or_default();
+            let register_types = self
+                .string_list(&key, t, "register_types")
+                .unwrap_or_default();
+            if registers.is_empty() && register_types.is_empty() {
+                self.err(
+                    join(&key, "registers"),
+                    "missing-key",
+                    "a numbering needs at least one register: set `registers` (document IDs) or `register_types` (document types)",
+                );
+            }
+            for ty in &register_types {
+                self.known_doc_type(&join(&key, "register_types"), ty, doc_types);
+            }
+            let scope = self.numbering_scope(&key, t, doc_types);
+            if let (Some(description), Some(pattern)) = (description, pattern) {
+                out.insert(
+                    name.clone(),
+                    Numbering {
+                        name: name.clone(),
+                        description,
+                        pattern,
+                        registers: registers.into_iter().collect(),
+                        register_types: register_types.into_iter().collect(),
+                        scope,
+                        case,
+                        undefined,
+                        entries,
+                    },
+                );
+            }
+        }
+        out
+    }
+
+    /// 006 contracts/schema-toml.md "super::Scope lists": a non-empty list of corpus path globs and
+    /// `type:<doc_type>` elements (shared by names and numberings).
+    fn scope_list(
+        &mut self,
+        key: &str,
+        value: &Value,
+        doc_types: &BTreeMap<String, DocType>,
+    ) -> Option<super::Scope> {
+        let Value::Array(items) = value else {
+            self.err(
+                key,
+                "invalid-value",
+                "must be a list of path globs and `type:<doc_type>` entries",
+            );
+            return None;
+        };
+        if items.is_empty() {
+            self.err(
+                key,
+                "empty-scope",
+                "an empty scope matches nothing; omit `scope` for the whole corpus",
+            );
+            return None;
+        }
+        let mut globs = Vec::new();
+        let mut types = BTreeSet::new();
+        let mut ok = true;
+        for item in items {
+            let Value::String(text) = item else {
+                self.err(
+                    key,
+                    "invalid-value",
+                    "must be a list of path globs and `type:<doc_type>` entries",
+                );
+                return None;
+            };
+            if let Some(ty) = text.strip_prefix("type:") {
+                if doc_types.contains_key(ty) {
+                    types.insert(ty.to_string());
+                } else {
+                    let hint = crate::hints::closest(ty, doc_types.keys().map(String::as_str))
+                        .map(|s| format!(" (did you mean `type:{s}`?)"))
+                        .unwrap_or_default();
+                    self.err(
+                        key,
+                        "unknown-doc-type",
+                        format!("unknown document type `{ty}`{hint}"),
+                    );
+                    ok = false;
+                }
+            } else if let Err(e) = globset::GlobBuilder::new(text)
+                .literal_separator(true)
+                .build()
+            {
+                self.err(
+                    key,
+                    "invalid-value",
+                    format!("invalid glob `{text}`: {}", e.kind()),
+                );
+                ok = false;
+            } else {
+                globs.push(text.clone());
+            }
+        }
+        ok.then_some(super::Scope::Listed {
+            globs,
+            doc_types: types,
+        })
+    }
+
+    /// 006 `case`: `exact` or `ignore`.
+    fn case_rule(&mut self, key: &str, value: &Value) -> Option<super::CaseRule> {
+        match value.as_str() {
+            Some("exact") => Some(super::CaseRule::Exact),
+            Some("ignore") => Some(super::CaseRule::Ignore),
+            _ => {
+                self.err(key, "invalid-value", "must be `exact` or `ignore`");
+                None
+            }
+        }
+    }
+
+    /// `unknown-doc-type` unless `ty` is a declared document type.
+    fn known_doc_type(&mut self, key: &str, ty: &str, doc_types: &BTreeMap<String, DocType>) {
+        if doc_types.contains_key(ty) {
+            return;
+        }
+        let hint = crate::hints::closest(ty, doc_types.keys().map(String::as_str))
+            .map(|s| format!(" (did you mean `{s}`?)"))
+            .unwrap_or_default();
+        self.err(
+            key,
+            "unknown-doc-type",
+            format!("unknown doc type `{ty}`{hint}"),
+        );
+    }
+
+    /// 006 scope list (contracts/schema-toml.md "Scope lists"): corpus path globs and
+    /// `type:<doc_type>`; absent → the whole corpus, empty → `empty-scope`.
+    fn numbering_scope(
+        &mut self,
+        prefix: &str,
+        table: &Table,
+        doc_types: &BTreeMap<String, DocType>,
+    ) -> Scope {
+        let Some(items) = self.string_list(prefix, table, "scope") else {
+            return Scope::All;
+        };
+        let key = join(prefix, "scope");
+        if items.is_empty() {
+            self.err(
+                &key,
+                "empty-scope",
+                "an empty scope matches no file; omit `scope` for the whole corpus",
+            );
+            return Scope::All;
+        }
+        let mut globs = Vec::new();
+        let mut types = BTreeSet::new();
+        for item in items {
+            if let Some(ty) = item.strip_prefix("type:") {
+                self.known_doc_type(&key, ty, doc_types);
+                types.insert(ty.to_string());
+            } else {
+                globs.push(item);
+            }
+        }
+        let scope = Scope::Listed {
+            globs,
+            doc_types: types,
+        };
+        if let Err(e) = crate::scope::CompiledScope::compile(&scope) {
+            self.err(&key, "invalid-value", e);
+        }
+        scope
     }
 
     fn positive(&mut self, prefix: &str, table: &Table, key: &str) -> Option<usize> {
@@ -1029,7 +1334,9 @@ mod tests {
     #[test]
     fn example_schema_parses() {
         let s = parse_schema(EXAMPLE).expect("example schema is valid");
-        assert_eq!(s.doc_types.len(), 4);
+        // 006 FR-008: the four example types plus `instructions` at the corpus root.
+        assert_eq!(s.doc_types.len(), 5);
+        assert_eq!(s.doc_types["instructions"].dir, ".");
         assert_eq!(s.ref_types["requires"].class, RefClass::Hard);
         assert!(!s.ref_types["requires"].allow_cycles);
         assert_eq!(s.constraints.len(), 2);

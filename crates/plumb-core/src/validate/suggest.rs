@@ -227,10 +227,13 @@ impl<'a> Checker<'a> {
         let Some(target) = Address::parse(text) else {
             return false;
         };
-        let resolves = self
-            .anchors
-            .get(target.doc_id())
-            .is_some_and(|set| target.anchor().is_none_or(|a| set.contains(a)));
+        let resolves = if target.is_entry() {
+            self.graph.node(&target).is_some()
+        } else {
+            self.anchors
+                .get(target.doc_id())
+                .is_some_and(|set| target.anchor().is_none_or(|a| set.contains(a)))
+        };
         if !resolves || self.graph.is_ambiguous(&target) {
             return false;
         }

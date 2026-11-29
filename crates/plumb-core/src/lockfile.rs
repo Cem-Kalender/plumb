@@ -15,7 +15,7 @@ use crate::stale::StaleEntry;
 use crate::validate::finding::Finding;
 use crate::{Corpus, InputError, InputErrorKind, Parsed};
 
-/// A node entry: one per file and anchored section.
+/// A node entry: one per file, anchored section and (006 US6) entry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LockNode {
     pub path: RelPath,
@@ -115,7 +115,8 @@ pub fn read_lock(text: &str) -> (Lock, Vec<LockError>) {
                 }
                 (false, None) => None,
                 (false, Some(_)) => {
-                    err(format!("section node `{addr}` must not have `src`"));
+                    let kind = if addr.is_entry() { "entry" } else { "section" };
+                    err(format!("{kind} node `{addr}` must not have `src`"));
                     continue;
                 }
             };
@@ -203,6 +204,21 @@ pub(crate) fn render_parsed(parsed: &Parsed) -> String {
                         "{{\"node\":{},\"path\":{path},\"fp\":\"{}\"}}",
                         js(a.as_str()),
                         s.fingerprint
+                    ),
+                );
+            }
+        }
+        // 006 US6 (FR-051): one node per entry (no `src`).
+        for e in &d.entries {
+            crate::work::step(1);
+            let a = Address::entry(id, &e.key);
+            if parsed.graph.node(&a).is_some() {
+                nodes.insert(
+                    a.clone(),
+                    format!(
+                        "{{\"node\":{},\"path\":{path},\"fp\":\"{}\"}}",
+                        js(a.as_str()),
+                        e.fingerprint
                     ),
                 );
             }

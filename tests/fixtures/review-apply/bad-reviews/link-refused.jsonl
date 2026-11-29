@@ -1,0 +1,5 @@
+{"plumb_review":1}
+{"from":"def-ledger","to":"policies-access","text":"policies-access","decision":"accept","type":"requires"}
+{"from":"policies-backup","to":"def-ledger","text":"def-ledger","decision":"accept","type":"nope"}
+{"from":"policies-payments","to":"def-ledger","text":"def-ledger","decision":"accept","type":"Bad Type"}
+{"from":"agent-claude#layout","to":"def-glossary","text":"definitions/glossary.md","decision":"accept","type":"see-also"}

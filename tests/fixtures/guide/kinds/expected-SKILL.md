@@ -89,6 +89,22 @@ After an edit plumb lists text that names an item without a declared reference. 
 4. Run `plumb ref-profile`: look for unexpected (source type → target type) pairs and propose the suggested constraints to the user; plumb never adds them itself.
 5. Run `plumb check`, then `plumb lock`.
 
+## Onboarding an existing knowledge base
+
+1. Include the instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and the like) in the knowledge base: like every document they need frontmatter with an ID and a type.
+2. Run `plumb mentions --review > review.jsonl`: one line per suggestion, with `"decision": null`.
+3. Decide every line: `"decision": "accept"` with a `"type"` (a reference type) when the text depends on or refers to the named item, hard or soft by decision rule 5; otherwise `"decision": "reject"` with a `"reason"`. Never reject to silence a real dependency. A line you leave out stays undecided.
+4. Run `plumb mentions --apply review.jsonl`. When any line is refused nothing is written: fix the listed lines and apply again. Applying the same file again changes nothing. A `plumb.notlinks` record left unused by a reject and a later accept of the same mention is removed by `plumb notlink --prune`.
+5. Run `plumb validate`, then `plumb lock`.
+
+## Not a link
+
+For one mention that is not a link, run `plumb notlink <from> <to> --text <text> --reason <why>` with `from`, `to` and `text` as `plumb mentions` lists them. The record in `plumb.notlinks` applies while that mention exists; after edits, `plumb notlink --prune` removes the records that no longer apply.
+
+## plumb's block in instruction files
+
+`plumb plugin` keeps a block in instruction files between `<!-- >>> plumb … >>> -->` and `<!-- <<< plumb <<< -->`. Never edit between plumb's markers: write your own text above the block, and keep the frontmatter first in the file.
+
 ## Scripting against the graph
 
 Use `requirements`, `impact` and `coverage` first; they answer closure and coverage questions in one call. For other questions, script against `plumb graph --format json`:

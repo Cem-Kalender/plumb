@@ -1,22 +1,26 @@
-//! `plumb-fixtures generate --seed <n> --files <n> [--broken | --scenario | --mentions] --out <dir>`:
+//! `plumb-fixtures generate --seed <n> --files <n> [--broken | --scenario | --mentions | --onboarding] --out <dir>`:
 //! write a generated corpus (markdown files, plumb.toml, plumb.lock, plumb.snapshot; with
 //! `--broken` also `manifest.json`; with `--scenario` the 002 benchmark scenario instead: one
 //! section edited and plumb.acks with an acknowledgement whose review is passed on,
 //! `plumb_fixtures::scenario`; with `--mentions` the 003 corpus with `code` fields and text
-//! naming other items, `plumb_fixtures::with_mentions`).
+//! naming other items, `plumb_fixtures::with_mentions`; with `--onboarding` the 006 corpus of an
+//! existing knowledge base, `plumb_fixtures::onboarding`).
+//! `plumb-fixtures planted --seed <n> --files <n>`: print what `--onboarding` planted (JSON
+//! lines, one occurrence each), to check a hand-written truth set against the corpus text.
 //! `plumb-fixtures compare <manifest.json> <validate.json>`: check that `plumb validate
 //! --format json` reported exactly the manifest's findings (SC-001).
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: plumb-fixtures generate --seed <u64> --files <n> [--broken | --scenario | --mentions] --out <dir>\n       plumb-fixtures compare <manifest.json> <validate.json>";
+const USAGE: &str = "usage: plumb-fixtures generate --seed <u64> --files <n> [--broken | --scenario | --mentions | --onboarding] --out <dir>\n       plumb-fixtures planted --seed <u64> --files <n>\n       plumb-fixtures compare <manifest.json> <validate.json>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("generate") => generate(&args[1..]),
         Some("compare") => compare(&args[1..]),
+        Some("planted") => planted(&args[1..]),
         _ => {
             eprintln!("{USAGE}");
             ExitCode::from(2)
@@ -26,13 +30,14 @@ fn main() -> ExitCode {
 
 fn generate(args: &[String]) -> ExitCode {
     let (mut seed, mut files, mut out, mut broken, mut scenario) = (None, None, None, false, false);
-    let mut mentions = false;
+    let (mut mentions, mut onboarding) = (false, false);
     let mut it = args.iter();
     while let Some(flag) = it.next() {
         match flag.as_str() {
             "--broken" => broken = true,
             "--scenario" => scenario = true,
             "--mentions" => mentions = true,
+            "--onboarding" => onboarding = true,
             "--seed" => seed = it.next().and_then(|v| v.parse::<u64>().ok()),
             "--files" => files = it.next().and_then(|v| v.parse::<usize>().ok()),
             "--out" => out = it.next().map(PathBuf::from),
@@ -46,7 +51,9 @@ fn generate(args: &[String]) -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
-    if usize::from(broken) + usize::from(scenario) + usize::from(mentions) > 1 {
+    if usize::from(broken) + usize::from(scenario) + usize::from(mentions) + usize::from(onboarding)
+        > 1
+    {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
@@ -73,6 +80,8 @@ fn generate(args: &[String]) -> ExitCode {
         (b.generated, Some(b.manifest))
     } else if mentions {
         (plumb_fixtures::with_mentions(seed, files), None)
+    } else if onboarding {
+        (plumb_fixtures::onboarding(seed, files).generated, None)
     } else {
         (plumb_fixtures::generate(seed, files), None)
     };
@@ -104,6 +113,29 @@ fn generate(args: &[String]) -> ExitCode {
             ExitCode::from(5)
         }
     }
+}
+
+fn planted(args: &[String]) -> ExitCode {
+    let (mut seed, mut files) = (None, None);
+    let mut it = args.iter();
+    while let Some(flag) = it.next() {
+        match flag.as_str() {
+            "--seed" => seed = it.next().and_then(|v| v.parse::<u64>().ok()),
+            "--files" => files = it.next().and_then(|v| v.parse::<usize>().ok()),
+            _ => {
+                eprintln!("{USAGE}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let (Some(seed), Some(files)) = (seed, files) else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    };
+    for p in plumb_fixtures::onboarding(seed, files).planted {
+        println!("{}", serde_json::to_string(&p).expect("planted serializes"));
+    }
+    ExitCode::SUCCESS
 }
 
 fn compare(args: &[String]) -> ExitCode {

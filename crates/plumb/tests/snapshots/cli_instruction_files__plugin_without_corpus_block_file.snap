@@ -1,0 +1,87 @@
+---
+source: crates/plumb/tests/cli_instruction_files.rs
+expression: v
+---
+{
+  "plumb_format": 1,
+  "command": "plugin",
+  "complete": true,
+  "result": {
+    "layout": "plugin",
+    "check": null,
+    "paths": [
+      {
+        "path": ".claude/plumb/.claude-plugin/plugin.json",
+        "kind": "file",
+        "state": "written"
+      },
+      {
+        "path": ".claude/plumb/.mcp.json",
+        "kind": "file",
+        "state": "written"
+      },
+      {
+        "path": ".claude/plumb/hooks/hooks.json",
+        "kind": "file",
+        "state": "written"
+      },
+      {
+        "path": ".claude/plumb/skills/plumb/SKILL.md",
+        "kind": "file",
+        "state": "written"
+      },
+      {
+        "path": ".agents/skills/plumb/SKILL.md",
+        "kind": "file",
+        "state": "written"
+      },
+      {
+        "path": ".github/hooks/plumb.json",
+        "kind": "file",
+        "state": "written"
+      },
+      {
+        "path": ".codex/hooks.json",
+        "kind": "keys",
+        "state": "written"
+      },
+      {
+        "path": ".gemini/settings.json",
+        "kind": "keys",
+        "state": "written"
+      },
+      {
+        "path": ".github/mcp.json",
+        "kind": "keys",
+        "state": "written"
+      },
+      {
+        "path": ".cursor/hooks.json",
+        "kind": "keys",
+        "state": "written"
+      },
+      {
+        "path": ".cursor/mcp.json",
+        "kind": "keys",
+        "state": "written"
+      },
+      {
+        "path": ".codex/config.toml",
+        "kind": "block",
+        "state": "written"
+      },
+      {
+        "path": "AGENTS.md",
+        "kind": "block",
+        "state": "written"
+      },
+      {
+        "path": "GEMINI.md",
+        "kind": "block",
+        "state": "written"
+      }
+    ],
+    "refused": null
+  },
+  "errors": []
+}

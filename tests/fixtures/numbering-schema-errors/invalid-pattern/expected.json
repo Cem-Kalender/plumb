@@ -1,0 +1,67 @@
+[
+  {
+    "key": "numberings.anchor-end.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 11: anchor `$` is not supported (keys are always matched as whole tokens)"
+  },
+  {
+    "key": "numberings.anchor-start.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 1: anchor `^` is not supported (keys are always matched as whole tokens)"
+  },
+  {
+    "key": "numberings.backreference.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 5: backreference `\\1` is not supported"
+  },
+  {
+    "key": "numberings.flags.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 1: `(?` constructs (flags, lookaround, non-capturing or named groups) are not supported; use a plain `( )` group"
+  },
+  {
+    "key": "numberings.lazy.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 11: lazy quantifiers are not supported (matching is greedy; remove this `?`)"
+  },
+  {
+    "key": "numberings.lookahead.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 5: `(?` constructs (flags, lookaround, non-capturing or named groups) are not supported; use a plain `( )` group"
+  },
+  {
+    "key": "numberings.lookbehind.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 1: `(?` constructs (flags, lookaround, non-capturing or named groups) are not supported; use a plain `( )` group"
+  },
+  {
+    "key": "numberings.non-ascii.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 4: `\\u{2013}` is not allowed: patterns contain printable ASCII characters only"
+  },
+  {
+    "key": "numberings.open-repetition.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 10: open-ended `{1,}` is not supported; write `{1,64}`"
+  },
+  {
+    "key": "numberings.space-class.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 4: `\\s` is not supported (keys contain no whitespace)"
+  },
+  {
+    "key": "numberings.unicode-class.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 5: escape `\\p` is not supported"
+  },
+  {
+    "key": "numberings.word-boundary.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 1: `\\b` is not supported (keys are always matched as whole tokens)"
+  },
+  {
+    "key": "numberings.word-class.pattern",
+    "code": "invalid-pattern",
+    "message": "invalid pattern at character 5: `\\w` is not supported; write the class, e.g. `[A-Za-z0-9_]`"
+  }
+]

@@ -22,6 +22,20 @@
 //! returned texts. The test also checks that the variants really differ in their mentions
 //! (more mentions with the table, marked mentions with the markers), so it cannot pass because
 //! nothing changed.
+//!
+//! 006 T027 (US2, FR-014): path mentions are in every variant of the fixtures that have them
+//! (code spans and link destinations naming corpus files, e.g. `ordinary-links`,
+//! `path-mentions`, `instruction-files`); the marker variant injects a marker after each path
+//! mention's code span or inline link, so path mentions change from unlinked to marked, and the
+//! test checks that this happens in several fixtures. Adding path mentions to an unchanged
+//! corpus (pre-006 versus now) is covered by `guard_006`: `validate`, `graph` and `lock` stay
+//! byte-identical on every pre-006 fixture while `mentions --all` gains them.
+//!
+//! 006 T035 (US3 scenario 8, FR-062): two more variants per fixture, both with the generated
+//! table: a `plumb.notlinks` recording every unlinked mention (so they are all dismissed), and
+//! the names in the table form with a `scope` and `case = "ignore"`. Neither may change a
+//! result or exit code of the commands above (the advisory fields aside); the test checks that
+//! records really dismiss mentions in several fixtures.
 
 mod common;
 
@@ -150,6 +164,65 @@ fn with_mentions(toml: &str) -> String {
     out
 }
 
+/// [`with_mentions`] with every name in the 006 table form: matched in files of the first
+/// document type and below `rules/`, case-insensitively.
+fn with_scoped_mentions(toml: &str) -> String {
+    let t = with_mentions(toml);
+    let schema = plumb_core::schema::parse_schema(&without_mentions(toml)).unwrap();
+    let first = schema.doc_types.keys().next().cloned().unwrap_or_default();
+    t.lines()
+        .map(|l| match l.strip_prefix("names = [") {
+            Some(rest) => {
+                let names: Vec<String> = rest
+                    .trim_end_matches(']')
+                    .split(", ")
+                    .filter(|n| !n.is_empty())
+                    .map(|n| {
+                        format!(
+                            "{{ field = {n}, scope = [\"type:{first}\", \"rules/**\"], case = \"ignore\" }}"
+                        )
+                    })
+                    .collect();
+                format!("names = [{}]\n", names.join(", "))
+            }
+            None => format!("{l}\n"),
+        })
+        .collect()
+}
+
+/// A `plumb.notlinks` recording every unlinked mention of the corpus in `dir`.
+fn notlinks_for_all(dir: &Path) -> Option<String> {
+    let (code, out) = run(dir, &["mentions"], "");
+    if code != 0 {
+        return None;
+    }
+    let v: Value = serde_json::from_str(&out).ok()?;
+    let s = |m: &Value, k: &str| m[k].as_str().unwrap_or_default().to_string();
+    // Sorted by key, as plumb writes the file.
+    let mut keys: Vec<(String, String, String)> = v["result"]["entries"]
+        .as_array()?
+        .iter()
+        .map(|m| (s(m, "source"), s(m, "target"), s(m, "text")))
+        .collect();
+    if keys.is_empty() {
+        return None;
+    }
+    keys.sort();
+    keys.dedup();
+    let lines: Vec<String> = keys
+        .iter()
+        .map(|(f, t, x)| {
+            format!(
+                "{{\"from\":{},\"to\":{},\"text\":{},\"reason\":\"invariance check\"}}",
+                Value::from(f.as_str()),
+                Value::from(t.as_str()),
+                Value::from(x.as_str())
+            )
+        })
+        .collect();
+    Some(format!("{{\"plumb_notlinks\":1}}\n{}\n", lines.join("\n")))
+}
+
 /// The byte offset of 1-based `line` and `column` (Unicode scalar values) in `text`.
 fn offset(text: &str, line: u32, column: u32) -> usize {
     let start: usize = text
@@ -206,12 +279,29 @@ fn inject(dir: &Path) -> (BTreeMap<String, String>, usize) {
         let mut inserts: BTreeMap<usize, String> = BTreeMap::new();
         for m in all.iter().filter(|m| m.path == d.path) {
             let at = offset(text, m.line, m.column);
-            let end = at + m.text.len();
-            if text.get(at..end) == Some(m.text.as_str()) {
-                inserts
-                    .entry(end)
-                    .or_insert_with(|| format!("<!-- plumb:mention {} -->", m.target));
+            let mut end = at + m.text.len();
+            if text.get(at..end) != Some(m.text.as_str()) {
+                continue; // e.g. a reference-style link (located at the link)
             }
+            if m.kind == plumb_core::mentions::MentionKind::Path {
+                // 006: after the code span's closing backticks or the inline link's `)` (a
+                // marker inside the span would be code, inside the destination a new path).
+                let code = text[..at].trim_end_matches(' ').ends_with('`');
+                let rest = &text[end..];
+                let line_end = rest.find('\n').unwrap_or(rest.len());
+                let skip = if code {
+                    let spaces = rest.len() - rest.trim_start_matches(' ').len();
+                    let ticks = rest[spaces..].len() - rest[spaces..].trim_start_matches('`').len();
+                    (ticks > 0).then_some(spaces + ticks)
+                } else {
+                    rest[..line_end].find(')').map(|i| i + 1)
+                };
+                let Some(skip) = skip else { continue };
+                end += skip;
+            }
+            inserts
+                .entry(end)
+                .or_insert_with(|| format!("<!-- plumb:mention {} -->", m.target));
         }
         // Marker-block lines in place of the blank line after a section's marker block.
         let lines: Vec<&str> = text.split_inclusive('\n').collect();
@@ -364,6 +454,8 @@ fn comparable(dir: &Path, out: &str) -> Value {
     if let Some(r) = v.get_mut("result").and_then(Value::as_object_mut) {
         r.remove("mentions");
         r.remove("covers");
+        // 006 FR-025: advisory, like `mentions`.
+        r.remove("notlinks_problems");
     }
     normalize(&mut v);
     v
@@ -431,19 +523,37 @@ fn outputs(dir: &Path) -> Outputs {
     out
 }
 
-/// (mentions, marked) of `plumb mentions --all` in `dir`.
-fn mention_counts(dir: &Path) -> (u64, u64) {
+/// (mentions, marked, marked path mentions, dismissed) of `plumb mentions --all`.
+type Counts = (u64, u64, u64, u64);
+
+/// The [`Counts`] of `plumb mentions --all` in `dir`.
+fn mention_counts(dir: &Path) -> Counts {
     let (_, out) = run(dir, &["mentions", "--all"], "");
     let v: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
     let c = &v["result"]["counts"];
     let n = |k: &str| c[k].as_u64().unwrap_or(0);
-    (n("unlinked") + n("linked") + n("marked"), n("marked"))
+    let marked_paths = v["result"]["entries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| m["kind"] == "path" && m["status"] == "marked")
+        .count() as u64;
+    (
+        n("unlinked") + n("linked") + n("marked"),
+        n("marked"),
+        marked_paths,
+        n("dismissed"),
+    )
 }
 
 #[test]
 fn mentions_change_no_result_and_no_exit_code() {
     let (mut fixtures_run, mut compared) = (0, 0);
-    let (mut more_with_table, mut marked_with_markers) = (0, 0);
+    let (mut more_with_table, mut marked_with_markers, mut marked_paths) = (0, 0, 0);
+    let mut dismissed_with_records = 0;
+    // 006 (T027, FR-014): fixtures whose committed text has path mentions (code spans and link
+    // destinations naming corpus files) are run as they are, so their path mentions are part
+    // of every variant; the marker variant also marks path mentions.
     // Besides every fixture: invoicing without its snapshot, so the lock is out of date (next
     // step `lock`) while the corpus has an unlinked mention; a leak of mentions into the
     // lock-is-current decision turns it into `none` there.
@@ -481,7 +591,23 @@ fn mentions_change_no_result_and_no_exit_code() {
                 variants.push((format!("table {ti} markers 1"), files));
             }
         }
-        let mut base: Option<(String, Outputs, (u64, u64))> = None;
+        // 006 (US3 scenario 8): every unlinked mention recorded as not a link; scoped names.
+        let mut files = original.clone();
+        files.insert("plumb.toml".into(), tomls[1].clone().into_bytes());
+        let probe = write_tree(&files);
+        if let Some(text) = notlinks_for_all(probe.path()) {
+            files.insert("plumb.notlinks".into(), text.into_bytes());
+            variants.push(("table 1 notlinks".into(), files));
+        }
+        if plumb_core::schema::parse_schema(&with_scoped_mentions(&toml)).is_ok() {
+            let mut files = original.clone();
+            files.insert(
+                "plumb.toml".into(),
+                with_scoped_mentions(&toml).into_bytes(),
+            );
+            variants.push(("table 1 scoped".into(), files));
+        }
+        let mut base: Option<(String, Outputs, Counts)> = None;
         for (label, files) in variants {
             let dir = write_tree(&files);
             let got = outputs(dir.path());
@@ -509,6 +635,12 @@ fn mentions_change_no_result_and_no_exit_code() {
                     if label.ends_with("markers 1") && counts.1 > base_counts.1 {
                         marked_with_markers += 1;
                     }
+                    if label.ends_with("markers 1") && counts.2 > base_counts.2 {
+                        marked_paths += 1;
+                    }
+                    if label.ends_with("notlinks") && counts.3 > 0 {
+                        dismissed_with_records += 1;
+                    }
                 }
             }
         }
@@ -522,6 +654,8 @@ fn mentions_change_no_result_and_no_exit_code() {
     // The variants really differ in their mentions: the comparison is not vacuous.
     assert!(more_with_table > 10, "{more_with_table}");
     assert!(marked_with_markers > 10, "{marked_with_markers}");
+    assert!(marked_paths > 3, "{marked_paths}");
+    assert!(dismissed_with_records > 10, "{dismissed_with_records}");
 }
 
 /// The JSON entries of `v[key]` as comparable values.

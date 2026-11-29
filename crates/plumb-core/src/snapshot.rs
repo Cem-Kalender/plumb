@@ -96,12 +96,27 @@ pub fn node_text(corpus: &Corpus, parsed: &Parsed, address: &Address) -> Option<
             .is_some_and(|x| x.as_str() == address.doc_id())
     })?;
     let content = corpus.files().get(&doc.path)?;
+    // 006 FR-002: plumb's managed block is cut out before the final newline rule.
+    let cut = |r: std::ops::Range<usize>| -> Option<String> {
+        content.get(r.clone())?;
+        Some(terminated(&crate::parse::text_outside(
+            content,
+            r,
+            doc.managed.as_ref(),
+        )))
+    };
+    if let Some(key) = address.entry_key() {
+        // 006 US6 (FR-051): the entry's own range.
+        let e = doc.entry(key)?;
+        crate::work::step(doc.entries.len());
+        return cut(e.range.clone());
+    }
     match address.anchor() {
-        None => Some(terminated(content)),
+        None => cut(0..content.len()),
         Some(anchor) => {
             let s = doc.sections.iter().find(|s| s.anchor.as_str() == anchor)?;
             crate::work::step(doc.sections.len());
-            content.get(s.range.clone()).map(terminated)
+            cut(s.range.clone())
         }
     }
 }

@@ -30,6 +30,18 @@
 //! most, whose terms need the lowercase prefilter), and (q) the post-edit core work of (g) plus
 //! index, outbound scan of the edited file and inbound scan of its changed items, after one
 //! paragraph was appended to that rule file's first section.
+//!
+//! 006 T003 (research R13), on `plumb_fixtures::onboarding(1, 2000)` (instruction files,
+//! backticked paths and links, a 10,000-line register with 1,999 keys, two `B` registers, the
+//! numberings `adr`, `b-policies`, `b-procedures`): (v) the full mention scan with paths and keys
+//! (`mentions::all`: every address, name, path and key mention and every undefined citation;
+//! the real scan since T056), (w) the post-edit path after one register row was edited (the 003
+//! post-edit work of (q) with `mentions::post_edit_block`: the register's outbound mentions and
+//! undefined citations, and the inbound mentions of its changed items, keys included, through
+//! the prefilter), (x) `plumb mentions --apply` in memory (`review::apply`, T045) of a review
+//! file with 1,500 accepted suggestion keys (one parse, the checks, 1,500 reference markers, one
+//! validation).
+//! Stop-and-report thresholds: 300 ms, 150 ms, 1.5 s.
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use plumb_core::Corpus;
@@ -506,5 +518,141 @@ fn t004(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, t027, t088, t095, t003, t051, t004);
+fn t006(c: &mut Criterion) {
+    let o = plumb_fixtures::onboarding(1, 2000);
+    let g = &o.generated;
+    let mut corpus = Corpus::new(parse_schema(&g.schema).unwrap());
+    for (p, content) in &g.files {
+        corpus.insert_file(RelPath::new(p).unwrap(), content);
+    }
+    let parsed = corpus.parse();
+    let scan = plumb_core::mentions::mentions(
+        &corpus,
+        &plumb_core::mentions::MentionsRequest {
+            targets: &[],
+            touched: false,
+            all: true,
+        },
+    )
+    .result;
+    let count =
+        |k: plumb_core::mentions::MentionKind| scan.entries.iter().filter(|m| m.kind == k).count();
+    let (mentions, paths, keys) = (
+        scan.entries.len(),
+        count(plumb_core::mentions::MentionKind::Path),
+        count(plumb_core::mentions::MentionKind::Key),
+    );
+    let undefined = scan.undefined.len();
+    // (x): the review file of the corpus with its first 1,500 suggestion keys accepted as
+    // `see-also` (the rest undecided), applied in memory (`plumb mentions --apply`).
+    let review = plumb_core::review::review(&corpus, &[], false);
+    let mut decisions = String::from(plumb_core::review::REVIEW_HEADER);
+    decisions.push('\n');
+    for l in review
+        .result
+        .lines
+        .iter()
+        .filter(|l| l.kind != "undefined")
+        .take(1500)
+    {
+        let mut v: serde_json::Value = serde_json::from_str(&l.to_line()).unwrap();
+        v["decision"] = "accept".into();
+        v["type"] = "see-also".into();
+        decisions.push_str(&v.to_string());
+        decisions.push('\n');
+    }
+    let apply = plumb_core::review::apply(&corpus, &decisions);
+    let applied = apply.result.accepted;
+    eprintln!(
+        "T006 corpus: {} files, {} register lines; {mentions} mentions ({paths} path, {keys} key mentions), {undefined} undefined citations; apply: {applied} accepted, refused: {}",
+        corpus.files().len(),
+        g.files["docs/decisions.md"].lines().count(),
+        apply.result.refused.is_some()
+    );
+    assert_eq!(applied, 1500);
+    assert!(apply.result.refused.is_none());
+
+    // The post-edit case: row ADR-12 of the register edited.
+    let path = RelPath::new("docs/decisions.md").unwrap();
+    let mut edited = Corpus::new(corpus.schema.clone());
+    for (p, text) in corpus.files() {
+        let text = if *p == path {
+            text.replacen("| ADR-12 | ", "| ADR-12 | Edited for the benchmark. ", 1)
+        } else {
+            text.clone()
+        };
+        edited.insert_file(p.clone(), &text);
+    }
+    edited.lock = Some(read_lock(&g.lock).0);
+    edited.snapshot = Some(g.snapshot.clone());
+    let post_edit = |c: &Corpus| {
+        let parsed = c.parse();
+        let r = plumb_core::impact::impact_changed_parsed(
+            c,
+            &parsed,
+            &plumb_core::impact::ChangedRequest {
+                target: path.as_str(),
+                soft: false,
+                fallback: true,
+            },
+        );
+        let changes = plumb_core::text_change::changes_in_file(c, &parsed, &path);
+        let items = plumb_core::mentions::innermost_items(&parsed, &r.result.changed);
+        let block = plumb_core::mentions::post_edit_block(c, &parsed, &path, &items);
+        (
+            r.result.changed.len(),
+            changes.len(),
+            block.outbound.len() + block.inbound.len(),
+            block.undefined.len(),
+        )
+    };
+    let (n_changed, n_changes, n_mentions, n_undefined) = post_edit(&edited);
+    eprintln!(
+        "T006 post-edit {path}: {n_changed} changed items, {n_changes} text changes, {n_mentions} mentions (outbound and inbound), {n_undefined} undefined citations in the file"
+    );
+
+    let mut group = c.benchmark_group("t006");
+    group.sample_size(10);
+    group.bench_function("v_full_scan_paths_keys_2000", |b| {
+        b.iter(|| std::hint::black_box(plumb_core::mentions::all(&corpus, &parsed)))
+    });
+    group.bench_function("w_post_edit_register_2000", |b| {
+        b.iter(|| std::hint::black_box(post_edit(&edited)))
+    });
+    // Breakdown of (w): parse alone, and the mention block alone on a parsed corpus.
+    let edited_parsed = edited.parse();
+    let edited_items = plumb_core::mentions::innermost_items(
+        &edited_parsed,
+        &plumb_core::impact::impact_changed_parsed(
+            &edited,
+            &edited_parsed,
+            &plumb_core::impact::ChangedRequest {
+                target: path.as_str(),
+                soft: false,
+                fallback: true,
+            },
+        )
+        .result
+        .changed,
+    );
+    group.bench_function("w1_parse_edited_2000", |b| {
+        b.iter(|| std::hint::black_box(edited.parse()))
+    });
+    group.bench_function("w2_post_edit_mention_block_only_2000", |b| {
+        b.iter(|| {
+            std::hint::black_box(plumb_core::mentions::post_edit_block(
+                &edited,
+                &edited_parsed,
+                &path,
+                &edited_items,
+            ))
+        })
+    });
+    group.bench_function("x_apply_1500_2000", |b| {
+        b.iter(|| std::hint::black_box(plumb_core::review::apply(&corpus, &decisions)))
+    });
+    group.finish();
+}
+
+criterion_group!(benches, t027, t088, t095, t003, t051, t004, t006);
 criterion_main!(benches);

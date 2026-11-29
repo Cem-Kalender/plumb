@@ -465,7 +465,7 @@ fn refusals() {
     assert_eq!(out.code, 1);
     assert_eq!(
         out.stdout,
-        "error: unknown-doc-type: `nedd` (in `from`) is not a document type in plumb.toml [nedd] — fix: use document types from plumb.toml: definition, mid, need, procedure, regulation, rule, src (did you mean `need`?)\n\
+        "error: unknown-doc-type: `nedd` (in `from`) is not a document type in plumb.toml [nedd] — fix: use document types from plumb.toml: definition, instructions, mid, need, procedure, regulation, rule, src (did you mean `need`?)\n\
          plumb coverage: query refused\n"
     );
     let out = plumb(

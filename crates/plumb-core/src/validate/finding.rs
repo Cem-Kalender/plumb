@@ -45,10 +45,20 @@ pub enum RuleCode {
     EscalationsNotCanonical,
     EscalationsConflict,
     EscalationsMalformed,
+    /// 006 FR-004: a `plumb:` marker inside plumb's managed block (not read).
+    MarkerInManagedBlock,
+    /// 006 FR-005: damaged managed-block markers.
+    ManagedBlockDamaged,
+    /// 006 FR-031: a key defined twice in one register.
+    NumberingDuplicate,
+    /// 006 FR-030: a numbering's register ID names no document.
+    NumberingUnknownRegister,
+    /// 006 FR-034: an undefined citation of a numbering with `undefined = "finding"`.
+    CitationUndefined,
 }
 
 impl RuleCode {
-    pub const ALL: [RuleCode; 38] = [
+    pub const ALL: [RuleCode; 43] = [
         RuleCode::FileEncoding,
         RuleCode::FrontmatterMissing,
         RuleCode::FrontmatterMalformed,
@@ -87,6 +97,11 @@ impl RuleCode {
         RuleCode::EscalationsNotCanonical,
         RuleCode::EscalationsConflict,
         RuleCode::EscalationsMalformed,
+        RuleCode::MarkerInManagedBlock,
+        RuleCode::ManagedBlockDamaged,
+        RuleCode::NumberingDuplicate,
+        RuleCode::NumberingUnknownRegister,
+        RuleCode::CitationUndefined,
     ];
 
     /// The code as written in output, e.g. `ref.unknown-target`.
@@ -130,6 +145,11 @@ impl RuleCode {
             RuleCode::EscalationsNotCanonical => "escalations.not-canonical",
             RuleCode::EscalationsConflict => "escalations.conflict",
             RuleCode::EscalationsMalformed => "escalations.malformed",
+            RuleCode::MarkerInManagedBlock => "marker.in-managed-block",
+            RuleCode::ManagedBlockDamaged => "managed-block.damaged",
+            RuleCode::NumberingDuplicate => "numbering.duplicate",
+            RuleCode::NumberingUnknownRegister => "numbering.unknown-register",
+            RuleCode::CitationUndefined => "citation.undefined",
         }
     }
 

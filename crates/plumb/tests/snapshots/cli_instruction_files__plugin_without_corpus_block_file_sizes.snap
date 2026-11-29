@@ -1,0 +1,20 @@
+---
+source: crates/plumb/tests/cli_instruction_files.rs
+expression: files
+---
+{
+  ".agents/skills/plumb/SKILL.md": 17884,
+  ".claude/plumb/.claude-plugin/plugin.json": 202,
+  ".claude/plumb/.mcp.json": 210,
+  ".claude/plumb/hooks/hooks.json": 585,
+  ".claude/plumb/skills/plumb/SKILL.md": 17863,
+  ".codex/config.toml": 191,
+  ".codex/hooks.json": 687,
+  ".cursor/hooks.json": 202,
+  ".cursor/mcp.json": 266,
+  ".gemini/settings.json": 807,
+  ".github/hooks/plumb.json": 261,
+  ".github/mcp.json": 249,
+  "AGENTS.md": 5463,
+  "GEMINI.md": 1116
+}

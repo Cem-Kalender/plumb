@@ -12,7 +12,7 @@
 
 pub mod acks;
 pub mod escalate;
-mod link;
+pub(crate) mod link;
 mod new;
 mod rename;
 
@@ -47,9 +47,32 @@ pub struct FileEdit {
     pub kind: &'static str,
     pub before: String,
     pub edits: Vec<ByteEdit>,
+    /// 006 research R3 (data-model.md `FileEdit`, raw-content kind): `before` is the file's raw
+    /// text on disk (no byte-order mark or line-ending normalization) and the content is written
+    /// unchanged; a `create` requires the file to be still absent. `plumb plugin`'s corpus
+    /// batch writes managed-block files this way, so every byte outside the block is kept.
+    pub raw: bool,
 }
 
 impl FileEdit {
+    /// A raw-content file: `before` is `None` when the file must still be absent (it is
+    /// created), else the exact text on disk; `content` is written as it is.
+    pub fn raw_content(path: RelPath, before: Option<String>, content: String) -> FileEdit {
+        let kind = if before.is_some() { "modify" } else { "create" };
+        let before = before.unwrap_or_default();
+        FileEdit {
+            path,
+            kind,
+            edits: vec![ByteEdit {
+                start: 0,
+                end: before.len(),
+                text: content,
+            }],
+            before,
+            raw: true,
+        }
+    }
+
     /// The content after the edits.
     pub fn after(&self) -> String {
         apply_edits(&self.before, &self.edits)
@@ -66,6 +89,8 @@ pub struct EditPlan {
     pub escalations: Option<String>,
     /// 002 (FR-055): the re-keyed `plumb.snapshot` (`rename-id` only).
     pub snapshot: Option<String>,
+    /// 006 (FR-020): the new `plumb.notlinks` content (`notlink`, `rename-id`).
+    pub notlinks: Option<String>,
 }
 
 impl EditPlan {
@@ -75,6 +100,7 @@ impl EditPlan {
             && self.acks.is_none()
             && self.escalations.is_none()
             && self.snapshot.is_none()
+            && self.notlinks.is_none()
     }
 
     /// The paths written, sorted, with their kind (`plumb.lock` and `plumb.acks` included).
@@ -92,6 +118,7 @@ impl EditPlan {
             (self.acks.is_some(), crate::ACKS_FILE),
             (self.escalations.is_some(), crate::ESCALATIONS_FILE),
             (self.snapshot.is_some(), crate::SNAPSHOT_FILE),
+            (self.notlinks.is_some(), crate::notlinks::NOTLINKS_FILE),
         ] {
             if present {
                 out.push(EditEntry {
@@ -121,6 +148,9 @@ impl EditPlan {
         }
         if let Some(text) = &self.snapshot {
             out.snapshot = Some(text.clone());
+        }
+        if let Some(text) = &self.notlinks {
+            out.notlinks = Some(text.clone());
         }
         out
     }
@@ -232,6 +262,10 @@ pub struct EditOutput {
     pub fill_in: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub constraints: Option<Vec<String>>,
+    /// 006 FR-025 (c), `rename-id` only: the malformed `plumb.notlinks` lines kept byte for
+    /// byte (absent when there are none).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 
 /// A command run: the result, the plan (empty when refused or when nothing changes), whether
@@ -243,6 +277,8 @@ pub struct Edit {
     pub plan: EditPlan,
     pub complete: bool,
     pub errors: Vec<InputError>,
+    /// 006 FR-025 (c): `rename-id`'s kept malformed `plumb.notlinks` lines.
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 
 impl Edit {
@@ -254,6 +290,7 @@ impl Edit {
             id: self.new.as_ref().and_then(|n| n.id.clone()),
             fill_in: self.new.as_ref().map(|n| n.fill_in.clone()),
             constraints: self.new.as_ref().map(|n| n.constraints.clone()),
+            notlinks_problems: self.notlinks_problems.clone(),
         }
     }
 
@@ -292,7 +329,20 @@ impl Edit {
 
 /// Refusal for an address argument that is not a graph node (and not ambiguous): an unknown ID
 /// or an unknown anchor, with the closest ID or anchor as suggestion (research R14).
-pub(crate) fn unknown_address(g: &crate::graph::Graph, a: &Address, value: &str) -> Refusal {
+pub(crate) fn unknown_address(
+    parsed: &crate::Parsed,
+    schema: &crate::schema::Schema,
+    a: &Address,
+    value: &str,
+) -> Refusal {
+    let g = &parsed.graph;
+    // 006 US6 (FR-054): an entry address of an existing document without that entry.
+    if let Some((message, fix, container)) =
+        crate::numbering::unknown_entry(schema, &parsed.documents, a)
+    {
+        return Refusal::arg(RuleCode::RefUnknownTarget, value, message, &fix)
+            .suggest(container.map(|c| c.to_string()));
+    }
     let ids: Vec<&str> = g
         .addresses()
         .filter(|x| x.is_file())
@@ -555,6 +605,7 @@ impl LineEdits {
             kind: "modify",
             before: text.to_string(),
             edits,
+            raw: false,
         })
     }
 }

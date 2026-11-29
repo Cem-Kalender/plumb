@@ -8,7 +8,7 @@ use plumb_core::output::Envelope;
 
 use crate::cli::{Cli, Format};
 use crate::exit::Exit;
-use crate::{Env, load, located_input_errors, render, resolve_root};
+use crate::{Env, located_input_errors, render, resolve_root};
 
 /// A target that names an existing file relative to the working directory (or absolute) is
 /// turned into its corpus-relative path, so `plumb impact payment-terms.md` works from inside
@@ -77,7 +77,7 @@ pub(crate) fn explain_outside(
 /// Exit 0 when the impact was computed, 1 when the target was refused, 5 when any input could
 /// not be read (contracts/cli.md).
 pub fn run(cli: &Cli, env: &Env<'_>, target: &str, soft: bool, out: &mut dyn Write) -> i32 {
-    let corpus = match load(cli, env, out) {
+    let corpus = match crate::load_reading_notlinks(cli, env, out, false) {
         Ok(c) => c,
         Err(code) => return code,
     };
@@ -138,7 +138,7 @@ pub fn run_changed(
     baseline: Option<&Path>,
     out: &mut dyn Write,
 ) -> i32 {
-    let mut corpus = match load(cli, env, out) {
+    let mut corpus = match crate::load_reading_notlinks(cli, env, out, false) {
         Ok(c) => c,
         Err(code) => return code,
     };

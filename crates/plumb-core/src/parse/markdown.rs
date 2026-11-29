@@ -8,6 +8,7 @@ use pulldown_cmark::{Event, LinkType, MetadataBlockKind, Options, Parser, Tag, T
 
 use super::lines::LineIndex;
 use super::markers::{LineClass, MarkerKind, plumb_comments};
+use crate::managed_block::{Damage, Style, classify};
 use crate::validate::finding::{Issue, RuleCode};
 
 /// The frontmatter block as found by pulldown-cmark.
@@ -45,6 +46,85 @@ pub struct ParsedMarkdown {
     /// 003 research R1: the text blocks of the file, in source order (owners are assigned in
     /// document assembly, once the sections are known).
     pub text_blocks: Vec<TextBlock>,
+    /// 006 research R4: inline code spans outside code blocks, in source order.
+    pub code_spans: Vec<CodeSpan>,
+    /// 006 research R4: link and image destinations (not autolinks), in source order.
+    pub link_dests: Vec<LinkDest>,
+    /// 006 research R1: the byte range of plumb's well-formed managed block (FR-002).
+    pub managed: Option<Range<usize>>,
+    /// 006 US6 (FR-053): reference markers written inline in a paragraph, list item or table
+    /// row (not a heading), in source order. Document assembly makes the ones inside an entry
+    /// references of that entry and reports the others as `marker.misplaced`.
+    pub inline_refs: Vec<InlineRef>,
+}
+
+/// 006 US6: an inline reference marker outside a heading (see [`ParsedMarkdown::inline_refs`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InlineRef {
+    pub ref_type: String,
+    pub target: String,
+    pub line: u32,
+    /// Source byte offset of the comment.
+    pub at: usize,
+    /// The comment as written.
+    pub raw: String,
+}
+
+/// 006 data-model.md `CodeSpan`: an inline code span, a path mention source (research R4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CodeSpan {
+    /// `CodeSpan.owner`: index into `Document.sections` of the innermost section containing
+    /// `at`, `None` for the file (set in document assembly, by source offset).
+    pub owner: Option<usize>,
+    /// `CodeSpan.block`: index into the file's text blocks of the block the span is in (kept
+    /// even when the span is its only content).
+    pub block: usize,
+    /// `CodeSpan.text`: the content with leading and trailing spaces removed.
+    pub text: String,
+    /// `CodeSpan.at`: source byte offset of the (trimmed) content.
+    pub at: usize,
+    pub line: u32,
+    /// 1-based, in Unicode scalar values.
+    pub column: u32,
+}
+
+/// 006 data-model.md `LinkDest`: the destination of a link or image (research R4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkDest {
+    /// `LinkDest.owner`: as [`CodeSpan::owner`].
+    pub owner: Option<usize>,
+    /// `LinkDest.block`: as [`CodeSpan::block`].
+    pub block: usize,
+    /// `LinkDest.dest`: the destination as written (not percent-decoded), without the fragment.
+    pub dest: String,
+    /// `LinkDest.fragment`: the text after the first `#`, if any.
+    pub fragment: Option<String>,
+    /// `LinkDest.at`: source byte offset of the destination for an inline link, of the link
+    /// itself for a reference-style link.
+    pub at: usize,
+    pub line: u32,
+    /// 1-based, in Unicode scalar values.
+    pub column: u32,
+}
+
+/// 006 data-model.md `TextBlock.form` (research R7): what kind of block the text is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BlockForm {
+    /// A paragraph (including a list item's later paragraphs).
+    #[default]
+    Paragraph,
+    Heading {
+        level: u8,
+    },
+    /// A table row; `header` for the header row.
+    TableRow {
+        header: bool,
+    },
+    /// The first text of a list item (tight item text or a loose item's first paragraph);
+    /// `top_level` when its list is not inside a blockquote, list item or footnote.
+    ListItem {
+        top_level: bool,
+    },
 }
 
 /// 003 data-model.md `TextBlock` (research R1): the scannable text of one paragraph, heading,
@@ -65,6 +145,14 @@ pub struct TextBlock {
     pub offsets: Vec<(u32, u32)>,
     /// `TextBlock.inline_markers`: inline mention markers in this block (research R4).
     pub inline_markers: Vec<MentionMarker>,
+    /// 006 `TextBlock.form` (research R7).
+    pub form: BlockForm,
+    /// 006 `TextBlock.range`: source range of the paragraph, heading or table row; for a list
+    /// item, from its marker to the start of the next sibling item or the list's end.
+    pub range: Range<usize>,
+    /// 006 FR-031: the block is not inside a blockquote, list item, footnote or definition
+    /// list (for a list item's own text: its list is not; `BlockForm::ListItem.top_level`).
+    pub top_level: bool,
 }
 
 /// 003 data-model.md `MentionMarker.scope`.
@@ -122,31 +210,221 @@ struct TextCollector {
     skip: usize,
     /// Open links: `true` for autolinks (excluded), `false` for links (text included).
     links: Vec<bool>,
+    /// 006: path mention sources (research R4).
+    code_spans: Vec<CodeSpan>,
+    link_dests: Vec<LinkDest>,
+    /// 006: the current block holds a code span or link destination, so it is kept.
+    sources: bool,
+    /// 006 (research R7): open blockquotes, list items, footnotes and definition lists.
+    depth: usize,
+    /// Open lists: whether the list is at top level, and its last item so far.
+    lists: Vec<(bool, Option<usize>)>,
+    /// Open list items, innermost last.
+    items: Vec<OpenItem>,
+    /// End offset of every list item (by item number): the next sibling's start or the list's
+    /// end once known.
+    item_ends: Vec<usize>,
+    /// The item number of the current block when it is a list item's first text.
+    current_item: Option<usize>,
+    /// (kept block index, item number) for the blocks that are a list item's first text.
+    block_items: Vec<(usize, usize)>,
+}
+
+/// A list item being read (research R7).
+struct OpenItem {
+    id: usize,
+    start: usize,
+    top_level: bool,
+    /// `depth` inside the item: a block at this depth is the item's own text.
+    depth: usize,
+    /// The item's first text block has been opened.
+    claimed: bool,
+}
+
+/// Where the trimmed content of the code span at `range` starts in `src`.
+fn code_content_start(src: &str, range: &Range<usize>) -> usize {
+    let raw = src.get(range.clone()).unwrap_or("");
+    let ticks = raw.bytes().take_while(|b| *b == b'`').count();
+    let inner = &raw[ticks..];
+    range.start + ticks + (inner.len() - inner.trim_start_matches([' ', '\n']).len())
+}
+
+/// Where the destination `dest` of the inline link or image at `range` starts in `src`: after
+/// the last `](` (plus an optional `<` and whitespace) that is followed by it; the link's start
+/// when none is.
+fn dest_start(src: &str, range: &Range<usize>, dest: &str) -> usize {
+    let raw = src.get(range.clone()).unwrap_or("");
+    raw.match_indices("](")
+        .map(|(i, _)| {
+            let after = &raw[i + 2..];
+            let rest = after.trim_start().trim_start_matches('<');
+            i + 2 + (after.len() - rest.len())
+        })
+        .filter(|&i| raw[i..].starts_with(dest))
+        .last()
+        .map_or(range.start, |i| range.start + i)
 }
 
 impl TextCollector {
-    fn open(&mut self, explicit: bool) {
+    /// Record the destination of a link or image (not an autolink) as a path mention source.
+    fn dest(&mut self, link_type: LinkType, dest_url: &str, range: &Range<usize>, src: &str) {
+        if self.in_code || self.skip > 0 {
+            return;
+        }
+        let at = match link_type {
+            LinkType::Autolink | LinkType::Email => return,
+            LinkType::Inline => dest_start(src, range, dest_url),
+            _ => range.start,
+        };
+        let (dest, fragment) = match dest_url.split_once('#') {
+            Some((d, f)) => (d.to_string(), Some(f.to_string())),
+            None => (dest_url.to_string(), None),
+        };
+        let block = self.source_block(range.start);
+        self.link_dests.push(LinkDest {
+            owner: None,
+            block,
+            dest,
+            fragment,
+            at,
+            line: 0,
+            column: 0,
+        });
+    }
+
+    /// The index the current block will have once kept (opening one at `at` if needed), and
+    /// mark it as holding a path mention source.
+    fn source_block(&mut self, at: usize) -> usize {
+        self.block(at);
+        self.sources = true;
+        self.blocks.len()
+    }
+
+    /// Open a block of `form` over `range`. A paragraph (or text read directly in a list item)
+    /// that is the first text of the innermost open item becomes that item's block.
+    fn open(&mut self, explicit: bool, form: BlockForm, range: Range<usize>) {
         self.close();
-        self.current = Some(TextBlock::default());
+        let (form, range) = match (form, self.items.last_mut()) {
+            (BlockForm::Paragraph, Some(item)) if !item.claimed && item.depth == self.depth => {
+                item.claimed = true;
+                self.current_item = Some(item.id);
+                (
+                    BlockForm::ListItem {
+                        top_level: item.top_level,
+                    },
+                    item.start..self.item_ends[item.id],
+                )
+            }
+            (form, _) => (form, range),
+        };
+        let top_level = match form {
+            BlockForm::ListItem { top_level } => top_level,
+            _ => self.depth == 0,
+        };
+        self.current = Some(TextBlock {
+            form,
+            range,
+            top_level,
+            ..TextBlock::default()
+        });
         self.explicit = explicit;
     }
 
     fn close(&mut self) {
         // A block with no scannable text is dropped unless it carries inline mention markers
-        // (rename-id rewrites them; they mark nothing there).
+        // (rename-id rewrites them; they mark nothing there) or a code span or link destination
+        // (006: a path mention's block, research R4).
+        let sources = std::mem::take(&mut self.sources);
+        let item = self.current_item.take();
         if let Some(b) = self.current.take()
             && (b.text.chars().any(|c| c != '\0' && !c.is_whitespace())
-                || !b.inline_markers.is_empty())
+                || !b.inline_markers.is_empty()
+                || sources)
         {
             self.blocks.push(b);
+            if let Some(item) = item {
+                self.block_items.push((self.blocks.len() - 1, item));
+            }
         }
     }
 
-    fn block(&mut self) -> &mut TextBlock {
+    /// The current block, opened at source offset `at` when none is (text read directly in a
+    /// list item).
+    fn block(&mut self, at: usize) -> &mut TextBlock {
         if self.current.is_none() {
-            self.open(false);
+            self.open(false, BlockForm::Paragraph, at..at);
         }
         self.current.as_mut().expect("block is open")
+    }
+
+    /// Track lists, items and other containers (research R7), before the event is read.
+    fn containers(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str) {
+        match event {
+            Event::Start(Tag::List(_)) => self.lists.push((self.depth == 0, None)),
+            Event::End(TagEnd::List(_)) => {
+                if let Some((_, Some(last))) = self.lists.pop() {
+                    self.item_ends[last] = range.end;
+                }
+            }
+            Event::Start(Tag::Item) => {
+                let id = self.item_ends.len();
+                self.item_ends.push(range.end);
+                let mut top_level = false;
+                if let Some((top, last)) = self.lists.last_mut() {
+                    if let Some(prev) = last.replace(id) {
+                        // The sibling's line start when only indentation precedes its marker.
+                        let line = src[..range.start].rfind('\n').map_or(0, |i| i + 1);
+                        self.item_ends[prev] = if src[line..range.start].trim().is_empty() {
+                            line
+                        } else {
+                            range.start
+                        };
+                    }
+                    top_level = *top;
+                }
+                self.depth += 1;
+                self.items.push(OpenItem {
+                    id,
+                    start: range.start,
+                    top_level,
+                    depth: self.depth,
+                    claimed: false,
+                });
+            }
+            Event::End(TagEnd::Item) => {
+                self.items.pop();
+                self.depth = self.depth.saturating_sub(1);
+            }
+            Event::Start(
+                Tag::BlockQuote(_)
+                | Tag::FootnoteDefinition(_)
+                | Tag::DefinitionList
+                | Tag::DefinitionListTitle
+                | Tag::DefinitionListDefinition,
+            ) => self.depth += 1,
+            Event::End(
+                TagEnd::BlockQuote(_)
+                | TagEnd::FootnoteDefinition
+                | TagEnd::DefinitionList
+                | TagEnd::DefinitionListTitle
+                | TagEnd::DefinitionListDefinition,
+            ) => self.depth = self.depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+
+    /// The kept blocks, list item ranges completed (without trailing blank lines).
+    fn finish(mut self, src: &str) -> (Vec<TextBlock>, Vec<CodeSpan>, Vec<LinkDest>) {
+        self.close();
+        for &(bi, id) in &self.block_items {
+            let b = &mut self.blocks[bi];
+            let mut end = self.item_ends[id];
+            while end > b.range.start + 1 && src[..end].ends_with("\n\n") {
+                end -= 1;
+            }
+            b.range.end = end;
+        }
+        (self.blocks, self.code_spans, self.link_dests)
     }
 
     /// Append `text` that starts at source offset `at`; `exact` when it is the source slice
@@ -155,7 +433,7 @@ impl TextCollector {
         if self.in_code || self.skip > 0 || text.is_empty() {
             return;
         }
-        let b = self.block();
+        let b = self.block(at);
         let pos = b.text.len() as u32;
         let at = at as u32;
         if exact {
@@ -175,9 +453,21 @@ impl TextCollector {
     }
 
     fn event(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str, lines: &LineIndex) {
+        self.containers(event, range, src);
         match event {
-            Event::Start(Tag::Paragraph | Tag::Heading { .. } | Tag::TableHead | Tag::TableRow) => {
-                self.open(true)
+            Event::Start(Tag::Paragraph) => self.open(true, BlockForm::Paragraph, range.clone()),
+            Event::Start(Tag::Heading { level, .. }) => self.open(
+                true,
+                BlockForm::Heading {
+                    level: *level as u8,
+                },
+                range.clone(),
+            ),
+            Event::Start(Tag::TableHead) => {
+                self.open(true, BlockForm::TableRow { header: true }, range.clone())
+            }
+            Event::Start(Tag::TableRow) => {
+                self.open(true, BlockForm::TableRow { header: false }, range.clone())
             }
             Event::End(
                 TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::TableHead | TagEnd::TableRow,
@@ -189,12 +479,22 @@ impl TextCollector {
                 self.in_code = true;
             }
             Event::End(TagEnd::CodeBlock) => self.in_code = false,
-            Event::Start(Tag::Image { .. }) => {
+            Event::Start(Tag::Image {
+                link_type,
+                dest_url,
+                ..
+            }) => {
+                self.dest(*link_type, dest_url, range, src);
                 self.push("\0", range.start, true);
                 self.skip += 1;
             }
             Event::End(TagEnd::Image) => self.skip = self.skip.saturating_sub(1),
-            Event::Start(Tag::Link { link_type, .. }) => {
+            Event::Start(Tag::Link {
+                link_type,
+                dest_url,
+                ..
+            }) => {
+                self.dest(*link_type, dest_url, range, src);
                 let auto = matches!(link_type, LinkType::Autolink | LinkType::Email);
                 if auto {
                     self.push("\0", range.start, true);
@@ -230,7 +530,7 @@ impl TextCollector {
                     for c in plumb_comments(html) {
                         if let LineClass::Marker(MarkerKind::Mention(target)) = c.class {
                             let at = range.start + c.range.start..range.start + c.range.end;
-                            self.block().inline_markers.push(MentionMarker {
+                            self.block(range.start).inline_markers.push(MentionMarker {
                                 target,
                                 scope: MentionScope::Block,
                                 line: lines.line(at.start),
@@ -241,7 +541,21 @@ impl TextCollector {
                 }
                 self.push("\0", range.start, true);
             }
-            Event::Code(_) | Event::InlineMath(_) | Event::FootnoteReference(_) => {
+            Event::Code(t) => {
+                if !self.in_code && self.skip == 0 {
+                    let block = self.source_block(range.start);
+                    self.code_spans.push(CodeSpan {
+                        owner: None,
+                        block,
+                        text: t.trim_matches(' ').to_string(),
+                        at: code_content_start(src, range),
+                        line: 0,
+                        column: 0,
+                    });
+                }
+                self.push("\0", range.start, true)
+            }
+            Event::InlineMath(_) | Event::FootnoteReference(_) => {
                 self.push("\0", range.start, true)
             }
             Event::SoftBreak | Event::HardBreak => {
@@ -257,6 +571,86 @@ impl TextCollector {
             }
         }
     }
+}
+
+/// 006 research R1, R2 (FR-002a): plumb's managed block as the corpus reads it. A begin or end
+/// marker counts only as a top-level HTML block whose only content is that marker line; marker
+/// lines in code, blockquotes or list items are content. The markers found are classified with
+/// 005's damage cases ([`crate::managed_block::classify`]): `Ok(Some(range))` from the begin
+/// line's start to the end line's end (line break included), `Ok(None)` without markers, or the
+/// damage with the source offset of the first offending marker line.
+pub fn managed_block(src: &str) -> Result<Option<Range<usize>>, (Damage, usize)> {
+    if !(src.contains("<!-- >>> plumb") || src.contains("<!-- <<< plumb")) {
+        return Ok(None);
+    }
+    let style = Style::Markdown;
+    let line_start = |at: usize| src[..at].rfind('\n').map_or(0, |i| i + 1);
+    let line_end = |at: usize| src[at..].find('\n').map_or(src.len(), |i| at + i + 1);
+    let (mut begins, mut ends) = (Vec::new(), Vec::new());
+    let mut depth = 0usize;
+    let mut html: Option<(usize, String)> = None;
+    for (event, range) in Parser::new_ext(src, options()).into_offset_iter() {
+        if let Some((start, text)) = html.as_mut() {
+            match event {
+                Event::Html(t) => text.push_str(&t),
+                Event::End(TagEnd::HtmlBlock) => {
+                    let (start, text) = (*start, std::mem::take(text));
+                    html = None;
+                    let line = text.trim();
+                    if !line.contains('\n') {
+                        if style.is_begin(line) {
+                            begins.push(line_start(start));
+                        } else if style.is_end(line) {
+                            ends.push(line_start(start));
+                        }
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
+        match event {
+            Event::Start(Tag::HtmlBlock) if depth == 0 => html = Some((range.start, String::new())),
+            Event::Start(
+                Tag::BlockQuote(_)
+                | Tag::List(_)
+                | Tag::Item
+                | Tag::FootnoteDefinition(_)
+                | Tag::DefinitionList
+                | Tag::DefinitionListTitle
+                | Tag::DefinitionListDefinition,
+            ) => depth += 1,
+            Event::End(
+                TagEnd::BlockQuote(_)
+                | TagEnd::List(_)
+                | TagEnd::Item
+                | TagEnd::FootnoteDefinition
+                | TagEnd::DefinitionList
+                | TagEnd::DefinitionListTitle
+                | TagEnd::DefinitionListDefinition,
+            ) => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    classify(&begins, &ends).map(|found| found.map(|(b, e)| b..line_end(e)))
+}
+
+/// 006 FR-006: a file whose content outside a well-formed managed block is empty or only
+/// whitespace is plumb-owned: not a document.
+pub fn plumb_owned(src: &str) -> bool {
+    // Such a file starts (after whitespace) with the begin marker: a cheap test first.
+    src.trim_start().starts_with("<!-- >>> plumb")
+        && matches!(managed_block(src), Ok(Some(r)) if src[..r.start].trim().is_empty() && src[r.end..].trim().is_empty())
+}
+
+fn in_managed_block(line: u32, text: &str) -> Issue {
+    Issue::new(
+        RuleCode::MarkerInManagedBlock,
+        line,
+        text.trim(),
+        "marker inside plumb's managed block: the block is plumb-owned and markers there are not read",
+        "move it outside plumb's block, which `plumb plugin` rewrites",
+    )
 }
 
 /// pulldown-cmark options used everywhere plumb parses markdown.
@@ -276,7 +670,7 @@ fn is_mention(raw: &str) -> bool {
 /// The two places a mention marker may stand (contracts/syntax.md "Mention marker grammar").
 const MENTION_FORMS: &str = "inline in the paragraph, heading, list item or table row that names the item (mentions in that block), or alone on a line of the marker block directly under a level-2 to level-6 heading (mentions in that section)";
 
-fn misplaced(line: u32, text: &str) -> Issue {
+pub(crate) fn misplaced(line: u32, text: &str) -> Issue {
     let fix = if is_mention(text) {
         format!("write the mention marker {MENTION_FORMS}")
     } else {
@@ -327,6 +721,40 @@ fn level1(line: u32, text: &str) -> Issue {
 /// already stripped by the parser).
 type HtmlPiece = (usize, String);
 
+/// Whether `src[gap]` is blank once plumb's managed block (if it lies there) is left out: the
+/// text before and after the block belongs together as if the block were absent (FR-002).
+fn blank_outside(src: &str, gap: Range<usize>, managed: Option<&Range<usize>>) -> bool {
+    let Some(text) = src.get(gap.clone()) else {
+        return false;
+    };
+    match managed {
+        Some(m) if gap.start <= m.start && m.end <= gap.end => {
+            src[gap.start..m.start].trim().is_empty() && src[m.end..gap.end].trim().is_empty()
+        }
+        _ => text.trim().is_empty(),
+    }
+}
+
+/// The text of an HTML block's pieces, and a map from a position in it to the source offset.
+fn join_pieces(pieces: &[HtmlPiece]) -> (String, impl Fn(usize) -> usize + '_) {
+    let mut text = String::new();
+    let mut map: Vec<(usize, usize)> = Vec::new();
+    for (src_start, piece) in pieces {
+        map.push((text.len(), *src_start));
+        text.push_str(piece);
+    }
+    let src_of = move |pos: usize| {
+        let (text_start, src_start) = map
+            .iter()
+            .rev()
+            .find(|(t, _)| *t <= pos)
+            .copied()
+            .unwrap_or((0, 0));
+        src_start + (pos - text_start)
+    };
+    (text, src_of)
+}
+
 pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     let mut out = ParsedMarkdown {
         frontmatter: None,
@@ -335,7 +763,27 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         len: src.len(),
         ignored_markers: Vec::new(),
         text_blocks: Vec::new(),
+        code_spans: Vec::new(),
+        link_dests: Vec::new(),
+        managed: None,
+        inline_refs: Vec::new(),
     };
+    match managed_block(src) {
+        Ok(m) => out.managed = m,
+        Err((damage, at)) => {
+            let line_end = src[at..].find('\n').map_or(src.len(), |i| at + i);
+            out.issues.push(Issue::new(
+                RuleCode::ManagedBlockDamaged,
+                lines.line(at),
+                src[at..line_end].trim(),
+                format!("plumb's managed block is damaged: {damage}; the file is read as if it had no block"),
+                "fix or remove plumb's markers, then run plumb plugin again",
+            ));
+        }
+    }
+    let managed = out.managed.clone();
+    // HTML block text inside the managed block, read only for `plumb:` comments (FR-004).
+    let mut managed_html: Option<Vec<HtmlPiece>> = None;
     let mut collector = TextCollector::default();
     // Index of the heading whose marker block is still open, and the source offset where the
     // zone's last element (the heading or a marker block) ended. Any non-blank source text
@@ -356,6 +804,35 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
 
     for (event, range) in Parser::new_ext(src, options()).into_offset_iter() {
         let is_first = std::mem::replace(&mut first, false);
+        // 006 FR-003, FR-004: nothing inside plumb's block is read; a `plumb:` comment there is
+        // a finding.
+        if managed.as_ref().is_some_and(|m| m.contains(&range.start)) {
+            match (&event, managed_html.as_mut()) {
+                (Event::Start(Tag::HtmlBlock), _) => managed_html = Some(Vec::new()),
+                (Event::Html(t), Some(pieces)) => pieces.push((range.start, t.to_string())),
+                (Event::End(TagEnd::HtmlBlock), Some(_)) => {
+                    let pieces = managed_html.take().unwrap_or_default();
+                    let (text, src_of) = join_pieces(&pieces);
+                    for c in plumb_comments(&text) {
+                        if !matches!(c.class, LineClass::NotPlumb) {
+                            let line = lines.line(src_of(c.range.start));
+                            out.issues
+                                .push(in_managed_block(line, &text[c.range.clone()]));
+                        }
+                    }
+                }
+                (Event::InlineHtml(t), _) => {
+                    for c in plumb_comments(t) {
+                        if !matches!(c.class, LineClass::NotPlumb) {
+                            let line = lines.line(range.start + c.range.start);
+                            out.issues.push(in_managed_block(line, &t[c.range.clone()]));
+                        }
+                    }
+                }
+                _ => {}
+            }
+            continue;
+        }
         if in_metadata {
             match event {
                 Event::Text(text) => {
@@ -374,10 +851,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
                 Event::Html(text) => pieces.push((range.start, text.into_string())),
                 Event::End(TagEnd::HtmlBlock) => {
                     let (block, pieces) = html_block.take().unwrap_or_default();
-                    if src
-                        .get(zone_end..block.start)
-                        .is_none_or(|gap| !gap.trim().is_empty())
-                    {
+                    if !blank_outside(src, zone_end..block.start, managed.as_ref()) {
                         zone = None;
                     }
                     zone_end = block.end;
@@ -400,7 +874,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
                 }
                 Event::Text(t) | Event::Code(t) => h.text.push_str(&t),
                 Event::SoftBreak | Event::HardBreak => h.text.push(' '),
-                Event::InlineHtml(html) => inline_html(&html, range.start, lines, &mut out),
+                Event::InlineHtml(html) => inline_html(&html, range.start, lines, &mut out, false),
                 _ => {}
             }
             continue;
@@ -424,7 +898,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
             Event::Start(Tag::HtmlBlock) => html_block = Some((range, Vec::new())),
             Event::InlineHtml(html) => {
                 zone = None;
-                inline_html(&html, range.start, lines, &mut out);
+                inline_html(&html, range.start, lines, &mut out, true);
             }
             Event::Start(
                 Tag::BlockQuote(_)
@@ -454,21 +928,49 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     for h in &mut out.headings {
         h.text = h.text.trim().to_string();
     }
-    collector.close();
-    out.text_blocks = collector.blocks;
+    let (blocks, mut code_spans, mut link_dests) = collector.finish(src);
+    let column = |at: usize| {
+        let start = src[..at].rfind('\n').map_or(0, |i| i + 1);
+        src[start..at].chars().count() as u32 + 1
+    };
+    for s in &mut code_spans {
+        (s.line, s.column) = (lines.line(s.at), column(s.at));
+    }
+    for d in &mut link_dests {
+        (d.line, d.column) = (lines.line(d.at), column(d.at));
+    }
+    out.text_blocks = blocks;
+    out.code_spans = code_spans;
+    out.link_dests = link_dests;
     out
 }
 
 /// Plumb comments inside a paragraph or heading text (inline HTML): never markers, except a
-/// mention marker (003), which the text collector records. `start` is the source offset of the
-/// inline HTML event.
-fn inline_html(html: &str, start: usize, lines: &LineIndex, out: &mut ParsedMarkdown) {
+/// mention marker (003), which the text collector records, and (006 US6, `entry_place`: not in
+/// a heading) a reference marker, kept as an [`InlineRef`] for document assembly. `start` is
+/// the source offset of the inline HTML event.
+fn inline_html(
+    html: &str,
+    start: usize,
+    lines: &LineIndex,
+    out: &mut ParsedMarkdown,
+    entry_place: bool,
+) {
     for c in plumb_comments(html) {
         let line = lines.line(start + c.range.start);
         let raw = &html[c.range.clone()];
         match c.class {
             // 003: an inline mention marker is valid (recorded with its text block).
             LineClass::Marker(MarkerKind::Mention(_)) => {}
+            LineClass::Marker(MarkerKind::Ref { ref_type, target }) if entry_place => {
+                out.inline_refs.push(InlineRef {
+                    ref_type,
+                    target,
+                    line,
+                    at: start + c.range.start,
+                    raw: raw.to_string(),
+                });
+            }
             LineClass::Marker(kind) => {
                 out.issues.push(misplaced(line, raw));
                 out.ignored_markers.push((kind, line));
@@ -740,6 +1242,220 @@ mod tests {
         let p = parse(src);
         assert_eq!(issues(&p), [("marker.misplaced", 3)]);
         assert!(p.headings[0].markers.is_empty());
+    }
+
+    /// (form, source text of the range, block text) of every block.
+    fn forms(src: &str) -> Vec<(BlockForm, &str, String)> {
+        parse(src)
+            .text_blocks
+            .into_iter()
+            .map(|b| (b.form, &src[b.range.clone()], b.text))
+            .collect()
+    }
+
+    #[test]
+    fn block_forms_and_ranges() {
+        use BlockForm::*;
+        let src = "# Title\n\nIntro text.\n\n| Key | Text |\n|-----|------|\n| ADR-1 | One |\n| ADR-2 | Two |\n";
+        assert_eq!(
+            forms(src),
+            [
+                (Heading { level: 1 }, "# Title\n", "Title".to_string()),
+                (Paragraph, "Intro text.\n", "Intro text.".to_string()),
+                (
+                    TableRow { header: true },
+                    "| Key | Text |\n",
+                    "Key\0Text\0".to_string()
+                ),
+                (
+                    TableRow { header: false },
+                    "| ADR-1 | One |\n",
+                    "ADR-1\0One\0".to_string()
+                ),
+                (
+                    TableRow { header: false },
+                    "| ADR-2 | Two |\n",
+                    "ADR-2\0Two\0".to_string()
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn tight_and_loose_list_items() {
+        use BlockForm::*;
+        let top = ListItem { top_level: true };
+        // Tight: each item's text is its block; the range runs to the next sibling.
+        let src = "- B1 first\n- B2 second\n\nAfter.\n";
+        assert_eq!(
+            forms(src),
+            [
+                (top, "- B1 first\n", "B1 first".to_string()),
+                (top, "- B2 second\n", "B2 second".to_string()),
+                (Paragraph, "After.\n", "After.".to_string()),
+            ]
+        );
+        // Loose: the first paragraph is the item's block, later paragraphs are paragraphs.
+        let src = "1. K1 one\n\n   more\n\n2. K2 two\n";
+        assert_eq!(
+            forms(src),
+            [
+                (top, "1. K1 one\n\n   more\n", "K1 one".to_string()),
+                (Paragraph, "more\n", "more".to_string()),
+                (top, "2. K2 two\n", "K2 two".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn nested_lists_and_containers() {
+        use BlockForm::*;
+        let src = "- K1 outer\n  - K2 inner\n  - K3 inner\n- K4 outer\n\n> - K5 quoted\n";
+        assert_eq!(
+            forms(src),
+            [
+                (
+                    ListItem { top_level: true },
+                    "- K1 outer\n  - K2 inner\n  - K3 inner\n",
+                    "K1 outer".to_string()
+                ),
+                (
+                    ListItem { top_level: false },
+                    "- K2 inner\n",
+                    "K2 inner".to_string()
+                ),
+                (
+                    ListItem { top_level: false },
+                    "- K3 inner\n",
+                    "K3 inner".to_string()
+                ),
+                (
+                    ListItem { top_level: true },
+                    "- K4 outer\n",
+                    "K4 outer".to_string()
+                ),
+                (
+                    ListItem { top_level: false },
+                    "- K5 quoted\n",
+                    "K5 quoted".to_string()
+                ),
+            ]
+        );
+        // A paragraph inside a blockquote inside an item is not the item's text.
+        let src = "- > quoted\n";
+        assert_eq!(forms(src), [(Paragraph, "quoted\n", "quoted".to_string())]);
+    }
+
+    #[test]
+    fn code_spans_and_link_destinations() {
+        let src = "## A\n\n- `docs/x.md`\n- See [the register](../docs/r.md#adr-log \"t\") and ![i](img.png).\n\n[ref]: refs/y.md#frag\n\nUse [ref] and <https://example.com/a.md>.\n\n```\n`fenced.md`\n```\n\n    `indented.md`\n";
+        let p = parse(src);
+        // The code-span-only item keeps its block.
+        assert_eq!(p.text_blocks[1].text, "\0");
+        let spans: Vec<(&str, usize, u32, u32)> = p
+            .code_spans
+            .iter()
+            .map(|s| (s.text.as_str(), s.block, s.line, s.column))
+            .collect();
+        assert_eq!(spans, [("docs/x.md", 1, 3, 4)]);
+        assert_eq!(
+            &src[p.code_spans[0].at..p.code_spans[0].at + 9],
+            "docs/x.md"
+        );
+        let dests: Vec<(&str, Option<&str>, usize, u32, u32)> = p
+            .link_dests
+            .iter()
+            .map(|d| {
+                (
+                    d.dest.as_str(),
+                    d.fragment.as_deref(),
+                    d.block,
+                    d.line,
+                    d.column,
+                )
+            })
+            .collect();
+        assert_eq!(
+            dests,
+            [
+                ("../docs/r.md", Some("adr-log"), 2, 4, 22),
+                ("img.png", None, 2, 4, 57),
+                // A reference-style link: the definition's destination, at the link.
+                ("refs/y.md", Some("frag"), 3, 8, 5),
+            ]
+        );
+        // Spaces around a code span's content are removed.
+        let p = parse("Run ` CLAUDE.md ` now.\n");
+        assert_eq!(p.code_spans[0].text, "CLAUDE.md");
+        assert_eq!(p.code_spans[0].column, 7);
+    }
+
+    const B: &str =
+        "<!-- >>> plumb (generated by plumb plugin; edit plumb.toml, not this block) >>> -->";
+    const E: &str = "<!-- <<< plumb <<< -->";
+
+    #[test]
+    fn managed_block_is_not_read() {
+        let src = format!(
+            "## A\n<!-- plumb:anchor a -->\n\nText `x.md`.\n\n{B}\nRead `docs/y.md` and [z](z.md).\n\n## Inside\n<!-- plumb:anchor inside -->\n<!-- plumb:requires rule-x -->\n{E}\n\nAfter.\n"
+        );
+        let p = parse(&src);
+        let m = p.managed.clone().unwrap();
+        assert!(src[m.clone()].starts_with(B) && src[m.clone()].ends_with(&format!("{E}\n")));
+        let texts: Vec<&str> = p.text_blocks.iter().map(|b| b.text.as_str()).collect();
+        assert_eq!(texts, ["A", "Text \0.", "After."]);
+        assert_eq!(p.headings.len(), 1);
+        assert_eq!(p.code_spans.len(), 1);
+        assert!(p.link_dests.is_empty());
+        assert_eq!(
+            issues(&p),
+            [
+                ("marker.in-managed-block", 10),
+                ("marker.in-managed-block", 11)
+            ]
+        );
+        assert!(!plumb_owned(&src));
+        assert!(plumb_owned(&format!("\n{B}\nx\n{E}\n\n")));
+        assert!(!plumb_owned(&format!("{B}\nx\n")));
+    }
+
+    #[test]
+    fn marker_lines_in_containers_or_code_are_content() {
+        for src in [
+            format!("```\n{B}\nx\n{E}\n```\n"),
+            format!("    {B}\n    x\n    {E}\n"),
+            format!("> {B}\n> x\n> {E}\n"),
+            format!("- {B}\n  x\n  {E}\n"),
+            format!("```\n{B}\n```\n"),
+        ] {
+            let p = parse(&src);
+            assert_eq!(p.managed, None, "{src:?}");
+            assert!(p.issues.is_empty(), "{src:?}: {:?}", p.issues);
+            assert_eq!(managed_block(&src), Ok(None));
+        }
+        // A fence holding marker lines and a real block after it: the real block only.
+        let src = format!("```\n{B}\n{E}\n```\n\n{B}\nx\n{E}\n");
+        let m = parse(&src).managed.unwrap();
+        assert_eq!(m.start, src.rfind(B).unwrap());
+    }
+
+    #[test]
+    fn damaged_markers_are_findings() {
+        for (src, line) in [
+            (format!("Text.\n\n{B}\nx\n"), 3),
+            (format!("Text.\n\n{E}\n"), 3),
+            (format!("{B}\n{B}\n{E}\n"), 2),
+            (format!("{E}\n\n{B}\n"), 1),
+            (format!("{B}\n{E}\n\n{E}\n"), 4),
+        ] {
+            let p = parse(&src);
+            assert_eq!(p.managed, None, "{src:?}");
+            assert_eq!(issues(&p), [("managed-block.damaged", line)], "{src:?}");
+            // Read as if there were no block: the text after a begin is content.
+            assert!(!plumb_owned(&src));
+        }
+        let p = parse(&format!("Text.\n\n{B}\nx\n"));
+        assert!(p.text_blocks.iter().any(|b| b.text == "x"));
     }
 
     #[test]

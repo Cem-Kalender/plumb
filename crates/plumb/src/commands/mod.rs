@@ -11,6 +11,7 @@ pub mod hook;
 pub mod impact;
 pub mod lock;
 pub mod mentions;
+pub mod notlink;
 pub mod plugin;
 pub mod ref_profile;
 pub mod requirements;

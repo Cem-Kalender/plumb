@@ -8,6 +8,7 @@ pub mod escalations;
 pub mod fields;
 pub mod finding;
 pub mod markers;
+pub mod numbering;
 pub mod refs;
 pub mod suggest;
 pub mod terms;
@@ -93,6 +94,9 @@ pub struct ValidateResult {
     pub counts: BTreeMap<String, usize>,
     /// Number of corpus files that were validated.
     pub files: usize,
+    /// 006 FR-006: corpus files holding only plumb's managed block and whitespace; skipped as
+    /// plumb-owned (not documents, not counted in `files`).
+    pub plumb_owned_files: usize,
 }
 
 /// A validation run: the result, whether every input was fully processed, and the input
@@ -153,6 +157,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     let cycles = parsed.graph.cycle_components(schema);
     cycles::check(docs, &cycles, &mut pending);
     terms::check(docs, &mut pending);
+    numbering::check(corpus, parsed, &mut pending);
 
     // Findings are final here; only now are hints computed and attached. Candidates come from
     // an index that yields only those within the hint distance, best first; each is checked
@@ -208,6 +213,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
             cycles,
             counts,
             files: docs.len(),
+            plumb_owned_files: parsed.plumb_owned_files,
         },
         complete,
         errors,

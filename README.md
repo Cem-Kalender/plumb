@@ -73,10 +73,13 @@ cargo install --path crates/plumb --locked
 1. Write `plumb.toml` at the root of your knowledge base: start from
    [examples/schema/plumb.toml](examples/schema/plumb.toml) and describe your document types,
    reference types and fields (every entry needs a description; agents read them).
-   Agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) are not part of the knowledge
-   base. When the knowledge base is the repository root, keep them in `[corpus] exclude`, as the
-   example does; `plumb plugin` writes its block into `AGENTS.md` and `GEMINI.md` and refuses a
-   generated file inside the knowledge base.
+   Agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) are documents like any other
+   when the knowledge base is the repository root: give each frontmatter (`id`, `type:
+   instructions`, `title`) before its text. `plumb plugin` writes its block into `AGENTS.md` and
+   `GEMINI.md`; the block is plumb's own and never read as content, so it never makes a file
+   touched or stale. Coming from 0.1.1, whose example excluded them: a schema that still
+   excludes them behaves as before; to include them, follow [docs/hosts.md](docs/hosts.md)
+   ("Upgrading from 0.1.1").
 2. `plumb validate`: fix every finding it reports (each comes with a fix).
 3. `plumb lock`: records the reviewed state in `plumb.lock` and `plumb.snapshot`; commit both.
 4. Connect your agent: `plumb plugin` for Claude Code ([docs/claude-code.md](docs/claude-code.md)),
@@ -126,6 +129,8 @@ Every command accepts `--format json` (a stable, versioned envelope; schemas in 
 | `ack <dependent> --on <dependency> --reason <text> [--origin <origin>] [--caveat <text>]`, `ack --prune`, `ack --normalize` | Record that a stale dependent was reviewed (`--origin` for a passed-on pair); a caveat is shown to the user until the acknowledgement is pruned. |
 | `escalate <dependent> --on <dependency> --question <text> [--origin <origin>]`, `escalate --finding <path> --rule <rule> --value <value> --question <text>`, `escalate --prune`, `escalate --normalize` | Hand a decision to the user (`plumb.escalations`): the agent may finish, lock and CI wait for the user. |
 | `new`, `link`, `rename-id` | Create files, insert references and rename IDs without breaking anything. |
+| `mentions [<target>…] [--touched] [--all]`, `mentions --review`, `mentions --apply <file\|->` | Text that names an item, a corpus path or a numbered key without a declared reference (advisory); `--review` writes one line per suggestion to decide, `--apply` links every accept and records every reject in one all-or-nothing write ([docs/mentions.md](docs/mentions.md)). |
+| `notlink <from> <to> --text <text> --reason <why>`, `notlink --prune`, `notlink --normalize` | Record that a mention is not a link (`plumb.notlinks`), without editing the text; prune records that no longer apply, repair a union merge. |
 | `guide [--check]` | Generate agent guidance (a Claude Code skill) from the schema: the corpus root, the review workflow, decision rules (when to acknowledge, when to escalate to the user, hard or soft references) and the schema's types. |
 | `graph` | Export the full graph as JSON. |
 | `hook claude post-edit`, `hook claude stop` | Claude Code hook adapters (the stop hook has three outcomes: complete, blocked, waiting on the user). |

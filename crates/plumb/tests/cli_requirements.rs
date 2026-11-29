@@ -402,13 +402,14 @@ fn requirements_lists_mentions_in_its_own_text() {
     let dir = fixture_dir("invoicing");
     let out = plumb(&["requirements", "proc-dunning#step-2"], &dir);
     assert_eq!(out.code, 0);
-    let tail: Vec<&str> = out.stdout.lines().rev().take(5).collect::<Vec<_>>();
+    let tail: Vec<&str> = out.stdout.lines().rev().take(6).collect::<Vec<_>>();
     assert_eq!(
         tail.into_iter().rev().collect::<Vec<_>>(),
         [
             "mention in this text without a declared reference: procedures/dunning.md:29:49  proc-dunning#step-2 names rule-payment-terms#standard-term (address), no declared reference",
             "  link:  plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
             "  or mark as a plain mention:  <!-- plumb:mention rule-payment-terms#standard-term -->",
+            "  or record as not a link:  plumb notlink proc-dunning#step-2 rule-payment-terms#standard-term --text rule-payment-terms#standard-term --reason '<why it is not a link>'",
             "plumb requirements: 2 direct requirements, 1 transitive requirement of `proc-dunning#step-2`; 1 unlinked mention in this text (advisory)",
             "Covers declared references only; text that names an item without a reference: plumb mentions.",
         ]
@@ -431,7 +432,8 @@ fn requirements_lists_mentions_in_its_own_text() {
             "status": "unlinked",
             "ref_type": null,
             "link_command": "plumb link proc-dunning#step-2 '<requires|see-also|uses-term>' rule-payment-terms#standard-term",
-            "marker": "<!-- plumb:mention rule-payment-terms#standard-term -->"
+            "marker": "<!-- plumb:mention rule-payment-terms#standard-term -->",
+            "notlink_command": "plumb notlink proc-dunning#step-2 rule-payment-terms#standard-term --text rule-payment-terms#standard-term --reason '<why it is not a link>'"
         }])
     );
     for target in ["proc-dunning#step-1", "rule-payment-terms#standard-term"] {

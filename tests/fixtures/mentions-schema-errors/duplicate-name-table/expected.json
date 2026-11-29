@@ -1,0 +1,7 @@
+[
+  {
+    "key": "mentions.names",
+    "code": "duplicate-name-field",
+    "message": "field `title` is listed more than once"
+  }
+]

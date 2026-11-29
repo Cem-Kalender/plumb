@@ -1,0 +1,114 @@
+[
+  {
+    "path": "policies/archive.md",
+    "line": 11,
+    "column": 8,
+    "source": "pol-archive#archive",
+    "numbering": "adr",
+    "key": "ADR-101",
+    "text": "ADR-101",
+    "status": "dismissed",
+    "hint": [
+      "ADR-98",
+      "ADR-99"
+    ]
+  },
+  {
+    "path": "policies/archive.md",
+    "line": 12,
+    "column": 1,
+    "source": "pol-archive#archive",
+    "numbering": "ctl",
+    "key": "CTL-8",
+    "text": "CTL-8",
+    "status": "open",
+    "hint": [
+      "CTL-2",
+      "CTL-3"
+    ]
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 12,
+    "column": 1,
+    "source": "pol-retention#scope",
+    "numbering": "adr",
+    "key": "ADR-100",
+    "text": "ADR-100",
+    "status": "open",
+    "hint": [
+      "ADR-98",
+      "ADR-99"
+    ]
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 12,
+    "column": 50,
+    "source": "pol-retention#scope",
+    "numbering": "adr",
+    "key": "ADR-123",
+    "text": "ADR-123",
+    "status": "open",
+    "hint": [
+      "ADR-98",
+      "ADR-99"
+    ]
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 18,
+    "column": 15,
+    "source": "pol-retention#controls",
+    "numbering": "b-policies",
+    "key": "B30",
+    "text": "B30",
+    "status": "open",
+    "hint": [
+      "B10",
+      "B20"
+    ]
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 18,
+    "column": 55,
+    "source": "pol-retention#controls",
+    "numbering": "kpi",
+    "key": "KPI-9",
+    "text": "KPI-9",
+    "status": "open",
+    "hint": [
+      "KPI-3",
+      "KPI-4"
+    ]
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 20,
+    "column": 20,
+    "source": "pol-retention#controls",
+    "numbering": "ctl",
+    "key": "CTL-9",
+    "text": "CTL-9",
+    "status": "open",
+    "hint": [
+      "CTL-2",
+      "CTL-3"
+    ]
+  },
+  {
+    "path": "procedures/intake.md",
+    "line": 14,
+    "column": 22,
+    "source": "proc-intake#steps",
+    "numbering": "b-procedures",
+    "key": "B12",
+    "text": "B12",
+    "status": "open",
+    "hint": [
+      "B4",
+      "B5"
+    ]
+  }
+]

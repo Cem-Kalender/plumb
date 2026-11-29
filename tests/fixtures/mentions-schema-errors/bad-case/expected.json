@@ -1,0 +1,7 @@
+[
+  {
+    "key": "mentions.names.case",
+    "code": "invalid-value",
+    "message": "must be `exact` or `ignore`"
+  }
+]

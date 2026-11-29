@@ -77,7 +77,7 @@
           "$ref": "#/$defs/Address"
         },
         "kind": {
-          "description": "`file` or `section`.",
+          "description": "`file`, `section` or (006) `entry`.",
           "type": "string"
         },
         "doc_type": {
@@ -91,7 +91,7 @@
           "$ref": "#/$defs/RelPath"
         },
         "line": {
-          "description": "1 for a file, the heading line for a section.",
+          "description": "1 for a file, the heading line for a section, the key's line for an entry.",
           "type": "integer",
           "format": "uint32",
           "minimum": 0
@@ -126,7 +126,7 @@
       ]
     },
     "Address": {
-      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "description": "`<doc-id>`, `<doc-id>#<anchor-id>` or (006 US6) the entry form `<doc-id>@<key>`. Total order:\nbyte order of the string, so a file sorts directly before its own sections (data-model.md\n`Address`). Entries are not contiguous with them: `@` (0x40) is above `-` (0x2d), so\n`rule-a@K` sorts after `rule-a-x`; nothing relies on an ID's addresses being adjacent.",
       "type": "string"
     },
     "RelPath": {
@@ -360,7 +360,12 @@
         "acks.malformed",
         "escalations.not-canonical",
         "escalations.conflict",
-        "escalations.malformed"
+        "escalations.malformed",
+        "marker.in-managed-block",
+        "managed-block.damaged",
+        "numbering.duplicate",
+        "numbering.unknown-register",
+        "citation.undefined"
       ]
     },
     "Location": {

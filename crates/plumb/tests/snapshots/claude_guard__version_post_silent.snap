@@ -4,7 +4,7 @@ expression: "format!(\"{text}{json}\")"
 ---
 == text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
 -- stdout
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: version mismatch — plugin generated for 9.9.9, running 0.1.1; install 9.9.9 or run plumb plugin again."}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: version mismatch — plugin generated for 9.9.9, running 0.1.2; install 9.9.9 or run plumb plugin again."}}
 
 -- stderr
 
@@ -18,7 +18,7 @@ expression: "format!(\"{text}{json}\")"
     "claude": {
       "hookSpecificOutput": {
         "hookEventName": "PostToolUse",
-        "additionalContext": "plumb: version mismatch — plugin generated for 9.9.9, running 0.1.1; install 9.9.9 or run plumb plugin again."
+        "additionalContext": "plumb: version mismatch — plugin generated for 9.9.9, running 0.1.2; install 9.9.9 or run plumb plugin again."
       }
     },
     "truncated": false,

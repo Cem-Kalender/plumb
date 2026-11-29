@@ -1,0 +1,7 @@
+[
+  {
+    "key": "mentions.names.scope",
+    "code": "unknown-doc-type",
+    "message": "unknown document type `rules` (did you mean `type:rule`?)"
+  }
+]

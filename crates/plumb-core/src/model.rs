@@ -96,8 +96,10 @@ impl fmt::Display for AnchorId {
     }
 }
 
-/// `<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts
-/// directly before its own sections (data-model.md `Address`).
+/// `<doc-id>`, `<doc-id>#<anchor-id>` or (006 US6) the entry form `<doc-id>@<key>`. Total order:
+/// byte order of the string, so a file sorts directly before its own sections (data-model.md
+/// `Address`). Entries are not contiguous with them: `@` (0x40) is above `-` (0x2d), so
+/// `rule-a@K` sorts after `rule-a-x`; nothing relies on an ID's addresses being adjacent.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 #[serde(transparent)]
@@ -115,25 +117,40 @@ impl Address {
         Address(format!("{}#{}", doc_id.0, anchor.0))
     }
 
+    /// 006 US6: the address of an entry. `key` must be in the entry key alphabet
+    /// ([`is_entry_key`]); the schema guarantees it for every defined key (`entries-key-alphabet`).
+    pub fn entry(doc_id: &DocId, key: &str) -> Address {
+        debug_assert!(is_entry_key(key), "{key}");
+        Address(format!("{}@{key}", doc_id.0))
+    }
+
     /// Parse `<id>[#<anchor>]` where both parts follow the slug grammar
-    /// `[a-z0-9]+(-[a-z0-9]+)*`. Returns `None` for anything else (`ref.malformed`).
+    /// `[a-z0-9]+(-[a-z0-9]+)*`, or (006 US6) `<id>@<key>` with a key of the entry key alphabet
+    /// `[A-Za-z0-9._-]+`. Returns `None` for anything else (`ref.malformed`).
     pub fn parse(text: &str) -> Option<Address> {
-        let mut parts = text.split('#');
-        let id = parts.next()?;
-        let anchor = parts.next();
-        if parts.next().is_some() || !is_slug(id) {
-            return None;
-        }
-        match anchor {
-            None => Some(Address(id.to_string())),
-            Some(a) if is_slug(a) => Some(Address(format!("{id}#{a}"))),
-            Some(_) => None,
-        }
+        let ok = match text.bytes().position(|b| b == b'#' || b == b'@') {
+            None => is_slug(text),
+            Some(i) => {
+                let (id, rest) = (&text[..i], &text[i + 1..]);
+                is_slug(id)
+                    && if text.as_bytes()[i] == b'@' {
+                        is_entry_key(rest)
+                    } else {
+                        is_slug(rest)
+                    }
+            }
+        };
+        ok.then(|| Address(text.to_string()))
     }
 
     /// The document ID part.
     pub fn doc_id(&self) -> &str {
-        self.0.split('#').next().unwrap_or("")
+        let end = self
+            .0
+            .bytes()
+            .position(|b| b == b'#' || b == b'@')
+            .unwrap_or(self.0.len());
+        &self.0[..end]
     }
 
     /// The anchor part, if this is a section address.
@@ -141,8 +158,19 @@ impl Address {
         self.0.split_once('#').map(|(_, a)| a)
     }
 
+    /// A whole file (neither a section nor an entry).
     pub fn is_file(&self) -> bool {
-        !self.0.contains('#')
+        !self.0.bytes().any(|b| b == b'#' || b == b'@')
+    }
+
+    /// 006 US6: an entry address `<id>@<key>`.
+    pub fn is_entry(&self) -> bool {
+        self.0.contains('@')
+    }
+
+    /// 006 US6: the key part of an entry address.
+    pub fn entry_key(&self) -> Option<&str> {
+        self.0.split_once('@').map(|(_, k)| k)
     }
 
     pub fn as_str(&self) -> &str {
@@ -154,6 +182,14 @@ impl fmt::Display for Address {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
+}
+
+/// 006 US6 (contracts/syntax.md): the entry key alphabet `[A-Za-z0-9._-]+`.
+pub fn is_entry_key(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
 /// A position in the corpus: corpus-relative path and 1-based line.
@@ -211,6 +247,29 @@ mod tests {
         ] {
             assert!(Address::parse(bad).is_none(), "{bad} should be malformed");
         }
+    }
+
+    #[test]
+    fn entry_address_form() {
+        let e = Address::parse("decisions@ADR-12").unwrap();
+        assert!(e.is_entry() && !e.is_file());
+        assert_eq!(e.doc_id(), "decisions");
+        assert_eq!(e.entry_key(), Some("ADR-12"));
+        assert_eq!(e.anchor(), None);
+        assert_eq!(
+            Address::entry(&DocId::new("decisions").unwrap(), "ADR-12"),
+            e
+        );
+        assert_eq!(
+            Address::parse("a@x.y_Z-1").unwrap().entry_key(),
+            Some("x.y_Z-1")
+        );
+        for bad in [
+            "a@", "@K", "A@K", "a@K@L", "a#b@K", "a@K#b", "a@K L", "a@K/1",
+        ] {
+            assert!(Address::parse(bad).is_none(), "{bad} should be malformed");
+        }
+        assert!(Address::parse("a#b").is_some_and(|a| !a.is_entry()));
     }
 
     #[test]

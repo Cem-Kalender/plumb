@@ -3,7 +3,7 @@
 
 mod parse;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
@@ -24,6 +24,9 @@ pub struct Schema {
     pub mentions: MentionsConfig,
     /// 004 `[view]` (data-model.md `ViewConfig`); the default when the table is absent.
     pub view: ViewConfig,
+    /// 006 `[numberings.<name>]` by name (data-model.md `Schema.numberings`); empty without
+    /// the table.
+    pub numberings: BTreeMap<String, Numbering>,
 }
 
 /// 004 data-model.md `ViewConfig` (`[view]`, contracts/config.md): how `plumb view` names,
@@ -93,8 +96,92 @@ pub struct MentionsConfig {
     pub addresses: Option<String>,
     /// `MentionsConfig.terms`: enables term mentions; suggested type for them.
     pub terms: Option<String>,
-    /// `MentionsConfig.names`: frontmatter fields whose values name their document.
-    pub names: Vec<String>,
+    /// `MentionsConfig.names`: frontmatter fields whose values name their document, with
+    /// where they are matched and how case is compared (006 FR-027; the 003 string form is a
+    /// [`NameSource`] with scope [`Scope::All`] and case [`CaseRule::Exact`]).
+    pub names: Vec<NameSource>,
+}
+
+impl MentionsConfig {
+    /// The name fields, in configuration order.
+    pub fn name_fields(&self) -> impl Iterator<Item = &str> {
+        self.names.iter().map(|n| n.field.as_str())
+    }
+}
+
+/// 006 data-model.md `NameSource`: a name field, the files where its values are matched, and
+/// the case rule.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NameSource {
+    pub field: String,
+    pub scope: Scope,
+    pub case: CaseRule,
+}
+
+impl NameSource {
+    /// The 003 string form: whole corpus, exact.
+    pub fn exact(field: &str) -> NameSource {
+        NameSource {
+            field: field.to_string(),
+            scope: Scope::All,
+            case: CaseRule::Exact,
+        }
+    }
+}
+
+/// 006 data-model.md `Scope` (contracts/schema-toml.md "Scope lists"): the mentioning files a
+/// name source or numbering applies to. Compiled by [`crate::scope`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Scope {
+    /// No `scope` key: the whole corpus.
+    #[default]
+    All,
+    /// A file is in scope when its corpus path matches one of `globs` (`[corpus]` glob syntax)
+    /// or its document type is one of `doc_types` (`type:<doc_type>`).
+    Listed {
+        globs: Vec<String>,
+        doc_types: BTreeSet<String>,
+    },
+}
+
+/// 006 data-model.md `CaseRule`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CaseRule {
+    /// Byte-exact (the default).
+    #[default]
+    Exact,
+    /// Names: 001 term normalization on both sides; numbering keys: ASCII case folding only,
+    /// never Unicode-aware (research R6).
+    Ignore,
+}
+
+/// 006 data-model.md `Numbering` (`[numberings.<name>]`, contracts/schema-toml.md). `pattern`
+/// is the validated subset, compiled by [`crate::numbering`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Numbering {
+    pub name: String,
+    pub description: String,
+    pub pattern: String,
+    /// Document IDs that define keys (an unknown one is the finding
+    /// `numbering.unknown-register`).
+    pub registers: BTreeSet<String>,
+    /// Document types whose documents define keys.
+    pub register_types: BTreeSet<String>,
+    pub scope: Scope,
+    pub case: CaseRule,
+    pub undefined: UndefinedRule,
+    /// US6: table-row and list-item definitions are entries.
+    pub entries: bool,
+}
+
+/// 006 `Numbering.undefined` (FR-034).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UndefinedRule {
+    /// Undefined citations are advisory output only.
+    #[default]
+    Advisory,
+    /// Undefined citations are also `citation.undefined` findings.
+    Finding,
 }
 
 /// Which files belong to the corpus (glob patterns relative to the corpus root).

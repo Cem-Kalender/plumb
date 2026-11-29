@@ -2132,3 +2132,394 @@ fn sweep_004() {
         corpora.len() * 4
     );
 }
+
+/// 006 Polish (T068), part of `sweep_006`: the read-only outputs not swept by the stories, on
+/// the onboarding fixture (validation, graph, status, staleness, lock check, review) and on the
+/// schema-error fixtures 006 added (numberings, the names table form) and `new-root-dir`.
+fn sweep_006_polish() {
+    for fmt in ["json", "text"] {
+        for args in [
+            &["validate"][..],
+            &["graph"][..],
+            &["status"][..],
+            &["stale"][..],
+            &["lock", "--check"][..],
+            &["check"][..],
+        ] {
+            let mut full = vec!["--format", fmt];
+            full.extend_from_slice(args);
+            assert_deterministic(&full, &fixture_dir("onboarding"));
+        }
+        let mut cases: Vec<String> = Vec::new();
+        for dir in ["numbering-schema-errors", "mentions-schema-errors"] {
+            for e in std::fs::read_dir(fixture_dir(dir)).unwrap() {
+                let p = e.unwrap().path();
+                if p.join("plumb.toml").is_file() {
+                    cases.push(format!(
+                        "{dir}/{}",
+                        p.file_name().unwrap().to_string_lossy()
+                    ));
+                }
+            }
+        }
+        cases.push("new-root-dir".to_string());
+        cases.sort();
+        for case in &cases {
+            for args in [&["validate"][..], &["mentions", "--all"][..]] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, &fixture_dir(case));
+            }
+        }
+    }
+}
+
+/// 006 US4 (T050), part of `sweep_006`: `mentions --review` output, and the bytes `mentions
+/// --apply` writes (a full and a partial review file) and its output, identical under shuffled
+/// listings and 1/8 threads.
+fn sweep_006_us4() {
+    use plumb::fs::WalkdirLister;
+    for fmt in ["json", "text"] {
+        for fixture in ["review-apply", "onboarding"] {
+            assert_deterministic(
+                &["--format", fmt, "mentions", "--review"],
+                &fixture_dir(fixture),
+            );
+        }
+        for review in [
+            "review.jsonl",
+            "review-partial.jsonl",
+            "bad-reviews/several.jsonl",
+        ] {
+            let runs: Vec<(i32, String, std::collections::BTreeMap<String, String>)> = [
+                (0usize, Some(1usize)),
+                (1, Some(8)),
+                (2, Some(1)),
+                (0, Some(8)),
+            ]
+            .iter()
+            .map(|&(l, threads)| {
+                let dir = tempfile::tempdir().unwrap();
+                copy_dir(&fixture_dir("review-apply"), dir.path());
+                let listers: [&dyn plumb::fs::Lister; 3] = [
+                    &WalkdirLister,
+                    &common::ShuffledLister { seed: 0x9e37_79b9 },
+                    &common::ShuffledLister { seed: 42 },
+                ];
+                let out = common::run_cli(
+                    &["--format", fmt, "mentions", "--apply", review],
+                    dir.path(),
+                    listers[l],
+                    threads,
+                );
+                (out.code, out.stdout, tree(dir.path()))
+            })
+            .collect();
+            assert!(runs.windows(2).all(|w| w[0] == w[1]), "{fmt} {review}");
+        }
+    }
+}
+
+/// 006 `sweep_006` (each story adds its fixtures and outputs). US1 (T025): `validate`, `graph`,
+/// `mentions --all` and `status` on the instruction-file fixtures (`instruction-files`,
+/// `managed-block-broken`), and `plumb plugin --host all` with the instruction files in the
+/// corpus (first block writes into a locked `AGENTS.md` and `GEMINI.md`, refreshing
+/// `plumb.lock` and `plumb.snapshot`), each variant on a fresh copy: exit code, output and every
+/// written byte identical under shuffled listings and 1/8 threads. US2 (T032): the same four
+/// outputs on `path-mentions`, plus `mentions --all`, `impact` of a path-mentioned document
+/// (inbound path mentions) and `requirements` of an instruction file on `onboarding`.
+#[test]
+fn sweep_006() {
+    use plumb::fs::WalkdirLister;
+    sweep_006_us4();
+    sweep_006_polish();
+    for fmt in ["json", "text"] {
+        for args in [
+            &["mentions", "--all"][..],
+            &["impact", "register-decisions"][..],
+            &["requirements", "CLAUDE.md"][..],
+        ] {
+            let mut full = vec!["--format", fmt];
+            full.extend_from_slice(args);
+            assert_deterministic(&full, &fixture_dir("onboarding"));
+        }
+    }
+    for fixture in ["instruction-files", "managed-block-broken", "path-mentions"] {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["validate"][..],
+                &["graph"][..],
+                &["mentions", "--all"][..],
+                &["status"][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, &fixture_dir(fixture));
+            }
+        }
+    }
+    // US6 (T066): entry addresses — graph, lock check, mentions, impact and requirements of
+    // entries, coverage with entry selectors, and the findings of the error fixture.
+    for fixture in ["entries", "entries-errors"] {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["validate"][..],
+                &["graph"][..],
+                &["lock", "--check"][..],
+                &["stale"][..],
+                &["mentions", "--all"][..],
+                &["status"][..],
+                &["impact", "register-decisions@ADR-12"][..],
+                &["requirements", "pol-retention#scope"][..],
+                &["impact", "register-decisions@ADR-7"][..],
+                &[
+                    "coverage",
+                    "--from=register",
+                    "--from-kind=entry",
+                    "--to=rule",
+                    "--covered",
+                ][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, &fixture_dir(fixture));
+            }
+        }
+    }
+    // Writes: `link` from an entry, `rename-id` of an entry, `lock`, in any listing order.
+    for args in [
+        &[
+            "link",
+            "register-decisions@ADR-12",
+            "requires",
+            "rule-logging#scope",
+        ][..],
+        &[
+            "rename-id",
+            "register-decisions@ADR-12",
+            "register-decisions@ADR-120",
+        ][..],
+    ] {
+        let written: Vec<std::collections::BTreeMap<String, String>> =
+            [(0usize, Some(1usize)), (1, Some(8)), (2, Some(1))]
+                .iter()
+                .map(|&(l, threads)| {
+                    let dir = tempfile::tempdir().unwrap();
+                    copy_dir(&fixture_dir("entries"), dir.path());
+                    let listers: [&dyn plumb::fs::Lister; 3] = [
+                        &WalkdirLister,
+                        &common::ShuffledLister { seed: 0x9e37_79b9 },
+                        &common::ShuffledLister { seed: 42 },
+                    ];
+                    let out = common::run_cli(args, dir.path(), listers[l], threads);
+                    assert_eq!(out.code, 0, "{args:?}: {}", out.stdout);
+                    let out = common::run_cli(&["lock"], dir.path(), listers[l], threads);
+                    assert_eq!(out.code, 0, "{args:?}: {}", out.stdout);
+                    [
+                        "docs/decisions.md",
+                        "policies/retention.md",
+                        "plumb.lock",
+                        "plumb.snapshot",
+                    ]
+                    .iter()
+                    .map(|f| {
+                        (
+                            f.to_string(),
+                            std::fs::read_to_string(dir.path().join(f)).unwrap(),
+                        )
+                    })
+                    .collect()
+                })
+                .collect();
+        assert!(written.windows(2).all(|w| w[0] == w[1]), "{args:?}");
+    }
+    // US3 (T041): not-a-link records (canonical, union-merged, malformed) and scoped names.
+    for fixture in [
+        "notlinks-basic",
+        "notlinks-union-merge",
+        "notlinks-malformed",
+        "names-scoped",
+    ] {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["mentions"][..],
+                &["mentions", "--all"][..],
+                &["status"][..],
+                &["impact", "def-glossary"][..],
+                &["requirements", "policies-retention"][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, &fixture_dir(fixture));
+            }
+        }
+    }
+    // Writes: `notlink --normalize` of a union-merged file and `notlink` in any listing order
+    // write the same bytes.
+    for args in [
+        &["notlink", "--normalize"][..],
+        &[
+            "notlink",
+            "policies-retention#scope",
+            "def-ledger",
+            "--text",
+            "Ledger",
+            "--reason",
+            "the book",
+        ][..],
+    ] {
+        let written: Vec<String> = [(0usize, Some(1usize)), (1, Some(8)), (2, Some(1))]
+            .iter()
+            .map(|&(l, threads)| {
+                let dir = tempfile::tempdir().unwrap();
+                copy_dir(&fixture_dir("notlinks-union-merge"), dir.path());
+                let listers: [&dyn plumb::fs::Lister; 3] = [
+                    &WalkdirLister,
+                    &common::ShuffledLister { seed: 0x9e37_79b9 },
+                    &common::ShuffledLister { seed: 42 },
+                ];
+                let out = common::run_cli(args, dir.path(), listers[l], threads);
+                assert_eq!(out.code, 0, "{args:?}: {}", out.stdout);
+                std::fs::read_to_string(dir.path().join("plumb.notlinks")).unwrap()
+            })
+            .collect();
+        assert!(written.windows(2).all(|w| w[0] == w[1]), "{args:?}");
+    }
+    for fmt in ["json", "text"] {
+        let trees: Vec<std::collections::BTreeMap<String, String>> = [
+            (0usize, Some(1usize)),
+            (1, Some(8)),
+            (2, Some(1)),
+            (0, Some(8)),
+        ]
+        .iter()
+        .map(|&(l, threads)| {
+            let dir = tempfile::tempdir().unwrap();
+            copy_dir(&fixture_dir("instruction-files"), dir.path());
+            std::fs::write(
+                dir.path().join("AGENTS.md"),
+                "---\nid: agent-agents\ntype: instructions\ntitle: Agent instructions\n---\n# Agent instructions\n\n## Workflow\n<!-- plumb:anchor workflow -->\n\nRun the checks.",
+            )
+            .unwrap();
+            std::fs::write(
+                dir.path().join("GEMINI.md"),
+                "---\nid: agent-gemini\ntype: instructions\ntitle: Gemini instructions\n---\n# Gemini instructions\n",
+            )
+            .unwrap();
+            let listers: [&dyn plumb::fs::Lister; 3] = [
+                &WalkdirLister,
+                &common::ShuffledLister { seed: 0x9e37_79b9 },
+                &common::ShuffledLister { seed: 42 },
+            ];
+            let lock = common::run_cli(&["lock"], dir.path(), listers[l], threads);
+            assert_eq!(lock.code, 0, "{}", lock.stdout);
+            let out = common::run_cli(
+                &["--format", fmt, "plugin", "--host", "all"],
+                dir.path(),
+                listers[l],
+                threads,
+            );
+            assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+            assert!(out.stdout.contains("plumb.lock"), "{}", out.stdout);
+            let mut t = tree(dir.path());
+            t.insert("stdout".into(), out.stdout);
+            t
+        })
+        .collect();
+        for t in &trees[1..] {
+            assert_eq!(&trees[0], t, "{fmt}");
+        }
+    }
+}
+
+/// 006 `sweep_006`, US5 (T059): numberings. On `numbering` (with and without the
+/// `undefined = "finding"` variant for `adr`) and `onboarding`: `validate`, `mentions`,
+/// `mentions --all`, `status`, `impact` of a register and `requirements` of a citing policy,
+/// text and JSON, identical under shuffled listings and 1/8 threads; `notlink` on an undefined
+/// citation writes the same bytes in any listing order; and the same corpus with CRLF line
+/// endings gives the same `mentions --all` and `validate` output.
+#[test]
+fn sweep_006_us5() {
+    use plumb::fs::WalkdirLister;
+    let variant = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("numbering"), variant.path());
+    std::fs::copy(
+        fixture_dir("numbering").join("variants/adr-finding.toml"),
+        variant.path().join("plumb.toml"),
+    )
+    .unwrap();
+    let roots = [
+        (fixture_dir("numbering"), "pol-retention"),
+        (variant.path().to_path_buf(), "pol-retention"),
+        (fixture_dir("onboarding"), "policies/access-invoice-0010.md"),
+    ];
+    for (root, citing) in &roots {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["validate"][..],
+                &["mentions"][..],
+                &["mentions", "--all"][..],
+                &["status"][..],
+                &["impact", "register-decisions"][..],
+                &["requirements", citing][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, root);
+            }
+        }
+    }
+    let args = [
+        "notlink",
+        "pol-retention#scope",
+        "adr:ADR-100",
+        "--text",
+        "ADR-100",
+        "--reason",
+        "reserved",
+    ];
+    let written: Vec<String> = [(0usize, Some(1usize)), (1, Some(8)), (2, Some(1))]
+        .iter()
+        .map(|&(l, threads)| {
+            let dir = tempfile::tempdir().unwrap();
+            copy_dir(&fixture_dir("numbering"), dir.path());
+            let listers: [&dyn plumb::fs::Lister; 3] = [
+                &WalkdirLister,
+                &common::ShuffledLister { seed: 0x9e37_79b9 },
+                &common::ShuffledLister { seed: 42 },
+            ];
+            let out = common::run_cli(&args, dir.path(), listers[l], threads);
+            assert_eq!(out.code, 0, "{}", out.stdout);
+            std::fs::read_to_string(dir.path().join("plumb.notlinks")).unwrap()
+        })
+        .collect();
+    assert!(written.windows(2).all(|w| w[0] == w[1]));
+    assert!(
+        written[0].contains("\"to\":\"adr:ADR-100\""),
+        "{}",
+        written[0]
+    );
+    // CRLF: the same positions and results.
+    let crlf = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("numbering"), crlf.path());
+    fn to_crlf(dir: &std::path::Path) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                to_crlf(&p);
+            } else if p.extension().is_some_and(|x| x == "md") {
+                let t = std::fs::read_to_string(&p).unwrap();
+                std::fs::write(&p, t.replace('\n', "\r\n")).unwrap();
+            }
+        }
+    }
+    to_crlf(crlf.path());
+    for args in [
+        &["--format", "json", "mentions", "--all"][..],
+        &["--format", "json", "validate"],
+    ] {
+        let lf = common::run_cli(args, &fixture_dir("numbering"), &WalkdirLister, Some(1));
+        let cr = common::run_cli(args, crlf.path(), &WalkdirLister, Some(1));
+        assert_eq!((lf.code, &lf.stdout), (cr.code, &cr.stdout), "{args:?}");
+    }
+}

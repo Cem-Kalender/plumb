@@ -1,0 +1,184 @@
+[
+  {
+    "path": "policies/access-invoice-0010.md",
+    "line": 15,
+    "column": 25,
+    "source": "policies-access-invoice-0010#scope",
+    "numbering": "adr",
+    "key": "ADR-2415",
+    "text": "ADR-2415",
+    "status": "open",
+    "hint": [
+      "ADR-1998",
+      "ADR-1999"
+    ]
+  },
+  {
+    "path": "policies/access-reporting-0002.md",
+    "line": 17,
+    "column": 25,
+    "source": "policies-access-reporting-0002#scope",
+    "numbering": "adr",
+    "key": "ADR-2062",
+    "text": "ADR-2062",
+    "status": "open",
+    "hint": [
+      "ADR-1998",
+      "ADR-1999"
+    ]
+  },
+  {
+    "path": "policies/conduct-contract-0003.md",
+    "line": 24,
+    "column": 9,
+    "source": "policies-conduct-contract-0003#controls",
+    "numbering": "b-policies",
+    "key": "B50",
+    "text": "B50",
+    "status": "open",
+    "hint": [
+      "B39",
+      "B40"
+    ]
+  },
+  {
+    "path": "policies/export-training-0014.md",
+    "line": 15,
+    "column": 25,
+    "source": "policies-export-training-0014#scope",
+    "numbering": "adr",
+    "key": "ADR-2280",
+    "text": "ADR-2280",
+    "status": "open",
+    "hint": [
+      "ADR-1998",
+      "ADR-1999"
+    ]
+  },
+  {
+    "path": "policies/reporting-change-0015.md",
+    "line": 23,
+    "column": 9,
+    "source": "policies-reporting-change-0015#controls",
+    "numbering": "b-policies",
+    "key": "B41",
+    "text": "B41",
+    "status": "open",
+    "hint": [
+      "B39",
+      "B40"
+    ]
+  },
+  {
+    "path": "policies/reporting-retention-0006.md",
+    "line": 16,
+    "column": 25,
+    "source": "policies-reporting-retention-0006#scope",
+    "numbering": "adr",
+    "key": "ADR-2128",
+    "text": "ADR-2128",
+    "status": "open",
+    "hint": [
+      "ADR-1998",
+      "ADR-1999"
+    ]
+  },
+  {
+    "path": "policies/review-payroll-0018.md",
+    "line": 17,
+    "column": 25,
+    "source": "policies-review-payroll-0018#scope",
+    "numbering": "adr",
+    "key": "ADR-2855",
+    "text": "ADR-2855",
+    "status": "open",
+    "hint": [
+      "ADR-1998",
+      "ADR-1999"
+    ]
+  },
+  {
+    "path": "policies/risk-security-0009.md",
+    "line": 23,
+    "column": 9,
+    "source": "policies-risk-security-0009#controls",
+    "numbering": "b-policies",
+    "key": "B50",
+    "text": "B50",
+    "status": "open",
+    "hint": [
+      "B39",
+      "B40"
+    ]
+  },
+  {
+    "path": "procedures/approval-export-0129.md",
+    "line": 18,
+    "column": 11,
+    "source": "proc-approval-export-0129#step-1",
+    "numbering": "b-procedures",
+    "key": "B41",
+    "text": "B41",
+    "status": "open",
+    "hint": [
+      "B29",
+      "B30"
+    ]
+  },
+  {
+    "path": "procedures/budget-reporting-0119.md",
+    "line": 38,
+    "column": 11,
+    "source": "proc-budget-reporting-0119#step-2",
+    "numbering": "b-procedures",
+    "key": "B40",
+    "text": "B40",
+    "status": "open",
+    "hint": [
+      "B29",
+      "B30"
+    ]
+  },
+  {
+    "path": "procedures/conduct-contract-0199.md",
+    "line": 19,
+    "column": 11,
+    "source": "proc-conduct-contract-0199#step-1",
+    "numbering": "b-procedures",
+    "key": "B37",
+    "text": "B37",
+    "status": "open",
+    "hint": [
+      "B29",
+      "B30"
+    ]
+  },
+  {
+    "path": "procedures/contract-asset-0159.md",
+    "line": 25,
+    "column": 11,
+    "source": "proc-contract-asset-0159#step-2",
+    "numbering": "b-procedures",
+    "key": "B45",
+    "text": "B45",
+    "status": "open",
+    "hint": [
+      "B29",
+      "B30"
+    ]
+  },
+  {
+    "path": "procedures/training-change-0139.md",
+    "line": 21,
+    "column": 11,
+    "source": "proc-training-change-0139#step-1",
+    "numbering": "b-procedures",
+    "key": "B36",
+    "text": "B36",
+    "status": "open",
+    "hint": [
+      "B29",
+      "B30"
+    ]
+  }
+]

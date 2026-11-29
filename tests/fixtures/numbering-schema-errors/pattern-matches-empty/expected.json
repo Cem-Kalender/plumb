@@ -1,0 +1,12 @@
+[
+  {
+    "key": "numberings.optional.pattern",
+    "code": "pattern-matches-empty",
+    "message": "the pattern matches the empty string; a key must have at least one character"
+  },
+  {
+    "key": "numberings.star.pattern",
+    "code": "pattern-matches-empty",
+    "message": "the pattern matches the empty string; a key must have at least one character"
+  }
+]

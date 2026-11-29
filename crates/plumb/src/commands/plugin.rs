@@ -17,6 +17,13 @@ use plumb_core::plugin::{
     DEFAULT_OUT, Layout, MARKETPLACE, PluginPath, PluginRefusal, PluginResult, merge,
 };
 
+use std::collections::BTreeMap;
+
+use plumb_core::edit::{EditPlan, FileEdit};
+use plumb_core::managed_block::{Style, block_lines};
+use plumb_core::model::RelPath;
+use plumb_core::plugin::corpus_reads_block_as_located;
+
 use crate::cli::Cli;
 use crate::context::lexical;
 use crate::exit::Exit;
@@ -62,43 +69,61 @@ fn refusal(code: &str, message: String, fix: String) -> PluginRefusal {
     }
 }
 
-/// The first generated path that would be a corpus file (`plugin-in-corpus`): below the corpus
-/// root, included and not excluded by the schema. Each path (relative to the canonical project
-/// directory `cproject`) is resolved on disk as far as it exists (symbolic links, and the
-/// on-disk spelling on a case-insensitive filesystem) before it is compared with the canonical
-/// corpus root `croot`, so `KB/gen` or a link to the root cannot hide a path inside it.
-/// Also returns the exclude patterns that keep every such path out of the corpus: sorted, each
-/// once, as TOML strings separated by commas, ready to copy into `[corpus] exclude`.
-fn in_corpus<'p>(
-    schema: &plumb_core::schema::Schema,
-    croot: &Path,
-    cproject: &Path,
-    paths: impl Iterator<Item = &'p str>,
-) -> Option<(&'p str, String)> {
-    let set = |patterns: &[String]| {
-        let mut b = globset::GlobSetBuilder::new();
-        for p in patterns {
-            if let Ok(g) = globset::GlobBuilder::new(p).literal_separator(true).build() {
-                b.add(g);
+/// The schema's corpus patterns, compiled once.
+struct CorpusMatcher {
+    include: globset::GlobSet,
+    exclude: globset::GlobSet,
+}
+
+impl CorpusMatcher {
+    fn new(schema: &plumb_core::schema::Schema) -> Option<CorpusMatcher> {
+        let set = |patterns: &[String]| {
+            let mut b = globset::GlobSetBuilder::new();
+            for p in patterns {
+                if let Ok(g) = globset::GlobBuilder::new(p).literal_separator(true).build() {
+                    b.add(g);
+                }
             }
-        }
-        b.build().ok()
-    };
-    let (include, exclude) = (set(&schema.corpus.include)?, set(&schema.corpus.exclude)?);
-    let mut first = None;
-    let mut patterns = std::collections::BTreeSet::new();
-    for p in paths {
+            b.build().ok()
+        };
+        Some(CorpusMatcher {
+            include: set(&schema.corpus.include)?,
+            exclude: set(&schema.corpus.exclude)?,
+        })
+    }
+
+    /// The corpus-relative path of the generated path `p` (relative to the canonical project
+    /// directory `cproject`) when it is a corpus file: below the canonical corpus root `croot`,
+    /// included and not excluded. The path is resolved on disk as far as it exists (symbolic
+    /// links, and the on-disk spelling on a case-insensitive filesystem) before it is compared
+    /// with the root, so `KB/gen` or a link to the root cannot hide a path inside it.
+    fn corpus_rel(&self, croot: &Path, cproject: &Path, p: &str) -> Option<String> {
         let joined = cproject.join(p);
         let resolved = crate::commands::guide::resolve(&joined).unwrap_or(joined);
-        let Some(rel) = resolved.strip_prefix(croot).ok().map(|r| {
+        let rel = resolved.strip_prefix(croot).ok().map(|r| {
             r.components()
                 .map(|c| c.as_os_str().to_string_lossy().into_owned())
                 .collect::<Vec<_>>()
                 .join("/")
-        }) else {
-            continue;
-        };
-        if include.is_match(&rel) && !exclude.is_match(&rel) {
+        })?;
+        (self.include.is_match(&rel) && !self.exclude.is_match(&rel)).then_some(rel)
+    }
+}
+
+/// The first generated path that would be a corpus file (`plugin-in-corpus`, see
+/// [`CorpusMatcher::corpus_rel`]). Also returns the exclude patterns that keep every such path
+/// out of the corpus: sorted, each once, as TOML strings separated by commas, ready to copy into
+/// `[corpus] exclude`.
+fn in_corpus<'p>(
+    matcher: &CorpusMatcher,
+    croot: &Path,
+    cproject: &Path,
+    paths: impl Iterator<Item = &'p str>,
+) -> Option<(&'p str, String)> {
+    let mut first = None;
+    let mut patterns = std::collections::BTreeSet::new();
+    for p in paths {
+        if let Some(rel) = matcher.corpus_rel(croot, cproject, p) {
             first.get_or_insert(p);
             patterns.insert(exclude_pattern(&rel));
         }
@@ -109,6 +134,226 @@ fn in_corpus<'p>(
         .collect::<Vec<_>>()
         .join(", ");
     first.map(|p| (p, patterns))
+}
+
+/// 006 research R3: the corpus batch of a plugin run: the block files inside the corpus that
+/// are written (raw content), and the refreshed `plumb.lock`/`plumb.snapshot` when a first write
+/// into an untouched corpus file changes their bytes.
+struct CorpusBatch {
+    plan: EditPlan,
+    /// Project-relative paths of the state files written, with their result kind.
+    state_files: Vec<(String, &'static str)>,
+}
+
+/// The project-relative path of a corpus-root file.
+fn in_root(root_rel: &str, name: &str) -> String {
+    if root_rel == "." {
+        name.to_string()
+    } else {
+        format!("{root_rel}/{name}")
+    }
+}
+
+/// Plan the corpus batch (research R3). `plumb.lock` and `plumb.snapshot` are read only when a
+/// first block write into a corpus file is planned; one that exists but cannot be read or
+/// parsed then refuses the whole run (exit 5) before anything is written.
+fn corpus_batch(
+    schema: &plumb_core::schema::Schema,
+    croot: &Path,
+    root_rel: &str,
+    corpus_blocks: &BTreeMap<String, String>,
+    planned: &[(PluginPath, Option<String>, String)],
+) -> Result<CorpusBatch, Vec<OutputError>> {
+    let mut plan = EditPlan::default();
+    let mut first_writes = Vec::new();
+    for (p, current, new) in planned {
+        let Some(rel) = corpus_blocks.get(&p.path) else {
+            continue;
+        };
+        if p.state != "written" {
+            continue;
+        }
+        // Corpus block files are at the corpus root: the batch never creates directories.
+        let path = match RelPath::new(rel) {
+            Ok(path) if !rel.contains('/') => path,
+            _ => {
+                return Err(vec![input_error(
+                    Some(&p.path),
+                    format!(
+                        "`{}` is not at the corpus root; nothing was written",
+                        p.path
+                    ),
+                )]);
+            }
+        };
+        plan.files.push(FileEdit::raw_content(
+            path.clone(),
+            current.clone(),
+            new.clone(),
+        ));
+        if let Some(text) = current.as_deref().filter(|t| !t.is_empty())
+            && block_lines(text, Style::Markdown) == Ok(None)
+        {
+            first_writes.push((
+                path,
+                plumb_core::normalize(text),
+                plumb_core::normalize(new),
+            ));
+        }
+    }
+    plan.files.sort_by(|a, b| a.path.cmp(&b.path));
+    let mut state_files = Vec::new();
+    if !first_writes.is_empty() {
+        let mut errors = Vec::new();
+        let mut read_state = |name: &str, kind: &str| -> Option<String> {
+            let shown = in_root(root_rel, name);
+            let text = crate::fs::check_no_symlinks(croot, name)
+                .and_then(|()| crate::fs::read_optional(&croot.join(name)));
+            match text {
+                Ok(t) => t.map(|t| plumb_core::normalize(&t)),
+                Err(m) => {
+                    let mut e =
+                        OutputError::new(kind, format!("`{shown}`: {m}; nothing was written"));
+                    e.path = Some(shown);
+                    errors.push(e);
+                    None
+                }
+            }
+        };
+        let lock = read_state(plumb_core::LOCK_FILE, "lock");
+        let snapshot = read_state(plumb_core::SNAPSHOT_FILE, "snapshot");
+        if let Some(l) = &lock
+            && let Some(e) = plumb_core::lockfile::read_lock(l).1.first()
+        {
+            let shown = in_root(root_rel, plumb_core::LOCK_FILE);
+            let mut err = OutputError::new(
+                "lock",
+                format!(
+                    "`{shown}` line {}: {}; nothing was written",
+                    e.line, e.message
+                ),
+            );
+            err.path = Some(shown);
+            err.line = Some(e.line);
+            errors.push(err);
+        }
+        if let Some(s) = &snapshot
+            && let Err(es) = plumb_core::snapshot::read(s)
+        {
+            let shown = in_root(root_rel, plumb_core::SNAPSHOT_FILE);
+            let first = es.first();
+            let mut err = OutputError::new(
+                "snapshot",
+                format!(
+                    "`{shown}` line {}: {}; nothing was written",
+                    first.map_or(0, |e| e.line),
+                    first.map_or("", |e| e.message.as_str())
+                ),
+            );
+            err.path = Some(shown);
+            err.line = first.map(|e| e.line);
+            errors.push(err);
+        }
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        let (new_lock, new_snapshot) = plumb_core::plugin::refresh_after_first_writes(
+            schema,
+            lock.as_deref(),
+            snapshot.as_deref(),
+            &first_writes,
+        );
+        if new_lock.is_some() {
+            state_files.push((in_root(root_rel, plumb_core::LOCK_FILE), "lock"));
+        }
+        if new_snapshot.is_some() {
+            state_files.push((in_root(root_rel, plumb_core::SNAPSHOT_FILE), "snapshot"));
+        }
+        plan.lock = new_lock;
+        plan.snapshot = new_snapshot;
+    }
+    Ok(CorpusBatch { plan, state_files })
+}
+
+/// Write a plugin run (research R3): every path outside the corpus first, with 005's
+/// `settings::write`, in 005's order; then the corpus batch in one `fs::apply_plan` call rooted
+/// at the corpus root. A failure marks the paths after it `not-written`; a failure of the batch
+/// leaves the paths written before it `written`. Returns the result's paths.
+fn write(
+    cproject: &Path,
+    croot: &Path,
+    mut planned: Vec<(PluginPath, Option<String>, String)>,
+    batch: CorpusBatch,
+    errors: &mut Vec<OutputError>,
+) -> Vec<PluginPath> {
+    // `p.path` is project-relative and the batch's paths are corpus-relative; they compare
+    // equal because a corpus block file exists only when the corpus root is the project
+    // directory (`AGENTS.md`/`GEMINI.md` are written at the project root, and `corpus_batch`
+    // refuses a corpus block path with a directory component).
+    let in_batch = |p: &PluginPath| {
+        batch
+            .plan
+            .files
+            .iter()
+            .any(|f| f.path.as_str() == p.path && p.kind == "block")
+    };
+    let mut failed = false;
+    for (p, _, new) in &mut planned {
+        if p.state != "written" || in_batch(p) {
+            continue;
+        }
+        if failed {
+            p.state = "not-written".into();
+        } else if let Err(m) = crate::settings::write(cproject, &p.path, new) {
+            errors.push(input_error(Some(&p.path), m));
+            p.state = "not-written".into();
+            failed = true;
+        }
+    }
+    let mut state_paths: Vec<PluginPath> = batch
+        .state_files
+        .iter()
+        .map(|(path, kind)| PluginPath {
+            path: path.clone(),
+            kind: (*kind).into(),
+            state: "written".into(),
+        })
+        .collect();
+    let result = if failed {
+        Err(None)
+    } else if batch.plan.is_empty() {
+        Ok(())
+    } else {
+        crate::fs::apply_plan(croot, &batch.plan).map_err(Some)
+    };
+    if let Err(e) = result {
+        let written: Vec<String> = e.as_ref().map(|e| e.written.clone()).unwrap_or_default();
+        if let Some(e) = &e {
+            for (rel, m) in &e.errors {
+                errors.push(input_error(Some(rel), m.clone()));
+            }
+        }
+        let is_written = |path: &str| {
+            written
+                .iter()
+                .any(|w| w == path || path.ends_with(&format!("/{w}")))
+        };
+        for (p, _, _) in planned.iter_mut().filter(|(p, _, _)| in_batch(p)) {
+            if !is_written(&p.path) {
+                p.state = "not-written".into();
+            }
+        }
+        for p in &mut state_paths {
+            if !is_written(&p.path) {
+                p.state = "not-written".into();
+            }
+        }
+    }
+    planned
+        .into_iter()
+        .map(|(p, _, _)| p)
+        .chain(state_paths)
+        .collect()
 }
 
 /// The `[corpus] exclude` pattern the `plugin-in-corpus` refusal names for a generated path
@@ -228,14 +473,35 @@ pub fn run(
     };
     // Each path once, in host order (one host: its bundle unchanged).
     let b = merge(hosts.iter().map(|h| (h.files)(&req)).collect());
-    if result.refused.is_none() {
+    let matcher = CorpusMatcher::new(&schema);
+    // 006 FR-007: Markdown block files (`AGENTS.md`, `GEMINI.md`) may be corpus files: plumb
+    // changes them only through its block, which the corpus does not read. They are written
+    // last, in one batch with the `plumb.lock`/`plumb.snapshot` refresh (research R3).
+    let corpus_blocks: BTreeMap<String, String> = match (&matcher, &result.refused) {
+        (Some(m), None) => b
+            .blocks
+            .iter()
+            .filter(|k| k.style == Style::Markdown)
+            .filter_map(|k| {
+                m.corpus_rel(&croot, &cproject, &k.path)
+                    .map(|rel| (k.path.clone(), rel))
+            })
+            .collect(),
+        _ => BTreeMap::new(),
+    };
+    if let (None, Some(m)) = (&result.refused, &matcher) {
         let paths = b
             .files
             .iter()
             .map(|f| f.path.as_str())
             .chain(b.edits.iter().map(|e| e.path.as_str()))
-            .chain(b.blocks.iter().map(|k| k.path.as_str()));
-        if let Some((p, pattern)) = in_corpus(&schema, &croot, &cproject, paths) {
+            .chain(
+                b.blocks
+                    .iter()
+                    .filter(|k| k.style != Style::Markdown)
+                    .map(|k| k.path.as_str()),
+            );
+        if let Some((p, pattern)) = in_corpus(m, &croot, &cproject, paths) {
             result.refused = Some(refusal(
                 "plugin-in-corpus",
                 format!("`{p}` would be a corpus file: the schema includes it"),
@@ -294,6 +560,41 @@ pub fn run(
         }
         for k in &b.blocks {
             match crate::settings::block_edit(&cproject, k) {
+                Ok((current, new)) if corpus_blocks.contains_key(&k.path) => {
+                    // 006 FR-005: refused when the corpus would read the block differently from
+                    // plumb plugin's line-based location, now or after the write.
+                    let disagreement = current
+                        .as_deref()
+                        .map(|c| corpus_reads_block_as_located(&plumb_core::normalize(c)))
+                        .unwrap_or(Ok(()))
+                        .and_then(|()| {
+                            corpus_reads_block_as_located(&plumb_core::normalize(&new)).map_err(
+                                |why| format!("after the write {why} (the file ends inside an unclosed code fence or HTML comment)"),
+                            )
+                        });
+                    match disagreement {
+                        Ok(()) => planned.push((
+                            PluginPath {
+                                path: k.path.clone(),
+                                kind: "block".into(),
+                                state: String::new(),
+                            },
+                            current,
+                            new,
+                        )),
+                        Err(why) => {
+                            let mut error = input_error(
+                                Some(&k.path),
+                                format!(
+                                    "`{}`: {why}; fix or remove plumb's markers, then run plumb plugin again",
+                                    k.path
+                                ),
+                            );
+                            error.code = Some("managed-block".into());
+                            errors.push(error);
+                        }
+                    }
+                }
                 Ok((current, new)) => planned.push((
                     PluginPath {
                         path: k.path.clone(),
@@ -333,22 +634,17 @@ pub fn run(
         }
         if args.check {
             result.check = Some(if mismatch { "mismatch" } else { "match" }.into());
+            result.paths = planned.into_iter().map(|(p, _, _)| p).collect();
         } else {
-            let mut failed = false;
-            for (p, _, new) in &mut planned {
-                if p.state != "written" {
-                    continue;
-                }
-                if failed {
-                    p.state = "not-written".into();
-                } else if let Err(m) = crate::settings::write(&cproject, &p.path, new) {
-                    errors.push(input_error(Some(&p.path), m));
-                    p.state = "not-written".into();
-                    failed = true;
+            // Every refusal check runs before any write: the corpus batch (and the state files
+            // it refreshes) is planned first.
+            match corpus_batch(&schema, &croot, &root_rel, &corpus_blocks, &planned) {
+                Err(e) => errors.extend(e),
+                Ok(batch) => {
+                    result.paths = write(&cproject, &croot, planned, batch, &mut errors);
                 }
             }
         }
-        result.paths = planned.into_iter().map(|(p, _, _)| p).collect();
     }
     let code = Exit::most_severe([
         Exit::when(!errors.is_empty(), Exit::Input),

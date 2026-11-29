@@ -101,6 +101,13 @@
         "covers": {
           "description": "003 (additive, FR-026): always `declared`: only declared references are followed;\ntext that names an item without a reference is in `mentions`, never a requirement.",
           "type": "string"
+        },
+        "notlinks_problems": {
+          "description": "006 (additive, FR-025 (b)): the problems of `plumb.notlinks` (absent when none). A\nmalformed line sets `complete: false`; the exit code is unchanged.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NotlinksProblem"
+          }
         }
       },
       "required": [
@@ -112,11 +119,12 @@
         "cycles",
         "soft_requested",
         "mentions",
-        "covers"
+        "covers",
+        "notlinks_problems"
       ]
     },
     "Address": {
-      "description": "`<doc-id>` or `<doc-id>#<anchor-id>`. Total order: byte order of the string, so a file sorts\ndirectly before its own sections (data-model.md `Address`).",
+      "description": "`<doc-id>`, `<doc-id>#<anchor-id>` or (006 US6) the entry form `<doc-id>@<key>`. Total order:\nbyte order of the string, so a file sorts directly before its own sections (data-model.md\n`Address`). Entries are not contiguous with them: `@` (0x40) is above `-` (0x2d), so\n`rule-a@K` sorts after `rule-a-x`; nothing relies on an ID's addresses being adjacent.",
       "type": "string"
     },
     "RequirementEntry": {
@@ -347,7 +355,12 @@
         "acks.malformed",
         "escalations.not-canonical",
         "escalations.conflict",
-        "escalations.malformed"
+        "escalations.malformed",
+        "marker.in-managed-block",
+        "managed-block.damaged",
+        "numbering.duplicate",
+        "numbering.unknown-register",
+        "citation.undefined"
       ]
     },
     "Mention": {
@@ -382,14 +395,14 @@
           "$ref": "#/$defs/MentionKind"
         },
         "text": {
-          "description": "The matched text, with every whitespace run (a line break, several spaces) as one\nspace.",
+          "description": "The matched text, with every whitespace run (a line break, several spaces) as one\nspace; for a `path` mention the path as written (a link destination without its\n`#fragment`, not percent-decoded).",
           "type": "string"
         },
         "status": {
           "$ref": "#/$defs/MentionStatus"
         },
         "ref_type": {
-          "description": "The suggested reference type: `[mentions].addresses` for address and name mentions,\n`[mentions].terms` for term mentions; `null` when not configured.",
+          "description": "The suggested reference type: `[mentions].addresses` for address, key, name and path\nmentions, `[mentions].terms` for term mentions; `null` when not configured.",
           "type": [
             "string",
             "null"
@@ -401,6 +414,10 @@
         },
         "marker": {
           "description": "Resolution 2: the mention marker stating that the mention is not a reference.",
+          "type": "string"
+        },
+        "notlink_command": {
+          "description": "006 resolution 3: the `plumb notlink` command that records that the text is not a link\n(with a placeholder for the reason), shell-quoted.",
           "type": "string"
         }
       },
@@ -414,25 +431,83 @@
         "text",
         "status",
         "link_command",
-        "marker"
+        "marker",
+        "notlink_command"
       ]
     },
     "MentionKind": {
       "description": "data-model.md `Mention.kind`. The order is the tie-break order at equal start and length.",
-      "type": "string",
-      "enum": [
-        "address",
-        "name",
-        "term"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "address",
+            "name",
+            "term",
+            "path"
+          ]
+        },
+        {
+          "description": "006 FR-033: a citation of a key defined in a register (its definition's innermost\naddressable item is the mentioned item).",
+          "type": "string",
+          "const": "key"
+        }
       ]
     },
     "MentionStatus": {
       "description": "data-model.md `Mention.status`.",
-      "type": "string",
-      "enum": [
-        "unlinked",
-        "linked",
-        "marked"
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "unlinked",
+            "linked",
+            "marked"
+          ]
+        },
+        {
+          "description": "006 FR-022: an unlinked mention whose key has a record in `plumb.notlinks`.",
+          "type": "string",
+          "const": "dismissed"
+        }
+      ]
+    },
+    "NotlinksProblem": {
+      "description": "contracts/cli.md `notlinks_problems`: one problem of `plumb.notlinks`.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "`notlinks.not-canonical`, `notlinks.conflict` or `notlinks.malformed`.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The 1-based line (the first line of a conflict); absent only when the file could not be\nread at all.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "lines": {
+          "description": "A conflict's lines.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
       ]
     },
     "OutputError": {

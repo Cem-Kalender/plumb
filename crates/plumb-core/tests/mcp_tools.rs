@@ -148,6 +148,7 @@ fn expected_inputs() -> Value {
                         "description": "The document type (from the schema).",
                         "oneOf": [
                             {"const": "definition", "description": "The single authoritative definition of one or more terms."},
+                            {"const": "instructions", "description": "Agent instruction file (CLAUDE.md, AGENTS.md, GEMINI.md). Points agents to the documents they must read; plumb plugin may append its block at the end, below your text."},
                             {"const": "procedure", "description": "Step-by-step instructions that carry out rules."},
                             {"const": "regulation", "description": "External law or regulation, quoted or summarized. Use for text the organization does not control."},
                             {"const": "rule", "description": "An internal rule that implements one or more regulations."}
@@ -241,7 +242,7 @@ fn expected_inputs() -> Value {
         },
         {
             "name": "mentions",
-            "description": "Lists text that names a document or section without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.",
+            "description": "Lists text that names a document or section without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it; otherwise mark it as a plain mention with the given marker, or record that it is not a link with `notlink`. Advisory: never blocks.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -251,8 +252,54 @@ fn expected_inputs() -> Value {
                         "description": "Only mentions in these files (corpus-relative paths), documents (IDs) or sections (`<id>#<anchor>`), their sections included."
                     },
                     "touched": {"type": "boolean", "description": "Only mentions in files changed since the baseline lock."},
-                    "all": {"type": "boolean", "description": "Also list linked and marked mentions and unused mention markers."},
+                    "all": {"type": "boolean", "description": "Also list linked, marked and dismissed (not a link) mentions, unused mention markers and unused not-a-link records."},
+                    "review": {"type": "boolean", "description": "Return the suggestions as review lines (`result.lines`, one per suggestion key, `decision` null) to decide and pass to `mentions_apply`. Not with `all`."},
                     "limit": {"type": "integer", "minimum": 1, "description": "At most this many entries per list; the entries left out are counted in `omitted`, and `truncation` says so."}
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "mentions_apply",
+            "description": "Applies your reviewed decisions on suggestions from `mentions` with `review: true`: each `accept` (with a reference type) declares the reference, each `reject` (with a reason) records that the text is not a link. Nothing is linked without an accept. Refused as a whole when any item is invalid or out of date.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "decisions": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "One item per decided suggestion; `from`, `to` and `text` exactly as the review line has them. Suggestions without an item stay as they are.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "from": {"type": "string", "description": "The mentioning item (`from` of the review line)."},
+                                "to": {"type": "string", "description": "The mentioned item (`to` of the review line)."},
+                                "text": {"type": "string", "description": "The matched text (`text` of the review line)."},
+                                "decision": {"type": "string", "enum": ["accept", "reject"], "description": "`accept`: declare the reference (needs `type`); `reject`: the text is not a link (needs `reason`)."},
+                                "type": {"type": "string", "description": "For `accept`: the reference type to declare (a reference type of plumb.toml; the suggested type is never taken implicitly)."},
+                                "reason": {"type": "string", "description": "For `reject`: why the text is not a link."}
+                            },
+                            "required": ["from", "to", "text", "decision"],
+                            "additionalProperties": false
+                        }
+                    }
+                },
+                "required": ["decisions"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "notlink",
+            "description": "Records that one mention is not a link, with a reason, so it is no longer suggested. Give `from`, `to` and `text` exactly as `mentions` lists the mention (`source`, `target`, `text`) and the `reason`; or `prune: true` to remove the records that no longer apply after edits; or `normalize: true` to sort plumb.notlinks after a merge. Never to silence a real dependency: link it instead.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "from": {"type": "string", "description": "The mentioning item (`source` in mentions)."},
+                    "to": {"type": "string", "description": "The mentioned item (`target` in mentions)."},
+                    "text": {"type": "string", "description": "The mention's text, exactly as `text` in mentions."},
+                    "reason": {"type": "string", "description": "Why the text is not a link."},
+                    "prune": {"type": "boolean", "description": "Remove the records that no longer apply to a mention."},
+                    "normalize": {"type": "boolean", "description": "Rewrite plumb.notlinks in canonical form (after a merge)."}
                 },
                 "additionalProperties": false
             }
@@ -292,6 +339,7 @@ fn selector(description: &str) -> Value {
                     "type": "string",
                     "oneOf": [
                         {"const": "definition", "description": "The single authoritative definition of one or more terms."},
+                        {"const": "instructions", "description": "Agent instruction file (CLAUDE.md, AGENTS.md, GEMINI.md). Points agents to the documents they must read; plumb plugin may append its block at the end, below your text."},
                         {"const": "procedure", "description": "Step-by-step instructions that carry out rules."},
                         {"const": "regulation", "description": "External law or regulation, quoted or summarized. Use for text the organization does not control."},
                         {"const": "rule", "description": "An internal rule that implements one or more regulations."}
@@ -336,7 +384,7 @@ fn extension() -> Value {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "lock", "none"]
+                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "fix-review", "lock", "none"]
                 },
                 "message": {"type": "string"},
                 "command": {"type": ["string", "null"]}
@@ -408,6 +456,8 @@ fn tools_list_on_the_example_schema() {
             "lock",
             "coverage",
             "mentions",
+            "mentions_apply",
+            "notlink",
             "ref_profile"
         ]
     );
@@ -416,8 +466,25 @@ fn tools_list_on_the_example_schema() {
         let command = match name.as_str() {
             "rename_id" => "rename-id",
             "ref_profile" => "ref-profile",
+            "mentions_apply" => "mentions-apply",
             other => other,
         };
+        if name == "mentions" {
+            // 006: `review: true` returns `mentions --review`'s result: one more alternative,
+            // and its definitions.
+            let review = committed("mentions-review");
+            assert_eq!(
+                schema["properties"]["result"],
+                json!({"anyOf": [base_result(&committed(command)), review["properties"]["result"], {"type": "null"}]})
+            );
+            for (k, v) in review["$defs"].as_object().unwrap() {
+                assert_eq!(&schema["$defs"][k], v, "mentions $defs.{k}");
+            }
+            for (k, v) in committed(command)["$defs"].as_object().unwrap() {
+                assert_eq!(&schema["$defs"][k], v, "mentions $defs.{k}");
+            }
+            continue;
+        }
         let base = committed(command);
         // Every key of the committed schema is kept, in order, except `result` (which may
         // also be null) and the three added properties.
@@ -464,6 +531,10 @@ fn tools_list_on_the_example_schema() {
     }
 }
 
+fn base_result(base: &Value) -> Value {
+    base["properties"]["result"].clone()
+}
+
 /// Byte-identical for the same schema and plumb version.
 #[test]
 fn tool_list_is_byte_identical() {
@@ -491,10 +562,17 @@ fn enums_follow_the_schema() {
         .collect();
     assert_eq!(
         consts,
-        ["definition", "memo", "procedure", "regulation", "rule"]
+        [
+            "definition",
+            "instructions",
+            "memo",
+            "procedure",
+            "regulation",
+            "rule"
+        ]
     );
     assert_eq!(
-        new.input_schema["properties"]["doc_type"]["oneOf"][1]["description"],
+        new.input_schema["properties"]["doc_type"]["oneOf"][2]["description"],
         "An internal memo."
     );
     // 003: `coverage` selects document types from the same enum.
@@ -569,7 +647,7 @@ fn schema_hash_is_over_normalized_content() {
 #[test]
 fn mentions_description_follows_the_schema() {
     let base = include_str!("../../../examples/schema/plumb.toml");
-    let tail = " without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it, or mark it as a plain mention with the given marker. Advisory: never blocks.";
+    let tail = " without a declared reference. For each one: declare the reference with `link` when the text depends on or refers to it; otherwise mark it as a plain mention with the given marker, or record that it is not a link with `notlink`. Advisory: never blocks.";
     let description = |schema: Option<&plumb_core::schema::Schema>| {
         tools(schema)
             .into_iter()

@@ -44,7 +44,7 @@ fn expect(path: &str, cfg: &Config<'_>, list: &[Exp<'_>]) -> Vec<Mention> {
     list.iter()
         .map(|&(line, column, source, target, kind, text, status)| {
             let ref_type = match kind {
-                A | N => cfg.addresses,
+                A | MentionKind::Key | N | MentionKind::Path => cfg.addresses,
                 T => cfg.terms,
             };
             let ty = match ref_type {
@@ -63,6 +63,18 @@ fn expect(path: &str, cfg: &Config<'_>, list: &[Exp<'_>]) -> Vec<Mention> {
                 ref_type: ref_type.map(str::to_string),
                 link_command: format!("plumb link {source} {ty} {target}"),
                 marker: format!("<!-- plumb:mention {target} -->"),
+                // 006: the third resolution; the text is quoted unless it is a plain word.
+                notlink_command: format!(
+                    "plumb notlink {source} {target} --text {} --reason '<why it is not a link>'",
+                    if text
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || "#/._:=@+-".contains(c))
+                    {
+                        text.to_string()
+                    } else {
+                        format!("'{}'", text.replace('\'', "'\\''"))
+                    }
+                ),
             }
         })
         .collect()
@@ -158,7 +170,7 @@ fn mention_json_shape() {
     let m = &all_of(&load_fixture("mentions-basic"))[0];
     assert_eq!(
         serde_json::to_string(m).unwrap(),
-        r#"{"path":"procedures/one.md","line":8,"column":17,"source":"proc-one","target":"rule-alpha","kind":"address","text":"rule-alpha","status":"unlinked","ref_type":"see-also","link_command":"plumb link proc-one see-also rule-alpha","marker":"<!-- plumb:mention rule-alpha -->"}"#
+        r#"{"path":"procedures/one.md","line":8,"column":17,"source":"proc-one","target":"rule-alpha","kind":"address","text":"rule-alpha","status":"unlinked","ref_type":"see-also","link_command":"plumb link proc-one see-also rule-alpha","marker":"<!-- plumb:mention rule-alpha -->","notlink_command":"plumb notlink proc-one rule-alpha --text rule-alpha --reason '<why it is not a link>'"}"#
     );
 }
 
@@ -607,6 +619,14 @@ fn check_inbound(name: &str, c: &Corpus, every: usize) {
             sets.push(BTreeSet::from([a.clone()]));
             set.insert(a);
         }
+        // 006 US6: entry targets (key and `<id>@<key>` address mentions).
+        for e in &d.entries {
+            let a = Address::entry(id, &e.key);
+            if parsed.graph.node(&a).is_some() {
+                sets.push(BTreeSet::from([a.clone()]));
+                set.insert(a);
+            }
+        }
         sets.push(set);
     }
     for targets in sets {
@@ -708,4 +728,49 @@ fn inbound_equals_full_scan_on_the_generated_corpus() {
         assert_eq!(inbound_positions(&c, &parsed, &targets), want);
     }
     assert_eq!(checked, 5);
+}
+
+/// 006 T056/T057 (FR-036): the post-edit block's undefined citations equal the full scan's
+/// open undefined citations in the edited file, on every fixture; the inbound scan covers
+/// `key` mentions (checked above on every fixture, including `numbering` with scopes and case
+/// `ignore`, and `onboarding`).
+#[test]
+fn post_edit_undefined_citations_equal_the_full_scan() {
+    let mut checked = 0;
+    for (name, c) in common::corpora_with_schema() {
+        if c.schema.numberings.is_empty() {
+            continue;
+        }
+        let parsed = c.parse();
+        let full = mentions(
+            &c,
+            &MentionsRequest {
+                targets: &[],
+                touched: false,
+                all: true,
+            },
+        )
+        .result;
+        if matches!(name.as_str(), "numbering" | "onboarding") {
+            assert!(
+                full.entries.iter().any(|m| m.kind == MentionKind::Key),
+                "{name}: key mentions"
+            );
+        }
+        for d in &parsed.documents {
+            let want: Vec<_> = full
+                .undefined
+                .iter()
+                .filter(|u| {
+                    u.path == d.path && u.status == plumb_core::mentions::CitationStatus::Open
+                })
+                .cloned()
+                .collect();
+            let got = plumb_core::mentions::post_edit_block(&c, &parsed, &d.path, &BTreeSet::new())
+                .undefined;
+            assert_eq!(got, want, "{name}: {}", d.path.as_str());
+            checked += usize::from(!want.is_empty());
+        }
+    }
+    assert!(checked >= 3, "{checked}");
 }

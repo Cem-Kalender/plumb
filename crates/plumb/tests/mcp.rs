@@ -1203,14 +1203,32 @@ fn session_ref_profile() {
 /// MCP equals CLI (SC-017 for the new tool) on invoicing: all types, one type, a refusal.
 #[test]
 fn ref_profile_equals_the_cli() {
-    let r = equivalent(no_change, "ref_profile", json!({}), &["ref-profile"]);
+    // 006: with the example schema's `instructions` type the full profile of invoicing has 30
+    // suggestions, and its text passes the 9,000-character cap of `content[0]` (entries dropped
+    // and counted, as specified); the structured result is still the CLI's, and the text is
+    // compared on the `requires` profile, which fits.
+    let p = project();
+    let (code, json_out) = cli(p.path(), "json", &["ref-profile"]);
+    let r = mcp_call(project().path(), "ref_profile", json!({}));
+    let mut stripped = r["structuredContent"].clone();
+    for k in ["exit_code", "guidance", "truncation"] {
+        stripped.as_object_mut().unwrap().remove(k);
+    }
+    assert_eq!(code, 0);
+    assert_eq!(stripped, serde_json::from_str::<Value>(&json_out).unwrap());
     assert_eq!(r["structuredContent"]["exit_code"], 0);
     assert_eq!(
         r["structuredContent"]["result"]["suggestions"]
             .as_array()
             .unwrap()
             .len(),
-        22
+        30
+    );
+    equivalent(
+        no_change,
+        "ref_profile",
+        json!({"ref_type": "requires"}),
+        &["ref-profile", "--ref-type", "requires"],
     );
     equivalent(
         no_change,
@@ -1495,4 +1513,384 @@ fn guidance_says_what_the_result_covers() {
     );
     let r = mcp_call(dir.path(), "stale", json!({}));
     assert_eq!(r["structuredContent"]["result"]["covers"], "declared-hard");
+}
+
+// --- 006 US3 (T035): the `notlink` tool and the FR-025 readers ------------------------------
+
+/// The `notlink` tool runs `plumb notlink` (record, prune, normalize) with the CLI's JSON, exit
+/// code and written files; a wrong combination of arguments is an argument error.
+#[test]
+fn notlink_tool_matches_the_cli() {
+    let none = |_: &Path| {};
+    let (from, to) = ("proc-dunning#step-2", "rule-payment-terms#standard-term");
+    let r = equivalent(
+        none,
+        "notlink",
+        json!({"from": from, "to": to, "text": to, "reason": "an example, not a dependency"}),
+        &[
+            "notlink",
+            from,
+            to,
+            "--text",
+            to,
+            "--reason",
+            "an example, not a dependency",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 0);
+    assert_eq!(r["structuredContent"]["result"]["added"][0]["from"], from);
+    let r = equivalent(
+        none,
+        "notlink",
+        json!({"from": from, "to": to, "text": "standard term", "reason": "r"}),
+        &[
+            "notlink",
+            from,
+            to,
+            "--text",
+            "standard term",
+            "--reason",
+            "r",
+        ],
+    );
+    assert_eq!(r["structuredContent"]["exit_code"], 1);
+    assert_eq!(
+        r["structuredContent"]["result"]["refused"]["code"],
+        "notlink.no-mention"
+    );
+    let unsorted = |d: &Path| {
+        std::fs::write(
+            d.join("kb/plumb.notlinks"),
+            format!(
+                "{{\"plumb_notlinks\":1}}\n{{\"from\":\"{from}\",\"to\":\"{to}\",\"text\":\"{to}\",\"reason\":\"r\"}}\n{{\"from\":\"a\",\"to\":\"b\",\"text\":\"gone\",\"reason\":\"r\"}}\n"
+            ),
+        )
+        .unwrap();
+    };
+    let r = equivalent(
+        unsorted,
+        "notlink",
+        json!({"normalize": true}),
+        &["notlink", "--normalize"],
+    );
+    assert_eq!(r["structuredContent"]["result"]["normalized"], true);
+    let r = equivalent(
+        unsorted,
+        "notlink",
+        json!({"prune": true}),
+        &["notlink", "--prune"],
+    );
+    assert_eq!(
+        r["structuredContent"]["result"]["pruned"][0]["text"],
+        "gone"
+    );
+    // The dismissed mention is gone from the mentions tool, as from the CLI.
+    let r = equivalent(unsorted, "mentions", json!({}), &["mentions"]);
+    assert_eq!(r["structuredContent"]["result"]["counts"]["dismissed"], 1);
+    assert_eq!(r["structuredContent"]["result"]["entries"], json!([]));
+    let dir = project();
+    for args in [
+        json!({}),
+        json!({"from": from, "to": to, "text": to}),
+        json!({"prune": true, "normalize": true}),
+        json!({"prune": true, "from": from}),
+    ] {
+        let r = mcp_call(dir.path(), "notlink", args.clone());
+        assert_eq!(r["isError"], true, "{args}");
+    }
+}
+
+/// FR-025 through the tools: a malformed line is an input error for `mentions` and `status`
+/// (exit 5, result included), and only `complete: false` for `impact` and `requirements`.
+#[test]
+fn malformed_notlinks_through_the_tools() {
+    let malformed = |d: &Path| {
+        std::fs::write(
+            d.join("kb/plumb.notlinks"),
+            "{\"plumb_notlinks\":1}\nnot json\n",
+        )
+        .unwrap();
+    };
+    for (tool, args, cli_args, code) in [
+        ("mentions", json!({}), &["mentions"][..], 5),
+        ("status", json!({}), &["status"], 5),
+        (
+            "impact",
+            json!({"target": "rule-payment-terms#standard-term"}),
+            &["impact", "rule-payment-terms#standard-term"],
+            0,
+        ),
+        (
+            "requirements",
+            json!({"target": "proc-dunning#step-2"}),
+            &["requirements", "proc-dunning#step-2"],
+            0,
+        ),
+    ] {
+        let r = equivalent(malformed, tool, args, cli_args);
+        let sc = &r["structuredContent"];
+        assert_eq!(sc["exit_code"], code, "{tool}");
+        assert_eq!(sc["complete"], false, "{tool}");
+        assert_eq!(
+            sc["result"]["notlinks_problems"][0]["code"], "notlinks.malformed",
+            "{tool}"
+        );
+        assert_eq!(r["isError"], code == 5, "{tool}");
+    }
+}
+
+// --- 006 US5 (T057): undefined citations through the tools ---------------------------------
+
+/// The project's `kb` replaced by the numbering fixture (`tests/fixtures/numbering/`).
+fn numbering_kb(d: &Path) {
+    let kb = d.join("kb");
+    std::fs::remove_dir_all(&kb).unwrap();
+    mcp_session::copy_dir(&common_fixture("numbering"), &kb);
+}
+
+/// The `mentions` tool lists `undefined` and `ambiguous_keys` as the CLI does; open undefined
+/// citations of advisory numberings select `link-mentions` even without unlinked mentions
+/// (contracts/mcp.md "Guidance"); `notlink` refuses a strict numbering's citation as the CLI.
+#[test]
+fn undefined_citations_through_the_tools() {
+    let r = equivalent(numbering_kb, "mentions", json!({}), &["mentions"]);
+    let sc = &r["structuredContent"];
+    assert_eq!(sc["result"]["undefined"].as_array().unwrap().len(), 7);
+    assert_eq!(sc["guidance"]["kind"], "link-mentions");
+    // Only undefined citations left: every `key` mention recorded as not a link.
+    let only_undefined = |d: &Path| {
+        numbering_kb(d);
+        let (_, out) = cli(d, "json", &["mentions"]);
+        let v: Value = serde_json::from_str(&out).unwrap();
+        for m in v["result"]["entries"].as_array().unwrap() {
+            let (code, out) = cli(
+                d,
+                "json",
+                &[
+                    "notlink",
+                    m["source"].as_str().unwrap(),
+                    m["target"].as_str().unwrap(),
+                    "--text",
+                    m["text"].as_str().unwrap(),
+                    "--reason",
+                    "an example",
+                ],
+            );
+            // A key with several occurrences is recorded once.
+            assert!(
+                code == 0 || out.contains("notlink.already-dismissed"),
+                "{out}"
+            );
+        }
+    };
+    let r = equivalent(only_undefined, "mentions", json!({}), &["mentions"]);
+    let sc = &r["structuredContent"];
+    assert_eq!(sc["result"]["counts"]["unlinked"], 0);
+    assert_eq!(sc["guidance"]["kind"], "link-mentions");
+    let message = sc["guidance"]["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("For each undefined citation (`undefined`)"),
+        "{message}"
+    );
+    let r = equivalent(
+        numbering_kb,
+        "notlink",
+        json!({"from": "pol-retention#controls", "to": "ctl:CTL-9", "text": "CTL-9", "reason": "r"}),
+        &[
+            "notlink",
+            "pol-retention#controls",
+            "ctl:CTL-9",
+            "--text",
+            "CTL-9",
+            "--reason",
+            "r",
+        ],
+    );
+    assert_eq!(
+        r["structuredContent"]["result"]["refused"]["code"],
+        "notlink.strict-numbering"
+    );
+    // `review` lists the `undefined` lines as the CLI; `mentions_apply` refuses an accept on one
+    // and writes a reject, with the CLI's result.
+    let r = equivalent(
+        numbering_kb,
+        "mentions",
+        json!({"review": true}),
+        &["mentions", "--review"],
+    );
+    let lines = r["structuredContent"]["result"]["lines"]
+        .as_array()
+        .unwrap();
+    assert_eq!(lines.iter().filter(|l| l["kind"] == "undefined").count(), 5);
+    assert!(
+        r["structuredContent"]["guidance"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("Lines of kind `undefined`")
+    );
+    for (decision, code) in [
+        (json!({"decision": "accept", "type": "see-also"}), 1),
+        (json!({"decision": "reject", "reason": "reserved"}), 0),
+    ] {
+        let mut item =
+            json!({"from": "pol-retention#scope", "to": "adr:ADR-100", "text": "ADR-100"});
+        item.as_object_mut()
+            .unwrap()
+            .extend(decision.as_object().unwrap().clone());
+        let (a, b) = (project(), project());
+        numbering_kb(a.path());
+        numbering_kb(b.path());
+        let mut line = item.clone();
+        line.as_object_mut()
+            .unwrap()
+            .insert("kind".into(), json!("undefined"));
+        std::fs::write(
+            a.path().join("r.jsonl"),
+            format!("{{\"plumb_review\":1}}\n{line}\n"),
+        )
+        .unwrap();
+        let (cli_code, out) = cli(a.path(), "json", &["mentions", "--apply", "r.jsonl"]);
+        std::fs::remove_file(a.path().join("r.jsonl")).unwrap();
+        assert_eq!(cli_code, code, "{out}");
+        let r = mcp_call(b.path(), "mentions_apply", json!({"decisions": [item]}));
+        let want: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(r["structuredContent"]["result"], want["result"]);
+        assert_eq!(tree(a.path()), tree(b.path()));
+    }
+}
+
+/// 006 US6 (T061, FR-054, contracts/mcp.md): the `link`, `impact`, `requirements`, `stale`,
+/// `ack`, `escalate` and `coverage` tools take entry addresses (`<doc-id>@<key>`) and return
+/// the CLI's JSON; the tool list names the entry form and offers the node kind `entry` only
+/// when the schema enables entries.
+#[test]
+fn entry_tools_equal_the_cli() {
+    fn entries_project(change: bool) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        mcp_session::copy_dir(&common::fixture_dir("entries"), &dir.path().join("kb"));
+        if change {
+            let p = dir.path().join("kb/docs/decisions.md");
+            let t = std::fs::read_to_string(&p).unwrap();
+            std::fs::write(&p, t.replace("seven years", "ten years")).unwrap();
+        }
+        dir
+    }
+    let cases: Vec<(bool, &str, Value, Vec<&str>)> = vec![
+        (
+            false,
+            "link",
+            json!({"source": "register-decisions@ADR-12", "ref_type": "requires", "target": "rule-logging#scope"}),
+            vec![
+                "link",
+                "register-decisions@ADR-12",
+                "requires",
+                "rule-logging#scope",
+            ],
+        ),
+        (
+            false,
+            "impact",
+            json!({"target": "register-decisions@ADR-12"}),
+            vec!["impact", "register-decisions@ADR-12"],
+        ),
+        (
+            false,
+            "requirements",
+            json!({"target": "register-checks@CHK-2"}),
+            vec!["requirements", "register-checks@CHK-2"],
+        ),
+        (
+            false,
+            "impact",
+            json!({"target": "register-decisions@ADR-7"}),
+            vec!["impact", "register-decisions@ADR-7"],
+        ),
+        (
+            true,
+            "stale",
+            json!({"address": "register-decisions@ADR-12"}),
+            vec!["stale"],
+        ),
+        (
+            true,
+            "ack",
+            json!({"dependent": "pol-retention#scope", "dependency": "register-decisions@ADR-12", "reason": "ten years still covers it"}),
+            vec![
+                "ack",
+                "pol-retention#scope",
+                "--on",
+                "register-decisions@ADR-12",
+                "--reason",
+                "ten years still covers it",
+            ],
+        ),
+        (
+            true,
+            "escalate",
+            json!({"dependent": "pol-retention#scope", "dependency": "register-decisions@ADR-12", "question": "Is ten years right?"}),
+            vec![
+                "escalate",
+                "pol-retention#scope",
+                "--on",
+                "register-decisions@ADR-12",
+                "--question",
+                "Is ten years right?",
+            ],
+        ),
+        (
+            false,
+            "coverage",
+            json!({"from": {"doc_types": ["register"], "kind": "entry"}, "to": {"doc_types": ["rule"]}, "covered": true}),
+            vec![
+                "coverage",
+                "--from",
+                "register",
+                "--from-kind",
+                "entry",
+                "--to",
+                "rule",
+                "--covered",
+            ],
+        ),
+    ];
+    for (change, tool, arguments, args) in cases {
+        let (a, b) = (entries_project(change), entries_project(change));
+        let (code, out) = cli(a.path(), "json", &args);
+        let r = mcp_call(b.path(), tool, arguments);
+        let sc = &r["structuredContent"];
+        assert_eq!(sc["exit_code"], json!(code), "{tool}");
+        let mut stripped = sc.clone();
+        for k in ["exit_code", "guidance", "truncation"] {
+            stripped.as_object_mut().unwrap().remove(k);
+        }
+        let want: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(stripped, want, "{tool}: structuredContent ≠ CLI JSON");
+        assert_eq!(
+            tree(a.path()),
+            tree(b.path()),
+            "{tool}: written files differ"
+        );
+    }
+    // The tool list with entries names the entry form and offers `entry`; without, it is the
+    // pre-006 list.
+    let dir = entries_project(false);
+    let steps = vec![Step::Send(
+        json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).to_string(),
+    )];
+    let s = serve(&["--root", "kb"], dir.path(), steps, None, &WalkdirLister);
+    let list: Value = serde_json::from_str(s.stdout.trim_end()).unwrap();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let find = |n: &str| tools.iter().find(|t| t["name"] == n).unwrap().clone();
+    assert!(
+        find("impact")["inputSchema"]["properties"]["target"]["description"]
+            .as_str()
+            .unwrap()
+            .contains("`<id>@<key>`")
+    );
+    assert_eq!(
+        find("coverage")["inputSchema"]["properties"]["from"]["properties"]["kind"]["enum"],
+        json!(["file", "section", "entry", "any"])
+    );
+    let plain = plumb_core::mcp_tools::tools_list(None);
+    assert!(!plain.to_string().contains("`<id>@<key>`"));
 }

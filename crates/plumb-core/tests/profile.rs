@@ -307,34 +307,43 @@ fn invoicing_profile() {
     assert_list(&got["ref_types"], &want, "ref_types");
 }
 
-/// FR-023 on invoicing (declared types definition, procedure, regulation, rule): requires has
-/// source types {procedure, rule} and target types {regulation, rule}; uses-term has source
-/// types {definition, procedure, rule} and target type {definition}. The `min = 1` on
-/// procedure → rule is already in the schema; regulation → procedure is neither a source nor a
-/// target pair of requires (and is forbidden by `class:hard` already).
+/// FR-023 on invoicing (declared types definition, instructions, procedure, regulation, rule;
+/// 006 added `instructions` to the example schema, with no document of that type here):
+/// requires has source types {procedure, rule} and target types {regulation, rule}; uses-term
+/// has source types {definition, procedure, rule} and target type {definition}. The `min = 1`
+/// on procedure → rule is already in the schema; regulation → procedure is neither a source nor
+/// a target pair of requires (and is forbidden by `class:hard` already).
 #[test]
 fn invoicing_suggestions() {
     let got = profile_json(&load_fixture("invoicing"), None);
     let want = json!([
         suggestion("forbid", "requires", "definition", "regulation"),
         suggestion("forbid", "requires", "definition", "rule"),
+        suggestion("forbid", "requires", "instructions", "regulation"),
+        suggestion("forbid", "requires", "instructions", "rule"),
         suggestion("forbid", "requires", "procedure", "definition"),
+        suggestion("forbid", "requires", "procedure", "instructions"),
         suggestion("forbid", "requires", "procedure", "procedure"),
         suggestion("forbid", "requires", "procedure", "regulation"),
         suggestion("forbid", "requires", "regulation", "regulation"),
         suggestion("forbid", "requires", "regulation", "rule"),
         suggestion("forbid", "requires", "rule", "definition"),
+        suggestion("forbid", "requires", "rule", "instructions"),
         suggestion("forbid", "requires", "rule", "procedure"),
         suggestion("min", "requires", "rule", "regulation"),
         suggestion("max", "requires", "rule", "rule"),
         suggestion("max", "uses-term", "definition", "definition"),
+        suggestion("forbid", "uses-term", "definition", "instructions"),
         suggestion("forbid", "uses-term", "definition", "procedure"),
         suggestion("forbid", "uses-term", "definition", "regulation"),
         suggestion("forbid", "uses-term", "definition", "rule"),
+        suggestion("forbid", "uses-term", "instructions", "definition"),
+        suggestion("forbid", "uses-term", "procedure", "instructions"),
         suggestion("forbid", "uses-term", "procedure", "procedure"),
         suggestion("forbid", "uses-term", "procedure", "regulation"),
         suggestion("forbid", "uses-term", "procedure", "rule"),
         suggestion("forbid", "uses-term", "regulation", "definition"),
+        suggestion("forbid", "uses-term", "rule", "instructions"),
         suggestion("forbid", "uses-term", "rule", "procedure"),
         suggestion("forbid", "uses-term", "rule", "regulation"),
         suggestion("forbid", "uses-term", "rule", "rule"),
@@ -448,7 +457,7 @@ fn suggestions_add_no_finding_on_any_fixture() {
     }
     // The clean NIST-like and invoicing fixtures are among them, with their suggestions.
     assert_eq!(checked["nist-slice"], 22);
-    assert_eq!(checked["invoicing"], 22);
+    assert_eq!(checked["invoicing"], 30);
     assert!(
         checked.values().filter(|n| **n > 0).count() >= 5,
         "{checked:?}"

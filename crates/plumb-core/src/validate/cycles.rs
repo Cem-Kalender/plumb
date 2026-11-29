@@ -38,10 +38,14 @@ pub fn check(docs: &[Document], cycles: &[CycleComponent], out: &mut Vec<Pending
         let Some((doc, anchors)) = by_id.get(first.doc_id()) else {
             continue;
         };
-        let line = first
-            .anchor()
-            .and_then(|a| anchors.get(a).copied())
-            .unwrap_or(1);
+        let line = match first.entry_key() {
+            // 006 US6: an entry's line is its key's line.
+            Some(k) => doc.entry(k).map_or(1, |e| e.line),
+            None => first
+                .anchor()
+                .and_then(|a| anchors.get(a).copied())
+                .unwrap_or(1),
+        };
         // `a -> b` is a reference, `a =contains=> a#x` a containment step (FR-018b).
         let mut chain = c
             .example

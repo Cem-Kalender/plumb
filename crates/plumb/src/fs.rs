@@ -13,6 +13,7 @@ use plumb_core::{Corpus, InputError, InputErrorKind};
 use rayon::prelude::*;
 
 pub const SCHEMA_FILE: &str = "plumb.toml";
+pub use plumb_core::notlinks::NOTLINKS_FILE;
 pub use plumb_core::{ACKS_FILE, ESCALATIONS_FILE, LOCK_FILE, SNAPSHOT_FILE};
 
 /// One entry of a directory listing, relative to the corpus root.
@@ -407,6 +408,30 @@ fn load_state_files(root: &Path, corpus: &mut Corpus) {
     corpus.input_errors.sort();
 }
 
+/// 006 (spec FR-025, research R10): read `plumb.notlinks` into `corpus`. Called only by the
+/// readers of FR-025, never by [`load_corpus`]: with `strict` (the mention-state readers
+/// `mentions`, `status`, `notlink`) a malformed line or an unreadable file is the input error
+/// `notlinks` (exit 5); otherwise (`impact`, `requirements`, the post-edit hook, `rename-id`)
+/// problems are only reported in `notlinks_problems`. Absent = no records.
+pub fn load_notlinks(root: &Path, corpus: &mut Corpus, strict: bool) {
+    match read_optional(&root.join(NOTLINKS_FILE)) {
+        Ok(Some(text)) => corpus.set_notlinks(&text, strict),
+        Ok(None) => {}
+        Err(message) => {
+            if strict {
+                corpus.input_errors.push(InputError {
+                    path: NOTLINKS_FILE.into(),
+                    kind: InputErrorKind::Notlinks,
+                    line: None,
+                    message: message.clone(),
+                });
+                corpus.input_errors.sort();
+            }
+            corpus.notlinks_unreadable = Some(message);
+        }
+    }
+}
+
 /// The snapshot supplied with an explicit baseline (002 FR-017, contracts/cli.md `stale`):
 /// `--baseline-snapshot` (relative to the working directory; must exist), else the
 /// `plumb.snapshot` next to the baseline lock (optional). `Ok(None)` when neither exists; the
@@ -637,6 +662,20 @@ pub struct ApplyError {
 /// byte-order mark and CRLF line endings restored (the plan works on normalized content).
 fn planned_bytes(root: &Path, f: &plumb_core::edit::FileEdit) -> Result<String, String> {
     let path = root.join(f.path.as_str());
+    if f.raw {
+        // 006 research R3: absent stays absent, otherwise the raw bytes on disk must equal
+        // `before`; the content is written unchanged (no line-ending or BOM restoration).
+        let current = read_optional(&path)?;
+        return match (f.kind, current) {
+            ("create", None) => Ok(f.after()),
+            ("create", Some(_)) => Err("already exists; nothing was written".to_string()),
+            (_, None) => Err("no longer exists; nothing was written".to_string()),
+            (_, Some(raw)) if raw != f.before => {
+                Err("changed since it was read; nothing was written".to_string())
+            }
+            (_, Some(_)) => Ok(f.after()),
+        };
+    }
     if f.kind == "create" {
         return match std::fs::symlink_metadata(&path) {
             Ok(_) => Err("already exists; nothing was written".to_string()),
@@ -687,6 +726,7 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
         (ACKS_FILE, &plan.acks),
         (ESCALATIONS_FILE, &plan.escalations),
         (SNAPSHOT_FILE, &plan.snapshot),
+        (NOTLINKS_FILE, &plan.notlinks),
     ] {
         if let Some(t) = text {
             match check_no_symlinks(root, name) {
@@ -705,20 +745,36 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
             let _ = std::fs::remove_file(tmp);
         }
     };
-    for (i, (rel, bytes)) in targets.iter().enumerate() {
-        let target = root.join(rel);
-        let written = target
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .map_err(|e| format!("cannot write: {}", e.kind()))
-            .and_then(|()| write_temp(&target, bytes, i));
-        match written {
+    // The temporary files are written and synced in parallel (006 T067: one sync per file
+    // dominates a bulk apply); the result is in target order, so the first failure reported is
+    // the one a sequential loop would hit, and every temporary file is removed on failure.
+    use rayon::prelude::*;
+    let written: Vec<(Result<PathBuf, String>, PathBuf)> = targets
+        .par_iter()
+        .enumerate()
+        .map(|(i, (rel, bytes))| {
+            let target = root.join(rel);
+            let tmp = target
+                .parent()
+                .map_or(Ok(()), std::fs::create_dir_all)
+                .map_err(|e| format!("cannot write: {}", e.kind()))
+                .and_then(|()| injected_fault(rel))
+                .and_then(|()| write_temp(&target, bytes, i));
+            (tmp, target)
+        })
+        .collect();
+    let mut failed = None;
+    for ((tmp, target), (rel, _)) in written.into_iter().zip(&targets) {
+        match tmp {
             Ok(tmp) => temps.push((tmp, target, rel.clone())),
             Err(m) => {
-                cleanup(&temps);
-                return fail(vec![(rel.clone(), format!("{m}; nothing was written"))]);
+                failed.get_or_insert((rel.clone(), m));
             }
         }
+    }
+    if let Some((rel, m)) = failed {
+        cleanup(&temps);
+        return fail(vec![(rel, format!("{m}; nothing was written"))]);
     }
     for (k, (tmp, target, rel)) in temps.iter().enumerate() {
         if let Err(e) = std::fs::rename(tmp, target) {
@@ -739,6 +795,22 @@ pub fn apply_plan(root: &Path, plan: &plumb_core::edit::EditPlan) -> Result<(), 
             });
         }
     }
+    Ok(())
+}
+
+/// 006 T016, test only: with the `fault-injection` feature, the temporary write of the target
+/// named by `PLUMB_FAULT_TEMP_WRITE` fails. Never compiled into release builds (the feature is
+/// off by default).
+#[cfg(feature = "fault-injection")]
+fn injected_fault(rel: &str) -> Result<(), String> {
+    match std::env::var("PLUMB_FAULT_TEMP_WRITE") {
+        Ok(t) if t == rel => Err("cannot write: injected fault".to_string()),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(not(feature = "fault-injection"))]
+fn injected_fault(_rel: &str) -> Result<(), String> {
     Ok(())
 }
 

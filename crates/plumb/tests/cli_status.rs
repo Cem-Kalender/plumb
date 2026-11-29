@@ -153,7 +153,10 @@ fn no_lock() {
     let v = json_of(&plumb(&["--format", "json", "status"], dir.path()));
     assert_eq!(v["result"]["baseline"], Value::Null);
     assert_eq!(v["result"]["next_step"]["kind"], "lock");
-    assert_eq!(v["result"]["mentions"], json!({"touched": 1, "corpus": 1}));
+    assert_eq!(
+        v["result"]["mentions"],
+        json!({"touched": 1, "corpus": 1, "undefined": {"touched": 0, "corpus": 0}})
+    );
     // `check` agrees: nothing open.
     assert_eq!(plumb(&["check"], dir.path()).code, 0);
 }

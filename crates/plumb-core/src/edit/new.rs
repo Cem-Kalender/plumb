@@ -89,7 +89,13 @@ pub fn new_doc(corpus: &Corpus, doc_type: &str, title: &str, id: Option<&str>) -
         ));
     }
     let slug_part = &id[dt.id_prefix.len() + 1..];
-    let path = RelPath::new(&format!("{}/{slug_part}.md", dt.dir)).expect("dir and slug are valid");
+    // 006 research R16: `dir = "."` is the corpus root.
+    let path = if dt.dir == "." {
+        RelPath::new(&format!("{slug_part}.md"))
+    } else {
+        RelPath::new(&format!("{}/{slug_part}.md", dt.dir))
+    }
+    .expect("dir and slug are valid");
 
     let mut text = format!("---\nid: {id}\ntype: {doc_type}\n");
     let mut fill_in = Vec::new();
@@ -131,6 +137,7 @@ pub fn new_doc(corpus: &Corpus, doc_type: &str, title: &str, id: Option<&str>) -
                 end: 0,
                 text,
             }],
+            raw: false,
         }],
         ..EditPlan::default()
     });

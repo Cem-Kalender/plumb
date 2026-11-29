@@ -1,6 +1,5 @@
 ---
 source: crates/plumb-core/tests/golden_acks.rs
-assertion_line: 149
 expression: "Envelope::new(\"validate\", v.complete, &v.result, vec![]).to_json()"
 ---
 {
@@ -44,7 +43,8 @@ expression: "Envelope::new(\"validate\", v.complete, &v.result, vec![]).to_json(
     "counts": {
       "acks.malformed": 3
     },
-    "files": 1
+    "files": 1,
+    "plumb_owned_files": 0
   },
   "errors": []
 }

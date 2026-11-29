@@ -1,0 +1,7 @@
+{"plumb_review":1}
+not json
+["an","array"]
+{"from":"agent-claude#layout","to":"def-glossary","text":"definitions/glossary.md"}
+{"from":"agent-claude#layout","to":"def-glossary","text":"definitions/glossary.md","decision":"maybe"}
+{"from":"agent-claude#layout","to":7,"text":"definitions/glossary.md","decision":"accept","type":"see-also"}
+{"from":"agent-claude#layout","to":"def-glossary","text":"definitions/glossary.md","decision":"accept","type":3}

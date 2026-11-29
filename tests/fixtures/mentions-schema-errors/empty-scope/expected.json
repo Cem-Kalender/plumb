@@ -1,0 +1,7 @@
+[
+  {
+    "key": "mentions.names.scope",
+    "code": "empty-scope",
+    "message": "an empty scope matches nothing; omit `scope` for the whole corpus"
+  }
+]

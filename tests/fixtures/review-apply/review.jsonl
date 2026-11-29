@@ -1,0 +1,16 @@
+{"plumb_review":1}
+{"from":"agent-claude","to":"policies-access","text":"policies/access.md","decision":"accept","type":"see-also","kind":"path","suggested_type":"see-also","locations":[{"path":"CLAUDE.md","line":8,"column":7}]}
+{"from":"agent-claude#layout","to":"def-glossary","text":"definitions/glossary.md","decision":"accept","type":"see-also"}
+{"from":"agent-claude#layout","to":"def-ledger","text":"definitions/ledger.md","decision":"accept","type":"requires"}
+{"from":"def-ledger","to":"policies-access","text":"policies-access","decision":"reject","reason":"who may read it, not a dependency"}
+{"from":"policies-access#scope","to":"def-glossary","text":"Glossary","decision":"reject","reason":"the page, not the definition"}
+{"from":"policies-access#scope","to":"def-ledger","text":"../definitions/ledger.md","decision":"accept","type":"requires"}
+{"from":"policies-access#records","to":"def-ledger","text":"def-ledger","decision":"reject","reason":"marked as a plain mention already"}
+{"from":"policies-backup","to":"def-glossary","text":"Glossary","decision":"accept","type":"see-also"}
+{"from":"policies-backup","to":"def-ledger","text":"def-ledger","decision":"accept","type":"requires"}
+{"from":"policies-payments","to":"def-glossary","text":"def-glossary","decision":"accept","type":"uses-term"}
+{"from":"policies-payments","to":"def-ledger","text":"def-ledger","decision":"accept","type":"requires"}
+{"from":"policies-retention#scope","to":"def-glossary","text":"Glossary","decision":"reject","reason":"the word, not the document"}
+{"from":"policies-retention#scope","to":"def-ledger","text":"Ledger","decision":"accept","type":"requires"}
+{"from":"policies-retention#terms","to":"def-glossary","text":"def-glossary","decision":"accept","type":"uses-term"}
+{"from":"policies-retention#terms","to":"def-glossary","text":"def-glossary","decision":"accept","type":"uses-term"}

@@ -1,0 +1,4 @@
+{"plumb_notlinks":1}
+{"from":"policies-access#scope","to":"def-ledger","text":"../definitions/ledger.md","reason":"where payments are kept, not a dependency"}
+{"from":"policies-access#scope","to":"def-ledger","text":"Ledger","reason":"the book, not the definition"}
+{"from":"policies-retention#scope","to":"def-glossary","text":"Glossary","reason":"the word, not the document"}

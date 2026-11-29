@@ -78,6 +78,10 @@ pub struct RequirementsResult {
     /// 003 (additive, FR-026): always `declared`: only declared references are followed;
     /// text that names an item without a reference is in `mentions`, never a requirement.
     pub covers: &'static str,
+    /// 006 (additive, FR-025 (b)): the problems of `plumb.notlinks` (absent when none). A
+    /// malformed line sets `complete: false`; the exit code is unchanged.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 
 /// A requirements run: the result, whether all input was processed, and the input errors.
@@ -102,6 +106,7 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
         refused: None,
         mentions: Vec::new(),
         covers: "declared",
+        notlinks_problems: Vec::new(),
     };
     let mut queried: Option<Address> = None;
     match crate::impact::resolve(corpus, &parsed, req.target) {
@@ -139,11 +144,15 @@ pub fn requirements(corpus: &Corpus, req: &RequirementsRequest<'_>) -> Requireme
     if let Some(item) = &queried {
         result.mentions = crate::mentions::unlinked_in(corpus, &parsed, item);
     }
+    let (problems, notlinks_ok) = crate::notlinks::advisory_state(corpus);
+    result.notlinks_problems = problems;
     let mut errors = corpus.input_errors.clone();
     errors.sort();
     Requirements {
         result,
-        complete: corpus.input_errors.is_empty() && parsed.documents.iter().all(|d| d.complete),
+        complete: corpus.input_errors.is_empty()
+            && parsed.documents.iter().all(|d| d.complete)
+            && notlinks_ok,
         errors,
     }
 }
@@ -186,6 +195,12 @@ pub fn of_changed(corpus: &Corpus, parsed: &Parsed, changed: &[Address]) -> Vec<
     let mut outer: BTreeSet<Address> = BTreeSet::new();
     for a in changed {
         crate::work::step(1);
+        if a.is_entry() {
+            if let Some(doc) = ctx.docs.get(a.doc_id()) {
+                outer.extend(doc.containers(a));
+            }
+            continue;
+        }
         let Some(anchor) = a.anchor() else { continue };
         let file = Address::parse(a.doc_id()).expect("the ID part of an address is an address");
         outer.insert(file);
@@ -282,6 +297,11 @@ impl<'a> Ctx<'a> {
                     (&d.path, Some(s.range.clone())),
                 );
             }
+            // 006 US6 (FR-054): an entry's text is its row or item, not the register's.
+            for e in &d.entries {
+                crate::work::step(1);
+                spans.insert(Address::entry(id, &e.key), (&d.path, Some(e.range.clone())));
+            }
         }
         let g = &parsed.graph;
         let mut adj: BTreeMap<NodeIndex, Adj<'a>> = BTreeMap::new();
@@ -319,10 +339,18 @@ impl<'a> Ctx<'a> {
         crate::work::lookup(self.spans.len());
         let (path, range) = self.spans.get(a)?;
         let content = self.corpus.files().get(*path)?;
-        match range {
-            None => Some(body(content).to_string()),
-            Some(r) => content.get(r.clone()).map(str::to_string),
-        }
+        // 006 FR-002: plumb's managed block is never part of a requirement's text.
+        let range = match range {
+            None => content.len() - body(content).len()..content.len(),
+            Some(r) => r.clone(),
+        };
+        content.get(range.clone())?;
+        let managed = self
+            .docs
+            .get(a.doc_id())
+            .filter(|d| d.path == **path)
+            .and_then(|d| d.managed.as_ref());
+        Some(crate::parse::text_outside(content, range, managed))
     }
 
     /// The 0-1 BFS from the item addresses `targets` (each with its subsections; a section
@@ -338,6 +366,22 @@ impl<'a> Ctx<'a> {
             crate::work::lookup(full.len());
             if full.insert(n, 0).is_none() {
                 queue.push_back((n, true, 0));
+            }
+            if a.is_entry() {
+                // 006 US6: an entry's owner section, its enclosing sections and the file.
+                let Some(doc) = self.docs.get(a.doc_id()) else {
+                    continue;
+                };
+                for u in doc.containers(a) {
+                    crate::work::step(1);
+                    if let Some(un) = g.node(&u) {
+                        crate::work::lookup(refs_only.len());
+                        if refs_only.insert(un, 0).is_none() {
+                            queue.push_back((un, false, 0));
+                        }
+                    }
+                }
+                continue;
             }
             let Some(anchor) = a.anchor() else { continue };
             let Some(doc) = self.docs.get(a.doc_id()) else {
