@@ -204,6 +204,23 @@ with `undefined = "finding"` cannot be dismissed: `plumb notlink` refuses them
 for one is never applied and is listed as unused (validation never reads `plumb.notlinks`).
 `key` mentions of any numbering are linked, marked and recorded as not a link like any mention.
 
+### Entries
+
+With `entries = true` (only for a pattern of ASCII letters, digits, `-`, `_` and `.`), every
+table-row and list-item definition of the numbering is an **entry**: a graph node with the
+address `<doc-id>@<key>` (`register-decisions@ADR-12`), its own fingerprint (the row, or the item
+up to its next sibling) and a `Contains` edge from its section. Entry addresses work wherever an
+address does: `link`, `impact`, `requirements`, `stale`, `ack`, `escalate`, `rename-id`,
+`coverage`, `graph`, `view` and references in frontmatter or markers. A change to one row makes
+only that entry's dependents stale, and `requirements` shows the row's text, not the register's.
+A citation of the key is a `key` mention of the entry, and `<doc-id>@<key>` in text is one
+address mention. A reference marker may stand inside an entry (`| ADR-12 <!-- plumb:requires
+reg-data-act#article-5 --> | … |`; elsewhere inline it stays `marker.misplaced`), and `plumb
+link register-decisions@ADR-12 requires …` writes it at the end of the row's first cell or the
+item's first line. A heading definition is never an entry: `<doc-id>@<key>` for it is an unknown
+target with a suggestion naming the address that contains it. Entries add lines to `plumb.lock`
+that plumb older than 006 cannot read ([lock-format.md](lock-format.md)).
+
 ## Review and apply
 
 To decide many suggestions at once (onboarding an existing knowledge base), write them as a

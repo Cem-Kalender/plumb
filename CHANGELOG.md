@@ -45,6 +45,30 @@
   `{ field, scope, case }`; `scope` lists path globs and `type:<doc_type>` entries of the
   mentioning files, `case = "ignore"` matches every spelling. A value is ambiguous only in the
   files that see several of its documents.
+- **Path mentions**: a code span or link destination that names a corpus file (relative to the
+  file, or to the corpus root with a leading `/`; a `#fragment` naming an anchor names the
+  section) is a mention of kind `path`, advisory like every mention.
+- **Numberings** (`[numberings.<name>]`): keys such as `ADR-12` defined in register documents
+  (top-level table rows, list items, headings) and cited anywhere in scope; a citation is a
+  mention of kind `key`, an undefined key an undefined citation (`undefined` in the `mentions`
+  and `status` results, the finding `citation.undefined` only with `undefined = "finding"`).
+  New findings `numbering.duplicate`, `numbering.unknown-register`.
+- **Review and apply**: `plumb mentions --review` writes one line per suggestion;
+  `plumb mentions --apply <file|->` links every accept as `plumb link` would and records every
+  reject as `plumb notlink` would, all or nothing (`review.*` refusals). MCP: `mentions` with
+  `review: true`, `mentions_apply`.
+- **Entries** (`entries = true` on a numbering): table-row and list-item definitions are graph
+  nodes with the address `<doc-id>@<key>`, accepted by every command that takes an address; a
+  reference marker may stand inside an entry.
+- **Format 1, additive**: new mention kinds `path` and `key`, the status `dismissed`, node kind
+  `entry`, and the result fields listed above; no existing field or exit code changed (pinned by
+  `sc010_only_additive_differences_from_0_1_1` against 0.1.1 on every pre-006 fixture).
+- **Forward compatibility**: a lock or snapshot with entry lines, produced only by schemas with
+  `entries = true`, is rejected by plumb older than 006 (which also rejects such a schema).
+  Corpora without entries keep a lock every earlier plumb reads.
+- **Performance**: on the 2,000-file onboarding corpus, validation, `mentions` and the post-edit
+  hook stay far below their budgets; `mentions --apply` of 1,500 decisions takes about 2.5 s on
+  macOS, dominated by one full sync per written file (docs/benchmarks.md, "Onboarding (006)").
 
 ## 0.1.1
 
