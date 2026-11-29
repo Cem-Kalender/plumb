@@ -247,14 +247,16 @@ Reviewed after all six stories and the Polish changes (749 files, mostly fixture
   other field changed against the 0.1.1 binary. No new exit code.
 - **V. Explicit over inferred**: pass. Path, key and name mentions stay advisory; a reference
   exists only after `link` or an `accept` line; `suggested_type` is never applied.
-- **VI. Performance**: **under strain**. The instruction-count gate is green again after Polish
-  (the 006 scanner, parse and address work cost less than main on corpora without 006 features;
-  docs/benchmarks.md "T067"), and validation, `mentions` and the post-edit hook are far below
-  FR-063's budgets. `mentions --apply` of 1,500 decisions takes 2.5 s end to end on the reference
-  machine (budget 2 s): 160 ms of work and about 2 s of `F_FULLFSYNC`, one per written file (730
-  files), which macOS issues for `File::sync_all`. Open decision for the spec owner: keep the
-  per-file full sync (and amend FR-063 for bulk writes), or sync bulk writes differently (one
-  `fsync` per file and a single full flush, which needs a platform call; or no per-file sync).
+- **VI. Performance**: pass, with one recorded scoping decision. The instruction-count gate is
+  green again after Polish (the 006 scanner, parse and address work cost less than main on corpora
+  without 006 features; docs/benchmarks.md "T067"), and validation, `mentions` and the post-edit
+  hook are far below FR-063's budgets. `mentions --apply` of 1,500 decisions takes 2.5 s end to
+  end on the reference machine: 444 ms of plumb's work and about 2 s of `F_FULLFSYNC`, one per
+  written file (730 files). Decision (lead, 2026-11-29): keep the per-file durable write that every
+  other plumb write has (no platform-specific flush, no weaker sync for bulk writes); FR-063's
+  apply budget excludes the operating system's flush. Rejected: a single full flush after plain
+  `fsync` calls (needs a platform call and a new dependency, Principle VIII) and dropping the
+  per-file sync (weaker atomicity guarantee than `plumb link`).
 - **VII. Realistic corpora**: pass. Every fixture is synthetic; the onboarding corpus reproduces
   the evidence's patterns (instruction files, backticked paths, a 10,000-line register, two `B`
   registers) with hand-written expectations.

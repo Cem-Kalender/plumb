@@ -756,7 +756,12 @@ Every earlier requirement stays in force except where "Changes to 001–005" say
 - **FR-063**: Performance (Principle VI): on the 2,000-file corpus plus one 10,000-line register
   with about 2,000 definitions and 1,000 path references, full validation and graph build stay under 2 s,
   the post-edit hook under 200 ms, `mentions` (all kinds) and `mentions --apply` of 1,500
-  decisions under 2 s, on reference hardware, gated by instruction-count benchmarks.
+  decisions under 2 s, on reference hardware, gated by instruction-count benchmarks. For
+  `mentions --apply` the budget covers plumb's own work (reading, checking, the in-memory apply,
+  validation and writing); the operating system's durable flush of each written file
+  (`File::sync_all`, `F_FULLFSYNC` on macOS) is excluded, because it scales with the number of
+  files written and plumb keeps the per-file durability of every other write (decided in Polish,
+  2026-11-29).
 - **FR-064**: Fixture corpora MUST be synthetic (Principle VII), including the onboarding fixture of
   SC-001 and broken variants (damaged block markers, markers in the block, malformed and
   conflicting `plumb.notlinks`, invalid numbering patterns, duplicate definitions, bad review

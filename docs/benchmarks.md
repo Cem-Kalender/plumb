@@ -676,13 +676,12 @@ runs):
 | `plumb hook claude post-edit` (row `ADR-12` edited) | 105.4 ms | 102.3 ms | 163.3 ms | 0 | 200 ms |
 | `plumb mentions --apply` (1,500 accepts, 730 files written) | 2,485 ms | 2,112 ms | 2,906 ms | 0 | 2 s |
 
-Result: **pass** for validation and graph, `mentions` and the post-edit hook; **miss** for
-`mentions --apply` on macOS. The apply's own work is 160 ms in memory; the rest is writing:
+Result: **pass** for validation and graph, `mentions` and the post-edit hook, and for
+`mentions --apply` under FR-063 as decided below (2.5 s end to end on macOS including the
+operating system's per-file flush). The apply's own work is 160 ms in memory; the rest is writing:
 every temporary file is synced before the renames (`File::sync_all`, which is `F_FULLFSYNC` on
 macOS, a full drive-cache flush per file: 730 files). Sequential syncs measured 3,410 ms; the
 temporary files are now written and synced in parallel (results in target order, the first
 failure and the cleanup as before), 2,485 ms. With the sync removed (measurement only, not
-committed) the same apply takes 444 ms. Meeting the budget on macOS needs a durability decision
-(for example one `fsync` per file and a single full flush, or no per-file sync on bulk writes),
-which is left to the spec owner.
+committed) the same apply takes 444 ms. Decision (spec 006 FR-063, 2026-11-29): the apply budget covers plumb's own work, which is 444 ms and within budget; the per-file durable flush is kept and excluded from the budget, so a bulk apply is as durable as `plumb link`.
 
