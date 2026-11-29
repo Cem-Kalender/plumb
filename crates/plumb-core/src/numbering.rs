@@ -873,7 +873,7 @@ pub fn containing_address(schema: &Schema, doc: &Document, key: &str) -> Option<
         }
         let folded = fold_key(key, n.numbering.case);
         for (bi, block) in doc.text_blocks.iter().enumerate() {
-            if !defining_form(block.form) {
+            if !defining_form(block) {
                 continue;
             }
             let Some((k, _)) = defined_key(&n.matcher, doc, bi, block) else {
