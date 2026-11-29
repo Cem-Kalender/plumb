@@ -1416,7 +1416,7 @@ fn last_segment(p: &str) -> &str {
 
 /// 006 contracts/syntax.md: a candidate path is `["/"] segment *("/" segment)`, each segment
 /// one or more characters other than `/`, `\`, whitespace, `*`, `?`, `[`, `]`, `:` and `#`, the
-/// last one containing a `.`.
+/// last one containing a `.` and not being `.` or `..` (FR-011: it ends in a file name).
 fn valid_path(c: &str) -> bool {
     let body = c.strip_prefix('/').unwrap_or(c);
     !body.is_empty()
@@ -1427,6 +1427,10 @@ fn valid_path(c: &str) -> bool {
                 })
         })
         && last_segment(body).contains('.')
+        // The last segment is the file name: `.` or `..` there would normalize to another
+        // name (`docs/x.md/.` → `docs/x.md`), and the inbound prefilter relies on the raw last
+        // segment being the resolved file's name (every other `.`/`..` is a directory step).
+        && !matches!(last_segment(body), "." | "..")
 }
 
 /// Lexical `.`/`..` normalization of path segments; `None` when they leave the root.
