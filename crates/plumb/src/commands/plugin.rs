@@ -67,14 +67,14 @@ fn refusal(code: &str, message: String, fix: String) -> PluginRefusal {
 /// directory `cproject`) is resolved on disk as far as it exists (symbolic links, and the
 /// on-disk spelling on a case-insensitive filesystem) before it is compared with the canonical
 /// corpus root `croot`, so `KB/gen` or a link to the root cannot hide a path inside it.
+/// Also returns the exclude patterns that keep every such path out of the corpus: sorted, each
+/// once, as TOML strings separated by commas, ready to copy into `[corpus] exclude`.
 fn in_corpus<'p>(
     schema: &plumb_core::schema::Schema,
     croot: &Path,
     cproject: &Path,
     paths: impl Iterator<Item = &'p str>,
 ) -> Option<(&'p str, String)> {
-    // The first generated path that would be a corpus file, and the exclude patterns (sorted,
-    // each once, quoted and comma-separated) that keep every such path out of the corpus.
     let set = |patterns: &[String]| {
         let mut b = globset::GlobSetBuilder::new();
         for p in patterns {
@@ -105,7 +105,7 @@ fn in_corpus<'p>(
     }
     let patterns = patterns
         .iter()
-        .map(|p| format!("\"{p}\""))
+        .map(|p| format!("\"{}\"", p.replace('\\', "\\\\").replace('"', "\\\"")))
         .collect::<Vec<_>>()
         .join(", ");
     first.map(|p| (p, patterns))
@@ -113,14 +113,15 @@ fn in_corpus<'p>(
 
 /// The `[corpus] exclude` pattern the `plugin-in-corpus` refusal names for a generated path
 /// (corpus-relative, `/`-separated): `**/.*/**` when the path lies in a hidden directory (it
-/// excludes all of them, like the example schema), otherwise the path itself (e.g. `AGENTS.md`
-/// at the corpus root, which `**/.*/**` does not exclude).
+/// excludes all of them, like the example schema), otherwise the path itself with glob
+/// metacharacters escaped (e.g. `AGENTS.md` at the corpus root, which `**/.*/**` does not
+/// exclude), so the pattern matches exactly that path.
 fn exclude_pattern(rel: &str) -> String {
     let mut dirs = rel.split('/').rev().skip(1);
     if dirs.any(|d| d.starts_with('.')) {
         "**/.*/**".into()
     } else {
-        rel.into()
+        globset::escape(rel)
     }
 }
 
@@ -377,8 +378,20 @@ mod tests {
             (".agents/skills/plumb/SKILL.md", "**/.*/**"),
             ("gen/skills/plumb/SKILL.md", "gen/skills/plumb/SKILL.md"),
             (".hidden.md", ".hidden.md"),
+            (
+                "g[e]n/skills/plumb/SKILL.md",
+                "g[[]e[]]n/skills/plumb/SKILL.md",
+            ),
+            ("g{a,b}n/x*?.md", "g[{]a,b[}]n/x[*][?].md"),
         ] {
             assert_eq!(exclude_pattern(rel), want, "{rel}");
+            // The pattern matches the path it was made for, as `[corpus] exclude` reads it.
+            let glob = globset::GlobBuilder::new(&exclude_pattern(rel))
+                .literal_separator(true)
+                .build()
+                .unwrap()
+                .compile_matcher();
+            assert!(glob.is_match(rel), "{rel}");
         }
     }
 }
