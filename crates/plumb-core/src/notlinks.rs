@@ -386,9 +386,8 @@ fn refuse(corpus: &Corpus, code: &'static str, message: String) -> NotlinkRun {
     )
 }
 
-/// Before any write: no malformed line (the canonical rewrite would drop it) and, unless
-/// `conflicts_ok`, no conflict.
-fn writable(corpus: &Corpus, conflicts_ok: bool) -> Result<(), Box<NotlinkRun>> {
+/// Before any write: no malformed line (the canonical rewrite would drop it) and no conflict.
+fn writable(corpus: &Corpus) -> Result<(), Box<NotlinkRun>> {
     if let Some(m) = &corpus.notlinks_unreadable {
         return Err(Box::new(refuse(
             corpus,
@@ -410,7 +409,7 @@ fn writable(corpus: &Corpus, conflicts_ok: bool) -> Result<(), Box<NotlinkRun>> 
             ),
         )));
     }
-    if !conflicts_ok && let Some(group) = c.conflicts.first() {
+    if let Some(group) = c.conflicts.first() {
         let lines: Vec<String> = group.iter().map(ToString::to_string).collect();
         return Err(Box::new(refuse(
             corpus,
@@ -451,7 +450,7 @@ pub fn notlink(corpus: &Corpus, req: &NotlinkRequest<'_>) -> NotlinkRun {
             "the mentioning and the mentioned item must be addresses `<id>[#<anchor>]`".into(),
         );
     }
-    if let Err(r) = writable(corpus, false) {
+    if let Err(r) = writable(corpus) {
         return *r;
     }
     let key: OwnedKey = (
@@ -509,10 +508,10 @@ pub fn notlink(corpus: &Corpus, req: &NotlinkRequest<'_>) -> NotlinkRun {
 }
 
 /// `plumb notlink --prune` (FR-023): remove exactly the unused records (no current unlinked or
-/// dismissed mention has their key). Refused only on a malformed line (it would be dropped);
-/// conflicting lines are kept or removed together.
+/// dismissed mention has their key). Refused, as `ack --prune`, on a malformed line (it would
+/// be dropped) and on conflicting lines (`notlink.conflict`, exit 1).
 pub fn prune(corpus: &Corpus) -> NotlinkRun {
-    if let Err(r) = writable(corpus, true) {
+    if let Err(r) = writable(corpus) {
         return *r;
     }
     let Some(text) = corpus.notlinks.as_deref() else {
@@ -539,7 +538,7 @@ pub fn prune(corpus: &Corpus) -> NotlinkRun {
 /// `plumb notlink --normalize`: rewrite `plumb.notlinks` canonically. Refused on conflicts or
 /// malformed lines; `normalized` is false (nothing written) when canonical or absent.
 pub fn normalize(corpus: &Corpus) -> NotlinkRun {
-    if let Err(r) = writable(corpus, false) {
+    if let Err(r) = writable(corpus) {
         return *r;
     }
     let Some(text) = corpus.notlinks.as_deref() else {

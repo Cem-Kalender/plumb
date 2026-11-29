@@ -534,12 +534,21 @@ fn union_merge_and_conflict() {
             "message": "plumb.notlinks lines 3, 4 record the same mention with different reasons; delete one of them by hand, then run plumb notlink --normalize"
         }])
     );
-    let out = plumb(&["--format", "json", "notlink", "--normalize"], dir.path());
-    assert_eq!(out.code, 1);
-    assert_eq!(
-        json_of(&out)["result"]["refused"]["code"],
-        "notlink.conflict"
-    );
+    let conflicted = read(dir.path(), "plumb.notlinks");
+    for args in [
+        &["--format", "json", "notlink", "--normalize"][..],
+        // As `ack --prune`: a conflict is refused, nothing written.
+        &["--format", "json", "notlink", "--prune"],
+    ] {
+        let out = plumb(args, dir.path());
+        assert_eq!(out.code, 1, "{args:?}: {}", out.stdout);
+        assert_eq!(
+            json_of(&out)["result"]["refused"]["code"],
+            "notlink.conflict",
+            "{args:?}"
+        );
+        assert_eq!(read(dir.path(), "plumb.notlinks"), conflicted, "{args:?}");
+    }
     let out = plumb(
         &[
             "--format",
@@ -795,6 +804,31 @@ fn unreadable_file() {
     assert_eq!(
         v["result"]["notlinks_problems"][0]["code"],
         "notlinks.malformed"
+    );
+    // rename-id (FR-025 (c)): never refuses because of the file, lists it (no line) and is
+    // incomplete, since its records could not be rewritten.
+    let out = plumb(
+        &[
+            "--format",
+            "json",
+            "rename-id",
+            "policies-backup",
+            "policies-copy",
+        ],
+        d,
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let v = json_of(&out);
+    assert_eq!(v["complete"], false);
+    let p = &v["result"]["notlinks_problems"];
+    assert_eq!(p.as_array().unwrap().len(), 1, "{p}");
+    assert_eq!(p[0]["code"], "notlinks.malformed");
+    assert!(p[0].get("line").is_none(), "{p}");
+    assert!(d.join("policies/backup.md").is_file());
+    assert!(
+        std::fs::read_to_string(d.join("policies/backup.md"))
+            .unwrap()
+            .contains("id: policies-copy")
     );
 }
 
