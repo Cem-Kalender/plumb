@@ -16,14 +16,26 @@ Markers exactly as 005 (`managed_block.rs`, Markdown style):
 
 | Situation | Effect |
 |-----------|--------|
+| Marker lines not top-level HTML comment lines (inside a fenced or indented code block, blockquote or list item) | content: no block, no finding (FR-002a) |
 | One well-formed block | Its byte range (begin line start to end line end, incl. the newline) is plumb-owned: no text block, heading, section boundary, marker, mention, path mention, citation or definition; excluded from fingerprints, the source hash and snapshot text. Line numbers elsewhere are unchanged. |
 | `plumb:` comment inside the block | finding `marker.in-managed-block` (error) at its line; fix: "move it outside plumb's block, which `plumb plugin` rewrites" |
-| Damaged markers (`BeginWithoutEnd`, `EndWithoutBegin`, `TwoBegins`, `EndBeforeBegin`) | finding `managed-block.damaged` (error) at the first offending marker line, with the damage named; nothing stripped |
+| Damaged markers (`BeginWithoutEnd`, `EndWithoutBegin`, `TwoBegins`, `EndBeforeBegin`), counting top-level marker lines only | finding `managed-block.damaged` (error) at the first offending marker line, with the damage named; nothing stripped |
 | Content outside a well-formed block is whitespace only | the file is plumb-owned: not a document, no finding, counted in `validate`'s `plumb_owned_files` |
 | Block before the frontmatter | frontmatter is not on line 1, so `frontmatter.missing`; fix: "move plumb's block below the frontmatter" (FR-007a) |
 
-Recognized in every corpus file, whatever its name. Fixture pairs: block added, changed, removed
-→ no fingerprint, `src` or snapshot change; block plus a text change elsewhere → that change only.
+Recognized in every corpus file, whatever its name. Fixture pairs: block changed or removed → no
+fingerprint, `src` or snapshot change; block plus a text change elsewhere → that change only.
+
+`plumb plugin` and corpus files:
+- Rewriting an existing block changes only the block's bytes; nothing else changes.
+- A first write appends a line break to an unterminated last line and one blank separator line
+  before the block (005's `apply`), which changes the file's `src`. When the file is a corpus
+  file untouched against the committed lock, plugin writes `plumb.lock` in the same write with
+  that file's `src` set to the new value (other lock lines unchanged; the `rename-id` rule of
+  001/FR-005a). Tested for originals ending with no newline, one newline and a blank line, LF and
+  CRLF.
+- If plugin's line-based block location differs from the corpus reading above (marker lines
+  inside a code fence), plugin refuses with `managed-block` (exit 5) and writes nothing.
 
 ## Path mentions (kind `path`)
 
@@ -32,7 +44,8 @@ Sources (recorded by the text collector, research R4):
 | Source | Candidate text |
 |--------|----------------|
 | Inline code span | its content with leading and trailing spaces removed |
-| Inline link, reference link (via its definition), image | the destination after CommonMark percent-decoding; a `#fragment` is split off |
+| Inline link or image | the destination as written (no percent-decoding); a `#fragment` is split off; location: start of the destination |
+| Reference-style link or image | the destination of the definition it uses, as written; location: start of the link; an unused definition yields nothing |
 
 Not sources: fenced and indented code blocks, autolinks, raw HTML, HTML comments, frontmatter,
 the managed block.
@@ -47,8 +60,11 @@ Resolution: `.`/`..` normalized lexically; a leading `/` → corpus root only; o
 unambiguous ID wins; byte-exact. Leaving the root, a non-corpus or excluded file, or no hit → no
 mention, no finding. Fragment equal to an anchor of the target → that section; otherwise the file.
 
-Mention fields as 003 (`kind: "path"`, `text`: the candidate as written, location = start of the
-code span content or of the destination in the source). Linked/marked/dismissed and self rules as
+Mention fields as 003 (`kind: "path"`, `text`: the candidate as written, location as in the table
+above; for a code span, the start of its content). The mentioning item is the innermost section
+containing the location (or the file), by source offset; a block-scoped inline mention marker in
+the same paragraph, list item or table row applies (003/FR-007), also when the code span is that
+block's only content. Linked/marked/dismissed and self rules as
 for every mention. Path mentions never overlap text mentions (disjoint sources). A `plumb:`
 comment inside a code span is still content (001/FR-007e).
 

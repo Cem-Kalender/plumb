@@ -6,7 +6,9 @@ here is as for `plumb.acks`.
 
 ## `plumb.notlinks`
 
-Location: the corpus root, next to `plumb.acks`. Absent file = no records. Written only by
+Location: the corpus root, next to `plumb.acks`. A record for an undefined citation only
+dismisses it in advisory numberings; a `citation.undefined` validation finding (`undefined =
+"finding"`) is never removed by a record, because `validate` does not read this file. Absent file = no records. Written only by
 `plumb notlink`, `plumb notlink --prune`, `plumb notlink --normalize`, `plumb mentions --apply`
 and `plumb rename-id`; every write produces the canonical form.
 
@@ -31,15 +33,21 @@ and `plumb rename-id`; every write produces the canonical form.
   (`unused_notlinks`), removed by `plumb notlink --prune`. Never a finding.
 - Recommended `.gitattributes`: `plumb.notlinks merge=union` (setup docs add the line).
 
-| State | `validate` reports | Effect | Repair |
-|-------|--------------------|--------|--------|
-| Lines out of order or exact duplicates | `notlinks.not-canonical` (error, once, at the first differing line) | records read normally | `plumb notlink --normalize` |
-| Two lines with one key and different `reason` | `notlinks.conflict` (error, one per key, both lines) | the key still dismisses | delete one line, then `--normalize` |
-| Not valid JSON, missing or extra key, empty `reason`, `from`/`to` not address-shaped | `notlinks.malformed` (error) | line ignored; input error for commands that read the file (exit 5, error kind `notlinks`) | fix by hand |
+Readers (spec FR-025): `plumb mentions` (all modes), `plumb notlink`, `plumb status`, the MCP
+`mentions`, `mentions_apply`, `notlink` and `status` tools, and the advisory mention lists of the
+post-edit hook, `impact` and `requirements`. No other command reads the file; `validate`, `lock`,
+`stale`, `check`, the stop hook and every exit code outside the readers are independent of it.
 
-`plumb rename-id <old> <new>` rewrites `from` and `to` (and the address part of nothing else) in
-the same single step as references, acks, escalations and the lock; records whose `to` is
-`<numbering>:<key>` are untouched by ID renames.
+| State | Reported by the readers in `notlinks_problems` as | Effect | Repair |
+|-------|--------------------|--------|--------|
+| Lines out of order or exact duplicates | `notlinks.not-canonical` (once, at the first differing line) | records read normally | `plumb notlink --normalize` |
+| Two lines with one key and different `reason` | `notlinks.conflict` (one per key, both lines) | the key still dismisses; `notlink` and `mentions --apply` refuse to write (exit 1) | delete one line, then `--normalize` |
+| Not valid JSON, missing or extra key, empty `reason`, `from`/`to` not address-shaped | `notlinks.malformed` | line ignored with a notice; `notlink` and `mentions --apply` refuse to write (exit 5, error kind `notlinks`); other readers keep their exit codes | fix by hand |
+
+`plumb rename-id <old> <new>` rewrites `from` and `to` of well-formed records in the same single
+step as references, acks, escalations and the lock, keeps malformed lines byte for byte, and
+never refuses because of this file; records whose `to` is `<numbering>:<key>` are untouched by
+ID renames.
 
 ## Review file (`plumb mentions --review`, `plumb mentions --apply`)
 

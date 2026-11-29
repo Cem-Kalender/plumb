@@ -54,7 +54,7 @@ entries = false                    # true: definitions are addressable entries (
 |-----|----------|-------------------|
 | `description` | yes | Principle II; `missing-description` |
 | `pattern` | yes | regular expression in the subset below, matched as a whole token; `invalid-pattern` (with the parser's position), `pattern-matches-empty` |
-| `registers`, `register_types` | at least one non-empty | IDs must exist in the corpus at validation time (`numbering.unknown-register` is a **finding**, not a schema error, because the schema is valid without the corpus); types must be declared (`unknown-doc-type`) |
+| `registers`, `register_types` | at least one non-empty | an ID that names no document is the validation **finding** `numbering.unknown-register` (error; the schema is valid without the corpus); a type that is not declared is a schema error (`unknown-doc-type`, exit 3) |
 | `scope` | no | scope list |
 | `case` | no | `exact` / `ignore`; `ignore` folds ASCII letters only (keys are identifiers) |
 | `undefined` | no | `advisory` (default) / `finding` |
@@ -66,13 +66,34 @@ registers. A numbering name is also the prefix of `to` for undefined citations i
 
 ### Pattern subset
 
-Literals, `.`, character classes (`[A-Z]`, `[0-9]`, negated classes), the escapes `\d` and `\.`
-(ASCII digits only), alternation `|`, groups `( )` (non-capturing semantics), and the
-quantifiers `?`, `*`, `+`, `{m}`, `{m,n}`. No anchors (`^`, `$`, `\b`: matching is already whole
-token), no backreferences, no lookaround, no Unicode classes, no flags. Matching is
-leftmost-longest at token positions (003/FR-001 boundaries: neighbours are not ASCII letter,
-digit, `-`, `_`). Implemented with a finite automaton (research R6); the same input always gives
-the same matches.
+Grammar (parsed by plumb's own subset parser, research R6):
+
+```text
+pattern     = branch *("|" branch)
+branch      = 1*piece
+piece       = atom [quantifier]
+quantifier  = "?" | "*" | "+" | "{" m "}" | "{" m "," n "}"      ; m <= n <= 64, greedy only
+atom        = literal | "." | class | "\d" | escaped | "(" pattern ")"
+literal     = printable ASCII except  . [ ] ( ) { } | ? * + \ ^ $  and space
+escaped     = "\" one of  . [ ] ( ) { } | ? * + \ - ^ $
+class       = "[" ["^"] 1*(char | char "-" char | "\d") "]"         ; ASCII printable only
+```
+
+`.` is any printable ASCII character except space; `\d` is `[0-9]`; a negated class is its
+complement within printable ASCII except space. Everything else (`^`, `$`, `\b`, `\w`, `\s`,
+`\D`, `\p`, other escapes, `(?…)` flags or groups, lazy quantifiers, `{m,}`, non-ASCII
+characters) is `invalid-pattern` with the 1-based character position. A pattern that can match
+the empty string is `pattern-matches-empty`. Keys are at most 64 characters long.
+
+Matching is **leftmost-longest at each position**: at each token start (003/FR-001 boundaries:
+neighbours are not ASCII letter, digit, `-`, `_`), every candidate end that is a token boundary
+within 64 characters is tested with the whole pattern, longest first; the first full match is the
+key there, and scanning continues after it. (So with `ADR-1|ADR-12`, `ADR-12` matches `ADR-12`.)
+Accepted patterns are compiled to an anchored `regex` with ASCII-only classes; the same input
+always gives the same matches.
+
+`entries-key-alphabet` (with `entries = true`): the set of characters the pattern can match,
+computed from the parsed pattern, must be within `[A-Za-z0-9._-]`.
 
 ### Definitions (FR-031)
 
@@ -101,12 +122,17 @@ exclude = ["README.md", "drafts/**", "**/.*/**"]
 [doc_types.instructions]
 description = "Agent instruction file (CLAUDE.md, AGENTS.md, GEMINI.md). Points agents to the documents they must read; plumb plugin may append its block at the end, below your text."
 id_prefix = "agent"
+dir = "."
 [doc_types.instructions.fields.title]
 description = "What the instructions cover."
 required = true
 kind = "string"
 ```
 
-`dir` is omitted for `instructions` (instruction files live in any directory). The example
-corpus gains `CLAUDE.md` with frontmatter (`id: agent-claude`, `type: instructions`) whose text
-points to documents by backticked path, so the example shows path mentions.
+`dir = "."` means the corpus root (instruction files live at the root or in the directory they
+govern; `dir` is only where `plumb new` writes and what the guide shows). `plumb new` is fixed so
+that `dir = "."` writes `<slug>.md` at the corpus root instead of failing (research R16). The TOML
+block above replaces the example in 001's contracts/schema-toml.md byte for byte (the test
+`example_schema_matches_contract`), and every fixture schema follows it (T022a). There is no
+example corpus in `examples/`; instruction-file examples are in `tests/fixtures/instruction-files/`
+and `tests/fixtures/onboarding/`.

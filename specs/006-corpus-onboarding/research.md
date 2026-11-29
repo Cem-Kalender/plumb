@@ -5,11 +5,15 @@ Each item: decision, rationale, alternatives. Code references are to `main` at 7
 
 ## R1 — Managed block: where it is stripped
 
-**Decision**: Detect well-formed Markdown managed blocks once per file in `parse/mod.rs`. Today
-`managed_block.rs` (005) exposes only `block_lines(text, style)` (content lines) and `apply`, with
-a private `locate`; add a public `locate_range(text, Style::Markdown) -> Result<Option<Range>,
-Damage>` over the same `locate` (no behaviour change for plugin). This produces a byte range `managed: Option<Range>` on the
-parsed document (plus findings for damaged markers). Then:
+**Decision**: Detect Markdown managed blocks in the single parse pass (`parse/markdown.rs`): a
+begin or end marker counts only as a top-level HTML block whose only content is that marker line
+(FR-002a); marker lines inside fenced or indented code, blockquotes or list items are content.
+The begin/end text and the `Damage` cases are shared with `managed_block.rs` (005), which keeps
+its line-based `locate` for plugin. Add a public `locate_range(text, Style::Markdown)` there, and
+have `plumb plugin` compare it with the parser-aware location for corpus files: if they differ
+(e.g. marker lines inside a code fence), plugin refuses with `managed-block` (exit 5). This
+produces a byte range `managed: Option<Range>` on the parsed document (plus findings for damaged
+markers). Then:
 - **fingerprints**: `canon::fingerprints` drops every token whose offset lies in the range
   (offset filter, the same mechanism the section split already uses with `partition_point`);
   offsets of the remaining tokens are unchanged, so section ranges stay aligned;
@@ -36,8 +40,9 @@ wrong lines.
 `EndWithoutBegin`, `TwoBegins`, `EndBeforeBegin`) becomes the finding
 `managed-block.damaged` at the marker line; no range is stripped then (the file is read as if no
 block existed, FR-005). A file whose normalized content outside a well-formed block is whitespace
-only is skipped in corpus loading (`plumb-owned`), before frontmatter checks (FR-006); it appears
-in no output except a count in `validate`'s summary (`plumb_owned_files`), so it is not silent.
+only is skipped while parsing (`plumb-owned`), before frontmatter checks (FR-006). `Corpus` is
+the immutable input (`lib.rs:84`), so the count is carried on `Parsed` (`plumb_owned_files`) and
+reported in `validate`'s result, so it is not silent.
 
 **Alternatives**: Treat block-only files as `frontmatter.missing`: would make `plumb plugin`
 create a failing file on first run in a corpus that includes `AGENTS.md`.
@@ -53,16 +58,38 @@ bytes from begin to end line; CRLF/LF kept), which never reads or touches bytes 
 so frontmatter is preserved (FR-007a) without a code change; a test pins this with a
 frontmatter-bearing `AGENTS.md` and a CRLF variant.
 
+**First write and the lock** (corrected after analysis round 2): `apply` does touch bytes
+outside the block on a first write: it appends a line break to an unterminated last line and
+then one blank separator line (`managed_block.rs:174-184`). The source hash of the content outside
+the block therefore changes on a first write. Extending the plumb-owned range over those bytes
+cannot fix this: the originals `text`, `text\n` and `text\n\n` all become
+`text\n\n<block>` after a first write, so no range read from the final bytes reproduces all three
+original hashes. Decision: on a write of a Markdown block into a corpus file that is untouched
+against the committed lock, `plumb plugin` also rewrites that file's `src` in `plumb.lock` to the
+hash of the written content (outside the block), in the same atomic write (`fs::apply_plan`),
+following `rename-id`'s rule (001/FR-005a: refresh `src` only for files untouched before). A
+rewrite of an existing block changes nothing outside it, so the lock is left alone. Tests: first
+write into an `AGENTS.md` that ends with no newline, one newline and a blank line, each LF and
+CRLF, with a lock; afterwards no file is touched and `lock --check` matches.
+
 **Alternatives**: Drop the refusal entirely: the skill file and settings would become corpus
-documents without frontmatter (failing validation).
+documents without frontmatter (failing validation). Narrow FR-007 to rewrites only: the first
+`plumb plugin` run would then make CI's `lock --check` fail on every adopting repository.
+Normalize trailing newlines in every file's `src`: changes `src` for existing corpora (SC-010).
 
 ## R4 — Path mention sources in the text collector
 
 **Decision**: `TextCollector` (`parse/markdown.rs`) records two new lists per document, in source
 order: `code_spans: Vec<(owner_block, content, range)>` from `Event::Code`, and
 `link_dests: Vec<(owner_block, dest, range)>` from `Tag::Link`/`Tag::Image` `dest_url` (reference
-definitions resolve into the link event's `dest_url` in pulldown-cmark, so the destination is
-recorded at the link's position). Both get an owner by the existing `assign_owners`. The mention
+definitions resolve into the link event's `dest_url` in pulldown-cmark, so for a reference-style
+link the destination is recorded at the link's position; an unused definition yields nothing).
+The mentioning item is assigned by source offset (innermost section containing the span, as
+`assign_owners` does for blocks), not through a `TextBlock`: `TextCollector::close` drops blocks
+with no scannable text (`parse/markdown.rs:134-143`), and a list item holding only a code span is
+the typical instruction-file line. `close` is changed to keep a block that holds a code span or
+link destination, so a block-scoped inline mention marker in the same paragraph or list item
+applies to the path mention (003/FR-007). No percent-decoding of destinations (FR-011). The mention
 scanner (`mentions.rs`) resolves them after the text scan (R5) and adds `MentionKind::Path` hits.
 
 **Rationale**: Code-span and link-destination positions are discarded today (only a `\0`
@@ -85,17 +112,30 @@ resolve `Docs/X.md`, breaking determinism across platforms.
 
 ## R6 — Numbering patterns
 
-**Decision**: Use the `regex` crate (already in `Cargo.lock` through dev tooling; becomes a direct
-dependency of `plumb-core`; one-line reason: "finite-automaton regex for schema-declared key
-patterns, linear time, deterministic") built with `unicode(false)`, preceded by a small hand-written
-lexical check that rejects what the subset excludes and `regex` would accept (`^`, `$`, `\b`,
-`\B`, `\A`, `\z`, `\p`/`\P`, inline flags `(?`); backreferences and lookaround are already
-unsupported by `regex` and reported with its error position. No `regex-syntax` dependency. Matches are found per text block
-with one combined automaton (`RegexSet` to pick the numbering, then the single pattern for the
-span), filtered to token boundaries, leftmost-longest by the scanner's existing `best_at` rule.
+**Decision** (revised after analysis round 2): a small hand-written parser for the subset of
+contracts/schema-toml.md produces an AST; it reports `invalid-pattern` with the exact character
+position of anything outside the subset (anchors, `\w`/`\s`/`\D` and other escapes, lazy
+quantifiers, `{m,}`, flags, Unicode classes, backreferences, lookaround). From the AST plumb
+computes (a) the set of characters a match can contain (literals, classes, `.` = printable ASCII
+except space), used for `entries-key-alphabet`, and (b) a maximum match length (unbounded `*`/`+`
+→ capped at 64 characters, the key length limit stated in the contract). The AST is printed back
+as a `regex` pattern with explicit ASCII classes only (`[0-9]` for `\d`, `[!-~]` for `.`,
+negated classes as explicit ASCII complements), wrapped as `^(?:…)$`, and compiled with the
+`regex` crate (Unicode on; the classes are ASCII by construction, so `&str` matching is valid).
+`regex` is a new direct dependency of `plumb-core` (already in `Cargo.lock`; one-line reason:
+"finite-automaton regex for schema-declared key patterns, linear time, deterministic"); no
+`regex-syntax`.
 
-**Rationale**: Hand-written matching for a regex subset is error-prone; `regex` has no
-backtracking, guarantees linear time and is deterministic (Principle VIII allows it).
+Matching is **leftmost-longest at each position**, as the contract says: at each token start in a
+text block, the candidate ends are the token boundaries within the pattern's maximum length; the
+anchored regex is tried from the farthest end to the nearest, and the first full match is the
+key at that position. This is not the same as `regex`'s leftmost-first search plus a boundary
+check (`ADR-1|ADR-12` would find `ADR-1` and fail the boundary in `ADR-12`), so that shortcut is
+rejected. Cost: boundaries per position are few (keys are short) and the length cap bounds them;
+measured in T003/T004.
+
+**Rationale**: `regex` has no backtracking and is deterministic; the subset parser gives exact
+error positions and the alphabet check that `regex` cannot.
 
 **Alternatives**: Prefix + digits only (`ADR-` + `\d+`): too narrow for `D-2024-03` or `B1a`.
 Glob-like patterns: no repetition counts.
@@ -139,9 +179,13 @@ read/check/render code is duplicated. Add a small generic `record_file` module (
 `render`) and build `notlinks.rs` on it. Acks and escalations are **not** migrated in 006 (no
 golden risk; a later cleanup may). Wiring follows the existing pattern: a `notlinks` field in
 `EditPlan` (`edit/mod.rs:61`), `entries()`, `apply()`, the root-file loop of `fs::apply_plan`
-(`fs.rs:685`), `load_state_files` (`fs.rs:348`), `InputErrorKind::Notlinks` (`lib.rs:73`), rule
-codes in `validate/finding.rs`, and `edit/rename.rs` (a `rename_in_notlinks` beside
-`rename_in_acks`).
+(`fs.rs:685`), and `edit/rename.rs` (a `rename_in_notlinks` beside `rename_in_acks`, keeping
+malformed lines byte for byte). It is **not** loaded by `load_state_files` (`fs.rs:348`) for every
+command, unlike `plumb.acks`: only the readers of spec FR-025 load it, through a separate
+`load_notlinks` that returns records plus `notlinks_problems` and never raises an input error
+for other commands. Problem codes `notlinks.*` are reported in those readers' results, not as
+validation findings; `notlink` and `mentions --apply` refuse to write a malformed (exit 5) or
+conflicting (exit 1) file.
 
 **Alternatives**: A third copy of the acks code (fastest, but a third place for the same bugs);
 migrating acks and escalations now (touches 001/002 goldens for no 006 benefit).
@@ -170,7 +214,12 @@ of 1,250 and 2,500.
 **Risk**: a finding introduced only by a combination of links (e.g. a `max` constraint exceeded by
 two accepts together) is attributed to every contributing line; sequential `link` calls would
 refuse only the later one. Acceptable: the apply is refused either way and the report names the
-lines (FR-043).
+lines (FR-043). Attribution rules, in order: (1) a finding at a reference line inserted by an
+accept → that accept's line; (2) a `constraint.*` finding → every accept whose inserted reference
+has the constraint's source and reference type; (3) any other introduced finding (for example a
+`cycle` component reported at another reference) → every accept whose inserted reference is in
+a file the finding names, and if it names none of them, every accept line, each with
+`review.link-refused` carrying the finding. Nothing is written in all cases.
 
 ## R12 — Entries: addresses, lock, snapshot
 
@@ -214,3 +263,26 @@ as `tests/fixtures/onboarding/` (about 300 files) together with a hand-written `
 set (hub links, false suggestions, undefined citations, `B` numbering resolutions). The generated
 2,000-file benchmark corpus uses the same option at larger size. All names and contents are
 invented.
+
+## R16 — Example schema change and its ripple (analysis round 2)
+
+**Decision**: `[doc_types.instructions]` gets `dir = "."`. `dir` is required
+(`schema/parse.rs:720`) and `check_dir` accepts `"."`, but `plumb new` builds the path as
+`format!("{}/{slug}.md", dt.dir)` and `RelPath::new` rejects a `.` segment, so `plumb new` would
+panic on `expect` (`edit/new.rs:92`). Fix in 006 (bug fix with a fixture): `dir = "."` means the
+corpus root, so `plumb new instructions "Claude"` writes `claude.md` at the root (an agent renames
+it to `CLAUDE.md` when it wants a host to read it; the guide's "Directory: ." states where). No
+schema-language change. Other dirs (e.g. `agents/`) were rejected: instruction files are read by
+hosts at the root or in the directory they govern, never in a dedicated folder. The "example
+corpus" earlier specs mention does not exist in `examples/`; the instruction-file example lives
+in the synthetic `tests/fixtures/onboarding/` and `tests/fixtures/instruction-files/` only.
+
+The ripple is deliberate and planned (tasks T022a): the example schema must stay byte-identical to
+the TOML block in 001's contracts/schema-toml.md (`example_schema_matches_contract`); every fixture
+schema must contain the example's lines in order (`fixture_schemas_extend_the_example_schema`, 89
+fixture schemas carry today's exclude line), so all of them gain the new exclude line and the
+`instructions` type; the invoicing fixture README's "byte copy" note and
+`schema_including_instruction_files()` (`cli_plugin_hosts.rs:734`) are updated; every guide, skill
+and host golden derived from the example gains the `instructions` doc-type section, an allowed
+SC-010 difference. Fixtures stay extending the example (no new `DELIBERATE_DEVIATIONS`), because the
+test's purpose is that fixtures exercise the shipped schema.

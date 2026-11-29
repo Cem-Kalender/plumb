@@ -6,9 +6,9 @@ In-memory types in `plumb-core` (IO-free) unless noted. Existing types are named
 
 | Type | Change | Fields / rules |
 |------|--------|----------------|
-| `Document` (`parse/mod.rs`) | extended | `managed: Option<Range<usize>>` (well-formed block, R1); `src` computed without the block; `code_spans: Vec<CodeSpan>`, `link_dests: Vec<LinkDest>` (R4); plumb-owned files never become `Document`s; they are counted in `Corpus.plumb_owned_files` |
-| `CodeSpan` (new) | | `block: usize` (owning `TextBlock`), `text: String` (trimmed content), `at: usize` (source byte offset of the content), `line`, `column` |
-| `LinkDest` (new) | | `block: usize`, `dest: String` (percent-decoded), `fragment: Option<String>`, `at`, `line`, `column` |
+| `Document` (`parse/mod.rs`) | extended | `managed: Option<Range<usize>>` (well-formed block, R1); `src` computed without the block; `code_spans: Vec<CodeSpan>`, `link_dests: Vec<LinkDest>` (R4); plumb-owned files never become `Document`s; they are counted in `Parsed.plumb_owned_files` (`Corpus` is the immutable input) |
+| `CodeSpan` (new) | | `owner` (innermost section or file, by source offset), `block: usize` (the enclosing `TextBlock`, kept even when the code span is its only content), `text: String` (trimmed content), `at: usize` (source byte offset of the content), `line`, `column` |
+| `LinkDest` (new) | | `owner`, `block: usize`, `dest: String` (as written, not percent-decoded), `fragment: Option<String>`, `at`, `line`, `column` |
 | `TextBlock` (`parse/markdown.rs`) | extended | `form: BlockForm` = `Paragraph \| Heading{level} \| TableRow{header: bool} \| ListItem{top_level: bool}`; `range: Range<usize>` of the row or item (list item: to next sibling, R7) |
 
 Validation rules: a `plumb:` comment inside `managed` → `marker.in-managed-block`; `Damage` →
@@ -59,7 +59,7 @@ the other root files.
 |------|--------|
 | `ReviewLine` (out) | key fields, `kind`, `suggested_type`, `locations: Vec<Location>`, `decision: null` |
 | `Decision` (in) | key, `Accept{ref_type}` or `Reject{reason}`; source line number |
-| `ApplyOutcome` | `edits`, counts (`accepted`, `rejected`, `already_linked`, `already_dismissed`, `undecided`), `refused: Option<Vec<LineRefusal>>` |
+| `ApplyOutcome` | `edits`, counts (`accepted`, `rejected`, `already_linked`, `already_dismissed`, `undecided`), `refused: Option<{ lines: Vec<LineRefusal> }>` (contracts/cli.md) |
 | `LineRefusal` | `line`, `code` (`review.*`), `message`, optional `rule`, `path`, `value` |
 
 State: review lines are derived, never stored by plumb. Apply: parse → check all → in-memory

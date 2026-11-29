@@ -57,13 +57,20 @@ named in the file.
 "code", "message" } | null }` (as `ack`'s).
 
 `validate`: new rule codes `marker.in-managed-block`, `managed-block.damaged`,
-`notlinks.not-canonical`, `notlinks.conflict`, `notlinks.malformed`, `numbering.duplicate`,
-`numbering.unknown-register`, `citation.undefined` (only for numberings with `undefined =
-"finding"`); summary gains `plumb_owned_files`. Input error kind `notlinks`.
+`numbering.duplicate`, `numbering.unknown-register`, `citation.undefined` (only for numberings
+with `undefined = "finding"`); the result gains `plumb_owned_files`. `validate` never reads
+`plumb.notlinks`.
+
+`notlinks_problems` (additive, on the results of every reader listed in contracts/files.md):
+`[{ "code": "notlinks.not-canonical"|"notlinks.conflict"|"notlinks.malformed", "line", "lines"?,
+"message" }]`. Input error kind `notlinks` (exit 5) only for `notlink` and `mentions --apply`
+writing a malformed file.
 
 `status`: `mentions` gains `undefined: { "touched", "corpus" }`; `dismissed` mentions are not
-counted as unlinked; the `link-mentions` next step text also names undefined citations in touched
-files (advisory ones never block anything).
+counted as unlinked; open undefined citations in touched files are shown in their own advisory
+line and never select a next step: `link-mentions` (003/FR-012) is chosen by unlinked mentions
+only, unchanged (status golden: touched undefined citations and no unlinked mention → next step
+as without them).
 
 Post-edit hook: the 003 mention block also lists path and key mentions (in the edited file and,
 as 003, inbound ones of its changed items) and the undefined citations **in the edited file

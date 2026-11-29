@@ -59,8 +59,8 @@ additive JSON format 1; no change to any existing finding, exit code or result f
 without the new inputs (SC-010).
 
 **Scale/Scope**: 1 new subcommand (`notlink`) and 2 new modes of `mentions`; 2 new MCP tools;
-8 new finding rule codes; 1 new schema table; 1 new corpus-root file; 1 new address form (US6);
-about 65 FRs.
+5 new finding rule codes plus 3 `notlinks.*` problem codes reported outside validate; 1 new schema table; 1 new corpus-root file; 1 new address form (US6);
+52 FRs.
 
 ## Constitution Check
 
@@ -139,7 +139,7 @@ crates/
 │   ├── edit/link.rs         # CHANGED: split into local checks + text edit (R11); entry sources (US6)
 │   ├── edit/mod.rs          # CHANGED: EditPlan.notlinks
 │   ├── edit/rename.rs       # CHANGED: notlinks; entry addresses (US6)
-│   ├── validate/*.rs        # CHANGED: new rule codes (finding.rs), notlinks, numbering, block findings
+│   ├── validate/*.rs        # CHANGED: new rule codes (finding.rs), numbering and block findings
 │   ├── model.rs, graph.rs, lockfile.rs, stale.rs   # CHANGED (US6): entry address, nodes, lock lines, fingerprints
 │   └── status.rs, guide.rs, mcp_tools.rs, output.rs # CHANGED: counts, guide sections, tools, result types
 ├── plumb/src/
@@ -190,8 +190,15 @@ scripted grading against the truth set; results in `evals/agent/results/after-00
    combined-finding attribution to every contributing line.
 7. **`plumb.notlinks` on a new generic record-file module**; acks and escalations are not
    migrated (R10).
-8. **`numbering.unknown-register` is a finding**, not a schema error: the schema is valid
-   without a corpus (contracts/schema-toml.md).
+8. **`numbering.unknown-register` is a finding** (unknown register *types* stay schema errors):
+   the schema is valid without a corpus (contracts/schema-toml.md); listed in FR-062.
+10. **`plumb.notlinks` is read only by mention readers** (FR-025); its problems never change
+    validate, lock, stale, check or hook outcomes.
+11. **First block write refreshes the lock `src`** of an untouched corpus file (rename-id rule),
+    because no plumb-owned range can make the first write hash-neutral (research R3).
+12. **Pattern subset parser + anchored `regex`, longest-at-position** (research R6).
+13. **`instructions` uses `dir = "."`**, with a `plumb new` fix; fixtures follow the example
+    schema (research R16).
 9. **Undefined-citation suppression** reuses `plumb.notlinks` with `to = <numbering>:<key>`.
 
 ## Complexity Tracking
