@@ -76,8 +76,8 @@
   hook stay far below their budgets. `mentions --apply` of 1,500 decisions is 444 ms of plumb's
   work; end to end it takes about 2.5 s on macOS, because every written file is flushed to disk
   as with any other plumb write. The spec's apply budget excludes that flush (FR-063;
-  docs/benchmarks.md, "T067"). On corpora without the 006 features, the instruction-count benchmarks stay within 3%
-  of 0.1.1.
+  docs/benchmarks.md, "T067"). On corpora without the 006 features, the instruction-count
+  benchmarks stay within 3% of 0.1.1.
 - Generated hook and MCP commands carry `--expect-version 0.1.2`: after upgrading, run
   `plumb plugin` (with your `--host` options) again and commit the result.
 
