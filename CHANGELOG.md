@@ -63,9 +63,10 @@
 - **Changed rule code**: a reference target `<id>@<key>` is now an entry address in every
   corpus. One that names no entry is `ref.unknown-target` (it was `ref.malformed` in 0.1.1),
   also in corpora without numberings; the exit code is unchanged.
-- **New input error**: `plumb mentions`, `plumb status`, `plumb notlink` and their MCP tools exit
-  5 when `plumb.notlinks` has a malformed line or cannot be read (`impact`, `requirements` and
-  the post-edit hook report it in `notlinks_problems` with `complete: false` instead).
+- **New input error**: `plumb mentions`, `plumb status` and `plumb notlink` exit 5 when
+  `plumb.notlinks` has a malformed line or cannot be read (their MCP tools return `isError` with
+  `exit_code: 5`); `impact` and `requirements` report it in `notlinks_problems` with
+  `complete: false` instead, and the post-edit hook adds a notice line.
 - **Format 1, additive**: new mention kinds `path` and `key`, the status `dismissed`, node kind
   `entry`, and the result fields listed above; no existing field or exit code changed (pinned by
   `sc010_only_additive_differences_from_0_1_1` against 0.1.1 on every pre-006 fixture).

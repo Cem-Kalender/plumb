@@ -298,7 +298,9 @@ fn partial_file_leaves_the_rest() {
     );
     let after = tree(dir.path());
     for (p, bytes) in &before {
-        if p != "CLAUDE.md" && p != "policies/backup.md" {
+        // `tree` keys use the platform's separator (`\` on Windows).
+        let rel = p.replace('\\', "/");
+        if rel != "CLAUDE.md" && rel != "policies/backup.md" {
             assert_eq!(&after[p], bytes, "{p} changed");
         }
     }
