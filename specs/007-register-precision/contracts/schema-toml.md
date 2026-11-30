@@ -25,8 +25,8 @@ entries = true
 
 | Key | Required | Values | Errors |
 |-----|----------|--------|--------|
-| `forms` | no | non-empty list of distinct values from `table-row`, `list-item`, `heading`, `emphasis-line` | `invalid-value` for an empty list, a repeated value, or an unknown value (with a suggestion for a close name, e.g. `emphasis` → `emphasis-line`); a non-list is `string-list` |
-| `sections` | no | non-empty list of distinct 001 section addresses `<doc-id>#<anchor>` | `invalid-value` for an empty list, a repeated address, or a value that is not a section address (a file address `decisions`, an entry address `decisions@ADR-1`, a bare `#adr-log`, an invalid ID or anchor); a non-list is `string-list` |
+| `forms` | no | non-empty list of distinct values from `table-row`, `list-item`, `heading`, `emphasis-line` | `invalid-value` for an empty list, a repeated value, or an unknown value (with the existing closest-name suggestion, e.g. `emphasis-lin` → `emphasis-line`); a non-list is `invalid-value` |
+| `sections` | no | non-empty list of distinct 001 section addresses `<doc-id>#<anchor>` | `invalid-value` for an empty list, a repeated address, or a value that is not a section address (a file address `decisions`, an entry address `decisions@ADR-1`, a bare `#adr-log`, an invalid ID or anchor); a non-list is `invalid-value` |
 
 Order in the TOML does not matter; both are sets (the guide renders `forms` in the order of the
 table below and `sections` sorted).
@@ -63,8 +63,10 @@ rule `numbering.unknown-section`, path `plumb.toml`, line 1, value the address, 
 reason "no document has the ID `<id>`", "`<id>` is not a register of the numbering" or "`<id>`
 declares no anchor `<anchor>`"; fix "set `sections` of [numberings.<name>] to an anchored section
 of one of its registers, or add the anchor marker under the heading of the definition section".
-Hint: closest anchor of that document, or closest register ID when the ID is unknown
-(deterministic, `Pending::closest`). An anchor declared twice in the document is not reported
+Hint (deterministic, `Pending::closest`), by reason: unknown ID → the closest document ID of the
+corpus (as `numbering.unknown-register`); not a register → the closest ID among the numbering's
+register documents (named in `registers` or of a type in `register_types`); missing anchor → the
+closest anchor declared in that document. An anchor declared twice in the document is not reported
 here (`anchor.duplicate` already is).
 
 ## `[mentions] path_roots`

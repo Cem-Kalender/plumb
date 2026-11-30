@@ -28,7 +28,7 @@ surface than the evidence needs).
 
 **Decision**: `sections` holds 001 section addresses `<doc-id>#<anchor>`, parsed with the
 existing `Address` parser at schema load (a file or entry address, or a parse failure, is the
-schema error `invalid-value`). `CompiledNumbering.sections: BTreeMap<DocId, BTreeSet<Anchor>>`.
+schema error `invalid-value`). `CompiledNumbering.sections: BTreeMap<String, BTreeSet<String>>` (document ID → anchors).
 For a register document whose ID is a key of that map, a block counts only when its start offset
 lies in the range of a section of that document whose anchor is in the set and is declared once
 (`Document.sections[i].range`, heading to the next heading of the same or higher level, so
@@ -71,9 +71,12 @@ paragraph starting with a key (that is inference from position again, Principle 
 **Decision**: in document assembly (`parse/mod.rs`, where entries are built), the entry range of
 an emphasis-line definition is `paragraph start .. min(next heading start, next counting
 definition block start, document end)`. "Counting definitions" are those of **every** numbering
-of which the document is a register (not only entry numberings), so `parse_document_with`
-receives all compiled numberings whose register set can include the document; only the
-`entries = true` ones produce entries. Heading starts come from the parsed headings. The managed
+of which the document is a register. To keep 0.1.2 schemas at today's cost and output,
+`parse_document_with` keeps its entries-only list for creating entries and for the
+misplaced-marker condition, and additionally receives the other compiled numberings; it
+computes their definitions **only** for a document that is a register of an `entries = true`
+numbering whose `forms` include `emphasis-line` (for every other document nothing extra is
+scanned, so the `onboarding_*` benchmarks do not move). Heading starts come from the parsed headings. The managed
 block is already outside all blocks (006/FR-002), so it never extends a range.
 
 **Rationale**: ending at every heading keeps an entry inside one innermost section (006/FR-050),
@@ -92,8 +95,14 @@ first cell or a list item's first line.
 
 **Decision**: no attribution change: with R4's range, `entry_at` attributes every inline marker in
 the entry's text to it (spec FR-013). HTML-block markers on their own line are not inline markers
-and stay `marker.misplaced`. `entry_edit` gains the emphasis-line case: the end of the defining
-paragraph's first line (after the emphasis and any text on that line), separated by one space.
+and stay `marker.misplaced`. `entry_edit` already writes at the end of the key's line for every
+non-table form, which is the end of the defining paragraph's first line; the one new case is a
+first line ending in a backslash hard break (`*RFC-12 · accepted*\`), where the marker goes
+before the `\` so the hard break is kept. The texts that say entries are "table rows and list
+items" (`numbering::unknown_entry`'s fix, the misplaced-marker fix in `parse/mod.rs`, the guide's
+entries paragraph and per-numbering "Entries:" line) name emphasis-line entries only when the
+numbering concerned has `entries = true` and `emphasis-line` in its forms; otherwise they are
+byte-identical to 0.1.2 (spec FR-030).
 
 **Alternatives considered**: limiting markers to the defining paragraph (an extra rule that the
 range lookup does not need, and a surprise for authors who add a reference below the text).
@@ -160,7 +169,7 @@ the corpus to a temporary directory with the chosen schema (the 006 `numbering/v
 pattern). The truth set lives in `expected/`: `duplicates-0.1.2.json` (the false duplicates
 reproduced with `none.toml`), `undefined.json` (the planted dangling citations per numbering),
 `key-mentions.json`, `path-mentions.json` (every path mention below `services/billing/` with
-its expected target), `entries-stale.json`. The broken fixture
+its expected target), `entries.json`. The broken fixture
 `tests/fixtures/register-precision-errors/` has one schema per schema error under `schemas/` and
 a corpus with one real duplicate (emphasis line and table row), one unknown section address, one
 anchor declared twice, and one misspelled path root.

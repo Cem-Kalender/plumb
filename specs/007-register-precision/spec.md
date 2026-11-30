@@ -111,8 +111,8 @@ refuse. The evidence corpus had no lock at all; every staleness feature depends 
 **Independent Test**: On the synthetic register-precision fixture (SC-001) with the 0.1.2
 behaviour (no `forms`, no `sections`), `plumb validate` reports the planted false duplicates and
 `plumb lock` refuses; after adding the declared definition section of the root register, validate
-reports 0 `numbering.duplicate` findings and `plumb lock` exits 0 (the broken variant's one real
-duplicate is still reported at both lines).
+reports 0 `numbering.duplicate` findings and `plumb lock` exits 0 (the broken variant's real
+duplicate, two `ADR-7` rows inside the definition section, is still reported at both lines).
 
 **Acceptance Scenarios**:
 
@@ -348,8 +348,8 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
   relative to the corpus root) and `description` (required, Principle II: which sub-project it is
   and that its files write paths relative to it). `dir` MUST be one or more `/`-separated
   segments, each not empty, `.` or `..`, without whitespace, backslash, `*`, `?`, `[`, `]`, `:` or
-  `#`, with no leading or trailing `/`. An invalid `dir`, a `dir` listed twice, a missing or empty
-  description, or an unknown key is a schema error (exit 3).
+  `#`, with no leading or trailing `/`. An empty `path_roots` list, an invalid `dir`, a `dir` listed
+  twice, a missing or empty description, or an unknown key is a schema error (exit 3).
 - **FR-021**: 006/FR-012 MUST become: a candidate path resolves, in this order, (1) relative to the
   directory of the mentioning file, (2) relative to the nearest declared path root that contains
   the mentioning file (the root with the longest `dir` that is a whole-segment prefix of the
@@ -373,13 +373,16 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
 **Cross-cutting**
 
 - **FR-030**: For a schema that declares none of `forms`, `sections` and `path_roots`, every output
-  of every command MUST be byte-identical to 0.1.2's on the same input, and every exit code
+  of every command MUST be byte-identical to 0.1.2's on the same input, apart from the release
+  version string (0.1.3) in generated plugin, hook and version output, and every exit code
   unchanged. Committed JSON Schemas change only additively (new rule codes in the enumerations);
   the JSON format version stays 1.
 - **FR-031**: The new rule codes `numbering.unknown-section` and `path-root.unknown` MUST be listed
   in the findings contract, the JSON Schemas that enumerate rule codes, and `docs/`.
 - **FR-032**: The generated guide (`plumb guide`, the MCP guide sections) MUST state, only for
-  numberings that declare them, the numbering's defining forms and definition sections, and, only
+  numberings whose `forms` differ from the default set or that declare `sections`, the numbering's
+  defining forms and definition sections; for numberings with `entries = true` and
+  `emphasis-line`, which blocks are entries and where their markers go; and, only
   when path roots are declared, each root's `dir`, its description and the resolution order. For
   schemas without these keys the guide is byte-identical to 0.1.2's (FR-030).
 - **FR-033**: All new behaviour MUST be deterministic: byte-identical output for the same input,
@@ -439,8 +442,9 @@ outcome for every planted item.
 
 - **SC-001** (no false duplicates): with the fixture's declared `sections`, `plumb validate`
   reports 0 `numbering.duplicate` findings on the clean fixture (0.1.2 behaviour on the same
-  corpus: at least 10, two per planted open-question citation), and the broken variant's one
-  planted real duplicate is reported at both lines.
+  corpus: at least 10, two per planted open-question citation), and the broken variant's planted
+  real duplicates are reported at both lines each (two `ADR-7` table rows for US1; `RFC-5` as an
+  emphasis line and a table row for US2).
 - **SC-002** (lock unblocked): `plumb lock` exits 0 on the clean fixture and `plumb lock --check`
   then matches (0.1.2 behaviour: refused).
 - **SC-003** (emphasis-line keys defined): with `emphasis-line` in `forms`, 100% of `RFC-` citations

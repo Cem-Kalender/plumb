@@ -38,19 +38,25 @@ the change is additive (Principle IV).
 ## Guide text (`plumb guide`, MCP guide sections)
 
 In "Numbered items" (006 contracts/mcp.md "Guide sections" 3), the fixed paragraph is unchanged.
-Per numbering, after its existing lines, and only when declared:
+Per numbering, as `- ` list lines after its existing lines (like `- Pattern:`), and only when
+declared:
 
-- with `forms` other than the default: `Defined by: <forms>` where each form is written as
+- with `forms` other than the default set: `- Defined by: <forms>` where each form is written as
   `` `table-row` `` (a table row whose first cell starts with the key), `` `list-item` `` (a
   top-level list item that starts with it), `` `heading` `` (a heading of level 2 to 6 that starts
   with it), `` `emphasis-line` `` (a paragraph that starts with emphasized text that starts with
   it), in that order, joined by `; `, ending with: `A key at the start of any other block is a
   citation.`
-- with `sections`: `Definitions only in: <addresses, sorted, as code spans>. A key elsewhere in
+- with `sections`: `- Definitions only in: <addresses, sorted, as code spans>. A key elsewhere in
   those registers is a citation.`
+- with `entries = true` and `emphasis-line` in `forms`: the per-numbering `- Entries:` line names
+  emphasized-line entries ("each emphasized line that defines a key, with the text up to the next
+  heading or definition") next to table rows and list items as far as those forms are listed, and
+  the entries paragraph says that such an entry's marker goes on the emphasized line or anywhere
+  inline in its text. For every other numbering both texts are 0.1.2's byte for byte.
 
-When `path_roots` is non-empty, a paragraph after the mentions guidance, titled
-`### Paths in sub-projects`:
+When `path_roots` is non-empty, a section `## Paths in sub-projects`, placed directly after the
+guide's "Unlinked mentions" section:
 
 ```text
 A file path written in a file below one of these directories is resolved relative to the file's

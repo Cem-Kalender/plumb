@@ -94,7 +94,7 @@ Post-design re-check (after Phase 1): all items pass; no deviation, Complexity T
 ```text
 specs/007-register-precision/
 ├── plan.md              # This file
-├── research.md          # Phase 0: R1–R9
+├── research.md          # Phase 0: R1–R10
 ├── data-model.md        # Phase 1
 ├── quickstart.md        # Phase 1
 ├── contracts/

@@ -27,7 +27,7 @@ scratch directory first; every command runs with `--root <copy>`). Expected valu
 1. Copy `variants/us2.toml` (only the `rfc` numbering, with `forms = ["emphasis-line"]` and
    `entries = true`).
 2. `plumb mentions`: `RFC-` undefined citations equal the `rfc` entries of
-   `expected/undefined.json`; `key` mentions equal `expected/key-mentions.json` (SC-003).
+   `expected/undefined.json`; `key` mentions equal the `rfc` entries of `expected/key-mentions.json` (SC-003).
 3. `plumb link <a policy> requires billing-decisions@RFC-12`, `plumb lock`; edit the text below
    `*RFC-13 · accepted*`: `plumb stale` reports nothing; edit the text of `RFC-12`: only the
    policy is stale (SC-005); `plumb requirements` of the policy shows only that entry's text.
@@ -42,7 +42,7 @@ scratch directory first; every command runs with `--root <copy>`). Expected valu
 
 1. The fixture's own `plumb.toml` (all three): `validate` exit 0, `lock` exit 0.
 2. `tests/fixtures/register-precision-errors/`: each schema under `schemas/` exits 3 with its
-   expected code; the corpus reports exactly `numbering.duplicate` (the real one, both lines),
+   expected code; the corpus reports exactly two `numbering.duplicate` pairs (`ADR-7`, `RFC-5`),
    `numbering.unknown-section`, `anchor.duplicate` and `path-root.unknown`.
 
 ## 6. No regression
