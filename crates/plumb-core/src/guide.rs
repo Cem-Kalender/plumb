@@ -757,6 +757,43 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
                 code(&format!("{register}@<key>"))
             );
         }
+        // 007 US1 (contracts/cli.md "Guide text"): declared forms and sections only.
+        if n.forms != crate::schema::DefiningForm::default_set() {
+            let forms: Vec<String> = n
+                .forms
+                .iter()
+                .map(|f| {
+                    let what = match f {
+                        crate::schema::DefiningForm::TableRow => {
+                            "a table row whose first cell starts with the key"
+                        }
+                        crate::schema::DefiningForm::ListItem => {
+                            "a top-level list item that starts with it"
+                        }
+                        crate::schema::DefiningForm::Heading => {
+                            "a heading of level 2 to 6 that starts with it"
+                        }
+                        crate::schema::DefiningForm::EmphasisLine => {
+                            "a paragraph that starts with emphasized text that starts with it"
+                        }
+                    };
+                    format!("{} ({what})", code(f.as_str()))
+                })
+                .collect();
+            let _ = writeln!(
+                s,
+                "- Defined by: {}. A key at the start of any other block is a citation.",
+                forms.join("; ")
+            );
+        }
+        if !n.sections.is_empty() {
+            let sections: Vec<String> = n.sections.iter().map(|a| code(a.as_str())).collect();
+            let _ = writeln!(
+                s,
+                "- Definitions only in: {}. A key elsewhere in those registers is a citation.",
+                sections.join(", ")
+            );
+        }
     }
 }
 

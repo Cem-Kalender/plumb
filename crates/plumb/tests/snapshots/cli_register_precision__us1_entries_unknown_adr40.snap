@@ -1,0 +1,15 @@
+---
+source: crates/plumb/tests/cli_register_precision.rs
+expression: got
+---
+[
+  {
+    "rule": "ref.unknown-target",
+    "path": "policies/vendors.md",
+    "line": 7,
+    "value": "decisions-log@ADR-40",
+    "message": "`decisions-log` has no entry with the key `ADR-40`",
+    "fix": "use an existing entry key, or `decisions-log`; only table-row and list-item definitions of a numbering with `entries = true` are entries",
+    "related": []
+  }
+]

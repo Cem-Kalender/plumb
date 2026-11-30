@@ -175,6 +175,47 @@ with it (not a header row), a top-level list item that starts with it, or a head
 one register is the finding `numbering.duplicate` at both places; a register ID that names no
 document is `numbering.unknown-register`.
 
+**Which blocks define keys: `forms` and `sections`** (0.1.3, specification:
+`specs/007-register-precision/contracts/schema-toml.md`). A register often cites its own keys
+outside the place that defines them: an "Open questions" table whose rows start with `ADR-3
+(scope of …)`, a reading list whose first item starts with `ADR-40`. By default every such row,
+item or heading defines its key again, which gives false `numbering.duplicate` findings and
+blocks `plumb lock`. Two optional keys say which blocks define keys:
+
+```toml
+[numberings.adr]
+description = "Architecture decisions, defined in the decision log table of docs/decisions.md. Cite a decision by its key, for example ADR-12."
+pattern = "ADR-[1-9][0-9]*"
+registers = ["decisions-log"]
+forms = ["table-row"]                 # default ["table-row", "list-item", "heading"]
+sections = ["decisions-log#adr-log"]  # default: whole register documents
+```
+
+- `forms`: the block forms that define keys, a non-empty set of `table-row`, `list-item`,
+  `heading` and `emphasis-line` (the last is opt-in; its rules: `specs/007-register-precision/contracts/syntax.md`). Without it a numbering keeps the
+  three 006 forms, so existing schemas behave exactly as before.
+- `sections`: section addresses `<doc-id>#<anchor>` (the anchor of a heading, `<!-- plumb:anchor
+  adr-log -->`). In a register named by one of them, only blocks that start inside one of its
+  named sections (subsections included) define keys; a register named by none of them is not
+  restricted. An anchor the register declares twice (`anchor.duplicate`) names no section.
+
+A key at the start of any other block of the register is a citation like any other: of the
+register's own counting definition when there is one (nothing is reported, as for any citation
+of a register's own key), otherwise an undefined citation (`citation.undefined` with
+`undefined = "finding"`). With the schema above, the open-question rows cite `ADR-3` … and define
+nothing, and the reading-list item starting with `ADR-40` is an undefined citation of `ADR-40`,
+as is every policy that cites it. Two definitions inside the definition section are still
+`numbering.duplicate`. `forms` and `sections` decide every use of definitions: citations, `key`
+mentions, duplicates, entries, the lock and snapshot entry lines, and the guide.
+
+A `sections` value that is not a section address (`decisions-log`, `decisions-log@ADR-1`,
+`#adr-log`), a repeated or empty list, and an unknown, repeated or empty `forms` value are schema
+errors (exit 3). A section address the corpus does not have is the validation finding
+`numbering.unknown-section` (error, at `plumb.toml` line 1, once per numbering and address) with
+the reason and a suggestion: no document has the ID (the closest document ID), the document is
+not a register of the numbering (the closest register ID), or the register declares no such
+anchor (its closest anchor).
+
 **Citations.** Keys are found in the same text as other mentions (never in code, markers,
 frontmatter, link destinations or plumb's managed block), as whole tokens: `ADR-7a` is no
 citation, and `ADR-123` is its own citation when only `ADR-12` is defined. A citation of key K in

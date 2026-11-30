@@ -1,0 +1,39 @@
+---
+source: crates/plumb/tests/cli_register_precision.rs
+expression: unknown
+---
+[
+  {
+    "rule": "numbering.unknown-section",
+    "path": "plumb.toml",
+    "line": 1,
+    "value": "decision-log#adr-log",
+    "message": "section `decision-log#adr-log` of numbering `adr` names no section of a register: no document has the ID `decision-log`",
+    "fix": "set `sections` of [numberings.adr] to an anchored section of one of its registers, or add the anchor marker under the heading of the definition section",
+    "suggestion": "decisions-log",
+    "related": [],
+    "escalation_question": null
+  },
+  {
+    "rule": "numbering.unknown-section",
+    "path": "plumb.toml",
+    "line": 1,
+    "value": "decisions-blog#notes",
+    "message": "section `decisions-blog#notes` of numbering `adr` names no section of a register: `decisions-blog` is not a register of the numbering",
+    "fix": "set `sections` of [numberings.adr] to an anchored section of one of its registers, or add the anchor marker under the heading of the definition section",
+    "suggestion": "decisions-log",
+    "related": [],
+    "escalation_question": null
+  },
+  {
+    "rule": "numbering.unknown-section",
+    "path": "plumb.toml",
+    "line": 1,
+    "value": "decisions-log#adr-logs",
+    "message": "section `decisions-log#adr-logs` of numbering `adr` names no section of a register: `decisions-log` declares no anchor `adr-logs`",
+    "fix": "set `sections` of [numberings.adr] to an anchored section of one of its registers, or add the anchor marker under the heading of the definition section",
+    "suggestion": "adr-log",
+    "related": [],
+    "escalation_question": null
+  }
+]
