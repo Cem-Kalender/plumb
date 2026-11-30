@@ -2523,3 +2523,174 @@ fn sweep_006_us5() {
         assert_eq!((lf.code, &lf.stdout), (cr.code, &cr.stdout), "{args:?}");
     }
 }
+
+/// 007 Polish (T029; spec FR-033, SC-007): on `register-precision` with each schema (`plumb.toml`
+/// and the four `variants/`) and on `register-precision-errors`, every command of 007
+/// contracts/cli.md "Commands" whose output can change — validation, the stop and post-edit
+/// hooks, `lock --check`, `mentions` (all modes), `status`, `impact`, `requirements`, `graph`,
+/// `view`, `stale`, `coverage` with entry selectors and `guide` — in both formats, identical under
+/// shuffled listings and 1/8 threads; and the bytes `link` (from and to an emphasis-line entry),
+/// `rename-id` of an entry and `lock` write, in any listing order.
+#[test]
+fn sweep_007() {
+    use plumb::fs::WalkdirLister;
+    let precision = fixture_dir("register-precision");
+    let copies = tempfile::tempdir().unwrap();
+    let mut roots: Vec<(String, std::path::PathBuf)> = Vec::new();
+    for variant in ["plumb", "none", "us1", "us2", "us3"] {
+        let to = copies.path().join(variant);
+        copy_dir(&precision, &to);
+        if variant != "plumb" {
+            std::fs::copy(
+                precision.join("variants").join(format!("{variant}.toml")),
+                to.join("plumb.toml"),
+            )
+            .unwrap();
+        }
+        roots.push((variant.to_string(), to));
+    }
+    roots.push((
+        "errors".to_string(),
+        fixture_dir("register-precision-errors"),
+    ));
+    let out_dir = tempfile::tempdir().unwrap();
+    let view_file = out_dir.path().join("view.html");
+    let view_arg = view_file.to_string_lossy().into_owned();
+    for (name, root) in &roots {
+        for fmt in ["json", "text"] {
+            for args in [
+                &["validate"][..],
+                &["check"][..],
+                &["hook", "claude", "stop"][..],
+                &["lock", "--check"][..],
+                &["mentions"][..],
+                &["mentions", "--all"][..],
+                &["mentions", "--review"][..],
+                &["status"][..],
+                &["graph"][..],
+                &["stale"][..],
+                &["impact", "decisions-log"][..],
+                &["impact", "billing-decisions"][..],
+                &["impact", "billing-decisions@RFC-12"][..],
+                &["requirements", "policy-retention"][..],
+                &["requirements", "billing-guide-invoicing"][..],
+                &[
+                    "coverage",
+                    "--from=billing",
+                    "--from-kind=entry",
+                    "--to=policy",
+                    "--covered",
+                ][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                assert_deterministic(&full, root);
+            }
+            for file in [
+                "services/billing/docs/guide/invoicing.md",
+                "services/billing/docs/decisions.md",
+                "policies/retention.md",
+                "docs/decisions.md",
+            ] {
+                if root.join(file).is_file() {
+                    post_edit_deterministic(root, file, fmt);
+                }
+            }
+            // `view` and `guide` write files: compare stdout and the written bytes.
+            let runs: Vec<_> = [(0usize, 1usize), (1, 8), (2, 1), (0, 8)]
+                .iter()
+                .map(|&(l, threads)| {
+                    let dir = tempfile::tempdir().unwrap();
+                    copy_dir(root, dir.path());
+                    let listers: [&dyn plumb::fs::Lister; 3] = [
+                        &WalkdirLister,
+                        &common::ShuffledLister { seed: 0x9e37_79b9 },
+                        &common::ShuffledLister { seed: 42 },
+                    ];
+                    let _ = std::fs::remove_file(&view_file);
+                    let view = common::run_cli(
+                        &["--format", fmt, "view", "--out", view_arg.as_str()],
+                        dir.path(),
+                        listers[l],
+                        Some(threads),
+                    );
+                    let guide = common::run_cli(
+                        &["--format", fmt, "guide"],
+                        dir.path(),
+                        listers[l],
+                        Some(threads),
+                    );
+                    (
+                        view.code * 16 + guide.code,
+                        format!(
+                            "{}{}{}{}",
+                            view.stdout, view.stderr, guide.stdout, guide.stderr
+                        ),
+                        std::fs::read(&view_file).ok(),
+                        std::fs::read(dir.path().join(".claude/skills/plumb/SKILL.md")).ok(),
+                    )
+                })
+                .collect();
+            assert!(
+                runs.windows(2).all(|w| w[0] == w[1]),
+                "{name} {fmt}: view, guide"
+            );
+        }
+    }
+    // Writes on the full schema: `link` to and from emphasis-line entries, `lock`, `rename-id`
+    // of an entry (rewriting the references), `lock` again.
+    let steps: [&[&str]; 5] = [
+        &[
+            "link",
+            "policy-retention",
+            "requires",
+            "billing-decisions@RFC-12",
+        ],
+        &[
+            "link",
+            "billing-decisions@RFC-16",
+            "see-also",
+            "policy-archive",
+        ],
+        &["lock"],
+        &[
+            "rename-id",
+            "billing-decisions@RFC-12",
+            "billing-decisions@RFC-120",
+        ],
+        &["lock"],
+    ];
+    let written: Vec<std::collections::BTreeMap<String, String>> = [
+        (0usize, Some(1usize)),
+        (1, Some(8)),
+        (2, Some(1)),
+        (0, Some(8)),
+    ]
+    .iter()
+    .map(|&(l, threads)| {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&precision, dir.path());
+        let listers: [&dyn plumb::fs::Lister; 3] = [
+            &WalkdirLister,
+            &common::ShuffledLister { seed: 0x9e37_79b9 },
+            &common::ShuffledLister { seed: 42 },
+        ];
+        let mut t = std::collections::BTreeMap::new();
+        for (i, args) in steps.iter().enumerate() {
+            let out = common::run_cli(args, dir.path(), listers[l], threads);
+            assert_eq!(out.code, 0, "{args:?}: {}{}", out.stdout, out.stderr);
+            t.insert(format!("stdout {i}"), out.stdout);
+        }
+        t.extend(tree(dir.path()));
+        t
+    })
+    .collect();
+    assert!(written[0].contains_key("plumb.lock"));
+    assert!(
+        written[0]["services/billing/docs/decisions.md"].contains("RFC-120"),
+        "rename-id rewrote nothing"
+    );
+    for w in &written[1..] {
+        assert_eq!(&written[0], w);
+    }
+}

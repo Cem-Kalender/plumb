@@ -3,6 +3,7 @@
 //! fixture's README).
 //!
 //! US1 (T011; spec FR-001–FR-007, SC-001, SC-002): declared definition forms and sections.
+//! Polish (T035): the broken fixture's full findings after US1–US3.
 
 mod common;
 
@@ -559,4 +560,35 @@ fn rename_id_refuses_what_sections_names() {
         let (code, _) = text(&["validate"], dir.path());
         assert_eq!(code, 0);
     }
+}
+
+/// T035 (quickstart section 5, after US1–US3): `validate` on the broken fixture reports exactly
+/// `expected/findings.json` — both `numbering.duplicate` pairs (`ADR-7`, `RFC-5`), the three
+/// `numbering.unknown-section`, `anchor.duplicate` without a `numbering.unknown-section` for the
+/// anchor declared twice, and `path-root.unknown` — in validate's order, nothing else.
+#[test]
+fn errors_fixture_full_findings() {
+    let root = fixture_dir("register-precision-errors");
+    let (code, v) = json_of(&["validate"], &root);
+    assert_eq!(code, 1, "{v}");
+    let keys = [
+        "rule",
+        "path",
+        "line",
+        "value",
+        "message",
+        "fix",
+        "related",
+        "suggestion",
+    ];
+    let got: Vec<Value> = findings(&v)
+        .iter()
+        .map(|f| finding_view(f, &keys))
+        .collect();
+    let want: Vec<Value> = serde_json::from_str(
+        &std::fs::read_to_string(root.join("expected/findings.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(want.len(), 10);
+    assert_eq!(got, want);
 }
