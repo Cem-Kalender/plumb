@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.4 — emphasis-line definitions under a bold title line
+
+- **Fix**: with `forms = ["emphasis-line"]`, a register paragraph whose first line is a bold
+  title (`**Records are kept for seven years.**`, also followed by text on the same line) and
+  whose second line starts with the emphasized key (`*ADR-12 · accepted · 2026-03-01*`) now
+  defines the key; 0.1.3 read only a key at the paragraph's start, so this common layout gave
+  undefined citations. Only the first and second line count: a key on a third line, or after a
+  first line that is not bold, stays a citation. With `entries = true` the title line belongs to
+  its entry (the previous entry ends before it), and `plumb link` writes the marker at the end of
+  the key line. The guide's `emphasis-line` texts describe the layout.
+- Schemas without `emphasis-line` give exactly 0.1.3's output.
+
 ## 0.1.3 — spec 007: register precision
 
 - **Declared definition forms** (`forms` on `[numberings.<name>]`): the block forms that define a
