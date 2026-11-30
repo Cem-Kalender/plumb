@@ -336,7 +336,11 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
   match.
 - **FR-011**: The `emphasis-line` form is **opt-in**: it is not in the default `forms`. A schema
   that does not list it gets exactly 0.1.2's definitions, citations, findings, entries, lock and
-  snapshot.
+  snapshot, with one deliberate exception: the entry fingerprint fix (a table-row or list-item
+  entry's fingerprint covers exactly its own text, not tokens of the next row or item; 0.1.2's
+  fingerprints were wrong there and could miss or misplace staleness). For such layouts a 0.1.2
+  lock gives a one-time difference in entry fingerprints, resolved with `plumb ack` and
+  `plumb lock`; section fingerprints and every fixture of this repository are unaffected (SC-006).
 - **FR-012**: With `entries = true`, each emphasis-line definition that counts MUST be an entry
   (006/FR-050) contained in its innermost section (or file). Its text and fingerprint range runs
   from the start of its paragraph to the start of the first of: the next heading of any level,
