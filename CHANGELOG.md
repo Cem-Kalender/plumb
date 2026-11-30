@@ -37,6 +37,12 @@
   apart from the version string; pinned by `guard_007` on every pre-007 fixture), and the default
   example schema is unchanged. plumb 0.1.2 rejects a schema that uses `forms`, `sections` or
   `path_roots` with `unknown-key` (exit 3). Lock and snapshot formats are unchanged.
+- **Fixed: entry fingerprints inside tables and lists.** A table-row or list-item entry (006), or
+  an emphasized-line entry ending at a table row, could take tokens of the next row or item into
+  its fingerprint, so editing one entry could mark a neighbouring entry's dependents stale. Each
+  entry's fingerprint now covers exactly its own text. Section fingerprints are unchanged; a lock
+  written by 0.1.2 for an affected layout can show such an entry as changed once after upgrading
+  (run `plumb lock`). No fixture of this repository hits that layout.
 - Generated hook and MCP commands carry `--expect-version 0.1.3`: after upgrading, run
   `plumb plugin` (with your `--host` options) again and commit the result.
 
