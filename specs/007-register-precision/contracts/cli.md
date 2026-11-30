@@ -1,0 +1,73 @@
+# Contract: commands, findings, JSON Schemas and guide text (007)
+
+Covers spec FR-003, FR-022, FR-024, FR-030–FR-032. Delta to 006's
+[cli.md](../../006-corpus-onboarding/contracts/cli.md).
+
+## Commands
+
+No command, argument, exit code or JSON field is added or changed. What changes, only for
+schemas that use the new keys:
+
+| Command | Change |
+|---------|--------|
+| `validate`, `check`, the stop hook, MCP `validate` | Definitions follow `forms` and `sections` (`numbering.duplicate`, `citation.undefined`); new findings `numbering.unknown-section`, `path-root.unknown`. |
+| `lock` | Refuses on the new findings like on every error finding; with fewer false duplicates it succeeds where 0.1.2 refused (spec SC-002). Entry lines for emphasis-line entries (format unchanged). |
+| `mentions` (all modes), `status`, `impact`, `requirements`, post-edit hook, MCP | `key` mentions and undefined citations follow the counting definitions; path mentions follow the resolution order with path roots. |
+| `graph`, `view`, `stale`, `ack`, `escalate`, `link`, `rename-id`, `coverage` | Entry nodes from counting definitions only, including emphasis-line entries; `link` writes an emphasis-line entry's marker per [syntax.md](syntax.md). |
+| `guide`, `plugin` (generated guide), MCP guide sections | Text below, only when the keys are declared; `plugin --check` compares the regenerated guide as before. |
+
+## Findings (delta to 001 findings contract)
+
+| Rule | When | Path, line | Value |
+|------|------|------------|-------|
+| `numbering.unknown-section` | a `sections` address names no section of a register of its numbering ([schema-toml.md](schema-toml.md)) | `plumb.toml`, 1 | the address |
+| `path-root.unknown` | a path root contains no corpus file ([schema-toml.md](schema-toml.md)) | `plumb.toml`, 1 | the `dir` |
+
+Both are errors (exit 1 from `validate`), sorted with the other findings by (path, line, rule,
+value) as today, and escalatable like other findings (an escalated finding still blocks
+`plumb lock`, unchanged).
+
+## JSON Schemas
+
+Every committed schema under `schemas/` that enumerates rule codes (today `check`, `graph`,
+`impact`, `link`, `lock`, `mentions`, `mentions-apply`, `mentions-review`, `new`,
+`ref-profile`, `rename-id`, `requirements`, `status`, `validate`, `view`) gains the two values;
+regenerated with `cargo test -p plumb-core --features json-schema`. Format version stays 1;
+the change is additive (Principle IV).
+
+## Guide text (`plumb guide`, MCP guide sections)
+
+In "Numbered items" (006 contracts/mcp.md "Guide sections" 3), the fixed paragraph is unchanged.
+Per numbering, after its existing lines, and only when declared:
+
+- with `forms` other than the default: `Defined by: <forms>` where each form is written as
+  `` `table-row` `` (a table row whose first cell starts with the key), `` `list-item` `` (a
+  top-level list item that starts with it), `` `heading` `` (a heading of level 2 to 6 that starts
+  with it), `` `emphasis-line` `` (a paragraph that starts with emphasized text that starts with
+  it), in that order, joined by `; `, ending with: `A key at the start of any other block is a
+  citation.`
+- with `sections`: `Definitions only in: <addresses, sorted, as code spans>. A key elsewhere in
+  those registers is a citation.`
+
+When `path_roots` is non-empty, a paragraph after the mentions guidance, titled
+`### Paths in sub-projects`:
+
+```text
+A file path written in a file below one of these directories is resolved relative to the file's
+own directory first, then relative to the directory below, then relative to the knowledge base
+root (a leading `/` means the root only). Write paths the way the sub-project's own files do.
+
+- `services/billing`: Billing service sub-project; its instruction file and docs write paths relative to services/billing.
+```
+
+(one list line per root, sorted by `dir`, the description as written). For schemas without
+`forms`, `sections` and `path_roots`, the guide is byte-identical to 0.1.2's.
+
+## Version
+
+The release is 0.1.3; generated hook and MCP commands carry `--expect-version 0.1.3`, so
+`plumb plugin --check` reports the version mismatch after an upgrade until `plumb plugin` is run
+again (as for every release). The version bump updates the version strings pinned in the plugin,
+host and hook tests and their snapshots in one commit; that is the only expected difference in
+`plugin` and hook output for unchanged schemas. `guard_007` covers `validate`, `graph`,
+`mentions --all`, `status`, `lock` and `guide`, whose outputs carry no version string.

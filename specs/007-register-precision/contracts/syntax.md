@@ -1,0 +1,86 @@
+# Contract: syntax additions (emphasis-line definitions, their entries, path resolution)
+
+Covers spec FR-010–FR-015, FR-021. Delta to 006's
+[syntax.md](../../006-corpus-onboarding/contracts/syntax.md).
+
+## Emphasis-line definitions (form `emphasis-line`, opt-in)
+
+A paragraph of a register defines a key of a numbering whose `forms` lists `emphasis-line` when:
+
+1. it is top-level (not inside a blockquote, list item, footnote or definition list; 006
+   container rule);
+2. its first inline element, with no text before it (leading indentation of the paragraph
+   aside), is emphasis (`*…*`, `_…_`) or strong emphasis (`**…**`, `__…__`), in any nesting;
+3. the rendered text of that element (code spans and links inside it render as their text, as in
+   006), trimmed, starts with a key token followed by a token boundary, and the key ends inside
+   the element;
+4. the section rule of [schema-toml.md](schema-toml.md) holds.
+
+| Paragraph (register, numbering `rfc`, pattern `RFC-[1-9][0-9]*`) | Definition |
+|------------------------------------------------------------------|------------|
+| `*RFC-12 · accepted*` | yes, `RFC-12` |
+| `**RFC-12** · accepted` | yes |
+| `***RFC-12 · accepted***` | yes |
+| `` *`RFC-12` · accepted* `` | yes |
+| `*[RFC-12](#rfc-12) · accepted*` | yes (link text inside the emphasis) |
+| `*RFC-12 · accepted*` + line break + decision text (one paragraph) | yes |
+| `See *RFC-12*` | no (text before the emphasis) |
+| `[*RFC-12*](#x)` | no (first element is a link) |
+| `*Status: RFC-12*` | no (emphasis text does not start with a key) |
+| `*RFC-12a*` | no (no token boundary after the match; `RFC-12a` is not a token of the pattern) |
+| `*RFC*-12` | no (the key does not end inside the emphasis) |
+| `> *RFC-12 · accepted*` | no (blockquote) |
+| `- *RFC-12 · accepted*` | not an emphasis line; a `list-item` definition when `list-item` is in `forms` |
+
+The key's position (line, column, `Definition.at`) is the match. A key token at the start of an
+emphasized paragraph that does not satisfy the rules is a citation.
+
+## Emphasis-line entries (`entries = true`)
+
+| Definition form | Entry text and fingerprint range |
+|-----------------|----------------------------------|
+| `emphasis-line` | from the defining paragraph's first byte to the start of the first of: the next heading (any level), the next block that is a counting definition of any numbering of which the document is a register, the end of the document |
+
+Everything in between belongs to the entry: further paragraphs, tables whose rows define nothing,
+lists, code blocks, thematic breaks, HTML blocks. The managed block is outside every range
+(006/FR-002). 001 canonicalization applies (trailing blank lines do not change the fingerprint).
+Address, graph node, lock line and snapshot line: as 006 (`<doc-id>@<key>`, kind `entry`, owner
+the innermost section containing the defining paragraph, or the file).
+
+Inline reference markers (an HTML comment inside a paragraph, table row or list item) anywhere in
+the entry's range are the entry's markers:
+
+```markdown
+*RFC-12 · accepted* <!-- plumb:requires policy-retention#scope -->
+Invoices are kept for seven years.
+```
+
+`plumb link billing-decisions@RFC-12 requires <target>` writes the marker at the end of the
+defining paragraph's first line, after one space. A marker on a line of its own (an HTML block)
+inside the entry stays `marker.misplaced`, as in 006.
+
+## Path resolution (replaces 006 "Path mentions" resolution steps)
+
+A candidate path `c` written in the file at corpus path `F` (directory `D`) resolves:
+
+| Step | Base | Applies when |
+|------|------|--------------|
+| — | corpus root only | `c` starts with `/` |
+| 1 | `D` | always |
+| 2 | `R`, the declared path root with the longest `dir` such that `D == R` or `D` starts with `R + "/"` | such a root exists and `R != D` |
+| 3 | corpus root | always |
+
+The first step that yields a corpus file wins. `.` and `..` are normalized lexically from the
+base; a result that leaves the corpus root resolves to nothing in that step (it may leave `R`).
+Byte-exact matching, no percent-decoding and the no-mention cases are 006's.
+
+Example, with root `services/billing` and corpus files `docs/decisions.md`,
+`docs/policies.md`, `services/billing/docs/decisions.md`:
+
+| Written in `services/billing/docs/guide/invoicing.md` | Resolves to |
+|-------------------------------------------------------|-------------|
+| `` `docs/decisions.md` `` | `services/billing/docs/decisions.md` (step 2) |
+| `` `../decisions.md` `` | `services/billing/docs/decisions.md` (step 1) |
+| `` `docs/policies.md` `` | `docs/policies.md` (step 3) |
+| `` `/docs/decisions.md` `` | `docs/decisions.md` (corpus root only) |
+| `` `../../../../docs/decisions.md` `` | `docs/decisions.md` (step 1: `D` four levels up is the corpus root) |

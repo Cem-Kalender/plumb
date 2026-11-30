@@ -182,7 +182,8 @@ after, exactly the planted dangling ones are.
    `RFC-13` changes, **Then** dependents of `RFC-12` are not stale.
 6. **Given** an emphasis-line entry, **When** `plumb link billing-decisions@RFC-12 requires
    <target>` runs, **Then** the inline reference marker is written at the end of the defining
-   paragraph's first line and validation accepts it there.
+   paragraph's first line and validation accepts it there; an inline marker in a later paragraph
+   of the same entry is the entry's marker too.
 7. **Given** `RFC-5` defined both by an emphasis line and by a table row of the same register
    (both forms declared), **Then** `numbering.duplicate` is reported at both lines.
 
@@ -330,10 +331,11 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
   of the document (the managed block excluded, 006/FR-002). Nothing else ends it: thematic breaks,
   HTML blocks, tables and emphasized paragraphs that define nothing stay inside. Trailing blank
   lines belong to it and are removed by 001 canonicalization.
-- **FR-013**: An inline reference marker inside the defining paragraph of an emphasis-line entry
-  MUST be that entry's marker (006/FR-053 extended to this form); `plumb link <entry> <type>
-  <target>` writes it at the end of the defining paragraph's first line. Inline reference markers
-  elsewhere in the entry's text keep 006's rule (`marker.misplaced`).
+- **FR-013**: An inline reference marker (inside a paragraph, table row or list item) anywhere in
+  an emphasis-line entry's text (FR-012) MUST be that entry's marker (006/FR-053 extended to this
+  form); `plumb link <entry> <type> <target>` writes it at the end of the defining paragraph's
+  first line. A marker on a line of its own (an HTML block) inside the entry keeps 006's rule
+  (`marker.misplaced`).
 - **FR-014**: An emphasis-line definition of a key that another counting definition of the same
   numbering in the same register also defines is a `numbering.duplicate` (FR-005).
 - **FR-015**: Without `entries = true`, a citation of an emphasis-line-defined key resolves to the
