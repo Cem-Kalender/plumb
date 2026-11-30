@@ -1894,3 +1894,82 @@ fn entry_tools_equal_the_cli() {
     let plain = plumb_core::mcp_tools::tools_list(None);
     assert!(!plain.to_string().contains("`<id>@<key>`"));
 }
+
+/// 007 US2 (T018): `link` from an emphasis-line entry and `requirements` of its dependent give
+/// the CLI's JSON and the same written files (the `register-precision` fixture with
+/// `variants/us2.toml`).
+#[test]
+fn emphasis_line_entry_tools_equal_the_cli() {
+    fn us2_project(linked: bool) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        let kb = dir.path().join("kb");
+        mcp_session::copy_dir(&common::fixture_dir("register-precision"), &kb);
+        std::fs::copy(kb.join("variants/us2.toml"), kb.join("plumb.toml")).unwrap();
+        if linked {
+            let p = kb.join("policies/retention.md");
+            let t = std::fs::read_to_string(&p).unwrap();
+            std::fs::write(
+                &p,
+                t.replacen(
+                    "type: policy\n",
+                    "type: policy\nrefs:\n  requires:\n    - billing-decisions@RFC-12\n",
+                    1,
+                ),
+            )
+            .unwrap();
+        }
+        dir
+    }
+    let cases: Vec<(bool, &str, Value, Vec<&str>)> = vec![
+        (
+            false,
+            "link",
+            json!({"source": "billing-decisions@RFC-12", "ref_type": "requires", "target": "policy-retention"}),
+            vec![
+                "link",
+                "billing-decisions@RFC-12",
+                "requires",
+                "policy-retention",
+            ],
+        ),
+        (
+            true,
+            "requirements",
+            json!({"target": "policy-retention"}),
+            vec!["requirements", "policy-retention"],
+        ),
+    ];
+    for (linked, tool, arguments, args) in cases {
+        let (a, b) = (us2_project(linked), us2_project(linked));
+        let (code, out) = cli(a.path(), "json", &args);
+        assert_eq!(code, 0, "{tool}: {out}");
+        let r = mcp_call(b.path(), tool, arguments);
+        let sc = &r["structuredContent"];
+        assert_eq!(sc["exit_code"], json!(code), "{tool}");
+        let mut stripped = sc.clone();
+        for k in ["exit_code", "guidance", "truncation"] {
+            stripped.as_object_mut().unwrap().remove(k);
+        }
+        let want: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(stripped, want, "{tool}: structuredContent ≠ CLI JSON");
+        assert_eq!(
+            tree(a.path()),
+            tree(b.path()),
+            "{tool}: written files differ"
+        );
+        if tool == "requirements" {
+            let direct = want["result"]["direct"].as_array().unwrap();
+            assert_eq!(direct.len(), 1, "{want}");
+            assert_eq!(
+                direct[0]["text"],
+                "*RFC-12 · accepted*\nInvoices are sent on the first working day of the month.\n\n"
+            );
+        } else {
+            let t = std::fs::read_to_string(a.path().join("kb/services/billing/docs/decisions.md"))
+                .unwrap();
+            assert!(t.contains(
+                "*RFC-12 · accepted* <!-- plumb:requires policy-retention -->\nInvoices"
+            ));
+        }
+    }
+}

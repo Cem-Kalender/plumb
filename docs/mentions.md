@@ -242,6 +242,26 @@ as is every policy that cites it. Two definitions inside the definition section 
 `numbering.duplicate`. `forms` and `sections` decide every use of definitions: citations, `key`
 mentions, duplicates, entries, the lock and snapshot entry lines, and the guide.
 
+**Emphasized definition lines: `emphasis-line`** (0.1.3, opt-in; specification:
+`specs/007-register-precision/contracts/syntax.md`). Some registers write each item as a
+paragraph whose first line is emphasized, followed by its text:
+
+```markdown
+*RFC-12 · accepted*
+Invoices are sent on the first working day of the month.
+```
+
+With `emphasis-line` in `forms` (for example `forms = ["emphasis-line"]`), such a paragraph
+defines its key when it is top-level (not in a blockquote, list item or footnote), its first
+inline element is emphasis or strong emphasis (`*…*`, `_…_`, `**…**`, nested as well) with no
+text before it, and the emphasized text, trimmed, starts with the key as a whole token that ends
+inside the emphasis (a code span or link inside the emphasis is read as its text). So
+`**RFC-12** · accepted`, `` *`RFC-12` · accepted* `` and `*[RFC-12](#rfc-12) · accepted*` define
+`RFC-12`; `See *RFC-12*`, `[*RFC-12*](#x)`, `*Status: RFC-12*`, `*RFC-12a*`, `*RFC*-12` and
+`> *RFC-12*` do not (a key at their start is a citation). Without the form, emphasized paragraphs
+define nothing, as in 0.1.2. An emphasis-line definition and another counting definition of the
+same key in one register are `numbering.duplicate` at both lines.
+
 A `sections` value that is not a section address (`decisions-log`, `decisions-log@ADR-1`,
 `#adr-log`), a repeated or empty list, and an unknown, repeated or empty `forms` value are schema
 errors (exit 3). A section address the corpus does not have is the validation finding
@@ -295,6 +315,16 @@ link register-decisions@ADR-12 requires …` writes it at the end of the row's f
 item's first line. A heading definition is never an entry: `<doc-id>@<key>` for it is an unknown
 target with a suggestion naming the address that contains it. Entries add lines to `plumb.lock`
 that plumb older than 006 cannot read ([lock-format.md](lock-format.md)).
+
+An `emphasis-line` definition of a numbering with `entries = true` is an entry too. Its text
+and fingerprint run from its paragraph to the start of the next heading (any level), the next
+block that defines a key of any numbering of that register, or the end of the document; further
+paragraphs, tables whose rows define nothing, lists, code blocks and thematic breaks in between
+belong to it. An inline reference marker anywhere in that text is the entry's marker, and `plumb
+link billing-decisions@RFC-12 requires …` writes it at the end of the emphasized line
+(`*RFC-12 · accepted* <!-- plumb:requires … -->`; before the `\` of a line that ends in a
+backslash hard break). A marker on a line of its own inside the entry stays `marker.misplaced`;
+in such a register its fix names emphasized-line entries.
 
 ## Review and apply
 

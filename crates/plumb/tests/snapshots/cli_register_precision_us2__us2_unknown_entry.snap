@@ -1,0 +1,14 @@
+---
+source: crates/plumb/tests/cli_register_precision_us2.rs
+expression: got
+---
+[
+  {
+    "rule": "ref.unknown-target",
+    "path": "policies/vendors.md",
+    "line": 6,
+    "value": "billing-decisions@RFC-99",
+    "message": "`billing-decisions` has no entry with the key `RFC-99`",
+    "fix": "use an existing entry key, or `billing-decisions`; only table-row, list-item and emphasized-line definitions of a numbering with `entries = true` are entries, and only where its `forms` and `sections` in plumb.toml let a block define a key"
+  }
+]
