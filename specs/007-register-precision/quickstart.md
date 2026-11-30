@@ -19,21 +19,22 @@ scratch directory first; every command runs with `--root <copy>`). Expected valu
    for `adr`).
 2. `plumb validate`: no `numbering.duplicate` (SC-001); `plumb lock`: exit 0; `plumb lock
    --check`: matches (SC-002).
-3. `plumb mentions`: the open-question rows' keys produce no mention; the planted `ADR-` dangling
-   citations are the `adr` entries of `expected/undefined.json`.
+3. `plumb mentions`: the open-question rows' keys produce no mention; the `ADR-` undefined
+   citations are the `adr` entries of `expected/undefined.json` (the planted ones and `ADR-40`).
 
 ## 3. US2: emphasis-line register
 
-1. Copy `variants/us2.toml` (adds `forms = ["emphasis-line"]`, `entries = true` for `rfc`).
+1. Copy `variants/us2.toml` (only the `rfc` numbering, with `forms = ["emphasis-line"]` and
+   `entries = true`).
 2. `plumb mentions`: `RFC-` undefined citations equal the `rfc` entries of
    `expected/undefined.json`; `key` mentions equal `expected/key-mentions.json` (SC-003).
-3. `plumb lock`; edit the text below `*RFC-13 · accepted*`; `plumb stale`: only the dependents of
-   `billing-decisions@RFC-13` (SC-005); `plumb requirements` of a dependent of `RFC-12` shows only
-   that entry's text.
+3. `plumb link <a policy> requires billing-decisions@RFC-12`, `plumb lock`; edit the text below
+   `*RFC-13 · accepted*`: `plumb stale` reports nothing; edit the text of `RFC-12`: only the
+   policy is stale (SC-005); `plumb requirements` of the policy shows only that entry's text.
 
 ## 4. US3: path roots
 
-1. Copy `variants/us3.toml` (adds `path_roots = [{ dir = "services/billing", … }]`).
+1. Copy `variants/us3.toml` (no numberings; `path_roots = [{ dir = "services/billing", … }]`).
 2. `plumb mentions --format json`: path mentions equal `expected/path-mentions.json`; 0 name a
    root file where the truth set names a sub-project file (SC-004).
 

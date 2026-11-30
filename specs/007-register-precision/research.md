@@ -151,8 +151,11 @@ register with `sections` and `entries = true`; path mentions with two path roots
 
 **Decision**: one hand-written corpus `tests/fixtures/register-precision/` (about 25 files) with
 `plumb.toml` declaring all three features, plus `variants/` schemas: `none.toml` (0.1.2
-equivalent: no `forms`, `sections` or `path_roots`), `us1.toml` (sections and forms only),
-`us2.toml` (emphasis-line only, with `entries = true`), `us3.toml` (path roots only). Tests copy
+equivalent: both numberings, no `forms`, `sections`, `entries` or `path_roots`), `us1.toml`
+(`none.toml` plus `adr`'s `forms` and `sections`), `us2.toml` (only the `rfc` numbering, with
+`emphasis-line` and `entries = true`: without the `adr` numbering its false duplicates cannot
+block `lock`, so US2 is testable without US1), `us3.toml` (no numberings, plus `path_roots`:
+testable without US1 and US2). Tests copy
 the corpus to a temporary directory with the chosen schema (the 006 `numbering/variants/`
 pattern). The truth set lives in `expected/`: `duplicates-0.1.2.json` (the false duplicates
 reproduced with `none.toml`), `undefined.json` (the planted dangling citations per numbering),

@@ -23,7 +23,7 @@ default set (so writing the default explicitly is the same as omitting it).
 | `CompiledNumbering.forms` | NEW: copy of `Numbering.forms` as a bit set |
 | `CompiledNumbering.sections: BTreeMap<String, BTreeSet<String>>` | NEW: register document ID → anchors |
 | `defining_form(n, doc, block) -> Option<DefiningForm>` | CHANGED: form membership and section filter (research R1, R2) |
-| `Definition.form` | now the `DefiningForm` (006 stored the `BlockForm`); consumers that tested `BlockForm::Heading` test `DefiningForm::Heading` |
+| `Definition.defining_form: DefiningForm` | NEW; `Definition.form` (the `BlockForm`) stays, so consumers that test `BlockForm::Heading` (`mentions.rs` `definition_item`, `parse/mod.rs` entries) are unchanged: an emphasis-line definition has `BlockForm::Paragraph` and is not a heading |
 
 A block counts for N in document `d` when: `block.top_level`; its `DefiningForm` (from
 `BlockForm` plus, for a `Paragraph`, `lead_emphasis.is_some()`) is in `N.forms`; and, when
