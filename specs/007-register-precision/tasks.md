@@ -139,8 +139,8 @@ parallel with US1 and US2 after Phase 2.
 - [X] T031 [P] Docs: `README.md` (where schema features are listed: `forms`, `sections`, `path_roots`), `docs/mentions.md` complete, `CHANGELOG.md` entry `## 0.1.3 — spec 007: register precision` per spec FR-036 (new keys, 0.1.2 schemas unchanged, two new rule codes, a 0.1.2 plumb rejects schemas using the new keys with `unknown-key`, lock and snapshot formats unchanged).
 - [X] T035 Full broken-fixture check in `crates/plumb/tests/cli_register_precision.rs`: `validate` on `tests/fixtures/register-precision-errors/` equals `expected/findings.json` exactly (both duplicate pairs, the three `numbering.unknown-section`, `anchor.duplicate` without an extra `numbering.unknown-section`, `path-root.unknown`), after US1–US3 (quickstart section 5).
 - [X] T032 Release version 0.1.3: workspace `version` in `Cargo.toml`, `Cargo.lock`, and the version strings pinned in the plugin, host and hook tests and snapshots (`crates/plumb/tests/cli_plugin.rs`, `cli_plugin_hosts.rs`, `claude_guard.rs`, `cli_version.rs`, `parity_doc.rs`, `host_*.rs`, `hosts/*/expected/`, `snapshots/`), in one commit (contracts/cli.md "Version").
-- [ ] T033 Constitution review of `git diff main...HEAD` (Principles I–VIII, plan.md "Under strain") recorded in `specs/007-register-precision/plan.md` Complexity Tracking.
-- [ ] T034 Quickstart run (`specs/007-register-precision/quickstart.md` sections 1–6) on a scratch copy of the fixture; record the outcome in quickstart.md.
+- [X] T033 Constitution review of `git diff main...HEAD` (Principles I–VIII, plan.md "Under strain") recorded in `specs/007-register-precision/plan.md` Complexity Tracking.
+- [X] T034 Quickstart run (`specs/007-register-precision/quickstart.md` sections 1–6) on a scratch copy of the fixture; record the outcome in quickstart.md.
 
 ---
 

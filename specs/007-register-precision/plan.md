@@ -177,3 +177,41 @@ functions (merge without conflict expected).
 ## Complexity Tracking
 
 No constitution deviation and no deviation from the planning input.
+
+**T033 constitution review of `git diff main...HEAD` (2026-11-30, after US1–US3 and Polish):**
+
+- **I. Determinism**: pass. Forms are a fixed set held as a bit set; `sections` compile into
+  `BTreeMap`/`BTreeSet`; path roots are sorted by descending length, then bytes, so the nearest
+  root is unique. The closest-name hints of `numbering.unknown-section` and the closest-directory
+  hint of `path-root.unknown` are advisory and computed after the result. `sweep_007` (T029) pins
+  every 007 output under shuffled listings and 1/8 threads, including the bytes `link`,
+  `rename-id` and `lock` write.
+- **II. Schema single source**: pass. `forms`, `sections` and `path_roots` come only from
+  `plumb.toml`; path roots require a description; the guide renders forms, sections,
+  emphasized-line entries and path roots from the schema and says nothing for schemas without
+  them.
+- **III. Fail loudly**: pass. A section address or path root that names nothing is an error
+  finding (blocks `lock`); every invalid value is a schema error (exit 3). An anchor declared twice
+  names no section and adds no `numbering.unknown-section`, but `anchor.duplicate` (an error) is
+  reported, so the corpus still fails. `rename-id` refuses, changing nothing, where it would
+  leave a `sections` address naming nothing (it never edits `plumb.toml`). Under strain as
+  planned: a former definition that becomes an undefined citation is advisory unless the
+  numbering sets `undefined = "finding"`.
+- **IV. Machine-first**: pass. No new field, command or exit code; the 15 JSON Schemas that
+  enumerate rule codes gain exactly the two values (additive, format 1).
+- **V. Explicit over inferred**: pass. Positional inference is replaced by declared forms and
+  sections; sub-projects are only the declared roots (no detection from instruction files or
+  layout); path mentions stay advisory and never become edges.
+- **VI. Performance**: pass, pending CI. Two new gungraun cases (T030); the work on the default
+  path (schemas without the new keys) is one state-machine step per markdown event for the
+  leading emphasis, a 12-byte field per text block, a bit test per candidate block and an empty
+  root list in path resolution. Valgrind is not available locally; the `bench-gate` job decides
+  the 3% `ir` budget on Linux.
+- **VII. Realistic corpora**: pass. Hand-written synthetic fixtures `register-precision` (with a
+  truth set and four schema variants) and `register-precision-errors` (31 schema-error files and
+  the corpus findings); no client material.
+- **VIII. Minimal footprint**: pass. No dependency added (`Cargo.toml` and `Cargo.lock` differ
+  from main only in the release version, T032).
+- **FR-030 (byte identity)**: `guard_007` passes on every pre-007 fixture.
+
+No deviation; nothing to track.
