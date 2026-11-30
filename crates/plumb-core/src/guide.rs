@@ -535,6 +535,27 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
     );
 }
 
+/// 007 FR-032 (research R8; contracts/cli.md "Guide text"): only when `[mentions] path_roots`
+/// is declared, how a path in a sub-project resolves and the roots (sorted by `dir`, the
+/// description as written).
+fn paths_in_sub_projects(s: &mut String, schema: &Schema) {
+    let roots = &schema.mentions.path_roots;
+    if roots.is_empty() {
+        return;
+    }
+    s.push_str(
+        "## Paths in sub-projects\n\n\
+         A file path written in a file below one of these directories is resolved relative to \
+         the file's own directory first, then relative to the directory below, then relative \
+         to the knowledge base root (a leading `/` means the root only). Write paths the way \
+         the sub-project's own files do.\n\n",
+    );
+    for r in roots {
+        let _ = writeln!(s, "- {}: {}", code(&r.dir), item_text(&r.description, 2));
+    }
+    s.push('\n');
+}
+
 const REF_TYPES_INTRO: &str = "\
 ## Reference types
 
@@ -577,6 +598,7 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
     s.push_str(WORKFLOW);
     rules(&mut s, schema);
     scope_and_mentions(&mut s, schema, access);
+    paths_in_sub_projects(&mut s, schema);
     s.push_str(IMPORT);
     onboarding(&mut s, access);
     // contracts/guide.md "Scripting against the graph": no MCP tool returns the graph.
