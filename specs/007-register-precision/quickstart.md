@@ -15,7 +15,7 @@ scratch directory first; every command runs with `--root <copy>`). Expected valu
 
 ## 2. US1: declared definition section
 
-1. Copy `variants/us1.toml` (adds `sections = ["decisions#adr-log"]` and `forms = ["table-row"]`
+1. Copy `variants/us1.toml` (adds `sections = ["decisions-log#adr-log"]` and `forms = ["table-row"]`
    for `adr`).
 2. `plumb validate`: no `numbering.duplicate` (SC-001); `plumb lock`: exit 0; `plumb lock
    --check`: matches (SC-002).

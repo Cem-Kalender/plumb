@@ -208,7 +208,7 @@ No constitution deviation and no deviation from the planning input.
   root list in path resolution. Valgrind is not available locally; the `bench-gate` job decides
   the 3% `ir` budget on Linux.
 - **VII. Realistic corpora**: pass. Hand-written synthetic fixtures `register-precision` (with a
-  truth set and four schema variants) and `register-precision-errors` (31 schema-error files and
+  truth set and four schema variants) and `register-precision-errors` (30 error schemas plus `valid.toml`, and
   the corpus findings); no client material.
 - **VIII. Minimal footprint**: pass. No dependency added (`Cargo.toml` and `Cargo.lock` differ
   from main only in the release version, T032).
