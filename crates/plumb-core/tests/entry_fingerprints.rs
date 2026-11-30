@@ -134,3 +134,49 @@ fn table_row_and_list_item_entries_change_alone() {
         }
     }
 }
+
+/// 0.1.4 (FR-010 (b) rule 2, FR-012): in `register-precision-titles`, every emphasis-line entry
+/// under a bold title line owns its title: editing a title line, the text after a title, or an
+/// entry's body changes exactly that entry's fingerprint (never the previous entry's).
+#[test]
+fn title_line_entries_change_alone() {
+    let schema = fs::read_to_string(fixture("register-precision-titles/plumb.toml")).unwrap();
+    let path = "docs/decisions.md";
+    let register =
+        fs::read_to_string(fixture("register-precision-titles/docs/decisions.md")).unwrap();
+    let base = entry_fps(&schema, path, &register);
+    assert_eq!(
+        base.keys().collect::<Vec<_>>(),
+        ["RFC-1", "RFC-2", "RFC-3", "RFC-4", "RFC-7", "RFC-8"]
+    );
+    for (key, from, to) in [
+        (
+            "RFC-1",
+            "**Invoices are numbered without gaps.**",
+            "**Invoices are numbered.**",
+        ),
+        ("RFC-1", "previous one.", "previous one, always."),
+        ("RFC-2", "**Retention rules**", "**Deletion rules**"),
+        ("RFC-2", "(who may delete what)", "(who deletes what)"),
+        (
+            "RFC-3",
+            "**Exports run monthly.**",
+            "**Exports run weekly.**",
+        ),
+        (
+            "RFC-4",
+            "***Refunds need a reason.***",
+            "***Refunds need a code.***",
+        ),
+        ("RFC-4", "Plain first line.", "Plain first line, edited."),
+        ("RFC-8", "**Credit notes**", "**Credit memos**"),
+    ] {
+        let edited = register.replacen(from, to, 1);
+        assert_ne!(edited, register, "{from}");
+        assert_eq!(
+            changed(&base, &entry_fps(&schema, path, &edited)),
+            [key],
+            "{from}"
+        );
+    }
+}

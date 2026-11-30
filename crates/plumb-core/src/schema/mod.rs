@@ -204,7 +204,8 @@ pub enum DefiningForm {
     /// A heading of level 2–6 that starts with the key.
     Heading,
     /// A top-level paragraph whose first inline element is emphasis or strong emphasis whose
-    /// text starts with the key (opt-in).
+    /// text starts with the key, or (0.1.4) whose first line starts with strong emphasis (a
+    /// title) and whose second line starts with such emphasis (opt-in).
     EmphasisLine,
 }
 

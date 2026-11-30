@@ -1,0 +1,50 @@
+[
+  {
+    "address": "decisions-log@RFC-1",
+    "path": "docs/decisions.md",
+    "first_line": 11,
+    "line": 12,
+    "last_line": 14,
+    "parent": "decisions-log#log"
+  },
+  {
+    "address": "decisions-log@RFC-2",
+    "path": "docs/decisions.md",
+    "first_line": 16,
+    "line": 17,
+    "last_line": 18,
+    "parent": "decisions-log#log"
+  },
+  {
+    "address": "decisions-log@RFC-3",
+    "path": "docs/decisions.md",
+    "first_line": 20,
+    "line": 21,
+    "last_line": 22,
+    "parent": "decisions-log#log"
+  },
+  {
+    "address": "decisions-log@RFC-4",
+    "path": "docs/decisions.md",
+    "first_line": 24,
+    "line": 25,
+    "last_line": 34,
+    "parent": "decisions-log#log"
+  },
+  {
+    "address": "decisions-log@RFC-7",
+    "path": "docs/decisions.md",
+    "first_line": 36,
+    "line": 36,
+    "last_line": 37,
+    "parent": "decisions-log#log"
+  },
+  {
+    "address": "decisions-log@RFC-8",
+    "path": "docs/decisions.md",
+    "first_line": 39,
+    "line": 40,
+    "last_line": 41,
+    "parent": "decisions-log#log"
+  }
+]

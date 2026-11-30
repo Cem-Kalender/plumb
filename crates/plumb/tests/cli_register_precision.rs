@@ -425,7 +425,7 @@ fn guide_names_forms_and_sections() {
     });
     let section = numbered_items(dir.path());
     assert!(section.contains(
-        "- Defined by: `table-row` (a table row whose first cell starts with the key); `list-item` (a top-level list item that starts with it); `heading` (a heading of level 2 to 6 that starts with it); `emphasis-line` (a paragraph that starts with emphasized text that starts with it). A key at the start of any other block is a citation.\n\
+        "- Defined by: `table-row` (a table row whose first cell starts with the key); `list-item` (a top-level list item that starts with it); `heading` (a heading of level 2 to 6 that starts with it); `emphasis-line` (a paragraph that starts with emphasized text that starts with it, or whose first line is a bold title and whose second line starts with such emphasized text). A key at the start of any other block is a citation.\n\
          - Definitions only in: `decisions-log#adr-log`, `decisions-log#zeta`. A key elsewhere in those registers is a citation.\n"
     ), "{section}");
     // The default forms written out: no `Defined by:` line; no `sections`: no `Definitions

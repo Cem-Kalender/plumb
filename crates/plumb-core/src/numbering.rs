@@ -866,7 +866,9 @@ fn defining_form(
 
 /// The key a block defines, if any: its rendered text, trimmed, starts with a match followed
 /// by a token boundary. Returns (key, source offset of the key). 007 FR-010 (c): for an
-/// emphasis line (`form`), the key must end inside the leading emphasis.
+/// emphasis line (`form`), the key must end inside the leading emphasis; 0.1.4 (FR-010 (b)
+/// rule 2): failing that, inside the second line's leading emphasis after a title
+/// (`TextBlock.title_emphasis`).
 fn defined_key(
     m: &Matcher,
     doc: &Document,
@@ -874,13 +876,29 @@ fn defined_key(
     block: &TextBlock,
     form: DefiningForm,
 ) -> Option<(String, usize)> {
-    let text = block.text.as_str();
-    let p = text.len() - text.trim_start().len();
-    let t = &text[p..];
-    let limit = match (form, &block.lead_emphasis) {
-        (DefiningForm::EmphasisLine, Some(r)) => r.end as usize,
-        _ => usize::MAX,
-    };
+    match (form, &block.lead_emphasis) {
+        (DefiningForm::EmphasisLine, Some(r)) => key_at(m, doc, bi, block, 0, r.end as usize)
+            .or_else(|| {
+                let r = block.title_emphasis.as_ref()?;
+                key_at(m, doc, bi, block, r.start as usize, r.end as usize)
+            }),
+        _ => key_at(m, doc, bi, block, 0, usize::MAX),
+    }
+}
+
+/// [`defined_key`] for the block text from block-text offset `from`: the key must end at or
+/// before `limit`.
+fn key_at(
+    m: &Matcher,
+    doc: &Document,
+    bi: usize,
+    block: &TextBlock,
+    from: usize,
+    limit: usize,
+) -> Option<(String, usize)> {
+    let text = &block.text[from..];
+    let p = from + text.len() - text.trim_start().len();
+    let t = &block.text[p..];
     if let Some(rest) = t.strip_prefix('\u{0}') {
         // A code span renders as its content (`ADR-12` in backticks).
         // The boundary must be that code span (not another excluded element followed by a
@@ -890,10 +908,11 @@ fn defined_key(
         } else {
             block.source_offset(p + 1)
         };
+        let here = block.source_offset(p);
         let cs = doc
             .code_spans
             .iter()
-            .find(|c| c.block == bi && c.at < next)?;
+            .find(|c| c.block == bi && c.at >= here && c.at < next)?;
         let rendered = format!("{}{rest}", cs.text);
         let end = m.match_at(&rendered, 0)?;
         return (end <= cs.text.len() && p < limit).then(|| (rendered[..end].to_string(), cs.at));

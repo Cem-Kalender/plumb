@@ -1,0 +1,225 @@
+[
+  {
+    "path": "docs/decisions.md",
+    "line": 12,
+    "column": 2,
+    "source": "decisions-log#log",
+    "numbering": "rfc",
+    "key": "RFC-1",
+    "text": "RFC-1",
+    "variants": [
+      "none"
+    ],
+    "note": "a definition with `emphasis-line` under a bold title line; with `none.toml` an undefined citation"
+  },
+  {
+    "path": "docs/decisions.md",
+    "line": 17,
+    "column": 2,
+    "source": "decisions-log#log",
+    "numbering": "rfc",
+    "key": "RFC-2",
+    "text": "RFC-2",
+    "variants": [
+      "none"
+    ],
+    "note": "a definition with `emphasis-line` under a bold title line; with `none.toml` an undefined citation"
+  },
+  {
+    "path": "docs/decisions.md",
+    "line": 21,
+    "column": 2,
+    "source": "decisions-log#log",
+    "numbering": "rfc",
+    "key": "RFC-3",
+    "text": "RFC-3",
+    "variants": [
+      "none"
+    ],
+    "note": "a definition with `emphasis-line` under a bold title line; with `none.toml` an undefined citation"
+  },
+  {
+    "path": "docs/decisions.md",
+    "line": 25,
+    "column": 3,
+    "source": "decisions-log#log",
+    "numbering": "rfc",
+    "key": "RFC-4",
+    "text": "RFC-4",
+    "variants": [
+      "none"
+    ],
+    "note": "a definition with `emphasis-line` under a bold title line; with `none.toml` an undefined citation"
+  },
+  {
+    "path": "docs/decisions.md",
+    "line": 31,
+    "column": 2,
+    "source": "decisions-log#log",
+    "numbering": "rfc",
+    "key": "RFC-5",
+    "text": "RFC-5",
+    "variants": [
+      "none"
+    ],
+    "note": "emphasized key on the third line of a titled paragraph: a citation"
+  },
+  {
+    "path": "docs/decisions.md",
+    "line": 31,
+    "column": 2,
+    "source": "decisions-log@RFC-4",
+    "numbering": "rfc",
+    "key": "RFC-5",
+    "text": "RFC-5",
+    "variants": [
+      "plumb"
+    ],
+    "note": "emphasized key on the third line of a titled paragraph: a citation inside the entry RFC-4 (its source)"
+  },
+  {
+    "path": "docs/decisions.md",
+    "line": 34,
+    "column": 2,
+    "source": "decisions-log#log",
+    "numbering": "rfc",
+    "key": "RFC-6",
+    "text": "RFC-6",
+    "variants": [
+      "none"
+    ],
+    "note": "emphasized key on the second line after a plain first line: a citation"
+  },
+  {
+    "path": "docs/decisions.md",
+    "line": 34,
+    "column": 2,
+    "source": "decisions-log@RFC-4",
+    "numbering": "rfc",
+    "key": "RFC-6",
+    "text": "RFC-6",
+    "variants": [
+      "plumb"
+    ],
+    "note": "emphasized key on the second line after a plain first line: a citation inside the entry RFC-4 (its source)"
+  },
+  {
+    "path": "docs/decisions.md",
+    "line": 36,
+    "column": 2,
+    "source": "decisions-log#log",
+    "numbering": "rfc",
+    "key": "RFC-7",
+    "text": "RFC-7",
+    "variants": [
+      "none"
+    ],
+    "note": "a definition with `emphasis-line`; with `none.toml` an undefined citation"
+  },
+  {
+    "path": "docs/guide.md",
+    "line": 8,
+    "column": 17,
+    "source": "doc-guide",
+    "numbering": "rfc",
+    "key": "RFC-1",
+    "text": "RFC-1",
+    "variants": [
+      "none"
+    ],
+    "note": "guide citation of a defined key"
+  },
+  {
+    "path": "docs/guide.md",
+    "line": 8,
+    "column": 27,
+    "source": "doc-guide",
+    "numbering": "rfc",
+    "key": "RFC-2",
+    "text": "RFC-2",
+    "variants": [
+      "none"
+    ],
+    "note": "guide citation of a defined key"
+  },
+  {
+    "path": "docs/guide.md",
+    "line": 8,
+    "column": 49,
+    "source": "doc-guide",
+    "numbering": "rfc",
+    "key": "RFC-3",
+    "text": "RFC-3",
+    "variants": [
+      "none"
+    ],
+    "note": "guide citation of a defined key"
+  },
+  {
+    "path": "docs/guide.md",
+    "line": 8,
+    "column": 67,
+    "source": "doc-guide",
+    "numbering": "rfc",
+    "key": "RFC-4",
+    "text": "RFC-4",
+    "variants": [
+      "none"
+    ],
+    "note": "guide citation of a defined key"
+  },
+  {
+    "path": "docs/guide.md",
+    "line": 9,
+    "column": 16,
+    "source": "doc-guide",
+    "numbering": "rfc",
+    "key": "RFC-5",
+    "text": "RFC-5",
+    "variants": [
+      "none",
+      "plumb"
+    ],
+    "note": "guide citation of a key no paragraph defines"
+  },
+  {
+    "path": "docs/guide.md",
+    "line": 9,
+    "column": 26,
+    "source": "doc-guide",
+    "numbering": "rfc",
+    "key": "RFC-6",
+    "text": "RFC-6",
+    "variants": [
+      "none",
+      "plumb"
+    ],
+    "note": "guide citation of a key no paragraph defines"
+  },
+  {
+    "path": "docs/guide.md",
+    "line": 10,
+    "column": 28,
+    "source": "doc-guide",
+    "numbering": "rfc",
+    "key": "RFC-7",
+    "text": "RFC-7",
+    "variants": [
+      "none"
+    ],
+    "note": "guide citation of a defined key"
+  },
+  {
+    "path": "docs/guide.md",
+    "line": 10,
+    "column": 58,
+    "source": "doc-guide",
+    "numbering": "rfc",
+    "key": "RFC-8",
+    "text": "RFC-8",
+    "variants": [
+      "none"
+    ],
+    "note": "guide citation of a defined key"
+  }
+]

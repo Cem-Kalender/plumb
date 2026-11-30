@@ -341,3 +341,129 @@ fn citation_without_entries_names_the_section_or_file() {
         .collect();
     assert_eq!(got, ["rule-log@RFC-1", "rule-log@RFC-5"]);
 }
+
+/// 0.1.4: the title-line layouts of FR-010 (b) rule 2, with their negatives.
+const TITLES: &str = "---
+id: rule-log
+type: rule
+title: Log
+---
+# Log
+
+**Records are kept for seven years.**
+*RFC-1 · accepted · 2026-03-01*
+
+Body text of the first decision.
+
+**Retention rules** (who may delete what)
+*RFC-2 · accepted*
+
+**RFC-3 · the title defines**
+*RFC-4 · not a second definition*
+
+**Three lines**
+Plain second line.
+*RFC-5 · third line*
+
+Plain first line.
+*RFC-6 · second line*
+
+*Italic title*
+*RFC-7 · second line*
+
+**Title**
+See *RFC-8*
+
+**Title**  
+*`RFC-9` · hard break and code span*
+";
+
+/// 0.1.4 FR-010 (b): a key at the start of the emphasis on the second line of a paragraph whose
+/// first line starts with strong emphasis defines; on a third line, after a plain or italic
+/// first line, or after text on the second line it is a citation. One definition per
+/// paragraph: a key in the title wins.
+#[test]
+fn emphasis_line_under_a_title() {
+    let corpus = corpus_with(&rfc("\"emphasis-line\"", ""), &[("rules/log.md", TITLES)]);
+    let e = DefiningForm::EmphasisLine;
+    let want: Vec<(String, String, u32, DefiningForm)> =
+        [("RFC-1", 9), ("RFC-2", 14), ("RFC-3", 16), ("RFC-9", 33)]
+            .into_iter()
+            .map(|(k, l)| ("rfc".to_string(), k.to_string(), l, e))
+            .collect();
+    assert_eq!(definitions(&corpus), want);
+    let undefined = |k: &str, l: u32| ("citation.undefined".to_string(), l, k.to_string());
+    assert_eq!(
+        findings(&corpus),
+        [
+            undefined("RFC-4", 17),
+            undefined("RFC-5", 21),
+            undefined("RFC-6", 24),
+            undefined("RFC-7", 27),
+            undefined("RFC-8", 30),
+        ]
+    );
+    // Without `emphasis-line` nothing here defines.
+    let corpus = corpus_with(
+        &rfc("\"table-row\", \"list-item\", \"heading\"", ""),
+        &[("rules/log.md", TITLES)],
+    );
+    assert_eq!(definitions(&corpus), []);
+}
+
+const TITLE_ENTRIES: &str = "---
+id: rule-log
+type: rule
+title: Log
+---
+# Log
+
+**Records are kept for seven years.**
+*RFC-1 · accepted*
+
+Body of the first decision.
+
+**Retention rules** (who may delete what)
+*RFC-2 · accepted*
+
+Body of the second decision.
+
+*RFC-3 · accepted*
+Third text.
+";
+
+/// 0.1.4 FR-012: an entry defined under a title starts at its paragraph (the title belongs to
+/// it) and the previous entry ends at the start of that paragraph, not at the key.
+#[test]
+fn title_line_entry_ranges() {
+    let corpus = corpus_with(
+        &rfc("\"emphasis-line\"", "entries = true\n"),
+        &[("rules/log.md", TITLE_ENTRIES)],
+    );
+    let parsed = corpus.parse();
+    let doc = &parsed.documents[0];
+    let src = plumb_core::normalize(TITLE_ENTRIES);
+    let mut got: Vec<(&str, &str, u32)> = doc
+        .entries
+        .iter()
+        .map(|e| (e.key.as_str(), &src[e.range.clone()], e.line))
+        .collect();
+    got.sort_by_key(|g| g.2);
+    assert_eq!(
+        got,
+        [
+            (
+                "RFC-1",
+                "**Records are kept for seven years.**\n*RFC-1 · accepted*\n\nBody of the first decision.\n\n",
+                9
+            ),
+            (
+                "RFC-2",
+                "**Retention rules** (who may delete what)\n*RFC-2 · accepted*\n\nBody of the second decision.\n\n",
+                14
+            ),
+            ("RFC-3", "*RFC-3 · accepted*\nThird text.\n", 18),
+        ]
+    );
+    assert_eq!(findings(&corpus), []);
+}

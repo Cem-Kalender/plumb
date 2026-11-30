@@ -262,6 +262,23 @@ inside the emphasis (a code span or link inside the emphasis is read as its text
 define nothing, as in 0.1.2. An emphasis-line definition and another counting definition of the
 same key in one register are `numbering.duplicate` at both lines.
 
+Many registers put a bold title line above the key line, in the same paragraph (0.1.4):
+
+```markdown
+**Records are kept for seven years.**
+*ADR-12 · accepted · 2026-03-01*
+
+**Retention rules** (who may delete what)
+*ADR-13 · accepted*
+```
+
+Such a paragraph defines the key of its second line: its first line starts with strong emphasis
+(`**…**` or `__…__`, also `***…***`; any text may follow it on that line), and its second line
+starts with emphasis whose text starts with the key, by the rules above. Only the first and the
+second line count: an emphasized key at the start of a third line, or on the second line after a
+first line that is not a bold title (plain text, or `*italic*`), is a citation. A key at the start
+of the first line wins; a paragraph defines at most one key.
+
 A `sections` value that is not a section address (`decisions-log`, `decisions-log@ADR-1`,
 `#adr-log`), a repeated or empty list, and an unknown, repeated or empty `forms` value are schema
 errors (exit 3). A section address the corpus does not have is the validation finding
@@ -326,12 +343,13 @@ target with a suggestion naming the address that contains it. Entries add lines 
 that plumb older than 006 cannot read ([lock-format.md](lock-format.md)).
 
 An `emphasis-line` definition of a numbering with `entries = true` is an entry too. Its text
-and fingerprint run from its paragraph to the start of the next heading (any level), the next
-block that defines a key of any numbering of that register, or the end of the document; further
+and fingerprint run from its paragraph (a bold title line included) to the start of the next
+heading (any level), the next block that defines a key of any numbering of that register (the
+start of that paragraph, so not the next entry's title line), or the end of the document; further
 paragraphs, tables whose rows define nothing, lists, code blocks and thematic breaks in between
 belong to it. An inline reference marker anywhere in that text is the entry's marker, and `plumb
-link billing-decisions@RFC-12 requires …` writes it at the end of the emphasized line
-(`*RFC-12 · accepted* <!-- plumb:requires … -->`; before the `\` of a line that ends in a
+link billing-decisions@RFC-12 requires …` writes it at the end of the emphasized line (under a
+bold title, the second line) (`*RFC-12 · accepted* <!-- plumb:requires … -->`; before the `\` of a line that ends in a
 backslash hard break). A marker on a line of its own inside the entry stays `marker.misplaced`;
 in such a register its fix names emphasized-line entries.
 

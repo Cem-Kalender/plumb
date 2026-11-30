@@ -16,6 +16,16 @@ A paragraph of a register defines a key of a numbering whose `forms` lists `emph
    the element;
 4. the section rule of [schema-toml.md](schema-toml.md) holds.
 
+**Title-line layout (0.1.4 amendment, 2026-11-30).** Conditions 2 and 3 may instead hold on the
+paragraph's second line: when the paragraph's first line starts with strong emphasis (a title:
+its first inline element, with no text before it, is `**…**`/`__…__`, or emphasis whose content
+starts with strong emphasis as in `***…***`; the title holds no line break; any text may follow
+it on the first line) and the first soft or hard line break of the paragraph lies outside every
+inline element, the first inline element of the second line is read by conditions 2 and 3 (no
+text before it on that line). The first line is tried first; at most one definition per
+paragraph. A key at the start of a third or later line, or on a second line after a first line
+that does not start with strong emphasis, is a citation.
+
 | Paragraph (register, numbering `rfc`, pattern `RFC-[1-9][0-9]*`) | Definition |
 |------------------------------------------------------------------|------------|
 | `*RFC-12 · accepted*` | yes, `RFC-12` |
@@ -31,6 +41,15 @@ A paragraph of a register defines a key of a numbering whose `forms` lists `emph
 | `*RFC*-12` | no (the key does not end inside the emphasis) |
 | `> *RFC-12 · accepted*` | no (blockquote) |
 | `- *RFC-12 · accepted*` | not an emphasis line; a `list-item` definition when `list-item` is in `forms` |
+| `**Records are kept.**` + line break + `*RFC-12 · accepted*` | yes (0.1.4: title line, key on the second line) |
+| `**Retention rules** (who may delete what)` + line break + `*RFC-12*` | yes (0.1.4: text may follow the title) |
+| `***Title***` + line break + `**RFC-12**` | yes (0.1.4) |
+| `**RFC-11** · title` + line break + `*RFC-12*` | yes, `RFC-11` only (the first line is tried first) |
+| `**Title**` + line break + plain line + line break + `*RFC-12*` | no (third line) |
+| `Plain first line.` + line break + `*RFC-12*` | no (first line is not a bold title) |
+| `*Italic title*` + line break + `*RFC-12*` | no (the title must be strong emphasis) |
+| `**Title**` + line break + `See *RFC-12*` | no (text before the emphasis on the second line) |
+| `**Broken` + line break + `title**` + line break + `*RFC-12*` | no (the title holds a line break) |
 
 The key's position (line, column, `Definition.at`) is the match. A key token at the start of an
 emphasized paragraph that does not satisfy the rules is a citation.
@@ -39,7 +58,7 @@ emphasized paragraph that does not satisfy the rules is a citation.
 
 | Definition form | Entry text and fingerprint range |
 |-----------------|----------------------------------|
-| `emphasis-line` | from the defining paragraph's first byte to the start of the first of: the next heading (any level), the next block that is a counting definition of any numbering of which the document is a register, the end of the document |
+| `emphasis-line` | from the defining paragraph's first byte (0.1.4: a title line belongs to the entry) to the start of the first of: the next heading (any level), the next block that is a counting definition of any numbering of which the document is a register (the start of that block, so never the next entry's title line), the end of the document |
 
 Everything in between belongs to the entry: further paragraphs, tables whose rows define nothing,
 lists, code blocks, thematic breaks, HTML blocks. The managed block is outside every range
@@ -56,7 +75,9 @@ Invoices are kept for seven years.
 ```
 
 `plumb link billing-decisions@RFC-12 requires <target>` writes the marker at the end of the
-defining paragraph's first line, after one space. A marker on a line of its own (an HTML block)
+defining paragraph's first line, after one space (0.1.4: for the title-line layout, at the end of
+the second line, the line holding the key; a backslash hard break ending that line is kept as
+for the first line). A marker on a line of its own (an HTML block)
 inside the entry stays `marker.misplaced`, as in 006.
 
 ## Path resolution (replaces 006 "Path mentions" resolution steps)

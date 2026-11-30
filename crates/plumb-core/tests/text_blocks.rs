@@ -331,3 +331,106 @@ fn lead_emphasis_of_paragraphs() {
     assert_eq!(locate(&d, &src, 1, "RFC-12"), (9, 2));
     assert_eq!(locate(&d, &src, 4, "RFC-12"), (15, 4));
 }
+
+const TITLES: &str = "---
+id: rule-t
+type: rule
+title: T
+---
+
+## Title lines
+
+**Records are kept for seven years.**
+*RFC-12 · accepted*
+
+**Retention rules** (who may delete what)
+*RFC-13 · accepted*
+
+***Bold italic title***
+**RFC-14**
+
+__Underscored title__  
+_RFC-15 · hard break_
+
+**Title with `code`**
+*`RFC-16` · accepted*
+
+**Three lines**
+Plain second line.
+*RFC-17 · third line*
+
+Plain first line.
+*RFC-18 · second line*
+
+*Italic title*
+*RFC-19 · second line*
+
+**Title**
+See *RFC-20*
+
+**Broken
+title**
+*RFC-21*
+
+**Title** [link
+text](#x)
+*RFC-22*
+
+**Title**
+[*RFC-23*](#x)
+
+> **Quoted title**
+> *RFC-24*
+";
+
+/// 0.1.4 (007 FR-010 (b) rule 2, contracts/syntax.md "Emphasis-line definitions"): the
+/// block-text range of the second line's leading emphasis when the first line starts with
+/// strong emphasis (a title); `None` for every other block.
+#[test]
+fn title_emphasis_of_paragraphs() {
+    let d = doc(TITLES);
+    let got: Vec<(&str, Option<&str>)> = d
+        .text_blocks
+        .iter()
+        .map(|b| {
+            (
+                b.text.as_str(),
+                b.title_emphasis
+                    .as_ref()
+                    .map(|r| &b.text[r.start as usize..r.end as usize]),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Title lines", None),
+            (
+                "Records are kept for seven years. RFC-12 · accepted",
+                Some("RFC-12 · accepted")
+            ),
+            (
+                "Retention rules (who may delete what) RFC-13 · accepted",
+                Some("RFC-13 · accepted")
+            ),
+            ("Bold italic title RFC-14", Some("RFC-14")),
+            (
+                "Underscored title RFC-15 · hard break",
+                Some("RFC-15 · hard break")
+            ),
+            ("Title with \0 \0 · accepted", Some("\0 · accepted")),
+            ("Three lines Plain second line. RFC-17 · third line", None),
+            ("Plain first line. RFC-18 · second line", None),
+            ("Italic title RFC-19 · second line", None),
+            ("Title See RFC-20", None),
+            ("Broken title RFC-21", None),
+            ("Title link text RFC-22", None),
+            ("Title RFC-23", None),
+            ("Quoted title RFC-24", Some("RFC-24")),
+        ]
+    );
+    // The key maps to its source position on the second line.
+    let src = plumb_core::normalize(TITLES);
+    assert_eq!(locate(&d, &src, 1, "RFC-12"), (10, 2));
+    assert_eq!(locate(&d, &src, 2, "RFC-13"), (13, 2));
+}

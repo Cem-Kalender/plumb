@@ -35,6 +35,7 @@ A block counts for N in document `d` when: `block.top_level`; its `DefiningForm`
 | Type / field | Change |
 |--------------|--------|
 | `TextBlock.lead_emphasis: Option<Range<u32>>` | NEW: block-text range of the paragraph's first inline element when it is emphasis or strong emphasis (outermost element); `None` for every other block (research R3) |
+| `TextBlock.title_emphasis: Option<Range<u32>>` | NEW in 0.1.4 (FR-010 amendment): for a paragraph whose first inline element starts with strong emphasis (a title, no line break inside it) and whose first line break lies outside every inline element, the block-text range of the second line's first inline element when it is emphasis or strong emphasis; `None` otherwise. `defined_key` tries `lead_emphasis` first, then the match starting in `title_emphasis` and ending within it |
 | `Entry.range` | for an emphasis-line definition: paragraph start to the next heading start, the next counting definition block start of any numbering of the document, or the document end (research R4) |
 | `parse_document_with(path, content, schema, numberings)` | CHANGED: keeps the entries-only numbering list (entries, misplaced-marker condition) and also receives the other compiled numberings, whose definitions it computes only for a document that is a register of an `entries = true` numbering with `emphasis-line` in its forms (entry ends need every counting definition there; research R4) |
 

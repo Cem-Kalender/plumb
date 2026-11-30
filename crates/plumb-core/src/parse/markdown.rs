@@ -157,6 +157,12 @@ pub struct TextBlock {
     /// is emphasis or strong emphasis, the block-text range of that (outermost) element; `None`
     /// for every other block.
     pub lead_emphasis: Option<Range<u32>>,
+    /// 0.1.4 (007 FR-010 (b) rule 2): for a paragraph whose first line starts with strong
+    /// emphasis (a title: its first inline element is strong emphasis, or emphasis whose first
+    /// content is strong emphasis, as in `***Title***`) and whose second line (after the first
+    /// soft or hard break outside any inline element) starts with emphasis or strong emphasis,
+    /// the block-text range of that (outermost) second-line element; `None` otherwise.
+    pub title_emphasis: Option<Range<u32>>,
 }
 
 /// 003 data-model.md `MentionMarker.scope`.
@@ -244,8 +250,50 @@ enum Lead {
     Off,
     /// A paragraph just opened: its first inline event decides.
     Expect,
-    /// Inside the leading emphasis, at this nesting depth of emphasis and strong emphasis.
-    In(u32),
+    /// Inside the leading emphasis, at this nesting depth of emphasis and strong emphasis;
+    /// `title` while it can still be a title (it starts with strong emphasis and holds no line
+    /// break so far).
+    In { depth: u32, title: bool },
+    /// 0.1.4: the leading emphasis is a title; the rest of the first line is read, at this
+    /// nesting depth of inline elements. A break at depth 0 ends the first line; one inside an
+    /// element ends the recognition.
+    Title(u32),
+    /// 0.1.4: the first line ended after a title: the second line's first inline event decides.
+    Expect2,
+    /// 0.1.4: inside the second line's leading emphasis (nesting depth, block-text start).
+    In2(u32, u32),
+}
+
+/// 0.1.4: the start of an inline element that can hold a line break.
+fn inline_start(event: &Event<'_>) -> bool {
+    matches!(
+        event,
+        Event::Start(
+            Tag::Emphasis
+                | Tag::Strong
+                | Tag::Strikethrough
+                | Tag::Superscript
+                | Tag::Subscript
+                | Tag::Link { .. }
+                | Tag::Image { .. }
+        )
+    )
+}
+
+/// 0.1.4: the end of an element [`inline_start`] opens.
+fn inline_end(event: &Event<'_>) -> bool {
+    matches!(
+        event,
+        Event::End(
+            TagEnd::Emphasis
+                | TagEnd::Strong
+                | TagEnd::Strikethrough
+                | TagEnd::Superscript
+                | TagEnd::Subscript
+                | TagEnd::Link
+                | TagEnd::Image
+        )
+    )
 }
 
 /// A list item being read (research R7).
@@ -472,21 +520,55 @@ impl TextCollector {
     }
 
     /// 007 research R3: follow the current paragraph's leading emphasis, before the event is
-    /// read.
+    /// read; 0.1.4: and, after a title, the second line's leading emphasis.
     fn lead(&mut self, event: &Event<'_>) {
-        self.lead = match (self.lead, event) {
-            (Lead::Off, _) => return,
-            (Lead::Expect, Event::Start(Tag::Emphasis | Tag::Strong)) => Lead::In(1),
-            (Lead::Expect, _) => Lead::Off,
-            (Lead::In(d), Event::Start(Tag::Emphasis | Tag::Strong)) => Lead::In(d + 1),
-            (Lead::In(1), Event::End(TagEnd::Emphasis | TagEnd::Strong)) => {
+        let emphasis_start = matches!(event, Event::Start(Tag::Emphasis | Tag::Strong));
+        let emphasis_end = matches!(event, Event::End(TagEnd::Emphasis | TagEnd::Strong));
+        let brk = matches!(event, Event::SoftBreak | Event::HardBreak);
+        let len = self.current.as_ref().map_or(0, |b| b.text.len() as u32);
+        self.lead = match self.lead {
+            Lead::Off => return,
+            Lead::Expect if emphasis_start => Lead::In {
+                depth: 1,
+                title: matches!(event, Event::Start(Tag::Strong)),
+            },
+            Lead::Expect => Lead::Off,
+            Lead::In { depth, title } if emphasis_start => Lead::In {
+                depth: depth + 1,
+                // `***Title***`: emphasis whose first content is strong emphasis.
+                title: title
+                    || (depth == 1 && len == 0 && matches!(event, Event::Start(Tag::Strong))),
+            },
+            Lead::In { depth: 1, title } if emphasis_end => {
                 if let Some(b) = self.current.as_mut() {
-                    b.lead_emphasis = Some(0..b.text.len() as u32);
+                    b.lead_emphasis = Some(0..len);
+                }
+                if title { Lead::Title(0) } else { Lead::Off }
+            }
+            Lead::In { depth, title } if emphasis_end => Lead::In {
+                depth: depth - 1,
+                title,
+            },
+            Lead::In { depth, .. } if brk => Lead::In {
+                depth,
+                title: false,
+            },
+            Lead::Title(0) if brk => Lead::Expect2,
+            // The first line ends inside an inline element: its second line starts inside it.
+            Lead::Title(_) if brk => Lead::Off,
+            Lead::Title(d) if inline_start(event) => Lead::Title(d + 1),
+            Lead::Title(d) if inline_end(event) => Lead::Title(d.saturating_sub(1)),
+            Lead::Expect2 if emphasis_start => Lead::In2(1, len),
+            Lead::Expect2 => Lead::Off,
+            Lead::In2(d, start) if emphasis_start => Lead::In2(d + 1, start),
+            Lead::In2(1, start) if emphasis_end => {
+                if let Some(b) = self.current.as_mut() {
+                    b.title_emphasis = Some(start..len);
                 }
                 Lead::Off
             }
-            (Lead::In(d), Event::End(TagEnd::Emphasis | TagEnd::Strong)) => Lead::In(d - 1),
-            (lead, _) => lead,
+            Lead::In2(d, start) if emphasis_end => Lead::In2(d - 1, start),
+            lead => lead,
         };
     }
 

@@ -727,9 +727,9 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
             if schema.numberings.values().any(|n| {
                 n.entries && n.forms.contains(&crate::schema::DefiningForm::EmphasisLine)
             }) {
-                " For an entry defined by an emphasized line, write the marker inline on that \
-                 line or anywhere inline in the entry's text; plumb link writes it at the end of \
-                 the emphasized line."
+                " For an entry defined by an emphasized line (under a bold title line, the line \
+                 after it), write the marker inline on that line or anywhere inline in the \
+                 entry's text; plumb link writes it at the end of the emphasized line."
             } else {
                 ""
             }
@@ -794,7 +794,7 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
                         crate::schema::DefiningForm::ListItem => Some("list items"),
                         crate::schema::DefiningForm::Heading => None,
                         crate::schema::DefiningForm::EmphasisLine => Some(
-                            "emphasized lines (each with its text up to the next heading or definition)",
+                            "emphasized lines (each with its bold title line, if any, and its text up to the next heading or definition)",
                         ),
                     })
                     .collect();
@@ -829,7 +829,7 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
                             "a heading of level 2 to 6 that starts with it"
                         }
                         crate::schema::DefiningForm::EmphasisLine => {
-                            "a paragraph that starts with emphasized text that starts with it"
+                            "a paragraph that starts with emphasized text that starts with it, or whose first line is a bold title and whose second line starts with such emphasized text"
                         }
                     };
                     format!("{} ({what})", code(f.as_str()))
