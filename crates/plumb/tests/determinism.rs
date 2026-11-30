@@ -282,7 +282,9 @@ fn impact_generated_1000() {
     }
 }
 
+/// Copy `from` into `to` (created when missing), overwriting files that exist there.
 fn copy_dir(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap() {
         let p = entry.unwrap().path();
         let target = to.join(p.file_name().unwrap());
