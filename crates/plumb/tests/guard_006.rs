@@ -304,7 +304,9 @@ fn pre_006_corpora() -> Vec<String> {
         .into_iter()
         .filter(|r| {
             let top = r.split('/').next();
+            // Fixtures added after 006 (007: `register-precision*`) are not pre-006 corpora.
             !NEW_IN_006.iter().any(|n| top == Some(*n))
+                && !top.is_some_and(|t| t.starts_with("register-precision"))
                 && !NEW_CASES_IN_006
                     .iter()
                     .any(|n| r == n || r.starts_with(&format!("{n}/")))

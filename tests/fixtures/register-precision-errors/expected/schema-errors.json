@@ -1,0 +1,184 @@
+{
+  "description-blank.toml": [
+    {
+      "key": "mentions.path_roots[0].description",
+      "code": "missing-description"
+    }
+  ],
+  "description-missing.toml": [
+    {
+      "key": "mentions.path_roots[0].description",
+      "code": "missing-description"
+    }
+  ],
+  "dir-backslash.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "invalid-path"
+    }
+  ],
+  "dir-colon.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "invalid-path"
+    }
+  ],
+  "dir-dot.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "invalid-path"
+    }
+  ],
+  "dir-dotdot.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "invalid-path"
+    }
+  ],
+  "dir-duplicate.toml": [
+    {
+      "key": "mentions.path_roots[1].dir",
+      "code": "invalid-value"
+    }
+  ],
+  "dir-empty.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "invalid-path"
+    }
+  ],
+  "dir-empty-segment.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "invalid-path"
+    }
+  ],
+  "dir-glob.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "invalid-path"
+    }
+  ],
+  "dir-leading-slash.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "invalid-path"
+    }
+  ],
+  "dir-missing.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "missing-key"
+    }
+  ],
+  "dir-trailing-slash.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "invalid-path"
+    }
+  ],
+  "dir-whitespace.toml": [
+    {
+      "key": "mentions.path_roots[0].dir",
+      "code": "invalid-path"
+    }
+  ],
+  "forms-empty.toml": [
+    {
+      "key": "numberings.adr.forms",
+      "code": "invalid-value"
+    }
+  ],
+  "forms-not-list.toml": [
+    {
+      "key": "numberings.adr.forms",
+      "code": "invalid-value"
+    }
+  ],
+  "forms-repeated.toml": [
+    {
+      "key": "numberings.adr.forms",
+      "code": "invalid-value"
+    }
+  ],
+  "forms-unknown.toml": [
+    {
+      "key": "numberings.adr.forms",
+      "code": "invalid-value",
+      "suggestion": "emphasis-line"
+    }
+  ],
+  "roots-empty.toml": [
+    {
+      "key": "mentions.path_roots",
+      "code": "invalid-value"
+    }
+  ],
+  "roots-not-list.toml": [
+    {
+      "key": "mentions.path_roots",
+      "code": "invalid-value"
+    }
+  ],
+  "roots-not-tables.toml": [
+    {
+      "key": "mentions.path_roots",
+      "code": "invalid-value"
+    }
+  ],
+  "roots-unknown-key.toml": [
+    {
+      "key": "mentions.path_roots[0].owner",
+      "code": "unknown-key"
+    }
+  ],
+  "sections-bare-anchor.toml": [
+    {
+      "key": "numberings.adr.sections",
+      "code": "invalid-value"
+    }
+  ],
+  "sections-empty.toml": [
+    {
+      "key": "numberings.adr.sections",
+      "code": "invalid-value"
+    }
+  ],
+  "sections-entry-address.toml": [
+    {
+      "key": "numberings.adr.sections",
+      "code": "invalid-value"
+    }
+  ],
+  "sections-file-address.toml": [
+    {
+      "key": "numberings.adr.sections",
+      "code": "invalid-value"
+    }
+  ],
+  "sections-invalid-anchor.toml": [
+    {
+      "key": "numberings.adr.sections",
+      "code": "invalid-value"
+    }
+  ],
+  "sections-invalid-id.toml": [
+    {
+      "key": "numberings.adr.sections",
+      "code": "invalid-value"
+    }
+  ],
+  "sections-not-list.toml": [
+    {
+      "key": "numberings.adr.sections",
+      "code": "invalid-value"
+    }
+  ],
+  "sections-repeated.toml": [
+    {
+      "key": "numberings.adr.sections",
+      "code": "invalid-value"
+    }
+  ],
+  "valid.toml": []
+}

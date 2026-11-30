@@ -1,0 +1,92 @@
+[
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 17,
+    "value": "ADR-3",
+    "related": [
+      "docs/decisions.md:50"
+    ]
+  },
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 19,
+    "value": "ADR-5",
+    "related": [
+      "docs/decisions.md:51"
+    ]
+  },
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 22,
+    "value": "ADR-8",
+    "related": [
+      "docs/decisions.md:52"
+    ]
+  },
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 26,
+    "value": "ADR-12",
+    "related": [
+      "docs/decisions.md:53"
+    ]
+  },
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 35,
+    "value": "ADR-21",
+    "related": [
+      "docs/decisions.md:54"
+    ]
+  },
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 50,
+    "value": "ADR-3",
+    "related": [
+      "docs/decisions.md:17"
+    ]
+  },
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 51,
+    "value": "ADR-5",
+    "related": [
+      "docs/decisions.md:19"
+    ]
+  },
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 52,
+    "value": "ADR-8",
+    "related": [
+      "docs/decisions.md:22"
+    ]
+  },
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 53,
+    "value": "ADR-12",
+    "related": [
+      "docs/decisions.md:26"
+    ]
+  },
+  {
+    "rule": "numbering.duplicate",
+    "path": "docs/decisions.md",
+    "line": 54,
+    "value": "ADR-21",
+    "related": [
+      "docs/decisions.md:35"
+    ]
+  }
+]

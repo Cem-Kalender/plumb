@@ -1,0 +1,252 @@
+[
+  {
+    "path": "CLAUDE.md",
+    "line": 8,
+    "column": 27,
+    "source": "agent-root",
+    "text": "docs/decisions.md",
+    "target_with_root": "decisions-log",
+    "target_without_root": "decisions-log",
+    "case": "outside every path root"
+  },
+  {
+    "path": "CLAUDE.md",
+    "line": 10,
+    "column": 2,
+    "source": "agent-root",
+    "text": "services/billing/CLAUDE.md",
+    "target_with_root": "agent-billing",
+    "target_without_root": "agent-billing",
+    "case": "outside every path root"
+  },
+  {
+    "path": "CLAUDE.md",
+    "line": 10,
+    "column": 52,
+    "source": "agent-root",
+    "text": "services/billing/docs/decisions.md",
+    "target_with_root": "billing-decisions",
+    "target_without_root": "billing-decisions",
+    "case": "outside every path root"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 10,
+    "column": 30,
+    "source": "policy-retention",
+    "text": "docs/decisions.md",
+    "target_with_root": "decisions-log",
+    "target_without_root": "decisions-log",
+    "case": "outside every path root"
+  },
+  {
+    "path": "services/billing/CLAUDE.md",
+    "line": 10,
+    "column": 15,
+    "source": "agent-billing",
+    "text": "docs/decisions.md",
+    "target_with_root": "billing-decisions",
+    "target_without_root": "billing-decisions",
+    "case": "step 1 (the file's directory is the path root)"
+  },
+  {
+    "path": "services/billing/CLAUDE.md",
+    "line": 11,
+    "column": 13,
+    "source": "agent-billing",
+    "text": "docs/tariffs.md",
+    "target_with_root": "billing-tariffs",
+    "target_without_root": "billing-tariffs",
+    "case": "step 1 (the file's directory is the path root)"
+  },
+  {
+    "path": "services/billing/CLAUDE.md",
+    "line": 12,
+    "column": 15,
+    "source": "agent-billing",
+    "text": "docs/guide/invoicing.md",
+    "target_with_root": "billing-guide-invoicing",
+    "target_without_root": "billing-guide-invoicing",
+    "case": "step 1 (the file's directory is the path root)"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 13,
+    "column": 31,
+    "source": "billing-guide-dunning",
+    "text": "docs/runbook.md",
+    "target_with_root": "billing-runbook",
+    "target_without_root": "doc-runbook",
+    "case": "ambiguous"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 14,
+    "column": 24,
+    "source": "billing-guide-dunning",
+    "text": "docs/tariffs.md",
+    "target_with_root": "billing-tariffs",
+    "target_without_root": null,
+    "case": "sub-project only"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 15,
+    "column": 40,
+    "source": "billing-guide-dunning",
+    "text": "docs/decisions.md",
+    "target_with_root": "billing-decisions",
+    "target_without_root": "decisions-log",
+    "case": "ambiguous (reference-style link, located at the link)"
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 15,
+    "column": 23,
+    "source": "billing-guide-exports",
+    "text": "docs/overview.md",
+    "target_with_root": "billing-overview",
+    "target_without_root": "doc-overview",
+    "case": "ambiguous (table cell)"
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 16,
+    "column": 35,
+    "source": "billing-guide-exports",
+    "text": "policies/retention.md",
+    "target_with_root": "billing-retention",
+    "target_without_root": "policy-retention",
+    "case": "ambiguous (link in a table cell)"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 13,
+    "column": 24,
+    "source": "billing-guide-invoicing",
+    "text": "docs/decisions.md",
+    "target_with_root": "billing-decisions",
+    "target_without_root": "decisions-log",
+    "case": "ambiguous"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 14,
+    "column": 28,
+    "source": "billing-guide-invoicing",
+    "text": "docs/overview.md",
+    "target_with_root": "billing-overview",
+    "target_without_root": "doc-overview",
+    "case": "ambiguous"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 15,
+    "column": 34,
+    "source": "billing-guide-invoicing",
+    "text": "docs/policies.md",
+    "target_with_root": "doc-policies",
+    "target_without_root": "doc-policies",
+    "case": "root only (step 3)"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 16,
+    "column": 33,
+    "source": "billing-guide-invoicing",
+    "text": "/docs/decisions.md",
+    "target_with_root": "decisions-log",
+    "target_without_root": "decisions-log",
+    "case": "leading slash: corpus root only"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 17,
+    "column": 40,
+    "source": "billing-guide-invoicing",
+    "text": "../decisions.md",
+    "target_with_root": "billing-decisions",
+    "target_without_root": "billing-decisions",
+    "case": "step 1 with .."
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 18,
+    "column": 27,
+    "source": "billing-guide-invoicing",
+    "text": "refunds.md",
+    "target_with_root": "billing-guide-refunds",
+    "target_without_root": "billing-guide-refunds",
+    "case": "step 1"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 20,
+    "column": 19,
+    "source": "billing-guide-invoicing",
+    "text": "docs/tariffs.md",
+    "target_with_root": "billing-tariffs",
+    "target_without_root": null,
+    "case": "sub-project only (link)"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 20,
+    "column": 58,
+    "source": "billing-guide-invoicing",
+    "text": "docs/decisions.md",
+    "target_with_root": "billing-decisions#rfc-log",
+    "target_without_root": "decisions-log",
+    "case": "ambiguous (link with fragment)"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 13,
+    "column": 27,
+    "source": "billing-guide-refunds",
+    "text": "docs/glossary.md",
+    "target_with_root": "billing-glossary",
+    "target_without_root": "doc-glossary",
+    "case": "ambiguous"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 14,
+    "column": 33,
+    "source": "billing-guide-refunds",
+    "text": "policies/retention.md",
+    "target_with_root": "billing-retention",
+    "target_without_root": "policy-retention",
+    "case": "ambiguous"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 15,
+    "column": 24,
+    "source": "billing-guide-refunds",
+    "text": "CLAUDE.md",
+    "target_with_root": "agent-billing",
+    "target_without_root": "agent-root",
+    "case": "ambiguous"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 16,
+    "column": 41,
+    "source": "billing-guide-refunds",
+    "text": "docs/runbook.md",
+    "target_with_root": "billing-runbook",
+    "target_without_root": "doc-runbook",
+    "case": "ambiguous (link)"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 17,
+    "column": 53,
+    "source": "billing-guide-refunds",
+    "text": "../../../../docs/decisions.md",
+    "target_with_root": "decisions-log",
+    "target_without_root": "decisions-log",
+    "case": "step 1 up to the corpus root"
+  }
+]

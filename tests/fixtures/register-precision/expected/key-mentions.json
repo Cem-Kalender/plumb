@@ -1,0 +1,472 @@
+[
+  {
+    "path": "policies/access.md",
+    "line": 8,
+    "column": 16,
+    "source": "policy-access",
+    "numbering": "adr",
+    "key": "ADR-14",
+    "text": "ADR-14",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "policies/access.md",
+    "line": 8,
+    "column": 27,
+    "source": "policy-access",
+    "numbering": "adr",
+    "key": "ADR-23",
+    "text": "ADR-23",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "policies/archive.md",
+    "line": 8,
+    "column": 17,
+    "source": "policy-archive",
+    "numbering": "adr",
+    "key": "ADR-10",
+    "text": "ADR-10",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "policies/archive.md",
+    "line": 8,
+    "column": 25,
+    "source": "policy-archive",
+    "numbering": "adr",
+    "key": "ADR-11",
+    "text": "ADR-11",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "policies/archive.md",
+    "line": 8,
+    "column": 36,
+    "source": "policy-archive",
+    "numbering": "adr",
+    "key": "ADR-25",
+    "text": "ADR-25",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "policies/archive.md",
+    "line": 9,
+    "column": 49,
+    "source": "policy-archive",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40",
+    "target": "decisions-log",
+    "variants": [
+      "none"
+    ]
+  },
+  {
+    "path": "policies/payments.md",
+    "line": 8,
+    "column": 24,
+    "source": "policy-payments",
+    "numbering": "adr",
+    "key": "ADR-1",
+    "text": "ADR-1",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "policies/payments.md",
+    "line": 8,
+    "column": 34,
+    "source": "policy-payments",
+    "numbering": "adr",
+    "key": "ADR-30",
+    "text": "ADR-30",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "policies/payments.md",
+    "line": 9,
+    "column": 37,
+    "source": "policy-payments",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40",
+    "target": "decisions-log",
+    "variants": [
+      "none"
+    ]
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 8,
+    "column": 20,
+    "source": "policy-retention",
+    "numbering": "adr",
+    "key": "ADR-2",
+    "text": "ADR-2",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 8,
+    "column": 53,
+    "source": "policy-retention",
+    "numbering": "adr",
+    "key": "ADR-24",
+    "text": "ADR-24",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 9,
+    "column": 19,
+    "source": "policy-retention",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40",
+    "target": "decisions-log",
+    "variants": [
+      "none"
+    ]
+  },
+  {
+    "path": "policies/vendors.md",
+    "line": 8,
+    "column": 24,
+    "source": "policy-vendors",
+    "numbering": "adr",
+    "key": "ADR-15",
+    "text": "ADR-15",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "policies/vendors.md",
+    "line": 8,
+    "column": 35,
+    "source": "policy-vendors",
+    "numbering": "adr",
+    "key": "ADR-16",
+    "text": "ADR-16",
+    "target": "decisions-log#adr-log",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/credits.md",
+    "line": 8,
+    "column": 32,
+    "source": "billing-guide-credits",
+    "numbering": "rfc",
+    "key": "RFC-37",
+    "text": "RFC-37",
+    "target": "billing-decisions@RFC-37",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/credits.md",
+    "line": 8,
+    "column": 64,
+    "source": "billing-guide-credits",
+    "numbering": "rfc",
+    "key": "RFC-38",
+    "text": "RFC-38",
+    "target": "billing-decisions@RFC-38",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/credits.md",
+    "line": 9,
+    "column": 17,
+    "source": "billing-guide-credits",
+    "numbering": "rfc",
+    "key": "RFC-20",
+    "text": "RFC-20",
+    "target": "billing-decisions@RFC-20",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/credits.md",
+    "line": 9,
+    "column": 25,
+    "source": "billing-guide-credits",
+    "numbering": "rfc",
+    "key": "RFC-39",
+    "text": "RFC-39",
+    "target": "billing-decisions@RFC-39",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 8,
+    "column": 18,
+    "source": "billing-guide-dunning",
+    "numbering": "rfc",
+    "key": "RFC-9",
+    "text": "RFC-9",
+    "target": "billing-decisions@RFC-9",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 8,
+    "column": 25,
+    "source": "billing-guide-dunning",
+    "numbering": "rfc",
+    "key": "RFC-10",
+    "text": "RFC-10",
+    "target": "billing-decisions@RFC-10",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 8,
+    "column": 36,
+    "source": "billing-guide-dunning",
+    "numbering": "rfc",
+    "key": "RFC-32",
+    "text": "RFC-32",
+    "target": "billing-decisions@RFC-32",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 8,
+    "column": 61,
+    "source": "billing-guide-dunning",
+    "numbering": "rfc",
+    "key": "RFC-25",
+    "text": "RFC-25",
+    "target": "billing-decisions@RFC-25",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 8,
+    "column": 16,
+    "source": "billing-guide-exports",
+    "numbering": "rfc",
+    "key": "RFC-18",
+    "text": "RFC-18",
+    "target": "billing-decisions@RFC-18",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 8,
+    "column": 27,
+    "source": "billing-guide-exports",
+    "numbering": "rfc",
+    "key": "RFC-19",
+    "text": "RFC-19",
+    "target": "billing-decisions@RFC-19",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 8,
+    "column": 71,
+    "source": "billing-guide-exports",
+    "numbering": "rfc",
+    "key": "RFC-33",
+    "text": "RFC-33",
+    "target": "billing-decisions@RFC-33",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 9,
+    "column": 29,
+    "source": "billing-guide-exports",
+    "numbering": "rfc",
+    "key": "RFC-35",
+    "text": "RFC-35",
+    "target": "billing-decisions@RFC-35",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 9,
+    "column": 64,
+    "source": "billing-guide-exports",
+    "numbering": "rfc",
+    "key": "RFC-40",
+    "text": "RFC-40",
+    "target": "billing-decisions@RFC-40",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 8,
+    "column": 22,
+    "source": "billing-guide-invoicing",
+    "numbering": "rfc",
+    "key": "RFC-12",
+    "text": "RFC-12",
+    "target": "billing-decisions@RFC-12",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 8,
+    "column": 60,
+    "source": "billing-guide-invoicing",
+    "numbering": "rfc",
+    "key": "RFC-14",
+    "text": "RFC-14",
+    "target": "billing-decisions@RFC-14",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 8,
+    "column": 16,
+    "source": "billing-guide-refunds",
+    "numbering": "rfc",
+    "key": "RFC-15",
+    "text": "RFC-15",
+    "target": "billing-decisions@RFC-15",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 8,
+    "column": 24,
+    "source": "billing-guide-refunds",
+    "numbering": "rfc",
+    "key": "RFC-16",
+    "text": "RFC-16",
+    "target": "billing-decisions@RFC-16",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 8,
+    "column": 35,
+    "source": "billing-guide-refunds",
+    "numbering": "rfc",
+    "key": "RFC-17",
+    "text": "RFC-17",
+    "target": "billing-decisions@RFC-17",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 8,
+    "column": 63,
+    "source": "billing-guide-refunds",
+    "numbering": "rfc",
+    "key": "RFC-8",
+    "text": "RFC-8",
+    "target": "billing-decisions@RFC-8",
+    "variants": [
+      "us2",
+      "plumb"
+    ]
+  }
+]
