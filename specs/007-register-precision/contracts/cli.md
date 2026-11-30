@@ -6,7 +6,9 @@ Covers spec FR-003, FR-022, FR-024, FR-030–FR-032. Delta to 006's
 ## Commands
 
 No command, argument, exit code or JSON field is added or changed (one new `rename-id` refusal,
-FR-008). What changes, only for schemas that use the new keys:
+FR-008). What changes, only for schemas that use the new keys (apart from the entry fingerprint fix, spec
+FR-011, which applies to every schema with `entries = true` and can change `stale`, `lock`, the
+stop hook and the written lock and snapshot once for an affected 0.1.2 lock):
 
 | Command | Change |
 |---------|--------|

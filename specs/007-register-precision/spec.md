@@ -75,7 +75,7 @@ nothing.
 
 - Q: Should a path mention's JSON output say which resolution step (file directory, path root,
   corpus root) matched? → A: No. The mentioned item and the matched text already identify the
-  mention; no output field is added, so outputs for schemas without the new keys stay
+  mention; no output field is added, so path mention outputs for schemas without the new keys stay
   byte-identical (FR-024, FR-030).
 - Q: How often is `numbering.unknown-section` reported, and with what suggestion? → A: Once per
   (numbering, address), in (numbering, address) order, at `plumb.toml` line 1 with the address as
