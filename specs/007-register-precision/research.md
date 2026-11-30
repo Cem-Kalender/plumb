@@ -57,7 +57,11 @@ the matching `End`, recording the end offset. Any other first event (text, code 
 inline HTML) leaves it `None`. Only top-level paragraphs are considered by the recognizer
 (006 container rule, `TextBlock.top_level`). `defined_key` for the `EmphasisLine` form matches the
 key at the trimmed start of the block text, as for other forms (including the code-span case),
-and requires the match end ≤ `lead_emphasis.end` (spec FR-010 (c)).
+and requires the match end ≤ `lead_emphasis.end` (spec FR-010 (c)). (0.1.4 amendment: a second
+field `title_emphasis` records the second line's leading emphasis after a bold title line, by the
+same state machine continued past the title; it moves to the second line only when the source
+from the paragraph's start to the first break holds no line ending, so any inline construct whose
+source spans a line ending cancels it; see data-model.md.)
 
 **Rationale**: pulldown-cmark already delivers the emphasis events in the single pass; recording
 one range costs nothing for other blocks and needs no second parse.

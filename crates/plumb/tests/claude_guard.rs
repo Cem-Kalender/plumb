@@ -970,7 +970,7 @@ fn host_text_reads_each_documented_shape() {
 // ---- the duplicate-run guard: GitHub Copilot (T037, contracts/hosts/claude-code.md §2) ----
 
 /// Copilot's own plumb stop hook as `plumb plugin --host copilot` writes it for the root `.`.
-const COPILOT_HOOK: &str = "{\n  \"version\": 1,\n  \"hooks\": {\n    \"agentStop\": [\n      {\n        \"type\": \"command\",\n        \"bash\": \"plumb --expect-version 0.1.3 --project-dir \\\"$(git rev-parse --show-toplevel)\\\" --root \\\".\\\" hook copilot stop\",\n        \"timeoutSec\": 60\n      }\n    ]\n  }\n}\n";
+const COPILOT_HOOK: &str = "{\n  \"version\": 1,\n  \"hooks\": {\n    \"agentStop\": [\n      {\n        \"type\": \"command\",\n        \"bash\": \"plumb --expect-version 0.1.4 --project-dir \\\"$(git rev-parse --show-toplevel)\\\" --root \\\".\\\" hook copilot stop\",\n        \"timeoutSec\": 60\n      }\n    ]\n  }\n}\n";
 
 /// `.github/hooks/plumb.json` below the setup's directory with `content`.
 fn with_copilot_hook(s: Setup, content: &str) -> Setup {
@@ -1154,7 +1154,7 @@ fn cursor_payload(name: &str) -> PathBuf {
 
 /// Cursor's own plumb stop hook in `.cursor/hooks.json` (as `plumb plugin --host cursor`
 /// writes it, plus a user entry).
-const CURSOR_HOOKS: &str = r#"{"version": 1, "hooks": {"stop": [{"command": "echo mine"}, {"command": "plumb --expect-version 0.1.3 --root \"kb\" hook cursor stop", "timeout": 60, "loop_limit": 5}]}}"#;
+const CURSOR_HOOKS: &str = r#"{"version": 1, "hooks": {"stop": [{"command": "echo mine"}, {"command": "plumb --expect-version 0.1.4 --root \"kb\" hook cursor stop", "timeout": 60, "loop_limit": 5}]}}"#;
 
 fn cursor_project(hooks: Option<&str>) -> common::hosts::HostProject {
     let p = common::hosts::project(Some("payment-terms-limits"));

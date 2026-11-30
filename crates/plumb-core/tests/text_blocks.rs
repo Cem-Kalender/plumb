@@ -331,3 +331,187 @@ fn lead_emphasis_of_paragraphs() {
     assert_eq!(locate(&d, &src, 1, "RFC-12"), (9, 2));
     assert_eq!(locate(&d, &src, 4, "RFC-12"), (15, 4));
 }
+
+const TITLES: &str = "---
+id: rule-t
+type: rule
+title: T
+---
+
+## Title lines
+
+**Records are kept for seven years.**
+*RFC-12 · accepted*
+
+**Retention rules** (who may delete what)
+*RFC-13 · accepted*
+
+***Bold italic title***
+**RFC-14**
+
+__Underscored title__  
+_RFC-15 · hard break_
+
+**Title with `code`**
+*`RFC-16` · accepted*
+
+**Three lines**
+Plain second line.
+*RFC-17 · third line*
+
+Plain first line.
+*RFC-18 · second line*
+
+*Italic title*
+*RFC-19 · second line*
+
+**Title**
+See *RFC-20*
+
+**Broken
+title**
+*RFC-21*
+
+**Title** [link
+text](#x)
+*RFC-22*
+
+**Title**
+[*RFC-23*](#x)
+
+> **Quoted title**
+> *RFC-24*
+
+**Title** `code
+span`
+*RFC-25*
+
+**Title** <span
+class=\"x\">y</span>
+*RFC-26*
+
+**Title** <!-- a
+b -->
+*RFC-27*
+
+**Title `code
+span`**
+*RFC-28*
+
+**Title** `one-line code` <!-- one-line comment -->
+*RFC-29*
+
+**Title** [x](
+/u)
+*RFC-30*
+
+**Title** [x](/u \"a
+b\")
+*RFC-31*
+
+**Title [x](
+/u)**
+*RFC-32*
+
+**Title** ![x](
+/u.png)
+*RFC-33*
+
+**Title** [x][
+r]
+*RFC-34*
+
+[r]: /u
+
+  **Indented title** [x](/u)
+*RFC-35*
+";
+
+/// 0.1.4 (007 FR-010 (b) rule 2, contracts/syntax.md "Emphasis-line definitions"): the
+/// block-text range of the second line's leading emphasis when the first line starts with
+/// strong emphasis (a title); `None` for every other block.
+#[test]
+fn title_emphasis_of_paragraphs() {
+    let d = doc(TITLES);
+    let got: Vec<(&str, Option<&str>)> = d
+        .text_blocks
+        .iter()
+        .map(|b| {
+            (
+                b.text.as_str(),
+                b.title_emphasis
+                    .as_ref()
+                    .map(|r| &b.text[r.start as usize..r.end as usize]),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Title lines", None),
+            (
+                "Records are kept for seven years. RFC-12 · accepted",
+                Some("RFC-12 · accepted")
+            ),
+            (
+                "Retention rules (who may delete what) RFC-13 · accepted",
+                Some("RFC-13 · accepted")
+            ),
+            ("Bold italic title RFC-14", Some("RFC-14")),
+            (
+                "Underscored title RFC-15 · hard break",
+                Some("RFC-15 · hard break")
+            ),
+            ("Title with \0 \0 · accepted", Some("\0 · accepted")),
+            ("Three lines Plain second line. RFC-17 · third line", None),
+            ("Plain first line. RFC-18 · second line", None),
+            ("Italic title RFC-19 · second line", None),
+            ("Title See RFC-20", None),
+            ("Broken title RFC-21", None),
+            ("Title link text RFC-22", None),
+            ("Title RFC-23", None),
+            ("Quoted title RFC-24", Some("RFC-24")),
+            // 0.1.4 review: a line ending inside one inline event (a multi-line code span,
+            // inline HTML, a comment) on the first line or in the title: the key is on line 3.
+            ("Title \0 RFC-25", None),
+            ("Title \0y\0 RFC-26", None),
+            ("Title \0 RFC-27", None),
+            ("Title \0 RFC-28", None),
+            ("Title \0 \0 RFC-29", Some("RFC-29")),
+            // Round 2: a link or image whose destination, title or label spans a line ending.
+            ("Title x RFC-30", None),
+            ("Title x RFC-31", None),
+            ("Title x RFC-32", None),
+            ("Title \0 RFC-33", None),
+            ("Title x RFC-34", None),
+            // An indented paragraph with a one-line link: leading spaces are no line ending.
+            ("Indented title x RFC-35", Some("RFC-35")),
+        ]
+    );
+    // The key maps to its source position on the second line.
+    let src = plumb_core::normalize(TITLES);
+    assert_eq!(locate(&d, &src, 1, "RFC-12"), (10, 2));
+    assert_eq!(locate(&d, &src, 2, "RFC-13"), (13, 2));
+    // `title_line_end`: the end of the second physical line (round 3).
+    let b = &d.text_blocks[1];
+    assert!(src[..b.title_line_end].ends_with("\n*RFC-12 · accepted*"));
+    assert_eq!(&src[b.title_line_end..b.title_line_end + 1], "\n");
+}
+
+/// 0.1.4 review round 2: with CRLF line endings, a link destination spanning a line on the first
+/// line still cancels the title-line rule, and a plain title line still defines.
+#[test]
+fn title_emphasis_with_crlf() {
+    let src = "---\r\nid: rule-t\r\ntype: rule\r\ntitle: T\r\n---\r\n\r\n**Title** [x](\r\n/u)\r\n*RFC-30*\r\n\r\n**Title**\r\n*RFC-31*\r\n";
+    let d = doc(src);
+    let got: Vec<Option<&str>> = d
+        .text_blocks
+        .iter()
+        .map(|b| {
+            b.title_emphasis
+                .as_ref()
+                .map(|r| &b.text[r.start as usize..r.end as usize])
+        })
+        .collect();
+    assert_eq!(got, [None, Some("RFC-31")]);
+}

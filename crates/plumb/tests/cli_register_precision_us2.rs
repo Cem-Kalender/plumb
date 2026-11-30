@@ -515,12 +515,12 @@ fn numbered_items(root: &Path) -> String {
 /// entry's marker goes.
 #[test]
 fn guide_names_emphasized_line_entries() {
-    let marker_sentence = " For an entry defined by an emphasized line, write the marker inline on that line or anywhere inline in the entry's text; plumb link writes it at the end of the emphasized line.";
+    let marker_sentence = " For an entry defined by an emphasized line (under a bold title line, the line after it), write the marker inline on that line or anywhere inline in the entry's text; plumb link writes it at the end of the emphasized line.";
     let dir = variant("us2");
     let section = numbered_items(dir.path());
     assert!(
         section.contains(
-            "- Entries: emphasized lines (each with its text up to the next heading or definition), addressed as `billing-decisions@<key>`\n"
+            "- Entries: emphasized lines (each with its bold title line, if any, and its text up to the next heading or definition), addressed as `billing-decisions@<key>`\n"
         ),
         "{section}"
     );
@@ -535,7 +535,7 @@ fn guide_names_emphasized_line_entries() {
     let section = numbered_items(dir.path());
     assert!(
         section.contains(
-            "- Entries: table rows, list items and emphasized lines (each with its text up to the next heading or definition), addressed as `billing-decisions@<key>`\n"
+            "- Entries: table rows, list items and emphasized lines (each with its bold title line, if any, and its text up to the next heading or definition), addressed as `billing-decisions@<key>`\n"
         ),
         "{section}"
     );
@@ -548,7 +548,7 @@ fn guide_names_emphasized_line_entries() {
     let section = numbered_items(dir.path());
     assert!(
         section.contains(
-            "- Entries: table rows and emphasized lines (each with its text up to the next heading or definition), addressed as `billing-decisions@<key>`\n"
+            "- Entries: table rows and emphasized lines (each with its bold title line, if any, and its text up to the next heading or definition), addressed as `billing-decisions@<key>`\n"
         ),
         "{section}"
     );

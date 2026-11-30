@@ -49,19 +49,22 @@ declared:
   `` `table-row` `` (a table row whose first cell starts with the key), `` `list-item` `` (a
   top-level list item that starts with it), `` `heading` `` (a heading of level 2 to 6 that starts
   with it), `` `emphasis-line` `` (a paragraph that starts with emphasized text that starts with
-  it), in that order, joined by `; `, ending with: `A key at the start of any other block is a
+  it, or whose first line is a bold title and whose second line starts with such emphasized text;
+  0.1.4), in that order, joined by `; `, ending with: `A key at the start of any other block is a
   citation.`
 - with `sections`: `- Definitions only in: <addresses, sorted, as code spans>. A key elsewhere in
   those registers is a citation.`
 - with `entries = true` and `emphasis-line` in `forms`: the per-numbering line reads
   ``- Entries: <list>, addressed as `<register>@<key>` `` (the 0.1.2 suffix kept), where `<list>`
   names, for the listed forms in table order, `table rows`, `list items` and `emphasized lines
-  (each with its text up to the next heading or definition)`, joined by `, ` with ` and ` before
-  the last (e.g. `table rows and emphasized lines (…)`; with `forms = ["emphasis-line"]` alone:
-  `emphasized lines (…)`); and the entries paragraph gains, after its sentence on markers, the sentence: `For
-  an entry defined by an emphasized line, write the marker inline on that line or anywhere inline
-  in the entry's text; plumb link writes it at the end of the emphasized line.` For every other
-  numbering both texts are 0.1.2's byte for byte.
+  (each with its bold title line, if any, and its text up to the next heading or definition)`,
+  joined by `, ` with ` and ` before the last (e.g. `table rows and emphasized lines (…)`; with
+  `forms = ["emphasis-line"]` alone: `emphasized lines (…)`); and the entries paragraph gains,
+  after its sentence on markers, the sentence: `For an entry defined by an emphasized line (under
+  a bold title line, the line after it), write the marker inline on that line or anywhere inline
+  in the entry's text; plumb link writes it at the end of the emphasized line.` (0.1.4: the
+  parenthetical and `bold title line, if any, and` in `<list>` were added with the title-line
+  layout.) For every other numbering both texts are 0.1.2's byte for byte.
 
 Fix texts (only when any `entries = true` numbering of which the document is a register lists
 `emphasis-line`, the condition of research R4; otherwise 0.1.2's): in both variants of

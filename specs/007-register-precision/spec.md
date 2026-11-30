@@ -334,6 +334,25 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
   key token followed by a token boundary inside the element (006 contract "Definitions": code
   spans and links inside the emphasis are rendered as their text). The key's position is the
   match.
+
+  *0.1.4 amendment (2026-11-30)*: condition (b) also holds in a second position, the title-line
+  layout of real registers (a bold title line, then the emphasized key line in the same
+  paragraph). A paragraph satisfying (a) defines a key when EITHER (1) (b) and (c) hold as written
+  above, OR (2) its first line starts with strong emphasis (a title: its first inline element,
+  with no text before it, is strong emphasis, or emphasis whose content starts with strong
+  emphasis as in `***Title***`; the element holds no line break; any text may follow it on that
+  line; the paragraph's source up to that first break holds no line ending, so any inline
+  construct whose source spans a line ending there cancels (2)), and its
+  second line (after the first soft or hard line break, which lies outside every inline element)
+  satisfies (b) and (c) for its own first inline element (emphasis or strong
+  emphasis with no text before it on that line, whose rendered text, trimmed, starts with a key
+  token followed by a token boundary inside the element); the key must start on the second
+  physical line (in the source, no line ending between the first break and the key). Only these
+  two positions count: an
+  emphasized key at the start of a third or later line, or on a second line after a first line
+  that does not start with strong emphasis, is a citation. (1) is tried first; a paragraph defines
+  at most one key. The key's position is the match (on the second line for (2)). Schemas without
+  `emphasis-line` are unaffected.
 - **FR-011**: The `emphasis-line` form is **opt-in**: it is not in the default `forms`. A schema
   that does not list it gets exactly 0.1.2's definitions, citations, findings, entries, lock and
   snapshot, with one deliberate exception: the entry fingerprint fix (a table-row or list-item
@@ -348,6 +367,10 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
   of the document (the managed block excluded, 006/FR-002). Nothing else ends it: thematic breaks,
   HTML blocks, tables and emphasized paragraphs that define nothing stay inside. Trailing blank
   lines belong to it and are removed by 001 canonicalization.
+  *0.1.4 amendment (2026-11-30)*: for a definition by FR-010 (2) the range starts at its
+  paragraph's first byte, so the title line belongs to the entry; an entry that ends at the next
+  counting definition ends at the start of that definition's paragraph (block), never at its key,
+  so it never includes the next decision's title line (0.1.3 already cut at the block start).
 - **FR-013**: An inline reference marker (inside a paragraph, table row or list item) anywhere in
   an emphasis-line entry's text (FR-012) MUST be that entry's marker (006/FR-053 extended to this
   form); `plumb link <entry> <type> <target>` writes it at the end of the defining paragraph's
