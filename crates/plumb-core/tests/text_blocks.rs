@@ -492,6 +492,10 @@ fn title_emphasis_of_paragraphs() {
     let src = plumb_core::normalize(TITLES);
     assert_eq!(locate(&d, &src, 1, "RFC-12"), (10, 2));
     assert_eq!(locate(&d, &src, 2, "RFC-13"), (13, 2));
+    // `title_line_end`: the end of the second physical line (round 3).
+    let b = &d.text_blocks[1];
+    assert!(src[..b.title_line_end].ends_with("\n*RFC-12 · accepted*"));
+    assert_eq!(&src[b.title_line_end..b.title_line_end + 1], "\n");
 }
 
 /// 0.1.4 review round 2: with CRLF line endings, a link destination spanning a line on the first

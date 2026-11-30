@@ -467,3 +467,90 @@ fn title_line_entry_ranges() {
     );
     assert_eq!(findings(&corpus), []);
 }
+
+/// 0.1.4 review round 3: under the title-line rule the key must start on the second physical
+/// line. Second-line emphasis that opens with a hard break or with content rendering as
+/// whitespace or nothing, then a line ending, puts the key on line 3: a citation. Rule 1 keeps
+/// 0.1.3's behaviour (`RFC-98`, `RFC-99` define).
+const LINE_THREE: &str = "---
+id: rule-log
+type: rule
+title: Log
+---
+# Log
+
+**T**
+*\\
+RFC-89*
+
+**T**
+*&#32;
+RFC-92*
+
+**T**
+*&nbsp;
+RFC-93*
+
+**T**
+*&#32;  
+RFC-94*
+
+**T**
+***\\
+RFC-95***
+
+**T**
+*[](
+/u)RFC-96*
+
+**T**
+*RFC-97 · on the second line*
+
+*&#32;
+RFC-98 · x*
+
+*\\
+RFC-99 · x*
+";
+
+#[test]
+fn title_line_key_starts_on_the_second_line() {
+    let e = DefiningForm::EmphasisLine;
+    for (name, text) in [
+        ("lf", LINE_THREE.to_string()),
+        ("crlf", LINE_THREE.replace('\n', "\r\n")),
+    ] {
+        let corpus = corpus_with(&rfc("\"emphasis-line\"", ""), &[("rules/log.md", &text)]);
+        let got: Vec<(String, u32)> = definitions(&corpus)
+            .into_iter()
+            .map(|d| {
+                assert_eq!(d.3, e);
+                (d.1, d.2)
+            })
+            .collect();
+        let want: Vec<(String, u32)> = [("RFC-97", 33), ("RFC-98", 36), ("RFC-99", 39)]
+            .into_iter()
+            .map(|(k, l)| (k.to_string(), l))
+            .collect();
+        assert_eq!(got, want, "{name}");
+        let undefined: Vec<(String, u32)> = findings(&corpus)
+            .into_iter()
+            .map(|(r, l, v)| {
+                assert_eq!(r, "citation.undefined");
+                (v, l)
+            })
+            .collect();
+        let want: Vec<(String, u32)> = [
+            ("RFC-89", 10),
+            ("RFC-92", 14),
+            ("RFC-93", 18),
+            ("RFC-94", 22),
+            ("RFC-95", 26),
+            ("RFC-96", 30),
+        ]
+        .into_iter()
+        .map(|(k, l)| (k.to_string(), l))
+        .collect();
+        assert_eq!(undefined, want, "{name}");
+    }
+}

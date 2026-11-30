@@ -26,8 +26,10 @@ text before it on that line). The first line ends at that break only when the pa
 before it holds no line ending: any inline construct whose source spans a line ending (a code
 span, inline HTML or an HTML comment, a link or image destination, title or reference label), in
 the title or after it, puts the key on a later line, and the paragraph defines nothing by this
-layout. The first
-line is tried first; at most one definition per paragraph. A key at the start of a third or later
+layout. The key must start on the second physical line: when the second line's emphasis opens
+with a hard break or with content that renders as whitespace or nothing (`*\`, `*&#32;`,
+`*&nbsp;`, an empty link whose destination spans a line ending) and the key follows on a later
+line, the paragraph defines nothing by this layout. The first line is tried first; at most one definition per paragraph. A key at the start of a third or later
 line, or on a second line after a first line that does not start with strong emphasis, is a
 citation.
 
@@ -63,6 +65,11 @@ citation.
 | `**Title [x](` + line break + `/u)**` + line break + `*RFC-12*` | no (inside the title) |
 | `**Title** ![x](` + line break + `/u.png)` + line break + `*RFC-12*` | no (image destination) |
 | `**Title** [x][` + line break + `r]` + line break + `*RFC-12*` (with `[r]: /u`) | no (reference label) |
+| `**Title**` + line break + `*\` + line break + `RFC-12*` | no (the key starts on line 3, after a hard break inside the emphasis) |
+| `**Title**` + line break + `*&#32;` + line break + `RFC-12*` | no (line 2's emphasis renders as a space before the key on line 3; also with `&nbsp;`, CRLF, or a two-space hard break) |
+| `**Title**` + line break + `***\` + line break + `RFC-12***` | no (key on line 3) |
+| `**Title**` + line break + `*[](` + line break + `/u)RFC-12*` | no (key on line 3 after an empty link) |
+| `*\` + line break + `RFC-12 · x*` | yes (rule 1, unchanged from 0.1.3: the first line's emphasis is read as rendered text) |
 | ``**Title `a`` + line break + `` b`** `` + line break + `*RFC-12*` | no (the title holds a line ending) |
 
 The key's position (line, column, `Definition.at`) is the match. A key token at the start of an

@@ -880,7 +880,9 @@ fn defined_key(
         (DefiningForm::EmphasisLine, Some(r)) => key_at(m, doc, bi, block, 0, r.end as usize)
             .or_else(|| {
                 let r = block.title_emphasis.as_ref()?;
+                // The key must start on the second physical line.
                 key_at(m, doc, bi, block, r.start as usize, r.end as usize)
+                    .filter(|(_, at)| *at < block.title_line_end)
             }),
         _ => key_at(m, doc, bi, block, 0, usize::MAX),
     }

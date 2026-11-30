@@ -346,7 +346,9 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
   second line (after the first soft or hard line break, which lies outside every inline element)
   satisfies (b) and (c) for its own first inline element (emphasis or strong
   emphasis with no text before it on that line, whose rendered text, trimmed, starts with a key
-  token followed by a token boundary inside the element). Only these two positions count: an
+  token followed by a token boundary inside the element); the key must start on the second
+  physical line (in the source, no line ending between the first break and the key). Only these
+  two positions count: an
   emphasized key at the start of a third or later line, or on a second line after a first line
   that does not start with strong emphasis, is a citation. (1) is tried first; a paragraph defines
   at most one key. The key's position is the match (on the second line for (2)). Schemas without

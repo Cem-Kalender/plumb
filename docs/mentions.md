@@ -274,8 +274,8 @@ Many registers put a bold title line above the key line, in the same paragraph (
 
 Such a paragraph defines the key of its second line: its first line starts with strong emphasis
 (`**…**` or `__…__`, also `***…***`; any text may follow it on that line), and its second line
-starts with emphasis whose text starts with the key, by the rules above. Only the first and the
-second line count: an emphasized key at the start of a third line, or on the second line after a
+starts with emphasis whose text starts with the key, by the rules above; the key must start on
+the second physical line. Only the first and the second line count: an emphasized key at the start of a third line, or on the second line after a
 first line that is not a bold title (plain text, or `*italic*`), is a citation. A key at the start
 of the first line wins; a paragraph defines at most one key.
 

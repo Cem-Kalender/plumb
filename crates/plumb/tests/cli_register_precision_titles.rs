@@ -343,6 +343,10 @@ fn hidden_line_ending_on_the_first_line_is_no_title() {
     register.push_str("\n**T [x](\n/u)**\n*RFC-17*\n");
     register.push_str("\n**T** ![x](\n/u.png)\n*RFC-18*\n");
     register.push_str("\n**T** [x][\nr]\n*RFC-32*\n\n[r]: /u\n");
+    // Round 3: the second line's emphasis opens with a hard break or blank content.
+    register.push_str("\n**T**\n*\\\nRFC-89*\n");
+    register.push_str("\n**T**\n*&#32;\nRFC-92*\n");
+    register.push_str("\n**T**\n*&nbsp;\nRFC-93*\n");
     std::fs::write(root.join(REGISTER), register).unwrap();
     let (code, v) = json_of(&["mentions", "--all"], root);
     assert_eq!(code, 0, "{v}");
@@ -363,6 +367,9 @@ fn hidden_line_ending_on_the_first_line_is_no_title() {
             (json!("RFC-17"), json!(61)),
             (json!("RFC-18"), json!(65)),
             (json!("RFC-32"), json!(69)),
+            (json!("RFC-89"), json!(75)),
+            (json!("RFC-92"), json!(79)),
+            (json!("RFC-93"), json!(83)),
         ]
     );
     let (_, g) = json_of(&["graph"], root);

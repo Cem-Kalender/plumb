@@ -163,6 +163,10 @@ pub struct TextBlock {
     /// soft or hard break outside any inline element) starts with emphasis or strong emphasis,
     /// the block-text range of that (outermost) second-line element; `None` otherwise.
     pub title_emphasis: Option<Range<u32>>,
+    /// 0.1.4: with `title_emphasis`, the source offset where the paragraph's second physical
+    /// line ends (its line ending, or the end of the source); a key by the title-line rule must
+    /// start before it. 0 otherwise.
+    pub title_line_end: usize,
 }
 
 /// 003 data-model.md `MentionMarker.scope`.
@@ -258,10 +262,12 @@ enum Lead {
     /// nesting depth of inline elements. A break at depth 0 ends the first line; one inside an
     /// element ends the recognition.
     Title(u32),
-    /// 0.1.4: the first line ended after a title: the second line's first inline event decides.
-    Expect2,
-    /// 0.1.4: inside the second line's leading emphasis (nesting depth, block-text start).
-    In2(u32, u32),
+    /// 0.1.4: the first line ended after a title: the second line's first inline event decides
+    /// (source offset where the second line ends).
+    Expect2(usize),
+    /// 0.1.4: inside the second line's leading emphasis (nesting depth, block-text start,
+    /// source offset where the second line ends).
+    In2(u32, u32, usize),
 }
 
 /// 0.1.4: the start of an inline element that can hold a line break.
@@ -563,23 +569,29 @@ impl TextCollector {
                             .is_some_and(|t| !t.contains(['\n', '\r']))
                     }) =>
             {
-                Lead::Expect2
+                // The second line: from the break's end to the next line ending.
+                let end = src
+                    .get(range.end..)
+                    .and_then(|t| t.find(['\n', '\r']))
+                    .map_or(src.len(), |i| range.end + i);
+                Lead::Expect2(end)
             }
             // The first line ends inside an inline element (its second line starts inside it),
             // or earlier than this break.
             Lead::Title(_) if brk => Lead::Off,
             Lead::Title(d) if inline_start(event) => Lead::Title(d + 1),
             Lead::Title(d) if inline_end(event) => Lead::Title(d.saturating_sub(1)),
-            Lead::Expect2 if emphasis_start => Lead::In2(1, len),
-            Lead::Expect2 => Lead::Off,
-            Lead::In2(d, start) if emphasis_start => Lead::In2(d + 1, start),
-            Lead::In2(1, start) if emphasis_end => {
+            Lead::Expect2(end) if emphasis_start => Lead::In2(1, len, end),
+            Lead::Expect2(_) => Lead::Off,
+            Lead::In2(d, start, end) if emphasis_start => Lead::In2(d + 1, start, end),
+            Lead::In2(1, start, end) if emphasis_end => {
                 if let Some(b) = self.current.as_mut() {
                     b.title_emphasis = Some(start..len);
+                    b.title_line_end = end;
                 }
                 Lead::Off
             }
-            Lead::In2(d, start) if emphasis_end => Lead::In2(d - 1, start),
+            Lead::In2(d, start, end) if emphasis_end => Lead::In2(d - 1, start, end),
             lead => lead,
         };
     }
