@@ -1,0 +1,206 @@
+---
+source: crates/plumb/tests/cli_mentions.rs
+expression: got
+---
+[
+  {
+    "path": "CLAUDE.md",
+    "line": 8,
+    "column": 27,
+    "source": "agent-root",
+    "target": "decisions-log",
+    "text": "docs/decisions.md"
+  },
+  {
+    "path": "CLAUDE.md",
+    "line": 10,
+    "column": 2,
+    "source": "agent-root",
+    "target": "agent-billing",
+    "text": "services/billing/CLAUDE.md"
+  },
+  {
+    "path": "CLAUDE.md",
+    "line": 10,
+    "column": 52,
+    "source": "agent-root",
+    "target": "billing-decisions",
+    "text": "services/billing/docs/decisions.md"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 10,
+    "column": 30,
+    "source": "policy-retention",
+    "target": "decisions-log",
+    "text": "docs/decisions.md"
+  },
+  {
+    "path": "services/billing/CLAUDE.md",
+    "line": 10,
+    "column": 15,
+    "source": "agent-billing",
+    "target": "billing-decisions",
+    "text": "docs/decisions.md"
+  },
+  {
+    "path": "services/billing/CLAUDE.md",
+    "line": 11,
+    "column": 13,
+    "source": "agent-billing",
+    "target": "billing-tariffs",
+    "text": "docs/tariffs.md"
+  },
+  {
+    "path": "services/billing/CLAUDE.md",
+    "line": 12,
+    "column": 15,
+    "source": "agent-billing",
+    "target": "billing-guide-invoicing",
+    "text": "docs/guide/invoicing.md"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 13,
+    "column": 31,
+    "source": "billing-guide-dunning",
+    "target": "billing-runbook",
+    "text": "docs/runbook.md"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 14,
+    "column": 24,
+    "source": "billing-guide-dunning",
+    "target": "billing-tariffs",
+    "text": "docs/tariffs.md"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 15,
+    "column": 40,
+    "source": "billing-guide-dunning",
+    "target": "billing-decisions",
+    "text": "docs/decisions.md"
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 15,
+    "column": 23,
+    "source": "billing-guide-exports",
+    "target": "billing-overview",
+    "text": "docs/overview.md"
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 16,
+    "column": 35,
+    "source": "billing-guide-exports",
+    "target": "billing-retention",
+    "text": "policies/retention.md"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 13,
+    "column": 24,
+    "source": "billing-guide-invoicing",
+    "target": "billing-decisions",
+    "text": "docs/decisions.md"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 14,
+    "column": 28,
+    "source": "billing-guide-invoicing",
+    "target": "billing-overview",
+    "text": "docs/overview.md"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 15,
+    "column": 34,
+    "source": "billing-guide-invoicing",
+    "target": "doc-policies",
+    "text": "docs/policies.md"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 16,
+    "column": 33,
+    "source": "billing-guide-invoicing",
+    "target": "decisions-log",
+    "text": "/docs/decisions.md"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 17,
+    "column": 40,
+    "source": "billing-guide-invoicing",
+    "target": "billing-decisions",
+    "text": "../decisions.md"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 18,
+    "column": 27,
+    "source": "billing-guide-invoicing",
+    "target": "billing-guide-refunds",
+    "text": "refunds.md"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 20,
+    "column": 19,
+    "source": "billing-guide-invoicing",
+    "target": "billing-tariffs",
+    "text": "docs/tariffs.md"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 20,
+    "column": 58,
+    "source": "billing-guide-invoicing",
+    "target": "billing-decisions#rfc-log",
+    "text": "docs/decisions.md"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 13,
+    "column": 27,
+    "source": "billing-guide-refunds",
+    "target": "billing-glossary",
+    "text": "docs/glossary.md"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 14,
+    "column": 33,
+    "source": "billing-guide-refunds",
+    "target": "billing-retention",
+    "text": "policies/retention.md"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 15,
+    "column": 24,
+    "source": "billing-guide-refunds",
+    "target": "agent-billing",
+    "text": "CLAUDE.md"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 16,
+    "column": 41,
+    "source": "billing-guide-refunds",
+    "target": "billing-runbook",
+    "text": "docs/runbook.md"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 17,
+    "column": 53,
+    "source": "billing-guide-refunds",
+    "target": "decisions-log",
+    "text": "../../../../docs/decisions.md"
+  }
+]

@@ -535,6 +535,27 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
     );
 }
 
+/// 007 FR-032 (research R8; contracts/cli.md "Guide text"): only when `[mentions] path_roots`
+/// is declared, how a path in a sub-project resolves and the roots (sorted by `dir`, the
+/// description as written).
+fn paths_in_sub_projects(s: &mut String, schema: &Schema) {
+    let roots = &schema.mentions.path_roots;
+    if roots.is_empty() {
+        return;
+    }
+    s.push_str(
+        "## Paths in sub-projects\n\n\
+         A file path written in a file below one of these directories is resolved relative to \
+         the file's own directory first, then relative to the directory listed below, then relative \
+         to the knowledge base root (a leading `/` means the root only). Write paths the way \
+         the sub-project's own files do.\n\n",
+    );
+    for r in roots {
+        let _ = writeln!(s, "- {}: {}", code(&r.dir), item_text(&r.description, 2));
+    }
+    s.push('\n');
+}
+
 const REF_TYPES_INTRO: &str = "\
 ## Reference types
 
@@ -577,6 +598,7 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
     s.push_str(WORKFLOW);
     rules(&mut s, schema);
     scope_and_mentions(&mut s, schema, access);
+    paths_in_sub_projects(&mut s, schema);
     s.push_str(IMPORT);
     onboarding(&mut s, access);
     // contracts/guide.md "Scripting against the graph": no MCP tool returns the graph.
@@ -695,12 +717,22 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
              rename-id; a change to the row or item is a change of the entry (and of the \
              sections and file that contain it), so only the entry's dependents become stale. An \
              entry declares its own references with a marker inside its row or item (`plumb \
-             link <register id>@<key> <reference type> <target>` writes it). A key defined by a \
-             heading is never an entry: address the heading's section (`<id>#<anchor>`). \
+             link <register id>@<key> <reference type> <target>` writes it).{} A key defined by \
+             a heading is never an entry: address the heading's section (`<id>#<anchor>`). \
              {mentions} lists a citation of an entry's key as a `key` mention of the entry; in \
              the graph JSON an entry is a node of `kind` `entry` whose `parent` is the section or \
              file that contains it.\n",
-            code(&format!("{example}@<key>"))
+            code(&format!("{example}@<key>")),
+            // 007 US2 (contracts/cli.md "Guide text"): only with emphasis-line entries.
+            if schema.numberings.values().any(|n| {
+                n.entries && n.forms.contains(&crate::schema::DefiningForm::EmphasisLine)
+            }) {
+                " For an entry defined by an emphasized line, write the marker inline on that \
+                 line or anywhere inline in the entry's text; plumb link writes it at the end of \
+                 the emphasized line."
+            } else {
+                ""
+            }
         );
     }
     for n in schema.numberings.values() {
@@ -751,10 +783,70 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
                 .iter()
                 .next()
                 .map_or("<register id>", String::as_str);
+            // 007 US2 (contracts/cli.md "Guide text"): with `emphasis-line`, the entry forms
+            // the numbering lists; 0.1.2's text otherwise.
+            let list = if n.forms.contains(&crate::schema::DefiningForm::EmphasisLine) {
+                let names: Vec<&str> = n
+                    .forms
+                    .iter()
+                    .filter_map(|f| match f {
+                        crate::schema::DefiningForm::TableRow => Some("table rows"),
+                        crate::schema::DefiningForm::ListItem => Some("list items"),
+                        crate::schema::DefiningForm::Heading => None,
+                        crate::schema::DefiningForm::EmphasisLine => Some(
+                            "emphasized lines (each with its text up to the next heading or definition)",
+                        ),
+                    })
+                    .collect();
+                match names.split_last() {
+                    Some((last, [])) => (*last).to_string(),
+                    Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+                    None => String::new(),
+                }
+            } else {
+                "table rows and list items".to_string()
+            };
             let _ = writeln!(
                 s,
-                "- Entries: table rows and list items, addressed as {}",
+                "- Entries: {list}, addressed as {}",
                 code(&format!("{register}@<key>"))
+            );
+        }
+        // 007 US1 (contracts/cli.md "Guide text"): declared forms and sections only.
+        if n.forms != crate::schema::DefiningForm::default_set() {
+            let forms: Vec<String> = n
+                .forms
+                .iter()
+                .map(|f| {
+                    let what = match f {
+                        crate::schema::DefiningForm::TableRow => {
+                            "a table row whose first cell starts with the key"
+                        }
+                        crate::schema::DefiningForm::ListItem => {
+                            "a top-level list item that starts with it"
+                        }
+                        crate::schema::DefiningForm::Heading => {
+                            "a heading of level 2 to 6 that starts with it"
+                        }
+                        crate::schema::DefiningForm::EmphasisLine => {
+                            "a paragraph that starts with emphasized text that starts with it"
+                        }
+                    };
+                    format!("{} ({what})", code(f.as_str()))
+                })
+                .collect();
+            let _ = writeln!(
+                s,
+                "- Defined by: {}. A key at the start of any other block is a citation.",
+                forms.join("; ")
+            );
+        }
+        if !n.sections.is_empty() {
+            let sections: Vec<String> = n.sections.iter().map(|a| code(a.as_str())).collect();
+            let _ = writeln!(
+                s,
+                "- Definitions only in: {}. A key elsewhere in those registers is a citation.",
+                sections.join(", ")
             );
         }
     }

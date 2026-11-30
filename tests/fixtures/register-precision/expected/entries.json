@@ -1,0 +1,282 @@
+[
+  {
+    "address": "billing-decisions@RFC-1",
+    "path": "services/billing/docs/decisions.md",
+    "line": 13,
+    "last_line": 14,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-2",
+    "path": "services/billing/docs/decisions.md",
+    "line": 16,
+    "last_line": 17,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-3",
+    "path": "services/billing/docs/decisions.md",
+    "line": 19,
+    "last_line": 21,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-4",
+    "path": "services/billing/docs/decisions.md",
+    "line": 23,
+    "last_line": 26,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-5",
+    "path": "services/billing/docs/decisions.md",
+    "line": 28,
+    "last_line": 29,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-6",
+    "path": "services/billing/docs/decisions.md",
+    "line": 31,
+    "last_line": 37,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-7",
+    "path": "services/billing/docs/decisions.md",
+    "line": 39,
+    "last_line": 40,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-8",
+    "path": "services/billing/docs/decisions.md",
+    "line": 42,
+    "last_line": 45,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-9",
+    "path": "services/billing/docs/decisions.md",
+    "line": 47,
+    "last_line": 48,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-10",
+    "path": "services/billing/docs/decisions.md",
+    "line": 50,
+    "last_line": 51,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-11",
+    "path": "services/billing/docs/decisions.md",
+    "line": 53,
+    "last_line": 54,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-12",
+    "path": "services/billing/docs/decisions.md",
+    "line": 56,
+    "last_line": 57,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-13",
+    "path": "services/billing/docs/decisions.md",
+    "line": 59,
+    "last_line": 60,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-14",
+    "path": "services/billing/docs/decisions.md",
+    "line": 62,
+    "last_line": 63,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-15",
+    "path": "services/billing/docs/decisions.md",
+    "line": 65,
+    "last_line": 66,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-16",
+    "path": "services/billing/docs/decisions.md",
+    "line": 68,
+    "last_line": 69,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-17",
+    "path": "services/billing/docs/decisions.md",
+    "line": 71,
+    "last_line": 72,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-18",
+    "path": "services/billing/docs/decisions.md",
+    "line": 74,
+    "last_line": 75,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-19",
+    "path": "services/billing/docs/decisions.md",
+    "line": 77,
+    "last_line": 78,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-20",
+    "path": "services/billing/docs/decisions.md",
+    "line": 80,
+    "last_line": 81,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-21",
+    "path": "services/billing/docs/decisions.md",
+    "line": 87,
+    "last_line": 88,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-22",
+    "path": "services/billing/docs/decisions.md",
+    "line": 90,
+    "last_line": 91,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-23",
+    "path": "services/billing/docs/decisions.md",
+    "line": 93,
+    "last_line": 94,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-24",
+    "path": "services/billing/docs/decisions.md",
+    "line": 96,
+    "last_line": 97,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-25",
+    "path": "services/billing/docs/decisions.md",
+    "line": 99,
+    "last_line": 100,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-26",
+    "path": "services/billing/docs/decisions.md",
+    "line": 102,
+    "last_line": 103,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-27",
+    "path": "services/billing/docs/decisions.md",
+    "line": 105,
+    "last_line": 106,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-28",
+    "path": "services/billing/docs/decisions.md",
+    "line": 108,
+    "last_line": 109,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-29",
+    "path": "services/billing/docs/decisions.md",
+    "line": 111,
+    "last_line": 112,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-30",
+    "path": "services/billing/docs/decisions.md",
+    "line": 114,
+    "last_line": 115,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-31",
+    "path": "services/billing/docs/decisions.md",
+    "line": 117,
+    "last_line": 120,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-32",
+    "path": "services/billing/docs/decisions.md",
+    "line": 122,
+    "last_line": 123,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-33",
+    "path": "services/billing/docs/decisions.md",
+    "line": 125,
+    "last_line": 126,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-34",
+    "path": "services/billing/docs/decisions.md",
+    "line": 128,
+    "last_line": 129,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-35",
+    "path": "services/billing/docs/decisions.md",
+    "line": 131,
+    "last_line": 132,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-36",
+    "path": "services/billing/docs/decisions.md",
+    "line": 134,
+    "last_line": 135,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-37",
+    "path": "services/billing/docs/decisions.md",
+    "line": 137,
+    "last_line": 138,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-38",
+    "path": "services/billing/docs/decisions.md",
+    "line": 140,
+    "last_line": 141,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-39",
+    "path": "services/billing/docs/decisions.md",
+    "line": 143,
+    "last_line": 144,
+    "parent": "billing-decisions#rfc-log"
+  },
+  {
+    "address": "billing-decisions@RFC-40",
+    "path": "services/billing/docs/decisions.md",
+    "line": 146,
+    "last_line": 147,
+    "parent": "billing-decisions#rfc-log"
+  }
+]

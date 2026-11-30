@@ -357,3 +357,289 @@ Note.[^n]\n\n[^n]: Footnote.\n\n    | Key | Text |\n    |-----|------|\n    | C1
         );
     }
 }
+
+// 007 US1 (T010): declared definition forms and sections (spec FR-001–FR-007,
+// contracts/schema-toml.md "Definitions").
+
+/// The example schema plus `numberings` (TOML text).
+fn schema_with(numberings: &str) -> plumb_core::schema::Schema {
+    let example = fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/schema/plumb.toml"),
+    )
+    .unwrap();
+    parse_schema(&format!("{example}\n{numberings}")).unwrap()
+}
+
+/// A corpus of `files` (path, text) under `numberings`.
+fn corpus_with(numberings: &str, files: &[(&str, &str)]) -> plumb_core::Corpus {
+    let mut corpus = plumb_core::Corpus::new(schema_with(numberings));
+    for (path, text) in files {
+        corpus.insert_file(plumb_core::model::RelPath::new(path).unwrap(), text);
+    }
+    corpus
+}
+
+/// Every definition as (numbering, key, path, line), in index order.
+fn definitions(corpus: &plumb_core::Corpus) -> Vec<(String, String, String, u32)> {
+    let parsed = corpus.parse();
+    let compiled = numbering::compile(&corpus.schema);
+    let docs = &parsed.documents;
+    let index = KeyIndex::build(&compiled, docs, |di| {
+        corpus.files().get(&docs[di].path).map(String::as_str)
+    });
+    index
+        .defs
+        .values()
+        .flatten()
+        .map(|d| {
+            (
+                d.numbering.clone(),
+                d.key.clone(),
+                docs[d.doc].path.as_str().to_string(),
+                d.line,
+            )
+        })
+        .collect()
+}
+
+/// (rule, path, line, value) of every finding of `corpus`.
+fn findings(corpus: &plumb_core::Corpus) -> Vec<(String, String, u32, String)> {
+    validate(corpus)
+        .result
+        .findings
+        .iter()
+        .map(|f| {
+            (
+                f.rule.as_str().to_string(),
+                f.path.as_str().to_string(),
+                f.line,
+                f.value.clone(),
+            )
+        })
+        .collect()
+}
+
+const FORMS_REGISTER: &str = "---\nid: rule-checks\ntype: rule\ntitle: Checks\n---\n# Checks\n\n\
+| Key | Text |\n|-----|------|\n| C1 | a row |\n\n- C2 an item\n\n## C3 a heading\n\nC4 in a paragraph.\n";
+
+/// FR-001: under each non-empty subset of the three 006 forms, exactly the blocks of the listed
+/// forms define keys; a block of an unlisted form that starts with a key is a citation of the
+/// numbering (here undefined, so `citation.undefined` with `undefined = "finding"`); a paragraph
+/// never defines without `emphasis-line`.
+#[test]
+fn definitions_under_each_forms_subset() {
+    let forms = ["table-row", "list-item", "heading"];
+    // (key, line) of the block of each form.
+    let blocks = [("C1", 10u32), ("C2", 12), ("C3", 14)];
+    for mask in 1u8..8 {
+        let listed: Vec<&str> = (0..3)
+            .filter(|i| mask & (1 << i) != 0)
+            .map(|i| forms[i])
+            .collect();
+        let list = listed
+            .iter()
+            .map(|f| format!("\"{f}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let corpus = corpus_with(
+            &format!(
+                "[numberings.c]\ndescription = \"Checks.\"\npattern = \"C[0-9]+\"\nregisters = [\"rule-checks\"]\nundefined = \"finding\"\nforms = [{list}]\n"
+            ),
+            &[("rules/checks.md", FORMS_REGISTER)],
+        );
+        let got = definitions(&corpus);
+        let want: Vec<(String, String, String, u32)> = (0..3)
+            .filter(|i| mask & (1 << i) != 0)
+            .map(|i| {
+                (
+                    "c".to_string(),
+                    blocks[i].0.to_string(),
+                    "rules/checks.md".to_string(),
+                    blocks[i].1,
+                )
+            })
+            .collect();
+        assert_eq!(got, want, "{listed:?}");
+        // Every unlisted form's key, and the paragraph's, is an undefined citation.
+        let mut undefined: Vec<(String, String, u32, String)> = (0..3)
+            .filter(|i| mask & (1 << i) == 0)
+            .map(|i| blocks[i])
+            .chain([("C4", 16)])
+            .map(|(k, l)| {
+                (
+                    "citation.undefined".to_string(),
+                    "rules/checks.md".to_string(),
+                    l,
+                    k.to_string(),
+                )
+            })
+            .collect();
+        undefined.sort_by_key(|u| u.2);
+        assert_eq!(findings(&corpus), undefined, "{listed:?}");
+    }
+    // `emphasis-line` alone: no 006 form defines (the form itself matches from US2 on).
+    let corpus = corpus_with(
+        "[numberings.c]\ndescription = \"Checks.\"\npattern = \"C[0-9]+\"\nregisters = [\"rule-checks\"]\nforms = [\"emphasis-line\"]\n",
+        &[("rules/checks.md", FORMS_REGISTER)],
+    );
+    assert_eq!(definitions(&corpus), []);
+}
+
+const SECTIONS_REGISTER: &str = "---\nid: rule-checks\ntype: rule\ntitle: Checks\n---\n# Checks\n\n\
+| Key | Text |\n|-----|------|\n| C1 | before the section |\n\n\
+## Log\n<!-- plumb:anchor log -->\n\n\
+| C2 | Text |\n|-----|------|\n| C3 | in the section |\n| C4 | in the section |\n\n\
+- C5 an item in the section\n\n\
+### Older\n\n| Key | Text |\n|-----|------|\n| C6 | in a subsection |\n\n\
+## Open questions\n<!-- plumb:anchor open -->\n\n\
+| Question | By |\n|-----|------|\n| C3 (scope) for tests | team |\n| C7 (new) | team |\n";
+
+const OTHER_REGISTER: &str = "---\nid: rule-more\ntype: rule\ntitle: More checks\n---\n# More checks\n\n\
+| Key | Text |\n|-----|------|\n| C20 | anywhere |\n\n## Notes\n\n- C21 an item\n";
+
+const TWICE_REGISTER: &str = "---\nid: rule-twice\ntype: rule\ntitle: Twice\n---\n# Twice\n\n\
+## First\n<!-- plumb:anchor log -->\n\n| Key | Text |\n|-----|------|\n| C30 | first |\n\n\
+## Second\n<!-- plumb:anchor log -->\n\n| Key | Text |\n|-----|------|\n| C31 | second |\n";
+
+fn sections_numbering(extra: &str) -> String {
+    format!(
+        "[numberings.c]\ndescription = \"Checks.\"\npattern = \"C[0-9]+\"\nregisters = [\"rule-checks\", \"rule-more\", \"rule-twice\"]\nsections = [\"rule-checks#log\", \"rule-twice#log\"]\n{extra}"
+    )
+}
+
+/// FR-002: in a register named by `sections`, only blocks whose start lies in a named section
+/// (subsections included) define keys; the header row never defines (here `C2`); a register not
+/// named in `sections` is unrestricted; an anchor declared twice names no section, so its
+/// register defines nothing (and no `numbering.unknown-section` is reported for it).
+#[test]
+fn section_filter() {
+    let corpus = corpus_with(
+        &sections_numbering(""),
+        &[
+            ("rules/checks.md", SECTIONS_REGISTER),
+            ("rules/more.md", OTHER_REGISTER),
+            ("rules/twice.md", TWICE_REGISTER),
+        ],
+    );
+    let got: Vec<(String, u32)> = definitions(&corpus)
+        .into_iter()
+        .map(|(_, k, p, l)| (format!("{p}:{k}"), l))
+        .collect();
+    let want: Vec<(String, u32)> = [
+        ("rules/checks.md:C3", 17),
+        ("rules/checks.md:C4", 18),
+        ("rules/checks.md:C5", 20),
+        ("rules/checks.md:C6", 26),
+        ("rules/more.md:C20", 10),
+        ("rules/more.md:C21", 14),
+    ]
+    .into_iter()
+    .map(|(k, l)| (k.to_string(), l))
+    .collect();
+    let mut got = got;
+    got.sort();
+    assert_eq!(got, want);
+    // `C3` in the open questions cites the register's own definition: no duplicate. The only
+    // findings are the twice-declared anchor's.
+    let rules: Vec<String> = findings(&corpus).into_iter().map(|f| f.0).collect();
+    assert_eq!(rules, ["anchor.duplicate", "anchor.duplicate"]);
+    // With the forms restricted too, both apply.
+    let corpus = corpus_with(
+        &sections_numbering("forms = [\"table-row\"]\n"),
+        &[
+            ("rules/checks.md", SECTIONS_REGISTER),
+            ("rules/more.md", OTHER_REGISTER),
+            ("rules/twice.md", TWICE_REGISTER),
+        ],
+    );
+    let keys: Vec<String> = definitions(&corpus).into_iter().map(|d| d.1).collect();
+    assert_eq!(keys, ["C20", "C3", "C4", "C6"]);
+}
+
+/// FR-004: a key at the start of a block outside the definition section is a citation: of the
+/// register's own counting definition when there is one (no output), else undefined.
+#[test]
+fn outside_the_section_is_a_citation() {
+    let corpus = corpus_with(
+        &sections_numbering("undefined = \"finding\"\n"),
+        &[
+            ("rules/checks.md", SECTIONS_REGISTER),
+            ("rules/more.md", OTHER_REGISTER),
+            ("rules/twice.md", TWICE_REGISTER),
+        ],
+    );
+    let got: Vec<(String, String, u32, String)> = findings(&corpus)
+        .into_iter()
+        .filter(|f| f.0 == "citation.undefined")
+        .collect();
+    let f = |p: &str, l: u32, k: &str| {
+        (
+            "citation.undefined".to_string(),
+            p.to_string(),
+            l,
+            k.to_string(),
+        )
+    };
+    assert_eq!(
+        got,
+        [
+            f("rules/checks.md", 10, "C1"),
+            f("rules/checks.md", 15, "C2"),
+            f("rules/checks.md", 34, "C7"),
+            f("rules/twice.md", 13, "C30"),
+            f("rules/twice.md", 20, "C31"),
+        ]
+    );
+}
+
+/// FR-005: two definitions of one key inside the declared section stay `numbering.duplicate` at
+/// both lines; the same key once more outside the section adds nothing.
+#[test]
+fn duplicate_inside_the_section() {
+    let register = SECTIONS_REGISTER.replace("| C4 | in the section |", "| C3 | again |");
+    let corpus = corpus_with(
+        &sections_numbering(""),
+        &[
+            ("rules/checks.md", &register),
+            ("rules/more.md", OTHER_REGISTER),
+            ("rules/twice.md", TWICE_REGISTER),
+        ],
+    );
+    let v = validate(&corpus);
+    let dups: Vec<(u32, Vec<u32>)> = v
+        .result
+        .findings
+        .iter()
+        .filter(|f| f.rule.as_str() == "numbering.duplicate")
+        .map(|f| (f.line, f.related.iter().map(|l| l.line).collect()))
+        .collect();
+    assert_eq!(dups, [(17, vec![18]), (18, vec![17])]);
+}
+
+/// FR-001: the default forms, written out or omitted, give exactly 006's definitions on the
+/// numbering fixture (`expected/definitions.tsv`, checked by `numbering_fixture_definitions`).
+#[test]
+fn default_forms_written_out_equal_006() {
+    use plumb_core::schema::DefiningForm;
+    let plain = load_fixture("numbering");
+    for n in plain.schema.numberings.values() {
+        assert_eq!(n.forms, DefiningForm::default_set(), "{}", n.name);
+        assert!(n.sections.is_empty());
+    }
+    let text = fs::read_to_string(fixture_dir("numbering").join("plumb.toml")).unwrap();
+    let mut written = text.clone();
+    for name in plain.schema.numberings.keys() {
+        let header = format!("[numberings.{name}]\n");
+        assert!(written.contains(&header), "{name}");
+        written = written.replace(
+            &header,
+            &format!("{header}forms = [\"heading\", \"list-item\", \"table-row\"]\n"),
+        );
+    }
+    let mut explicit = plumb_core::Corpus::new(parse_schema(&written).unwrap());
+    for (p, t) in plain.files() {
+        explicit.insert_file(p.clone(), t);
+    }
+    assert_eq!(definitions(&explicit), definitions(&plain));
+    assert_eq!(findings(&explicit), findings(&plain));
+}

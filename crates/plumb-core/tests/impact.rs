@@ -290,6 +290,8 @@ fn default_filter_keeps_every_impact_result() {
             "onboarding",
             "review-apply",
             "entries",
+            // 007: neither are its fixtures.
+            "register-precision",
         ]
         .iter()
         .any(|p| name.starts_with(p))

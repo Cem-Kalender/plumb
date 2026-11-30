@@ -69,6 +69,39 @@ fn check_dir(dir: &str) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// 007 `[mentions] path_roots` `dir` (contracts/schema-toml.md): one or more `/`-separated
+/// segments, none empty, `.` or `..`, and none containing whitespace, `\`, `*`, `?`, `[`, `]`,
+/// `:` or `#` (so no leading or trailing `/` either).
+fn check_root_dir(dir: &str) -> Result<(), String> {
+    for seg in dir.split('/') {
+        if seg.is_empty() {
+            return Err(
+                "must be a directory relative to the corpus root: no leading, trailing or double `/`"
+                    .to_string(),
+            );
+        }
+        if seg == "." || seg == ".." {
+            return Err(format!(
+                "must be a directory below the corpus root: no `{seg}` segment"
+            ));
+        }
+        if let Some(c) = seg
+            .chars()
+            .find(|c| c.is_whitespace() || matches!(c, '\\' | '*' | '?' | '[' | ']' | ':' | '#'))
+        {
+            return Err(format!(
+                "must be a plain directory path: {} is not allowed",
+                if c.is_whitespace() {
+                    "whitespace".to_string()
+                } else {
+                    format!("`{c}`")
+                }
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn join(prefix: &str, key: &str) -> String {
     if prefix.is_empty() {
         key.to_string()
@@ -609,7 +642,11 @@ impl Cx {
         let Some(t) = self.table("", root, "mentions") else {
             return MentionsConfig::default();
         };
-        self.unknown_keys("mentions", t, &["addresses", "terms", "names"]);
+        self.unknown_keys(
+            "mentions",
+            t,
+            &["addresses", "terms", "names", "path_roots"],
+        );
         let ref_type = |cx: &mut Cx, key: &str| -> Option<String> {
             let value = cx.string("mentions", t, key, false)?;
             if ref_types.contains_key(&value) {
@@ -676,7 +713,70 @@ impl Cx {
             addresses,
             terms: terms_type,
             names,
+            path_roots: self.path_roots(t),
         }
+    }
+
+    /// 007 `[mentions] path_roots` (contracts/schema-toml.md): a non-empty list of
+    /// `{ dir, description }` tables with distinct, well-formed `dir`s; sorted by `dir`. A root
+    /// with an error is left out (the error is recorded).
+    fn path_roots(&mut self, t: &Table) -> Vec<super::PathRoot> {
+        const KEY: &str = "mentions.path_roots";
+        let Some(value) = t.get("path_roots") else {
+            return Vec::new();
+        };
+        let Value::Array(items) = value else {
+            self.err(
+                KEY,
+                "invalid-value",
+                "must be a list of `{ dir, description }` tables",
+            );
+            return Vec::new();
+        };
+        if items.is_empty() {
+            self.err(
+                KEY,
+                "invalid-value",
+                "must not be empty: declare at least one `{ dir, description }` table, or remove the key",
+            );
+        }
+        let mut out: Vec<super::PathRoot> = Vec::new();
+        for (i, item) in items.iter().enumerate() {
+            let Value::Table(rt) = item else {
+                self.err(
+                    KEY,
+                    "invalid-value",
+                    "must be a list of `{ dir, description }` tables",
+                );
+                continue;
+            };
+            let key = format!("{KEY}[{i}]");
+            self.unknown_keys_hinted(&key, rt, &["dir", "description"]);
+            let description = self.string(&key, rt, "description", true);
+            let mut dir = self.string(&key, rt, "dir", true);
+            if let Some(d) = &dir {
+                if let Err(reason) = check_root_dir(d) {
+                    self.err(
+                        join(&key, "dir"),
+                        "invalid-path",
+                        format!("path root `{d}` {reason}"),
+                    );
+                    dir = None;
+                } else if out.iter().any(|r| &r.dir == d) {
+                    self.err(
+                        join(&key, "dir"),
+                        "invalid-value",
+                        format!("path root `{d}` is listed more than once"),
+                    );
+                    dir = None;
+                }
+            }
+            if let (Some(dir), Some(description)) = (dir, description) {
+                out.push(super::PathRoot { dir, description });
+            }
+        }
+        out.sort_by(|a, b| a.dir.cmp(&b.dir));
+        out
     }
 
     /// 006 FR-027 (contracts/schema-toml.md): the entries of `[mentions] names`, each a field
@@ -760,6 +860,8 @@ impl Cx {
                     "case",
                     "undefined",
                     "entries",
+                    "forms",
+                    "sections",
                 ],
             );
             let description = self.string(&key, t, "description", true);
@@ -818,6 +920,8 @@ impl Cx {
                 self.known_doc_type(&join(&key, "register_types"), ty, doc_types);
             }
             let scope = self.numbering_scope(&key, t, doc_types);
+            let forms = self.forms(&key, t);
+            let sections = self.sections(&key, t);
             if let (Some(description), Some(pattern)) = (description, pattern) {
                 out.insert(
                     name.clone(),
@@ -831,8 +935,131 @@ impl Cx {
                         case,
                         undefined,
                         entries,
+                        forms,
+                        sections,
                     },
                 );
+            }
+        }
+        out
+    }
+
+    /// 007 `[numberings.<name>] forms` (contracts/schema-toml.md): a non-empty list of distinct
+    /// form names; the 006 default set when absent (or on an error, which is recorded).
+    fn forms(&mut self, key: &str, t: &Table) -> BTreeSet<super::DefiningForm> {
+        use super::DefiningForm;
+        let key = join(key, "forms");
+        let names = DefiningForm::ALL.map(DefiningForm::as_str).join(", ");
+        let Some(value) = t.get("forms") else {
+            return DefiningForm::default_set();
+        };
+        let Value::Array(items) = value else {
+            self.err(
+                key,
+                "invalid-value",
+                format!("must be a list of form names ({names})"),
+            );
+            return DefiningForm::default_set();
+        };
+        if items.is_empty() {
+            self.err(
+                key,
+                "invalid-value",
+                format!("must not be empty: list the forms that define keys ({names}), or remove the key"),
+            );
+            return DefiningForm::default_set();
+        }
+        let mut out = BTreeSet::new();
+        let mut ok = true;
+        for item in items {
+            let Value::String(name) = item else {
+                self.err(
+                    &key,
+                    "invalid-value",
+                    format!("must be a list of form names ({names})"),
+                );
+                ok = false;
+                continue;
+            };
+            match DefiningForm::from_name(name) {
+                None => {
+                    let hint =
+                        crate::hints::closest(name, DefiningForm::ALL.map(DefiningForm::as_str))
+                            .map(|s| format!(" (did you mean `{s}`?)"))
+                            .unwrap_or_default();
+                    self.err(
+                        &key,
+                        "invalid-value",
+                        format!("unknown form `{name}`{hint}; forms are {names}"),
+                    );
+                    ok = false;
+                }
+                Some(f) => {
+                    if !out.insert(f) {
+                        self.err(
+                            &key,
+                            "invalid-value",
+                            format!("form `{name}` is listed more than once"),
+                        );
+                        ok = false;
+                    }
+                }
+            }
+        }
+        if ok { out } else { DefiningForm::default_set() }
+    }
+
+    /// 007 `[numberings.<name>] sections` (contracts/schema-toml.md): a non-empty list of
+    /// distinct section addresses `<doc-id>#<anchor>`; empty (no restriction) when absent.
+    /// Whether they name sections of registers is checked against the corpus
+    /// (`numbering.unknown-section`), not here.
+    fn sections(&mut self, key: &str, t: &Table) -> BTreeSet<crate::model::Address> {
+        let key = join(key, "sections");
+        let mut out = BTreeSet::new();
+        let Some(value) = t.get("sections") else {
+            return out;
+        };
+        let Value::Array(items) = value else {
+            self.err(
+                key,
+                "invalid-value",
+                "must be a list of section addresses `<doc-id>#<anchor>`",
+            );
+            return out;
+        };
+        if items.is_empty() {
+            self.err(
+                &key,
+                "invalid-value",
+                "must not be empty: list the sections `<doc-id>#<anchor>` where definitions count, or remove the key",
+            );
+        }
+        for item in items {
+            let Value::String(text) = item else {
+                self.err(
+                    &key,
+                    "invalid-value",
+                    "must be a list of section addresses `<doc-id>#<anchor>`",
+                );
+                continue;
+            };
+            match crate::model::Address::parse(text) {
+                Some(a) if a.anchor().is_some() => {
+                    if !out.insert(a) {
+                        self.err(
+                            &key,
+                            "invalid-value",
+                            format!("section `{text}` is listed more than once"),
+                        );
+                    }
+                }
+                _ => self.err(
+                    &key,
+                    "invalid-value",
+                    format!(
+                        "`{text}` is not a section address `<doc-id>#<anchor>` (lowercase letters, digits and single hyphens on both sides)"
+                    ),
+                ),
             }
         }
         out

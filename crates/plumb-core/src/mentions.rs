@@ -25,7 +25,8 @@
 //!
 //! - **path** (006 FR-010–FR-013): an inline code span holding only a path, or a link or image
 //!   destination, that resolves byte-exactly to a corpus file (relative to the mentioning file,
-//!   then to the corpus root; [`resolve_path`]). Code spans and destinations are not part of the
+//!   then to the nearest declared path root containing it (007), then to the corpus root;
+//!   [`resolve_path`]). Code spans and destinations are not part of the
 //!   scanned text, so path mentions never overlap the others.
 //!
 //! - **key** (006 FR-030–FR-033): a citation of a numbering's key (`numbering::Matcher`, with
@@ -494,6 +495,9 @@ pub struct MentionIndex<'a> {
     /// 006 research R5 `PathIndex`: corpus path → document index, for documents with a usable,
     /// unambiguous ID.
     paths: BTreeMap<&'a str, usize>,
+    /// 007 data-model.md `MentionIndex.path_roots`: the `dir`s of `[mentions] path_roots`,
+    /// sorted by descending length (step 2 of [`resolve_path`]).
+    path_roots: Vec<String>,
     /// Names that start with a token character, by their first token, longest name first
     /// (case `exact`).
     names: BTreeMap<&'a str, Vec<NameCand<'a>>>,
@@ -904,6 +908,11 @@ impl<'a> MentionIndex<'a> {
             parsed,
             ids,
             paths,
+            path_roots: {
+                let mut r: Vec<String> = config.path_roots.iter().map(|r| r.dir.clone()).collect();
+                r.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
+                r
+            },
             names,
             punct_names,
             folded_first,
@@ -1306,7 +1315,7 @@ impl<'a> MentionIndex<'a> {
     /// file.
     fn path_target(&self, from: &RelPath, path: &str, fragment: Option<&str>) -> Option<Address> {
         crate::work::lookup(self.paths.len());
-        let di = resolve_path(&self.paths, from.as_str(), path)?;
+        let di = resolve_path(&self.paths, &self.path_roots, from.as_str(), path)?;
         let id = self.parsed.documents[di].id.as_ref()?;
         let entry = self.ids.get(id.as_str())?;
         match fragment.filter(|f| entry.anchors.contains(f)) {
@@ -2135,12 +2144,20 @@ fn normalize_segments<'s>(parts: impl Iterator<Item = &'s str>) -> Option<String
     Some(out.join("/"))
 }
 
-/// 006 FR-011, FR-012 (research R5): the document (by `index`, corpus path → document) that the
-/// candidate path `c`, written in the file at corpus path `from`, names: relative to `from`'s
-/// directory first, then to the corpus root (a leading `/`: the root only); `.` and `..`
-/// normalized lexically, a path leaving the root resolves to nothing; byte-exact, no
-/// percent-decoding.
-pub fn resolve_path<T: Copy>(index: &BTreeMap<&str, T>, from: &str, c: &str) -> Option<T> {
+/// 006 FR-011, FR-012 (research R5) with 007 FR-021 (research R6; contracts/syntax.md "Path
+/// resolution"): the document (by `index`, corpus path → document) that the candidate path `c`,
+/// written in the file at corpus path `from`, names: (1) relative to `from`'s directory, (2)
+/// relative to the nearest path root of `roots` that contains that directory (skipped when
+/// that root is the directory itself), (3) relative to the corpus root; a leading `/`: the root only. `.` and `..` normalized
+/// lexically from each base, a path leaving the corpus root resolves to nothing in that step;
+/// byte-exact, no percent-decoding. `roots` must be sorted by descending length (the first
+/// containing root is the nearest); without roots the work is 006's.
+pub fn resolve_path<T: Copy>(
+    index: &BTreeMap<&str, T>,
+    roots: &[String],
+    from: &str,
+    c: &str,
+) -> Option<T> {
     if !valid_path(c) {
         return None;
     }
@@ -2150,6 +2167,19 @@ pub fn resolve_path<T: Copy>(index: &BTreeMap<&str, T>, from: &str, c: &str) -> 
     }
     let dir = from.rsplit_once('/').map_or("", |(d, _)| d);
     lookup(normalize_segments(dir.split('/').chain(c.split('/'))))
+        .or_else(|| {
+            // The nearest root containing `dir` (whole segments: `dir` is the root or below
+            // it); when that root is `dir` itself, step 1 already looked there and step 2 is
+            // skipped, never taken against an outer root.
+            let root = roots.iter().find(|r| {
+                dir.starts_with(r.as_str())
+                    && (dir.len() == r.len() || dir.as_bytes()[r.len()] == b'/')
+            })?;
+            if root.len() == dir.len() {
+                return None;
+            }
+            lookup(normalize_segments(root.split('/').chain(c.split('/'))))
+        })
         .or_else(|| lookup(normalize_segments(c.split('/'))))
 }
 

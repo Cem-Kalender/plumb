@@ -100,6 +100,19 @@ pub struct MentionsConfig {
     /// where they are matched and how case is compared (006 FR-027; the 003 string form is a
     /// [`NameSource`] with scope [`Scope::All`] and case [`CaseRule::Exact`]).
     pub names: Vec<NameSource>,
+    /// 007 `MentionsConfig.path_roots`: sub-project directories that path mentions in files
+    /// below them resolve against (contracts/schema-toml.md); sorted by `dir`, empty by
+    /// default.
+    pub path_roots: Vec<PathRoot>,
+}
+
+/// 007 data-model.md `PathRoot` (`[mentions] path_roots`): a directory of the corpus whose
+/// files write paths relative to it, and the required description (Principle II).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PathRoot {
+    /// One or more `/`-separated segments, no leading or trailing `/`.
+    pub dir: String,
+    pub description: String,
 }
 
 impl MentionsConfig {
@@ -172,6 +185,64 @@ pub struct Numbering {
     pub undefined: UndefinedRule,
     /// US6: table-row and list-item definitions are entries.
     pub entries: bool,
+    /// 007 `Numbering.forms`: the block forms that can define keys; default
+    /// [`DefiningForm::DEFAULT`] when the key is absent.
+    pub forms: BTreeSet<DefiningForm>,
+    /// 007 `Numbering.sections`: section addresses `<doc-id>#<anchor>`; for a register named
+    /// by one of them, only blocks inside a named section define keys. Empty: no restriction.
+    pub sections: BTreeSet<crate::model::Address>,
+}
+
+/// 007 data-model.md `DefiningForm`: a block form that can define a key in a register. The
+/// declaration order is the order of contracts/schema-toml.md (and of the guide).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum DefiningForm {
+    /// A top-level table row (not the header row) whose first cell starts with the key.
+    TableRow,
+    /// A top-level list item whose first paragraph starts with the key.
+    ListItem,
+    /// A heading of level 2–6 that starts with the key.
+    Heading,
+    /// A top-level paragraph whose first inline element is emphasis or strong emphasis whose
+    /// text starts with the key (opt-in).
+    EmphasisLine,
+}
+
+impl DefiningForm {
+    /// Every form, in contract order.
+    pub const ALL: [DefiningForm; 4] = [
+        DefiningForm::TableRow,
+        DefiningForm::ListItem,
+        DefiningForm::Heading,
+        DefiningForm::EmphasisLine,
+    ];
+
+    /// The forms of a numbering without `forms` (006/FR-031).
+    pub const DEFAULT: [DefiningForm; 3] = [
+        DefiningForm::TableRow,
+        DefiningForm::ListItem,
+        DefiningForm::Heading,
+    ];
+
+    /// The default set as a [`BTreeSet`].
+    pub fn default_set() -> BTreeSet<DefiningForm> {
+        DefiningForm::DEFAULT.into_iter().collect()
+    }
+
+    /// The name as written in `plumb.toml`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DefiningForm::TableRow => "table-row",
+            DefiningForm::ListItem => "list-item",
+            DefiningForm::Heading => "heading",
+            DefiningForm::EmphasisLine => "emphasis-line",
+        }
+    }
+
+    /// The form named `name` in `plumb.toml`, if any.
+    pub fn from_name(name: &str) -> Option<DefiningForm> {
+        DefiningForm::ALL.into_iter().find(|f| f.as_str() == name)
+    }
 }
 
 /// 006 `Numbering.undefined` (FR-034).

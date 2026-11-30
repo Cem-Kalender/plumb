@@ -410,3 +410,138 @@ fn names_table_form() {
         ]
     );
 }
+
+// ---- 007 T008: `forms`, `sections` and `[mentions] path_roots` (contracts/schema-toml.md) ----
+
+fn register_precision(rel: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures")
+        .join(rel)
+}
+
+/// Every schema of `register-precision-errors/schemas/` gives exactly the errors (key, code)
+/// of `expected/schema-errors.json`, the suggestion where one is listed, and `valid.toml`
+/// none; every error message is non-empty.
+#[test]
+fn register_precision_schema_errors() {
+    let root = register_precision("register-precision-errors");
+    let expected: Value = serde_json::from_str(
+        &fs::read_to_string(root.join("expected/schema-errors.json")).unwrap(),
+    )
+    .unwrap();
+    let expected = expected.as_object().unwrap();
+    let mut files: Vec<String> = fs::read_dir(root.join("schemas"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    files.sort();
+    let mut keys: Vec<String> = expected.keys().cloned().collect();
+    keys.sort();
+    assert_eq!(files, keys, "one expectation per schema file");
+    assert!(files.len() >= 30, "{} schema cases", files.len());
+    for file in files {
+        let text = fs::read_to_string(root.join("schemas").join(&file)).unwrap();
+        let want = expected[&file].as_array().unwrap();
+        let got = match parse_schema(&text) {
+            Ok(_) => Vec::new(),
+            Err(errors) => errors,
+        };
+        let pairs: Vec<(String, String)> = got
+            .iter()
+            .map(|e| (e.key.clone(), e.code.to_string()))
+            .collect();
+        let want_pairs: Vec<(String, String)> = want
+            .iter()
+            .map(|e| {
+                (
+                    e["key"].as_str().unwrap().to_string(),
+                    e["code"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+        assert_eq!(pairs, want_pairs, "{file}: {got:?}");
+        for (e, w) in got.iter().zip(want) {
+            assert!(!e.message.is_empty(), "{file}");
+            if let Some(s) = w.get("suggestion").and_then(Value::as_str) {
+                assert!(
+                    e.message.contains(&format!("(did you mean `{s}`?)")),
+                    "{file}: {}",
+                    e.message
+                );
+            }
+        }
+    }
+}
+
+/// The fixture schemas parse with the declared values; absent keys give the defaults
+/// (006 forms, no sections, no path roots), and writing the default forms explicitly is the
+/// same as omitting them.
+#[test]
+fn register_precision_schemas_parse() {
+    use plumb_core::schema::DefiningForm;
+    let read = |rel: &str| {
+        parse_schema(&fs::read_to_string(register_precision(rel)).unwrap())
+            .unwrap_or_else(|e| panic!("{rel}: {e:?}"))
+    };
+    let full = read("register-precision/plumb.toml");
+    let adr = &full.numberings["adr"];
+    assert_eq!(
+        adr.forms.iter().copied().collect::<Vec<_>>(),
+        [DefiningForm::TableRow]
+    );
+    assert_eq!(
+        adr.sections.iter().map(|a| a.as_str()).collect::<Vec<_>>(),
+        ["decisions-log#adr-log"]
+    );
+    let rfc = &full.numberings["rfc"];
+    assert_eq!(
+        rfc.forms.iter().copied().collect::<Vec<_>>(),
+        [DefiningForm::EmphasisLine]
+    );
+    assert!(rfc.sections.is_empty() && rfc.entries);
+    assert_eq!(full.mentions.path_roots.len(), 1);
+    assert_eq!(full.mentions.path_roots[0].dir, "services/billing");
+    assert!(
+        full.mentions.path_roots[0]
+            .description
+            .starts_with("Billing service sub-project")
+    );
+
+    let none = read("register-precision/variants/none.toml");
+    for n in none.numberings.values() {
+        assert_eq!(n.forms, DefiningForm::default_set(), "{}", n.name);
+        assert!(n.sections.is_empty());
+    }
+    assert!(none.mentions.path_roots.is_empty());
+    let us3 = read("register-precision/variants/us3.toml");
+    assert!(us3.numberings.is_empty());
+    assert_eq!(us3.mentions.path_roots, full.mentions.path_roots);
+    read("register-precision/variants/us1.toml");
+    read("register-precision/variants/us2.toml");
+    read("register-precision-errors/plumb.toml");
+
+    // Forms are a set: order is free, and the default written out equals the default.
+    let base =
+        fs::read_to_string(register_precision("register-precision/variants/none.toml")).unwrap();
+    let explicit = base.replace(
+        "registers = [\"decisions-log\"]",
+        "registers = [\"decisions-log\"]\nforms = [\"heading\", \"table-row\", \"list-item\"]",
+    );
+    assert_ne!(explicit, base);
+    assert_eq!(parse_schema(&explicit).unwrap(), none);
+
+    // Several path roots are sorted by `dir`.
+    let roots = base.replace(
+        "addresses = \"see-also\"",
+        "addresses = \"see-also\"\npath_roots = [\n  { dir = \"services/billing\", description = \"Billing.\" },\n  { dir = \"services\", description = \"All services.\" },\n]",
+    );
+    let s = parse_schema(&roots).unwrap();
+    assert_eq!(
+        s.mentions
+            .path_roots
+            .iter()
+            .map(|r| r.dir.as_str())
+            .collect::<Vec<_>>(),
+        ["services", "services/billing"]
+    );
+}

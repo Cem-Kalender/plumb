@@ -1,0 +1,69 @@
+---
+source: crates/plumb/tests/cli_register_precision.rs
+expression: "undefined(&v, \"adr\")"
+---
+[
+  {
+    "path": "docs/decisions.md",
+    "line": 58,
+    "column": 3,
+    "source": "decisions-log",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40"
+  },
+  {
+    "path": "policies/access.md",
+    "line": 8,
+    "column": 58,
+    "source": "policy-access",
+    "numbering": "adr",
+    "key": "ADR-500",
+    "text": "ADR-500"
+  },
+  {
+    "path": "policies/archive.md",
+    "line": 9,
+    "column": 23,
+    "source": "policy-archive",
+    "numbering": "adr",
+    "key": "ADR-77",
+    "text": "ADR-77"
+  },
+  {
+    "path": "policies/archive.md",
+    "line": 9,
+    "column": 49,
+    "source": "policy-archive",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40"
+  },
+  {
+    "path": "policies/payments.md",
+    "line": 9,
+    "column": 37,
+    "source": "policy-payments",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 9,
+    "column": 19,
+    "source": "policy-retention",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 9,
+    "column": 27,
+    "source": "policy-retention",
+    "numbering": "adr",
+    "key": "ADR-31",
+    "text": "ADR-31"
+  }
+]

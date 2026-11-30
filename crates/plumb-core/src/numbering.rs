@@ -9,7 +9,7 @@
 //! ASCII letter becomes its two-case class, so Unicode look-alikes (U+212A KELVIN SIGN, U+017F
 //! LONG S) never match.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::ops::Range;
 
@@ -19,7 +19,7 @@ use crate::model::Address;
 use crate::parse::Document;
 use crate::parse::lines::LineIndex;
 use crate::parse::markdown::{BlockForm, TextBlock};
-use crate::schema::{CaseRule, Numbering, Schema};
+use crate::schema::{CaseRule, DefiningForm, Numbering, Schema};
 use crate::scope::CompiledScope;
 
 /// Keys are at most this many characters long (contracts/schema-toml.md).
@@ -722,9 +722,41 @@ pub struct CompiledNumbering<'s> {
     pub numbering: &'s Numbering,
     pub matcher: Matcher,
     pub scope: CompiledScope,
+    /// 007 data-model.md `CompiledNumbering.forms`: `Numbering.forms` as a bit set (bit
+    /// `1 << form as u8`).
+    pub forms: u8,
+    /// 007 data-model.md `CompiledNumbering.sections`: register document ID → the anchors of
+    /// its definition sections (`Numbering.sections`). Empty: no register is restricted.
+    pub sections: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl CompiledNumbering<'_> {
+    /// 007 FR-001: whether blocks of `form` can define this numbering's keys.
+    pub fn has_form(&self, form: DefiningForm) -> bool {
+        self.forms & form_bit(form) != 0
+    }
+
+    /// 007 FR-002 (research R2): the source ranges of `doc` in which blocks can define keys:
+    /// `None` when `doc` is not named by `sections` (unrestricted), else the ranges of its named
+    /// sections whose anchor the document declares exactly once (an anchor declared twice names
+    /// no section), subsections included.
+    pub fn definition_ranges(&self, doc: &Document) -> Option<Vec<Range<usize>>> {
+        if self.sections.is_empty() {
+            return None;
+        }
+        let anchors = self.sections.get(doc.id.as_ref()?.as_str())?;
+        Some(
+            doc.sections
+                .iter()
+                .filter(|s| {
+                    anchors.contains(s.anchor.as_str())
+                        && doc.sections.iter().filter(|o| o.anchor == s.anchor).count() == 1
+                })
+                .map(|s| s.range.clone())
+                .collect(),
+        )
+    }
+
     /// Whether `doc` is one of this numbering's registers (by ID or document type).
     pub fn is_register(&self, doc: &Document) -> bool {
         doc.id
@@ -743,10 +775,23 @@ pub fn compile(schema: &Schema) -> Vec<CompiledNumbering<'_>> {
     schema
         .numberings
         .values()
-        .map(|n| CompiledNumbering {
-            numbering: n,
-            matcher: Matcher::compile(&n.pattern, n.case).expect("validated pattern"),
-            scope: CompiledScope::compile(&n.scope).expect("validated scope"),
+        .map(|n| {
+            let mut sections: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+            for a in &n.sections {
+                if let Some(anchor) = a.anchor() {
+                    sections
+                        .entry(a.doc_id().to_string())
+                        .or_default()
+                        .insert(anchor.to_string());
+                }
+            }
+            CompiledNumbering {
+                numbering: n,
+                matcher: Matcher::compile(&n.pattern, n.case).expect("validated pattern"),
+                scope: CompiledScope::compile(&n.scope).expect("validated scope"),
+                forms: n.forms.iter().fold(0, |b, f| b | form_bit(*f)),
+                sections,
+            }
         })
         .collect()
 }
@@ -765,6 +810,8 @@ pub struct Definition {
     pub block: usize,
     /// Table row, top-level list item, or heading of level 2–6.
     pub form: BlockForm,
+    /// 007: the defining form the block counts as (a form of the numbering's `forms`).
+    pub defining_form: DefiningForm,
     /// Source range of the row, item or heading ([`TextBlock::range`]).
     pub range: Range<usize>,
     /// Source byte offset of the key.
@@ -776,31 +823,64 @@ pub struct Definition {
     pub owner: Option<usize>,
 }
 
-/// Whether a block can define a key (FR-031): a top-level (not in a blockquote, list item or
-/// footnote) non-header table row, list item, or heading of level 2–6.
-fn defining_form(block: &TextBlock) -> bool {
+fn form_bit(form: DefiningForm) -> u8 {
+    1 << form as u8
+}
+
+/// The defining form of a block, before the numbering's `forms` and `sections` apply
+/// (006/FR-031): a top-level (not in a blockquote, list item or footnote) non-header table row,
+/// list item, or heading of level 2–6; 007 FR-010: a top-level paragraph whose first inline
+/// element is emphasis (`TextBlock.lead_emphasis`) is an emphasis line.
+fn block_form(block: &TextBlock) -> Option<DefiningForm> {
     if !block.top_level {
-        return false;
+        return None;
     }
     match block.form {
-        BlockForm::TableRow { header } => !header,
-        BlockForm::ListItem { top_level } => top_level,
-        BlockForm::Heading { level } => level >= 2,
-        BlockForm::Paragraph => false,
+        BlockForm::TableRow { header } => (!header).then_some(DefiningForm::TableRow),
+        BlockForm::ListItem { top_level } => top_level.then_some(DefiningForm::ListItem),
+        BlockForm::Heading { level } => (level >= 2).then_some(DefiningForm::Heading),
+        BlockForm::Paragraph => block
+            .lead_emphasis
+            .is_some()
+            .then_some(DefiningForm::EmphasisLine),
+    }
+}
+
+/// 007 FR-001, FR-002 (research R1, R2): the form by which `block` can define a key of `n`:
+/// its form is one of `n`'s `forms` and, when `ranges` restricts the document
+/// ([`CompiledNumbering::definition_ranges`]), its start lies in one of them.
+fn defining_form(
+    n: &CompiledNumbering<'_>,
+    ranges: Option<&[Range<usize>]>,
+    block: &TextBlock,
+) -> Option<DefiningForm> {
+    let form = block_form(block)?;
+    if !n.has_form(form) {
+        return None;
+    }
+    match ranges {
+        Some(r) if !r.iter().any(|r| r.contains(&block.range.start)) => None,
+        _ => Some(form),
     }
 }
 
 /// The key a block defines, if any: its rendered text, trimmed, starts with a match followed
-/// by a token boundary. Returns (key, source offset of the key).
+/// by a token boundary. Returns (key, source offset of the key). 007 FR-010 (c): for an
+/// emphasis line (`form`), the key must end inside the leading emphasis.
 fn defined_key(
     m: &Matcher,
     doc: &Document,
     bi: usize,
     block: &TextBlock,
+    form: DefiningForm,
 ) -> Option<(String, usize)> {
     let text = block.text.as_str();
     let p = text.len() - text.trim_start().len();
     let t = &text[p..];
+    let limit = match (form, &block.lead_emphasis) {
+        (DefiningForm::EmphasisLine, Some(r)) => r.end as usize,
+        _ => usize::MAX,
+    };
     if let Some(rest) = t.strip_prefix('\u{0}') {
         // A code span renders as its content (`ADR-12` in backticks).
         // The boundary must be that code span (not another excluded element followed by a
@@ -816,10 +896,10 @@ fn defined_key(
             .find(|c| c.block == bi && c.at < next)?;
         let rendered = format!("{}{rest}", cs.text);
         let end = m.match_at(&rendered, 0)?;
-        return (end <= cs.text.len()).then(|| (rendered[..end].to_string(), cs.at));
+        return (end <= cs.text.len() && p < limit).then(|| (rendered[..end].to_string(), cs.at));
     }
     let end = m.match_at(t, 0)?;
-    Some((t[..end].to_string(), block.source_offset(p)))
+    (p + end <= limit).then(|| (t[..end].to_string(), block.source_offset(p)))
 }
 
 /// The definitions of numbering `n` in document `di` (`content` is its normalized text), in
@@ -835,11 +915,12 @@ pub fn definitions_in(
     }
     let mut lines: Option<LineIndex> = None;
     let mut out = Vec::new();
+    let ranges = n.definition_ranges(doc);
     for (bi, block) in doc.text_blocks.iter().enumerate() {
-        if !defining_form(block) {
+        let Some(form) = defining_form(n, ranges.as_deref(), block) else {
             continue;
-        }
-        let Some((key, at)) = defined_key(&n.matcher, doc, bi, block) else {
+        };
+        let Some((key, at)) = defined_key(&n.matcher, doc, bi, block, form) else {
             continue;
         };
         let line = lines
@@ -852,6 +933,7 @@ pub fn definitions_in(
             doc: di,
             block: bi,
             form: block.form,
+            defining_form: form,
             range: block.range.clone(),
             at,
             line,
@@ -872,11 +954,12 @@ pub fn containing_address(schema: &Schema, doc: &Document, key: &str) -> Option<
             continue;
         }
         let folded = fold_key(key, n.numbering.case);
+        let ranges = n.definition_ranges(doc);
         for (bi, block) in doc.text_blocks.iter().enumerate() {
-            if !defining_form(block) {
+            let Some(form) = defining_form(&n, ranges.as_deref(), block) else {
                 continue;
-            }
-            let Some((k, _)) = defined_key(&n.matcher, doc, bi, block) else {
+            };
+            let Some((k, _)) = defined_key(&n.matcher, doc, bi, block, form) else {
                 continue;
             };
             if fold_key(&k, n.numbering.case) == folded {
@@ -905,12 +988,38 @@ pub fn unknown_entry(
         .iter()
         .find(|d| d.id.as_ref().is_some_and(|i| i.as_str() == id))?;
     let container = containing_address(schema, doc, key);
+    // 007 FR-006: when an entries numbering of this register declares `forms` or `sections`,
+    // the fix says that only the definitions they let count are entries (0.1.2's text
+    // otherwise).
+    let entry_numberings = || {
+        schema.numberings.values().filter(|n| {
+            n.entries
+                && (n.registers.contains(id)
+                    || doc
+                        .doc_type
+                        .as_ref()
+                        .is_some_and(|t| n.register_types.contains(t)))
+        })
+    };
+    let restricted = entry_numberings()
+        .any(|n| n.forms != DefiningForm::default_set() || !n.sections.is_empty());
+    let counting = if restricted {
+        ", and only where its `forms` and `sections` in plumb.toml let a block define a key"
+    } else {
+        ""
+    };
+    // 007 research R5: name emphasis-line entries only where they can exist.
+    let forms = if entry_numberings().any(|n| n.forms.contains(&DefiningForm::EmphasisLine)) {
+        "table-row, list-item and emphasized-line"
+    } else {
+        "table-row and list-item"
+    };
     let fix = match &container {
         Some(c) => format!(
-            "`{key}` is not an entry of `{id}` (only table-row and list-item definitions of a numbering with `entries = true` are); use `{c}`, the address that contains it"
+            "`{key}` is not an entry of `{id}` (only {forms} definitions of a numbering with `entries = true` are{counting}); use `{c}`, the address that contains it"
         ),
         None => format!(
-            "use an existing entry key, or `{id}`; only table-row and list-item definitions of a numbering with `entries = true` are entries"
+            "use an existing entry key, or `{id}`; only {forms} definitions of a numbering with `entries = true` are entries{counting}"
         ),
     };
     Some((

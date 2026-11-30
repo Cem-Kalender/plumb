@@ -1,0 +1,1046 @@
+[
+  {
+    "path": "docs/decisions.md",
+    "line": 58,
+    "column": 3,
+    "source": "decisions-log",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40",
+    "variants": [
+      "us1",
+      "plumb"
+    ],
+    "planted": false,
+    "note": "the list item itself: a citation, not a definition"
+  },
+  {
+    "path": "policies/access.md",
+    "line": 8,
+    "column": 58,
+    "source": "policy-access",
+    "numbering": "adr",
+    "key": "ADR-500",
+    "text": "ADR-500",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ],
+    "planted": true,
+    "note": "planted dangling key"
+  },
+  {
+    "path": "policies/archive.md",
+    "line": 9,
+    "column": 23,
+    "source": "policy-archive",
+    "numbering": "adr",
+    "key": "ADR-77",
+    "text": "ADR-77",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ],
+    "planted": true,
+    "note": "planted dangling key"
+  },
+  {
+    "path": "policies/archive.md",
+    "line": 9,
+    "column": 49,
+    "source": "policy-archive",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40",
+    "variants": [
+      "us1",
+      "plumb"
+    ],
+    "planted": false,
+    "note": "defined only by the list item of docs/decisions.md:58; undefined once adr has forms = [\"table-row\"] and sections"
+  },
+  {
+    "path": "policies/payments.md",
+    "line": 9,
+    "column": 37,
+    "source": "policy-payments",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40",
+    "variants": [
+      "us1",
+      "plumb"
+    ],
+    "planted": false,
+    "note": "defined only by the list item of docs/decisions.md:58; undefined once adr has forms = [\"table-row\"] and sections"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 9,
+    "column": 19,
+    "source": "policy-retention",
+    "numbering": "adr",
+    "key": "ADR-40",
+    "text": "ADR-40",
+    "variants": [
+      "us1",
+      "plumb"
+    ],
+    "planted": false,
+    "note": "defined only by the list item of docs/decisions.md:58; undefined once adr has forms = [\"table-row\"] and sections"
+  },
+  {
+    "path": "policies/retention.md",
+    "line": 9,
+    "column": 27,
+    "source": "policy-retention",
+    "numbering": "adr",
+    "key": "ADR-31",
+    "text": "ADR-31",
+    "variants": [
+      "none",
+      "us1",
+      "plumb"
+    ],
+    "planted": true,
+    "note": "planted dangling key"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 13,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-1",
+    "text": "RFC-1",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 16,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-2",
+    "text": "RFC-2",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 19,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-3",
+    "text": "RFC-3",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 23,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-4",
+    "text": "RFC-4",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 28,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-5",
+    "text": "RFC-5",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 31,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-6",
+    "text": "RFC-6",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 39,
+    "column": 3,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-7",
+    "text": "RFC-7",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 42,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-8",
+    "text": "RFC-8",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 47,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-9",
+    "text": "RFC-9",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 50,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-10",
+    "text": "RFC-10",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 53,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-11",
+    "text": "RFC-11",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 56,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-12",
+    "text": "RFC-12",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 59,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-13",
+    "text": "RFC-13",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 62,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-14",
+    "text": "RFC-14",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 65,
+    "column": 4,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-15",
+    "text": "RFC-15",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 68,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-16",
+    "text": "RFC-16",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 71,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-17",
+    "text": "RFC-17",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 74,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-18",
+    "text": "RFC-18",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 77,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-19",
+    "text": "RFC-19",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 80,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-20",
+    "text": "RFC-20",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 87,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-21",
+    "text": "RFC-21",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 90,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-22",
+    "text": "RFC-22",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 93,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-23",
+    "text": "RFC-23",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 96,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-24",
+    "text": "RFC-24",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 99,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-25",
+    "text": "RFC-25",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 102,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-26",
+    "text": "RFC-26",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 105,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-27",
+    "text": "RFC-27",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 108,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-28",
+    "text": "RFC-28",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 111,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-29",
+    "text": "RFC-29",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 114,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-30",
+    "text": "RFC-30",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 117,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-31",
+    "text": "RFC-31",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 122,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-32",
+    "text": "RFC-32",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 125,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-33",
+    "text": "RFC-33",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 128,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-34",
+    "text": "RFC-34",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 131,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-35",
+    "text": "RFC-35",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 134,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-36",
+    "text": "RFC-36",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 137,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-37",
+    "text": "RFC-37",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 140,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-38",
+    "text": "RFC-38",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 143,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-39",
+    "text": "RFC-39",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/decisions.md",
+    "line": 146,
+    "column": 2,
+    "source": "billing-decisions#rfc-log",
+    "numbering": "rfc",
+    "key": "RFC-40",
+    "text": "RFC-40",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "the register's emphasized definition line: a citation without the emphasis-line form"
+  },
+  {
+    "path": "services/billing/docs/guide/credits.md",
+    "line": 8,
+    "column": 32,
+    "source": "billing-guide-credits",
+    "numbering": "rfc",
+    "key": "RFC-37",
+    "text": "RFC-37",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/credits.md",
+    "line": 8,
+    "column": 64,
+    "source": "billing-guide-credits",
+    "numbering": "rfc",
+    "key": "RFC-38",
+    "text": "RFC-38",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/credits.md",
+    "line": 9,
+    "column": 17,
+    "source": "billing-guide-credits",
+    "numbering": "rfc",
+    "key": "RFC-20",
+    "text": "RFC-20",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/credits.md",
+    "line": 9,
+    "column": 25,
+    "source": "billing-guide-credits",
+    "numbering": "rfc",
+    "key": "RFC-39",
+    "text": "RFC-39",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 8,
+    "column": 18,
+    "source": "billing-guide-dunning",
+    "numbering": "rfc",
+    "key": "RFC-9",
+    "text": "RFC-9",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 8,
+    "column": 25,
+    "source": "billing-guide-dunning",
+    "numbering": "rfc",
+    "key": "RFC-10",
+    "text": "RFC-10",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 8,
+    "column": 36,
+    "source": "billing-guide-dunning",
+    "numbering": "rfc",
+    "key": "RFC-32",
+    "text": "RFC-32",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 8,
+    "column": 61,
+    "source": "billing-guide-dunning",
+    "numbering": "rfc",
+    "key": "RFC-25",
+    "text": "RFC-25",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 9,
+    "column": 34,
+    "source": "billing-guide-dunning",
+    "numbering": "rfc",
+    "key": "RFC-404",
+    "text": "RFC-404",
+    "variants": [
+      "none",
+      "us1",
+      "us2",
+      "plumb"
+    ],
+    "planted": true,
+    "note": "planted dangling key"
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 8,
+    "column": 16,
+    "source": "billing-guide-exports",
+    "numbering": "rfc",
+    "key": "RFC-18",
+    "text": "RFC-18",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 8,
+    "column": 27,
+    "source": "billing-guide-exports",
+    "numbering": "rfc",
+    "key": "RFC-19",
+    "text": "RFC-19",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 8,
+    "column": 71,
+    "source": "billing-guide-exports",
+    "numbering": "rfc",
+    "key": "RFC-33",
+    "text": "RFC-33",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 9,
+    "column": 29,
+    "source": "billing-guide-exports",
+    "numbering": "rfc",
+    "key": "RFC-35",
+    "text": "RFC-35",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/exports.md",
+    "line": 9,
+    "column": 64,
+    "source": "billing-guide-exports",
+    "numbering": "rfc",
+    "key": "RFC-40",
+    "text": "RFC-40",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 8,
+    "column": 22,
+    "source": "billing-guide-invoicing",
+    "numbering": "rfc",
+    "key": "RFC-12",
+    "text": "RFC-12",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 8,
+    "column": 60,
+    "source": "billing-guide-invoicing",
+    "numbering": "rfc",
+    "key": "RFC-14",
+    "text": "RFC-14",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 9,
+    "column": 22,
+    "source": "billing-guide-invoicing",
+    "numbering": "rfc",
+    "key": "RFC-41",
+    "text": "RFC-41",
+    "variants": [
+      "none",
+      "us1",
+      "us2",
+      "plumb"
+    ],
+    "planted": true,
+    "note": "planted dangling key"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 8,
+    "column": 16,
+    "source": "billing-guide-refunds",
+    "numbering": "rfc",
+    "key": "RFC-15",
+    "text": "RFC-15",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 8,
+    "column": 24,
+    "source": "billing-guide-refunds",
+    "numbering": "rfc",
+    "key": "RFC-16",
+    "text": "RFC-16",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 8,
+    "column": 35,
+    "source": "billing-guide-refunds",
+    "numbering": "rfc",
+    "key": "RFC-17",
+    "text": "RFC-17",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 8,
+    "column": 63,
+    "source": "billing-guide-refunds",
+    "numbering": "rfc",
+    "key": "RFC-8",
+    "text": "RFC-8",
+    "variants": [
+      "none",
+      "us1"
+    ],
+    "planted": false,
+    "note": "a defined key; undefined while the register's lines define nothing"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 9,
+    "column": 1,
+    "source": "billing-guide-refunds",
+    "numbering": "rfc",
+    "key": "RFC-90",
+    "text": "RFC-90",
+    "variants": [
+      "none",
+      "us1",
+      "us2",
+      "plumb"
+    ],
+    "planted": true,
+    "note": "planted dangling key"
+  }
+]

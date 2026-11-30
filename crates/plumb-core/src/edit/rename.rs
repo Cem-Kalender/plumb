@@ -87,6 +87,9 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         if !in_lock(&old_a) {
             return Edit::refused(unknown_address(&parsed, schema, &old_a, old));
         }
+        if let Some(r) = named_by_sections(schema, &old_a, old) {
+            return Edit::refused(r);
+        }
         if g.node(&new_a).is_none() {
             let mut r = unknown_address(&parsed, schema, &new_a, new);
             r.message = format!(
@@ -129,6 +132,9 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
                 ),
                 "change the ID in the document and in `registers` of plumb.toml by hand, then run plumb rename-id <old> <new> to rewrite the references",
             ));
+        }
+        if let Some(r) = named_by_sections(schema, &old_a, old) {
+            return Edit::refused(r);
         }
         if let Some(dt) = d.doc_type.as_deref().and_then(|t| schema.doc_types.get(t))
             && let Some(problem) = id_problem(new, dt, schema)
@@ -233,6 +239,9 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
                 format!("`{new}` already exists; nothing was changed"),
                 "choose another anchor",
             ));
+        }
+        if let Some(r) = named_by_sections(schema, &old_a, old) {
+            return Edit::refused(r);
         }
     }
 
@@ -637,4 +646,41 @@ fn cannot_rewrite(rule: RuleCode, path: &crate::model::RelPath, line: u32, value
         ),
         "write the value on one line (e.g. `id: <id>`), then run rename-id again",
     )
+}
+
+/// 007 (spec Edge Cases, contracts/cli.md "rename-id"): rename-id never edits plumb.toml, so an
+/// ID that is the document part of a `sections` address, or a section address that `sections`
+/// names, would leave the numbering's definition section pointing nowhere (its register's keys
+/// would be defined everywhere again, or nowhere). The refusal for the first such numbering
+/// (name order), as 006's guard for `registers` with entries.
+fn named_by_sections(
+    schema: &crate::schema::Schema,
+    old_a: &Address,
+    old: &str,
+) -> Option<Refusal> {
+    let n = schema.numberings.values().find(|n| {
+        n.sections.iter().any(|a| {
+            if old_a.is_file() {
+                a.doc_id() == old_a.doc_id()
+            } else {
+                a == old_a
+            }
+        })
+    })?;
+    let (what, part) = if old_a.is_file() {
+        ("its ID is the document of a section address", "ID")
+    } else {
+        ("it is a section address", "anchor")
+    };
+    Some(Refusal::arg(
+        RuleCode::NumberingUnknownSection,
+        old,
+        format!(
+            "`{old}` is named in `sections` of [numberings.{}] in plumb.toml ({what}); with a new {part} that address would name no section; nothing was changed",
+            n.name
+        ),
+        &format!(
+            "change the {part} in the document and in `sections` of plumb.toml by hand, then run plumb rename-id <old> <new> to rewrite the references"
+        ),
+    ))
 }

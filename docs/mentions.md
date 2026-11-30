@@ -58,9 +58,11 @@ taken as written: `my%20file.md` is not decoded, so it names only a file literal
 entities such as `&amp;` are decoded first; percent-encoding never is.) A last segment of `.` or
 `..` (`docs/x.md/.`) is not a file name and not a path.
 
-Resolution: relative to the mentioning file's directory first (as markdown renderers do), then
-relative to the corpus root (as instruction files usually write paths); a leading `/` means the
-corpus root only. `.` and `..` are normalized; a path that leaves the corpus root names nothing.
+Resolution, in this order: (1) relative to the mentioning file's directory (as markdown
+renderers do), (2) relative to the nearest declared path root that contains the file (see
+below), (3) relative to the corpus root (as instruction files usually write paths); the first
+step that names a corpus file wins. A leading `/` means the corpus root only. `.` and `..` are
+normalized from each step's base; a path that leaves the corpus root names nothing in that step.
 Matching is byte-exact, also on case-insensitive file systems (`Docs/X.md` does not name
 `docs/x.md`). A path that names no file, an excluded or non-corpus file, or a file without a
 usable, unambiguous ID is no mention and no finding. A fragment equal to an anchor of that file
@@ -71,6 +73,38 @@ indented code blocks, autolinks, raw HTML, HTML comments, frontmatter, and plumb
 in instruction files. A `plumb:` comment inside a code span is code, never a marker. The file's
 own path is a self mention and not reported. A markdown link still never declares a reference:
 path mentions are advisory like every mention.
+
+### Path roots (sub-projects)
+
+A repository that holds a sub-project often writes paths relative to the sub-project's own
+directory: in `services/billing/docs/guide/invoicing.md`, `` `docs/decisions.md` `` means
+`services/billing/docs/decisions.md`, not the corpus root's `docs/decisions.md`. Declare such a
+directory as a path root:
+
+```toml
+[mentions]
+path_roots = [
+  { dir = "services/billing", description = "Billing service sub-project; its instruction file and docs write paths relative to services/billing." },
+]
+```
+
+- `dir`: a directory relative to the corpus root, `/`-separated segments (not empty, `.` or
+  `..`; no whitespace, `\`, `*`, `?`, `[`, `]`, `:` or `#`; no leading or trailing `/`); the same
+  `dir` twice is a schema error. `description` is required.
+- A file is below a root when its directory is the root's `dir` followed by `/` and more
+  (whole segments: `services/billingx/` is not below `services/billing`). With nested roots
+  (`services` and `services/billing`) only the nearest is used. For a file directly in a
+  root's directory step 2 is the same as step 1 and is skipped, even when an outer root
+  contains that directory.
+- Matching is byte-exact, as for every path.
+- A root that contains no corpus file is the finding `path-root.unknown` (error, at
+  `plumb.toml` line 1, value the `dir`, with the closest directory that contains corpus files
+  as a hint), so a misspelled root fails `validate` and `plumb lock` refuses instead of silently
+  resolving nothing differently.
+- plumb never detects sub-projects itself: only the roots written in `path_roots` count, not
+  instruction files, build files or the repository layout.
+- Path roots change only which document a path mention names; like every path mention the
+  result is advisory. The guide gets a "Paths in sub-projects" section listing the roots.
 
 ## Linked, marked, unlinked
 
@@ -175,6 +209,76 @@ with it (not a header row), a top-level list item that starts with it, or a head
 one register is the finding `numbering.duplicate` at both places; a register ID that names no
 document is `numbering.unknown-register`.
 
+**Which blocks define keys: `forms` and `sections`** (0.1.3, specification:
+`specs/007-register-precision/contracts/schema-toml.md`). A register often cites its own keys
+outside the place that defines them: an "Open questions" table whose rows start with `ADR-3
+(scope of …)`, a reading list whose first item starts with `ADR-40`. By default every such row,
+item or heading defines its key again, which gives false `numbering.duplicate` findings and
+blocks `plumb lock`. Two optional keys say which blocks define keys:
+
+```toml
+[numberings.adr]
+description = "Architecture decisions, defined in the decision log table of docs/decisions.md. Cite a decision by its key, for example ADR-12."
+pattern = "ADR-[1-9][0-9]*"
+registers = ["decisions-log"]
+forms = ["table-row"]                 # default ["table-row", "list-item", "heading"]
+sections = ["decisions-log#adr-log"]  # default: whole register documents
+```
+
+- `forms`: the block forms that define keys, a non-empty set of `table-row`, `list-item`,
+  `heading` and `emphasis-line` (the last is opt-in; its rules: `specs/007-register-precision/contracts/syntax.md`). Without it a numbering keeps the
+  three 006 forms, so existing schemas define keys as before.
+- `sections`: section addresses `<doc-id>#<anchor>` (the anchor of a heading, `<!-- plumb:anchor
+  adr-log -->`). In a register named by one of them, only blocks that start inside one of its
+  named sections (subsections included) define keys; a register named by none of them is not
+  restricted. An anchor the register declares twice (`anchor.duplicate`) names no section.
+
+A key at the start of any other block of the register is a citation like any other: of the
+register's own counting definition when there is one (nothing is reported, as for any citation
+of a register's own key), otherwise an undefined citation (`citation.undefined` with
+`undefined = "finding"`). With the schema above, the open-question rows cite `ADR-3` … and define
+nothing, and the reading-list item starting with `ADR-40` is an undefined citation of `ADR-40`,
+as is every policy that cites it. Two definitions inside the definition section are still
+`numbering.duplicate`. `forms` and `sections` decide every use of definitions: citations, `key`
+mentions, duplicates, entries, the lock and snapshot entry lines, and the guide.
+
+**Emphasized definition lines: `emphasis-line`** (0.1.3, opt-in; specification:
+`specs/007-register-precision/contracts/syntax.md`). Some registers write each item as a
+paragraph whose first line is emphasized, followed by its text:
+
+```markdown
+*RFC-12 · accepted*
+Invoices are sent on the first working day of the month.
+```
+
+With `emphasis-line` in `forms` (for example `forms = ["emphasis-line"]`), such a paragraph
+defines its key when it is top-level (not in a blockquote, list item or footnote), its first
+inline element is emphasis or strong emphasis (`*…*`, `_…_`, `**…**`, nested as well) with no
+text before it, and the emphasized text, trimmed, starts with the key as a whole token that ends
+inside the emphasis (a code span or link inside the emphasis is read as its text). So
+`**RFC-12** · accepted`, `` *`RFC-12` · accepted* `` and `*[RFC-12](#rfc-12) · accepted*` define
+`RFC-12`; `See *RFC-12*`, `[*RFC-12*](#x)`, `*Status: RFC-12*`, `*RFC-12a*`, `*RFC*-12` and
+`> *RFC-12*` do not (a key at their start is a citation). Without the form, emphasized paragraphs
+define nothing, as in 0.1.2. An emphasis-line definition and another counting definition of the
+same key in one register are `numbering.duplicate` at both lines.
+
+A `sections` value that is not a section address (`decisions-log`, `decisions-log@ADR-1`,
+`#adr-log`), a repeated or empty list, and an unknown, repeated or empty `forms` value are schema
+errors (exit 3). A section address the corpus does not have is the validation finding
+`numbering.unknown-section` (error, at `plumb.toml` line 1, once per numbering and address) with
+the reason and a suggestion: no document has the ID (the closest document ID), the document is
+not a register of the numbering (the closest register ID), or the register declares no such
+anchor (its closest anchor). Because `plumb rename-id` never edits `plumb.toml`, it refuses
+(exit 1, nothing changed, rule `numbering.unknown-section`) to rename a section address named in
+`sections` or the ID of a document a `sections` address names: change the ID or anchor in the
+document and in `plumb.toml` by hand, then run `plumb rename-id <old> <new>` to rewrite the
+references.
+
+**Compatibility.** A schema without `forms`, `sections` and `[mentions] path_roots` behaves exactly
+as in 0.1.2, apart from the 0.1.3 entry fingerprint fix: a 0.1.2 lock of an affected table-row or
+list-item layout needs a one-time `plumb ack` and `plumb lock` (see the 0.1.3 CHANGELOG). plumb 0.1.2 rejects a schema that uses any of the three keys (`unknown-key`, exit 3);
+the lock and snapshot formats are unchanged.
+
 **Citations.** Keys are found in the same text as other mentions (never in code, markers,
 frontmatter, link destinations or plumb's managed block), as whole tokens: `ADR-7a` is no
 citation, and `ADR-123` is its own citation when only `ADR-12` is defined. A citation of key K in
@@ -220,6 +324,16 @@ link register-decisions@ADR-12 requires …` writes it at the end of the row's f
 item's first line. A heading definition is never an entry: `<doc-id>@<key>` for it is an unknown
 target with a suggestion naming the address that contains it. Entries add lines to `plumb.lock`
 that plumb older than 006 cannot read ([lock-format.md](lock-format.md)).
+
+An `emphasis-line` definition of a numbering with `entries = true` is an entry too. Its text
+and fingerprint run from its paragraph to the start of the next heading (any level), the next
+block that defines a key of any numbering of that register, or the end of the document; further
+paragraphs, tables whose rows define nothing, lists, code blocks and thematic breaks in between
+belong to it. An inline reference marker anywhere in that text is the entry's marker, and `plumb
+link billing-decisions@RFC-12 requires …` writes it at the end of the emphasized line
+(`*RFC-12 · accepted* <!-- plumb:requires … -->`; before the `\` of a line that ends in a
+backslash hard break). A marker on a line of its own inside the entry stays `marker.misplaced`;
+in such a register its fix names emphasized-line entries.
 
 ## Review and apply
 
@@ -276,11 +390,15 @@ input schema never allows a missing or null decision.
 addresses = "see-also"     # suggested type for address and name mentions (optional)
 terms = "uses-term"        # enables term mentions; suggested type (optional; needs [terms])
 names = ["code"]           # frontmatter fields whose values name their document (optional)
+path_roots = [             # sub-project directories for path resolution (optional; 0.1.3)
+  { dir = "services/billing", description = "Billing service sub-project." },
+]
 ```
 
 Without the table only address mentions are reported, with no suggested type. An unknown
 reference type or field, `terms` without `[terms]`, a duplicate or the terms field in `names`,
-or an unknown key is a schema error (exit 3).
+or an unknown key is a schema error (exit 3). `path_roots` is described under
+[Path roots](#path-roots-sub-projects).
 
 An entry of `names` may also be a table (006) that limits where its values are matched and how:
 

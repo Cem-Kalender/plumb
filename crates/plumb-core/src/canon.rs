@@ -376,6 +376,40 @@ pub enum FrontmatterInput<'a> {
     Raw(&'a str),
 }
 
+/// The stream index where a range starting (or ending) at source offset `x` is cut: the first
+/// token that is not an end token and whose offset is `x` or more (the stream length if none).
+///
+/// A range's tokens are the contiguous run between its two cuts. Every token but an end token
+/// is pushed in source order, so their offsets never decrease; an end token carries its
+/// element's start, which lies before the row, item or paragraph tokens it follows, so the
+/// offsets of the whole stream are not monotone inside a table or list (an entry range starts
+/// or ends there). The search therefore orders each token by the offset of the last non-end
+/// token at or before it, which is monotone: a binary search whose probe steps back over a run
+/// of end tokens (at most the nesting depth). Where the whole stream is ordered at `x`, as at
+/// every section boundary (a top-level heading), the cut is the first token with offset `x` or
+/// more, as before 007, so section fingerprints are unchanged.
+fn boundary(tokens: &[Token], x: usize) -> usize {
+    let key = |mut i: usize| loop {
+        if tokens[i].kind != END {
+            return tokens[i].offset;
+        }
+        if i == 0 {
+            return 0;
+        }
+        i -= 1;
+    };
+    let (mut lo, mut hi) = (0, tokens.len());
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if key(mid) < x {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    lo
+}
+
 /// File and section fingerprints of one document. `sections` are the sections' byte ranges;
 /// the result has one fingerprint per range, in the same order. Work is linear in the token
 /// count times the section nesting depth.
@@ -408,13 +442,11 @@ pub fn fingerprints(
     }
     put(&mut file, b'|', b"");
     hash(&tokens, &mut file);
-    // Blocks never cross a top-level heading, so the tokens of a section form one contiguous
-    // run, and "offset ≥ x" is monotone over the stream: two binary searches per section.
     let section_fps = sections
         .iter()
         .map(|r| {
-            let lo = tokens.partition_point(|t| t.offset < r.start);
-            let hi = tokens.partition_point(|t| t.offset < r.end).max(lo);
+            let lo = boundary(&tokens, r.start);
+            let hi = boundary(&tokens, r.end).max(lo);
             let mut h = blake3::Hasher::new();
             hash(&tokens[lo..hi], &mut h);
             hex(h.finalize())

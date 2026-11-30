@@ -9,7 +9,7 @@ on:
   pull_request:
 
 env:
-  PLUMB_VERSION: "v0.1.2"
+  PLUMB_VERSION: "v0.1.3"
   PLUMB_ROOT: "."
   # The options `plumb plugin` was run with (e.g. "--project" or "--layout project"), or "skip"
   # if the repository does not commit a generated Claude Code integration.

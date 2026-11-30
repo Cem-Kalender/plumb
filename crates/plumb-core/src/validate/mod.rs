@@ -9,6 +9,7 @@ pub mod fields;
 pub mod finding;
 pub mod markers;
 pub mod numbering;
+pub mod path_roots;
 pub mod refs;
 pub mod suggest;
 pub mod terms;
@@ -158,6 +159,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     cycles::check(docs, &cycles, &mut pending);
     terms::check(docs, &mut pending);
     numbering::check(corpus, parsed, &mut pending);
+    path_roots::check(corpus, &mut pending);
 
     // Findings are final here; only now are hints computed and attached. Candidates come from
     // an index that yields only those within the hint distance, best first; each is checked

@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.1.3 — spec 007: register precision
+
+- **Declared definition forms** (`forms` on `[numberings.<name>]`): the block forms that define a
+  key, a non-empty set of `table-row`, `list-item`, `heading` and the new `emphasis-line`.
+  Without `forms` a numbering keeps 0.1.2's three forms. A key at the start of any other block of
+  a register is a citation: of the register's own definition when there is one, otherwise an
+  undefined citation.
+- **Definition sections** (`sections`): section addresses `<doc-id>#<anchor>`; in a register
+  named by one of them, only blocks inside the named sections (subsections included) define keys.
+  An "Open questions" table or reading list that starts rows with keys no longer gives false
+  `numbering.duplicate` findings, so `plumb lock` is no longer refused for them. `forms` and
+  `sections` decide every use of definitions: citations, `key` mentions, duplicates, entries, the
+  lock and snapshot entry lines, and the guide.
+- **Emphasized definition lines** (`forms = ["emphasis-line"]`, opt-in): a top-level paragraph
+  whose first inline element is emphasis or strong emphasis starting with the key
+  (`*RFC-12 · accepted*`) defines it. With `entries = true` such a definition is an entry whose
+  text runs to the next heading or definition; an inline reference marker anywhere in that text
+  is the entry's marker, and `plumb link` writes it at the end of the emphasized line.
+- **Path roots** (`[mentions] path_roots = [{ dir, description }]`): a path written in a file
+  below a declared sub-project directory is resolved relative to the file's directory, then
+  relative to the nearest root, then relative to the corpus root (a leading `/`: the corpus root
+  only). plumb never detects sub-projects itself.
+- **New rule codes** (errors, at `plumb.toml` line 1, with a hint): `numbering.unknown-section` (a
+  `sections` address that names no section of a register of the numbering) and
+  `path-root.unknown` (a path root that contains no corpus file). The JSON Schemas that enumerate
+  rule codes gain both values (format 1, additive).
+- **`plumb rename-id`** (and MCP `rename_id`) refuses, exit 1 and nothing changed, to rename an ID
+  or anchor that a `sections` address names (rule `numbering.unknown-section`): it never edits
+  `plumb.toml`, so the address would name no section afterwards. Change the ID or anchor in the
+  document and in `plumb.toml` by hand, then run `plumb rename-id` to rewrite the references.
+- **Guide**: "Numbered items" names declared forms, definition sections and emphasized-line
+  entries; a "Paths in sub-projects" section lists the path roots. Only for schemas that declare
+  them.
+- **Compatibility**: every 0.1.2 schema behaves unchanged (output and exit codes byte-identical,
+  apart from the version string; pinned by `guard_007` on every pre-007 fixture), except for the
+  entry fingerprint fix below, and the default
+  example schema is unchanged. plumb 0.1.2 rejects a schema that uses `forms`, `sections` or
+  `path_roots` with `unknown-key` (exit 3). Lock and snapshot formats are unchanged.
+- **Fixed: entry fingerprints inside tables and lists.** A table-row or list-item entry (006), or
+  an emphasized-line entry ending at a table row, could take tokens of the next row or item into
+  its fingerprint, depending on layout (for example the last items of a list followed by a
+  paragraph). Editing one
+  entry could then mark a neighbouring entry's dependents stale, while the edited entry's own
+  dependents were not marked stale. Each entry's fingerprint now covers exactly its own text.
+  Section fingerprints are unchanged. Upgrade step: with a lock written by 0.1.2 for an affected
+  layout, `plumb stale` can list dependents of such an entry as unresolved although the old and new
+  text are identical, and `plumb lock` refuses until they are resolved. Review each listed pair
+  (an edit made under 0.1.2 may have been missed), then `plumb ack <dependent> --on <entry>
+  --reason "..."` it, run `plumb lock`, and commit `plumb.acks` with the lock. The locks of this
+  repository's fixtures are unaffected.
+- Generated hook and MCP commands carry `--expect-version 0.1.3`: after upgrading, run
+  `plumb plugin` (with your `--host` options) again and commit the result.
+
 ## 0.1.2 — spec 006: onboarding an existing knowledge base
 
 - **Instruction files in the corpus**: `examples/schema/plumb.toml` no longer excludes
