@@ -608,3 +608,56 @@ fn errors_fixture_us2_findings() {
     assert_eq!(want.len(), 2);
     assert_eq!(got, want);
 }
+
+/// Final review (FR-012, SC-005): with `rfc` defined by table rows and emphasized lines, an
+/// emphasis-line entry that ends at a table row (`RFC-8`, followed by `padding` paragraphs and a
+/// table defining `RFC-50`) is unaffected by an edit of that row: `plumb stale` reports nothing
+/// for a dependent of `RFC-8` and `plumb lock` succeeds; an edit of `RFC-8`'s own text makes the
+/// dependent stale.
+#[test]
+fn emphasis_line_entry_ending_at_a_table_row_is_not_stale() {
+    for padding in 0..=8 {
+        let dir = variant_with("plumb", |s| {
+            s.replace(
+                "forms = [\"emphasis-line\"]\nentries = true",
+                "forms = [\"table-row\", \"emphasis-line\"]\nentries = true",
+            )
+        });
+        let root = dir.path();
+        let anchor = "Credit notes reference the original invoice.\n";
+        let mut insert = String::from(anchor);
+        for i in 1..=padding {
+            insert.push_str(&format!("\nNote {i}.\n"));
+        }
+        insert.push_str("\n| Key | Rule |\n|---|---|\n| RFC-50 | Credits expire. |\n");
+        replace_in(root, REGISTER, anchor, &insert);
+        let (code, out) = text(
+            &[
+                "link",
+                "policy-retention",
+                "requires",
+                "billing-decisions@RFC-8",
+            ],
+            root,
+        );
+        assert_eq!(code, 0, "{out}");
+        let (code, out) = text(&["lock"], root);
+        assert_eq!(code, 0, "padding {padding}: {out}");
+        replace_in(root, REGISTER, "Credits expire.", "Credits expire yearly.");
+        let (code, v) = json_of(&["stale"], root);
+        assert_eq!(code, 0, "padding {padding}: {v}");
+        assert_eq!(v["result"]["entries"], json!([]), "padding {padding}: {v}");
+        let (code, out) = text(&["lock"], root);
+        assert_eq!(code, 0, "padding {padding}: {out}");
+        replace_in(
+            root,
+            REGISTER,
+            anchor,
+            "Credit notes reference the first invoice.\n",
+        );
+        let (_, v) = json_of(&["stale"], root);
+        let e = v["result"]["entries"].as_array().unwrap();
+        assert_eq!(e.len(), 1, "padding {padding}: {v}");
+        assert_eq!(e[0]["dependency"], "billing-decisions@RFC-8", "{v}");
+    }
+}
