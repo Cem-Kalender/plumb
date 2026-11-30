@@ -76,7 +76,7 @@ Guides `services/billing/docs/guide/*.md` (no anchors, so every mention's source
 
 - `RFC-` citations of defined keys on lines 8–9 of each guide, and the planted dangling keys
   `RFC-41` (`invoicing.md:9`), `RFC-90` (`refunds.md:9`) and `RFC-404` (`dunning.md:9`).
-- Paths written relative to `services/billing` (13 mentions; 10 of them name a file that also
+- Paths written relative to `services/billing` (13 mentions; 11 of them name a file that also
   exists at the corpus root): `invoicing.md` 13, 14, 20 (two links, one with the fragment
   `#rfc-log`); `refunds.md` 13–16; `dunning.md` 13, 14, 15 (reference-style link); `exports.md`
   15, 16 (table cells). `docs/tariffs.md` (`invoicing.md:20`, `dunning.md:14`) resolves only with

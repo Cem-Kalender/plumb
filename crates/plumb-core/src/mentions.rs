@@ -2147,8 +2147,8 @@ fn normalize_segments<'s>(parts: impl Iterator<Item = &'s str>) -> Option<String
 /// 006 FR-011, FR-012 (research R5) with 007 FR-021 (research R6; contracts/syntax.md "Path
 /// resolution"): the document (by `index`, corpus path → document) that the candidate path `c`,
 /// written in the file at corpus path `from`, names: (1) relative to `from`'s directory, (2)
-/// relative to the nearest path root of `roots` that contains that directory (not equal to
-/// it), (3) relative to the corpus root; a leading `/`: the root only. `.` and `..` normalized
+/// relative to the nearest path root of `roots` that contains that directory (skipped when
+/// that root is the directory itself), (3) relative to the corpus root; a leading `/`: the root only. `.` and `..` normalized
 /// lexically from each base, a path leaving the corpus root resolves to nothing in that step;
 /// byte-exact, no percent-decoding. `roots` must be sorted by descending length (the first
 /// containing root is the nearest); without roots the work is 006's.
@@ -2168,12 +2168,16 @@ pub fn resolve_path<T: Copy>(
     let dir = from.rsplit_once('/').map_or("", |(d, _)| d);
     lookup(normalize_segments(dir.split('/').chain(c.split('/'))))
         .or_else(|| {
-            // Whole segments: `dir` lies strictly below the root.
+            // The nearest root containing `dir` (whole segments: `dir` is the root or below
+            // it); when that root is `dir` itself, step 1 already looked there and step 2 is
+            // skipped, never taken against an outer root.
             let root = roots.iter().find(|r| {
-                dir.len() > r.len()
-                    && dir.starts_with(r.as_str())
-                    && dir.as_bytes()[r.len()] == b'/'
+                dir.starts_with(r.as_str())
+                    && (dir.len() == r.len() || dir.as_bytes()[r.len()] == b'/')
             })?;
+            if root.len() == dir.len() {
+                return None;
+            }
             lookup(normalize_segments(root.split('/').chain(c.split('/'))))
         })
         .or_else(|| lookup(normalize_segments(c.split('/'))))

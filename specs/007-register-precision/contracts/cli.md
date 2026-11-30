@@ -72,8 +72,8 @@ guide's "Unlinked mentions" section:
 
 ```text
 A file path written in a file below one of these directories is resolved relative to the file's
-own directory first, then relative to the directory below, then relative to the knowledge base
-root (a leading `/` means the root only). Write paths the way the sub-project's own files do.
+own directory first, then relative to the directory listed below, then relative to the knowledge
+base root (a leading `/` means the root only). Write paths the way the sub-project's own files do.
 
 - `services/billing`: Billing service sub-project; its instruction file and docs write paths relative to services/billing.
 ```

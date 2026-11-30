@@ -93,8 +93,9 @@ path_roots = [
   `dir` twice is a schema error. `description` is required.
 - A file is below a root when its directory is the root's `dir` followed by `/` and more
   (whole segments: `services/billingx/` is not below `services/billing`). With nested roots
-  (`services` and `services/billing`) only the nearest is used. For a file directly in the
-  root's directory step 2 is the same as step 1 and is skipped.
+  (`services` and `services/billing`) only the nearest is used. For a file directly in a
+  root's directory step 2 is the same as step 1 and is skipped, even when an outer root
+  contains that directory.
 - Matching is byte-exact, as for every path.
 - A root that contains no corpus file is the finding `path-root.unknown` (error, at
   `plumb.toml` line 1, value the `dir`, with the closest directory that contains corpus files

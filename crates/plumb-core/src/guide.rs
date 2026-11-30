@@ -546,7 +546,7 @@ fn paths_in_sub_projects(s: &mut String, schema: &Schema) {
     s.push_str(
         "## Paths in sub-projects\n\n\
          A file path written in a file below one of these directories is resolved relative to \
-         the file's own directory first, then relative to the directory below, then relative \
+         the file's own directory first, then relative to the directory listed below, then relative \
          to the knowledge base root (a leading `/` means the root only). Write paths the way \
          the sub-project's own files do.\n\n",
     );

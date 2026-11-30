@@ -482,6 +482,23 @@ fn resolver_with_path_roots() {
     // `billing/notes.md` exists below `services`, but the nearest root is `services/billing`.
     assert_eq!(r(&nested, guide, "billing/notes.md"), None);
     assert_eq!(r(&roots(&["services"]), guide, "billing/notes.md"), Some(8));
+    // The nearest root of a file directly in the inner root's directory is that root itself:
+    // step 2 is skipped, never taken against the outer root (US3 scenario 5).
+    assert_eq!(r(&nested, "services/billing/CLAUDE.md", "shared.md"), None);
+    assert_eq!(
+        r(
+            &roots(&["services"]),
+            "services/billing/CLAUDE.md",
+            "shared.md"
+        ),
+        Some(9)
+    );
+    // A deeper file uses the inner root, not the outer one.
+    assert_eq!(r(&nested, "services/billing/docs/x.md", "shared.md"), None);
+    assert_eq!(
+        r(&nested, "services/billing/docs/x.md", "notes.md"),
+        Some(8)
+    );
     // A root equal to the file's own directory: step 1 already looked there; step 3 follows.
     assert_eq!(
         r(&billing, "services/billing/README.md", "CLAUDE.md"),
