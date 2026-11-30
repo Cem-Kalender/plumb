@@ -36,7 +36,7 @@ A block counts for N in document `d` when: `block.top_level`; its `DefiningForm`
 |--------------|--------|
 | `TextBlock.lead_emphasis: Option<Range<u32>>` | NEW: block-text range of the paragraph's first inline element when it is emphasis or strong emphasis (outermost element); `None` for every other block (research R3) |
 | `Entry.range` | for an emphasis-line definition: paragraph start to the next heading start, the next counting definition block start of any numbering of the document, or the document end (research R4) |
-| `parse_document_with(path, content, schema, numberings)` | CHANGED: receives all compiled numberings that may have the document as register (entry ends need every counting definition); entries are still made only for `entries = true` |
+| `parse_document_with(path, content, schema, numberings)` | CHANGED: keeps the entries-only numbering list (entries, misplaced-marker condition) and also receives the other compiled numberings, whose definitions it computes only for a document that is a register of an `entries = true` numbering with `emphasis-line` in its forms (entry ends need every counting definition there; research R4) |
 
 ## Mentions (`mentions.rs`)
 

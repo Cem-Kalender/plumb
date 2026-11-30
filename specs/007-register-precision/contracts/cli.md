@@ -37,7 +37,8 @@ the change is additive (Principle IV).
 
 ## Guide text (`plumb guide`, MCP guide sections)
 
-In "Numbered items" (006 contracts/mcp.md "Guide sections" 3), the fixed paragraph is unchanged.
+In "Numbered items" (006 contracts/mcp.md "Guide sections" 3), the definitions paragraph is
+unchanged.
 Per numbering, as `- ` list lines after its existing lines (like `- Pattern:`), and only when
 declared:
 
@@ -49,11 +50,19 @@ declared:
   citation.`
 - with `sections`: `- Definitions only in: <addresses, sorted, as code spans>. A key elsewhere in
   those registers is a citation.`
-- with `entries = true` and `emphasis-line` in `forms`: the per-numbering `- Entries:` line names
-  emphasized-line entries ("each emphasized line that defines a key, with the text up to the next
-  heading or definition") next to table rows and list items as far as those forms are listed, and
-  the entries paragraph says that such an entry's marker goes on the emphasized line or anywhere
-  inline in its text. For every other numbering both texts are 0.1.2's byte for byte.
+- with `entries = true` and `emphasis-line` in `forms`: the per-numbering line reads
+  `- Entries: <list>` where `<list>` joins, for the listed forms in table order, `table rows`,
+  `list items` and `emphasized lines (each with its text up to the next heading or definition)`
+  with `, `; and the entries paragraph gains, after its sentence on markers, the sentence: `For
+  an entry defined by an emphasized line, write the marker inline on that line or anywhere inline
+  in the entry's text; plumb link writes it at the end of the emphasized line.` For every other
+  numbering both texts are 0.1.2's byte for byte.
+
+Fix texts (only when the register's entry numbering has `emphasis-line` in its forms; otherwise
+0.1.2's): `numbering::unknown_entry` says "only table-row, list-item and emphasized-line
+definitions of a numbering with `entries = true` are entries"; the misplaced-marker fix says
+"move the marker into the row, list item or emphasized-line entry it belongs to (inline, within
+the entry's text), or directly under the heading of its section".
 
 When `path_roots` is non-empty, a section `## Paths in sub-projects`, placed directly after the
 guide's "Unlinked mentions" section:

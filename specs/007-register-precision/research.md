@@ -171,5 +171,7 @@ reproduced with `none.toml`), `undefined.json` (the planted dangling citations p
 `key-mentions.json`, `path-mentions.json` (every path mention below `services/billing/` with
 its expected target), `entries.json`. The broken fixture
 `tests/fixtures/register-precision-errors/` has one schema per schema error under `schemas/` and
-a corpus with one real duplicate (emphasis line and table row), one unknown section address, one
-anchor declared twice, and one misspelled path root.
+a corpus with two real duplicate pairs (two `ADR-7` table rows inside the definition section
+`decisions#adr-log`, and `RFC-5` as an emphasis line and a table row), three unknown section
+addresses, an anchor declared twice in a second register of `adr` (`decisions-archive`, also named
+in `sections`, so the `ADR-7` section stays intact), and one misspelled path root.
