@@ -63,7 +63,7 @@ nothing.
 - Three stories, independently testable: P1 declared definition forms and sections (it blocks
   `plumb lock`), P2 emphasis-line definitions, P3 path roots.
 - The schema author declares what defines keys; plumb does not guess (Principle V). The default
-  `forms` is 006's three forms, so existing schemas behave identically.
+  `forms` is 006's three forms, so existing schemas define keys as before.
 - Path resolution order: the mentioning file's directory, then the nearest declared path root
   containing the mentioning file, then the corpus root; a leading `/` still means the corpus root
   only. No automatic detection of sub-projects (nothing is inferred from instruction files).
@@ -227,7 +227,7 @@ files; with it, 0 path mentions resolve to the wrong file.
    `../x`, `services/*`, `.`, an empty string, a backslash) or is listed twice, or an entry
    without a description, **Then** it is a schema error (exit 3).
 7. **Given** a schema without `path_roots`, or a corpus where no instruction file or other file
-   lies below a declared root, **Then** every result is exactly 0.1.2's (apart from the finding of
+   lies below a declared root, **Then** every path mention result is exactly 0.1.2's (apart from the finding of
    scenario 6).
 
 ---

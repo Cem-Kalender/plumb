@@ -180,4 +180,4 @@ file are sequential.
 
 - Task counts: Setup 5, Foundational 4, US1 6, US2 8, US3 5, Polish 7 — 35 in total.
 - No task changes behaviour for schemas without `forms`, `sections` and `path_roots` (T006
-  guard, spec FR-030), except the version strings of T032.
+  guard, spec FR-030), except the version strings of T032 and FR-011's entry fingerprint fix.

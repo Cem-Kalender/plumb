@@ -227,7 +227,7 @@ sections = ["decisions-log#adr-log"]  # default: whole register documents
 
 - `forms`: the block forms that define keys, a non-empty set of `table-row`, `list-item`,
   `heading` and `emphasis-line` (the last is opt-in; its rules: `specs/007-register-precision/contracts/syntax.md`). Without it a numbering keeps the
-  three 006 forms, so existing schemas behave exactly as before.
+  three 006 forms, so existing schemas define keys as before.
 - `sections`: section addresses `<doc-id>#<anchor>` (the anchor of a heading, `<!-- plumb:anchor
   adr-log -->`). In a register named by one of them, only blocks that start inside one of its
   named sections (subsections included) define keys; a register named by none of them is not
@@ -275,7 +275,8 @@ document and in `plumb.toml` by hand, then run `plumb rename-id <old> <new>` to 
 references.
 
 **Compatibility.** A schema without `forms`, `sections` and `[mentions] path_roots` behaves exactly
-as in 0.1.2. plumb 0.1.2 rejects a schema that uses any of the three keys (`unknown-key`, exit 3);
+as in 0.1.2, apart from the 0.1.3 entry fingerprint fix: a 0.1.2 lock of an affected table-row or
+list-item layout needs a one-time `plumb ack` and `plumb lock` (see the 0.1.3 CHANGELOG). plumb 0.1.2 rejects a schema that uses any of the three keys (`unknown-key`, exit 3);
 the lock and snapshot formats are unchanged.
 
 **Citations.** Keys are found in the same text as other mentions (never in code, markers,

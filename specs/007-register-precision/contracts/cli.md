@@ -88,5 +88,6 @@ The release is 0.1.3; generated hook and MCP commands carry `--expect-version 0.
 `plumb plugin --check` reports the version mismatch after an upgrade until `plumb plugin` is run
 again (as for every release). The version bump updates the version strings pinned in the plugin,
 host and hook tests and their snapshots in one commit; that is the only expected difference in
-`plugin` and hook output for unchanged schemas. `guard_007` covers `validate`, `graph`,
+`plugin` and hook output for unchanged schemas, apart from the entry fingerprint fix (spec
+FR-011), which can make the stop hook report unresolved pairs once for an affected 0.1.2 lock. `guard_007` covers `validate`, `graph`,
 `mentions --all`, `status`, `lock` and `guide`, whose outputs carry no version string.
