@@ -24,6 +24,12 @@
 //! the post-edit hook's core work after a register row edit, and `mentions --apply` of 1,500
 //! decisions, on `plumb_fixtures::onboarding(1, 2000)`.
 //!
+//! 007 (T030, FR-034, SC-007): `register_precision_emphasis`, full validation and graph build of
+//! `plumb_fixtures::onboarding(1, 2000)` with the register's rows rewritten as emphasis-line
+//! paragraphs under one declared definition section (`forms = ["emphasis-line"]`, `sections`,
+//! `entries = true`); `register_precision_path_roots`, the full mentions scan of the same corpus
+//! (unchanged register) with two path roots.
+//!
 //! 004 (T064, SC-006): `view_2000`, the view build with layout, body trees and the data block, on
 //! `plumb_fixtures::generate(1, 2000)`.
 
@@ -517,6 +523,100 @@ fn onboarding_apply_1500((c, text): (Corpus, String)) -> usize {
     )
 }
 
+/// 007 T030 (FR-034, SC-007): the onboarding corpus whose register `docs/decisions.md` is an
+/// emphasis-line register: every table row `| ADR-n | decision | status |` becomes the paragraph
+/// `*ADR-n · status*` plus the decision on the next line, the `## Block` headings become level-3
+/// subsections of one anchored `## Log` section, and `adr` declares
+/// `forms = ["emphasis-line"]`, `sections = ["register-decisions#log"]` and `entries = true`.
+fn register_precision_emphasis_corpus() -> Corpus {
+    let o = plumb_fixtures::onboarding(1, 2000);
+    let g = &o.generated;
+    let schema = g.schema.replacen(
+        "registers = [\"register-decisions\"]\n",
+        "registers = [\"register-decisions\"]\nforms = [\"emphasis-line\"]\nsections = [\"register-decisions#log\"]\nentries = true\n",
+        1,
+    );
+    assert_ne!(schema, g.schema, "the onboarding schema declares adr");
+    let mut c = Corpus::new(parse_schema(&schema).expect("onboarding schema with forms"));
+    for (p, t) in &g.files {
+        if p != "docs/decisions.md" {
+            c.insert_file(RelPath::new(p).expect("generated path"), t);
+            continue;
+        }
+        let mut out = String::with_capacity(t.len());
+        let mut first_block = true;
+        for line in t.lines() {
+            if let Some(rest) = line.strip_prefix("## Block ") {
+                if first_block {
+                    out.push_str("## Log\n<!-- plumb:anchor log -->\n\n");
+                    first_block = false;
+                }
+                out.push_str("### Block ");
+                out.push_str(rest);
+                out.push('\n');
+            } else if line.starts_with("| Key ") || line.starts_with("|-----") {
+            } else if let Some(row) = line.strip_prefix("| ADR-") {
+                let cells: Vec<&str> = row.trim_end_matches(" |").split(" | ").collect();
+                out.push_str(&format!(
+                    "*ADR-{} · {}*\n{}.\n\n",
+                    cells[0], cells[2], cells[1]
+                ));
+            } else {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+        assert!(!first_block, "the register has blocks");
+        c.insert_file(RelPath::new(p).expect("register path"), &out);
+    }
+    c
+}
+
+// 007 T030: full validation and graph build of the emphasis-line register corpus (definitions
+// by form and section, emphasis-line entry ranges, entry nodes).
+#[library_benchmark]
+#[bench::files_2000(register_precision_emphasis_corpus())]
+fn register_precision_emphasis(c: Corpus) -> usize {
+    black_box(
+        plumb_core::validate::validate(black_box(&c))
+            .result
+            .findings
+            .len(),
+    )
+}
+
+/// 007 T030: the onboarding corpus (lock and snapshot committed) with two path roots,
+/// `policies` and `procedures` (both hold a nested instruction file that writes paths).
+fn register_precision_path_roots_corpus() -> Corpus {
+    let o = plumb_fixtures::onboarding(1, 2000);
+    let g = o.generated;
+    let schema = g.schema.replacen(
+        "names = [\"label\"]\n",
+        "names = [\"label\"]\npath_roots = [\n  { dir = \"policies\", description = \"Policies; paths relative to policies.\" },\n  { dir = \"procedures\", description = \"Procedures; paths relative to procedures.\" },\n]\n",
+        1,
+    );
+    assert_ne!(schema, g.schema, "the onboarding schema declares names");
+    let mut c = Corpus::new(parse_schema(&schema).expect("onboarding schema with path roots"));
+    for (p, t) in &g.files {
+        c.insert_file(RelPath::new(p).expect("generated path"), t);
+    }
+    c.lock = Some(read_lock(&g.lock).0);
+    c.lock_text = Some(g.lock);
+    c.snapshot = Some(g.snapshot);
+    c
+}
+
+// 007 T030: `plumb mentions --all` core work with two path roots (path resolution in three
+// steps for files below a root).
+#[library_benchmark]
+#[bench::files_2000(register_precision_path_roots_corpus())]
+fn register_precision_path_roots(c: Corpus) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    let (m, u) = plumb_core::mentions::all(c, &parsed);
+    black_box(m.len() + u.len())
+}
+
 library_benchmark_group!(
     name = plumb,
     benchmarks = [
@@ -541,7 +641,9 @@ library_benchmark_group!(
         onboarding_validate,
         onboarding_mentions_full,
         onboarding_post_edit,
-        onboarding_apply_1500
+        onboarding_apply_1500,
+        register_precision_emphasis,
+        register_precision_path_roots
     ]
 );
 

@@ -687,3 +687,42 @@ committed) the same apply takes 444 ms. Decision (spec 006 FR-063, 2026-11-29): 
 budget covers plumb's own work, which is 444 ms and within budget; the per-file durable flush is
 kept and excluded from the budget, so a bulk apply is as durable as `plumb link`.
 
+
+## Register precision (007)
+
+### T030 — Polish: new gungraun cases and wall clock (2026-11-30)
+
+**New gungraun cases** (`crates/plumb-core/benches/instructions.rs`, spec 007 FR-034, SC-007),
+both on `plumb_fixtures::onboarding(1, 2000)`:
+
+- `register_precision_emphasis`: full validation and graph build with the register
+  `docs/decisions.md` rewritten in the benchmark as an emphasis-line register (each row
+  `| ADR-n | … | status |` becomes the paragraph `*ADR-n · status*` plus its text; the `## Block`
+  headings become level-3 subsections of one anchored `## Log` section) and `adr` declaring
+  `forms = ["emphasis-line"]`, `sections = ["register-decisions#log"]` and `entries = true`
+  (1,999 emphasis-line entries, no finding).
+- `register_precision_path_roots`: the full mentions scan (`mentions::all`) with two path roots,
+  `policies` and `procedures`, each holding a nested instruction file; the mentions are the same
+  as without roots (942 path mentions), so the case measures step 2 of path resolution for every
+  candidate below a root.
+
+Their counts and the 3% `ir` gate on every existing case come from the CI `bench-gate` job
+(Linux, Valgrind); Valgrind is not available on the reference machine. For schemas without the
+007 keys the added work is a state-machine step per markdown event (the leading emphasis of a
+paragraph), a 12-byte field per text block, a form bit test per candidate block and an empty
+root list in path resolution.
+
+**Wall clock**, release binary, reference machine as above (Apple M5 Pro, rustc 1.100.0, load
+average 3–8), on `plumb-fixtures generate --seed 1 --files 2000 --onboarding` written to disk and
+edited as the cases describe (`base`: unchanged; `emphasis`: the emphasis-line register and
+schema; `roots`: the two path roots), median of 11 runs (hook: 21):
+
+| Command | base | emphasis | roots | Budget (006/FR-063) |
+|---------|------|----------|-------|---------------------|
+| `plumb validate` | 84.9 ms | 85.6 ms | — | 2 s |
+| `plumb --format json graph` | 101.8 ms | 103.3 ms | — | 2 s |
+| `plumb mentions --all` | 114.6 ms | 114.8 ms | 114.4 ms | — |
+| `plumb hook claude post-edit` (entry `ADR-12`'s text edited, after `lock`) | — | 118.8 ms | — | 200 ms |
+
+Result: **pass**; the emphasis-line register and the path roots cost no measurable wall-clock
+time on this corpus.
