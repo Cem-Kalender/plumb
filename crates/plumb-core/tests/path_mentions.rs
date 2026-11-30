@@ -92,7 +92,7 @@ fn resolver_order_and_rules() {
     ]
     .into_iter()
     .collect();
-    let r = |from: &str, c: &str| resolve_path(&index, from, c);
+    let r = |from: &str, c: &str| resolve_path(&index, &[], from, c);
     // (1) relative to the mentioning file's directory wins over (2) the corpus root.
     assert_eq!(r("docs/a.md", "x.md"), Some(1));
     assert_eq!(r("other/a.md", "x.md"), Some(2));
@@ -402,4 +402,205 @@ fn dot_segments_and_the_inbound_scan() {
     assert_eq!(full.len(), 3);
     assert_eq!(inbound_positions(&c, &parsed, &target), full);
     assert_eq!(unlinked_of(&c, &parsed, &target).len(), 3);
+}
+
+// ---- 007 T024 (US3; FR-020, FR-021; contracts/syntax.md "Path resolution") ----
+
+fn roots(dirs: &[&str]) -> Vec<String> {
+    let mut v: Vec<String> = dirs.iter().map(|d| d.to_string()).collect();
+    // data-model.md `MentionIndex.path_roots`: sorted by descending length.
+    v.sort_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
+    v
+}
+
+/// Every row of contracts/syntax.md "Path resolution", with the contract's example corpus plus
+/// files for the nested-root, own-directory and whole-segment rows.
+#[test]
+fn resolver_with_path_roots() {
+    let index: BTreeMap<&str, usize> = [
+        ("docs/decisions.md", 1),
+        ("docs/policies.md", 2),
+        ("services/billing/docs/decisions.md", 3),
+        ("services/docs/decisions.md", 4),
+        ("services/billing/CLAUDE.md", 5),
+        ("CLAUDE.md", 6),
+        ("services/billingx/docs/notes.md", 7),
+        ("services/billing/notes.md", 8),
+        ("services/shared.md", 9),
+    ]
+    .into_iter()
+    .collect();
+    let billing = roots(&["services/billing"]);
+    let r = |rs: &[String], from: &str, c: &str| resolve_path(&index, rs, from, c);
+    let guide = "services/billing/docs/guide/invoicing.md";
+    // The contract's example table.
+    assert_eq!(r(&billing, guide, "docs/decisions.md"), Some(3)); // step 2
+    assert_eq!(r(&billing, guide, "../decisions.md"), Some(3)); // step 1
+    assert_eq!(r(&billing, guide, "docs/policies.md"), Some(2)); // step 3
+    assert_eq!(r(&billing, guide, "/docs/decisions.md"), Some(1)); // root only
+    assert_eq!(r(&billing, guide, "../../../../docs/decisions.md"), Some(1)); // step 1
+    // Without the root, step 2 does not exist: the corpus root's file.
+    assert_eq!(r(&[], guide, "docs/decisions.md"), Some(1));
+    // Step order: step 1 wins over step 2.
+    assert_eq!(
+        r(&billing, "services/billing/docs/x.md", "decisions.md"),
+        Some(3)
+    );
+    // `..` may leave the root (step 2 base) but not the corpus.
+    assert_eq!(r(&billing, guide, "../shared.md"), Some(9)); // step 2: services/shared.md
+    assert_eq!(
+        r(&billing, "services/billing/docs/x.md", "../../shared.md"),
+        Some(9)
+    ); // step 1
+    assert_eq!(
+        r(&billing, "services/billing/docs/guide/x.md", "../shared.md"),
+        Some(9)
+    ); // step 2
+    assert_eq!(
+        r(
+            &billing,
+            "services/billing/docs/guide/x.md",
+            "../../docs/policies.md"
+        ),
+        Some(2) // step 2: services/billing/../.. is the corpus root; step 3 would leave it
+    );
+    assert_eq!(
+        r(
+            &billing,
+            "services/billing/docs/guide/x.md",
+            "../../../../x/CLAUDE.md"
+        ),
+        None
+    );
+    // Nested roots: only the nearest containing one is used.
+    let nested = roots(&["services", "services/billing"]);
+    assert_eq!(r(&nested, guide, "docs/decisions.md"), Some(3));
+    assert_eq!(
+        r(&roots(&["services"]), guide, "docs/decisions.md"),
+        Some(4)
+    );
+    // `billing/notes.md` exists below `services`, but the nearest root is `services/billing`.
+    assert_eq!(r(&nested, guide, "billing/notes.md"), None);
+    assert_eq!(r(&roots(&["services"]), guide, "billing/notes.md"), Some(8));
+    // A root equal to the file's own directory: step 1 already looked there; step 3 follows.
+    assert_eq!(
+        r(&billing, "services/billing/README.md", "CLAUDE.md"),
+        Some(5)
+    );
+    assert_eq!(
+        r(&billing, "services/billing/README.md", "docs/policies.md"),
+        Some(2)
+    );
+    // A root that is a prefix of the directory but not a whole segment does not contain it.
+    assert_eq!(
+        r(&billing, "services/billingx/docs/a.md", "docs/decisions.md"),
+        Some(1)
+    );
+    assert_eq!(
+        r(&roots(&["services/bill"]), guide, "docs/decisions.md"),
+        Some(1)
+    );
+    // A file outside every root: 006's order.
+    assert_eq!(r(&billing, "docs/a.md", "CLAUDE.md"), Some(6));
+    // A root file itself (directory `services/billing` is the root): `CLAUDE.md` in step 1.
+    assert_eq!(
+        r(&billing, "services/billing/CLAUDE.md", "CLAUDE.md"),
+        Some(5)
+    );
+    // Not a candidate stays not a candidate.
+    assert_eq!(r(&billing, guide, "docs/"), None);
+}
+
+/// The roots reach the mention scan: `[mentions] path_roots` in the schema changes which
+/// document a path mention names, and nothing else.
+#[test]
+fn path_mentions_follow_the_declared_roots() {
+    let files = |schema: &str| {
+        let mut c = Corpus::new(parse_schema(schema).unwrap());
+        for (p, t) in [
+            (
+                "docs/decisions.md",
+                doc("note-decisions", "", "Root log.\n"),
+            ),
+            (
+                "services/billing/docs/decisions.md",
+                doc("note-billing-decisions", "", "Billing log.\n"),
+            ),
+            (
+                "services/billing/docs/guide/a.md",
+                doc(
+                    "note-guide",
+                    "",
+                    "See `docs/decisions.md` and `/docs/decisions.md`.\n",
+                ),
+            ),
+        ] {
+            c.insert_file(RelPath::new(p).unwrap(), &t);
+        }
+        c
+    };
+    let with = format!(
+        "{SCHEMA}\n[mentions]\npath_roots = [\n  {{ dir = \"services/billing\", description = \"Billing.\" }},\n]\n"
+    );
+    let guide = |t: &str, col: u32, text: &str| {
+        row(
+            "services/billing/docs/guide/a.md",
+            8,
+            col,
+            "note-guide",
+            t,
+            text,
+            Unlinked,
+        )
+    };
+    assert_eq!(
+        paths(&files(&with)),
+        [
+            guide("note-billing-decisions", 6, "docs/decisions.md"),
+            guide("note-decisions", 30, "/docs/decisions.md"),
+        ]
+    );
+    assert_eq!(
+        paths(&files(SCHEMA)),
+        [
+            guide("note-decisions", 6, "docs/decisions.md"),
+            guide("note-decisions", 30, "/docs/decisions.md"),
+        ]
+    );
+}
+
+/// 007 T028 (contracts/cli.md "Guide text"): with `path_roots`, a section "Paths in
+/// sub-projects" directly after "Unlinked mentions", in both guides; without, none.
+#[test]
+fn guide_paths_in_sub_projects() {
+    use plumb_core::guide::{Access, CorpusRoot, generate_for};
+    let fixture = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/register-precision/variants/"
+    );
+    let schema =
+        |f: &str| parse_schema(&std::fs::read_to_string(format!("{fixture}{f}")).unwrap()).unwrap();
+    let section = |g: &str| -> Option<String> {
+        let start = g.find("## Paths in sub-projects\n")?;
+        let end = start + 3 + g[start + 3..].find("\n## ").unwrap() + 1;
+        // Directly after "Unlinked mentions".
+        let before = &g[..start];
+        let prev = before.rfind("## ").unwrap();
+        assert!(
+            before[prev..].starts_with("## Unlinked mentions\n"),
+            "{}",
+            &before[prev..]
+        );
+        Some(g[start..end].to_string())
+    };
+    let us3 = schema("us3.toml");
+    let root = CorpusRoot::default_location();
+    let cli = section(&generate_for(&us3, &root, Access::Cli)).expect("section");
+    let mcp = section(&generate_for(&us3, &root, Access::Mcp)).expect("section");
+    assert_eq!(cli, mcp);
+    insta::assert_snapshot!("guide_paths_in_sub_projects", cli);
+    let none = schema("none.toml");
+    for access in [Access::Cli, Access::Mcp] {
+        assert_eq!(section(&generate_for(&none, &root, access)), None);
+    }
 }

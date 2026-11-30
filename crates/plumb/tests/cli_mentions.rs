@@ -854,3 +854,155 @@ fn folded_names_with_special_first_characters() {
         ]
     );
 }
+
+// ---- 007 T025 (US3; FR-020–FR-022, SC-004): path roots on the register-precision fixture ----
+
+/// A temporary copy of `fixture` with `schema` (relative to the fixture) as its `plumb.toml`.
+fn precision(fixture: &str, schema: Option<&str>) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir(fixture), dir.path());
+    if let Some(s) = schema {
+        std::fs::copy(fixture_dir(fixture).join(s), dir.path().join("plumb.toml")).unwrap();
+    }
+    dir
+}
+
+/// (path, line, column, source, target, text) of every path mention of `mentions --all`.
+fn path_rows(dir: &Path) -> Vec<Value> {
+    let out = plumb(&["--format", "json", "mentions", "--all"], dir);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let v = json_of(&out);
+    let mut rows: Vec<Value> = v["result"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["kind"] == "path")
+        .map(|m| {
+            json!({
+                "path": m["path"], "line": m["line"], "column": m["column"],
+                "source": m["source"], "target": m["target"], "text": m["text"],
+            })
+        })
+        .collect();
+    rows.sort_by_key(row_key);
+    rows
+}
+
+fn row_key(r: &Value) -> (String, u64, u64) {
+    (
+        r["path"].as_str().unwrap().to_string(),
+        r["line"].as_u64().unwrap(),
+        r["column"].as_u64().unwrap(),
+    )
+}
+
+/// The truth set's path mentions with the target for one schema (`target_with_root` or
+/// `target_without_root`; `null`: no mention).
+fn truth(target_key: &str) -> Vec<Value> {
+    let text = std::fs::read_to_string(
+        fixture_dir("register-precision").join("expected/path-mentions.json"),
+    )
+    .unwrap();
+    let all: Vec<Value> = serde_json::from_str(&text).unwrap();
+    let mut rows: Vec<Value> = all
+        .iter()
+        .filter(|e| !e[target_key].is_null())
+        .map(|e| {
+            json!({
+                "path": e["path"], "line": e["line"], "column": e["column"],
+                "source": e["source"], "target": e[target_key], "text": e["text"],
+            })
+        })
+        .collect();
+    rows.sort_by_key(row_key);
+    rows
+}
+
+/// SC-004: with the declared root (`us3.toml`, `plumb.toml`) every path mention of the truth
+/// set is found with its expected target and no other exists (0 wrong targets); without it
+/// (`none.toml`) the 006 targets.
+#[test]
+fn path_roots_resolve_sub_project_paths() {
+    for (schema, key) in [
+        (Some("variants/us3.toml"), "target_with_root"),
+        (None, "target_with_root"),
+        (Some("variants/none.toml"), "target_without_root"),
+    ] {
+        let dir = precision("register-precision", schema);
+        let got = path_rows(dir.path());
+        let want = truth(key);
+        let wrong: Vec<&Value> = got.iter().filter(|r| !want.contains(r)).collect();
+        let missing: Vec<&Value> = want.iter().filter(|r| !got.contains(r)).collect();
+        assert!(
+            wrong.is_empty() && missing.is_empty(),
+            "{schema:?}: wrong {wrong:#?}\nmissing {missing:#?}"
+        );
+        if schema == Some("variants/us3.toml") {
+            insta::assert_json_snapshot!("register_precision_path_mentions_us3", got);
+        }
+    }
+}
+
+/// FR-022: `path-root.unknown` on the broken fixture equals its truth-set entry, hint included.
+#[test]
+fn path_root_unknown_on_the_errors_fixture() {
+    let dir = precision("register-precision-errors", None);
+    let out = plumb(&["--format", "json", "validate"], dir.path());
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    let v = json_of(&out);
+    let expected: Vec<Value> = serde_json::from_str(
+        &std::fs::read_to_string(
+            fixture_dir("register-precision-errors").join("expected/findings.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let want: Vec<&Value> = expected
+        .iter()
+        .filter(|f| f["rule"] == "path-root.unknown")
+        .collect();
+    let got: Vec<&Value> = v["result"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["rule"] == "path-root.unknown")
+        .collect();
+    assert_eq!(want.len(), 1);
+    assert_eq!(got.len(), 1, "{got:#?}");
+    for (k, w) in want[0].as_object().unwrap() {
+        assert_eq!(&got[0][k], w, "{k}");
+    }
+}
+
+/// FR-022: on the clean fixture with the root misspelled, that finding is the only one,
+/// `validate` exits 1 and `plumb lock` refuses.
+#[test]
+fn misspelled_path_root_blocks_lock() {
+    let dir = precision("register-precision", Some("variants/us3.toml"));
+    replace(
+        dir.path(),
+        "plumb.toml",
+        "{ dir = \"services/billing\"",
+        "{ dir = \"services/biling\"",
+    );
+    let out = plumb(&["--format", "json", "validate"], dir.path());
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    let v = json_of(&out);
+    let findings = v["result"]["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 1, "{findings:#?}");
+    assert_eq!(findings[0]["rule"], "path-root.unknown");
+    assert_eq!(findings[0]["value"], "services/biling");
+    assert_eq!(findings[0]["suggestion"], "services/billing");
+    let lock = plumb(&["lock"], dir.path());
+    assert_ne!(lock.code, 0, "{}", lock.stdout);
+    assert!(!dir.path().join("plumb.lock").exists());
+    // Spelled right, the same corpus validates and locks.
+    replace(
+        dir.path(),
+        "plumb.toml",
+        "{ dir = \"services/biling\"",
+        "{ dir = \"services/billing\"",
+    );
+    assert_eq!(plumb(&["validate"], dir.path()).code, 0);
+    assert_eq!(plumb(&["lock"], dir.path()).code, 0);
+}
