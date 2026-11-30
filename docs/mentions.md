@@ -348,10 +348,11 @@ heading (any level), the next block that defines a key of any numbering of that 
 start of that paragraph, so not the next entry's title line), or the end of the document; further
 paragraphs, tables whose rows define nothing, lists, code blocks and thematic breaks in between
 belong to it. An inline reference marker anywhere in that text is the entry's marker, and `plumb
-link billing-decisions@RFC-12 requires …` writes it at the end of the emphasized line (under a
-bold title, the second line) (`*RFC-12 · accepted* <!-- plumb:requires … -->`; before the `\` of a line that ends in a
-backslash hard break). A marker on a line of its own inside the entry stays `marker.misplaced`;
-in such a register its fix names emphasized-line entries.
+link billing-decisions@RFC-12 requires …` writes it at the end of the emphasized line, which is
+the second line under a bold title, as in `*RFC-12 · accepted* <!-- plumb:requires … -->`, and
+before the `\` of a line that ends in a backslash hard break. A marker on a line of its own
+inside the entry stays `marker.misplaced`; in such a register its fix names emphasized-line
+entries.
 
 ## Review and apply
 

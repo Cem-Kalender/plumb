@@ -326,3 +326,40 @@ fn title_outputs_are_deterministic() {
         common::assert_deterministic(args, dir.path());
     }
 }
+
+/// 0.1.4 review: a line ending inside one inline event of the first line (here an HTML comment,
+/// and a code span inside the title) puts the emphasized key on the third line: a citation, no
+/// entry.
+#[test]
+fn hidden_line_ending_on_the_first_line_is_no_title() {
+    let dir = variant("plumb");
+    let root = dir.path();
+    let mut register = read(root, REGISTER);
+    register.push_str("\n**Hidden** <!-- a\nb -->\n*RFC-9 · third line*\n");
+    register.push_str("\n**Title `code\nspan`**\n*RFC-10 · third line*\n");
+    std::fs::write(root.join(REGISTER), register).unwrap();
+    let (code, v) = json_of(&["mentions", "--all"], root);
+    assert_eq!(code, 0, "{v}");
+    let keys: Vec<(Value, Value)> = undefined(&v)
+        .iter()
+        .filter(|u| u["path"] == REGISTER)
+        .map(|u| (u["key"].clone(), u["line"].clone()))
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            (json!("RFC-5"), json!(31)),
+            (json!("RFC-6"), json!(34)),
+            (json!("RFC-9"), json!(45)),
+            (json!("RFC-10"), json!(49)),
+        ]
+    );
+    let (_, g) = json_of(&["graph"], root);
+    let entries = g["result"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["kind"] == "entry")
+        .count();
+    assert_eq!(entries, 6, "{g}");
+}

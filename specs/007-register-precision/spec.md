@@ -341,8 +341,10 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
   above, OR (2) its first line starts with strong emphasis (a title: its first inline element,
   with no text before it, is strong emphasis, or emphasis whose content starts with strong
   emphasis as in `***Title***`; the element holds no line break; any text may follow it on that
-  line), and its second line (after the first soft or hard line break, which lies outside every
-  inline element) satisfies (b) and (c) for its own first inline element (emphasis or strong
+  line; a line ending inside a single inline event of the first line, such as a multi-line code
+  span, inline HTML or comment, is a line break inside an element and cancels (2)), and its
+  second line (after the first soft or hard line break, which lies outside every inline element)
+  satisfies (b) and (c) for its own first inline element (emphasis or strong
   emphasis with no text before it on that line, whose rendered text, trimmed, starts with a key
   token followed by a token boundary inside the element). Only these two positions count: an
   emphasized key at the start of a third or later line, or on a second line after a first line

@@ -521,10 +521,19 @@ impl TextCollector {
 
     /// 007 research R3: follow the current paragraph's leading emphasis, before the event is
     /// read; 0.1.4: and, after a title, the second line's leading emphasis.
-    fn lead(&mut self, event: &Event<'_>) {
+    fn lead(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str) {
         let emphasis_start = matches!(event, Event::Start(Tag::Emphasis | Tag::Strong));
         let emphasis_end = matches!(event, Event::End(TagEnd::Emphasis | TagEnd::Strong));
-        let brk = matches!(event, Event::SoftBreak | Event::HardBreak);
+        // 0.1.4: a single inline event whose source holds a line ending (a multi-line code span,
+        // inline HTML or comment, inline math) ends the first line inside an element.
+        let brk = match event {
+            Event::SoftBreak | Event::HardBreak => true,
+            Event::Start(_) | Event::End(_) => false,
+            _ => src
+                .get(range.clone())
+                .is_some_and(|t| t.contains(['\n', '\r'])),
+        };
+        let hidden = brk && !matches!(event, Event::SoftBreak | Event::HardBreak);
         let len = self.current.as_ref().map_or(0, |b| b.text.len() as u32);
         self.lead = match self.lead {
             Lead::Off => return,
@@ -553,7 +562,7 @@ impl TextCollector {
                 depth,
                 title: false,
             },
-            Lead::Title(0) if brk => Lead::Expect2,
+            Lead::Title(0) if brk && !hidden => Lead::Expect2,
             // The first line ends inside an inline element: its second line starts inside it.
             Lead::Title(_) if brk => Lead::Off,
             Lead::Title(d) if inline_start(event) => Lead::Title(d + 1),
@@ -574,7 +583,7 @@ impl TextCollector {
 
     fn event(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str, lines: &LineIndex) {
         self.containers(event, range, src);
-        self.lead(event);
+        self.lead(event, range, src);
         match event {
             Event::Start(Tag::Paragraph) => {
                 self.open(true, BlockForm::Paragraph, range.clone());

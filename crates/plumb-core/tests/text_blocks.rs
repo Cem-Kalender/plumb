@@ -381,6 +381,25 @@ text](#x)
 
 > **Quoted title**
 > *RFC-24*
+
+**Title** `code
+span`
+*RFC-25*
+
+**Title** <span
+class=\"x\">y</span>
+*RFC-26*
+
+**Title** <!-- a
+b -->
+*RFC-27*
+
+**Title `code
+span`**
+*RFC-28*
+
+**Title** `one-line code` <!-- one-line comment -->
+*RFC-29*
 ";
 
 /// 0.1.4 (007 FR-010 (b) rule 2, contracts/syntax.md "Emphasis-line definitions"): the
@@ -427,6 +446,13 @@ fn title_emphasis_of_paragraphs() {
             ("Title link text RFC-22", None),
             ("Title RFC-23", None),
             ("Quoted title RFC-24", Some("RFC-24")),
+            // 0.1.4 review: a line ending inside one inline event (a multi-line code span,
+            // inline HTML, a comment) on the first line or in the title: the key is on line 3.
+            ("Title \0 RFC-25", None),
+            ("Title \0y\0 RFC-26", None),
+            ("Title \0 RFC-27", None),
+            ("Title \0 RFC-28", None),
+            ("Title \0 \0 RFC-29", Some("RFC-29")),
         ]
     );
     // The key maps to its source position on the second line.

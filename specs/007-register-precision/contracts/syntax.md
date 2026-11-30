@@ -22,9 +22,12 @@ its first inline element, with no text before it, is `**…**`/`__…__`, or emp
 starts with strong emphasis as in `***…***`; the title holds no line break; any text may follow
 it on the first line) and the first soft or hard line break of the paragraph lies outside every
 inline element, the first inline element of the second line is read by conditions 2 and 3 (no
-text before it on that line). The first line is tried first; at most one definition per
-paragraph. A key at the start of a third or later line, or on a second line after a first line
-that does not start with strong emphasis, is a citation.
+text before it on that line). A line ending inside a single inline element of the first line
+(a code span, inline HTML or an HTML comment, inline math spanning two lines), in the title or
+after it, counts as a line break inside an element: the key is then on a later line. The first
+line is tried first; at most one definition per paragraph. A key at the start of a third or later
+line, or on a second line after a first line that does not start with strong emphasis, is a
+citation.
 
 | Paragraph (register, numbering `rfc`, pattern `RFC-[1-9][0-9]*`) | Definition |
 |------------------------------------------------------------------|------------|
@@ -50,6 +53,10 @@ that does not start with strong emphasis, is a citation.
 | `*Italic title*` + line break + `*RFC-12*` | no (the title must be strong emphasis) |
 | `**Title**` + line break + `See *RFC-12*` | no (text before the emphasis on the second line) |
 | `**Broken` + line break + `title**` + line break + `*RFC-12*` | no (the title holds a line break) |
+| ``**Title** `a`` + line break + `` b` `` + line break + `*RFC-12*` | no (a multi-line code span on line 1: the key is on line 3) |
+| `**Title** <span` + line break + `class="x">y</span>` + line break + `*RFC-12*` | no (multi-line inline HTML) |
+| `**Title** <!-- a` + line break + `b -->` + line break + `*RFC-12*` | no (multi-line HTML comment) |
+| ``**Title `a`` + line break + `` b`** `` + line break + `*RFC-12*` | no (the title holds a line ending) |
 
 The key's position (line, column, `Definition.at`) is the match. A key token at the start of an
 emphasized paragraph that does not satisfy the rules is a citation.
