@@ -40,14 +40,16 @@
   `path_roots` with `unknown-key` (exit 3). Lock and snapshot formats are unchanged.
 - **Fixed: entry fingerprints inside tables and lists.** A table-row or list-item entry (006), or
   an emphasized-line entry ending at a table row, could take tokens of the next row or item into
-  its fingerprint (for example a list item followed by an item with a nested list). Editing one
+  its fingerprint, depending on layout (for example the last items of a list followed by a
+  paragraph). Editing one
   entry could then mark a neighbouring entry's dependents stale, while the edited entry's own
   dependents were not marked stale. Each entry's fingerprint now covers exactly its own text.
   Section fingerprints are unchanged. Upgrade step: with a lock written by 0.1.2 for an affected
   layout, `plumb stale` can list dependents of such an entry as unresolved although the old and new
   text are identical, and `plumb lock` refuses until they are resolved. Review each listed pair
   (an edit made under 0.1.2 may have been missed), then `plumb ack <dependent> --on <entry>
-  --reason "..."` it and run `plumb lock`. No fixture of this repository hits that layout.
+  --reason "..."` it, run `plumb lock`, and commit `plumb.acks` with the lock. The locks of this
+  repository's fixtures are unaffected.
 - Generated hook and MCP commands carry `--expect-version 0.1.3`: after upgrading, run
   `plumb plugin` (with your `--host` options) again and commit the result.
 

@@ -50,7 +50,8 @@ and the two new findings, a real duplicate).
 membership test per candidate block and one range check per section restriction; path
 resolution adds at most one lookup per candidate path. No measurement spike is needed (R9).
 
-**Constraints**: byte-identical output and exit codes for schemas without the new keys (FR-030);
+**Constraints**: byte-identical output and exit codes for schemas without the new keys, apart
+from the entry fingerprint fix (FR-011, FR-030);
 additive JSON Schemas within format 1; no new exit code.
 
 **Scale/Scope**: 3 new schema keys (`forms`, `sections`, `path_roots`), 1 new defining form, 2

@@ -392,7 +392,9 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
 - **FR-030**: For a schema that declares none of `forms`, `sections` and `path_roots`, every output
   of every command MUST be byte-identical to 0.1.2's on the same input, apart from the release
   version string (0.1.3) in generated plugin, hook and version output, and every exit code
-  unchanged. Committed JSON Schemas change only additively (new rule codes in the enumerations);
+  unchanged, with the one exception of FR-011's entry fingerprint fix (a 0.1.2 lock of an
+  affected table-row or list-item layout gives a one-time entry difference in `stale`, `lock` and
+  the written lock and snapshot). Committed JSON Schemas change only additively (new rule codes in the enumerations);
   the JSON format version stays 1.
 - **FR-031**: The new rule codes `numbering.unknown-section` and `path-root.unknown` MUST be listed
   in the findings contract, the JSON Schemas that enumerate rule codes, and `docs/`.
@@ -415,7 +417,8 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
   error and finding.
 - **FR-036**: Documentation MUST cover the new schema keys and rules (`docs/mentions.md`, the
   schema contract, README where it lists schema features), and `CHANGELOG.md` MUST have a 0.1.3
-  entry stating the new keys, that every 0.1.2 schema behaves unchanged, the two new rule codes,
+  entry stating the new keys, that every 0.1.2 schema behaves unchanged apart from the entry
+  fingerprint fix (FR-011) and its upgrade step, the two new rule codes,
   and the forward-compatibility note that a schema using `forms`, `sections` or `path_roots` is
   rejected by 0.1.2 (`unknown-key`, exit 3), while lock and snapshot formats are unchanged.
 - **FR-037**: No part of this feature may use an LLM, embeddings, fuzzy matching, heuristics that
