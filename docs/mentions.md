@@ -58,9 +58,11 @@ taken as written: `my%20file.md` is not decoded, so it names only a file literal
 entities such as `&amp;` are decoded first; percent-encoding never is.) A last segment of `.` or
 `..` (`docs/x.md/.`) is not a file name and not a path.
 
-Resolution: relative to the mentioning file's directory first (as markdown renderers do), then
-relative to the corpus root (as instruction files usually write paths); a leading `/` means the
-corpus root only. `.` and `..` are normalized; a path that leaves the corpus root names nothing.
+Resolution, in this order: (1) relative to the mentioning file's directory (as markdown
+renderers do), (2) relative to the nearest declared path root that contains the file (see
+below), (3) relative to the corpus root (as instruction files usually write paths); the first
+step that names a corpus file wins. A leading `/` means the corpus root only. `.` and `..` are
+normalized from each step's base; a path that leaves the corpus root names nothing in that step.
 Matching is byte-exact, also on case-insensitive file systems (`Docs/X.md` does not name
 `docs/x.md`). A path that names no file, an excluded or non-corpus file, or a file without a
 usable, unambiguous ID is no mention and no finding. A fragment equal to an anchor of that file
@@ -71,6 +73,38 @@ indented code blocks, autolinks, raw HTML, HTML comments, frontmatter, and plumb
 in instruction files. A `plumb:` comment inside a code span is code, never a marker. The file's
 own path is a self mention and not reported. A markdown link still never declares a reference:
 path mentions are advisory like every mention.
+
+### Path roots (sub-projects)
+
+A repository that holds a sub-project often writes paths relative to the sub-project's own
+directory: in `services/billing/docs/guide/invoicing.md`, `` `docs/decisions.md` `` means
+`services/billing/docs/decisions.md`, not the corpus root's `docs/decisions.md`. Declare such a
+directory as a path root:
+
+```toml
+[mentions]
+path_roots = [
+  { dir = "services/billing", description = "Billing service sub-project; its instruction file and docs write paths relative to services/billing." },
+]
+```
+
+- `dir`: a directory relative to the corpus root, `/`-separated segments (not empty, `.` or
+  `..`; no whitespace, `\`, `*`, `?`, `[`, `]`, `:` or `#`; no leading or trailing `/`); the same
+  `dir` twice is a schema error. `description` is required.
+- A file is below a root when its directory is the root's `dir` followed by `/` and more
+  (whole segments: `services/billingx/` is not below `services/billing`). With nested roots
+  (`services` and `services/billing`) only the nearest is used. For a file directly in a
+  root's directory step 2 is the same as step 1 and is skipped, even when an outer root
+  contains that directory.
+- Matching is byte-exact, as for every path.
+- A root that contains no corpus file is the finding `path-root.unknown` (error, at
+  `plumb.toml` line 1, value the `dir`, with the closest directory that contains corpus files
+  as a hint), so a misspelled root fails `validate` and `plumb lock` refuses instead of silently
+  resolving nothing differently.
+- plumb never detects sub-projects itself: only the roots written in `path_roots` count, not
+  instruction files, build files or the repository layout.
+- Path roots change only which document a path mention names; like every path mention the
+  result is advisory. The guide gets a "Paths in sub-projects" section listing the roots.
 
 ## Linked, marked, unlinked
 

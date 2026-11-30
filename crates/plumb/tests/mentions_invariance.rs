@@ -741,3 +741,126 @@ fn mentions_agree_with_impact_and_requirements() {
     assert!(compared > 1_000, "{compared}");
     assert!(nonempty > 50, "{nonempty}");
 }
+
+/// `toml` without the `path_roots` key of `[mentions]` (a single-line key or a multi-line list).
+fn without_path_roots(toml: &str) -> String {
+    let mut out = String::new();
+    let mut skip = false;
+    for line in toml.split_inclusive('\n') {
+        if line.trim_start().starts_with("path_roots") {
+            skip = !line.trim_end().ends_with(']');
+            continue;
+        }
+        if skip {
+            skip = line.trim() != "]";
+            continue;
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+/// 007 T025 (US3, FR-024): path roots change which document a path mention names and nothing
+/// else. The register-precision fixture with `variants/us3.toml`, with and without its
+/// `path_roots` key: `lock` (exit code, result and the written lock and snapshot), then
+/// `validate`, `check`, `stale`, `status`, `graph`, `lock --check`, `impact` and `requirements`
+/// give the same exit codes and results apart from the advisory mention lists, while the path
+/// mentions really differ. With the roots, `impact`'s inbound mentions still agree with
+/// `plumb mentions` (the prefilter keyed on the file name holds under step 2).
+#[test]
+fn path_roots_change_only_path_mentions() {
+    let mut files = read_tree(&fixture_dir("register-precision"));
+    let us3 = String::from_utf8(files["variants/us3.toml"].clone()).unwrap();
+    let stripped = without_path_roots(&us3);
+    assert!(us3.contains("path_roots") && !stripped.contains("path_roots"));
+    assert!(plumb_core::schema::parse_schema(&stripped).is_ok());
+    let mut seen = Vec::new();
+    for toml in [&us3, &stripped] {
+        files.insert("plumb.toml".into(), toml.clone().into_bytes());
+        let dir = write_tree(&files);
+        let dir = dir.path();
+        let (code, out) = run(dir, &["lock"], "");
+        let lock = std::fs::read(dir.join("plumb.lock")).ok();
+        let snapshot = std::fs::read(dir.join("plumb.snapshot")).ok();
+        let (_, m) = run(dir, &["mentions", "--all"], "");
+        let m: Value = serde_json::from_str(&m).unwrap();
+        let paths: Vec<Value> = entries(&m["result"]["entries"])
+            .into_iter()
+            .filter(|e| e["kind"] == "path")
+            .collect();
+        seen.push((
+            (code, comparable(dir, &out), lock, snapshot),
+            outputs(dir),
+            paths,
+        ));
+    }
+    let (with, without) = (&seen[0], &seen[1]);
+    assert_eq!(with.0.0, 0, "lock with the roots");
+    assert_eq!(with.0, without.0, "lock differs");
+    assert_eq!(with.1.len(), without.1.len());
+    for (cmd, (code, value)) in &with.1 {
+        let (wcode, wvalue) = &without.1[cmd];
+        let (value, wvalue) = &next_step_unless_link_mentions(value, wvalue);
+        assert_eq!(code, wcode, "exit code of `{cmd}` differs");
+        assert_eq!(value, wvalue, "result of `{cmd}` differs");
+    }
+    assert!(with.1.len() > 40, "{}", with.1.len());
+    // Not vacuous (expected/path-mentions.json): 25 path mentions with the roots, 23 without
+    // (`docs/tariffs.md` resolves only with them), 11 of the common ones naming another file.
+    let at = |e: &Value| (e["path"].clone(), e["line"].clone(), e["column"].clone());
+    assert_eq!((with.2.len(), without.2.len()), (25, 23));
+    let differ = with
+        .2
+        .iter()
+        .filter(|a| {
+            without
+                .2
+                .iter()
+                .any(|b| at(a) == at(b) && a["target"] != b["target"])
+        })
+        .count();
+    assert_eq!(differ, 11, "path mentions with another target");
+
+    // Inbound agreement under the roots: `impact`'s mentions are `plumb mentions`' entries
+    // naming the changed items.
+    files.insert("plumb.toml".into(), us3.into_bytes());
+    let dir = write_tree(&files);
+    let dir = dir.path();
+    let (_, out) = run(dir, &["mentions"], "");
+    let all = entries(&serde_json::from_str::<Value>(&out).unwrap()["result"]["entries"]);
+    let mut nonempty = 0;
+    for a in [
+        "billing-decisions",
+        "billing-decisions#rfc-log",
+        "decisions-log",
+        "billing-tariffs",
+        "doc-runbook",
+        "billing-runbook",
+        "agent-billing",
+        "agent-root",
+    ] {
+        let (_, out) = run(dir, &["impact", "--", a], "");
+        let r: Value = serde_json::from_str(&out).unwrap();
+        let r = &r["result"];
+        let mut targets: Vec<String> = entries(&r["changed"])
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect();
+        for k in ["direct", "transitive", "soft"] {
+            targets.extend(
+                entries(&r[k])
+                    .iter()
+                    .filter_map(|e| e["address"].as_str().map(str::to_string)),
+            );
+        }
+        let want: Vec<Value> = all
+            .iter()
+            .filter(|m| targets.iter().any(|t| m["target"] == t.as_str()))
+            .cloned()
+            .collect();
+        let got = entries(&r["mentions"]);
+        assert_eq!(got, want, "impact {a}");
+        nonempty += usize::from(got.iter().any(|m| m["kind"] == "path"));
+    }
+    assert!(nonempty >= 6, "{nonempty}");
+}
