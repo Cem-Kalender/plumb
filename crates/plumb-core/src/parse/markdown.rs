@@ -718,11 +718,15 @@ fn is_mention(raw: &str) -> bool {
 /// The two places a mention marker may stand (contracts/syntax.md "Mention marker grammar").
 const MENTION_FORMS: &str = "inline in the paragraph, heading, list item or table row that names the item (mentions in that block), or alone on a line of the marker block directly under a level-2 to level-6 heading (mentions in that section)";
 
+/// The fix of a misplaced reference marker (006).
+pub(crate) const REF_MISPLACED_FIX: &str =
+    "move the marker directly under the heading of the section it belongs to";
+
 pub(crate) fn misplaced(line: u32, text: &str) -> Issue {
     let fix = if is_mention(text) {
         format!("write the mention marker {MENTION_FORMS}")
     } else {
-        "move the marker directly under the heading of the section it belongs to".to_string()
+        REF_MISPLACED_FIX.to_string()
     };
     Issue::new(
         RuleCode::MarkerMisplaced,

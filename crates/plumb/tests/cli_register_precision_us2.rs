@@ -386,9 +386,9 @@ fn link_from_an_emphasis_line_entry() {
 }
 
 /// FR-013: an inline marker in a later paragraph of an entry is the entry's; a marker on a line
-/// of its own inside the entry stays `marker.misplaced` (006's rule and fix); an inline marker
-/// outside every entry (under `### Rollout notes`) is `marker.misplaced` whose fix names
-/// emphasized-line entries (research R5).
+/// of its own inside the entry stays `marker.misplaced`, as does an inline marker outside every
+/// entry (under `### Rollout notes`); both fixes name emphasized-line entries (contracts/cli.md
+/// "Fix texts").
 #[test]
 fn markers_inside_an_emphasis_line_entry() {
     let dir = variant("us2");
@@ -437,12 +437,9 @@ fn markers_inside_an_emphasis_line_entry() {
     assert_eq!(got.len(), 2);
     assert_eq!(got[0]["rule"], "marker.misplaced");
     assert_eq!(got[0]["line"], 39);
-    assert_eq!(
-        got[0]["fix"],
-        "move the marker directly under the heading of the section it belongs to"
-    );
     assert_eq!(got[1]["rule"], "marker.misplaced");
     assert_eq!(got[1]["line"], 87);
+    assert_eq!(got[0]["fix"], got[1]["fix"]);
     assert_eq!(
         got[1]["fix"],
         "move the marker into the row, list item or emphasized-line entry it belongs to (inline, within the entry's text), or directly under the heading of its section"

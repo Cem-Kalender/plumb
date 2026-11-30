@@ -286,6 +286,10 @@ impl Document {
     }
 }
 
+/// 007 research R5: the misplaced-marker fix in a register of an entries numbering with
+/// `emphasis-line` (an emphasis-line entry holds a marker anywhere inline in its text).
+const EMPHASIS_MISPLACED_FIX: &str = "move the marker into the row, list item or emphasized-line entry it belongs to (inline, within the entry's text), or directly under the heading of its section";
+
 /// Parse one file. `content` must already be normalized (see [`crate::normalize`]).
 pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Document {
     let (entries, others) = entry_numberings(schema);
@@ -561,6 +565,13 @@ pub fn parse_document_with(
     }
     let mut ends: Vec<usize> = Vec::new();
     if emphasis_lines {
+        // 007 contracts/cli.md "Fix texts": a reference marker on a line of its own (an HTML
+        // block outside a heading's marker block) gets the emphasized-line fix too.
+        for i in issues.iter_mut() {
+            if i.rule == RuleCode::MarkerMisplaced && i.fix == markdown::REF_MISPLACED_FIX {
+                i.fix = EMPHASIS_MISPLACED_FIX.to_string();
+            }
+        }
         ends.extend(defs.iter().map(|d| d.range.start));
         for n in other_numberings {
             ends.extend(
@@ -619,9 +630,7 @@ pub fn parse_document_with(
             (None, _) => {
                 let mut issue = markdown::misplaced(r.line, &r.raw);
                 if emphasis_lines {
-                    // 007 research R5: an emphasis-line entry holds one anywhere inline in its
-                    // text.
-                    issue.fix = "move the marker into the row, list item or emphasized-line entry it belongs to (inline, within the entry's text), or directly under the heading of its section".to_string();
+                    issue.fix = EMPHASIS_MISPLACED_FIX.to_string();
                 } else if entry_numberings.iter().any(|n| n.is_register(&doc)) {
                     // 006 US6: in a register with entries, an entry's row or item holds one.
                     issue.fix = "move the marker into the row or list item of the entry it belongs to (a row or item whose text starts with a key), or directly under the heading of its section".to_string();

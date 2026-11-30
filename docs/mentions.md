@@ -289,7 +289,8 @@ paragraphs, tables whose rows define nothing, lists, code blocks and thematic br
 belong to it. An inline reference marker anywhere in that text is the entry's marker, and `plumb
 link billing-decisions@RFC-12 requires …` writes it at the end of the emphasized line
 (`*RFC-12 · accepted* <!-- plumb:requires … -->`; before the `\` of a line that ends in a
-backslash hard break). A marker on a line of its own inside the entry stays `marker.misplaced`.
+backslash hard break). A marker on a line of its own inside the entry stays `marker.misplaced`;
+in such a register its fix names emphasized-line entries.
 
 ## Review and apply
 

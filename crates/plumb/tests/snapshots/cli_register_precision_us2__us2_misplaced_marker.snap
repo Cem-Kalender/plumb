@@ -9,7 +9,7 @@ expression: got
     "line": 39,
     "value": "<!-- plumb:see-also policy-retention -->",
     "message": "marker is not in a heading's marker block, so it is ignored",
-    "fix": "move the marker directly under the heading of the section it belongs to"
+    "fix": "move the marker into the row, list item or emphasized-line entry it belongs to (inline, within the entry's text), or directly under the heading of its section"
   },
   {
     "rule": "marker.misplaced",
