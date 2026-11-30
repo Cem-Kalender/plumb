@@ -375,7 +375,9 @@
         "managed-block.damaged",
         "numbering.duplicate",
         "numbering.unknown-register",
-        "citation.undefined"
+        "citation.undefined",
+        "numbering.unknown-section",
+        "path-root.unknown"
       ]
     },
     "OutputError": {

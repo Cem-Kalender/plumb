@@ -55,10 +55,15 @@ pub enum RuleCode {
     NumberingUnknownRegister,
     /// 006 FR-034: an undefined citation of a numbering with `undefined = "finding"`.
     CitationUndefined,
+    /// 007 FR-003: a `sections` address of a numbering names no section of one of its
+    /// registers.
+    NumberingUnknownSection,
+    /// 007 FR-022: a `[mentions] path_roots` directory contains no corpus file.
+    PathRootUnknown,
 }
 
 impl RuleCode {
-    pub const ALL: [RuleCode; 43] = [
+    pub const ALL: [RuleCode; 45] = [
         RuleCode::FileEncoding,
         RuleCode::FrontmatterMissing,
         RuleCode::FrontmatterMalformed,
@@ -102,6 +107,8 @@ impl RuleCode {
         RuleCode::NumberingDuplicate,
         RuleCode::NumberingUnknownRegister,
         RuleCode::CitationUndefined,
+        RuleCode::NumberingUnknownSection,
+        RuleCode::PathRootUnknown,
     ];
 
     /// The code as written in output, e.g. `ref.unknown-target`.
@@ -150,6 +157,8 @@ impl RuleCode {
             RuleCode::NumberingDuplicate => "numbering.duplicate",
             RuleCode::NumberingUnknownRegister => "numbering.unknown-register",
             RuleCode::CitationUndefined => "citation.undefined",
+            RuleCode::NumberingUnknownSection => "numbering.unknown-section",
+            RuleCode::PathRootUnknown => "path-root.unknown",
         }
     }
 
