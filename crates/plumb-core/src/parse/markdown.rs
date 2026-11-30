@@ -524,16 +524,7 @@ impl TextCollector {
     fn lead(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str) {
         let emphasis_start = matches!(event, Event::Start(Tag::Emphasis | Tag::Strong));
         let emphasis_end = matches!(event, Event::End(TagEnd::Emphasis | TagEnd::Strong));
-        // 0.1.4: a single inline event whose source holds a line ending (a multi-line code span,
-        // inline HTML or comment, inline math) ends the first line inside an element.
-        let brk = match event {
-            Event::SoftBreak | Event::HardBreak => true,
-            Event::Start(_) | Event::End(_) => false,
-            _ => src
-                .get(range.clone())
-                .is_some_and(|t| t.contains(['\n', '\r'])),
-        };
-        let hidden = brk && !matches!(event, Event::SoftBreak | Event::HardBreak);
+        let brk = matches!(event, Event::SoftBreak | Event::HardBreak);
         let len = self.current.as_ref().map_or(0, |b| b.text.len() as u32);
         self.lead = match self.lead {
             Lead::Off => return,
@@ -562,8 +553,20 @@ impl TextCollector {
                 depth,
                 title: false,
             },
-            Lead::Title(0) if brk && !hidden => Lead::Expect2,
-            // The first line ends inside an inline element: its second line starts inside it.
+            // 0.1.4: the first line ends here only when the paragraph's source up to this break
+            // holds no line ending (any inline construct whose source spans a line ending puts
+            // it earlier).
+            Lead::Title(0)
+                if brk
+                    && self.current.as_ref().is_some_and(|b| {
+                        src.get(b.range.start..range.start)
+                            .is_some_and(|t| !t.contains(['\n', '\r']))
+                    }) =>
+            {
+                Lead::Expect2
+            }
+            // The first line ends inside an inline element (its second line starts inside it),
+            // or earlier than this break.
             Lead::Title(_) if brk => Lead::Off,
             Lead::Title(d) if inline_start(event) => Lead::Title(d + 1),
             Lead::Title(d) if inline_end(event) => Lead::Title(d.saturating_sub(1)),

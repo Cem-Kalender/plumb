@@ -327,9 +327,9 @@ fn title_outputs_are_deterministic() {
     }
 }
 
-/// 0.1.4 review: a line ending inside one inline event of the first line (here an HTML comment,
-/// and a code span inside the title) puts the emphasized key on the third line: a citation, no
-/// entry.
+/// 0.1.4 review: a line ending inside an inline construct of the first line (an HTML comment, a
+/// code span inside the title, a link or image destination, title or label) puts the emphasized
+/// key on the third line: a citation, no entry.
 #[test]
 fn hidden_line_ending_on_the_first_line_is_no_title() {
     let dir = variant("plumb");
@@ -337,6 +337,12 @@ fn hidden_line_ending_on_the_first_line_is_no_title() {
     let mut register = read(root, REGISTER);
     register.push_str("\n**Hidden** <!-- a\nb -->\n*RFC-9 · third line*\n");
     register.push_str("\n**Title `code\nspan`**\n*RFC-10 · third line*\n");
+    // Round 2: links and images whose destination, title or label spans a line ending.
+    register.push_str("\n**T** [x](\n/u)\n*RFC-15*\n");
+    register.push_str("\n**T** [x](/u \"a\nb\")\n*RFC-16*\n");
+    register.push_str("\n**T [x](\n/u)**\n*RFC-17*\n");
+    register.push_str("\n**T** ![x](\n/u.png)\n*RFC-18*\n");
+    register.push_str("\n**T** [x][\nr]\n*RFC-32*\n\n[r]: /u\n");
     std::fs::write(root.join(REGISTER), register).unwrap();
     let (code, v) = json_of(&["mentions", "--all"], root);
     assert_eq!(code, 0, "{v}");
@@ -352,6 +358,11 @@ fn hidden_line_ending_on_the_first_line_is_no_title() {
             (json!("RFC-6"), json!(34)),
             (json!("RFC-9"), json!(45)),
             (json!("RFC-10"), json!(49)),
+            (json!("RFC-15"), json!(53)),
+            (json!("RFC-16"), json!(57)),
+            (json!("RFC-17"), json!(61)),
+            (json!("RFC-18"), json!(65)),
+            (json!("RFC-32"), json!(69)),
         ]
     );
     let (_, g) = json_of(&["graph"], root);

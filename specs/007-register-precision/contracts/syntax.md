@@ -22,9 +22,11 @@ its first inline element, with no text before it, is `**…**`/`__…__`, or emp
 starts with strong emphasis as in `***…***`; the title holds no line break; any text may follow
 it on the first line) and the first soft or hard line break of the paragraph lies outside every
 inline element, the first inline element of the second line is read by conditions 2 and 3 (no
-text before it on that line). A line ending inside a single inline element of the first line
-(a code span, inline HTML or an HTML comment, inline math spanning two lines), in the title or
-after it, counts as a line break inside an element: the key is then on a later line. The first
+text before it on that line). The first line ends at that break only when the paragraph's source
+before it holds no line ending: any inline construct whose source spans a line ending (a code
+span, inline HTML or an HTML comment, a link or image destination, title or reference label), in
+the title or after it, puts the key on a later line, and the paragraph defines nothing by this
+layout. The first
 line is tried first; at most one definition per paragraph. A key at the start of a third or later
 line, or on a second line after a first line that does not start with strong emphasis, is a
 citation.
@@ -56,6 +58,11 @@ citation.
 | ``**Title** `a`` + line break + `` b` `` + line break + `*RFC-12*` | no (a multi-line code span on line 1: the key is on line 3) |
 | `**Title** <span` + line break + `class="x">y</span>` + line break + `*RFC-12*` | no (multi-line inline HTML) |
 | `**Title** <!-- a` + line break + `b -->` + line break + `*RFC-12*` | no (multi-line HTML comment) |
+| `**Title** [x](` + line break + `/u)` + line break + `*RFC-12*` | no (link destination spans a line ending) |
+| `**Title** [x](/u "a` + line break + `b")` + line break + `*RFC-12*` | no (link title spans a line ending) |
+| `**Title [x](` + line break + `/u)**` + line break + `*RFC-12*` | no (inside the title) |
+| `**Title** ![x](` + line break + `/u.png)` + line break + `*RFC-12*` | no (image destination) |
+| `**Title** [x][` + line break + `r]` + line break + `*RFC-12*` (with `[r]: /u`) | no (reference label) |
 | ``**Title `a`` + line break + `` b`** `` + line break + `*RFC-12*` | no (the title holds a line ending) |
 
 The key's position (line, column, `Definition.at`) is the match. A key token at the start of an

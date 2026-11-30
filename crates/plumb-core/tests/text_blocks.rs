@@ -400,6 +400,31 @@ span`**
 
 **Title** `one-line code` <!-- one-line comment -->
 *RFC-29*
+
+**Title** [x](
+/u)
+*RFC-30*
+
+**Title** [x](/u \"a
+b\")
+*RFC-31*
+
+**Title [x](
+/u)**
+*RFC-32*
+
+**Title** ![x](
+/u.png)
+*RFC-33*
+
+**Title** [x][
+r]
+*RFC-34*
+
+[r]: /u
+
+  **Indented title** [x](/u)
+*RFC-35*
 ";
 
 /// 0.1.4 (007 FR-010 (b) rule 2, contracts/syntax.md "Emphasis-line definitions"): the
@@ -453,10 +478,36 @@ fn title_emphasis_of_paragraphs() {
             ("Title \0 RFC-27", None),
             ("Title \0 RFC-28", None),
             ("Title \0 \0 RFC-29", Some("RFC-29")),
+            // Round 2: a link or image whose destination, title or label spans a line ending.
+            ("Title x RFC-30", None),
+            ("Title x RFC-31", None),
+            ("Title x RFC-32", None),
+            ("Title \0 RFC-33", None),
+            ("Title x RFC-34", None),
+            // An indented paragraph with a one-line link: leading spaces are no line ending.
+            ("Indented title x RFC-35", Some("RFC-35")),
         ]
     );
     // The key maps to its source position on the second line.
     let src = plumb_core::normalize(TITLES);
     assert_eq!(locate(&d, &src, 1, "RFC-12"), (10, 2));
     assert_eq!(locate(&d, &src, 2, "RFC-13"), (13, 2));
+}
+
+/// 0.1.4 review round 2: with CRLF line endings, a link destination spanning a line on the first
+/// line still cancels the title-line rule, and a plain title line still defines.
+#[test]
+fn title_emphasis_with_crlf() {
+    let src = "---\r\nid: rule-t\r\ntype: rule\r\ntitle: T\r\n---\r\n\r\n**Title** [x](\r\n/u)\r\n*RFC-30*\r\n\r\n**Title**\r\n*RFC-31*\r\n";
+    let d = doc(src);
+    let got: Vec<Option<&str>> = d
+        .text_blocks
+        .iter()
+        .map(|b| {
+            b.title_emphasis
+                .as_ref()
+                .map(|r| &b.text[r.start as usize..r.end as usize])
+        })
+        .collect();
+    assert_eq!(got, [None, Some("RFC-31")]);
 }
