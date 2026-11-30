@@ -230,3 +230,104 @@ fn owner_is_the_innermost_anchored_section_or_the_file() {
         ]
     );
 }
+
+const EMPHASIS: &str = "---
+id: rule-e
+type: rule
+title: T
+---
+
+## Emphasis lines
+
+*RFC-12 · accepted*
+
+_RFC-12 · accepted_
+
+**RFC-12** · accepted
+
+***RFC-12 · accepted***
+
+*`RFC-12` · accepted*
+
+*[RFC-12](#rfc-12) · accepted*
+
+*RFC-12 · accepted*
+Decision text.
+
+See *RFC-12*
+
+[*RFC-12*](#x)
+
+*Status: RFC-12*
+
+*RFC-12a*
+
+*RFC*-12
+
+*a* then *b*
+
+   *RFC-3 · indented*
+
+> *RFC-12 · quoted*
+
+- *RFC-12 · listed*
+
+| *RFC-12* | row |
+|----------|-----|
+| *RFC-13* | row |
+";
+
+/// 007 T016 (data-model.md `TextBlock.lead_emphasis`, contracts/syntax.md "Emphasis-line
+/// definitions"): the block-text range of a paragraph's leading (outermost) emphasis or strong
+/// emphasis; `None` when anything else comes first, and for headings, rows and list items.
+#[test]
+fn lead_emphasis_of_paragraphs() {
+    let d = doc(EMPHASIS);
+    let got: Vec<(&str, Option<&str>, bool)> = d
+        .text_blocks
+        .iter()
+        .map(|b| {
+            (
+                b.text.as_str(),
+                b.lead_emphasis
+                    .as_ref()
+                    .map(|r| &b.text[r.start as usize..r.end as usize]),
+                b.top_level,
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Emphasis lines", None, true),
+            ("RFC-12 · accepted", Some("RFC-12 · accepted"), true),
+            ("RFC-12 · accepted", Some("RFC-12 · accepted"), true),
+            ("RFC-12 · accepted", Some("RFC-12"), true),
+            ("RFC-12 · accepted", Some("RFC-12 · accepted"), true),
+            ("\0 · accepted", Some("\0 · accepted"), true),
+            ("RFC-12 · accepted", Some("RFC-12 · accepted"), true),
+            (
+                "RFC-12 · accepted Decision text.",
+                Some("RFC-12 · accepted"),
+                true
+            ),
+            ("See RFC-12", None, true),
+            ("RFC-12", None, true),
+            ("Status: RFC-12", Some("Status: RFC-12"), true),
+            ("RFC-12a", Some("RFC-12a"), true),
+            ("RFC-12", Some("RFC"), true),
+            ("a then b", Some("a"), true),
+            ("RFC-3 · indented", Some("RFC-3 · indented"), true),
+            // A blockquote paragraph records its emphasis; the recognizer ignores it (not
+            // top-level).
+            ("RFC-12 · quoted", Some("RFC-12 · quoted"), false),
+            ("RFC-12 · listed", None, true),
+            ("RFC-12\0row\0", None, true),
+            ("RFC-13\0row\0", None, true),
+        ]
+    );
+    // Offsets are unchanged by the emphasis: the key maps to its source position.
+    let src = plumb_core::normalize(EMPHASIS);
+    assert_eq!(locate(&d, &src, 1, "RFC-12"), (9, 2));
+    assert_eq!(locate(&d, &src, 4, "RFC-12"), (15, 4));
+}

@@ -181,7 +181,17 @@ fn entry_edit(
         _ => line_end,
     };
     // Before the whitespace that ends the cell or line.
-    let at = at - (text[..at].len() - text[..at].trim_end_matches([' ', '\t']).len());
+    let mut at = at - (text[..at].len() - text[..at].trim_end_matches([' ', '\t']).len());
+    // 007 research R5: an emphasis-line entry (a paragraph) whose first line ends in a backslash
+    // hard break keeps it: the marker goes before the `\` (an odd run of backslashes ends in
+    // the hard break; an even run is escaped backslashes).
+    if block.form == BlockForm::Paragraph
+        && at == line_end
+        && line_end < text.len()
+        && (text[..at].len() - text[..at].trim_end_matches('\\').len()) % 2 == 1
+    {
+        at -= 1;
+    }
     Some(FileEdit {
         path: d.path.clone(),
         kind: "modify",

@@ -153,6 +153,10 @@ pub struct TextBlock {
     /// 006 FR-031: the block is not inside a blockquote, list item, footnote or definition
     /// list (for a list item's own text: its list is not; `BlockForm::ListItem.top_level`).
     pub top_level: bool,
+    /// 007 `TextBlock.lead_emphasis` (research R3): for a paragraph whose first inline element
+    /// is emphasis or strong emphasis, the block-text range of that (outermost) element; `None`
+    /// for every other block.
+    pub lead_emphasis: Option<Range<u32>>,
 }
 
 /// 003 data-model.md `MentionMarker.scope`.
@@ -228,6 +232,20 @@ struct TextCollector {
     current_item: Option<usize>,
     /// (kept block index, item number) for the blocks that are a list item's first text.
     block_items: Vec<(usize, usize)>,
+    /// 007 (research R3): reading the current paragraph's leading emphasis.
+    lead: Lead,
+}
+
+/// 007 research R3: where the collector is in recognizing a paragraph's leading emphasis.
+#[derive(Clone, Copy, Default)]
+enum Lead {
+    /// Not in a paragraph's first inline element.
+    #[default]
+    Off,
+    /// A paragraph just opened: its first inline event decides.
+    Expect,
+    /// Inside the leading emphasis, at this nesting depth of emphasis and strong emphasis.
+    In(u32),
 }
 
 /// A list item being read (research R7).
@@ -331,6 +349,7 @@ impl TextCollector {
     }
 
     fn close(&mut self) {
+        self.lead = Lead::Off;
         // A block with no scannable text is dropped unless it carries inline mention markers
         // (rename-id rewrites them; they mark nothing there) or a code span or link destination
         // (006: a path mention's block, research R4).
@@ -452,10 +471,39 @@ impl TextCollector {
         b.text.push_str(text);
     }
 
+    /// 007 research R3: follow the current paragraph's leading emphasis, before the event is
+    /// read.
+    fn lead(&mut self, event: &Event<'_>) {
+        self.lead = match (self.lead, event) {
+            (Lead::Off, _) => return,
+            (Lead::Expect, Event::Start(Tag::Emphasis | Tag::Strong)) => Lead::In(1),
+            (Lead::Expect, _) => Lead::Off,
+            (Lead::In(d), Event::Start(Tag::Emphasis | Tag::Strong)) => Lead::In(d + 1),
+            (Lead::In(1), Event::End(TagEnd::Emphasis | TagEnd::Strong)) => {
+                if let Some(b) = self.current.as_mut() {
+                    b.lead_emphasis = Some(0..b.text.len() as u32);
+                }
+                Lead::Off
+            }
+            (Lead::In(d), Event::End(TagEnd::Emphasis | TagEnd::Strong)) => Lead::In(d - 1),
+            (lead, _) => lead,
+        };
+    }
+
     fn event(&mut self, event: &Event<'_>, range: &Range<usize>, src: &str, lines: &LineIndex) {
         self.containers(event, range, src);
+        self.lead(event);
         match event {
-            Event::Start(Tag::Paragraph) => self.open(true, BlockForm::Paragraph, range.clone()),
+            Event::Start(Tag::Paragraph) => {
+                self.open(true, BlockForm::Paragraph, range.clone());
+                if self
+                    .current
+                    .as_ref()
+                    .is_some_and(|b| b.form == BlockForm::Paragraph)
+                {
+                    self.lead = Lead::Expect;
+                }
+            }
             Event::Start(Tag::Heading { level, .. }) => self.open(
                 true,
                 BlockForm::Heading {

@@ -829,8 +829,8 @@ fn form_bit(form: DefiningForm) -> u8 {
 
 /// The defining form of a block, before the numbering's `forms` and `sections` apply
 /// (006/FR-031): a top-level (not in a blockquote, list item or footnote) non-header table row,
-/// list item, or heading of level 2–6. A paragraph is no defining form until the
-/// `emphasis-line` recognizer exists (007 US2).
+/// list item, or heading of level 2–6; 007 FR-010: a top-level paragraph whose first inline
+/// element is emphasis (`TextBlock.lead_emphasis`) is an emphasis line.
 fn block_form(block: &TextBlock) -> Option<DefiningForm> {
     if !block.top_level {
         return None;
@@ -839,7 +839,10 @@ fn block_form(block: &TextBlock) -> Option<DefiningForm> {
         BlockForm::TableRow { header } => (!header).then_some(DefiningForm::TableRow),
         BlockForm::ListItem { top_level } => top_level.then_some(DefiningForm::ListItem),
         BlockForm::Heading { level } => (level >= 2).then_some(DefiningForm::Heading),
-        BlockForm::Paragraph => None,
+        BlockForm::Paragraph => block
+            .lead_emphasis
+            .is_some()
+            .then_some(DefiningForm::EmphasisLine),
     }
 }
 
@@ -862,16 +865,22 @@ fn defining_form(
 }
 
 /// The key a block defines, if any: its rendered text, trimmed, starts with a match followed
-/// by a token boundary. Returns (key, source offset of the key).
+/// by a token boundary. Returns (key, source offset of the key). 007 FR-010 (c): for an
+/// emphasis line (`form`), the key must end inside the leading emphasis.
 fn defined_key(
     m: &Matcher,
     doc: &Document,
     bi: usize,
     block: &TextBlock,
+    form: DefiningForm,
 ) -> Option<(String, usize)> {
     let text = block.text.as_str();
     let p = text.len() - text.trim_start().len();
     let t = &text[p..];
+    let limit = match (form, &block.lead_emphasis) {
+        (DefiningForm::EmphasisLine, Some(r)) => r.end as usize,
+        _ => usize::MAX,
+    };
     if let Some(rest) = t.strip_prefix('\u{0}') {
         // A code span renders as its content (`ADR-12` in backticks).
         // The boundary must be that code span (not another excluded element followed by a
@@ -887,10 +896,10 @@ fn defined_key(
             .find(|c| c.block == bi && c.at < next)?;
         let rendered = format!("{}{rest}", cs.text);
         let end = m.match_at(&rendered, 0)?;
-        return (end <= cs.text.len()).then(|| (rendered[..end].to_string(), cs.at));
+        return (end <= cs.text.len() && p < limit).then(|| (rendered[..end].to_string(), cs.at));
     }
     let end = m.match_at(t, 0)?;
-    Some((t[..end].to_string(), block.source_offset(p)))
+    (p + end <= limit).then(|| (t[..end].to_string(), block.source_offset(p)))
 }
 
 /// The definitions of numbering `n` in document `di` (`content` is its normalized text), in
@@ -911,7 +920,7 @@ pub fn definitions_in(
         let Some(form) = defining_form(n, ranges.as_deref(), block) else {
             continue;
         };
-        let Some((key, at)) = defined_key(&n.matcher, doc, bi, block) else {
+        let Some((key, at)) = defined_key(&n.matcher, doc, bi, block, form) else {
             continue;
         };
         let line = lines
@@ -947,10 +956,10 @@ pub fn containing_address(schema: &Schema, doc: &Document, key: &str) -> Option<
         let folded = fold_key(key, n.numbering.case);
         let ranges = n.definition_ranges(doc);
         for (bi, block) in doc.text_blocks.iter().enumerate() {
-            if defining_form(&n, ranges.as_deref(), block).is_none() {
+            let Some(form) = defining_form(&n, ranges.as_deref(), block) else {
                 continue;
-            }
-            let Some((k, _)) = defined_key(&n.matcher, doc, bi, block) else {
+            };
+            let Some((k, _)) = defined_key(&n.matcher, doc, bi, block, form) else {
                 continue;
             };
             if fold_key(&k, n.numbering.case) == folded {
@@ -982,26 +991,35 @@ pub fn unknown_entry(
     // 007 FR-006: when an entries numbering of this register declares `forms` or `sections`,
     // the fix says that only the definitions they let count are entries (0.1.2's text
     // otherwise).
-    let restricted = schema.numberings.values().any(|n| {
-        n.entries
-            && (n.registers.contains(id)
-                || doc
-                    .doc_type
-                    .as_ref()
-                    .is_some_and(|t| n.register_types.contains(t)))
-            && (n.forms != DefiningForm::default_set() || !n.sections.is_empty())
-    });
+    let entry_numberings = || {
+        schema.numberings.values().filter(|n| {
+            n.entries
+                && (n.registers.contains(id)
+                    || doc
+                        .doc_type
+                        .as_ref()
+                        .is_some_and(|t| n.register_types.contains(t)))
+        })
+    };
+    let restricted = entry_numberings()
+        .any(|n| n.forms != DefiningForm::default_set() || !n.sections.is_empty());
     let counting = if restricted {
         ", and only where its `forms` and `sections` in plumb.toml let a block define a key"
     } else {
         ""
     };
+    // 007 research R5: name emphasis-line entries only where they can exist.
+    let forms = if entry_numberings().any(|n| n.forms.contains(&DefiningForm::EmphasisLine)) {
+        "table-row, list-item and emphasized-line"
+    } else {
+        "table-row and list-item"
+    };
     let fix = match &container {
         Some(c) => format!(
-            "`{key}` is not an entry of `{id}` (only table-row and list-item definitions of a numbering with `entries = true` are{counting}); use `{c}`, the address that contains it"
+            "`{key}` is not an entry of `{id}` (only {forms} definitions of a numbering with `entries = true` are{counting}); use `{c}`, the address that contains it"
         ),
         None => format!(
-            "use an existing entry key, or `{id}`; only table-row and list-item definitions of a numbering with `entries = true` are entries{counting}"
+            "use an existing entry key, or `{id}`; only {forms} definitions of a numbering with `entries = true` are entries{counting}"
         ),
     };
     Some((

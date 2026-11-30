@@ -1,0 +1,33 @@
+---
+source: crates/plumb/tests/cli_register_precision_us2.rs
+expression: undefined(&v)
+---
+[
+  {
+    "path": "services/billing/docs/guide/dunning.md",
+    "line": 9,
+    "column": 34,
+    "source": "billing-guide-dunning",
+    "numbering": "rfc",
+    "key": "RFC-404",
+    "text": "RFC-404"
+  },
+  {
+    "path": "services/billing/docs/guide/invoicing.md",
+    "line": 9,
+    "column": 22,
+    "source": "billing-guide-invoicing",
+    "numbering": "rfc",
+    "key": "RFC-41",
+    "text": "RFC-41"
+  },
+  {
+    "path": "services/billing/docs/guide/refunds.md",
+    "line": 9,
+    "column": 1,
+    "source": "billing-guide-refunds",
+    "numbering": "rfc",
+    "key": "RFC-90",
+    "text": "RFC-90"
+  }
+]

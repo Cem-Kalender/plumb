@@ -17,7 +17,7 @@ use self::markdown::parse_markdown;
 use self::markers::MarkerKind;
 use self::sections::{RejectedAnchor, Section, build_sections};
 use crate::model::{Address, DocId, Location, RelPath};
-use crate::schema::{RefClass, Schema};
+use crate::schema::{DefiningForm, RefClass, Schema};
 use crate::validate::finding::{Finding, Issue, RuleCode};
 
 /// Where a reference was declared.
@@ -182,15 +182,17 @@ pub struct Document {
     pub entry_order: Vec<usize>,
 }
 
-/// 006 US6 data-model.md "Entries": one table-row or list-item definition of a numbering with
-/// `entries = true`. Its address is `<doc-id>@<key>` ([`Address::entry`]).
+/// 006 US6 data-model.md "Entries": one table-row, list-item or (007) emphasis-line definition
+/// of a numbering with `entries = true`. Its address is `<doc-id>@<key>` ([`Address::entry`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub numbering: String,
     /// The key as written (byte-exact, contracts/syntax.md).
     pub key: String,
     /// The entry's text and fingerprint range: the row's source line, or the list item from its
-    /// marker to the next sibling item or the list's end (contracts/syntax.md).
+    /// marker to the next sibling item or the list's end (contracts/syntax.md); 007 FR-012: for
+    /// an emphasis-line entry, its paragraph to the next heading, the next counting definition
+    /// of any numbering of the document, or the document end.
     pub range: std::ops::Range<usize>,
     /// Line of the key.
     pub line: u32,
@@ -286,22 +288,32 @@ impl Document {
 
 /// Parse one file. `content` must already be normalized (see [`crate::normalize`]).
 pub fn parse_document(path: &RelPath, content: &str, schema: &Schema) -> Document {
-    parse_document_with(path, content, schema, &entry_numberings(schema))
+    let (entries, others) = entry_numberings(schema);
+    parse_document_with(path, content, schema, &entries, &others)
 }
 
-/// 006 US6: the numberings with `entries = true`, compiled once for a parse of many files.
-pub fn entry_numberings(schema: &Schema) -> Vec<crate::numbering::CompiledNumbering<'_>> {
-    let mut v = crate::numbering::compile(schema);
-    v.retain(|n| n.numbering.entries);
-    v
+/// 006 US6: the numberings with `entries = true`, compiled once for a parse of many files, and
+/// (007 research R4) the other numberings.
+pub fn entry_numberings(
+    schema: &Schema,
+) -> (
+    Vec<crate::numbering::CompiledNumbering<'_>>,
+    Vec<crate::numbering::CompiledNumbering<'_>>,
+) {
+    crate::numbering::compile(schema)
+        .into_iter()
+        .partition(|n| n.numbering.entries)
 }
 
-/// [`parse_document`] with the entry numberings compiled by the caller ([`entry_numberings`]).
+/// [`parse_document`] with the numberings compiled by the caller ([`entry_numberings`]): those
+/// with entries, and the others (007 research R4: their definitions end emphasis-line entries,
+/// so they are read only in a register of an entries numbering with `emphasis-line`).
 pub fn parse_document_with(
     path: &RelPath,
     content: &str,
     schema: &Schema,
     entry_numberings: &[crate::numbering::CompiledNumbering<'_>],
+    other_numberings: &[crate::numbering::CompiledNumbering<'_>],
 ) -> Document {
     let lines = LineIndex::new(content);
     let md = parse_markdown(content, &lines);
@@ -537,22 +549,48 @@ pub fn parse_document_with(
         }
     }
     // 006 US6 (FR-050, FR-053): entries, and the inline reference markers inside them.
+    // 007 FR-012 (research R4): in a register of an entries numbering with `emphasis-line`, an
+    // emphasis-line entry runs to the next heading, the next counting definition of any
+    // numbering of the document, or the document end.
+    let emphasis_lines = entry_numberings
+        .iter()
+        .any(|n| n.has_form(DefiningForm::EmphasisLine) && n.is_register(&doc));
+    let mut defs = Vec::new();
     for n in entry_numberings {
-        for d in crate::numbering::definitions_in(n, 0, &doc, content) {
-            if matches!(d.form, markdown::BlockForm::Heading { .. }) {
-                continue;
-            }
-            doc.entries.push(Entry {
-                numbering: d.numbering,
-                key: d.key,
-                range: d.range,
-                line: d.line,
-                at: d.at,
-                block: d.block,
-                owner: d.owner,
-                fingerprint: String::new(),
-            });
+        defs.extend(crate::numbering::definitions_in(n, 0, &doc, content));
+    }
+    let mut ends: Vec<usize> = Vec::new();
+    if emphasis_lines {
+        ends.extend(defs.iter().map(|d| d.range.start));
+        for n in other_numberings {
+            ends.extend(
+                crate::numbering::definitions_in(n, 0, &doc, content)
+                    .iter()
+                    .map(|d| d.range.start),
+            );
         }
+        ends.extend(md_headings.iter().map(|h| h.start));
+        ends.sort_unstable();
+    }
+    for d in defs {
+        if matches!(d.form, markdown::BlockForm::Heading { .. }) {
+            continue;
+        }
+        let mut range = d.range;
+        if d.defining_form == DefiningForm::EmphasisLine {
+            let next = ends.partition_point(|&e| e <= range.start);
+            range.end = ends.get(next).copied().unwrap_or(content.len());
+        }
+        doc.entries.push(Entry {
+            numbering: d.numbering,
+            key: d.key,
+            range,
+            line: d.line,
+            at: d.at,
+            block: d.block,
+            owner: d.owner,
+            fingerprint: String::new(),
+        });
     }
     doc.entries
         .sort_by(|a, b| (&a.key, a.range.start).cmp(&(&b.key, b.range.start)));
@@ -580,7 +618,11 @@ pub fn parse_document_with(
             }),
             (None, _) => {
                 let mut issue = markdown::misplaced(r.line, &r.raw);
-                if entry_numberings.iter().any(|n| n.is_register(&doc)) {
+                if emphasis_lines {
+                    // 007 research R5: an emphasis-line entry holds one anywhere inline in its
+                    // text.
+                    issue.fix = "move the marker into the row, list item or emphasized-line entry it belongs to (inline, within the entry's text), or directly under the heading of its section".to_string();
+                } else if entry_numberings.iter().any(|n| n.is_register(&doc)) {
                     // 006 US6: in a register with entries, an entry's row or item holds one.
                     issue.fix = "move the marker into the row or list item of the entry it belongs to (a row or item whose text starts with a key), or directly under the heading of its section".to_string();
                 }
@@ -814,12 +856,12 @@ fn frontmatter_refs(
 /// Parse every file. 006 FR-006: plumb-owned files (only a managed block and whitespace) are
 /// not documents; they are counted (second value).
 pub fn parse_all(files: &[(&RelPath, &str)], schema: &Schema) -> (Vec<Document>, usize) {
-    let entries = entry_numberings(schema);
+    let (entries, others) = entry_numberings(schema);
     let parsed: Vec<Option<Document>> = files
         .par_iter()
         .map(|(path, content)| {
             (!markdown::plumb_owned(content))
-                .then(|| parse_document_with(path, content, schema, &entries))
+                .then(|| parse_document_with(path, content, schema, &entries, &others))
         })
         .collect();
     let owned = parsed.iter().filter(|d| d.is_none()).count();

@@ -1,0 +1,22 @@
+---
+source: crates/plumb/tests/cli_register_precision_us2.rs
+expression: got
+---
+[
+  {
+    "rule": "marker.misplaced",
+    "path": "services/billing/docs/decisions.md",
+    "line": 39,
+    "value": "<!-- plumb:see-also policy-retention -->",
+    "message": "marker is not in a heading's marker block, so it is ignored",
+    "fix": "move the marker directly under the heading of the section it belongs to"
+  },
+  {
+    "rule": "marker.misplaced",
+    "path": "services/billing/docs/decisions.md",
+    "line": 87,
+    "value": "<!-- plumb:see-also policy-vendors -->",
+    "message": "marker is not in a heading's marker block, so it is ignored",
+    "fix": "move the marker into the row, list item or emphasized-line entry it belongs to (inline, within the entry's text), or directly under the heading of its section"
+  }
+]
