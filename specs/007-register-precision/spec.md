@@ -243,6 +243,12 @@ files; with it, 0 path mentions resolve to the wrong file.
 - **Anchor declared twice in a register** (`anchor.duplicate`, already an error): the address
   names no single section; definitions count in neither copy, and `numbering.unknown-section` is
   not reported in addition (the existing finding already names the problem).
+- **`rename-id` of an address that `sections` names**: `rename-id` never edits `plumb.toml`, so
+  renaming the ID of a document that is the document part of a `sections` address, or a section
+  address that `sections` names, would leave the address naming no section (the register's keys
+  would be defined everywhere again, entries and their references lost). It refuses, changing
+  nothing, with rule `numbering.unknown-section` and a fix to change `sections` together with the
+  ID or anchor by hand (FR-008; 006's guard for `registers` with entries is checked first).
 - **Same key cited inside the register outside the definition section**: resolves to the
   register's own definition (006/FR-033 step 1); no mention is reported for it (as today).
 - **Emphasis-line definition followed by a table of the same numbering without a heading**: the
@@ -311,6 +317,13 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
   today: citation resolution and `key` mentions, undefined citations and `citation.undefined`,
   `numbering.duplicate`, entries, lock and snapshot entry lines, the containing-address
   suggestion of 006/FR-054, the guide.
+- **FR-008**: `rename-id` MUST refuse, changing nothing (exit 1), to rename a document ID that is
+  the document part of any numbering's `sections` address, or a section address named in any
+  numbering's `sections`, whatever `entries` is: the refusal (rule `numbering.unknown-section`,
+  value the old address) says `<old>` is named in `sections` of `[numberings.<name>]` and that
+  nothing was changed, with the fix to change the ID or anchor in the document and in `sections`
+  of `plumb.toml` by hand, then run `plumb rename-id` to rewrite the references (006's
+  `registers` guard, checked first, keeps its text).
 
 **Emphasis-line definitions (User Story 2)**
 

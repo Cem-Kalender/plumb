@@ -1,7 +1,7 @@
 //! 006 numbering findings (US5): `numbering.duplicate` (FR-031),
-//! `numbering.unknown-register` (FR-030), 007's `numbering.unknown-section` (007/FR-003) and, for numberings with `undefined = "finding"` only,
-//! `citation.undefined` (FR-034) from the mention scan's citations (never reading
-//! `plumb.notlinks`).
+//! `numbering.unknown-register` (FR-030), 007's `numbering.unknown-section` (007/FR-003)
+//! and, for numberings with `undefined = "finding"` only, `citation.undefined` (FR-034) from
+//! the mention scan's citations (never reading `plumb.notlinks`).
 
 use super::finding::{Issue, RuleCode};
 use super::{Hint, Pending};

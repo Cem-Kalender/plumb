@@ -5,8 +5,8 @@ Covers spec FR-003, FR-022, FR-024, FR-030–FR-032. Delta to 006's
 
 ## Commands
 
-No command, argument, exit code or JSON field is added or changed. What changes, only for
-schemas that use the new keys:
+No command, argument, exit code or JSON field is added or changed (one new `rename-id` refusal,
+FR-008). What changes, only for schemas that use the new keys:
 
 | Command | Change |
 |---------|--------|
@@ -14,6 +14,7 @@ schemas that use the new keys:
 | `lock` | Refuses on the new findings like on every error finding; with fewer false duplicates it succeeds where 0.1.2 refused (spec SC-002). Entry lines for emphasis-line entries (format unchanged). |
 | `mentions` (all modes), `status`, `impact`, `requirements`, post-edit hook, MCP | `key` mentions and undefined citations follow the counting definitions; path mentions follow the resolution order with path roots. |
 | `graph`, `view`, `stale`, `ack`, `escalate`, `link`, `rename-id`, `coverage` | Entry nodes from counting definitions only, including emphasis-line entries; `link` writes an emphasis-line entry's marker per [syntax.md](syntax.md). |
+| `rename-id` (and MCP `rename_id`) | Refuses (exit 1, nothing changed) to rename an ID that is the document of a `sections` address, or a section address named in `sections` (spec FR-008), rule `numbering.unknown-section`, message ``"`<old>` is named in `sections` of [numberings.<name>] in plumb.toml (its ID is the document of a section address / it is a section address); with a new ID / anchor that address would name no section; nothing was changed"``, fix ``"change the ID / anchor in the document and in `sections` of plumb.toml by hand, then run plumb rename-id <old> <new> to rewrite the references"``. Checked after 006's `registers` guard; also after a hand edit (old address only in the lock). |
 | `guide`, `plugin` (generated guide), MCP guide sections | Text below, only when the keys are declared; `plugin --check` compares the regenerated guide as before. |
 
 ## Findings (delta to 001 findings contract)

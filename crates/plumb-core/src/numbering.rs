@@ -979,12 +979,29 @@ pub fn unknown_entry(
         .iter()
         .find(|d| d.id.as_ref().is_some_and(|i| i.as_str() == id))?;
     let container = containing_address(schema, doc, key);
+    // 007 FR-006: when an entries numbering of this register declares `forms` or `sections`,
+    // the fix says that only the definitions they let count are entries (0.1.2's text
+    // otherwise).
+    let restricted = schema.numberings.values().any(|n| {
+        n.entries
+            && (n.registers.contains(id)
+                || doc
+                    .doc_type
+                    .as_ref()
+                    .is_some_and(|t| n.register_types.contains(t)))
+            && (n.forms != DefiningForm::default_set() || !n.sections.is_empty())
+    });
+    let counting = if restricted {
+        ", and only where its `forms` and `sections` in plumb.toml let a block define a key"
+    } else {
+        ""
+    };
     let fix = match &container {
         Some(c) => format!(
-            "`{key}` is not an entry of `{id}` (only table-row and list-item definitions of a numbering with `entries = true` are); use `{c}`, the address that contains it"
+            "`{key}` is not an entry of `{id}` (only table-row and list-item definitions of a numbering with `entries = true` are{counting}); use `{c}`, the address that contains it"
         ),
         None => format!(
-            "use an existing entry key, or `{id}`; only table-row and list-item definitions of a numbering with `entries = true` are entries"
+            "use an existing entry key, or `{id}`; only table-row and list-item definitions of a numbering with `entries = true` are entries{counting}"
         ),
     };
     Some((

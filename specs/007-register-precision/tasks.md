@@ -69,7 +69,7 @@ start in parallel.
 
 ## Phase 3: User Story 1 — A register declares which forms and sections define its keys (P1) 🎯 MVP
 
-**Goal**: spec FR-001–FR-007. **Independent test**: spec US1 Independent Test (SC-001, SC-002).
+**Goal**: spec FR-001–FR-008. **Independent test**: spec US1 Independent Test (SC-001, SC-002).
 
 ### Tests (write first, must fail)
 

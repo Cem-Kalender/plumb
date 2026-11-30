@@ -41,4 +41,9 @@ name `mentions.path_roots[<index>].<key>` (the `constraints[<index>]` convention
   7). Before the `emphasis-line` form is implemented only the table row defines `RFC-5`, so
   these two findings appear only from US2 on.
 
+Which findings each story brings: the `ADR-7` pair, the three `numbering.unknown-section` and
+the two `anchor.duplicate` with US1 (the six findings `crates/plumb/tests/cli_register_precision.rs`
+checks from US1 on); the `RFC-5` pair with US2 (the `emphasis-line` form); `path-root.unknown`
+with US3 (path roots). The full list is checked once all three stories are in (T035).
+
 With plumb 0.1.2 the schema is rejected (`unknown-key` for `forms`, `sections`, `path_roots`).

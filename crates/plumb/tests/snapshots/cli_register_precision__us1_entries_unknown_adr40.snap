@@ -9,7 +9,7 @@ expression: got
     "line": 7,
     "value": "decisions-log@ADR-40",
     "message": "`decisions-log` has no entry with the key `ADR-40`",
-    "fix": "use an existing entry key, or `decisions-log`; only table-row and list-item definitions of a numbering with `entries = true` are entries",
+    "fix": "use an existing entry key, or `decisions-log`; only table-row and list-item definitions of a numbering with `entries = true` are entries, and only where its `forms` and `sections` in plumb.toml let a block define a key",
     "related": []
   }
 ]

@@ -330,7 +330,7 @@ fn us1_entries_only_inside_the_section() {
     assert_eq!(got[0]["value"], "decisions-log@ADR-40");
     assert_eq!(
         got[0]["fix"],
-        "use an existing entry key, or `decisions-log`; only table-row and list-item definitions of a numbering with `entries = true` are entries"
+        "use an existing entry key, or `decisions-log`; only table-row and list-item definitions of a numbering with `entries = true` are entries, and only where its `forms` and `sections` in plumb.toml let a block define a key"
     );
     assert!(findings(&v)[0]["suggestion"].is_null());
 }
@@ -458,4 +458,105 @@ fn us1_outputs_are_deterministic() {
         &["--format", "json", "validate"],
         &fixture_dir("register-precision-errors"),
     );
+}
+
+/// Every file below `root` (relative path → bytes).
+fn snapshot_files(root: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    fn walk(dir: &Path, root: &Path, out: &mut std::collections::BTreeMap<String, Vec<u8>>) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(&p, root, out);
+            } else {
+                let rel = p.strip_prefix(root).unwrap().to_string_lossy().into_owned();
+                out.insert(rel, std::fs::read(&p).unwrap());
+            }
+        }
+    }
+    let mut out = std::collections::BTreeMap::new();
+    walk(root, root, &mut out);
+    out
+}
+
+/// `none.toml` with `sections = ["decisions-log#adr-log"]` and `entries = true` on `adr`
+/// (`by_type`: the register named by `register_types` instead of `registers`), a reference to
+/// `decisions-log@ADR-3` and a lock.
+fn sections_corpus(by_type: bool) -> tempfile::TempDir {
+    let dir = variant_with("none", |s| {
+        let s = s.replace(
+            "registers = [\"decisions-log\"]\n",
+            "registers = [\"decisions-log\"]\nsections = [\"decisions-log#adr-log\"]\nentries = true\n",
+        );
+        if by_type {
+            s.replace(
+                "registers = [\"decisions-log\"]\n",
+                "register_types = [\"register\"]\n",
+            )
+        } else {
+            s
+        }
+    });
+    let (code, out) = text(
+        &["link", "policy-vendors", "see-also", "decisions-log@ADR-3"],
+        dir.path(),
+    );
+    assert_eq!(code, 0, "{out}");
+    let (code, v) = json_of(&["validate"], dir.path());
+    assert_eq!(code, 0, "{v}");
+    let (code, out) = text(&["lock"], dir.path());
+    assert_eq!(code, 0, "{out}");
+    dir
+}
+
+/// Review of US1 (lead decision): rename-id never edits plumb.toml, so it refuses, changing
+/// nothing, to rename a section address named in `sections` (A) or the ID of a document named
+/// by a `sections` address, also when the register is named by type (B).
+#[test]
+fn rename_id_refuses_what_sections_names() {
+    let cases = [
+        (
+            false,
+            "decisions-log#adr-log",
+            "decisions-log#adr-table",
+            "`decisions-log#adr-log` is named in `sections` of [numberings.adr] in plumb.toml (it is a section address); with a new anchor that address would name no section; nothing was changed",
+            "change the anchor in the document and in `sections` of plumb.toml by hand, then run plumb rename-id <old> <new> to rewrite the references",
+        ),
+        (
+            true,
+            "decisions-log",
+            "decisions-main",
+            "`decisions-log` is named in `sections` of [numberings.adr] in plumb.toml (its ID is the document of a section address); with a new ID that address would name no section; nothing was changed",
+            "change the ID in the document and in `sections` of plumb.toml by hand, then run plumb rename-id <old> <new> to rewrite the references",
+        ),
+        (
+            false,
+            "decisions-log",
+            "decisions-main",
+            "`decisions-log` is named in `sections` of [numberings.adr] in plumb.toml (its ID is the document of a section address); with a new ID that address would name no section; nothing was changed",
+            "change the ID in the document and in `sections` of plumb.toml by hand, then run plumb rename-id <old> <new> to rewrite the references",
+        ),
+    ];
+    for (by_type, old, new, message, fix) in cases {
+        let dir = sections_corpus(by_type);
+        let before = snapshot_files(dir.path());
+        let (code, v) = json_of(&["rename-id", old, new], dir.path());
+        assert_eq!(code, 1, "{v}");
+        let refusal = &v["result"]["refused"];
+        let r = if refusal.is_array() {
+            &refusal[0]
+        } else {
+            refusal
+        };
+        if by_type || old.contains('#') {
+            assert_eq!(r["rule"], "numbering.unknown-section", "{v}");
+            assert_eq!(r["message"], message, "{v}");
+            assert_eq!(r["fix"], fix, "{v}");
+        } else {
+            // `registers` with entries: 006's guard, checked first, refuses already.
+            assert_eq!(r["rule"], "numbering.unknown-register", "{v}");
+        }
+        assert_eq!(snapshot_files(dir.path()), before, "{old}");
+        let (code, _) = text(&["validate"], dir.path());
+        assert_eq!(code, 0);
+    }
 }
