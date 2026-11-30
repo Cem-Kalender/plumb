@@ -71,6 +71,29 @@ nothing.
   changes, determinism, synthetic fixtures, goldens, unchanged performance budget (bench-gate
   3%), docs, CHANGELOG 0.1.3.
 
+### Session 2026-11-30 (clarify; answered by the spec author under the lead's mandate)
+
+- Q: Should a path mention's JSON output say which resolution step (file directory, path root,
+  corpus root) matched? → A: No. The mentioned item and the matched text already identify the
+  mention; no output field is added, so outputs for schemas without the new keys stay
+  byte-identical (FR-024, FR-030).
+- Q: How often is `numbering.unknown-section` reported, and with what suggestion? → A: Once per
+  (numbering, address), in (numbering, address) order, at `plumb.toml` line 1 with the address as
+  value; the suggestion is the closest anchor of that register, or the closest register ID when
+  the document is unknown, by the existing deterministic closest-name hint (FR-003).
+- Q: Should `path-root.unknown` block `plumb lock` although path mentions are advisory? → A: Yes.
+  plumb findings have one severity, error; `numbering.unknown-register` is the precedent; and a
+  misspelled root would otherwise silently resolve nothing differently (Principle III) (FR-022).
+- Q: Which blocks end an emphasis-line entry? → A: Only the next heading of any level, the next
+  counting definition of any numbering in the same document, or the end of the document. Thematic
+  breaks, HTML blocks, tables and emphasized paragraphs that define nothing stay inside the entry
+  (FR-012, Edge Cases).
+- Q: What happens to a key that was a definition in 0.1.2 and is a citation under `forms` or
+  `sections`? → A: It is an ordinary citation under 006/FR-033, unchanged: it resolves to the
+  register's own definition when one counts; otherwise it is resolved like any citation in that
+  file, so it is undefined (advisory, or `citation.undefined` with `undefined = "finding"`) when the
+  register file is in the numbering's scope and no counting definition exists (FR-004).
+
 Every other choice is made in this spec and recorded under Assumptions.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -224,6 +247,8 @@ files; with it, 0 path mentions resolve to the wrong file.
 - **Emphasis-line definition followed by a table of the same numbering without a heading**: the
   entry ends at the first defining row; non-defining rows (outside `forms`) stay part of the
   entry's text.
+- **Thematic break, HTML block or table after an emphasis-line definition**: stays inside that
+  entry; only a heading, the next counting definition or the end of the document ends it.
 - **Emphasis paragraph whose emphasis contains only part of the key** (`*ADR*-12`): the emphasis
   text is `ADR`, which does not start with a key token; no definition.
 - **Emphasis-line definition with `sections`**: counts only inside a declared section, like every
@@ -265,12 +290,17 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
 - **FR-003**: A `sections` address whose document ID names no document, whose document is not a
   register of the numbering (by `registers` or `register_types`), or whose anchor that document
   does not declare MUST be the validation finding `numbering.unknown-section` (error), reported
-  at `plumb.toml` like `numbering.unknown-register`, because the schema is valid without a corpus.
+  at `plumb.toml` like `numbering.unknown-register`, because the schema is valid without a corpus:
+  once per (numbering, address), in (numbering, address) order, value the address, with the
+  closest anchor of that register (or the closest register ID when the document is unknown) as
+  the deterministic suggestion.
   An anchor the document declares twice is not reported again (`anchor.duplicate` is), and it
   names no definition section.
 - **FR-004**: A key token at the start of a table row, list item, heading or emphasized paragraph
   that is not a definition under FR-001 and FR-002 MUST be read as a citation (006/FR-032,
-  FR-033), not a definition. It never produces `numbering.duplicate`.
+  FR-033), not a definition, and is resolved exactly as any citation in that file: to the
+  register's own counting definition of the key when there is one, otherwise per 006/FR-033 (so it
+  can be undefined). It never produces `numbering.duplicate`.
 - **FR-005**: `numbering.duplicate` MUST stay an error and MUST be reported at every definition of
   a key that is defined more than once in one register under the numbering's forms and sections,
   whatever forms the definitions have.
@@ -297,8 +327,9 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
   (006/FR-050) contained in its innermost section (or file). Its text and fingerprint range runs
   from the start of its paragraph to the start of the first of: the next heading of any level,
   the next block that is a counting definition of any numbering in the same document, or the end
-  of the document (the managed block excluded, 006/FR-002). Trailing blank lines belong to it and
-  are removed by 001 canonicalization.
+  of the document (the managed block excluded, 006/FR-002). Nothing else ends it: thematic breaks,
+  HTML blocks, tables and emphasized paragraphs that define nothing stay inside. Trailing blank
+  lines belong to it and are removed by 001 canonicalization.
 - **FR-013**: An inline reference marker inside the defining paragraph of an emphasis-line entry
   MUST be that entry's marker (006/FR-053 extended to this form); `plumb link <entry> <type>
   <target>` writes it at the end of the defining paragraph's first line. Inline reference markers
@@ -327,11 +358,13 @@ Every earlier requirement stays in force except where "Changes to 001–006" say
 - **FR-022**: A path root that contains no corpus file MUST be the validation finding
   `path-root.unknown` (error) at `plumb.toml`, naming the root and the closest directory that
   contains corpus files as a hint, because the schema is valid without a corpus (as
-  `numbering.unknown-register`).
+  `numbering.unknown-register`). Like every finding it is an error and makes `plumb lock`
+  refuse.
 - **FR-023**: plumb MUST NOT detect sub-projects or path roots itself: no root is derived from
   instruction files, build files, repository layout or anything else not written in `path_roots`.
 - **FR-024**: Path roots change only which document a path mention names, and add
-  `path-root.unknown`; like every path mention (006/FR-014) the result stays advisory: no other
+  `path-root.unknown`; no output field is added (which resolution step matched is not reported).
+  Like every path mention (006/FR-014) the result stays advisory: no other
   validation outcome, edge, impact or requirements entry, staleness, lock decision or exit code
   changes because of them.
 
