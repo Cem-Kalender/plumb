@@ -268,7 +268,15 @@ errors (exit 3). A section address the corpus does not have is the validation fi
 `numbering.unknown-section` (error, at `plumb.toml` line 1, once per numbering and address) with
 the reason and a suggestion: no document has the ID (the closest document ID), the document is
 not a register of the numbering (the closest register ID), or the register declares no such
-anchor (its closest anchor).
+anchor (its closest anchor). Because `plumb rename-id` never edits `plumb.toml`, it refuses
+(exit 1, nothing changed, rule `numbering.unknown-section`) to rename a section address named in
+`sections` or the ID of a document a `sections` address names: change the ID or anchor in the
+document and in `plumb.toml` by hand, then run `plumb rename-id <old> <new>` to rewrite the
+references.
+
+**Compatibility.** A schema without `forms`, `sections` and `[mentions] path_roots` behaves exactly
+as in 0.1.2. plumb 0.1.2 rejects a schema that uses any of the three keys (`unknown-key`, exit 3);
+the lock and snapshot formats are unchanged.
 
 **Citations.** Keys are found in the same text as other mentions (never in code, markers,
 frontmatter, link destinations or plumb's managed block), as whole tokens: `ADR-7a` is no
@@ -381,11 +389,15 @@ input schema never allows a missing or null decision.
 addresses = "see-also"     # suggested type for address and name mentions (optional)
 terms = "uses-term"        # enables term mentions; suggested type (optional; needs [terms])
 names = ["code"]           # frontmatter fields whose values name their document (optional)
+path_roots = [             # sub-project directories for path resolution (optional; 0.1.3)
+  { dir = "services/billing", description = "Billing service sub-project." },
+]
 ```
 
 Without the table only address mentions are reported, with no suggested type. An unknown
 reference type or field, `terms` without `[terms]`, a duplicate or the terms field in `names`,
-or an unknown key is a schema error (exit 3).
+or an unknown key is a schema error (exit 3). `path_roots` is described under
+[Path roots](#path-roots-sub-projects).
 
 An entry of `names` may also be a table (006) that limits where its values are matched and how:
 
