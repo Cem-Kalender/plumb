@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 const RUNNING: &str = env!("CARGO_PKG_VERSION");
 /// contracts/cli.md, written by hand.
-const NOTICE_999: &str = "plumb: version mismatch — plugin generated for 9.9.9, running 0.1.5; install 9.9.9 or run plumb plugin again.";
+const NOTICE_999: &str = "plumb: version mismatch — plugin generated for 9.9.9, running 0.1.6; install 9.9.9 or run plumb plugin again.";
 
 fn project() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -41,6 +41,7 @@ fn hook(dir: &Path, version: Option<&str>, event: &str, stdin_file: &str, file: 
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: Some(dir.to_path_buf()),
+        home: None,
     };
     let mut args = vec!["plumb"];
     if let Some(v) = version {
@@ -159,6 +160,7 @@ fn stop_system_message_starts_with_the_mismatch() {
             lister: &WalkdirLister,
             threads: None,
             claude_project_dir: None,
+            home: None,
         };
         let run = |args: &[&str]| {
             let mut full = vec!["plumb", "--root", "kb", "--format", "json"];
@@ -237,7 +239,7 @@ fn mcp_results_carry_the_mismatch() {
             json!({
                 "message": NOTICE_999,
                 "expected": "9.9.9",
-                "running": "0.1.5"
+                "running": "0.1.6"
             }),
         );
         sc.extend(p["structuredContent"].as_object().unwrap().clone());
@@ -273,6 +275,7 @@ fn other_commands_run_normally() {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: None,
+        home: None,
     };
     let run = |args: &[&str]| {
         let (mut o, mut e) = (Vec::new(), Vec::new());

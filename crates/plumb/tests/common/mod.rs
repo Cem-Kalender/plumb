@@ -6,20 +6,20 @@
 #![allow(dead_code)]
 
 pub mod hosts;
+pub mod shipped_text;
 
 use std::path::{Path, PathBuf};
 
 use plumb::Env;
-use plumb::fs::{Listed, Lister, WalkdirLister};
+use plumb::fs::{Listed, Lister, TreeEntry, WalkdirLister};
 
 /// A listing permuted by a seeded xorshift (no RNG crate needed; reproducible).
 pub struct ShuffledLister {
     pub seed: u64,
 }
 
-impl Lister for ShuffledLister {
-    fn list(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<Listed> {
-        let mut v = WalkdirLister.list(root, prune);
+impl ShuffledLister {
+    fn shuffle<T>(&self, v: &mut [T]) {
         let mut x = self.seed | 1;
         for i in (1..v.len()).rev() {
             x ^= x << 13;
@@ -27,6 +27,20 @@ impl Lister for ShuffledLister {
             x ^= x << 17;
             v.swap(i, (x % (i as u64 + 1)) as usize);
         }
+    }
+}
+
+impl Lister for ShuffledLister {
+    fn list(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<Listed> {
+        let mut v = WalkdirLister.list(root, prune);
+        self.shuffle(&mut v);
+        v
+    }
+
+    /// 009: the no-follow tree listing of `plumb init`, shuffled the same way.
+    fn list_tree(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<TreeEntry> {
+        let mut v = plumb::fs::walk_tree(root, prune);
+        self.shuffle(&mut v);
         v
     }
 }
@@ -44,6 +58,7 @@ pub fn run_cli(args: &[&str], cwd: &Path, lister: &dyn Lister, threads: Option<u
         lister,
         threads,
         claude_project_dir: None,
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];
@@ -201,6 +216,107 @@ pub fn redact_dir(text: &str, dirs: &[&Path], placeholder: &str) -> String {
             f = esc(&f);
             i += 1;
         }
+    }
+    out
+}
+
+/// Apply a unified diff (`--- a/<path>`, `+++ b/<path>`, `@@ … @@` hunks) to the files below
+/// `dir`. Each hunk is located by its old lines (context and removed lines), searched from the
+/// end of the previous hunk; the line numbers in `@@` are not used, so a hunk may leave out
+/// leading context that differs between platforms. Panics when a hunk does not apply.
+pub fn apply_patch(dir: &Path, patch: &str) {
+    let mut lines = patch.lines().peekable();
+    while let Some(line) = lines.next() {
+        let Some(path) = line.strip_prefix("--- a/") else {
+            continue;
+        };
+        let next = lines.next().unwrap_or_default();
+        assert!(
+            next.starts_with("+++ b/"),
+            "patch for {path}: no `+++` line"
+        );
+        let file = dir.join(path);
+        let text = std::fs::read_to_string(&file).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let mut have: Vec<String> = text.lines().map(str::to_string).collect();
+        let mut from = 0;
+        while lines.peek().is_some_and(|l| l.starts_with("@@")) {
+            lines.next();
+            let (mut old, mut new) = (Vec::new(), Vec::new());
+            while let Some(l) = lines.peek() {
+                if l.starts_with("@@") || l.starts_with("--- a/") {
+                    break;
+                }
+                let l = lines.next().unwrap();
+                match l.split_at(l.len().min(1)) {
+                    (" ", rest) | ("", rest) => {
+                        old.push(rest.to_string());
+                        new.push(rest.to_string());
+                    }
+                    ("-", rest) => old.push(rest.to_string()),
+                    ("+", rest) => new.push(rest.to_string()),
+                    _ => panic!("patch for {path}: unexpected line {l:?}"),
+                }
+            }
+            let at = (from..=have.len().saturating_sub(old.len()))
+                .find(|&i| have[i..].starts_with(&old))
+                .unwrap_or_else(|| panic!("patch for {path}: hunk does not apply:\n{old:#?}"));
+            have.splice(at..at + old.len(), new.iter().cloned());
+            from = at + new.len();
+        }
+        let mut out = have.join("\n");
+        if text.ends_with('\n') {
+            out.push('\n');
+        }
+        std::fs::write(&file, out).unwrap();
+    }
+}
+
+/// The words of a POSIX shell command line (`'…'`, `"…"` and `\` escapes; no expansion), as
+/// the adopt commands of `plumb init` quote their patterns.
+pub fn shell_words(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut has = false;
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' => {
+                has = true;
+                for d in chars.by_ref() {
+                    if d == '\'' {
+                        break;
+                    }
+                    cur.push(d);
+                }
+            }
+            '"' => {
+                has = true;
+                while let Some(d) = chars.next() {
+                    match d {
+                        '"' => break,
+                        '\\' => cur.extend(chars.next()),
+                        _ => cur.push(d),
+                    }
+                }
+            }
+            '\\' => {
+                has = true;
+                cur.extend(chars.next());
+            }
+            c if c.is_whitespace() => {
+                if has {
+                    out.push(std::mem::take(&mut cur));
+                    has = false;
+                }
+            }
+            c => {
+                has = true;
+                cur.push(c);
+            }
+        }
+    }
+    if has {
+        out.push(cur);
     }
     out
 }

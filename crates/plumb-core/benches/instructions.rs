@@ -30,6 +30,9 @@
 //! `entries = true`); `register_precision_path_roots`, the full mentions scan of the same corpus
 //! (unchanged register) with two path roots.
 //!
+//! 009 (T040): `draft_build_2000`, the draft `plumb.toml` of `plumb init` (`draft::build`) from
+//! the frontmatter facts of `plumb_fixtures::generate(1, 2000)`, read in the argument.
+//!
 //! 004 (T064, SC-006): `view_2000`, the view build with layout, body trees and the data block, on
 //! `plumb_fixtures::generate(1, 2000)`.
 
@@ -617,6 +620,27 @@ fn register_precision_path_roots(c: Corpus) -> usize {
     black_box(m.len() + u.len())
 }
 
+/// 009 T040: the input of `draft::build` for the generated corpus (default `--depth` 2).
+fn draft_input(files: usize) -> plumb_core::draft::Input {
+    let g = plumb_fixtures::generate(1, files);
+    plumb_core::draft::Input {
+        files: g
+            .files
+            .iter()
+            .map(|(p, t)| plumb_core::draft::read_facts(p, t).expect("generated frontmatter"))
+            .collect(),
+        depth: 2,
+        ..plumb_core::draft::Input::default()
+    }
+}
+
+// 009 T040: the draft of `plumb init` (groups, fields, `draft` entries, rendering).
+#[library_benchmark]
+#[bench::files_2000(draft_input(2000))]
+fn draft_build_2000(input: plumb_core::draft::Input) -> usize {
+    black_box(plumb_core::draft::build(black_box(&input)).0.len())
+}
+
 library_benchmark_group!(
     name = plumb,
     benchmarks = [
@@ -643,7 +667,8 @@ library_benchmark_group!(
         onboarding_post_edit,
         onboarding_apply_1500,
         register_precision_emphasis,
-        register_precision_path_roots
+        register_precision_path_roots,
+        draft_build_2000
     ]
 );
 

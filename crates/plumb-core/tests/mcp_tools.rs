@@ -322,6 +322,22 @@ fn expected_inputs() -> Value {
                 },
                 "additionalProperties": false
             }
+        },
+        {
+            "name": "skill",
+            "description": "Returns one of plumb's workflow skills, the same text as `plumb skill <name>`. Call it with `onboard` when there is no plumb.toml or a tool reports no-corpus: it sets plumb up in the repository. `edit` covers changing documents consistently, `relate` linking them, and `maintain` schema changes, upgrades and CI. Needs no corpus and reads no file.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "enum": ["onboard", "relate", "edit", "maintain"],
+                        "description": "The skill to return (plumb skill <name>)."
+                    }
+                },
+                "required": ["name"],
+                "additionalProperties": false
+            }
         }
     ]})
 }
@@ -384,7 +400,7 @@ fn extension() -> Value {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "fix-review", "lock", "none"]
+                    "enum": ["fix-error", "decide-schema", "adopt", "fix-findings", "review", "wait-on-user", "link-mentions", "fix-review", "lock", "none"]
                 },
                 "message": {"type": "string"},
                 "command": {"type": ["string", "null"]}
@@ -458,7 +474,8 @@ fn tools_list_on_the_example_schema() {
             "mentions",
             "mentions_apply",
             "notlink",
-            "ref_profile"
+            "ref_profile",
+            "skill"
         ]
     );
     assert_eq!(names, TOOL_NAMES);

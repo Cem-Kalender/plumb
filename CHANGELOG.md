@@ -1,5 +1,76 @@
 # Changelog
 
+## 0.1.6 — spec 009: agent-ready plumb
+
+- **Set up from nothing**: in a repository without `plumb.toml`, every `no-corpus` error (CLI,
+  JSON, hooks and MCP tools) ends with one sentence: run `plumb skill onboard` for the steps and
+  `plumb init` for a draft schema (MCP: the `skill` tool). The hooks never clip that sentence.
+- **`plumb init [--out <path>|-] [--depth <n>]`** drafts `plumb.toml` from the repository
+  layout: a document type per folder that holds markdown (folders deeper than `--depth`, default
+  2, belong to their ancestor), `instructions` for `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` in
+  any folder, fields from the frontmatter keys in use with their kinds, `[corpus] exclude` for
+  dot folders, git-ignored paths and symbolic links (never followed), and a `draft` entry at every
+  spot that needs a decision. It prints the groups with one `plumb adopt` command each, and the
+  next commands. Needs no `plumb.toml`; refuses (`init-exists`, exit 1, nothing written) when the
+  target exists or, without `--root` and `--out`, a parent directory has one. A file whose
+  frontmatter cannot be parsed is counted and listed (`unparsed`, exit 1).
+- **Draft entries** (`draft = "<question>"`) in `[corpus]`, `[doc_types.<t>]`,
+  `[doc_types.<t>.fields.<f>]` and `[ref_types.<r>]`: each open one is a `schema.draft` finding
+  at its line of `plumb.toml` (exit 1), so `plumb check` stays blocked and `plumb lock` refuses
+  until the decision is made and the line deleted. A `draft` value that is not a non-empty string
+  is a schema error (exit 3).
+- **`plumb adopt <doc-type> <pattern>…`** gives existing files of one document type their
+  frontmatter: `id` (the type's `id_prefix`, a hyphen and a slug of the file name; of the whole
+  path when that ID would collide with another file's or an existing ID), `type`, and `title`
+  from the first heading. Files that already have an `id` are skipped; an instruction file is
+  adopted only by a pattern that names it. All or nothing: a pattern that matches no corpus file
+  (`adopt.no-match`), an ID that still collides (`adopt.collision`), an empty slug
+  (`adopt.slug-empty`), a file whose frontmatter has another `type` (`adopt.type-conflict`) or
+  cannot be parsed (`adopt.frontmatter`), or an unknown document type (`type.unknown`) refuses
+  with exit 1 and writes nothing.
+- **`plumb skill`** ships four workflow skills in the binary: `onboard` (setup from a repository
+  without `plumb.toml` to a locked, connected corpus), `relate` (links, mentions and their
+  configuration), `edit` (changing documents consistently) and `maintain` (staleness, schema
+  changes, renames, upgrades, CI, the view). `plumb skill` lists them, `plumb skill <name>`
+  prints one, `plumb skill --install [--home <dir>]` writes them as `plumb-<name>/SKILL.md` into
+  every user-level skill folder of the host registry (`~/.claude/skills`, `~/.agents/skills`),
+  and `--check` compares instead (exit 1 when they differ from the binary, for example after an
+  upgrade). It never overwrites a `SKILL.md` that plumb did not write (`skill-foreign`, exit 5);
+  without `--home` and `HOME` (`USERPROFILE` on Windows) it fails with `no-home`.
+  [docs/onboarding.md](docs/onboarding.md) is now the text of `plumb skill onboard`.
+- **MCP**: a `skill` tool, listed last in every `tools/list` with or without a schema, returns
+  the same text as `plumb skill <name>` (exempt from the text caps; needs no corpus).
+  `initialize` resolves the root: with a corpus, `instructions` gains one sentence naming the
+  `skill` tool; without one, it says plumb is not set up there, to call `skill` with `onboard`
+  and run `plumb init`, and to restart the server afterwards.
+- **`plumb status`**: two next steps before `fix-findings`: `decide-schema` (open `draft`
+  entries) and `adopt` (touched files without an ID: `frontmatter.missing`, `id.missing` or an
+  empty `id`, with their folders and counts, at most 10).
+- **New rule code** `schema.draft` (error). **JSON Schemas** (format 1, additive): every schema
+  that enumerates rule codes gains `schema.draft`; `status` gains the next-step kinds
+  `decide-schema` and `adopt`; new `schemas/init.schema.json`, `schemas/adopt.schema.json` and
+  `schemas/skill.schema.json`. Exit codes of the new commands are in
+  [docs/exit-codes.md](docs/exit-codes.md).
+- **Compatibility**: for an existing corpus, output and exit codes are 0.1.5's apart from the
+  version string and these changes:
+  - `plumb status` names `adopt` instead of `fix-findings` as the next step while a touched file
+    has no ID (`frontmatter.missing`, `id.missing`, an empty `id`);
+  - the repository skill that `plumb guide` and `plumb plugin` write gains one sentence in
+    "Onboarding an existing knowledge base", pointing to `plumb skill onboard` (MCP: the `skill`
+    tool): `plumb guide --check` and `plumb plugin --check` report a mismatch until you run
+    `plumb plugin` (with your `--host` options) or `plumb guide` again and commit the result;
+  - every `no-corpus` message ends with the setup sentence above;
+  - MCP: `tools/list` has the `skill` tool, and `initialize.instructions` the extra sentence;
+    every tool's `outputSchema` allows the new `guidance.kind` values `decide-schema` and
+    `adopt`;
+  - `plumb --help` ends with a line for agents pointing to `plumb skill`.
+
+  A schema without `draft` keys parses as before; plumb 0.1.5 rejects a `draft` key with
+  `unknown-key` (exit 3). Lock, snapshot and record formats are unchanged.
+- Generated hook and MCP commands carry `--expect-version 0.1.6`: after upgrading, run
+  `plumb plugin` (with your `--host` options) again and commit the result, and run
+  `plumb skill --install` again.
+
 ## 0.1.5 — onboarding walkthrough
 
 - **Docs**: [docs/onboarding.md](docs/onboarding.md) takes an existing repository with markdown

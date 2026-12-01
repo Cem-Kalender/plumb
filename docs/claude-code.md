@@ -3,8 +3,9 @@
 `plumb plugin` generates everything an agent in Claude Code needs to work with a plumb corpus:
 the post-edit and stop hooks ([hooks.md](hooks.md)), the schema guide as a skill, and the
 `plumb` MCP server with one tool per command (`status`, `check`, `validate`, `impact`,
-`requirements`, `stale`, `ack`, `escalate`, `new`, `link`, `rename_id`, `lock`, and from 003
-`coverage`, `mentions`, `ref_profile`). The files are
+`requirements`, `stale`, `ack`, `escalate`, `new`, `link`, `rename_id`, `lock`, from 003
+`coverage`, `mentions`, `ref_profile`, and from 009 `skill`, which returns plumb's workflow
+skills and works without a corpus). The files are
 generated from `plumb.toml`, the corpus root and the plumb version only, committed with the
 repository, and checked in CI with `--check` (spec FR-045–FR-047, contracts/plugin.md).
 
@@ -90,6 +91,18 @@ In CI, `--check` writes nothing and fails when a generated file or one of plumb'
 plumb --root kb plugin --project --check
 ```
 
+## User-level skills
+
+`plumb skill --install` writes plumb's four workflow skills to
+`~/.claude/skills/plumb-<name>/SKILL.md` (and to `~/.agents/skills` for the other hosts,
+[hosts.md](hosts.md#user-level-skills)): `plumb-onboard`, `plumb-relate`, `plumb-edit` and
+`plumb-maintain`. Claude Code documents `~/.claude/skills` as the folder of personal skills,
+available in every project; plumb's tests check the files, not that Claude Code loads them. The
+skills hold the workflow only and defer to the repository's own skill, the one `plumb plugin`
+generates from `plumb.toml`. Each installed file carries `metadata.generator: plumb` and the
+plumb version; install overwrites only such files, and `plumb skill --install --check` exits 1
+after an upgrade until install runs again.
+
 ## Trust and approval prompts
 
 Claude Code asks each developer to trust the folder before repository settings (and the
@@ -126,6 +139,18 @@ advisory, never blocks) and `ref_profile` (which source type → target type pai
 reference type, with suggested constraints; never writes). `impact`, `requirements` and `stale`
 cover declared references only (hard ones for `stale`): their results say so in `covers`, in the
 text and in `guidance`, and `initialize.instructions` says it too.
+
+The `skill` tool returns plumb's workflow skills (`onboard`, `relate`, `edit`, `maintain`): the
+same text as `plumb skill <name>`. It needs no corpus.
+
+`initialize.instructions` depends on whether the root resolves to a corpus when the client
+connects ([009 contracts/mcp.md](../specs/009-agent-ready/contracts/mcp.md)):
+
+- With a `plumb.toml`, it is the text above (call `requirements` before a change, `check` before
+  you finish, `coverage` for "no path" questions), plus one sentence that names the `skill` tool.
+- Without one (none in the project directory or its parents, or none at `--root`), it says that
+  plumb is not set up there: call `skill` with `{"name": "onboard"}` and follow it, starting with
+  `plumb init`, then restart the MCP server.
 
 ## Validation
 

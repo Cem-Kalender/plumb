@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::schema::{RefClass, Schema};
 
 /// Every tool, in the contract's order (contracts/mcp.md "Tools").
-pub const TOOL_NAMES: [&str; 17] = [
+pub const TOOL_NAMES: [&str; 18] = [
     "status",
     "check",
     "validate",
@@ -29,6 +29,8 @@ pub const TOOL_NAMES: [&str; 17] = [
     "mentions_apply",
     "notlink",
     "ref_profile",
+    // 009 FR-040: last, with or without a schema.
+    "skill",
 ];
 
 /// data-model.md `ToolDef`.
@@ -59,6 +61,9 @@ pub fn schema_hash(toml_text: &str) -> String {
         .to_hex()
         .to_string()
 }
+
+/// 009 FR-040: the `skill` tool's description.
+pub const SKILL_DESCRIPTION: &str = "Returns one of plumb's workflow skills, the same text as `plumb skill <name>`. Call it with `onboard` when there is no plumb.toml or a tool reports no-corpus: it sets plumb up in the repository. `edit` covers changing documents consistently, `relate` linking them, and `maintain` schema changes, upgrades and CI. Needs no corpus and reads no file.";
 
 const LIMIT: &str = "At most this many entries per list; the entries left out are counted in `omitted`, and `truncation` says so.";
 
@@ -212,6 +217,7 @@ fn committed(command: &str) -> &'static str {
         "mentions-apply" => include_str!("../../../schemas/mentions-apply.schema.json"),
         "notlink" => include_str!("../../../schemas/notlink.schema.json"),
         "ref-profile" => include_str!("../../../schemas/ref-profile.schema.json"),
+        "skill" => include_str!("../../../schemas/skill.schema.json"),
         other => unreachable!("no committed schema for `{other}`"),
     }
 }
@@ -231,7 +237,7 @@ pub fn result_extension() -> Value {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["fix-error", "fix-findings", "review", "wait-on-user", "link-mentions", "fix-review", "lock", "none"]
+                    "enum": ["fix-error", "decide-schema", "adopt", "fix-findings", "review", "wait-on-user", "link-mentions", "fix-review", "lock", "none"]
                 },
                 "message": {"type": "string"},
                 "command": {"type": ["string", "null"]}
@@ -706,6 +712,21 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
                 &[],
             ),
             "ref-profile",
+        ),
+        "skill" => (
+            SKILL_DESCRIPTION,
+            object(
+                vec![("name", {
+                    let names: Vec<&str> = crate::skills::list().iter().map(|s| s.name).collect();
+                    json!({
+                        "type": "string",
+                        "enum": names,
+                        "description": "The skill to return (plumb skill <name>)."
+                    })
+                })],
+                &["name"],
+            ),
+            "skill",
         ),
         other => unreachable!("unknown tool `{other}`"),
     };

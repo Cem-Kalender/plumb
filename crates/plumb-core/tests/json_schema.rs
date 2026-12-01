@@ -67,6 +67,11 @@ fn generated() -> Vec<(String, String)> {
     };
     let mut v = vec![
         ("ack", pretty(schema_for!(Envelope<AckResult>))),
+        // 009 US2: `plumb adopt`.
+        (
+            "adopt",
+            pretty(schema_for!(Envelope<plumb_core::edit::adopt::AdoptResult>)),
+        ),
         // `result` is `null` when input errors kept the check from running (exit 5).
         ("check", pretty(schema_for!(Envelope<Option<Completion>>))),
         ("coverage", pretty(schema_for!(Envelope<CoverageResult>))),
@@ -83,6 +88,12 @@ fn generated() -> Vec<(String, String)> {
             pretty(schema_for!(Envelope<HookResult>)),
         ),
         ("impact", pretty(schema_for!(Envelope<ImpactResult>))),
+        // 009: `result` is `null` when `init` ran into an input error before a draft existed
+        // (a missing `--root`, a failed write).
+        (
+            "init",
+            pretty(schema_for!(Envelope<OrNull<plumb_core::draft::InitResult>>)),
+        ),
         ("link", pretty(schema_for!(Envelope<EditOutput>))),
         ("lock", pretty(schema_for!(Envelope<LockResult>))),
         ("mentions", pretty(schema_for!(Envelope<MentionsResult>))),
@@ -109,6 +120,10 @@ fn generated() -> Vec<(String, String)> {
         (
             "requirements",
             pretty(schema_for!(Envelope<RequirementsResult>)),
+        ),
+        (
+            "skill",
+            pretty(schema_for!(Envelope<plumb_core::skills::SkillResult>)),
         ),
         ("stale", pretty(schema_for!(Envelope<StaleResult>))),
         ("status", pretty(schema_for!(Envelope<StatusReport>))),

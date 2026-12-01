@@ -374,6 +374,88 @@ const SPECS: [Spec; 17] = [
     },
 ];
 
+/// 009 FR-040: the `skill` tool. Its argument is checked like every tool's; it needs no corpus
+/// and runs `plumb skill <name>` (contracts/mcp.md "Tool `skill`").
+const SKILL_SPEC: Spec = Spec {
+    name: "skill",
+    command: "skill",
+    params: &[("name", Kind::Str, true)],
+    write: false,
+    lists: &[],
+    narrow: "call skill with another `name`",
+    filter_text: false,
+};
+
+/// The `skill` tool call: no corpus root is resolved.
+fn skill_call(ctx: &Ctx<'_, '_>, args: &Map<String, Value>) -> Value {
+    let mismatch = crate::context::version_mismatch(ctx.cli);
+    let a = match check(&SKILL_SPEC, args) {
+        Ok(a) => a,
+        Err(b) => return bad_argument(&SKILL_SPEC, &b, mismatch.as_ref()),
+    };
+    let name = a.str("name").unwrap_or_default();
+    if plumb_core::skills::get(name).is_none() {
+        let names: Vec<&str> = plumb_core::skills::list().iter().map(|s| s.name).collect();
+        let b = bad(
+            "name",
+            format!(
+                "argument `name` must be one of: {} (found `{name}`)",
+                names.join(", ")
+            ),
+        );
+        return bad_argument(&SKILL_SPEC, &b, mismatch.as_ref());
+    }
+    let argv: Vec<OsString> = vec![
+        "plumb".into(),
+        "--format=json".into(),
+        "skill".into(),
+        name.into(),
+    ];
+    let r = run(ctx, argv, false, "");
+    let envelope = serde_json::from_slice::<Value>(&r.stdout)
+        .unwrap_or_else(|_| usage_envelope("skill", &String::from_utf8_lossy(&r.stderr)));
+    skill_result(r.code, envelope, mismatch.as_ref())
+}
+
+/// The `skill` tool result (contracts/mcp.md): `structuredContent` is the envelope plus
+/// `exit_code` and `guidance` (and the version notice first); `content[0]` is the whole body,
+/// uncapped (a body has no entries that could be dropped), preceded only by the version-mismatch
+/// line.
+fn skill_result(
+    code: i32,
+    envelope: Value,
+    mismatch: Option<&crate::context::VersionMismatch>,
+) -> Value {
+    let body = envelope["result"]["body"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    let mut sc = envelope;
+    sc["exit_code"] = json!(code);
+    sc["guidance"] = json!({"kind": "none", "message": "Follow the skill.", "command": null});
+    let mut text = body;
+    if let Some(m) = mismatch {
+        if let Value::Object(rest) = sc {
+            let mut first = Map::new();
+            first.insert(
+                "version_mismatch".into(),
+                json!({"message": m.message, "expected": m.expected, "running": m.running}),
+            );
+            first.extend(rest);
+            sc = Value::Object(first);
+        }
+        text = format!("{}\n{text}", m.message);
+    }
+    json!({
+        "content": [
+            {"type": "text", "text": text},
+            {"type": "text", "text": sc.to_string()},
+        ],
+        "structuredContent": sc,
+        "isError": matches!(code, 2 | 3 | 5),
+    })
+}
+
 /// Checked arguments of one call.
 struct Args<'a>(&'a Map<String, Value>);
 
@@ -856,6 +938,9 @@ fn run(ctx: &Ctx<'_, '_>, argv: Vec<OsString>, text_copy: bool, input: &str) -> 
 /// Run a tool. An unknown tool is `-32602`; everything else, including bad arguments and a
 /// corpus root that cannot be resolved (FR-044), is a tool result.
 pub fn call(ctx: &Ctx<'_, '_>, name: &str, args: &Map<String, Value>) -> Result<Value, RpcError> {
+    if name == SKILL_SPEC.name {
+        return Ok(skill_call(ctx, args));
+    }
     let Some(spec) = SPECS.iter().find(|s| s.name == name) else {
         return Err(RpcError::invalid_params(
             "name",
@@ -1067,6 +1152,8 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
         _ if spec.name == "status" && r["next_step"].is_object() => (
             match r["next_step"]["kind"].as_str().unwrap_or("none") {
                 "fix-error" => "fix-error",
+                "decide-schema" => "decide-schema",
+                "adopt" => "adopt",
                 "fix-findings" => "fix-findings",
                 "review" => "review",
                 "wait-on-user" => "wait-on-user",
@@ -1764,5 +1851,29 @@ fn text_rendering(
         text.chars().take(cap).collect()
     } else {
         text
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 009 contracts/mcp.md: the `skill` tool is exempt from 002's caps: a body longer than the
+    /// 9,000-character text cap (and the JSON cap) comes back whole in `content[0]` and in
+    /// `structuredContent`.
+    #[test]
+    fn skill_result_is_never_capped() {
+        let body = format!("# plumb: big\n\n{}\n", "word ".repeat(10_000));
+        assert!(body.chars().count() > JSON_CAP);
+        let envelope = json!({
+            "plumb_format": 1, "command": "skill", "complete": true,
+            "result": {"skills": null, "name": "big", "body": body}, "errors": []
+        });
+        let r = skill_result(0, envelope, None);
+        assert_eq!(r["content"][0]["text"], body);
+        assert_eq!(r["structuredContent"]["result"]["body"], body);
+        assert!(r.get("truncation").is_none());
+        assert_eq!(r["structuredContent"]["guidance"]["kind"], "none");
+        assert_eq!(r["isError"], false);
     }
 }

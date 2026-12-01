@@ -85,7 +85,7 @@ Every error about locating the corpus or reading a path names the working direct
 as given, the path as resolved and the fix, for example:
 
 ```text
-plumb could not check completion: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `/work/project/kb/rules` (CLAUDE_PROJECT_DIR) to `/work/project/kb/rules/kb` (working directory `/work/project/kb`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute). Fix the error; the stop stays blocked until plumb can check completion.
+plumb could not check completion: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `/work/project/kb/rules` (CLAUDE_PROJECT_DIR) to `/work/project/kb/rules/kb` (working directory `/work/project/kb`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute); to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool). Fix the error; the stop stays blocked until plumb can check completion.
 ```
 
 With `--format json`, such errors also carry the working directory and the resolved path in

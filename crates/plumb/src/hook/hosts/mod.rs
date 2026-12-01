@@ -135,6 +135,17 @@ pub struct Host {
     /// Whether this host's own plumb stop hook is configured below the project directory
     /// (research R10).
     pub own_stop_probe: Option<fn(&Path) -> bool>,
+    /// The host's user-level skill directory, relative to the home directory (009 FR-024,
+    /// research R6): `plumb skill --install` writes the shipped skills into every distinct one.
+    pub user_skill_dir: Option<&'static str>,
+}
+
+/// The distinct user-level skill directories of the host registry, in byte order (009 FR-024).
+pub fn user_skill_dirs() -> Vec<&'static str> {
+    let mut dirs: Vec<&'static str> = HOSTS.iter().filter_map(|h| h.user_skill_dir).collect();
+    dirs.sort_unstable();
+    dirs.dedup();
+    dirs
 }
 
 impl fmt::Debug for Host {
@@ -379,6 +390,7 @@ mod tests {
             lister: &WalkdirLister,
             threads: None,
             claude_project_dir: None,
+            home: None,
         };
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let mut full = vec!["plumb"];
@@ -475,7 +487,7 @@ mod tests {
         );
         assert_eq!(
             std::fs::read_to_string(d.path().join(".test-host/plumb.txt")).unwrap(),
-            "plumb kb 0.1.5\n"
+            "plumb kb 0.1.6\n"
         );
         let (code, out, _) = run(
             &["--root", "kb", "plugin", "--host", "all", "--check"],

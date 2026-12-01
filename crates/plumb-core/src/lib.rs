@@ -5,6 +5,7 @@ pub mod acks;
 pub mod canon;
 pub mod completion;
 pub mod coverage;
+pub mod draft;
 pub mod edit;
 pub mod escalations;
 pub mod export;
@@ -30,6 +31,7 @@ pub mod requirements;
 pub mod review;
 pub mod schema;
 pub mod scope;
+pub mod skills;
 pub mod snapshot;
 pub mod stale;
 pub mod status;
@@ -39,6 +41,8 @@ pub mod validate;
 pub mod view;
 mod work;
 
+/// The schema file at the corpus root (contracts/schema-toml.md).
+pub const SCHEMA_FILE: &str = "plumb.toml";
 /// The lock file at the corpus root (contracts/lock-format.md).
 pub const LOCK_FILE: &str = "plumb.lock";
 /// The acknowledgements file at the corpus root (contracts/lock-format.md).

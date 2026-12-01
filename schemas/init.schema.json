@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InitResult"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "InitResult": {
+      "description": "data-model.md `InitResult`: the `result` of `plumb init` (`schemas/init.schema.json`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The file written, relative to the working directory; `-` for stdout.",
+          "type": "string"
+        },
+        "groups": {
+          "description": "`instructions` first, then by type name in byte order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Group"
+          }
+        },
+        "excluded": {
+          "description": "The `[corpus] exclude` entries, as written in the draft.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "drafts": {
+          "description": "The number of `draft` entries.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "skipped": {
+          "description": "Symbolic links that were not followed, in byte order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unparsed": {
+          "description": "Files whose frontmatter cannot be parsed, in byte order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "next": {
+          "description": "The commands to run next.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "description": "The draft, only with `--out -`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "refused": {
+          "description": "The `init-exists` refusal.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InitRefusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "groups",
+        "excluded",
+        "drafts",
+        "skipped",
+        "unparsed",
+        "next"
+      ]
+    },
+    "Group": {
+      "description": "data-model.md `Group`: the files that become one document type.",
+      "type": "object",
+      "properties": {
+        "type_name": {
+          "type": "string"
+        },
+        "dir": {
+          "description": "The group directory (`.` for the root and for `instructions`).",
+          "type": "string"
+        },
+        "files": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "cut": {
+          "description": "The directory has exactly `--depth` segments (its files below it belong to it).",
+          "type": "boolean"
+        },
+        "adopt": {
+          "description": "The `plumb adopt` command for the group (FR-009); `null` for a group with 0 files.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "type_name",
+        "dir",
+        "files",
+        "cut"
+      ]
+    },
+    "InitRefusal": {
+      "description": "`InitResult.refused` (exit 1, nothing written).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`init-exists`.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The existing file, relative to the working directory.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "message"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

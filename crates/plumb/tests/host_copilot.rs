@@ -241,6 +241,13 @@ fn root_from_project_dir_option() {
         )),
         "{t:?}"
     );
+    // 009 FR-001: the setup pointer ends the error's own message, before the hook's text.
+    assert!(
+        t.agent.as_deref().is_some_and(|a| a.contains(
+            "(MCP: the `skill` tool). Fix the error; the stop stays blocked until plumb can check completion."
+        )),
+        "{t:?}"
+    );
 }
 
 const MISMATCH: &[&str] = &["--expect-version", "9.9.9", "--root", "kb"];

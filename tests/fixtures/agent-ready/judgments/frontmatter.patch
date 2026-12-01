@@ -1,0 +1,9 @@
+--- a/docs/decisions/0003-report-cache.md
++++ b/docs/decisions/0003-report-cache.md
+@@ -1,5 +1,5 @@
+ ---
+-type: adr
++kind: adr
+ status: proposed
+ date: 2026-03-15
+ ---

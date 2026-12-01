@@ -205,7 +205,7 @@ instead.
 ";
 
 /// The workflow with plumb's pair states (002 FR-049); the commands follow 002 contracts/cli.md.
-const WORKFLOW: &str = "\
+pub(crate) const WORKFLOW: &str = "\
 ## Workflow
 
 A dependent is a file or section with a hard reference; the target is its dependency. When a \
@@ -262,7 +262,7 @@ with an ID generated from the title.
 ";
 
 /// Decision rules 1–4 and the fixed part of rule 5 (002 FR-050).
-const RULES: &str = "\
+pub(crate) const RULES: &str = "\
 ## Decision rules
 
 1. Before changing a document or section, read its requirements \
@@ -370,33 +370,63 @@ node (follow `parent` to the node whose `kind` is `file`); containment is `paren
 
 ";
 
+impl Access {
+    /// The mention-review steps of the onboarding (006 FR-047), without list numbers: review,
+    /// decide, apply. One source for the repository skill (which numbers them 2-4) and the
+    /// shipped skills (009 FR-026, contracts/skills.md `{{mention-review}}`, which use the
+    /// [`Access::Mcp`] wording: it names both the CLI command and the MCP tool).
+    pub fn mention_review_steps(self) -> [String; 3] {
+        let (review, apply) = match self {
+            Access::Mcp => (
+                " (MCP: `mentions` with `review: true`)",
+                " (MCP: `mentions_apply` with the decisions)",
+            ),
+            Access::Cli => ("", ""),
+        };
+        [
+            format!(
+                "Run `plumb mentions --review > review.jsonl`{review}: one line per suggestion, \
+                 with `\"decision\": null`."
+            ),
+            "Decide every line: `\"decision\": \"accept\"` with a `\"type\"` (a reference type) \
+             when the text depends on or refers to the named item, hard or soft by decision rule \
+             5; otherwise `\"decision\": \"reject\"` with a `\"reason\"`. Never reject to silence \
+             a real dependency. A line you leave out stays undecided."
+                .to_string(),
+            format!(
+                "Run `plumb mentions --apply review.jsonl`{apply}. When any line is refused \
+                 nothing is written: fix the listed lines and apply again. Applying the same file \
+                 again changes nothing. A `plumb.notlinks` record left unused by a reject and a \
+                 later accept of the same mention is removed by `plumb notlink --prune`."
+            ),
+        ]
+    }
+}
+
+/// 009 FR-026: the one sentence the repository skill's onboarding section gains, pointing to the
+/// shipped onboarding skill. The section is otherwise unchanged.
+pub const ONBOARD_POINTER: &str = "For setting plumb up from a repository without `plumb.toml`, \
+run `plumb skill onboard` (MCP: the `skill` tool) for the steps.";
+
 /// 006 FR-047 (contracts/mcp.md "Guide sections" 1, 2 and 4): onboarding an existing
 /// knowledge base with the review workflow, not-a-link records, and plumb's block in
-/// instruction files. Fixed text (Principle II); the MCP guide adds the tool names.
+/// instruction files. Fixed text (Principle II); the MCP guide adds the tool names. Steps 2-4
+/// are [`Access::mention_review_steps`], shared with the shipped skills (009 FR-026).
 fn onboarding(s: &mut String, access: Access) {
-    let (review, apply, notlink) = match access {
-        Access::Mcp => (
-            " (MCP: `mentions` with `review: true`)",
-            " (MCP: `mentions_apply` with the decisions)",
-            " (MCP: `notlink`)",
-        ),
-        Access::Cli => ("", "", ""),
+    let notlink = match access {
+        Access::Mcp => " (MCP: `notlink`)",
+        Access::Cli => "",
     };
+    let [review, decide, apply] = access.mention_review_steps();
     let _ = write!(
         s,
         "## Onboarding an existing knowledge base\n\n\
+         {ONBOARD_POINTER}\n\n\
          1. Include the instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and the like) in \
          the knowledge base: like every document they need frontmatter with an ID and a type.\n\
-         2. Run `plumb mentions --review > review.jsonl`{review}: one line per suggestion, with \
-         `\"decision\": null`.\n\
-         3. Decide every line: `\"decision\": \"accept\"` with a `\"type\"` (a reference type) \
-         when the text depends on or refers to the named item, hard or soft by decision rule 5; \
-         otherwise `\"decision\": \"reject\"` with a `\"reason\"`. Never reject to silence a \
-         real dependency. A line you leave out stays undecided.\n\
-         4. Run `plumb mentions --apply review.jsonl`{apply}. When any line is refused nothing is \
-         written: fix the listed lines and apply again. Applying the same file again changes \
-         nothing. A `plumb.notlinks` record left unused by a reject and a later accept of the \
-         same mention is removed by `plumb notlink --prune`.\n\
+         2. {review}\n\
+         3. {decide}\n\
+         4. {apply}\n\
          5. Run `plumb validate`, then `plumb lock`.\n\n\
          ## Not a link\n\n\
          For one mention that is not a link, run `plumb notlink <from> <to> --text <text> --reason \

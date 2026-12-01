@@ -21,9 +21,14 @@ use crate::fs::SCHEMA_FILE;
 /// The pinned protocol version, answered whatever the client requests (research R1).
 pub const PROTOCOL_VERSION: &str = "2025-11-25";
 
-/// The fixed sentences of `initialize.instructions` (002 contracts/mcp.md, plus 003
-/// contracts/mcp.md: coverage, and what impact, requirements and stale cover).
-pub const INSTRUCTIONS: &str = "Before changing an item of the knowledge base, call `requirements` to see what it must stay consistent with. Before you finish, call `check` and resolve what it reports. For 'which X have no path to any Y' questions call coverage; impact, requirements and stale cover declared references only.";
+/// The fixed sentences of `initialize.instructions` when the root resolves to a corpus (002
+/// contracts/mcp.md, plus 003 contracts/mcp.md: coverage, and what impact, requirements and
+/// stale cover; plus 009 FR-041: the `skill` tool).
+pub const INSTRUCTIONS: &str = "Before changing an item of the knowledge base, call `requirements` to see what it must stay consistent with. Before you finish, call `check` and resolve what it reports. For 'which X have no path to any Y' questions call coverage; impact, requirements and stale cover declared references only. The `skill` tool returns plumb's workflow skills (onboard, relate, edit, maintain).";
+
+/// `initialize.instructions` when the root resolves to no corpus (009 FR-041,
+/// contracts/mcp.md).
+pub const NO_CORPUS_INSTRUCTIONS: &str = "No plumb.toml was found in the project directory or its parents (or at --root), so plumb is not set up there. Call the `skill` tool with {\"name\": \"onboard\"} and follow it; its first command is `plumb init`, which drafts plumb.toml from the repository layout. Restart this MCP server after `plumb init`.";
 
 /// What a tool call runs with: the server's options and environment.
 pub struct Ctx<'a, 'e> {
@@ -121,11 +126,12 @@ impl Server {
         };
         let mut sent = Vec::new();
         let result = match method.as_str() {
+            // 009 FR-041: the root is resolved at every `initialize`, as for a tool call.
             "initialize" => Ok(json!({
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {"tools": {"listChanged": true}},
                 "serverInfo": {"name": "plumb", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": INSTRUCTIONS,
+                "instructions": if ctx.root().is_ok() { INSTRUCTIONS } else { NO_CORPUS_INSTRUCTIONS },
             })),
             "ping" => Ok(json!({})),
             "tools/list" => {

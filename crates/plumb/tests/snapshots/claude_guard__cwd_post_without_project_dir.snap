@@ -4,7 +4,7 @@ expression: "format!(\"{text}{json}\")"
 ---
 == text: exit 0; locks: kb/plumb.lock: unchanged, plumb.lock: absent
 -- stdout
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `<dir>/kb` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `<dir>/kb/kb`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\" in the hook command"}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `<dir>/kb` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `<dir>/kb/kb`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\" in the hook command; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)"}}
 
 -- stderr
 
@@ -18,7 +18,7 @@ expression: "format!(\"{text}{json}\")"
     "claude": {
       "hookSpecificOutput": {
         "hookEventName": "PostToolUse",
-        "additionalContext": "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `<dir>/kb` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `<dir>/kb/kb`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\" in the hook command"
+        "additionalContext": "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `<dir>/kb` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `<dir>/kb/kb`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\" in the hook command; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)"
       }
     },
     "truncated": false,
@@ -31,7 +31,7 @@ expression: "format!(\"{text}{json}\")"
       "line": null,
       "key": null,
       "code": null,
-      "message": "no plumb.toml in --root `kb`, resolved against the working directory `<dir>/kb` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `<dir>/kb/kb`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\" in the hook command",
+      "message": "no plumb.toml in --root `kb`, resolved against the working directory `<dir>/kb` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `<dir>/kb/kb`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\" in the hook command; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)",
       "cwd": "<dir>/kb",
       "resolved": "<dir>/kb/kb"
     }

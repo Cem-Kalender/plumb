@@ -4,7 +4,7 @@
       "command": "plumb",
       "args": [
         "--expect-version",
-        "0.1.5",
+        "0.1.6",
         "--root",
         "kb",
         "mcp"

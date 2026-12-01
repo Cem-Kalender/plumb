@@ -130,6 +130,7 @@ pub fn serve(
             lister,
             threads,
             claude_project_dir: Some(dir.clone()),
+            home: None,
         };
         let mut stdin = Steps {
             dir,

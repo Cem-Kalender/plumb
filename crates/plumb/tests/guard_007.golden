@@ -3,139 +3,139 @@ ack-expiry/base	graph	0	6dc2aeaa59c7a711
 ack-expiry/base	mentions --all	0	849013941fda8eca
 ack-expiry/base	status	0	3dda4321e4808dbc
 ack-expiry/base	lock	0	c052f76063f971e6
-ack-expiry/base	guide	0	2154cfb9f650efa3
+ack-expiry/base	guide	0	37c22bee21c3571f
 ack-prune/base	validate	0	734c4a260cbaf40a
 ack-prune/base	graph	0	6dc2aeaa59c7a711
 ack-prune/base	mentions --all	0	849013941fda8eca
 ack-prune/base	status	0	3dda4321e4808dbc
 ack-prune/base	lock	0	c052f76063f971e6
-ack-prune/base	guide	0	2154cfb9f650efa3
+ack-prune/base	guide	0	37c22bee21c3571f
 acks-union-merge/conflict	validate	1	47bcb39e96d87e40
 acks-union-merge/conflict	graph	1	31e52c688909a746
 acks-union-merge/conflict	mentions --all	0	849013941fda8eca
 acks-union-merge/conflict	status	0	e4e6d830bec85dea
 acks-union-merge/conflict	lock	1	a9b53bb813a55c3a
-acks-union-merge/conflict	guide	0	2154cfb9f650efa3
+acks-union-merge/conflict	guide	0	37c22bee21c3571f
 acks-union-merge/duplicate	validate	1	80dc6040ff889367
 acks-union-merge/duplicate	graph	1	56b79c9653b4d0ed
 acks-union-merge/duplicate	mentions --all	0	849013941fda8eca
 acks-union-merge/duplicate	status	0	cde16cf50f538e8f
 acks-union-merge/duplicate	lock	1	a3f60ce500ab1a89
-acks-union-merge/duplicate	guide	0	2154cfb9f650efa3
+acks-union-merge/duplicate	guide	0	37c22bee21c3571f
 acks-union-merge/header-misplaced	validate	1	d1f282b0a1e2d534
 acks-union-merge/header-misplaced	graph	1	5f9bad05fd5dfc74
 acks-union-merge/header-misplaced	mentions --all	0	849013941fda8eca
 acks-union-merge/header-misplaced	status	0	38d0a0d097aef68c
 acks-union-merge/header-misplaced	lock	1	496084c6912d07ca
-acks-union-merge/header-misplaced	guide	0	2154cfb9f650efa3
+acks-union-merge/header-misplaced	guide	0	37c22bee21c3571f
 acks-union-merge/malformed	validate	5	a9185bd2fbdf7d30
 acks-union-merge/malformed	graph	5	ecb2cae37cce2b86
 acks-union-merge/malformed	mentions --all	5	4d9ee5c8bfe6b5bb
 acks-union-merge/malformed	status	5	c233b654e00bbae2
 acks-union-merge/malformed	lock	5	9dbebc96f1a9de71
-acks-union-merge/malformed	guide	0	2154cfb9f650efa3
+acks-union-merge/malformed	guide	0	37c22bee21c3571f
 acks-union-merge/unsorted	validate	1	2f5743bcd1d46c99
 acks-union-merge/unsorted	graph	1	c2f1790f5cad1fd3
 acks-union-merge/unsorted	mentions --all	0	849013941fda8eca
 acks-union-merge/unsorted	status	0	f9b2dc5485188255
 acks-union-merge/unsorted	lock	1	00f62d321324f5cf
-acks-union-merge/unsorted	guide	0	2154cfb9f650efa3
+acks-union-merge/unsorted	guide	0	37c22bee21c3571f
 constraints	validate	1	a46837d8ecd2fbbf
 constraints	graph	1	e4a3ba7f47b95d22
 constraints	mentions --all	0	3a410d001fda55ce
 constraints	status	0	5e47ae207b0aea43
 constraints	lock	1	cae76311aa184204
-constraints	guide	0	17866b53217c637e
+constraints	guide	0	af1af107e8db8d82
 coverage-containment	validate	0	439c9a5316b857c7
 coverage-containment	graph	0	53f492cd2936d828
 coverage-containment	mentions --all	0	849013941fda8eca
 coverage-containment	status	0	3dda4321e4808dbc
 coverage-containment	lock	0	7ade6bc8348f8025
-coverage-containment	guide	0	232e562a7ce05e06
+coverage-containment	guide	0	c5617ecd78959e9a
 cycles	validate	1	83d5291f60e8d474
 cycles	graph	1	cc9494377968ebaa
 cycles	mentions --all	0	849013941fda8eca
 cycles	status	0	a07c2bef3233a7c0
 cycles	lock	1	6ec0eb8cd952a3dd
-cycles	guide	0	46fdf2ab9d7d3356
+cycles	guide	0	76337f94f747ccce
 deleted-target	validate	1	cd8350db97081ab4
 deleted-target	graph	1	b57ceed886c4e2ea
 deleted-target	mentions --all	0	d41fd93b7953fbc9
 deleted-target	status	0	724af0a8a2cdd231
 deleted-target	lock	1	83247fde0f6bea0b
-deleted-target	guide	0	2154cfb9f650efa3
+deleted-target	guide	0	37c22bee21c3571f
 entries	validate	0	13a554f035c6f093
 entries	graph	0	123860e554daf94f
 entries	mentions --all	0	06a00970e8c85b1d
 entries	status	0	ad56fb07c5a05380
 entries	lock	0	b705219dd3724b14
-entries	guide	0	c2c626f0925d24bc
+entries	guide	0	c52dd38f35785ef4
 entries-errors	validate	1	1865cbadf8c67a1a
 entries-errors	graph	1	80add9782dd727cc
 entries-errors	mentions --all	0	87f9a556a7addcd1
 entries-errors	status	0	c92377b07e9b9900
 entries-errors	lock	1	eae6957e26c49f9d
-entries-errors	guide	0	c2c626f0925d24bc
+entries-errors	guide	0	c52dd38f35785ef4
 escalate-s5/base	validate	0	0fcdde4a5f7d231c
 escalate-s5/base	graph	0	40c64aff80444985
 escalate-s5/base	mentions --all	0	849013941fda8eca
 escalate-s5/base	status	0	3349b261b606febb
 escalate-s5/base	lock	1	c419b204c47566ac
-escalate-s5/base	guide	0	2154cfb9f650efa3
+escalate-s5/base	guide	0	37c22bee21c3571f
 guide/changed	validate	0	54c3e0f6da187784
 guide/changed	graph	0	9d4540ed2a664120
 guide/changed	mentions --all	0	849013941fda8eca
 guide/changed	status	0	3dda4321e4808dbc
 guide/changed	lock	0	1548ad09e9e22617
-guide/changed	guide	0	4432aa88dc78745f
+guide/changed	guide	0	fa8fcde6e7cca259
 guide/decision-rules	validate	1	052c446256012c87
 guide/decision-rules	graph	1	1771c4a3626349a5
 guide/decision-rules	mentions --all	0	cf16a1f68cc1838b
-guide/decision-rules	status	0	c4afaa1c8e5120eb
+guide/decision-rules	status	0	bbd2e3739ab8dce7
 guide/decision-rules	lock	1	841169031078f9de
-guide/decision-rules	guide	0	2154cfb9f650efa3
+guide/decision-rules	guide	0	37c22bee21c3571f
 guide/decision-rules/no-hard	validate	1	5ce89774234a5693
 guide/decision-rules/no-hard	graph	1	9d6d2fa5a39bc1c4
 guide/decision-rules/no-hard	mentions --all	0	3a410d001fda55ce
-guide/decision-rules/no-hard	status	0	635fe517abb3d9b4
+guide/decision-rules/no-hard	status	0	e9b5a5d20ddfcd87
 guide/decision-rules/no-hard	lock	1	5e332e3186388fe7
-guide/decision-rules/no-hard	guide	0	b0ddff7fcae46e0d
+guide/decision-rules/no-hard	guide	0	b1df230318b46c2f
 guide/example	validate	1	396776e9c1cbdd56
 guide/example	graph	1	af7e3124ecc983ef
 guide/example	mentions --all	0	3a410d001fda55ce
-guide/example	status	0	aca4e36a90c485fb
+guide/example	status	0	1715bae8fc180cda
 guide/example	lock	1	2288e8dcf017c904
-guide/example	guide	0	2154cfb9f650efa3
+guide/example	guide	0	37c22bee21c3571f
 guide/kinds	validate	0	54c3e0f6da187784
 guide/kinds	graph	0	9d4540ed2a664120
 guide/kinds	mentions --all	0	849013941fda8eca
 guide/kinds	status	0	3dda4321e4808dbc
 guide/kinds	lock	0	1548ad09e9e22617
-guide/kinds	guide	0	d0ba8fbd4f30345a
+guide/kinds	guide	0	ca19713a72e33830
 guide/mentions	validate	1	396776e9c1cbdd56
 guide/mentions	graph	1	af7e3124ecc983ef
 guide/mentions	mentions --all	0	577aefab29ab52e9
-guide/mentions	status	0	aca4e36a90c485fb
+guide/mentions	status	0	1715bae8fc180cda
 guide/mentions	lock	1	2288e8dcf017c904
-guide/mentions	guide	0	bee22626c047cdd9
+guide/mentions	guide	0	b1ec24af4135b9e3
 harness-smoke	validate	0	ded3a916a32f6698
 harness-smoke	graph	0	f59b3fd7ae3ffa2f
 harness-smoke	mentions --all	0	849013941fda8eca
 harness-smoke	status	0	3dda4321e4808dbc
 harness-smoke	lock	0	c7164eef0d7092c5
-harness-smoke	guide	0	2154cfb9f650efa3
+harness-smoke	guide	0	37c22bee21c3571f
 heading-levels	validate	1	c7a68e791789b7ed
 heading-levels	graph	1	de5225aa040017e8
 heading-levels	mentions --all	0	8d3dbe49446a8e78
 heading-levels	status	0	f63438a9d2205eec
 heading-levels	lock	1	ebc57de1b0895acb
-heading-levels	guide	0	2154cfb9f650efa3
+heading-levels	guide	0	37c22bee21c3571f
 hooks/base	validate	1	0771ad6cb7846352
 hooks/base	graph	1	d64d00424440e968
 hooks/base	mentions --all	0	849013941fda8eca
 hooks/base	status	0	8d33047695ce7fa1
 hooks/base	lock	0	5826f5640995ef4e
-hooks/base	guide	0	2154cfb9f650efa3
+hooks/base	guide	0	37c22bee21c3571f
 hooks/changes/invalid-schema/files	validate	3	28cc34370071c667
 hooks/changes/invalid-schema/files	graph	3	08fe8b82f10e20ed
 hooks/changes/invalid-schema/files	mentions --all	3	650e90ef3a5e94a8
@@ -147,85 +147,85 @@ hooks-broken/base	graph	0	430dad7de3238484
 hooks-broken/base	mentions --all	0	849013941fda8eca
 hooks-broken/base	status	0	8d33047695ce7fa1
 hooks-broken/base	lock	0	232d2b983777a0ef
-hooks-broken/base	guide	0	2154cfb9f650efa3
+hooks-broken/base	guide	0	37c22bee21c3571f
 impact-cycles	validate	1	78ace43a1723c416
 impact-cycles	graph	1	588a64cac8208bbe
 impact-cycles	mentions --all	0	849013941fda8eca
 impact-cycles	status	0	2109af5e7d9f9f24
 impact-cycles	lock	1	50b5e38216f69cdb
-impact-cycles	guide	0	2154cfb9f650efa3
+impact-cycles	guide	0	37c22bee21c3571f
 impact-errors	validate	1	78c2a33a992265d6
 impact-errors	graph	1	3724591efd0e0d65
 impact-errors	mentions --all	0	cdc5a99d9053785a
-impact-errors	status	0	2a5f80d01230bc26
+impact-errors	status	0	efd72ddf591fb1aa
 impact-errors	lock	1	757f8f3df8fd077c
-impact-errors	guide	0	2154cfb9f650efa3
+impact-errors	guide	0	37c22bee21c3571f
 impact-graph	validate	0	dd0b1d6ca9e2d01c
 impact-graph	graph	0	63d0d6755db56327
 impact-graph	mentions --all	0	849013941fda8eca
 impact-graph	status	0	3dda4321e4808dbc
 impact-graph	lock	0	06c246df1678592c
-impact-graph	guide	0	2154cfb9f650efa3
+impact-graph	guide	0	37c22bee21c3571f
 impact-via	validate	0	9909ffdb0af85ef9
 impact-via	graph	0	4fbeccbd874264cc
 impact-via	mentions --all	0	849013941fda8eca
 impact-via	status	0	3dda4321e4808dbc
 impact-via	lock	0	50991c114a34c738
-impact-via	guide	0	2154cfb9f650efa3
+impact-via	guide	0	37c22bee21c3571f
 instruction-files	validate	0	ef752825bd1b8fc1
 instruction-files	graph	0	d37f6a84b1031779
 instruction-files	mentions --all	0	2423fdecd5f8fd27
 instruction-files	status	0	aeb04dd97e906a46
 instruction-files	lock	0	0b6c3ae6c6c005f6
-instruction-files	guide	0	2154cfb9f650efa3
+instruction-files	guide	0	37c22bee21c3571f
 invoicing	validate	0	0fcdde4a5f7d231c
 invoicing	graph	0	40c64aff80444985
 invoicing	mentions --all	0	d8258188d84db608
 invoicing	status	0	561fae580d0f0882
 invoicing	lock	0	92802284c877657a
-invoicing	guide	0	2154cfb9f650efa3
+invoicing	guide	0	37c22bee21c3571f
 lock-lifecycle/base	validate	1	49b8a140d1b864f2
 lock-lifecycle/base	graph	1	835f56388910fc63
 lock-lifecycle/base	mentions --all	0	849013941fda8eca
 lock-lifecycle/base	status	0	27d1be36a0a41a3e
 lock-lifecycle/base	lock	1	48f91afd725daf0e
-lock-lifecycle/base	guide	0	2154cfb9f650efa3
+lock-lifecycle/base	guide	0	37c22bee21c3571f
 lock-merge/base	validate	0	734c4a260cbaf40a
 lock-merge/base	graph	0	6dc2aeaa59c7a711
 lock-merge/base	mentions --all	0	849013941fda8eca
 lock-merge/base	status	0	3dda4321e4808dbc
 lock-merge/base	lock	0	c052f76063f971e6
-lock-merge/base	guide	0	2154cfb9f650efa3
+lock-merge/base	guide	0	37c22bee21c3571f
 managed-block-broken	validate	1	ea9415e3fd4a0d58
 managed-block-broken	graph	1	bfee773b44f7c1d5
 managed-block-broken	mentions --all	0	849013941fda8eca
-managed-block-broken	status	0	0432c02382715f0c
+managed-block-broken	status	0	4eaebbddfe3d2a0c
 managed-block-broken	lock	1	5be3d0611a281747
-managed-block-broken	guide	0	2154cfb9f650efa3
+managed-block-broken	guide	0	37c22bee21c3571f
 markers-in-code	validate	0	ebd4e13d1bc0d82f
 markers-in-code	graph	0	0ebb5d24a59b663e
 markers-in-code	mentions --all	0	849013941fda8eca
 markers-in-code	status	0	3dda4321e4808dbc
 markers-in-code	lock	0	2ac05e59f1a843c7
-markers-in-code	guide	0	2154cfb9f650efa3
+markers-in-code	guide	0	37c22bee21c3571f
 mentions-basic	validate	1	e91004ebb597a5f9
 mentions-basic	graph	1	eaee2556b86fd13e
 mentions-basic	mentions --all	0	575db822b9d8d64b
 mentions-basic	status	0	ddf998fa6e21da69
 mentions-basic	lock	1	e4febd830dcfaa79
-mentions-basic	guide	0	96757dd462ac239d
+mentions-basic	guide	0	b963a5376158f4fb
 mentions-markers	validate	1	342ded8194bc9f4f
 mentions-markers	graph	1	705b17b9a0679345
 mentions-markers	mentions --all	0	a1590f333055e52f
 mentions-markers	status	0	985d6ed1eac62719
 mentions-markers	lock	1	82a8656663872017
-mentions-markers	guide	0	2154cfb9f650efa3
+mentions-markers	guide	0	37c22bee21c3571f
 mentions-names	validate	0	dd0b1d6ca9e2d01c
 mentions-names	graph	0	74e7660cacfdb213
 mentions-names	mentions --all	0	0de31254cfbc4aae
 mentions-names	status	0	58f74d95f7858acc
 mentions-names	lock	0	dfcdd04e094b6df4
-mentions-names	guide	0	cd343d7acbf2cbad
+mentions-names	guide	0	af3007a32fa3555f
 mentions-schema-errors/bad-case	validate	3	d931ba90ef911160
 mentions-schema-errors/bad-case	graph	3	e694027f9262978a
 mentions-schema-errors/bad-case	mentions --all	3	45bf973d8e4dc0cd
@@ -297,67 +297,67 @@ mentions-schema-errors/valid	graph	0	9d4540ed2a664120
 mentions-schema-errors/valid	mentions --all	0	266f7fff95e42840
 mentions-schema-errors/valid	status	0	3dda4321e4808dbc
 mentions-schema-errors/valid	lock	0	1548ad09e9e22617
-mentions-schema-errors/valid	guide	0	1d4339361325abea
+mentions-schema-errors/valid	guide	0	36037d55e6143df4
 moved-files	validate	0	d97312b1980f1e65
 moved-files	graph	0	9866fb95e0ecb235
 moved-files	mentions --all	0	849013941fda8eca
 moved-files	status	0	4172c00f8061b9c7
 moved-files	lock	0	a8b128eae972cdaf
-moved-files	guide	0	2154cfb9f650efa3
+moved-files	guide	0	37c22bee21c3571f
 moved-sections	validate	1	0ef89229ae9add7a
 moved-sections	graph	1	04f997d942ed114c
 moved-sections	mentions --all	0	3a410d001fda55ce
 moved-sections	status	0	7af1906048ec355f
 moved-sections	lock	1	414132d95c674fbd
-moved-sections	guide	0	2154cfb9f650efa3
+moved-sections	guide	0	37c22bee21c3571f
 names-scoped	validate	0	439c9a5316b857c7
 names-scoped	graph	0	4d16267e31a1fe82
 names-scoped	mentions --all	0	94ab93250d777bf3
 names-scoped	status	0	49eb9bdc54b39a76
 names-scoped	lock	0	5011eb66fc6607fa
-names-scoped	guide	0	085cf51450bc263d
+names-scoped	guide	0	f39c1a97271e0b67
 new-root-dir	validate	0	ebd4e13d1bc0d82f
 new-root-dir	graph	0	bfa7ea863d491bd5
 new-root-dir	mentions --all	0	849013941fda8eca
 new-root-dir	status	0	3dda4321e4808dbc
 new-root-dir	lock	0	231e5832642c4819
-new-root-dir	guide	0	2154cfb9f650efa3
+new-root-dir	guide	0	37c22bee21c3571f
 nist-slice	validate	0	5da8431ed62a9cb0
 nist-slice	graph	0	b14a3de63204a4ce
 nist-slice	mentions --all	0	c5fa911bf131bfe9
 nist-slice	status	0	c16c540365d304eb
 nist-slice	lock	0	db23a72278e63e6b
-nist-slice	guide	0	ea80c2302a03f1ab
+nist-slice	guide	0	107d97ca835afc87
 nist-slice-wrong-enhances	validate	0	5da8431ed62a9cb0
 nist-slice-wrong-enhances	graph	0	11b2635f99ce0ce9
 nist-slice-wrong-enhances	mentions --all	0	7a1ea195229b006a
 nist-slice-wrong-enhances	status	0	c16c540365d304eb
 nist-slice-wrong-enhances	lock	0	464bc6b96010ec48
-nist-slice-wrong-enhances	guide	0	ea80c2302a03f1ab
+nist-slice-wrong-enhances	guide	0	107d97ca835afc87
 notlinks-basic	validate	0	13a554f035c6f093
 notlinks-basic	graph	0	f522cbd3b42f2d89
 notlinks-basic	mentions --all	0	68caba6697585319
 notlinks-basic	status	0	aeb04dd97e906a46
 notlinks-basic	lock	0	a7765bb14002e153
-notlinks-basic	guide	0	0195bc2a1c0c0932
+notlinks-basic	guide	0	b23402c10d7eebb0
 notlinks-malformed	validate	0	13a554f035c6f093
 notlinks-malformed	graph	0	f522cbd3b42f2d89
 notlinks-malformed	mentions --all	5	adb4dc813183111c
 notlinks-malformed	status	5	3c671c22ce60da18
 notlinks-malformed	lock	0	a7765bb14002e153
-notlinks-malformed	guide	0	0195bc2a1c0c0932
+notlinks-malformed	guide	0	b23402c10d7eebb0
 notlinks-union-merge	validate	0	13a554f035c6f093
 notlinks-union-merge	graph	0	f522cbd3b42f2d89
 notlinks-union-merge	mentions --all	0	c05646e153aea939
 notlinks-union-merge	status	0	365af26ca0aa5251
 notlinks-union-merge	lock	0	a7765bb14002e153
-notlinks-union-merge	guide	0	0195bc2a1c0c0932
+notlinks-union-merge	guide	0	b23402c10d7eebb0
 numbering	validate	1	1a799a5384ef5a1d
 numbering	graph	1	8ca0564ea758ccfd
 numbering	mentions --all	0	9e93ae1e618d8cf9
 numbering	status	0	74005d4dfb92b340
 numbering	lock	1	ce851c5d575ee509
-numbering	guide	0	2b240dcfe6bec06c
+numbering	guide	0	55208aa987e9df74
 numbering-schema-errors/empty-scope	validate	3	6eed775497967280
 numbering-schema-errors/empty-scope	graph	3	f3ffc7a3f6c19c46
 numbering-schema-errors/empty-scope	mentions --all	3	b0dc0caf2e587ed3
@@ -423,79 +423,79 @@ numbering-schema-errors/unknown-register	graph	1	74c706520375c68c
 numbering-schema-errors/unknown-register	mentions --all	0	849013941fda8eca
 numbering-schema-errors/unknown-register	status	0	ece0d218ef38ab74
 numbering-schema-errors/unknown-register	lock	1	6edf47da21f1bb31
-numbering-schema-errors/unknown-register	guide	0	4e98efdcc3a147b8
+numbering-schema-errors/unknown-register	guide	0	fa757e55a7d1b444
 onboarding	validate	0	8d69cd828ec810e5
 onboarding	graph	0	30a7dca9f46ec8e8
 onboarding	mentions --all	0	d036be4a444caeb6
 onboarding	status	0	592a143f121c5070
 onboarding	lock	0	48961b804087e03a
-onboarding	guide	0	d4486b82c8283282
+onboarding	guide	0	7f2a7e86c71342fc
 ordinary-links	validate	1	f6e841372f8752bc
 ordinary-links	graph	1	57b8cdeb7aba656a
 ordinary-links	mentions --all	0	b139e7db38bfc25c
 ordinary-links	status	0	c7393127bd3fa388
 ordinary-links	lock	1	58d4b8071fabef00
-ordinary-links	guide	0	2154cfb9f650efa3
+ordinary-links	guide	0	37c22bee21c3571f
 orphan-refs	validate	1	8769237323a0e8a2
 orphan-refs	graph	1	aa2dd0e1a31b714b
 orphan-refs	mentions --all	0	2b3b82424e85f820
-orphan-refs	status	0	9f44923969f8b615
+orphan-refs	status	0	3c86a0cfb805838c
 orphan-refs	lock	1	7044813f9700f6d7
-orphan-refs	guide	0	2154cfb9f650efa3
+orphan-refs	guide	0	37c22bee21c3571f
 passed-on-chain/base	validate	0	ded3a916a32f6698
 passed-on-chain/base	graph	0	cf43ebe2008bd57a
 passed-on-chain/base	mentions --all	0	849013941fda8eca
 passed-on-chain/base	status	0	3dda4321e4808dbc
 passed-on-chain/base	lock	0	8e2ab297a80238f9
-passed-on-chain/base	guide	0	46fdf2ab9d7d3356
+passed-on-chain/base	guide	0	76337f94f747ccce
 passed-on-cycle/base	validate	0	ee4ec254fb3175c4
 passed-on-cycle/base	graph	0	bc19663d8958ee7e
 passed-on-cycle/base	mentions --all	0	849013941fda8eca
 passed-on-cycle/base	status	0	3dda4321e4808dbc
 passed-on-cycle/base	lock	0	6db9aef67e43951b
-passed-on-cycle/base	guide	0	46fdf2ab9d7d3356
+passed-on-cycle/base	guide	0	76337f94f747ccce
 passed-on-origins/base	validate	0	ded3a916a32f6698
 passed-on-origins/base	graph	0	c72b1176254b2c62
 passed-on-origins/base	mentions --all	0	849013941fda8eca
 passed-on-origins/base	status	0	3dda4321e4808dbc
 passed-on-origins/base	lock	0	6a1e3d5d0af01124
-passed-on-origins/base	guide	0	46fdf2ab9d7d3356
+passed-on-origins/base	guide	0	76337f94f747ccce
 passed-on-scope/base	validate	0	d97312b1980f1e65
 passed-on-scope/base	graph	0	8a3d0bd73f69a95f
 passed-on-scope/base	mentions --all	0	849013941fda8eca
 passed-on-scope/base	status	0	3dda4321e4808dbc
 passed-on-scope/base	lock	0	e582129e58e11c88
-passed-on-scope/base	guide	0	46fdf2ab9d7d3356
+passed-on-scope/base	guide	0	76337f94f747ccce
 path-mentions	validate	0	dd0b1d6ca9e2d01c
 path-mentions	graph	0	6115f63fec78bb13
 path-mentions	mentions --all	0	b364a007dd8e289c
 path-mentions	status	0	02b37138f497b8bc
 path-mentions	lock	0	9bb27d72bd9628b1
-path-mentions	guide	0	762f09b3a5d726f1
+path-mentions	guide	0	49e575b125d56c19
 renames	validate	0	13a554f035c6f093
 renames	graph	0	d34b14adf77a1ea6
 renames	mentions --all	0	03dcf7b7b9e01b37
 renames	status	0	3dda4321e4808dbc
 renames	lock	0	36932b38d7baa8c9
-renames	guide	0	2154cfb9f650efa3
+renames	guide	0	37c22bee21c3571f
 requirements	validate	1	b82da4fe010bc804
 requirements	graph	1	84c3dcee7d4c6887
 requirements	mentions --all	0	3a410d001fda55ce
 requirements	status	0	a5e960eb9752cf37
 requirements	lock	1	e44bb364418a526e
-requirements	guide	0	46fdf2ab9d7d3356
+requirements	guide	0	76337f94f747ccce
 review-apply	validate	0	9909ffdb0af85ef9
 review-apply	graph	0	67eebada9c9af2c4
 review-apply	mentions --all	0	904ea6b30b25db6f
 review-apply	status	0	02b37138f497b8bc
 review-apply	lock	0	8dfa5adafff1228b
-review-apply	guide	0	194ca144be0f63f3
+review-apply	guide	0	4d0ab0c2388909b9
 scaffold	validate	0	13a554f035c6f093
 scaffold	graph	0	1bf67ee8193774da
 scaffold	mentions --all	0	849013941fda8eca
 scaffold	status	0	3dda4321e4808dbc
 scaffold	lock	0	9df1294ac7390def
-scaffold	guide	0	0dedf48b836d8817
+scaffold	guide	0	b4f95d98c81a2df3
 schema-errors/constraint-shape	validate	3	55e3d2eb603627ea
 schema-errors/constraint-shape	graph	3	1a6fe7e14e45c5c4
 schema-errors/constraint-shape	mentions --all	3	dc7db33a5c216cc1
@@ -567,97 +567,97 @@ snapshot-baseline/pr	graph	0	0187a3efeaeb07f7
 snapshot-baseline/pr	mentions --all	0	849013941fda8eca
 snapshot-baseline/pr	status	0	8d33047695ce7fa1
 snapshot-baseline/pr	lock	0	8ca58d072b01d06a
-snapshot-baseline/pr	guide	0	2154cfb9f650efa3
+snapshot-baseline/pr	guide	0	37c22bee21c3571f
 snapshot-basic/base	validate	0	734c4a260cbaf40a
 snapshot-basic/base	graph	0	0187a3efeaeb07f7
 snapshot-basic/base	mentions --all	0	849013941fda8eca
 snapshot-basic/base	status	0	8d33047695ce7fa1
 snapshot-basic/base	lock	0	3d82340965427193
-snapshot-basic/base	guide	0	2154cfb9f650efa3
+snapshot-basic/base	guide	0	37c22bee21c3571f
 snapshot-deleted-dependency/base	validate	0	734c4a260cbaf40a
 snapshot-deleted-dependency/base	graph	0	0187a3efeaeb07f7
 snapshot-deleted-dependency/base	mentions --all	0	849013941fda8eca
 snapshot-deleted-dependency/base	status	0	8d33047695ce7fa1
 snapshot-deleted-dependency/base	lock	0	3d82340965427193
-snapshot-deleted-dependency/base	guide	0	2154cfb9f650efa3
+snapshot-deleted-dependency/base	guide	0	37c22bee21c3571f
 snapshot-file-target/base	validate	0	734c4a260cbaf40a
 snapshot-file-target/base	graph	0	47bb4c11f002f14e
 snapshot-file-target/base	mentions --all	0	849013941fda8eca
 snapshot-file-target/base	status	0	8d33047695ce7fa1
 snapshot-file-target/base	lock	0	e7061abf2aa90b10
-snapshot-file-target/base	guide	0	2154cfb9f650efa3
+snapshot-file-target/base	guide	0	37c22bee21c3571f
 snapshot-malformed/base	validate	0	734c4a260cbaf40a
 snapshot-malformed/base	graph	0	0187a3efeaeb07f7
 snapshot-malformed/base	mentions --all	0	849013941fda8eca
 snapshot-malformed/base	status	0	8574bd35574872c6
 snapshot-malformed/base	lock	0	3d82340965427193
-snapshot-malformed/base	guide	0	2154cfb9f650efa3
+snapshot-malformed/base	guide	0	37c22bee21c3571f
 snapshot-mismatch/base	validate	0	734c4a260cbaf40a
 snapshot-mismatch/base	graph	0	0187a3efeaeb07f7
 snapshot-mismatch/base	mentions --all	0	849013941fda8eca
 snapshot-mismatch/base	status	0	8574bd35574872c6
 snapshot-mismatch/base	lock	0	3d82340965427193
-snapshot-mismatch/base	guide	0	2154cfb9f650efa3
+snapshot-mismatch/base	guide	0	37c22bee21c3571f
 snapshot-missing/base	validate	0	734c4a260cbaf40a
 snapshot-missing/base	graph	0	0187a3efeaeb07f7
 snapshot-missing/base	mentions --all	0	849013941fda8eca
 snapshot-missing/base	status	0	8574bd35574872c6
 snapshot-missing/base	lock	0	3d82340965427193
-snapshot-missing/base	guide	0	2154cfb9f650efa3
+snapshot-missing/base	guide	0	37c22bee21c3571f
 stale-basic/base	validate	0	13a554f035c6f093
 stale-basic/base	graph	0	430dad7de3238484
 stale-basic/base	mentions --all	0	849013941fda8eca
 stale-basic/base	status	0	3dda4321e4808dbc
 stale-basic/base	lock	0	232d2b983777a0ef
-stale-basic/base	guide	0	2154cfb9f650efa3
+stale-basic/base	guide	0	37c22bee21c3571f
 stale-ci/base	validate	0	734c4a260cbaf40a
 stale-ci/base	graph	0	6dc2aeaa59c7a711
 stale-ci/base	mentions --all	0	849013941fda8eca
 stale-ci/base	status	0	3dda4321e4808dbc
 stale-ci/base	lock	0	c052f76063f971e6
-stale-ci/base	guide	0	2154cfb9f650efa3
+stale-ci/base	guide	0	37c22bee21c3571f
 stale-ci/pr	validate	0	734c4a260cbaf40a
 stale-ci/pr	graph	0	6dc2aeaa59c7a711
 stale-ci/pr	mentions --all	0	849013941fda8eca
 stale-ci/pr	status	0	3dda4321e4808dbc
 stale-ci/pr	lock	0	8e64ab2f92a50c44
-stale-ci/pr	guide	0	2154cfb9f650efa3
+stale-ci/pr	guide	0	37c22bee21c3571f
 terms/broken	validate	1	7f5fdec5b9d5c17a
 terms/broken	graph	1	8eb4eb82616391a7
 terms/broken	mentions --all	0	849013941fda8eca
 terms/broken	status	0	ed96e67c31546603
 terms/broken	lock	1	30ca1ec33505f19b
-terms/broken	guide	0	2154cfb9f650efa3
+terms/broken	guide	0	37c22bee21c3571f
 terms/clean	validate	0	ded3a916a32f6698
 terms/clean	graph	0	c2ba4a9a04ffbab7
 terms/clean	mentions --all	0	849013941fda8eca
 terms/clean	status	0	3dda4321e4808dbc
 terms/clean	lock	0	be6f32a13682300e
-terms/clean	guide	0	2154cfb9f650efa3
+terms/clean	guide	0	37c22bee21c3571f
 terms/mentions	validate	0	ded3a916a32f6698
 terms/mentions	graph	0	b569175099b40102
 terms/mentions	mentions --all	0	beb52c9f9d7f70fd
 terms/mentions	status	0	f73c6e533e109cbe
 terms/mentions	lock	0	bb4bb721ed10a7c1
-terms/mentions	guide	0	9aa72da68e6f5869
+terms/mentions	guide	0	4d7d7b658a0ddbc1
 validate-broken	validate	1	d55ad908dc7fc2dd
 validate-broken	graph	1	0a875c520fa8cc4a
 validate-broken	mentions --all	0	17e7cb333932e16e
-validate-broken	status	0	cf91596253888a33
+validate-broken	status	0	db3a8278a7d02d76
 validate-broken	lock	1	e594492a2a1214b1
-validate-broken	guide	0	c66712578ca0033a
+validate-broken	guide	0	b00fa1ec075227d6
 validate-clean	validate	0	ded3a916a32f6698
 validate-clean	graph	0	47ac29b251311f9d
 validate-clean	mentions --all	0	8c5fc756cca437ca
 validate-clean	status	0	3dda4321e4808dbc
 validate-clean	lock	0	5a053321daa34695
-validate-clean	guide	0	2154cfb9f650efa3
+validate-clean	guide	0	37c22bee21c3571f
 view-edge	validate	1	b6e76cbed5bc1f11
 view-edge	graph	1	114047ebbb119293
 view-edge	mentions --all	0	849013941fda8eca
 view-edge	status	0	a487c57c6112b5ab
 view-edge	lock	1	679d545c7ff28add
-view-edge	guide	0	f634da33d7a0a189
+view-edge	guide	0	c51112b3ede5854d
 view-errors/duplicate	validate	3	5a3b93393dedc3e1
 view-errors/duplicate	graph	3	1eb7e3c466223b7f
 view-errors/duplicate	mentions --all	3	b1b33f5e0150a58a
@@ -753,22 +753,22 @@ view-errors/valid	graph	0	9d4540ed2a664120
 view-errors/valid	mentions --all	0	849013941fda8eca
 view-errors/valid	status	0	3dda4321e4808dbc
 view-errors/valid	lock	0	1548ad09e9e22617
-view-errors/valid	guide	0	b8aad2fef53de818
+view-errors/valid	guide	0	64db749d5d3670b4
 view-errors/valid-string-group-by	validate	0	54c3e0f6da187784
 view-errors/valid-string-group-by	graph	0	9d4540ed2a664120
 view-errors/valid-string-group-by	mentions --all	0	849013941fda8eca
 view-errors/valid-string-group-by	status	0	3dda4321e4808dbc
 view-errors/valid-string-group-by	lock	0	1548ad09e9e22617
-view-errors/valid-string-group-by	guide	0	b8aad2fef53de818
+view-errors/valid-string-group-by	guide	0	64db749d5d3670b4
 view-hostile	validate	0	13a554f035c6f093
 view-hostile	graph	0	8ed2c17dd6841644
 view-hostile	mentions --all	0	849013941fda8eca
 view-hostile	status	0	3dda4321e4808dbc
 view-hostile	lock	0	93097e1aee0ede33
-view-hostile	guide	0	f4f4faf367ae8a8a
+view-hostile	guide	0	00f0b174b4e65c0e
 view-nist	validate	0	5da8431ed62a9cb0
 view-nist	graph	0	b14a3de63204a4ce
 view-nist	mentions --all	0	c5fa911bf131bfe9
 view-nist	status	0	199e416de0dd0528
 view-nist	lock	0	db23a72278e63e6b
-view-nist	guide	0	ea80c2302a03f1ab
+view-nist	guide	0	107d97ca835afc87

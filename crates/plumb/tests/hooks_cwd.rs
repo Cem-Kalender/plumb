@@ -81,6 +81,7 @@ fn run_with(r: &Run<'_>, lister: &dyn Lister, threads: Option<usize>) -> String 
         lister,
         threads,
         claude_project_dir: r.project_dir.map(Path::to_path_buf),
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];
@@ -302,7 +303,7 @@ fn without_a_project_directory_the_fallback_is_stated() {
     let kb = p.join("kb");
     let file = kb.join("rules/retention.md");
     let message = format!(
-        "error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `{}` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `{}`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${{CLAUDE_PROJECT_DIR}}/<dir>\" in the hook command",
+        "error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `{}` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `{}`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${{CLAUDE_PROJECT_DIR}}/<dir>\" in the hook command; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)",
         s(&kb),
         s(&kb.join("kb"))
     );
@@ -377,7 +378,7 @@ fn wrong_project_directory_names_both_directories() {
     assert_eq!(
         out,
         block_output(&format!(
-            "plumb could not check completion: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `{}` (CLAUDE_PROJECT_DIR) to `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute). Fix the error; the stop stays blocked until plumb can check completion.",
+            "plumb could not check completion: error (no-corpus): no plumb.toml in --root `kb`, resolved against the project directory `{}` (CLAUDE_PROJECT_DIR) to `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute); to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool). Fix the error; the stop stays blocked until plumb can check completion.",
             s(&other),
             s(&other.join("kb")),
             s(&kb)

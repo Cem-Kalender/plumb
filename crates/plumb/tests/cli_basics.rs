@@ -68,6 +68,14 @@ fn no_corpus_is_exit_3_and_names_the_working_directory() {
     );
     assert_eq!(out.code, 3);
     assert!(out.stdout.contains("no plumb.toml in --root `nope`"));
+    // 009 FR-001: every no-corpus message ends with the setup pointer.
+    assert!(
+        out.stdout.contains(
+            "; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)"
+        ),
+        "{}",
+        out.stdout
+    );
 }
 
 #[test]

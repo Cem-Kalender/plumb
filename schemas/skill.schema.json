@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/SkillResult"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "SkillResult": {
+      "description": "data-model.md `SkillResult`: the `result` of `plumb skill` (`schemas/skill.schema.json`).\nEvery member is optional; only the current mode's members are non-null (list: `skills`;\none skill: `name` and `body`; install: `files`, plus `check` with `--check`).",
+      "type": "object",
+      "properties": {
+        "skills": {
+          "description": "The skills in registry order (list).",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/SkillEntry"
+          }
+        },
+        "name": {
+          "description": "The skill printed.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "body": {
+          "description": "Its body, byte-equal to the text output of `plumb skill <name>`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "description": "Install: every planned file, folders in byte order, then paths in byte order.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/InstallFile"
+          }
+        },
+        "check": {
+          "description": "Install with `--check`: whether every installed file matches; `null` when writing.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "SkillEntry": {
+      "description": "`SkillResult.skills` entry.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "description"
+      ]
+    },
+    "InstallFile": {
+      "description": "One file of an install plan (`SkillResult.files`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Relative to the home directory, with `/` (e.g. `.agents/skills/plumb-edit/SKILL.md`).",
+          "type": "string"
+        },
+        "action": {
+          "$ref": "#/$defs/InstallAction"
+        }
+      },
+      "required": [
+        "path",
+        "action"
+      ]
+    },
+    "InstallAction": {
+      "description": "What install did, or what `--check` found (data-model.md install `action`).",
+      "oneOf": [
+        {
+          "description": "Install wrote the file (it was missing or differed).",
+          "type": "string",
+          "const": "written"
+        },
+        {
+          "description": "The file already matched (install and `--check`).",
+          "type": "string",
+          "const": "unchanged"
+        },
+        {
+          "description": "Install removed a plumb-written skill that is no longer shipped.",
+          "type": "string",
+          "const": "removed"
+        },
+        {
+          "description": "`--check`: the file differs from what install writes.",
+          "type": "string",
+          "const": "differs"
+        },
+        {
+          "description": "`--check`: the file is missing.",
+          "type": "string",
+          "const": "missing"
+        },
+        {
+          "description": "`--check`: install would remove the file.",
+          "type": "string",
+          "const": "remove"
+        }
+      ]
+    },
+    "CheckStatus": {
+      "description": "`--check` outcome (contracts/output-json.md).",
+      "type": "string",
+      "enum": [
+        "match",
+        "mismatch"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

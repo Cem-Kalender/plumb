@@ -807,6 +807,31 @@ fn in_managed_block(line: u32, text: &str) -> Issue {
     )
 }
 
+/// 009 (research R9): the frontmatter block exactly as [`parse_markdown`] finds it, without the
+/// rest of the markdown pass (`plumb init` reads frontmatter only).
+pub fn frontmatter_only(src: &str) -> Option<FrontmatterBlock> {
+    let lines = LineIndex::new(src);
+    let mut events = Parser::new_ext(src, options()).into_offset_iter();
+    match events.next() {
+        Some((Event::Start(Tag::MetadataBlock(MetadataBlockKind::YamlStyle)), _)) => {}
+        _ => return None,
+    }
+    let mut block = None;
+    for (event, range) in events {
+        match event {
+            Event::Text(text) => {
+                block = Some(FrontmatterBlock {
+                    text: text.into_string(),
+                    first_line: lines.line(range.start),
+                });
+            }
+            Event::End(TagEnd::MetadataBlock(_)) => break,
+            _ => {}
+        }
+    }
+    block
+}
+
 /// pulldown-cmark options used everywhere plumb parses markdown.
 pub fn options() -> Options {
     Options::ENABLE_TABLES | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS

@@ -10,6 +10,12 @@
 //! changes, with `PLUMB_GUARD_007_BLESS=1`; it must stay green through every later phase. A
 //! story that changes one of these outputs on purpose rewrites it in the same commit and says
 //! why here.
+//!
+//! Rewritten in 009 US2 (FR-015): `status` of the fixtures with files without an ID, whose next
+//! step is now `adopt` (before `fix-findings`); no exit code changed.
+//!
+//! Rewritten in 009 US3 (FR-026): `guide` of every corpus, whose skill file gains the one
+//! sentence pointing to `plumb skill onboard`; no exit code changed.
 
 mod common;
 

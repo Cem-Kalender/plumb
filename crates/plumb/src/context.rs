@@ -36,6 +36,10 @@ pub fn lexical(p: &Path) -> PathBuf {
     out
 }
 
+/// 009 FR-001 (contracts/cli.md): the sentence every `no-corpus` message ends with, in every
+/// variant and channel, appended to the error's own message before any wrapper text.
+pub const NO_CORPUS_SETUP: &str = "; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)";
+
 /// Where the project directory came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProjectDirSource {
@@ -65,6 +69,7 @@ pub fn effective_env<'a>(cli: &Cli, env: &Env<'a>) -> Env<'a> {
         lister: env.lister,
         threads: env.threads,
         claude_project_dir: env.claude_project_dir.clone(),
+        home: env.home.clone(),
     }
 }
 
@@ -104,7 +109,7 @@ impl InvocationContext {
     }
 
     fn no_corpus(&self, message: String, resolved: Option<&Path>) -> Box<OutputError> {
-        let mut e = OutputError::new("no-corpus", message);
+        let mut e = OutputError::new("no-corpus", format!("{message}{NO_CORPUS_SETUP}"));
         e.cwd = Some(self.cwd.display().to_string());
         e.resolved = resolved.map(|p| p.display().to_string());
         Box::new(e)

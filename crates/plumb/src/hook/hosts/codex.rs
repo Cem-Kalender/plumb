@@ -49,6 +49,7 @@ pub static HOST: Host = Host {
     }],
     marker: None,
     own_stop_probe: None,
+    user_skill_dir: Some(".agents/skills"),
 };
 
 /// The project's Codex hook configuration (shared JSON).

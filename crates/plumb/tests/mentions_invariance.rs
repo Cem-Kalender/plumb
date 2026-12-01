@@ -414,6 +414,7 @@ fn run(dir: &Path, args: &[&str], stdin: &str) -> (i32, String) {
         lister: &WalkdirLister,
         threads: Some(1),
         claude_project_dir: Some(dir.to_path_buf()),
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb", "--format", "json"];

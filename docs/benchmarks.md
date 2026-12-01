@@ -726,3 +726,27 @@ schema; `roots`: the two path roots), median of 11 runs (hook: 21):
 
 Result: **pass**; the emphasis-line register and the path roots cost no measurable wall-clock
 time on this corpus.
+
+## Agent-ready plumb (009)
+
+### T040 — Polish: `plumb init` (2026-12-01)
+
+**New gungraun case** (`crates/plumb-core/benches/instructions.rs`): `draft_build_2000`, the
+draft `plumb.toml` of `plumb init` (`draft::build`: groups, fields, `draft` entries, rendering)
+from the frontmatter facts of `plumb_fixtures::generate(1, 2000)`, read in the benchmark
+argument so reading is not counted. Its count and the 3% `ir` gate come from the CI
+`bench-gate` job (Linux, Valgrind); Valgrind is not available on the reference machine. No
+existing command does new work: `init`, `adopt` and `skill` are new commands, and the other
+commands gain only the `schema.draft` check, a test per `draft` key of `plumb.toml`.
+
+**Wall clock**, release profile, reference machine as above (Apple M5 Pro, rustc 1.100.0, load
+average 3–6), on the generated 2,000-file corpus (seed 1) without its `plumb.toml`, lock and
+snapshot (5 document types, 9 `draft` entries, a 153 KB draft):
+
+| Case | Median | Target (SC-005) |
+|------|--------|-----------------|
+| (y) `draft::build` in memory (`crates/plumb-core/benches/wallclock.rs`) | 0.38 ms | — |
+| `plumb init`, the whole command: walk with `.gitignore` rules, 2,000 frontmatter reads, draft, write (`crates/plumb/benches/init.rs`) | 42.3 ms | 2 s |
+
+Result: **pass**. The draft's size comes from the `[corpus]` entry that lists the files whose
+frontmatter `type` differs from their folder's type (every generated file).

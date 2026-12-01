@@ -30,6 +30,11 @@
 //! `counts.undefined_dismissed`, and `status`, whose `mentions` gains `undefined: { touched,
 //! corpus }` (all empty or zero: no pre-006 fixture declares a numbering); no exit code changed,
 //! and `validate`, `graph` and `lock` stay byte-identical.
+//!
+//! Rewritten in 009 US2 (FR-015): `status` of the fixtures with files without an ID, whose next
+//! step is now `adopt` (before `fix-findings`); no exit code changed, and every other output is
+//! byte-identical. `sc010_only_additive_differences_from_0_1_1` maps that step back to the
+//! `fix-findings` step 0.1.1 gave.
 
 mod common;
 
@@ -240,11 +245,36 @@ fn sc010_normalize(stdout: &str, top: bool) -> String {
         Ok(mut v) => {
             if let Some(r) = v.get_mut("result") {
                 strip(r, if top { "" } else { "result" });
+                adopt_to_fix_findings(r);
             }
             v.to_string()
         }
         Err(_) => stdout.to_string(),
     }
+}
+
+/// 009 FR-015: the `adopt` next step comes before `fix-findings`, which 0.1.1 gave for the same
+/// state; the comparison maps it back (the message as `status.rs` writes it).
+fn adopt_to_fix_findings(r: &mut serde_json::Value) {
+    if r["next_step"]["kind"] != "adopt" {
+        return;
+    }
+    let n = r["touched_findings"].as_array().map_or(0, Vec::len);
+    let place = if r["baseline"].is_null() {
+        "(there is no lock yet, so every file counts as changed)"
+    } else {
+        "in files changed since the last lock"
+    };
+    let (noun, them) = if n == 1 {
+        ("validation finding", "it")
+    } else {
+        ("validation findings", "one")
+    };
+    r["next_step"] = serde_json::json!({
+        "kind": "fix-findings",
+        "message": format!("Fix the {n} {noun} {place}, or escalate {them} to the user if only the user can decide."),
+        "command": "plumb validate"
+    });
 }
 
 /// (command, exit code, hash of the normalized output) of the five outputs for `rel`, run by
@@ -304,9 +334,11 @@ fn pre_006_corpora() -> Vec<String> {
         .into_iter()
         .filter(|r| {
             let top = r.split('/').next();
-            // Fixtures added after 006 (007: `register-precision*`) are not pre-006 corpora.
+            // Fixtures added after 006 (007: `register-precision*`; 009: `draft-schema`) are
+            // not pre-006 corpora.
             !NEW_IN_006.iter().any(|n| top == Some(*n))
                 && !top.is_some_and(|t| t.starts_with("register-precision"))
+                && top != Some("draft-schema")
                 && !NEW_CASES_IN_006
                     .iter()
                     .any(|n| r == n || r.starts_with(&format!("{n}/")))

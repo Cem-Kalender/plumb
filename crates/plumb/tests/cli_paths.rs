@@ -59,7 +59,7 @@ fn no_plumb_toml_found_names_cwd_searched_dirs_and_fix() {
     let cwd = p.join("a/b");
     std::fs::create_dir_all(&cwd).unwrap();
     let message = format!(
-        "no plumb.toml in the working directory `{}` or any of its parents (searched every directory up to `{}`); run plumb from the corpus root or a directory below it, or pass --root <dir> (relative to the working directory)",
+        "no plumb.toml in the working directory `{}` or any of its parents (searched every directory up to `{}`); run plumb from the corpus root or a directory below it, or pass --root <dir> (relative to the working directory); to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)",
         s(&cwd),
         top(&cwd)
     );
@@ -124,7 +124,7 @@ fn cwd_option_replaces_the_process_working_directory() {
     assert_eq!(
         out.stdout,
         format!(
-            "error (no-corpus): no plumb.toml in the working directory `{}` or any of its parents (searched every directory up to `{}`); run plumb from the corpus root or a directory below it, or pass --root <dir> (relative to the working directory)\n",
+            "error (no-corpus): no plumb.toml in the working directory `{}` or any of its parents (searched every directory up to `{}`); run plumb from the corpus root or a directory below it, or pass --root <dir> (relative to the working directory); to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)\n",
             s(&p),
             top(&p)
         )
@@ -160,7 +160,7 @@ fn relative_root_resolves_against_cwd() {
     );
     assert_eq!(out.code, 3, "{}{}", out.stdout, out.stderr);
     let message = format!(
-        "no plumb.toml in --root `../nope`, resolved against the working directory `{}` to `{}`; pass --root the directory that contains plumb.toml (relative to the working directory, or absolute)",
+        "no plumb.toml in --root `../nope`, resolved against the working directory `{}` to `{}`; pass --root the directory that contains plumb.toml (relative to the working directory, or absolute); to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)",
         s(&p.join("kb/rules")),
         s(&p.join("kb/nope"))
     );
@@ -225,6 +225,7 @@ fn hook(args: &[&str], cwd: &Path, claude_project_dir: Option<&Path>, stdin: &st
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: claude_project_dir.map(Path::to_path_buf),
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];
@@ -281,14 +282,14 @@ fn hook_root_resolves_against_the_project_directory() {
 fn hook_root_errors_say_what_it_was_resolved_against() {
     let (_d, p, input) = edited();
     let cwd = p.join("kb/rules");
-    let fix = "pass --root the directory that contains plumb.toml (relative to the project directory, or absolute)";
+    let fix = "pass --root the directory that contains plumb.toml (relative to the project directory, or absolute); to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)";
     // No project directory: the working directory is used, and the error says so; only an
     // absolute root is reliable then (the working directory follows the agent's `cd`).
     let ctx = hook(&["--root", "kb"], &cwd, None, &input);
     assert_eq!(
         ctx,
         format!(
-            "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `{}` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `{}`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${{CLAUDE_PROJECT_DIR}}/<dir>\" in the hook command",
+            "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in --root `kb`, resolved against the working directory `{}` (no project directory: neither --project-dir nor CLAUDE_PROJECT_DIR is set) to `{}`; pass --root the directory that contains plumb.toml as an absolute path, such as \"${{CLAUDE_PROJECT_DIR}}/<dir>\" in the hook command; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)",
             s(&cwd),
             s(&cwd.join("kb"))
         )
@@ -333,6 +334,7 @@ fn project_dir_is_ignored_by_other_commands() {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: Some(p.join("elsewhere")),
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = plumb::run(
@@ -376,7 +378,7 @@ fn absolute_root_error_names_the_working_directory() {
             "key": null,
             "code": null,
             "message": format!(
-                "no plumb.toml in --root `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the working directory, or absolute)",
+                "no plumb.toml in --root `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the working directory, or absolute); to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)",
                 s(&given),
                 s(&cwd)
             ),
@@ -392,6 +394,7 @@ fn absolute_root_error_names_the_working_directory() {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: Some(p.clone()),
+        home: None,
     };
     let (mut o, mut e) = (Vec::new(), Vec::new());
     let given_s = s(&given);
@@ -414,7 +417,7 @@ fn absolute_root_error_names_the_working_directory() {
     assert_eq!(
         v["reason"],
         format!(
-            "plumb could not check completion: error (no-corpus): no plumb.toml in --root `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute). Fix the error; the stop stays blocked until plumb can check completion.",
+            "plumb could not check completion: error (no-corpus): no plumb.toml in --root `{}` (working directory `{}`); pass --root the directory that contains plumb.toml (relative to the project directory, or absolute); to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool). Fix the error; the stop stays blocked until plumb can check completion.",
             s(&given),
             s(&cwd)
         )

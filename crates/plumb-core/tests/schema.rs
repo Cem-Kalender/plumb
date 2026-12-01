@@ -195,13 +195,14 @@ fn fixture_schemas_extend_the_example_schema() {
     let example = fs::read_to_string(root.join("examples/schema/plumb.toml")).unwrap();
     let mut checked = 0;
     // Every fixture schema at any depth (e.g. terms/broken), except the deliberately invalid
-    // ones under schema-errors.
+    // ones under schema-errors and the un-onboarded repositories of agent-ready (009: `plumb
+    // init` drafts their schema, which does not extend the example).
     let mut dirs = vec![root.join("tests/fixtures")];
     let mut schemas = Vec::new();
     while let Some(dir) = dirs.pop() {
         for e in fs::read_dir(&dir).unwrap() {
             let p = e.unwrap().path();
-            if p.is_dir() && !p.ends_with("schema-errors") {
+            if p.is_dir() && !p.ends_with("schema-errors") && !p.ends_with("agent-ready") {
                 schemas.push(p.join("plumb.toml"));
                 dirs.push(p);
             }

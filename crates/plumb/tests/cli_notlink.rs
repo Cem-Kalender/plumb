@@ -584,6 +584,7 @@ fn run_stdin(args: &[&str], cwd: &Path, stdin: &str) -> common::Output {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: None,
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];

@@ -27,6 +27,56 @@ pub struct Schema {
     /// 006 `[numberings.<name>]` by name (data-model.md `Schema.numberings`); empty without
     /// the table.
     pub numberings: BTreeMap<String, Numbering>,
+    /// 009 data-model.md `Schema.drafts`: every `draft` entry, in line order (FR-007). Read by
+    /// `validate` only.
+    pub drafts: Vec<DraftEntry>,
+}
+
+/// 009 data-model.md `DraftEntry`: a `draft = "<question>"` key in `[corpus]`,
+/// `[doc_types.<t>]`, `[doc_types.<t>.fields.<f>]` or `[ref_types.<r>]`: a spot that needs the
+/// agent's judgment until the line is removed (spec FR-007).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DraftEntry {
+    /// The dotted table key, each segment as a TOML key (quoted when it is not a bare key), e.g.
+    /// `doc_types.decisions` or `doc_types.decisions.fields."Last Updated"`.
+    pub table: String,
+    /// The line of the `draft` key in `plumb.toml`.
+    pub line: u32,
+    /// The question (the string as written).
+    pub question: String,
+}
+
+/// `key` as written in a TOML table name: bare when it consists of ASCII letters, digits, `_`
+/// and `-` only, otherwise a basic string (009 contracts/draft-toml.md).
+pub fn toml_key(key: &str) -> String {
+    if !key.is_empty()
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        key.to_string()
+    } else {
+        toml_string(key)
+    }
+}
+
+/// `text` as a TOML basic string (quoted; `\`, `"` and control characters escaped).
+pub fn toml_string(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// 004 data-model.md `ViewConfig` (`[view]`, contracts/config.md): how `plumb view` names,

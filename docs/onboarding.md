@@ -1,179 +1,133 @@
-# Onboarding an existing repository
+# plumb: onboarding
 
-This walkthrough takes a repository that already has markdown files and no plumb setup. It ends
-with a validated, locked corpus and a connected agent. It is written for an agent doing the work,
-and a person can follow it the same way. Every step uses commands plumb already has. Once a
-`plumb.toml` exists, `plumb guide --out /tmp/plumb-guide.md` writes the full syntax for that
-schema to a file you can read. Give it a path outside the repository: without `--out` it
-writes `.claude/skills/plumb/SKILL.md` into the repository. Only `plumb plugin --layout
-project` overwrites that file; the default plugin layout of step 6 writes its own skill
-elsewhere and leaves this one behind. Delete it if it was written by accident.
+This skill covers plumb's workflow. If the repository has plumb's own skill (a skill named `plumb`, written by `plumb guide` or `plumb plugin`), it is the authority on document types, fields, reference types and syntax; if not, `plumb guide --out <file outside the repository>` writes it once `plumb.toml` exists. If you read this from an installed skill file, run `plumb skill --install --check` once per session; on exit 1 run `plumb skill --install` (on exit 5, tell the user the file it names) and read the skill again.
 
-What gets added to the files:
+Use this skill to set up plumb in a repository that has markdown documents and no `plumb.toml`.
+plumb drafts the starting point; you supply the judgment. Every spot that needs a decision stays
+listed until it is decided, and `plumb status` names the next step at any point.
 
-- **Frontmatter**: a YAML block at the very top of each document, with its `id`, `type`,
-  required fields and typed references (`refs`). It is the only required change to a file.
-- **Markers**: HTML comments such as `<!-- plumb:anchor rate-limits -->` under a heading. They
-  give a section its own address and hold section-level references. Markdown renderers do not
-  show them. Markers are optional: add them only where a section, not the whole file, is
-  referenced.
+## 1. Survey
 
-The order is: survey → schema → IDs → links → lock → connect.
+Look at the repository before running anything: which folders hold markdown, which frontmatter
+the files already have, which instruction files exist (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`),
+and which folders are generated, vendored or throw-away.
 
-## 1. Survey the repository (read only)
+## 2. Draft the schema
 
-1. List the markdown files and the folders they cluster in. Each cluster with its own purpose
-   (design notes, decisions, runbooks, API docs, instruction files) is a candidate document type.
-2. Decide the scope. Include the knowledge the agent must keep consistent. Exclude generated,
-   vendored and throw-away files (changelogs, build output, `node_modules`, drafts). Dot-folders
-   (`.github/`, `.claude/`) usually stay out (`"**/.*/**"` in `exclude`). If you include some,
-   still exclude `.claude/**` and `.agents/**`: `plumb plugin` writes its skills there, and it
-   refuses (`plugin-in-corpus`) while those paths are part of the corpus. Agent instruction files (`CLAUDE.md`, `AGENTS.md`,
-   `GEMINI.md`) belong in: they point to other documents, so they are hubs in the graph.
-3. Note any files that already have frontmatter from another tool (`layout`, `tags`, `date`).
-   plumb reports every frontmatter key its schema does not declare, so declare those keys as
-   fields in step 2. Do not delete them.
-4. Note **registers**: documents that define numbered keys which other files cite, such as a
-   decision log with `ADR-12` rows. Also note **sub-projects** whose files write paths relative
-   to their own directory. Both get schema entries in step 2.
+Run `plumb init` in the repository root. It writes `plumb.toml`: one document type per folder
+that holds markdown, `instructions` for the instruction files, fields from the frontmatter keys
+in use, the reference types `requires` (hard) and `see-also` (soft), and exclusions for dot
+folders, git-ignored paths and symbolic links. It lists the groups (each with the
+`plumb adopt <type> <pattern>` command that gives its files an ID), the exclusions and the next
+steps. When a `plumb.toml` already exists in a parent directory, `plumb init` refuses: work in
+that corpus instead, or run `plumb init --root .` to start a separate corpus here and add this
+folder (`"<folder>/**"`) to the `exclude` list of the parent's `[corpus]`, so the parent's
+`plumb validate` and `plumb check` do not report its files.
 
-## 2. Write `plumb.toml`
+- On exit 1 with `unparsed` files: their frontmatter cannot be parsed. Fix each file, then add
+  its keys to the draft by hand, or delete `plumb.toml` and run `plumb init` again.
+- On exit 5: a file could not be read or is not UTF-8. Fix or exclude it (the error names it),
+  then edit the draft, or delete `plumb.toml` and run `plumb init` again.
 
-Start from [examples/schema/plumb.toml](../examples/schema/plumb.toml). Every entry needs a
-`description`, because agents read them.
+At any point, run `plumb status`: it names the next step and the command for it.
 
-- `[corpus]`: `include` and `exclude` globs from step 1.2.
-- `[doc_types.<name>]`, one per cluster:
-  - `id_prefix`: IDs are `<id_prefix>-<slug>`.
-  - `dir`: where `plumb new` creates files of this type.
-  - `fields`: `title` and any existing frontmatter keys from step 1.3. Kinds are `string`,
-    `string-list`, `date` (`YYYY-MM-DD`) and `enum` with `values`.
-- `[ref_types.<name>]`: start small.
-  - One `hard` type (for example `requires`) for "if the target changes, the source may need
-    changing". Only hard edges make dependents stale.
-  - One `soft` type (for example `see-also`) for related reading.
-- Optional parts:
-  - `[terms]`: the field that lists the terms a document defines (see the example schema);
-  - `[mentions]` ([mentions.md](mentions.md)): a suggested type, `names` fields, and `path_roots` for the sub-projects from
-    step 1.4;
-  - `[numberings.<name>]` for the registers from step 1.4 ([mentions.md](mentions.md),
-    "Numberings").
+## 3. Decide the draft
 
-Run `plumb validate`. A schema error exits 3 and names the key. Fix it before going on. At this
-point every included file without frontmatter is reported as `frontmatter.missing`, and a file
-whose frontmatter came from another tool as `id.missing` and `type.missing`. Together they are
-your work list. `field.unknown` for that file's other keys appears once its `type` is set.
+`plumb validate` lists every open decision as a `schema.draft` finding: the line in
+`plumb.toml`, the table and the question. For each one, decide, edit the table, then delete its
+`draft` line. Ask the user when only the user can decide.
 
-## 3. Give every document an ID
+- Document types: say what the documents are and when to use the type, in its `description`.
+  Rename, merge or exclude folder types as the documents require. Decide each type's
+  `id_prefix` now: every ID starts with it, so it must be final before any file gets an ID.
+- Fields: say what each one records; keep or remove it; set `required` and `kind`.
+- Reference types: keep, rename or replace `requires` and `see-also`. A reference type is hard
+  only when a change to the target may require changing the source.
+- `[corpus]`: confirm the scope. The question names the files whose frontmatter needs a fix
+  first (for example a `type` key from another tool that differs from the folder's type).
 
-`plumb new` only creates new files. For existing files, add the frontmatter yourself, starting
-at the first byte of the file:
+Optional parts let plumb find more relations; `plumb skill relate` ("Make plumb find more
+relations") has their syntax: names and codes documents are cited by (`[mentions] names`),
+registers whose numbered keys documents cite (`[numberings]`), sub-projects whose files write
+paths relative to their own folder (`[mentions] path_roots`), and defined terms (`[terms]`).
 
-```markdown
----
-id: doc-auth-design
-type: doc
-title: Auth design
----
-# Auth design
-…
-```
+Keep `.claude/**` and `.agents/**` out of the corpus (in `exclude`): `plumb plugin` writes there
+and refuses with `plugin-in-corpus` when those files are part of the knowledge base.
 
-- For more than a handful of files, write a small script rather than editing by hand:
-  - Derive the type from the folder.
-  - Derive the slug from the file name: lowercase letters, digits and single hyphens, at most
-    `[id] slug_max_len` characters (default 60).
-  - Take the title from the first heading.
-  - Merge into an existing frontmatter block instead of adding a second one.
-- If scripts cannot run, convert in small batches and run `plumb validate` after each batch.
-- Run `plumb validate` and fix every finding. Each finding comes with its fix: `id.format`
-  suggests the corrected ID, `field.unknown` names the field to declare, and duplicates name both
-  files.
-- Rename an ID later with `plumb rename-id <old> <new>`. It rewrites every reference, ack and
-  lock entry in one step.
+## 4. IDs for every file
 
-## 4. Find and declare the links
+`plumb adopt <type> <pattern>` gives the files of one document type their frontmatter: `id` (the
+type's `id_prefix`, a hyphen and a slug of the file name), `type` and `title` (from the first
+heading). It skips files that already have an `id`, and writes nothing when it refuses a file.
+Run the commands `plumb init` listed, once the draft is decided, the instruction files first:
 
-plumb never guesses relationships. `plumb mentions` lists text that names another document
-without a declared reference: an ID or section address, a configured name or term, a defined
-key, or a path in a code span or link (`` `docs/api/login.md` ``). You decide each one.
+- Use the decided type names: skip the groups whose folder you excluded, and run the command of
+  a merged group with the type it was merged into.
+- When unsure of a command, rebuild its patterns, relative to the repository root and in single
+  quotes: `'*.md'` for the root, `'<dir>/**/*.md'` for a folder that `plumb init` cut at
+  `--depth`, `'<dir>/*.md'` for any other folder, and `'**/<name>'` for each instruction file
+  name. In a folder name, write each of `*?[]{}\` as a one-character class (`[*]`), and a `'`
+  as `'\''`.
+- An instruction file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) is adopted only by a pattern that
+  ends with its name; `'*.md'` skips it.
+- On `adopt.slug-empty` or `adopt.collision`: rename the file, or write its `id` by hand, then
+  run the command again (it skips files that have an `id`).
+- On `adopt.type-conflict`: the file has a `type` key from another tool (the `[corpus]` draft
+  entry lists these files). Rename or remove that key, then run the command again.
+- Files that already have an `id` from another tool are listed in the `[corpus]` draft entry.
+  Adopt skips them, so write their `type` (and `title`) by hand. An `id` without the type's
+  prefix is then an `id.format` finding: give it a new ID with `plumb rename-id <old> <new>`,
+  which also updates the references to it.
 
-One at a time:
+`plumb status` names `adopt` as the next step, with the folders that still have files without an
+ID, until every file has one.
 
-```sh
-plumb mentions                                # every unlinked mention, with its resolutions
-plumb link <source> <ref-type> <target>       # it is a real dependency or related reading
-plumb notlink <from> <to> --text '<text>' --reason '<why>'   # it is not a link
-```
+## 5. Validate until clean
 
-Besides `link` and `notlink`, a mention can be resolved with an inline
-`<!-- plumb:mention <target> -->` after the text. It records that the text names the target
-without depending on it.
+Run `plumb validate` and fix every finding until it reports none. Each finding names the file,
+the line, the rule and a fix.
 
-In bulk:
+## 6. Link the documents
 
-```sh
-plumb mentions --review > /tmp/review.jsonl   # one line per suggestion or undefined citation,
-                                              # "decision": null
-# edit each line: "decision":"accept" with "type":"<ref type>",
-#                 or "decision":"reject" with "reason":"<why>"
-# delete the lines you do not decide now (keep the first, header line)
-plumb mentions --apply /tmp/review.jsonl      # all or nothing; refused lines are listed
-```
+References come only from your decisions; plumb suggests candidates where the text names another
+document, section or path:
 
-- Accept a link only after reading both ends.
-- A line still at `"decision": null` makes `--apply` refuse the whole file
-  (`review.undecided`). Delete it instead: a deleted line stays an open suggestion for a later
-  round.
-- A line of `"kind":"undefined"` (a cited key no register defines) can only be rejected, which
-  records the citation as intentional. Otherwise fix the citation or define the key in the
-  register.
-- Write the review file outside the repository, or do not commit it.
-- Section-level references go in a heading's marker block. The exact syntax is in
-  the guide (see the top of this page).
+- Run `plumb mentions --review > review.jsonl` (MCP: `mentions` with `review: true`): one line per suggestion, with `"decision": null`.
+- Decide every line: `"decision": "accept"` with a `"type"` (a reference type) when the text depends on or refers to the named item, hard or soft by decision rule 5; otherwise `"decision": "reject"` with a `"reason"`. Never reject to silence a real dependency. A line you leave out stays undecided.
+- Run `plumb mentions --apply review.jsonl` (MCP: `mentions_apply` with the decisions). When any line is refused nothing is written: fix the listed lines and apply again. Applying the same file again changes nothing. A `plumb.notlinks` record left unused by a reject and a later accept of the same mention is removed by `plumb notlink --prune`.
 
-Then check the shape of the graph:
+Delete `review.jsonl` once it is applied; it is not part of the knowledge base.
 
-- `plumb ref-profile` lists which (source type → target type) pairs occur per reference type and
-  suggests constraints. Add the ones that hold to `[[constraints]]` yourself; plumb never adds
-  them.
-- `plumb coverage --from <type> --to <type>` finds documents of the first type with no path to
-  any document of the second, for example procedures that carry out no rule
-  (`plumb coverage --help` lists the other selectors).
+## 7. Lock
 
-## 5. Lock
+Run `plumb check`, then `plumb lock`. The lock records the reviewed state; later changes are
+checked against it.
 
-```sh
-plumb validate       # must report no findings
-plumb check          # the completion check the stop hook runs
-plumb lock           # writes plumb.lock and plumb.snapshot
-```
+## 8. Connect the agent
 
-Commit `plumb.toml`, `plumb.lock`, `plumb.snapshot`, and `plumb.acks` and `plumb.notlinks` if
-they exist, together with the edited files. From now on `plumb stale`, `plumb status` and
-`plumb impact --changed <file>` compare against this reviewed state.
+Restart an MCP server for plumb that was started before `plumb init`: its instructions are fixed
+when it starts. Then run `plumb plugin --project`. For Claude Code it writes a plugin (hooks
+after each edit and at the end of a turn, the MCP server, and the repository's own skill,
+generated from `plumb.toml`) and the repository settings that enable it for everyone; plain
+`plumb plugin` writes only the plugin folder, which Claude Code does not load by itself. Run
+`plumb plugin --project --host all` instead to connect every host plumb knows.
 
-## 6. Connect the agent and CI
+For an agent host that `plumb plugin --host` does not know (an unknown value lists the known
+ones), copy the output of `plumb skill edit` into the instruction file that host reads at the
+start of every session. Without hooks nothing stops that agent from finishing with open items,
+so CI (step 9) is the backstop.
 
-- Claude Code: `plumb plugin --project` writes the plugin (a hook after each edit, a stop hook,
-  the MCP server and the guide as a skill) and the repository settings that enable it for
-  everyone. Plain `plumb plugin` writes only the plugin directory, which Claude Code does not
-  load by itself. Details and the `--layout project` alternative: [claude-code.md](claude-code.md).
-- Other hosts: `plumb plugin --host codex`, `gemini`, `copilot`, `cursor` or `all`;
-  [hosts.md](hosts.md) lists what each host can and cannot do.
-- Commit the generated files.
-- Add the CI checks from [ci.md](ci.md).
-- `plumb view --out <path>` writes the graph as one HTML file for people ([view.md](view.md)).
-  Without `--out` it writes `plumb-view.html` in the working directory; don't commit it.
+## 9. CI
 
-## Checklist
+Commit `plumb.toml`, `plumb.lock`, `plumb.snapshot`, the `plumb.acks`, `plumb.escalations` and
+`plumb.notlinks` files that exist, and what `plumb plugin` wrote. Then add the CI checks the
+`plumb-maintain` skill lists (`plumb skill maintain`, section "CI"), so a change that leaves the
+knowledge base inconsistent or the lock out of date fails the build.
 
-- [ ] Scope decided: included, excluded and why; instruction files included
-- [ ] `plumb.toml` with types, fields (including existing frontmatter keys) and reference types;
-      `plumb validate` exits 0 or 1, not 3
-- [ ] Every included file has an ID; `plumb validate` reports no findings
-- [ ] `plumb mentions` reviewed: each suggestion linked, marked or recorded as not a link, or
-      left open on purpose
-- [ ] `plumb ref-profile` reviewed; the constraints that hold are added
-- [ ] `plumb lock` written and committed with the files
-- [ ] `plumb plugin --project` (or `--host …`) run for the agent host; CI checks added
+## 10. Skills for every session
+
+Run `plumb skill --install`. It writes plumb's skills (`plumb-onboard`, `plumb-relate`,
+`plumb-edit`, `plumb-maintain`) into the user-level skill folders of the agent hosts plumb knows,
+so every session in every repository has them. From now on, follow `plumb-edit` for every change
+to a document and `plumb-maintain` for schema changes, upgrades and CI (without the installed
+skills: `plumb skill edit`, `plumb skill maintain`).

@@ -865,6 +865,7 @@ fn escalation_commands() {
                         lister,
                         threads: Some(threads),
                         claude_project_dir: None,
+                        home: None,
                     };
                     let (mut o, mut e) = (Vec::new(), Vec::new());
                     let mut full = vec!["plumb"];
@@ -1218,6 +1219,7 @@ fn scenario_sweep_002() {
                     lister,
                     threads: Some(threads),
                     claude_project_dir: None,
+                    home: None,
                 };
                 let (mut out, mut err) = (Vec::new(), Vec::new());
                 let code = plumb::run_io(
@@ -1454,6 +1456,7 @@ fn post_edit_deterministic(dir: &std::path::Path, file: &str, fmt: &str) -> Stri
                 lister,
                 threads: Some(threads),
                 claude_project_dir: None,
+                home: None,
             };
             let (mut out, mut err) = (Vec::new(), Vec::new());
             let code = plumb::run_io(
@@ -1757,6 +1760,7 @@ fn gemini_host() {
                     lister,
                     threads: Some(threads),
                     claude_project_dir: None,
+                    home: None,
                 };
                 let mut full = vec!["plumb", "--format", fmt];
                 full.extend_from_slice(global);
@@ -1846,6 +1850,7 @@ fn copilot_stop_outputs() {
                         lister,
                         threads: Some(threads),
                         claude_project_dir: None,
+                        home: None,
                     };
                     let (mut out, mut err) = (Vec::new(), Vec::new());
                     let code = plumb::run_io(
@@ -1911,6 +1916,7 @@ fn codex_hooks() {
                         lister,
                         threads: Some(threads),
                         claude_project_dir: None,
+                        home: None,
                     };
                     let root = p.root.to_str().unwrap().to_string();
                     let (mut out, mut err) = (Vec::new(), Vec::new());
@@ -2036,6 +2042,7 @@ fn all_hosts_and_cursor_stop() {
                         lister,
                         threads: Some(threads),
                         claude_project_dir: None,
+                        home: None,
                     };
                     let mut full = vec!["plumb", "--format", fmt, "--root", "kb"];
                     full.extend_from_slice(args);
@@ -2694,5 +2701,153 @@ fn sweep_007() {
     );
     for w in &written[1..] {
         assert_eq!(&written[0], w);
+    }
+}
+
+/// 009 (SC-004, FR-010): `plumb init` output and the written draft are byte-identical with the
+/// real and two shuffled listings, at 1 and 8 threads, for the repository fixture and every
+/// variant (the files git cannot hold are created as `cli_init.rs` does).
+#[test]
+fn sweep_009() {
+    use plumb::fs::WalkdirLister;
+    let prepare = |name: &str, dir: &std::path::Path| {
+        let src = if name == "repo" {
+            fixture_dir("agent-ready/repo")
+        } else {
+            fixture_dir("agent-ready/variants").join(name)
+        };
+        copy_dir(&src, dir);
+        let write = |rel: &str| {
+            let p = dir.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, "# Created\n").unwrap();
+        };
+        match name {
+            "repo" => {
+                for rel in [
+                    "build/out.md",
+                    "docs/scratch.md",
+                    "docs/guides/wip.draft.md",
+                    ".venv/lib/readme.md",
+                ] {
+                    write(rel);
+                }
+                #[cfg(unix)]
+                {
+                    std::os::unix::fs::symlink("overview.md", dir.join("docs/link-to-overview.md"))
+                        .unwrap();
+                    std::os::unix::fs::symlink("guides", dir.join("docs/linked-guides")).unwrap();
+                }
+            }
+            "ignored-only" => write("generated/out.md"),
+            "odd-folders" => write("[gen]/x.md"),
+            _ => {}
+        }
+    };
+    let listers: [(&dyn plumb::fs::Lister, Option<usize>); 4] = [
+        (&WalkdirLister, Some(1)),
+        (&common::ShuffledLister { seed: 0x9e37_79b9 }, Some(8)),
+        (&common::ShuffledLister { seed: 42 }, Some(1)),
+        (&WalkdirLister, Some(8)),
+    ];
+    for name in [
+        "repo",
+        "collisions",
+        "foreign-keys",
+        "ignored-only",
+        "malformed",
+        "mixed-kinds",
+        "odd-folders",
+        "reserved",
+    ] {
+        for args in [
+            &["init"][..],
+            &["init", "--format", "json"],
+            &["init", "--out", "-"],
+        ] {
+            let runs: Vec<(i32, String, String, Option<String>)> = listers
+                .iter()
+                .map(|(lister, threads)| {
+                    let dir = tempfile::tempdir().unwrap();
+                    prepare(name, dir.path());
+                    let out = common::run_cli(args, dir.path(), *lister, *threads);
+                    let draft = std::fs::read_to_string(dir.path().join("plumb.toml")).ok();
+                    (out.code, out.stdout, out.stderr, draft)
+                })
+                .collect();
+            assert!(runs[0].0 <= 1, "{name} {args:?}: {}", runs[0].1);
+            for r in &runs[1..] {
+                assert_eq!(&runs[0], r, "{name} {args:?}");
+            }
+        }
+    }
+    // `adopt` (SC-004): on `repo/` with the judgments applied, every command `init` listed, in
+    // its order; the outputs and every markdown file are byte-identical across listings.
+    let judgments = fixture_dir("agent-ready/judgments");
+    // (outputs, (path, content) of every markdown file)
+    type AdoptRun = (Vec<String>, Vec<(String, String)>);
+    let adopt_runs: Vec<AdoptRun> = listers
+        .iter()
+        .map(|(lister, threads)| {
+            let dir = tempfile::tempdir().unwrap();
+            prepare("repo", dir.path());
+            let init =
+                common::run_cli(&["init", "--format", "json"], dir.path(), *lister, *threads);
+            assert_eq!(init.code, 0, "{}", init.stdout);
+            for j in ["plumb.toml.patch", "frontmatter.patch"] {
+                common::apply_patch(
+                    dir.path(),
+                    &std::fs::read_to_string(judgments.join(j)).unwrap(),
+                );
+            }
+            let v: serde_json::Value = serde_json::from_str(&init.stdout).unwrap();
+            let mut outputs = Vec::new();
+            for g in v["result"]["groups"].as_array().unwrap() {
+                let Some(c) = g["adopt"].as_str() else {
+                    continue;
+                };
+                let words = common::shell_words(c);
+                for format in [None, Some("json")] {
+                    let mut args: Vec<&str> = words[1..].iter().map(String::as_str).collect();
+                    if let Some(f) = format {
+                        args.extend(["--format", f]);
+                    }
+                    let out = common::run_cli(&args, dir.path(), *lister, *threads);
+                    assert_eq!(out.code, 0, "{c}: {}", out.stdout);
+                    outputs.push(out.stdout);
+                }
+            }
+            let mut files = Vec::new();
+            let mut dirs = vec![dir.path().to_path_buf()];
+            while let Some(d) = dirs.pop() {
+                for e in std::fs::read_dir(&d).unwrap() {
+                    let p = e.unwrap().path();
+                    if p.is_symlink() {
+                        continue;
+                    }
+                    if p.is_dir() {
+                        dirs.push(p);
+                    } else if p.extension().is_some_and(|x| x == "md") {
+                        let rel = p
+                            .strip_prefix(dir.path())
+                            .unwrap()
+                            .to_string_lossy()
+                            .into_owned();
+                        files.push((rel, std::fs::read_to_string(&p).unwrap()));
+                    }
+                }
+            }
+            files.sort();
+            (outputs, files)
+        })
+        .collect();
+    assert!(
+        adopt_runs[0]
+            .0
+            .iter()
+            .any(|o| o.contains("adopted 3 files"))
+    );
+    for r in &adopt_runs[1..] {
+        assert_eq!(&adopt_runs[0], r, "adopt");
     }
 }

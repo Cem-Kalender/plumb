@@ -39,6 +39,7 @@ pub static HOST: Host = Host {
     }],
     marker: None,
     own_stop_probe: None,
+    user_skill_dir: Some(".claude/skills"),
 };
 
 /// Claude Code's documented hook input: post-edit `tool_input.file_path` (relative paths

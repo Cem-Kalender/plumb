@@ -29,12 +29,75 @@ pub enum Listed {
     NotDirError(PathBuf, String),
 }
 
+/// One entry of a tree listing that does not follow symbolic links (009 `plumb init`, research
+/// R1), relative to the root.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TreeEntry {
+    /// A regular file.
+    File(PathBuf),
+    /// A symbolic link, not followed; `dir` when it points to a directory.
+    Link { path: PathBuf, dir: bool },
+    /// A directory that could not be listed.
+    Error(PathBuf, String),
+}
+
 /// Lists candidate files under a root. Injectable so tests can shuffle the listing
 /// (determinism gate); discovery sorts the result itself. `prune(dir)` is true for a
 /// corpus-relative directory whose every descendant is excluded: the lister must not descend
 /// into it (and reports no errors from inside it).
 pub trait Lister: Sync {
     fn list(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<Listed>;
+
+    /// The tree below `root` without following symbolic links, which are reported as
+    /// [`TreeEntry::Link`]; `prune(dir)` as in [`Lister::list`] (009 `plumb init`). The caller
+    /// sorts the result.
+    fn list_tree(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<TreeEntry> {
+        walk_tree(root, prune)
+    }
+}
+
+/// The real no-follow walk behind [`Lister::list_tree`].
+pub fn walk_tree(root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<TreeEntry> {
+    let mut out = Vec::new();
+    let walker = walkdir::WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| {
+            e.depth() == 0
+                || !e.file_type().is_dir()
+                || !e.path().strip_prefix(root).is_ok_and(prune)
+        });
+    for entry in walker {
+        match entry {
+            Ok(e) => {
+                let Ok(rel) = e.path().strip_prefix(root) else {
+                    continue;
+                };
+                let ft = e.file_type();
+                if ft.is_symlink() {
+                    out.push(TreeEntry::Link {
+                        path: rel.to_path_buf(),
+                        dir: e.path().is_dir(),
+                    });
+                } else if ft.is_file() {
+                    out.push(TreeEntry::File(rel.to_path_buf()));
+                }
+            }
+            Err(err) => {
+                let path = err
+                    .path()
+                    .and_then(|p| p.strip_prefix(root).ok())
+                    .map(Path::to_path_buf)
+                    .unwrap_or_default();
+                let message = match err.io_error() {
+                    Some(io) => format!("cannot list: {}", io.kind()),
+                    None => "cannot list".to_string(),
+                };
+                out.push(TreeEntry::Error(path, message));
+            }
+        }
+    }
+    out
 }
 
 /// The real lister: walkdir following symbolic links to files and directories (contracts/cli.md

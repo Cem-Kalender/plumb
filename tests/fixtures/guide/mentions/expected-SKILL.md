@@ -92,6 +92,8 @@ After an edit plumb lists text that names an item without a declared reference. 
 
 ## Onboarding an existing knowledge base
 
+For setting plumb up from a repository without `plumb.toml`, run `plumb skill onboard` (MCP: the `skill` tool) for the steps.
+
 1. Include the instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and the like) in the knowledge base: like every document they need frontmatter with an ID and a type.
 2. Run `plumb mentions --review > review.jsonl`: one line per suggestion, with `"decision": null`.
 3. Decide every line: `"decision": "accept"` with a `"type"` (a reference type) when the text depends on or refers to the named item, hard or soft by decision rule 5; otherwise `"decision": "reject"` with a `"reason"`. Never reject to silence a real dependency. A line you leave out stays undecided.
