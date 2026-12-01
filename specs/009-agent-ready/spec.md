@@ -333,7 +333,7 @@ with `plumb.toml`; compare responses with golden files.
 2. **Given** a corpus, **When** the client sends `initialize`, **Then** `instructions` is
    today's text plus one sentence naming the `skill` tool.
 3. **Given** any directory, **When** the client calls `skill` with `{"name": "onboard"}`,
-   **Then** the result text equals `plumb skill onboard`.
+   **Then** the result's body equals `plumb skill onboard`.
 4. **Given** no `plumb.toml`, **When** the client calls a corpus tool, **Then** the error is the
    no-corpus message, including the pointer of FR-001.
 
@@ -353,6 +353,8 @@ with `plumb.toml`; compare responses with golden files.
   group (`plumb adopt` refuses those, US2-3) and the files that use `refs`.
 - Two groups would get the same type name: FR-003's collision rule.
 - A symbolic link: not followed, and listed in the result (`skipped`).
+- A folder name that `dir` cannot hold (`:` or `\`), or one with glob metacharacters or `'`:
+  FR-003 and FR-009 handle these.
 - `plumb adopt` with a pattern that matches no corpus file: exit 1 (`adopt.no-match`).
 - `plumb adopt` on a file that already has an ID: skipped and listed; not an error.
 - `plumb skill --install` with no home (no `--home`, no `HOME`/`USERPROFILE`): exit 5
@@ -364,7 +366,7 @@ with `plumb.toml`; compare responses with golden files.
 
 ### Functional Requirements
 
-**Draft schema (US1)**
+**Draft schema (US1; the adopt commands of FR-009 and the `plumb adopt` wording arrive with US2)**
 
 - **FR-001**: Every `no-corpus` error message (every variant, every command, hook and MCP tool)
   MUST end with one byte-identical sentence, appended to the error's own message with `; ` (before
@@ -384,11 +386,14 @@ with `plumb.toml`; compare responses with golden files.
   so a folder group whose slug is one of them uses its whole-path slug, and gets `-2`, `-3` in
   path order if that is still reserved. When names collide, every colliding
   group uses the slug of its whole directory path. A name that still collides (with any group's
-  final name) gets `-2`, `-3` in path order; an empty slug becomes `group`. `id_prefix` equals the name. `dir` is the group directory. `instructions` is
+  final name) gets `-2`, `-3` in path order; an empty slug becomes `group`. A directory that
+  `dir` cannot hold (a `:` or `\` in its path) is not a group: its files are excluded, and the
+  `[corpus]` draft entry names it. `id_prefix` equals the name. `dir` is the group directory. `instructions` is
   always declared, with `dir = "."`.
 - **FR-004**: Each type MUST declare `title` (string, required) and one field per other
   frontmatter key used in its files, except the reserved keys (`id`, `type`, `refs`). Null values
-  are ignored. The kind is `date` when every value is a valid `YYYY-MM-DD` date, `string-list` when every value is a list of strings, `string` when
+  are ignored for the kind, but a key with a null value counts as found for FR-005's counts. The
+  kind is `date` when every value is a valid `YYYY-MM-DD` date, `string-list` when every value is a list of strings, `string` when
   every value is a scalar or every value is null, and otherwise `string` with a draft entry naming the kinds found.
   Inferred fields are optional (`required = false`).
 - **FR-005**: The draft MUST give every document type, field and reference type a factual
@@ -423,7 +428,9 @@ with `plumb.toml`; compare responses with golden files.
   `plumb adopt <type> <pattern>...`: for `instructions` (listed first), `'**/<name>'` for each
   instruction file name found, in the order `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`; `'*.md'` for
   the root; `'<dir>/**/*.md'` for a group directory with exactly `--depth` segments; otherwise
-  `'<dir>/*.md'`. A group with 0 files has no adopt command. These patterns never overlap except with instruction
+  `'<dir>/*.md'`. Glob metacharacters (`*?[]{}`) in `<dir>` are escaped with `[...]` and a `'`
+  is written as `'\''`, so each pattern matches exactly its group. A group with 0 files has no
+  adopt command. These patterns never overlap except with instruction
   files, which FR-011 protects. With `--format json` it uses the standard
   envelope and a new JSON schema `schemas/init.schema.json`.
 - **FR-010**: The draft MUST be byte-identical for identical files and arguments, whatever the
@@ -449,15 +456,17 @@ with `plumb.toml`; compare responses with golden files.
   same way. An empty path slug is `adopt.slug-empty`, a still-duplicate ID `adopt.collision`
   (exit 1, nothing written); the message names each file and says to rename it, or to write its
   `id` by hand and rerun adopt.
-- **FR-013**: For each file, adopt MUST write the missing keys (FR-011) among `id`, `type` and `title`
-  (`title` only when the type declares it), in that order, as the first lines of the frontmatter,
-  creating the block when there is none; a present `type` equal to `<doc-type>` stays where it
+- **FR-013**: For each file, adopt MUST write the missing keys (FR-011) among `id`, `type` and
+  `title` (`title` only when the type declares it). Absent keys are inserted, in that order, as
+  the first lines of the frontmatter, creating the block when there is none; a null or empty key
+  gets its value on its existing line; a present `type` equal to `<doc-type>` stays where it
   is. `title` is the plain text of the first heading of any level (ATX or
   setext, inline markup removed), else the file stem, as a double-quoted YAML string (`\`, `"` and control characters escaped,
   the rest as written). All other bytes and the file's line endings stay unchanged.
 - **FR-014**: Adopt MUST be all or nothing. A file whose `type` differs from `<doc-type>` is
-  `adopt.type-conflict`, a file with malformed frontmatter `adopt.frontmatter`, an unknown
-  doc type a usage error (exit 2); each writes nothing. The result lists each file with its ID
+  `adopt.type-conflict`, a file with malformed frontmatter `adopt.frontmatter`; an unknown
+  doc type is refused as `plumb new` refuses it (`type.unknown` with the closest declared type);
+  each refusal exits 1 and writes nothing. The result lists each file with its ID
   (JSON: `schemas/adopt.schema.json`).
 - **FR-015**: `plumb status` MUST gain two next-step kinds after `fix-error` and before
   `fix-findings`. `decide-schema` applies when any `schema.draft` finding that is not escalated
@@ -486,8 +495,8 @@ with `plumb.toml`; compare responses with golden files.
     `plumb impact --changed` after it; stale pairs through update, `plumb ack` or
     `plumb escalate`; `plumb check` before finishing; the decision rules.
   - `maintain`: schema changes (`plumb validate`, `plumb guide`, `plumb plugin --check`),
-    `plumb rename-id`, re-lock, upgrading plumb (re-install skills, `plumb plugin` again), CI,
-    `plumb view`.
+    `plumb rename-id`, re-lock, upgrading plumb (re-install skills, `plumb plugin` again,
+    re-copy `plumb skill edit` wherever FR-022 pasted it), CI, `plumb view`.
 - **FR-021**: Each skill body MUST begin, after its title, with two rules. First, the repository skill, when one
   exists (or `plumb guide --out <file outside the repository>` succeeds), is the authority on
   types, fields, reference types and syntax; the shipped skill covers the workflow. Second, if read from an installed
@@ -506,8 +515,8 @@ with `plumb.toml`; compare responses with golden files.
   `metadata: {generator: plumb, plumb-version: <version>}`) and then the body. `--home` defaults
   to `HOME`, or `USERPROFILE` on Windows. The command writes nothing outside these folders.
 - **FR-025**: Install MUST be all or nothing. A target `SKILL.md` without plumb's `metadata`
-  exits 5 (`skill-foreign`) and nothing is written; `--check` exits 5 for it too. Plumb-written `plumb-*` folders whose skill is no longer
-  shipped are removed. `--check` writes nothing and exits 1 when any file is missing, differs
+  exits 5 (`skill-foreign`) and nothing is written; `--check` exits 5 for it too. Plumb-written `SKILL.md` files of skills no longer
+  shipped are removed, then their folder if it is empty (other files stay). `--check` writes nothing and exits 1 when any file is missing, differs
   or would be removed, listing them.
 - **FR-026**: There MUST be one source per passage. The repository skill's workflow and decision
   rules sections and its mention-review steps are the same embedded fragments as in the `edit`
@@ -516,7 +525,8 @@ with `plumb.toml`; compare responses with golden files.
   `plumb skill onboard` and otherwise stays byte-identical. `docs/onboarding.md` equals `plumb skill onboard` (tested).
 - **FR-027**: `plumb --help` MUST name `plumb skill` as the starting point for agents.
 
-**Shipped-text checks (all stories)**
+**Shipped-text checks (FR-030 from the foundation on; FR-031 complete in US3, with US1's and
+US2's steps run by their own story tests)**
 
 - **FR-030**: A test MUST extract every command mention from every shipped text: a code span or
   code block line that starts with `plumb`, with its subcommand path and `--flags`. Each one is
@@ -532,7 +542,8 @@ with `plumb.toml`; compare responses with golden files.
 **MCP (FR-040 with US1, because FR-001 names the tool; FR-041 in US4)**
 
 - **FR-040**: `plumb mcp` MUST list a `skill` tool at all times. Its argument is `name` (enum of
-  the shipped skills in the registry). The result text equals `plumb skill <name>`.
+  the shipped skills in the registry). Its result follows 002's tool-result shape, and
+  `structuredContent.result.body` equals the output of `plumb skill <name>` (contracts/mcp.md).
 - **FR-041**: When the root resolves to no corpus at `initialize`, `instructions` MUST be a
   fixed text: no `plumb.toml` at the project directory, call `skill` with `onboard`, set up with
   `plumb init`. Otherwise the existing text gains one sentence naming the `skill` tool.
@@ -567,7 +578,7 @@ with `plumb.toml`; compare responses with golden files.
 - **SC-003**: 100% of the command mentions in shipped texts pass FR-030, and 100% of the
   command mentions in shipped skills are covered by FR-031.
 - **SC-004**: `plumb init` and `plumb adopt` output and written files are byte-identical across
-  two runs with reversed listing order (determinism gate).
+  runs with shuffled listing order (the determinism sweep).
 - **SC-005**: `plumb init` on the 2,000-file generated corpus finishes in under 2 seconds on the
   reference laptop (Principle VI target).
 - **SC-006**: After a version change, `plumb skill --install --check` exits 1. After

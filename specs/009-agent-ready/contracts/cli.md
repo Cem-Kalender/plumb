@@ -11,21 +11,31 @@ Behavior: the FRs named.
 | Command | Needs `plumb.toml` | Writes | Exit | FR |
 |---------|--------------------|--------|------|----|
 | `init [--out <path>\|-] [--depth <n>]` | no (refuses when one exists) | `<root>/plumb.toml` or `--out` | 0 written (also with `unparsed` files); 1 `init-exists`; 5 unreadable or non-UTF-8 input (draft still written, `complete: false`) | FR-002–FR-010 |
-| `adopt <doc-type> <pattern>...` | yes | frontmatter of selected files | 0 adopted or nothing to do; 1 refused (nothing written); 2 unknown doc type; 3 schema error; 5 input or write error | FR-011–FR-014 |
+| `adopt <doc-type> <pattern>...` | yes | frontmatter of selected files | 0 adopted or nothing to do; 1 refused, including an unknown doc type (nothing written); 3 schema error; 5 input or write error | FR-011–FR-014 |
 | `skill` | no | — | 0 | FR-023 |
 | `skill <name>` | no | — (body on stdout) | 0; 2 unknown name | FR-023 |
 | `skill --install [--home <dir>]` | no | `<home>/<user_skill_dir>/plumb-<name>/SKILL.md` | 0; 5 `no-home`, `skill-foreign`, write error | FR-024, FR-025 |
 | `skill --install --check [--home <dir>]` | no | — | 0 match; 1 mismatch; 5 as above (a foreign `SKILL.md` included) | FR-025 |
 
-Argument rules: spec FR-002, FR-008, FR-023 and the clarifications. clap enforces the usage
-errors (exit 2), except `adopt`'s unknown doc type, which the command reports with exit 2 after
-loading the schema.
+Argument rules: spec FR-002, FR-008, FR-023 and the clarifications; usage errors exit 2.
+
+Where refusals appear in JSON:
+
+- `init-exists` (exit 1) is `result.refused` (data-model.md `InitResult`), with `errors` empty.
+- `skill-foreign` and `no-home` (exit 5) are `errors[]` entries of `kind: "input"`, with that
+  `code`, and the offending `path` for `skill-foreign`; there is one entry per foreign file, in
+  byte order.
+- An unknown `skill <name>` is the usage error `{kind: "usage", code: "invalid-argument"}`.
 
 ## Changed outputs
 
-- `no-corpus` (every variant, FR-001): the message ends with
-  `; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft
-  schema (MCP: the `skill` tool)`, appended to the error's own message before any wrapper text. The goldens to update are listed in tasks.md T008.
+- `no-corpus` (every variant, FR-001): the following text is appended to the error's own message,
+  before any wrapper text:
+
+  ```text
+  ; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)
+  ```
+ The goldens to update are listed in tasks.md T008.
 - `validate`: findings with rule `schema.draft` (FR-007): `{"path": "plumb.toml", "line": <n>,
   "rule": "schema.draft", "value": "<table key>", "message": "<question>"}`; text line
   `plumb.toml:<n>: schema.draft [<table key>] <question>`. Sorted with the other findings by

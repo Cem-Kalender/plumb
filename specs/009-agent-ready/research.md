@@ -52,8 +52,11 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
 
 ## R4 Adopt writes frontmatter
 
-- **Decision**: new `plumb-core/src/edit/adopt.rs` producing an `Edit` like `edit/new.rs`, so the
-  CLI's existing all-or-nothing writer and its JSON rendering are reused. Insertion: after a
+- **Decision**: new `plumb-core/src/edit/adopt.rs` producing an `EditPlan` like `edit/new.rs`, so
+  the CLI's existing all-or-nothing writer is reused. The JSON is its own `AdoptResult`
+  (data-model.md): its refusals are per-file adoption conditions (`adopt.*` kinds), not schema
+  findings, so they get no `RuleCode`; an unknown doc type reuses `new`'s `type.unknown`
+  refusal. Insertion: after a
   byte-order mark if present; into an existing block directly after the opening `---` line;
   otherwise a new block followed by the original bytes. The line ending is the file's first line
   ending (LF when the file has none). Slugs use `hints::slugify`; ID validity uses the existing

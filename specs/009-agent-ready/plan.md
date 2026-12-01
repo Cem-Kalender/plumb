@@ -42,7 +42,7 @@ files, and `SKILL.md` files below the home directory.
 - `skills_docs.rs`: `docs/onboarding.md` and fragment identity;
 - `shipped_text_commands.rs`: FR-030;
 - `agent_ready_e2e.rs`: FR-031;
-- `mcp_skill.rs`: US4.
+- `mcp_skill.rs`: US1 (`skill` tool) and US4 (instructions).
 
 **Target Platform**: as before (five release targets; `USERPROFILE` on Windows).
 
@@ -100,6 +100,9 @@ Pre-design check (2026-12-01):
 - The shipped skills are hand-written workflow text, not generated from a schema. They name no
   type, field or reference type, they defer to the repository skill (Principle II), and they
   share their workflow passages with `guide.rs`, which already holds fixed workflow text.
+- `init` writes fixed names (`title`, `requires`, `see-also`, `instructions`, `doc`) into a
+  draft. They are output for the agent to confirm, not rules plumb enforces, and every one of
+  them is in a table with a `draft` entry, apart from `title`.
 - `init` reads a directory tree that is not yet a corpus. It is
 a new input class, but it is still files on disk plus arguments (Principle I's definition of
 input).
@@ -113,7 +116,7 @@ Post-design re-check (after Phase 1): all items pass; Complexity Tracking empty.
 ```text
 specs/009-agent-ready/
 ├── plan.md, research.md, data-model.md, quickstart.md
-├── contracts/ (cli.md, mcp.md, skills.md, draft-toml.md)
+├── contracts/ (cli.md, mcp.md, skills.md, draft-toml.md, schema-toml.md)
 └── tasks.md
 ```
 
@@ -127,7 +130,7 @@ crates/plumb-core/src/
 ├── skills/{onboard,relate,edit,maintain}.md   # sources (new)
 ├── schema/{mod,parse}.rs    # `draft` key, DraftEntry
 ├── validate/{mod,finding}.rs  # schema.draft
-├── completion.rs            # draft findings always block
+├── completion.rs            # unchanged: already counts plumb.toml as touched (T015 asserts)
 ├── status.rs                # decide-schema, adopt
 ├── guide.rs                 # WORKFLOW, RULES, onboarding shared with skills
 └── mcp_tools.rs             # `skill` tool
@@ -172,6 +175,7 @@ Synthetic only.
   - no markdown; markdown only in ignored or dot folders; only `CLAUDE.md`;
   - malformed frontmatter; mixed kinds and nulls; a `refs` key from another tool;
   - reserved names (`doc/`, `instructions/`); two groups with the same type name;
+  - folder names with `:`, glob metacharacters (`[a]`, `{b}`) and `'`;
   - an unreadable file, non-UTF-8 content and a non-UTF-8 path, all created by the test.
 - `judgments/` holds the scripted judgment (SC-002):
   - `plumb.toml.patch`: draft entries decided;

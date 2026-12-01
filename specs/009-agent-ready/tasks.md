@@ -86,7 +86,9 @@ a draft that parses, the draft findings and the next step.
   - `init-exists` for the target file, for a parent (with and without `--root`), and with
     `--out`;
   - `--out -` in text and JSON;
-  - `--depth 0` exits 2.
+  - `--depth 0` exits 2;
+  - folder names with `:`, glob metacharacters and `'` (FR-003, FR-009), from `variants/`;
+  - an `init-exists` refusal in `result.refused` (JSON).
 - [ ] T007 [P] [US1] Write the draft-key tests:
   - `tests/fixtures/draft-schema/`: a decided schema, plus a variant with draft entries;
   - `crates/plumb/tests/cli_validate.rs`:
@@ -97,18 +99,21 @@ a draft that parses, the draft findings and the next step.
   - `crates/plumb/tests/cli_check.rs` and `cli_status.rs`:
     - drafts block `check` and `lock` after a lock with no file touched;
     - an escalated draft entry gives `wait-on-user`;
-    - `decide-schema` comes after `fix-error`, and its count drops by one per removed entry.
+    - `decide-schema` comes after `fix-error`, and its count drops by one per removed entry;
+    - text and JSON goldens for `status` and `check`.
 - [ ] T008 [P] [US1] Make the no-corpus expectations end with the FR-001 sentence:
   - `crates/plumb/tests/cli_paths.rs`, `cli_basics.rs`, `hooks_cwd.rs`, `host_copilot.rs`;
   - the snapshots `crates/plumb/tests/snapshots/claude_guard__*no_toml*.snap` and
     `claude_guard__cwd_post_without_project_dir.snap`;
-  - the MCP session `tests/fixtures/mcp/session-errors.jsonl`.
+  - the MCP session `tests/fixtures/mcp/session-errors.jsonl`;
+  - the quoted example in `docs/hooks.md`.
 - [ ] T009 [P] [US1] Write the list and print part of `crates/plumb/tests/cli_skill.rs`:
   - `plumb skill` lists the registered skills with their descriptions (`onboard` in US1);
   - `plumb skill onboard` prints the body;
   - an unknown name exits 2;
   - `plumb --help` contains the `after_help` line (FR-027);
-  - every body starts with its title, then the preamble, and holds no version number.
+  - every body starts with its title, then the preamble, and holds no version number;
+  - text and JSON goldens for list, print and the unknown-name usage error.
 - [ ] T010 [P] [US1] Add `sweep_009` with an `init` case to `crates/plumb/tests/determinism.rs`,
   using the shuffling test lister through `Env.lister` with 1 and 8 threads. Add
   `ShuffledLister::list_tree` in `crates/plumb/tests/common/mod.rs`.
@@ -117,8 +122,9 @@ a draft that parses, the draft findings and the next step.
   named in an earlier output, and the final next step must be `decide-schema`.
 - [ ] T012 [P] [US1] Write `crates/plumb/tests/mcp_skill.rs`, part 1 (FR-040):
   - `tools/list` contains `skill`, with and without `plumb.toml`;
-  - the `skill` text equals `plumb skill onboard`;
-  - an invalid name fails;
+  - the result follows 002's shape: `structuredContent.result.body` equals `plumb skill onboard`,
+    with `exit_code` and `guidance`;
+  - an invalid name gives `isError: true` with the usage envelope (exit 2);
   - a corpus tool without a corpus returns the FR-001 sentence.
 - [ ] T013 [P] [US1] Add these texts to `shipped_text_commands.rs`:
   - the no-corpus sentence;
@@ -140,7 +146,7 @@ a draft that parses, the draft findings and the next step.
   `crates/plumb-core/src/completion.rs` only if T007's blocking test fails.
 - [ ] T016 [US1] Add data-model.md `NextStepKind::DecideSchema` after `FixError` in
   `crates/plumb-core/src/status.rs` (FR-015). Also:
-  - add it to the status `next_step.kind` enum in `crates/plumb-core/src/mcp_tools.rs` and to the
+  - add it to the `guidance.kind` enum in `crates/plumb-core/src/mcp_tools.rs` and to the
     guidance kind mapping in `crates/plumb/src/mcp/tools.rs`;
   - update the MCP goldens on purpose;
   - add it to the README paragraph that lists status's next-step order.
@@ -170,7 +176,8 @@ a draft that parses, the draft findings and the next step.
   `InvocationContext::no_corpus` in `crates/plumb/src/context.rs`.
 - [ ] T020 [US1] Write the US1 part of `crates/plumb-core/src/skills/onboard.md`: every FR-020
   onboard step (including `plumb status` for the next step) except adopt (T029) and skill install
-  (T037), and not FR-022 (T037). In
+  (T037), and not FR-022 (T037). Until T029, the IDs step says to add frontmatter by hand as
+  `plumb validate` lists it. In
   `crates/plumb/src/commands/skill.rs` and `cli.rs`, add list and print (data-model.md
   `Command.Skill.name`) and the `after_help` line.
 - [ ] T021 [US1] Add the `skill` MCP tool (FR-040): the definition in
@@ -187,7 +194,9 @@ a draft that parses, the draft findings and the next step.
     update the schema generation test in `crates/plumb-core`;
   - document the `init` and `skill` (list, print) exit codes and the `schema.draft` rule in
     `docs/exit-codes.md`;
-  - add `init` and `skill` to the README Commands table.
+  - add `init` and `skill` to the README Commands table, and link this feature's contracts
+    (including `contracts/schema-toml.md`: the `draft` key and `schema.draft`) in the README
+    contracts list.
 
 **Checkpoint**: US1 passes its independent test on its own (MVP).
 
@@ -202,7 +211,8 @@ a draft that parses, the draft findings and the next step.
 ### Tests (first, failing)
 
 - [ ] T023 [P] [US2] Add these judgment files to `tests/fixtures/agent-ready/judgments/`:
-  - `plumb.toml.patch`: draft entries decided;
+  - `plumb.toml.patch`: draft entries decided, written against the US2 draft (after T028 changes
+    the title descriptions);
   - `frontmatter.patch`: the foreign `type: adr` key renamed, as the corpus draft entry asks
     (SC-002).
 
@@ -225,7 +235,8 @@ a draft that parses, the draft findings and the next step.
     - `adopt.slug-empty`;
     - `adopt.no-match`, with the pattern in `path`;
     - `adopt.frontmatter`;
-    - an unknown type exits 2;
+    - an unknown type is refused like `plumb new` refuses it (`type.unknown` with a suggestion,
+      exit 1);
   - a non-ASCII stem falls back to the path slug;
   - slugs are cut before the collision check;
   - a second run changes nothing;
@@ -238,7 +249,8 @@ a draft that parses, the draft findings and the next step.
   - the cap at 10;
   - an empty-string `id`;
   - touched files after a lock;
-  - an escalated draft plus files without an ID gives `adopt` (FR-015 order).
+  - an escalated draft plus files without an ID gives `adopt` (FR-015 order);
+  - text and JSON goldens.
 - [ ] T026 [P] [US2] Add an `adopt` case to `sweep_009` in `crates/plumb/tests/determinism.rs`.
   Add the adopt refusal messages, the `adopt` next-step message, the groups' adopt commands and
   the draft descriptions to `shipped_text_commands.rs`.
@@ -260,8 +272,8 @@ a draft that parses, the draft findings and the next step.
   - In `crates/plumb-core/src/draft.rs`, fill data-model.md `Group.adopt` (the FR-009 commands)
     and the title description that names `plumb adopt`, and update the `cli_init.rs` goldens.
 - [ ] T029 [US2] Add data-model.md `NextStepKind::Adopt` in `crates/plumb-core/src/status.rs`
-  (FR-015), with the same `mcp_tools.rs`, `mcp/tools.rs` and README additions as T016, and
-  regenerate the affected schemas. Add the adopt step to
+  (FR-015), with the same `mcp_tools.rs`, `mcp/tools.rs`, MCP golden and README updates as T016,
+  and regenerate the affected schemas. Add the adopt step to
   `crates/plumb-core/src/skills/onboard.md`: the FR-009 pattern rule, instruction files first,
   and the slug-refusal advice from FR-012.
 
@@ -288,11 +300,15 @@ binary, and one source feeds every channel.
   - a plumb-owned skill that is no longer shipped is removed, and its folder too only when
     empty;
   - `no-home`;
-  - usage errors: `<name>` with `--install`, and `--check` or `--home` without `--install`.
+  - usage errors: `<name>` with `--install`, and `--check` or `--home` without `--install`;
+  - text and JSON goldens for install and check, with `skill-foreign` and `no-home` in
+    `errors[]`.
 - [ ] T031 [P] [US3] Write `crates/plumb/tests/skills_docs.rs` (FR-026):
   - `docs/onboarding.md` equals `plumb skill onboard`;
   - the `edit` and `relate` bodies contain the shared fragments byte for byte;
-  - the repository skill differs from 0.1.5's only by the pointer sentence.
+  - the repository skill with the pointer sentence removed equals its pre-009 text, kept as
+    the reference in `tests/fixtures/guide/pre-009-SKILL.md` (copied before the goldens are
+    updated).
 
   Update every committed repository-skill golden:
   - the goldens in `crates/plumb/tests/cli_guide.rs` and `cli_plugin.rs`;
@@ -314,7 +330,8 @@ binary, and one source feeds every channel.
 - [ ] T033 [US3] Add data-model.md `Env.home` (from `HOME`, or `USERPROFILE` on Windows):
   - in `crates/plumb/src/lib.rs` and `crates/plumb/src/main.rs`;
   - kept in `effective_env` in `crates/plumb/src/context.rs`;
-  - `home: None` in the `Env { … }` literals under `crates/plumb/tests/`.
+  - `home` set in the other `Env { … }` constructions, in `crates/plumb/src/hook/hosts/mod.rs` and
+    `crates/plumb/src/context.rs`, and `home: None` in the literals under `crates/plumb/tests/`.
 - [ ] T034 [US3] Add data-model.md `Host.user_skill_dir` in `crates/plumb/src/hook/hosts/mod.rs`,
   and set it in `claude.rs`, `codex.rs`, `gemini.rs`, `copilot.rs`, `cursor.rs` and
   `test_host.rs` (`None`).
@@ -354,7 +371,8 @@ binary, and one source feeds every channel.
 **Independent Test**: spec US4.
 
 - [ ] T038 [P] [US4] Write part 2 of `crates/plumb/tests/mcp_skill.rs`: `initialize` with and
-  without `plumb.toml`. Update the existing MCP session goldens in `crates/plumb/tests/mcp.rs`,
+  without `plumb.toml`. Update the `initialize` responses in `tests/fixtures/mcp/session-*.jsonl`
+  (read by `crates/plumb/tests/mcp.rs`),
   and add both instruction texts to `shipped_text_commands.rs`.
 - [ ] T039 [US4] Add `NO_CORPUS_INSTRUCTIONS` and the `skill` sentence in
   `crates/plumb/src/mcp/server.rs`, and describe both instruction texts in
