@@ -15,7 +15,7 @@ Behavior: the FRs named.
 | `skill` | no | — | 0 | FR-023 |
 | `skill <name>` | no | — (body on stdout) | 0; 2 unknown name | FR-023 |
 | `skill --install [--home <dir>]` | no | `<home>/<user_skill_dir>/plumb-<name>/SKILL.md` | 0; 5 `no-home`, `skill-foreign`, write error | FR-024, FR-025 |
-| `skill --install --check [--home <dir>]` | no | — | 0 match; 1 mismatch; 5 as above | FR-025 |
+| `skill --install --check [--home <dir>]` | no | — | 0 match; 1 mismatch; 5 as above (a foreign `SKILL.md` included) | FR-025 |
 
 `--depth` is ≥ 1 (clap range; 0 is exit 2). `<name>` conflicts with `--install`; `--check` and
 `--home` require `--install` (exit 2). For `init`, `--root` is a plain directory relative to the working directory

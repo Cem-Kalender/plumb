@@ -13,7 +13,6 @@ schema_version = 1
 [corpus]
 include = ["**/*.md"]
 exclude = ["**/.*/**", "**/.*", "build/**"]
-description = "Every markdown file outside dot-folders and git-ignored paths."
 draft = "Confirm the scope: exclude generated, vendored and throw-away files; keep the knowledge to keep consistent."
 
 [doc_types.billing]
@@ -52,6 +51,7 @@ class = "soft"
 
 Ordering: `schema_version`, `[corpus]`, `[doc_types.*]` in byte order of the name, each followed
 by its fields in byte order (`title` sorted with the rest), then `[ref_types.*]` in byte order.
-Within a table: `description`, `draft`, then the table's other keys in the order shown. With no
-group except `instructions`, a `doc` type with `dir = "docs"` and the draft of the spec's edge
+Within a table: `description` (not in `[corpus]`), `draft`, then the table's other keys in the
+order shown. With no
+group except `instructions` (spec Edge Cases), a `doc` type with `dir = "docs"` and the draft of the spec's edge
 case is added.

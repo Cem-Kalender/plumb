@@ -176,6 +176,25 @@ links come only from the existing `plumb mentions` review, decided by the agent.
   ignored for kinds; `date` requires every value to be a valid calendar date (the existing
   `date` check).
 
+### Session 2026-12-01 (clarify run 6; third independent scan)
+
+- Q: Does `[corpus]` get a `description`? → A: No; the schema language does not allow one there.
+  `[corpus]` holds `include`, `exclude` and `draft`; descriptions go on document types, fields
+  and reference types, which require them.
+- Q: What does adopt do with an empty or null `id`, `type` or `title`? → A: An empty or null
+  value counts as missing: adopt fills the value in on the key's existing line and adds no
+  second key. "Has an `id`" means a non-empty value.
+- Q: What if a folder group's whole-path slug is still reserved (`doc/`, `instructions/`)? →
+  A: Folder groups never get a reserved name: `-2`, `-3` is appended in path order, whether or
+  not a root group exists.
+- Q: When does the empty-repository fallback apply? → A: Whenever no group other than
+  `instructions` exists (also a repository whose only markdown is instruction files).
+- Q: What does `plumb skill --install --check` return for a foreign `SKILL.md`? → A: Exit 5 with
+  the same `skill-foreign` error as install, because installing would fail too.
+- Minor, decided: a field whose values are all null gets kind `string`; adopt titles escape `\`
+  and `"` and control characters (`\uXXXX`), other text as written; `--depth` below 1 is a usage
+  error (exit 2).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - From nothing to a valid draft (Priority: P1)
@@ -297,7 +316,8 @@ with `plumb.toml`; compare responses with golden files.
 
 ### Edge Cases
 
-- No markdown at all (a new repository): the draft has `instructions` and one `doc` type with
+- No group besides `instructions` (a new repository, or one with only instruction files): the
+  draft has `instructions` and one `doc` type with
   `dir = "docs"` and a draft entry asking which kinds of documents the repository will hold.
 - Markdown only in git-ignored or dot-folders: as with no markdown; the exclusions are listed.
 - A file whose frontmatter cannot be parsed: `plumb init` writes the draft, lists the file under
@@ -337,23 +357,25 @@ with `plumb.toml`; compare responses with golden files.
   first `--depth` segments (default 2; files in the root form the group `.`).
 - **FR-003**: Each group becomes `[doc_types.<name>]`. The name is the slug (`hints::slugify`) of
   the group directory's last segment, `doc` for the root; `doc` and `instructions` are reserved,
-  so a folder group whose slug is one of them uses its whole-path slug. When names collide, every colliding
+  so a folder group whose slug is one of them uses its whole-path slug, and gets `-2`, `-3` in
+  path order if that is still reserved. When names collide, every colliding
   group uses the slug of its whole directory path. A name that still collides gets `-2`, `-3`
   in path order; an empty slug becomes `group`. `id_prefix` equals the name. `dir` is the group directory. `instructions` is
   always declared, with `dir = "."`.
 - **FR-004**: Each type MUST declare `title` (string, required) and one field per other
   frontmatter key used in its files, except the reserved keys (`id`, `type`, `refs`). Null values
   are ignored. The kind is `date` when every value is a valid `YYYY-MM-DD` date, `string-list` when every value is a list of strings, `string` when
-  every value is a scalar, and otherwise `string` with a draft entry naming the kinds found.
+  every value is a scalar or every value is null, and otherwise `string` with a draft entry naming the kinds found.
   Inferred fields are optional (`required = false`).
-- **FR-005**: The draft MUST give every table a factual `description`, so the schema parses.
+- **FR-005**: The draft MUST give every document type, field and reference type a factual
+  `description`, so the schema parses (`[corpus]` has none).
   Examples: a type gets "Markdown files in `docs/decisions` (12 files)", a field gets "Frontmatter
   key found in 9 of 12 files". These tables also get a `draft` entry: `[corpus]` (confirm scope),
   each document type (meaning, keep, merge or exclude), each inferred field (meaning), and the two
   reference types (meaning; hard only if a change to the target may require changing the
   source). `[ref_types.requires]` is `hard`, `[ref_types.see-also]` is `soft`. The draft
   declares no constraints, terms, mentions or numberings.
-- **FR-006**: `[corpus]` MUST be `include = ["**/*.md"]` and `exclude` = `"**/.*/**"`, `"**/.*"`,
+- **FR-006**: `[corpus]` MUST hold `draft` and `include = ["**/*.md"]` and `exclude` = `"**/.*/**"`, `"**/.*"`,
   then the git-ignored paths of FR-002 in byte order: each topmost ignored directory as
   `<dir>/**`, each ignored `.md` file outside them as its path.
 - **FR-007**: The schema language MUST accept `draft` (a non-empty string) in `[corpus]`,
@@ -384,9 +406,10 @@ with `plumb.toml`; compare responses with golden files.
 **Adopt (US2)**
 
 - **FR-011**: `plumb adopt <doc-type> <pattern>...` MUST select the corpus files (in `[corpus]`
-  scope) that match any pattern (glob syntax of `[corpus]`, corpus-relative) and have no `id`.
+  scope) that match any pattern (glob syntax of `[corpus]`, corpus-relative) and have no `id` (a null or empty value counts as none).
   A pattern that matches no corpus file is `adopt.no-match` (exit 1, nothing written). Files that
-  already have an `id` (valid or not) are listed as skipped with it.
+  already have a non-empty `id` (valid or not) are listed as skipped with it. A null or empty
+  `id`, `type` or `title` is filled in on its existing line (no second key).
 - **FR-012**: The ID MUST be `<id_prefix>-<slug>`, where slug is `hints::slugify` of the file
   stem, cut to `[id] slug_max_len` at the last hyphen that fits (before any collision check).
   When this ID collides with an existing ID or another selected file's ID, every file involved
@@ -396,7 +419,8 @@ with `plumb.toml`; compare responses with golden files.
   (`title` only when the type declares it), in that order, as the first lines of the frontmatter,
   creating the block when there is none; a present `type` equal to `<doc-type>` stays where it
   is. `title` is the plain text of the first heading of any level (ATX or
-  setext, inline markup removed), else the file stem, as a double-quoted YAML string. All other bytes and the file's line endings stay unchanged.
+  setext, inline markup removed), else the file stem, as a double-quoted YAML string (`\`, `"` and control characters escaped,
+  the rest as written). All other bytes and the file's line endings stay unchanged.
 - **FR-014**: Adopt MUST be all or nothing. A file whose `type` differs from `<doc-type>` is
   `adopt.type-conflict`, a file with malformed frontmatter `adopt.frontmatter`, an unknown
   doc type a usage error (exit 2); each writes nothing. The result lists each file with its ID
@@ -443,7 +467,7 @@ with `plumb.toml`; compare responses with golden files.
   `metadata: {generator: plumb, plumb-version: <version>}`) and then the body. `--home` defaults
   to `HOME`, or `USERPROFILE` on Windows. The command writes nothing outside these folders.
 - **FR-025**: Install MUST be all or nothing. A target `SKILL.md` without plumb's `metadata`
-  exits 5 and nothing is written. Plumb-written `plumb-*` folders whose skill is no longer
+  exits 5 (`skill-foreign`) and nothing is written; `--check` exits 5 for it too. Plumb-written `plumb-*` folders whose skill is no longer
   shipped are removed. `--check` writes nothing and exits 1 when any file is missing, differs
   or would be removed, listing them.
 - **FR-026**: There MUST be one source per passage. The repository skill's workflow and decision

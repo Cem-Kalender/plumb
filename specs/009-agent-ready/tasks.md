@@ -149,7 +149,9 @@ parses, the draft findings and the next step.
   - a new block; a merge into existing frontmatter; a kept matching `type`; title from an ATX
     or setext heading or from the stem;
   - CRLF and BOM files;
-  - skipped files with valid and invalid IDs;
+  - skipped files with valid and invalid IDs; null or empty `id`, `type`, `title` filled in on
+    their existing lines;
+  - title escaping (quotes, backslash, a control character);
   - the refusals `adopt.type-conflict`, `adopt.collision` (after path fallback),
     `adopt.slug-empty`, `adopt.no-match` and `adopt.frontmatter`; an unknown type exits 2;
   - slug cutting before collision checks;
@@ -189,7 +191,7 @@ binary, and one source feeds every channel.
 - [ ] T028 [P] [US3] Extend `crates/plumb/tests/cli_skill.rs` with install and check. It covers:
   - writing the files in both folders;
   - `--check` with a match, a changed file, a missing file, and the version in `metadata`;
-  - a foreign `SKILL.md` exits 5 with nothing written;
+  - a foreign `SKILL.md` exits 5 with nothing written, for install and for `--check`;
   - removal of a plumb-owned skill that is no longer shipped;
   - `no-home`;
   - usage errors (`<name>` with `--install`; `--check` or `--home` without `--install`).
