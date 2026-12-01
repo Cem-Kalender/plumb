@@ -5,8 +5,9 @@ with a validated, locked corpus and a connected agent. It is written for an agen
 and a person can follow it the same way. Every step uses commands plumb already has. Once a
 `plumb.toml` exists, `plumb guide --out /tmp/plumb-guide.md` writes the full syntax for that
 schema to a file you can read. Give it a path outside the repository: without `--out` it
-writes `.claude/skills/plumb/SKILL.md` into the repository, which `plumb plugin` in step 6
-replaces with its own copy. Delete that file if it was written by accident.
+writes `.claude/skills/plumb/SKILL.md` into the repository. Only `plumb plugin --layout
+project` overwrites that file; the default plugin layout of step 6 writes its own skill
+elsewhere and leaves this one behind. Delete it if it was written by accident.
 
 What gets added to the files:
 
@@ -26,8 +27,8 @@ The order is: survey → schema → IDs → links → lock → connect.
 2. Decide the scope. Include the knowledge the agent must keep consistent. Exclude generated,
    vendored and throw-away files (changelogs, build output, `node_modules`, drafts). Dot-folders
    (`.github/`, `.claude/`) usually stay out (`"**/.*/**"` in `exclude`). If you include some,
-   still exclude `.claude/**`: the skill that `plumb plugin` writes there is not a plumb
-   document and would fail `validate`. Agent instruction files (`CLAUDE.md`, `AGENTS.md`,
+   still exclude `.claude/**` and `.agents/**`: `plumb plugin` writes its skills there, and it
+   refuses (`plugin-in-corpus`) while those paths are part of the corpus. Agent instruction files (`CLAUDE.md`, `AGENTS.md`,
    `GEMINI.md`) belong in: they point to other documents, so they are hubs in the graph.
 3. Note any files that already have frontmatter from another tool (`layout`, `tags`, `date`).
    plumb reports every frontmatter key its schema does not declare, so declare those keys as
@@ -100,13 +101,14 @@ key, or a path in a code span or link (`` `docs/api/login.md` ``). You decide ea
 One at a time:
 
 ```sh
-plumb mentions                                # every unlinked mention, each with three resolutions
+plumb mentions                                # every unlinked mention, with its resolutions
 plumb link <source> <ref-type> <target>       # it is a real dependency or related reading
 plumb notlink <from> <to> --text '<text>' --reason '<why>'   # it is not a link
 ```
 
-The third resolution is an inline `<!-- plumb:mention <target> -->` after the text. It records
-that the text names the target without depending on it.
+Besides `link` and `notlink`, a mention can be resolved with an inline
+`<!-- plumb:mention <target> -->` after the text. It records that the text names the target
+without depending on it.
 
 In bulk:
 
@@ -123,8 +125,9 @@ plumb mentions --apply /tmp/review.jsonl      # all or nothing; refused lines ar
 - A line still at `"decision": null` makes `--apply` refuse the whole file
   (`review.undecided`). Delete it instead: a deleted line stays an open suggestion for a later
   round.
-- A line of `"kind":"undefined"` (a cited key no register defines) accepts only `reject`: fix
-  the citation or the register instead.
+- A line of `"kind":"undefined"` (a cited key no register defines) can only be rejected, which
+  records the citation as intentional. Otherwise fix the citation or define the key in the
+  register.
 - Write the review file outside the repository, or do not commit it.
 - Section-level references go in a heading's marker block. The exact syntax is in
   the guide (see the top of this page).
