@@ -51,8 +51,8 @@ links come only from the existing `plumb mentions` review, decided by the agent.
 - **Shipped skill**: one of the four workflow skills embedded in the binary (FR-020).
 - **Repository skill**: the schema-specific skill `plumb guide` or `plumb plugin` generates
   (`.claude/skills/plumb/SKILL.md`, `.agents/skills/plumb/SKILL.md` or the plugin's skill).
-- **User skill folder**: `<home>/<dir>`, where `<dir>` is a project skill directory a host in
-  plumb's host registry reads (`.claude/skills`, `.agents/skills`) (FR-024).
+- **User skill folder**: `<home>/<dir>`, where `<dir>` is a host's user-level skill directory
+  in plumb's host registry (`.claude/skills`, `.agents/skills`) (FR-024).
 - **Shipped text**: any text the binary emits that tells an agent what to run: shipped skills,
   repository skills, MCP instructions and tool descriptions, error messages, next steps
   (FR-030).
@@ -117,6 +117,42 @@ links come only from the existing `plumb mentions` review, decided by the agent.
   scenario ran the same subcommand with every flag the mention names (extra flags allowed).
 - Q: Which first heading gives the title in `plumb adopt`? → A: The first heading of any level
   (ATX or setext), as its plain text with inline markup removed; else the file stem.
+
+### Session 2026-12-01 (clarify run 3; questions from an independent reviewer's scan)
+
+- Q: What does adopt write when a selected file already has `type` or `title`? → A: Only the
+  missing keys among `id`, `type`, `title`; a `type` equal to `<doc-type>` stays where it is
+  (no duplicate key). A file that already has any `id` (also an invalid one) is skipped and
+  listed; an invalid one keeps its `id.format` finding, fixed by hand as `validate` suggests.
+  The slug is cut to `slug_max_len` before collisions are checked.
+- Q: How does `init` read `--root`, and does it skip the parent check? → A: `--root` is a plain
+  directory relative to the working directory (no corpus resolution). With `--root`, only
+  `<root>/plumb.toml` refuses; without it, the working directory and its parents are checked.
+  `--out` is relative to the working directory.
+- Q: Is malformed frontmatter an input error for `init`? → A: No. As in `validate`, it is not an
+  input error: the file is listed under `unparsed`, its keys are not counted, the draft is
+  written, exit 0. `init` exits 5 only for unreadable files and non-UTF-8 content or paths.
+- Q: Which findings does `status` count for `decide-schema` and `adopt`? → A: `decide-schema`
+  counts every `schema.draft` finding whatever was touched (as FR-007 blocks on them) and comes
+  after `fix-error`; `adopt` uses the same touched-file set as `fix-findings`.
+- Q: Does sharing fragments change the repository skill of onboarded repositories? → A: Only by
+  one added sentence in its onboarding section pointing to `plumb skill onboard`; workflow and
+  decision rules stay byte-identical (the same constants). `plumb guide --check` and
+  `plumb plugin --check` therefore report a mismatch once after the upgrade; CHANGELOG and the
+  `maintain` skill say to rerun `plumb plugin` (or `plumb guide`).
+
+### Session 2026-12-01 (clarify run 4)
+
+- Q: How do the fixed names `instructions` and `doc` interact with folder names? → A: Both are
+  reserved for the instruction files and the root group. A folder group whose slug is
+  `instructions` or `doc` uses its whole-path slug from the start.
+- Q: Is the no-corpus pointer one sentence everywhere? → A: Yes. One byte-identical sentence,
+  including the MCP parenthetical, appended after the existing text of every variant and
+  channel.
+- Q: Where do user skill folders come from, given `Host` has no such field? → A: A new
+  `Host.user_skill_dir: Option<&'static str>`: `.claude/skills` for Claude Code,
+  `.agents/skills` for Codex, Gemini, Copilot and Cursor, `None` for the test host. Install uses
+  the distinct values in byte order.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -242,8 +278,9 @@ with `plumb.toml`; compare responses with golden files.
 - No markdown at all (a new repository): the draft has `instructions` and one `doc` type with
   `dir = "docs"` and a draft entry asking which kinds of documents the repository will hold.
 - Markdown only in git-ignored or dot-folders: as with no markdown; the exclusions are listed.
-- A file whose frontmatter cannot be parsed: `plumb init` writes the draft, lists the file as an
-  input error and exits 5 (Principle III); its keys are not counted.
+- A file whose frontmatter cannot be parsed: `plumb init` writes the draft, lists the file under
+  `unparsed` and exits 0; its keys are not counted, and `plumb validate` reports it as today. An
+  unreadable or non-UTF-8 file makes `init` exit 5 (draft written, `complete: false`).
 - A frontmatter key with mixed value kinds across a group: kind `string` with a draft entry on
   the field that names the kinds found.
 - Frontmatter keys `id` and `type` already in use by another tool: never declared as fields; the
@@ -264,10 +301,11 @@ with `plumb.toml`; compare responses with golden files.
 **Draft schema (US1)**
 
 - **FR-001**: Every `no-corpus` error message (every variant, every command, hook and MCP tool)
-  MUST end with the same sentence: to set plumb up here, run `plumb skill onboard` for the steps
+  MUST end with one byte-identical sentence, appended after the existing text: to set plumb up here, run `plumb skill onboard` for the steps
   and `plumb init` for a draft schema (MCP: the `skill` tool).
 - **FR-002**: `plumb init [--out <path>] [--depth <n>]` MUST draft `plumb.toml` for the
-  directory `--root` names, or else the working directory. It lists files without following
+  directory `--root` names (a plain directory relative to the working directory, without corpus
+  resolution), or else the working directory. It lists files without following
   symbolic links. A path is excluded when any segment starts with `.` or a `.gitignore` file
   inside the root ignores it (gitignore semantics; global git configuration is not read); an
   ignored directory is not descended into. The
@@ -275,7 +313,8 @@ with `plumb.toml`; compare responses with golden files.
   `instructions`. Every other `.md` file belongs to the group named by its directory cut to its
   first `--depth` segments (default 2; files in the root form the group `.`).
 - **FR-003**: Each group becomes `[doc_types.<name>]`. The name is the slug (`hints::slugify`) of
-  the group directory's last segment, `doc` for the root. When names collide, every colliding
+  the group directory's last segment, `doc` for the root; `doc` and `instructions` are reserved,
+  so a folder group whose slug is one of them uses its whole-path slug. When names collide, every colliding
   group uses the slug of its whole directory path. A name that still collides gets `-2`, `-3`
   in path order; an empty slug becomes `group`. `id_prefix` equals the name. `dir` is the group directory. `instructions` is
   always declared, with `dir = "."`.
@@ -300,11 +339,13 @@ with `plumb.toml`; compare responses with golden files.
   key (`doc_types.decisions`), and the question as message. These findings block `plumb lock` and
   `plumb check` whether or not a file was touched. Nothing else reads `draft`.
 - **FR-008**: `plumb init` MUST refuse (exit 1, `init-exists`, nothing written) when the target
-  file exists, or when `--out` is absent and `plumb.toml` exists in the root or one of its
-  parents. In the parent case it names that file and says `--root` makes nesting explicit.
+  file (`--out`, relative to the working directory, or `<root>/plumb.toml`) exists, or, when
+  neither `--root` nor `--out` is given, when a parent of the working directory has
+  `plumb.toml`; the parent case names that file and says `--root` makes nesting explicit.
   `--out -` writes the draft to stdout and never refuses.
 - **FR-009**: The `init` result MUST list the path written, the groups (type, directory, file
-  count, adopt command), the exclusions, the number of draft entries, the skipped paths and the
+  count, adopt command), the exclusions, the number of draft entries, the skipped and `unparsed`
+  paths and the
   next steps: `plumb validate`, then `plumb skill onboard`. The adopt command of a group is
   `plumb adopt <type> <pattern>`: `'**/CLAUDE.md' '**/AGENTS.md' '**/GEMINI.md'` for
   `instructions` (listed first), `'*.md'` for the root, `'<dir>/**/*.md'` for a directory cut at
@@ -320,27 +361,29 @@ with `plumb.toml`; compare responses with golden files.
 - **FR-011**: `plumb adopt <doc-type> <pattern>...` MUST select the corpus files (in `[corpus]`
   scope) that match any pattern (glob syntax of `[corpus]`, corpus-relative) and have no `id`.
   A pattern that matches no corpus file is `adopt.no-match` (exit 1, nothing written). Files that
-  already have an `id` are listed as skipped.
+  already have an `id` (valid or not) are listed as skipped with it.
 - **FR-012**: The ID MUST be `<id_prefix>-<slug>`, where slug is `hints::slugify` of the file
-  stem. When this ID collides with an existing ID or another selected file's ID, every file
-  involved uses the slug of its corpus-relative path without extension. A slug longer than
-  `[id] slug_max_len` is cut at the last hyphen that fits. An ID that is still duplicate, or an
+  stem, cut to `[id] slug_max_len` at the last hyphen that fits (before any collision check).
+  When this ID collides with an existing ID or another selected file's ID, every file involved
+  uses the slug of its corpus-relative path without extension, cut the same way. An ID that is still duplicate, or an
   empty slug, is `adopt.collision` or `adopt.slug-empty` (exit 1, nothing written).
-- **FR-013**: For each file, adopt MUST write `id`, then `type`, then `title` (when the type
-  declares it and the file has none) as the first lines of the frontmatter, creating the block
-  when there is none. `title` is the plain text of the first heading of any level (ATX or
+- **FR-013**: For each file, adopt MUST write the missing keys among `id`, `type` and `title`
+  (`title` only when the type declares it), in that order, as the first lines of the frontmatter,
+  creating the block when there is none; a present `type` equal to `<doc-type>` stays where it
+  is. `title` is the plain text of the first heading of any level (ATX or
   setext, inline markup removed), else the file stem, as a double-quoted YAML string. All other bytes and the file's line endings stay unchanged.
 - **FR-014**: Adopt MUST be all or nothing. A file whose `type` differs from `<doc-type>` is
   `adopt.type-conflict`, a file with malformed frontmatter `adopt.frontmatter`, an unknown
   doc type a usage error (exit 2); each writes nothing. The result lists each file with its ID
   (JSON: `schemas/adopt.schema.json`).
-- **FR-015**: `plumb status` MUST gain two next-step kinds before `fix-findings`. `decide-schema`
-  applies when any `schema.draft` finding exists: the message gives their number, the command is
+- **FR-015**: `plumb status` MUST gain two next-step kinds after `fix-error` and before
+  `fix-findings`. `decide-schema` applies when any `schema.draft` finding exists (whatever was
+  touched): the message gives their number, the command is
   `plumb validate`. Otherwise `adopt` applies when any `frontmatter.missing` or `id.missing`
   finding exists: the message gives the number of files and lists their folders with counts in
   byte order (at most 10, then "and N more"), and says to run one `plumb adopt` per document type,
-  instruction files first; the command is `plumb validate`. Existing kinds and their order are
-  unchanged.
+  instruction files first; it counts the findings `fix-findings` would count (touched files after
+  a lock). The command is `plumb validate`. Existing kinds and their order are unchanged.
 
 **Shipped skills (US1: `onboard` printable; US3: the rest)**
 
@@ -370,17 +413,18 @@ with `plumb.toml`; compare responses with golden files.
   `schemas/skill.schema.json`.
 - **FR-024**: `plumb skill --install [--home <dir>] [--check]` MUST write
   `<home>/<dir>/plumb-<name>/SKILL.md` for every shipped skill and every user skill folder.
-  `<dir>` is each distinct project skill directory in the host registry, so a new host adds its
-  folder with no other change. The file holds frontmatter (`name: plumb-<name>`, `description`,
+  `<dir>` is each distinct `user_skill_dir` of the host registry (a new field, see
+  Clarifications), in byte order, so a new host adds its folder with no other change. The file holds frontmatter (`name: plumb-<name>`, `description`,
   `metadata: {generator: plumb, plumb-version: <version>}`) and then the body. `--home` defaults
   to `HOME`, or `USERPROFILE` on Windows. The command writes nothing outside these folders.
 - **FR-025**: Install MUST be all or nothing. A target `SKILL.md` without plumb's `metadata`
   exits 5 and nothing is written. Plumb-written `plumb-*` folders whose skill is no longer
   shipped are removed. `--check` writes nothing and exits 1 when any file is missing, differs
   or would be removed, listing them.
-- **FR-026**: There MUST be one source per passage. The repository skill's workflow, decision
-  rules and onboarding sections are generated from the same embedded fragments as the `edit`,
-  `relate` and `onboard` bodies. `docs/onboarding.md` equals `plumb skill onboard` (tested).
+- **FR-026**: There MUST be one source per passage. The repository skill's workflow and decision
+  rules sections and its mention-review steps are the same embedded fragments as in the `edit`
+  and `relate` bodies; its onboarding section gains one sentence pointing to
+  `plumb skill onboard` and otherwise stays byte-identical. `docs/onboarding.md` equals `plumb skill onboard` (tested).
 - **FR-027**: `plumb --help` MUST name `plumb skill` as the starting point for agents.
 
 **Shipped-text checks (all stories)**
