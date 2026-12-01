@@ -219,3 +219,150 @@ fn generated_broken_matches_manifest_via_cli() {
         "missing: {missing:#?}\nunexpected: {unexpected:#?}"
     );
 }
+
+// ---- 009: draft entries (spec FR-007, US1-3, US1-5; contracts/schema-toml.md) -------------
+
+/// `tests/fixtures/draft-schema/base/` with `drafts/plumb.toml` (four draft entries) in place.
+fn draft_schema() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("draft-schema/base"), dir.path());
+    std::fs::copy(
+        fixture_dir("draft-schema/drafts/plumb.toml"),
+        dir.path().join("plumb.toml"),
+    )
+    .unwrap();
+    dir
+}
+
+const DRAFT_FIX: &str = "decide, edit the table, then delete its draft line";
+
+fn draft_line(line: u32, question: &str, table: &str) -> String {
+    format!("plumb.toml:{line}: schema.draft: {question} [{table}] — fix: {DRAFT_FIX}\n")
+}
+
+/// The decided schema has no draft finding; each draft entry is one `schema.draft` finding with
+/// the key's line, the table as value and the question as message.
+#[test]
+fn draft_entries_are_findings() {
+    let base = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("draft-schema/base"), base.path());
+    let out = run_cli(&["validate"], base.path(), &WalkdirLister, None);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+
+    let dir = draft_schema();
+    let out = run_cli(&["validate"], dir.path(), &WalkdirLister, None);
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        [
+            draft_line(6, "Confirm the scope of the knowledge base.", "corpus"),
+            draft_line(29, "Say when a document is a rule.", "doc_types.rule"),
+            draft_line(
+                34,
+                "Say what the title records.",
+                "doc_types.rule.fields.title"
+            ),
+            draft_line(75, "Keep see-also or remove it.", "ref_types.see-also"),
+            "plumb validate: 4 findings in 2 files\n".to_string(),
+        ]
+        .concat()
+    );
+
+    let out = run_cli(
+        &["validate", "--format", "json"],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 1);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    let f = |line: u32, value: &str, message: &str| {
+        serde_json::json!({
+            "rule": "schema.draft",
+            "path": "plumb.toml",
+            "line": line,
+            "value": value,
+            "message": message,
+            "fix": DRAFT_FIX,
+            "related": [],
+            "escalation_question": null
+        })
+    };
+    assert_eq!(
+        v["result"]["findings"],
+        serde_json::json!([
+            f(6, "corpus", "Confirm the scope of the knowledge base."),
+            f(29, "doc_types.rule", "Say when a document is a rule."),
+            f(
+                34,
+                "doc_types.rule.fields.title",
+                "Say what the title records."
+            ),
+            f(75, "ref_types.see-also", "Keep see-also or remove it."),
+        ])
+    );
+    assert_eq!(
+        v["result"]["counts"],
+        serde_json::json!({"schema.draft": 4})
+    );
+    assert_eq!(v["complete"], true);
+}
+
+/// US1-5: removing one draft line removes exactly that finding; only the lines of the draft
+/// keys below it shift.
+#[test]
+fn removing_a_draft_line_removes_its_finding() {
+    let dir = draft_schema();
+    let path = dir.path().join("plumb.toml");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let removed = text.replacen("draft = \"Say when a document is a rule.\"\n", "", 1);
+    assert_ne!(removed, text);
+    std::fs::write(&path, removed).unwrap();
+    let out = run_cli(&["validate"], dir.path(), &WalkdirLister, None);
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        [
+            draft_line(6, "Confirm the scope of the knowledge base.", "corpus"),
+            draft_line(
+                33,
+                "Say what the title records.",
+                "doc_types.rule.fields.title"
+            ),
+            draft_line(74, "Keep see-also or remove it.", "ref_types.see-also"),
+            "plumb validate: 3 findings in 2 files\n".to_string(),
+        ]
+        .concat()
+    );
+}
+
+/// contracts/schema-toml.md: an empty or whitespace-only `draft` (or one that is not a string)
+/// is a schema error `invalid-value` at `<table>.draft` (exit 3).
+#[test]
+fn empty_draft_is_a_schema_error() {
+    for (bad, key) in [
+        ("draft = \"\"", "corpus.draft"),
+        ("draft = \"   \"", "corpus.draft"),
+        ("draft = 3", "corpus.draft"),
+    ] {
+        let dir = draft_schema();
+        let path = dir.path().join("plumb.toml");
+        let text = std::fs::read_to_string(&path).unwrap().replacen(
+            "draft = \"Confirm the scope of the knowledge base.\"",
+            bad,
+            1,
+        );
+        std::fs::write(&path, text).unwrap();
+        let out = run_cli(
+            &["validate", "--format", "json"],
+            dir.path(),
+            &WalkdirLister,
+            None,
+        );
+        assert_eq!(out.code, 3, "{bad}: {}", out.stdout);
+        let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+        assert_eq!(v["errors"].as_array().unwrap().len(), 1, "{bad}: {v}");
+        assert_eq!(v["errors"][0]["key"], key);
+        assert_eq!(v["errors"][0]["code"], "invalid-value");
+    }
+}

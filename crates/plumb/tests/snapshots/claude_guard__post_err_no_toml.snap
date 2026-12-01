@@ -4,7 +4,7 @@ expression: "format!(\"{text}{json}\")"
 ---
 == text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: absent
 -- stdout
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in the working directory `<dir>` or any of its parents (searched every directory up to `/`); pass --root <dir> in the hook command as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\""}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in the working directory `<dir>` or any of its parents (searched every directory up to `/`); pass --root <dir> in the hook command as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\"; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)"}}
 
 -- stderr
 
@@ -18,7 +18,7 @@ expression: "format!(\"{text}{json}\")"
     "claude": {
       "hookSpecificOutput": {
         "hookEventName": "PostToolUse",
-        "additionalContext": "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in the working directory `<dir>` or any of its parents (searched every directory up to `/`); pass --root <dir> in the hook command as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\""
+        "additionalContext": "plumb: ERROR — impact could not be computed: error (no-corpus): no plumb.toml in the working directory `<dir>` or any of its parents (searched every directory up to `/`); pass --root <dir> in the hook command as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\"; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)"
       }
     },
     "truncated": false,
@@ -31,7 +31,7 @@ expression: "format!(\"{text}{json}\")"
       "line": null,
       "key": null,
       "code": null,
-      "message": "no plumb.toml in the working directory `<dir>` or any of its parents (searched every directory up to `/`); pass --root <dir> in the hook command as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\"",
+      "message": "no plumb.toml in the working directory `<dir>` or any of its parents (searched every directory up to `/`); pass --root <dir> in the hook command as an absolute path, such as \"${CLAUDE_PROJECT_DIR}/<dir>\"; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)",
       "cwd": "<dir>",
       "resolved": null
     }

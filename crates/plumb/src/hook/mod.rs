@@ -60,14 +60,34 @@ pub struct HookOutput {
 /// `…`. Together with the few fixed head lines this bounds the part that is always kept.
 pub const MAX_LINE: usize = 500;
 
-fn clip(line: &str) -> String {
-    if line.chars().count() <= MAX_LINE {
-        line.to_string()
+/// The characters of `line` that count against [`MAX_LINE`]: 009 FR-001's setup sentence of a
+/// `no-corpus` error never counts and is never clipped, so every channel keeps it.
+fn visible_len(line: &str) -> usize {
+    let n = line.chars().count();
+    if line.contains(crate::context::NO_CORPUS_SETUP) {
+        n - crate::context::NO_CORPUS_SETUP.chars().count()
     } else {
-        let mut s: String = line.chars().take(MAX_LINE - 1).collect();
-        s.push('…');
-        s
+        n
     }
+}
+
+fn clip(line: &str) -> String {
+    if visible_len(line) <= MAX_LINE {
+        return line.to_string();
+    }
+    if let Some(at) = line.find(crate::context::NO_CORPUS_SETUP) {
+        // Clip the text before the sentence; the sentence and what follows it stay.
+        let (head, tail) = line.split_at(at);
+        let rest = tail.chars().count() - crate::context::NO_CORPUS_SETUP.chars().count();
+        let keep = MAX_LINE.saturating_sub(1 + rest);
+        let mut s: String = head.chars().take(keep).collect();
+        s.push('…');
+        s.push_str(tail);
+        return s;
+    }
+    let mut s: String = line.chars().take(MAX_LINE - 1).collect();
+    s.push('…');
+    s
 }
 
 /// Every line of a multi-line entry (a pair with its diff) clipped to [`MAX_LINE`].
@@ -265,7 +285,7 @@ fn error_text(
     lines: Vec<String>,
 ) -> (String, usize) {
     if let [one] = lines.as_slice()
-        && one.chars().count() <= MAX_LINE
+        && visible_len(one) <= MAX_LINE
     {
         return (format!("{prefix}{one}{suffix}"), 0);
     }
@@ -1009,5 +1029,24 @@ mod tests {
         assert!(text.starts_with("P: 1 error:\n"), "{text}");
         let (text, _) = error_text("P: ", ".", ":", vec!["a".into(), "b".into()]);
         assert!(text.starts_with("P: 2 errors:\n"), "{text}");
+    }
+
+    /// 009 FR-001: the setup sentence of a `no-corpus` error is never clipped or counted; the
+    /// text before it is clipped instead.
+    #[test]
+    fn the_setup_sentence_survives_clipping() {
+        use crate::context::NO_CORPUS_SETUP;
+        let short = format!("error (no-corpus): x{NO_CORPUS_SETUP}");
+        assert_eq!(clip(&short), short);
+        let long = format!(
+            "error (no-corpus): {}{NO_CORPUS_SETUP}. Fix it.",
+            "x".repeat(600)
+        );
+        let clipped = clip(&long);
+        assert!(
+            clipped.ends_with(&format!("…{NO_CORPUS_SETUP}. Fix it.")),
+            "{clipped}"
+        );
+        assert_eq!(visible_len(&clipped), MAX_LINE);
     }
 }

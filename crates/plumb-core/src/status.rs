@@ -11,6 +11,8 @@
 //! The next step (FR-036), the first that applies:
 //! 1. `fix-error`: some input could not be read (a schema error has no overview at all; the CLI
 //!    exits 3 before one exists);
+//! 2. `decide-schema` (009 FR-015): open `draft` entries of `plumb.toml` (`schema.draft`
+//!    findings that are not escalated; `plumb.toml` always counts as touched);
 //! 2. `fix-findings`: findings in files changed since the lock that are not escalated;
 //! 3. `review`: unresolved stale pairs;
 //! 4. `wait-on-user`: escalated pairs or findings, repeating the questions;
@@ -55,6 +57,8 @@ pub const NEXT_STEP_COMMANDS: [&str; 4] = [
 #[serde(rename_all = "kebab-case")]
 pub enum NextStepKind {
     FixError,
+    // 009 (FR-015): decide the open `draft` entries of plumb.toml.
+    DecideSchema,
     FixFindings,
     Review,
     WaitOnUser,
@@ -280,6 +284,22 @@ pub fn next_step(
             NextStepKind::FixError,
             "Fix the input errors listed with this overview: plumb could not read part of the knowledge base, so the overview may be incomplete.".into(),
             None,
+        );
+    }
+    let drafts = c
+        .findings
+        .iter()
+        .filter(|f| f.rule == crate::validate::finding::RuleCode::SchemaDraft)
+        .count();
+    if drafts > 0 {
+        return step(
+            NextStepKind::DecideSchema,
+            format!(
+                "Decide the {} in plumb.toml (schema.draft): {}answer its question, edit the table, then delete the draft line.",
+                plural(drafts, "draft entry", "draft entries"),
+                if drafts == 1 { "" } else { "for each one, " }
+            ),
+            Some("plumb validate"),
         );
     }
     if !c.findings.is_empty() {

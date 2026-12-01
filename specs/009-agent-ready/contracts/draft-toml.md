@@ -23,6 +23,10 @@ comma-separated and in byte order. Glob entries are escaped as FR-009 describes.
 
 `<kinds>` lists the kinds found, comma-separated, in the order date, string-list, scalar, other.
 
+Counts agree with their noun: `(<n> files)` and `of <n> files` are written `(1 file)` and
+`of 1 file` when `<n>` is 1 (decided while building US1; the same rule as every count in plumb's
+text output).
+
 The `[corpus]` question ends with one sentence for each list that is not empty:
 
 - "Files whose frontmatter type differs from their group: <paths>."

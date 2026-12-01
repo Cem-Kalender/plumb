@@ -38,7 +38,9 @@ Where refusals appear in JSON:
   ```text
   ; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)
   ```
-  Every golden that holds the no-corpus text is updated.
+  Every golden that holds the no-corpus text is updated. Where a channel clips long lines (the
+  hook adapters' 500-character line limit), the sentence is never clipped and does not count
+  against the limit: the text before it is clipped instead, so every channel keeps the pointer.
 - `validate`: findings with rule `schema.draft` (FR-007) use 001's Finding shape and renderer.
   The JSON includes at least `{"path": "plumb.toml", "line": <n>, "rule": "schema.draft",
   "value": "<table key>", "message": "<question>", "fix": "decide, edit the table, then delete its
@@ -57,11 +59,16 @@ Where refusals appear in JSON:
 ## Text output
 
 - `init`: `wrote <path>: <g> document types, <d> draft entries to decide`, then one line per
-  group `  <type>  <dir>  <n> files  <adopt command>` (the command is omitted in US1), one line per exclusion `  exclude <glob>`,
+  group `  <type>  <dir>  <n> files  <adopt command>` (the command is omitted in US1; counts agree
+  with their noun, `1 document type`, `1 draft entry`, `1 file`; the fallback `doc` group is
+  listed as `  doc  docs  0 files`), one line per exclusion `  exclude <glob>`,
   one line per skipped path `  skipped <path> (symbolic link)`, one per unparsed file
   `  unparsed <path> (frontmatter cannot be parsed)`,
   then one `next: <command>` line per `InitResult.next` entry. With `--out -`, stdout is the
-  draft only (no summary). With `--out -` in text mode, errors and the `skipped …` and
+  draft only (no summary). An `init-exists` refusal is one line
+  `plumb init: refused (init-exists): <message>`. A missing `--root` or a failed write (exit 5,
+  nothing written) has `result: null` in JSON (`schemas/init.schema.json` allows it) and the
+  error lines in text. With `--out -` in text mode, errors and the `skipped …` and
   `unparsed …` lines go to stderr (without `--out -` they are part of the stdout summary), so the output still says what was not processed; with `--out -` and `--format json`, the draft is in `result.text`.
 - `adopt`: refusals of kind `type.unknown` end with `; did you mean <suggestion>?`. One line per file `<path>: <id>`, skipped files `<path>: skipped (has id <id>)` or `<path>: skipped (instruction file; adopt it with a pattern naming it)`,
   refusals `<path>: <kind> <message>`, then `adopted <n> files` or `refused; nothing written`.

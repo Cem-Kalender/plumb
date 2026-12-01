@@ -160,6 +160,21 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     terms::check(docs, &mut pending);
     numbering::check(corpus, parsed, &mut pending);
     path_roots::check(corpus, &mut pending);
+    // 009 FR-007: every open draft entry of plumb.toml (path `plumb.toml`, always touched).
+    if let Ok(path) = RelPath::new(crate::SCHEMA_FILE) {
+        for d in &schema.drafts {
+            pending.push(Pending::plain(
+                Issue::new(
+                    RuleCode::SchemaDraft,
+                    d.line,
+                    d.table.clone(),
+                    d.question.clone(),
+                    "decide, edit the table, then delete its draft line",
+                )
+                .at(&path),
+            ));
+        }
+    }
 
     // Findings are final here; only now are hints computed and attached. Candidates come from
     // an index that yields only those within the hint distance, best first; each is checked

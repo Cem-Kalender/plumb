@@ -60,10 +60,12 @@ pub enum RuleCode {
     NumberingUnknownSection,
     /// 007 FR-022: a `[mentions] path_roots` directory contains no corpus file.
     PathRootUnknown,
+    /// 009 FR-007: a `draft` entry of `plumb.toml` that is not decided yet.
+    SchemaDraft,
 }
 
 impl RuleCode {
-    pub const ALL: [RuleCode; 45] = [
+    pub const ALL: [RuleCode; 46] = [
         RuleCode::FileEncoding,
         RuleCode::FrontmatterMissing,
         RuleCode::FrontmatterMalformed,
@@ -109,6 +111,7 @@ impl RuleCode {
         RuleCode::CitationUndefined,
         RuleCode::NumberingUnknownSection,
         RuleCode::PathRootUnknown,
+        RuleCode::SchemaDraft,
     ];
 
     /// The code as written in output, e.g. `ref.unknown-target`.
@@ -159,6 +162,7 @@ impl RuleCode {
             RuleCode::CitationUndefined => "citation.undefined",
             RuleCode::NumberingUnknownSection => "numbering.unknown-section",
             RuleCode::PathRootUnknown => "path-root.unknown",
+            RuleCode::SchemaDraft => "schema.draft",
         }
     }
 

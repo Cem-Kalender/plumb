@@ -32,6 +32,55 @@ own skill (a skill named `plumb`, written by `plumb guide` or `plumb plugin`), i
 authority on document types, fields, reference types and syntax; if not, \
 `plumb guide --out <file outside the repository>` writes it once `plumb.toml` exists.";
 
+/// `SkillResult.skills` entry.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct SkillEntry {
+    pub name: String,
+    pub description: String,
+}
+
+/// data-model.md `SkillResult`: the `result` of `plumb skill` (`schemas/skill.schema.json`).
+/// Every member is optional; only the current mode's members are non-null (list: `skills`;
+/// one skill: `name` and `body`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct SkillResult {
+    /// The skills in registry order (list).
+    pub skills: Option<Vec<SkillEntry>>,
+    /// The skill printed.
+    pub name: Option<String>,
+    /// Its body, byte-equal to the text output of `plumb skill <name>`.
+    pub body: Option<String>,
+}
+
+impl SkillResult {
+    /// The list result.
+    pub fn listing() -> SkillResult {
+        SkillResult {
+            skills: Some(
+                list()
+                    .iter()
+                    .map(|s| SkillEntry {
+                        name: s.name.to_string(),
+                        description: s.description.to_string(),
+                    })
+                    .collect(),
+            ),
+            ..SkillResult::default()
+        }
+    }
+
+    /// The result for one skill, `None` for an unknown name.
+    pub fn one(name: &str) -> Option<SkillResult> {
+        body(name).map(|b| SkillResult {
+            name: Some(name.to_string()),
+            body: Some(b),
+            ..SkillResult::default()
+        })
+    }
+}
+
 /// Every shipped skill, in registry order.
 pub fn list() -> &'static [Skill] {
     &SKILLS

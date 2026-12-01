@@ -358,7 +358,9 @@ with `plumb.toml`; compare responses with golden files.
   already have an `id` from another tool (adopt skips them; one without the type's prefix is an
   `id.format` finding to fix by hand or with `plumb rename-id`).
 - Two groups would get the same type name: FR-003's collision rule.
-- A symbolic link: not followed, listed in the result (`skipped`) and excluded (FR-006).
+- A symbolic link: not followed, listed in the result (`skipped`) and excluded (FR-006). Only
+  links that could put markdown in scope count: a link to a directory, or a link whose name ends
+  in `.md`; any other link is never a corpus file and is not listed (decided while building US1).
 - A folder name that `dir` cannot hold (`:` or `\`), or one with glob metacharacters or `'`:
   FR-003 and FR-009 handle these.
 - `plumb adopt` with a pattern that matches no corpus file: exit 1 (`adopt.no-match`).

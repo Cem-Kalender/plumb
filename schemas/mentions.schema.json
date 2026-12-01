@@ -518,7 +518,8 @@
         "numbering.unknown-register",
         "citation.undefined",
         "numbering.unknown-section",
-        "path-root.unknown"
+        "path-root.unknown",
+        "schema.draft"
       ]
     },
     "UnusedNotlink": {

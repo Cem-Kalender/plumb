@@ -2696,3 +2696,82 @@ fn sweep_007() {
         assert_eq!(&written[0], w);
     }
 }
+
+/// 009 (SC-004, FR-010): `plumb init` output and the written draft are byte-identical with the
+/// real and two shuffled listings, at 1 and 8 threads, for the repository fixture and every
+/// variant (the files git cannot hold are created as `cli_init.rs` does).
+#[test]
+fn sweep_009() {
+    use plumb::fs::WalkdirLister;
+    let prepare = |name: &str, dir: &std::path::Path| {
+        let src = if name == "repo" {
+            fixture_dir("agent-ready/repo")
+        } else {
+            fixture_dir("agent-ready/variants").join(name)
+        };
+        copy_dir(&src, dir);
+        let write = |rel: &str| {
+            let p = dir.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, "# Created\n").unwrap();
+        };
+        match name {
+            "repo" => {
+                for rel in [
+                    "build/out.md",
+                    "docs/scratch.md",
+                    "docs/guides/wip.draft.md",
+                    ".venv/lib/readme.md",
+                ] {
+                    write(rel);
+                }
+                #[cfg(unix)]
+                {
+                    std::os::unix::fs::symlink("overview.md", dir.join("docs/link-to-overview.md"))
+                        .unwrap();
+                    std::os::unix::fs::symlink("guides", dir.join("docs/linked-guides")).unwrap();
+                }
+            }
+            "ignored-only" => write("generated/out.md"),
+            "odd-folders" => write("[gen]/x.md"),
+            _ => {}
+        }
+    };
+    let listers: [(&dyn plumb::fs::Lister, Option<usize>); 4] = [
+        (&WalkdirLister, Some(1)),
+        (&common::ShuffledLister { seed: 0x9e37_79b9 }, Some(8)),
+        (&common::ShuffledLister { seed: 42 }, Some(1)),
+        (&WalkdirLister, Some(8)),
+    ];
+    for name in [
+        "repo",
+        "collisions",
+        "foreign-keys",
+        "ignored-only",
+        "malformed",
+        "mixed-kinds",
+        "odd-folders",
+        "reserved",
+    ] {
+        for args in [
+            &["init"][..],
+            &["init", "--format", "json"],
+            &["init", "--out", "-"],
+        ] {
+            let runs: Vec<(i32, String, String, Option<String>)> = listers
+                .iter()
+                .map(|(lister, threads)| {
+                    let dir = tempfile::tempdir().unwrap();
+                    prepare(name, dir.path());
+                    let out = common::run_cli(args, dir.path(), *lister, *threads);
+                    let draft = std::fs::read_to_string(dir.path().join("plumb.toml")).ok();
+                    (out.code, out.stdout, out.stderr, draft)
+                })
+                .collect();
+            assert!(runs[0].0 <= 1, "{name} {args:?}: {}", runs[0].1);
+            for r in &runs[1..] {
+                assert_eq!(&runs[0], r, "{name} {args:?}");
+            }
+        }
+    }
+}

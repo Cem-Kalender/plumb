@@ -507,7 +507,8 @@
         "numbering.unknown-register",
         "citation.undefined",
         "numbering.unknown-section",
-        "path-root.unknown"
+        "path-root.unknown",
+        "schema.draft"
       ]
     },
     "Location": {
@@ -699,6 +700,7 @@
       "type": "string",
       "enum": [
         "fix-error",
+        "decide-schema",
         "fix-findings",
         "review",
         "wait-on-user",

@@ -166,3 +166,66 @@ fn shipped_skills() {
     }
     assert_clean(failures);
 }
+
+/// 009 US1 texts: the no-corpus sentence, `init`'s next steps, its `init-exists` messages and
+/// the draft's header comment, the `--help` line for agents, and the `skill` tool description
+/// (the `onboard` body is checked by `shipped_skills`).
+#[test]
+fn us1_texts() {
+    let mut failures = Vec::new();
+    failures.extend(shipped_text::check_text(
+        "no-corpus sentence",
+        plumb::context::NO_CORPUS_SETUP,
+    ));
+    for c in plumb_core::draft::NEXT_STEPS {
+        match command(c) {
+            Some(m) => failures.extend(check(&m).err()),
+            None => failures.push(format!("init next step `{c}` is not one command")),
+        }
+    }
+    failures.extend(shipped_text::check_text(
+        "draft header",
+        plumb_core::draft::HEADER,
+    ));
+    failures.extend(shipped_text::check_text(
+        "after_help",
+        plumb::cli::AFTER_HELP,
+    ));
+    failures.extend(shipped_text::check_text(
+        "skill tool",
+        plumb_core::mcp_tools::SKILL_DESCRIPTION,
+    ));
+    // The init-exists messages, as `plumb init` prints them.
+    let parent = tempfile::tempdir().unwrap();
+    std::fs::write(parent.path().join("plumb.toml"), "").unwrap();
+    let sub = parent.path().join("sub");
+    std::fs::create_dir_all(&sub).unwrap();
+    let env = plumb::Env {
+        cwd: sub.clone(),
+        lister: &plumb::fs::WalkdirLister,
+        threads: None,
+        claude_project_dir: None,
+    };
+    let mut messages = Vec::new();
+    for args in [
+        &["plumb", "init", "--format", "json"][..],
+        &["plumb", "init", "--root", "..", "--format", "json"],
+    ] {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_eq!(plumb::run(args, &env, &mut out, &mut err), 1);
+        let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        messages.push(
+            v["result"]["refused"]["message"]
+                .as_str()
+                .unwrap()
+                .to_string(),
+        );
+    }
+    for m in &messages {
+        assert!(!mentions(m).is_empty(), "{m}");
+        failures.extend(shipped_text::check_text("init-exists", m));
+    }
+    assert!(!mentions(plumb::context::NO_CORPUS_SETUP).is_empty());
+    assert!(!mentions(plumb::cli::AFTER_HELP).is_empty());
+    assert_clean(failures);
+}

@@ -123,6 +123,8 @@ Every command accepts `--format json` (a stable, versioned envelope; schemas in 
 
 | Command | Purpose |
 |---------|---------|
+| `init [--out <path>\|-] [--depth <n>]` | Draft `plumb.toml` for a repository without one: a document type per folder that holds markdown, fields from the frontmatter keys in use, exclusions for dot folders, git-ignored paths and symbolic links, and a `draft` entry at every spot that needs a decision (reported by `validate` as `schema.draft` until removed). Needs no `plumb.toml`; refuses when one exists. |
+| `skill [<name>]` | plumb's workflow skills, embedded in the binary: list them, or print one (`plumb skill onboard` sets plumb up in a repository). Needs no `plumb.toml`. |
 | `validate` | Report every finding (schema, references, markers, anchors, constraints, cycles, terms, acks). |
 | `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file, ID or section, direct and transitive. |
 | `requirements <target> [--soft]` | What a file, ID or section must stay consistent with (its hard dependencies), with their current text. |
@@ -147,7 +149,8 @@ are resolved against), `--project-dir <dir>` (hooks and MCP; overrides `CLAUDE_P
 version).
 
 `plumb status` picks its next step by a fixed rule, the first that applies: fix the input errors;
-fix the validation findings in files changed since the last lock; review the unresolved
+decide the open `draft` entries of a drafted `plumb.toml` (`schema.draft` findings); fix the
+validation findings in files changed since the last lock; review the unresolved
 dependents; wait on the user's decision on the escalated items (the questions are repeated); run
 `plumb lock` (nothing is open but the lock is missing or out of date); nothing to do. The caveat
 of an acknowledgement stays listed until `plumb ack --prune` removes the acknowledgement;
@@ -173,7 +176,12 @@ escalations that no longer apply are listed with `plumb escalate --prune` as the
   [JSON output](specs/002-agent-context/contracts/output-json.md),
   [files](specs/002-agent-context/contracts/files.md),
   [MCP](specs/002-agent-context/contracts/mcp.md),
-  [plugin](specs/002-agent-context/contracts/plugin.md)
+  [plugin](specs/002-agent-context/contracts/plugin.md); 009 amendments:
+  [CLI](specs/009-agent-ready/contracts/cli.md),
+  [the draft `plumb.toml`](specs/009-agent-ready/contracts/draft-toml.md),
+  [`plumb.toml`: the `draft` key and `schema.draft`](specs/009-agent-ready/contracts/schema-toml.md),
+  [MCP](specs/009-agent-ready/contracts/mcp.md),
+  [skills](specs/009-agent-ready/contracts/skills.md)
 - Specifications: [001](specs/001-plumb-consistency-cli/spec.md),
   [002 agent context](specs/002-agent-context/spec.md); [changelog](CHANGELOG.md)
 

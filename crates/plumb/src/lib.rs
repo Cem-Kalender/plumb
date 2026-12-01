@@ -129,6 +129,11 @@ pub(crate) fn dispatch(
     err: &mut dyn Write,
 ) -> i32 {
     match &cli.command {
+        Command::Init {
+            out: out_arg,
+            depth,
+        } => commands::init::run(cli, env, out_arg.as_deref(), *depth as usize, out, err),
+        Command::Skill { name } => commands::skill::run(cli, name.as_deref(), out),
         Command::Validate => commands::validate::run(cli, env, out),
         Command::Impact {
             target,

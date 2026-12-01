@@ -355,3 +355,125 @@ fn mentions_change_neither_check_nor_the_stop_hook() {
         std::fs::read(plain.path().join("plumb.lock")).is_ok()
     );
 }
+
+// ---- 009: draft entries block (spec FR-007; contracts/cli.md "Changed outputs") -----------
+
+/// `draft-schema/base/` locked, then `drafts/plumb.toml` put in place: no corpus file touched.
+fn locked_with_drafts() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("draft-schema/base"), dir.path());
+    let out = run_cli(&["lock"], dir.path(), &WalkdirLister, None);
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    std::fs::copy(
+        fixture_dir("draft-schema/drafts/plumb.toml"),
+        dir.path().join("plumb.toml"),
+    )
+    .unwrap();
+    dir
+}
+
+const DRAFT_FIX: &str = "decide, edit the table, then delete its draft line";
+
+/// `plumb.toml` always counts as touched: the draft entries block `check` and `lock` although
+/// no corpus file changed since the lock.
+#[test]
+fn draft_entries_block_check_and_lock() {
+    let dir = locked_with_drafts();
+    let entry = |line: u32, q: &str, table: &str| {
+        format!(
+            "- fix: plumb.toml:{line}: schema.draft: {q} [{table}] — fix: {DRAFT_FIX} | plumb escalate --finding plumb.toml --rule schema.draft --value {table} --question \"…\"\n"
+        )
+    };
+    let out = run_cli(&["check"], dir.path(), &WalkdirLister, None);
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        [
+            "plumb: you cannot finish yet.\n".to_string(),
+            "For each validation finding below: (1) fix it; or (2) if only the user can decide, escalate it with the question for the user: plumb escalate --finding <path> --rule <rule> --value <value> --question \"…\".\n".to_string(),
+            "Fix the 4 validation findings in files you changed:\n".to_string(),
+            entry(6, "Confirm the scope of the knowledge base.", "corpus"),
+            entry(29, "Say when a document is a rule.", "doc_types.rule"),
+            entry(34, "Say what the title records.", "doc_types.rule.fields.title"),
+            entry(75, "Keep see-also or remove it.", "ref_types.see-also"),
+            "plumb check: blocked — 0 unresolved dependents, 4 validation findings in files changed since the last lock\n".to_string(),
+        ]
+        .concat()
+    );
+
+    let out = run_cli(
+        &["check", "--format", "json"],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 1);
+    let v: Value = serde_json::from_str(&out.stdout).unwrap();
+    let f = |line: u32, value: &str, message: &str| {
+        json!({
+            "rule": "schema.draft", "path": "plumb.toml", "line": line, "value": value,
+            "message": message, "fix": DRAFT_FIX, "related": [], "escalation_question": null
+        })
+    };
+    assert_eq!(
+        v["result"],
+        json!({
+            "outcome": "blocked",
+            "unresolved": [],
+            "findings": [
+                f(6, "corpus", "Confirm the scope of the knowledge base."),
+                f(29, "doc_types.rule", "Say when a document is a rule."),
+                f(34, "doc_types.rule.fields.title", "Say what the title records."),
+                f(75, "ref_types.see-also", "Keep see-also or remove it."),
+            ],
+            "escalated_pairs": [],
+            "escalated_findings": [],
+            "new_caveats": [],
+            "untouched_findings": 0
+        })
+    );
+
+    let lock = std::fs::read(dir.path().join("plumb.lock")).unwrap();
+    let out = run_cli(&["lock"], dir.path(), &WalkdirLister, None);
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    assert_eq!(std::fs::read(dir.path().join("plumb.lock")).unwrap(), lock);
+}
+
+/// An escalated draft entry waits on the user (exit 6), like any escalated finding.
+#[test]
+fn escalated_draft_entry_waits_on_the_user() {
+    let dir = locked_with_drafts();
+    let path = dir.path().join("plumb.toml");
+    let mut text = std::fs::read_to_string(&path).unwrap();
+    for line in [
+        "draft = \"Confirm the scope of the knowledge base.\"\n",
+        "draft = \"Say what the title records.\"\n",
+        "draft = \"Keep see-also or remove it.\"\n",
+    ] {
+        text = text.replacen(line, "", 1);
+    }
+    std::fs::write(&path, text).unwrap();
+    let out = run_cli(
+        &[
+            "escalate",
+            "--finding",
+            "plumb.toml",
+            "--rule",
+            "schema.draft",
+            "--value",
+            "doc_types.rule",
+            "--question",
+            "Which documents are rules?",
+        ],
+        dir.path(),
+        &WalkdirLister,
+        None,
+    );
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    let out = run_cli(&["check"], dir.path(), &WalkdirLister, None);
+    assert_eq!(out.code, 6, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        "plumb: waiting on your decision — the agent escalated 1 item to you. plumb lock and the CI checks keep failing until each one is updated, acknowledged or fixed:\n- plumb.toml:28: schema.draft [doc_types.rule]: Which documents are rules?\nplumb check: waiting on the user — 1 escalated item the user must decide, nothing else is open\n"
+    );
+}

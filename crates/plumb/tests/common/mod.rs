@@ -11,16 +11,15 @@ pub mod shipped_text;
 use std::path::{Path, PathBuf};
 
 use plumb::Env;
-use plumb::fs::{Listed, Lister, WalkdirLister};
+use plumb::fs::{Listed, Lister, TreeEntry, WalkdirLister};
 
 /// A listing permuted by a seeded xorshift (no RNG crate needed; reproducible).
 pub struct ShuffledLister {
     pub seed: u64,
 }
 
-impl Lister for ShuffledLister {
-    fn list(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<Listed> {
-        let mut v = WalkdirLister.list(root, prune);
+impl ShuffledLister {
+    fn shuffle<T>(&self, v: &mut [T]) {
         let mut x = self.seed | 1;
         for i in (1..v.len()).rev() {
             x ^= x << 13;
@@ -28,6 +27,20 @@ impl Lister for ShuffledLister {
             x ^= x << 17;
             v.swap(i, (x % (i as u64 + 1)) as usize);
         }
+    }
+}
+
+impl Lister for ShuffledLister {
+    fn list(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<Listed> {
+        let mut v = WalkdirLister.list(root, prune);
+        self.shuffle(&mut v);
+        v
+    }
+
+    /// 009: the no-follow tree listing of `plumb init`, shuffled the same way.
+    fn list_tree(&self, root: &Path, prune: &dyn Fn(&Path) -> bool) -> Vec<TreeEntry> {
+        let mut v = plumb::fs::walk_tree(root, prune);
+        self.shuffle(&mut v);
         v
     }
 }

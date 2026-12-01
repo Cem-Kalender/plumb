@@ -10,11 +10,20 @@ pub enum Format {
     Json,
 }
 
+/// 009 FR-027: the starting point for agents, after the top-level help.
+pub const AFTER_HELP: &str = "Agents: start with `plumb skill` (workflow skills; `plumb skill onboard` when the repository has no plumb.toml).";
+
+/// The names of the shipped skills (009 FR-023): any other name is a usage error.
+fn skill_names() -> clap::builder::PossibleValuesParser {
+    clap::builder::PossibleValuesParser::new(plumb_core::skills::list().iter().map(|s| s.name))
+}
+
 #[derive(Debug, Parser)]
 #[command(
     name = "plumb",
     version,
-    about = "Deterministic consistency checks for markdown knowledge bases"
+    about = "Deterministic consistency checks for markdown knowledge bases",
+    after_help = AFTER_HELP
 )]
 pub struct Cli {
     /// Corpus root (default: nearest ancestor of the working directory containing plumb.toml).
@@ -48,6 +57,26 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Draft plumb.toml for a repository without one: document types from the folders that hold
+    /// markdown, fields from the frontmatter keys in use, and a `draft` entry at every spot that
+    /// needs a decision (009). The directory is --root (relative to the working directory, no
+    /// plumb.toml needed), else the working directory.
+    Init {
+        /// Where to write the draft, relative to the working directory (default
+        /// <root>/plumb.toml); `-` writes it to stdout.
+        #[arg(long, value_name = "PATH")]
+        out: Option<String>,
+        /// Folders deeper than this many segments belong to their ancestor's document type.
+        #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u32).range(1..))]
+        depth: u32,
+    },
+    /// plumb's workflow skills (009): without a name, list them; with a name, print that skill.
+    /// Needs no plumb.toml.
+    Skill {
+        /// The skill to print.
+        #[arg(value_parser = skill_names())]
+        name: Option<String>,
+    },
     /// Report every finding.
     Validate,
     /// Dependents of a file ID, file path or section address.
@@ -308,6 +337,8 @@ impl Command {
     /// The command name as written in output envelopes.
     pub fn name(&self) -> &'static str {
         match self {
+            Command::Init { .. } => "init",
+            Command::Skill { .. } => "skill",
             Command::Validate => "validate",
             Command::Impact { .. } => "impact",
             Command::Requirements { .. } => "requirements",

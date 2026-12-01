@@ -60,6 +60,8 @@ deleted-target rule-a e7ba696ce0bafeaa
 deleted-target rule-a#kept 51592796ffab4341
 deleted-target rule-b 27a5bbf9ca0eb3b6
 deleted-target rule-b#moved 938c5ce2e9aafecd
+draft-schema/base reg-privacy ebf8833ecd147265
+draft-schema/base rule-retention ad91fd6eaef78beb
 escalate-s5/base def-credit-note 3b500c2b91035b7a
 escalate-s5/base def-due-date a55223f17cdd5e4b
 escalate-s5/base def-grace-period 5546cc09b57be407

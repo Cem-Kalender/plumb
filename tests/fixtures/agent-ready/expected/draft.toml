@@ -1,0 +1,93 @@
+# Draft written by `plumb init`. Decide every `draft` entry, edit the table, then delete the
+# `draft` line. `plumb validate` lists the open ones; `plumb skill onboard` has the steps.
+schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["**/.*/**", "**/.*", "build/**", "docs/guides/wip.draft.md", "docs/link-to-overview.md", "docs/linked-guides/**", "docs/scratch.md"]
+draft = "Confirm the scope: exclude generated, vendored and throw-away files; keep the knowledge to keep consistent. Files whose frontmatter type differs from their group: docs/decisions/0003-report-cache.md."
+
+[doc_types.billing]
+description = "Markdown files in `services/billing` and below (3 files)."
+draft = "Say what these documents are and when to use this type; rename, merge with another type, or exclude the folder."
+id_prefix = "billing"
+dir = "services/billing"
+[doc_types.billing.fields.title]
+description = "Title of the document, from its first heading."
+required = true
+kind = "string"
+
+[doc_types.decisions]
+description = "Markdown files in `docs/decisions` and below (4 files)."
+draft = "Say what these documents are and when to use this type; rename, merge with another type, or exclude the folder."
+id_prefix = "decisions"
+dir = "docs/decisions"
+[doc_types.decisions.fields.date]
+description = "Frontmatter key found in 4 of 4 files."
+draft = "Say what this field records."
+required = false
+kind = "date"
+[doc_types.decisions.fields.status]
+description = "Frontmatter key found in 4 of 4 files."
+draft = "Say what this field records."
+required = false
+kind = "string"
+[doc_types.decisions.fields.title]
+description = "Title of the document, from its first heading."
+required = true
+kind = "string"
+
+[doc_types.doc]
+description = "Markdown files in the repository root (1 file)."
+draft = "Say what these documents are and when to use this type; rename, merge with another type, or exclude the folder."
+id_prefix = "doc"
+dir = "."
+[doc_types.doc.fields.title]
+description = "Title of the document, from its first heading."
+required = true
+kind = "string"
+
+[doc_types.docs]
+description = "Markdown files in `docs` (1 file)."
+draft = "Say what these documents are and when to use this type; rename, merge with another type, or exclude the folder."
+id_prefix = "docs"
+dir = "docs"
+[doc_types.docs.fields.title]
+description = "Title of the document, from its first heading."
+required = true
+kind = "string"
+
+[doc_types.guides]
+description = "Markdown files in `docs/guides` and below (3 files)."
+draft = "Say what these documents are and when to use this type; rename, merge with another type, or exclude the folder."
+id_prefix = "guides"
+dir = "docs/guides"
+[doc_types.guides.fields.tags]
+description = "Frontmatter key found in 1 of 3 files."
+draft = "Say what this field records."
+required = false
+kind = "string-list"
+[doc_types.guides.fields.title]
+description = "Title of the document, from its first heading."
+required = true
+kind = "string"
+
+[doc_types.instructions]
+description = "Agent instruction files (CLAUDE.md, AGENTS.md, GEMINI.md) in any folder (3 files)."
+draft = "Confirm: instruction files point agents to the documents they must read."
+id_prefix = "instructions"
+dir = "."
+[doc_types.instructions.fields.title]
+description = "Title of the document, from its first heading."
+required = true
+kind = "string"
+
+[ref_types.requires]
+description = "The source depends on the target."
+draft = "Keep, rename or replace; hard means a change in the target may require changing the source."
+class = "hard"
+
+[ref_types.see-also]
+description = "Related reading."
+draft = "Keep, rename or replace; soft references never make anything stale."
+class = "soft"

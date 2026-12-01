@@ -38,8 +38,9 @@ pub fn parse_schema(text: &str) -> Result<Schema, Vec<SchemaError>> {
         }
     };
     let mut cx = Cx::default();
-    let schema = cx.schema(&table);
+    let mut schema = cx.schema(&table);
     if cx.errors.is_empty() {
+        schema.drafts = draft_lines(text, std::mem::take(&mut cx.drafts));
         Ok(schema)
     } else {
         cx.errors.sort();
@@ -51,6 +52,54 @@ pub fn parse_schema(text: &str) -> Result<Schema, Vec<SchemaError>> {
 #[derive(Default)]
 struct Cx {
     errors: Vec<SchemaError>,
+    /// 009: the `draft` entries found, as (table key segments, question).
+    drafts: Vec<(Vec<String>, String)>,
+}
+
+/// 009 research R3: the line of every `draft` key, from a second, spanned parse that runs only
+/// when there is a draft entry. Entries come back in line order.
+fn draft_lines(text: &str, drafts: Vec<(Vec<String>, String)>) -> Vec<super::DraftEntry> {
+    use toml::de::{DeTable, DeValue};
+    if drafts.is_empty() {
+        return Vec::new();
+    }
+    let lines = crate::parse::lines::LineIndex::new(text);
+    let spanned = DeTable::parse(text).ok();
+    let line_of = |path: &[String]| -> u32 {
+        let Some(root) = &spanned else { return 1 };
+        let mut table: &DeTable<'_> = root.get_ref();
+        for seg in path {
+            let next = table
+                .iter()
+                .find(|(k, _)| k.get_ref().as_ref() == seg.as_str())
+                .and_then(|(_, v)| match v.get_ref() {
+                    DeValue::Table(t) => Some(t),
+                    _ => None,
+                });
+            match next {
+                Some(t) => table = t,
+                None => return 1,
+            }
+        }
+        table
+            .iter()
+            .find(|(k, _)| k.get_ref().as_ref() == "draft")
+            .map_or(1, |(k, _)| lines.line(k.span().start))
+    };
+    let mut out: Vec<super::DraftEntry> = drafts
+        .into_iter()
+        .map(|(path, question)| super::DraftEntry {
+            line: line_of(&path),
+            table: path
+                .iter()
+                .map(|seg| super::toml_key(seg))
+                .collect::<Vec<_>>()
+                .join("."),
+            question,
+        })
+        .collect();
+    out.sort_by(|a, b| a.line.cmp(&b.line).then_with(|| a.table.cmp(&b.table)));
+    out
 }
 
 /// `doc_types.*.dir` must be a relative path that stays inside the corpus: not empty, not
@@ -233,6 +282,23 @@ impl Cx {
         }
     }
 
+    /// 009 FR-007: an optional `draft` key in a table: a string that is not empty after
+    /// trimming (otherwise `invalid-value` at `<prefix>.draft`). `path` is the table's key
+    /// segments.
+    fn draft(&mut self, prefix: &str, table: &Table, path: &[&str]) {
+        match table.get("draft") {
+            None => {}
+            Some(Value::String(q)) if !q.trim().is_empty() => self
+                .drafts
+                .push((path.iter().map(|s| s.to_string()).collect(), q.clone())),
+            Some(_) => self.err(
+                join(prefix, "draft"),
+                "invalid-value",
+                "must be a non-empty string: the question to decide (delete the line once it is decided)",
+            ),
+        }
+    }
+
     fn name(&mut self, key: &str, name: &str, what: &str) {
         if !is_slug(name) {
             self.err(
@@ -287,7 +353,8 @@ impl Cx {
                 exclude: vec![],
             },
             Some(t) => {
-                self.unknown_keys("corpus", t, &["include", "exclude"]);
+                self.unknown_keys("corpus", t, &["include", "exclude", "draft"]);
+                self.draft("corpus", t, &["corpus"]);
                 CorpusDef {
                     include: self
                         .string_list("corpus", t, "include")
@@ -354,6 +421,7 @@ impl Cx {
             mentions,
             view,
             numberings,
+            drafts: Vec::new(),
         }
     }
 
@@ -1236,7 +1304,12 @@ impl Cx {
                 self.err(key, "invalid-value", "must be a table");
                 continue;
             };
-            self.unknown_keys(&key, t, &["description", "id_prefix", "dir", "fields"]);
+            self.unknown_keys(
+                &key,
+                t,
+                &["description", "id_prefix", "dir", "fields", "draft"],
+            );
+            self.draft(&key, t, &["doc_types", name]);
             let description = self.string(&key, t, "description", true);
             let id_prefix = self.string(&key, t, "id_prefix", true);
             if let Some(p) = &id_prefix {
@@ -1259,7 +1332,7 @@ impl Cx {
                     format!("dir `{d}` {reason}"),
                 );
             }
-            let fields = self.fields(&key, t, terms);
+            let fields = self.fields(&key, name, t, terms);
             if let (Some(description), Some(id_prefix), Some(dir)) = (description, id_prefix, dir) {
                 out.insert(
                     name.clone(),
@@ -1293,6 +1366,7 @@ impl Cx {
     fn fields(
         &mut self,
         key: &str,
+        type_name: &str,
         t: &Table,
         terms: Option<&TermsDef>,
     ) -> BTreeMap<String, FieldDef> {
@@ -1315,7 +1389,12 @@ impl Cx {
                 self.err(fkey, "invalid-value", "must be a table");
                 continue;
             };
-            self.unknown_keys(&fkey, ft, &["description", "required", "kind", "values"]);
+            self.unknown_keys(
+                &fkey,
+                ft,
+                &["description", "required", "kind", "values", "draft"],
+            );
+            self.draft(&fkey, ft, &["doc_types", type_name, "fields", fname]);
             let description = self.string(&fkey, ft, "description", true);
             let required = self.bool(&fkey, ft, "required", false);
             let kind_name = self.string(&fkey, ft, "kind", true);
@@ -1407,7 +1486,8 @@ impl Cx {
                 self.err(key, "invalid-value", "must be a table");
                 continue;
             };
-            self.unknown_keys(&key, t, &["description", "class", "allow_cycles"]);
+            self.unknown_keys(&key, t, &["description", "class", "allow_cycles", "draft"]);
+            self.draft(&key, t, &["ref_types", name]);
             let description = self.string(&key, t, "description", true);
             let class = match self.string(&key, t, "class", true).as_deref() {
                 Some("hard") => Some(RefClass::Hard),
@@ -1602,6 +1682,39 @@ mod tests {
                 assert_eq!(r.unwrap_err()[0].code, "invalid-path");
             }
         }
+    }
+
+    /// 009 FR-007: `draft` entries in the four tables, in line order, with their table keys
+    /// (quoted where not bare) and lines; the decided schema has none.
+    #[test]
+    fn draft_entries_in_line_order() {
+        assert!(parse_schema(EXAMPLE).unwrap().drafts.is_empty());
+        let text = EXAMPLE
+            .replace(
+                "[doc_types.rule.fields.title]\n",
+                "[doc_types.rule.fields.\"Last Updated\"]\ndescription = \"d\"\nkind = \"date\"\ndraft = \"q3\"\n[doc_types.rule.fields.title]\n",
+            )
+            .replace(
+                "exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]\n",
+                "exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]\ndraft = \"q1\"\n",
+            )
+            .replace("class = \"soft\"\n\n[[constraints]]", "class = \"soft\"\ndraft = \"q4\"\n\n[[constraints]]")
+            .replace("id_prefix = \"rule\"\n", "id_prefix = \"rule\"\ndraft = \"q2\"\n");
+        let s = parse_schema(&text).unwrap();
+        let got: Vec<(&str, u32, &str)> = s
+            .drafts
+            .iter()
+            .map(|d| (d.table.as_str(), d.line, d.question.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("corpus", 6, "q1"),
+                ("doc_types.rule", 30, "q2"),
+                ("doc_types.rule.fields.\"Last Updated\"", 35, "q3"),
+                ("ref_types.see-also", 79, "q4"),
+            ]
+        );
     }
 
     #[test]

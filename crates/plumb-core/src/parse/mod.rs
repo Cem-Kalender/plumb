@@ -729,7 +729,7 @@ fn assign_owners(
 /// `refs`: a map from reference type to a list of targets (contracts/markers.md, research R5).
 /// A file whose first line is `---` attempted frontmatter even if pulldown-cmark did not
 /// recognize a metadata block. Explain why it failed instead of reporting it as missing.
-fn unrecognized_frontmatter(content: &str) -> Option<Issue> {
+pub(crate) fn unrecognized_frontmatter(content: &str) -> Option<Issue> {
     let lines: Vec<&str> = content.lines().collect();
     if lines.first().map(|l| l.trim_end()) != Some("---") {
         return None;

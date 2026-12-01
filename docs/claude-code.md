@@ -3,8 +3,9 @@
 `plumb plugin` generates everything an agent in Claude Code needs to work with a plumb corpus:
 the post-edit and stop hooks ([hooks.md](hooks.md)), the schema guide as a skill, and the
 `plumb` MCP server with one tool per command (`status`, `check`, `validate`, `impact`,
-`requirements`, `stale`, `ack`, `escalate`, `new`, `link`, `rename_id`, `lock`, and from 003
-`coverage`, `mentions`, `ref_profile`). The files are
+`requirements`, `stale`, `ack`, `escalate`, `new`, `link`, `rename_id`, `lock`, from 003
+`coverage`, `mentions`, `ref_profile`, and from 009 `skill`, which returns plumb's workflow
+skills and works without a corpus). The files are
 generated from `plumb.toml`, the corpus root and the plumb version only, committed with the
 repository, and checked in CI with `--check` (spec FR-045–FR-047, contracts/plugin.md).
 
