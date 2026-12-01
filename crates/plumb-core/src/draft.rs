@@ -23,6 +23,9 @@ pub const INSTRUCTION_FILES: [&str; 3] = ["CLAUDE.md", "AGENTS.md", "GEMINI.md"]
 const RESERVED_TYPES: [&str; 2] = ["doc", "instructions"];
 
 /// The two dot-path exclusions every draft starts with (FR-006).
+/// The most paths one `[corpus]` draft sentence lists before counting the rest.
+const LIST_MAX: usize = 10;
+
 pub const DOT_EXCLUDES: [&str; 2] = ["**/.*/**", "**/.*"];
 
 /// The next steps of every `init` result (FR-009).
@@ -364,7 +367,19 @@ pub fn build(input: &Input) -> (String, InitResult) {
         .flat_map(|(r, n)| r.files.iter().map(move |i| (*i, n.as_str())))
         .chain(instructions.iter().map(|i| (*i, "instructions")))
         .collect();
-    let list = |paths: Vec<&str>| paths.join(", ");
+    // At most LIST_MAX paths per sentence, so a large repository does not get a draft line of
+    // thousands of paths; the rest are counted (contracts/draft-toml.md).
+    let list = |paths: Vec<&str>| {
+        if paths.len() <= LIST_MAX {
+            paths.join(", ")
+        } else {
+            format!(
+                "{}, and {} more",
+                paths[..LIST_MAX].join(", "),
+                paths.len() - LIST_MAX
+            )
+        }
+    };
     let differs: Vec<&str> = files
         .iter()
         .enumerate()
@@ -759,6 +774,40 @@ mod tests {
             let schema = parse_schema(&text).unwrap_or_else(|e| panic!("{e:?}\n{text}"));
             assert_eq!(schema.drafts.len(), result.drafts, "{text}");
         }
+    }
+
+    /// A `[corpus]` draft sentence lists at most `LIST_MAX` paths and counts the rest, so a
+    /// large repository whose files carry ids from another tool keeps a short draft line.
+    #[test]
+    fn long_path_lists_are_counted() {
+        let files: Vec<FileFacts> = (0..25)
+            .map(|i| facts(&format!("notes/n{i:02}.md"), "---\nid: KB-1\n---\n# N\n"))
+            .collect();
+        let input = Input {
+            files,
+            depth: 2,
+            ..Input::default()
+        };
+        let (text, _) = build(&input);
+        let listed: Vec<String> = (0..LIST_MAX).map(|i| format!("notes/n{i:02}.md")).collect();
+        let expected = format!(
+            " Files that already have an id from another tool (adopt skips them; an id without the type's prefix is an id.format finding): {}, and 15 more.",
+            listed.join(", ")
+        );
+        assert!(text.contains(&expected), "{text}");
+        assert!(!text.contains("notes/n10.md"), "{text}");
+        parse_schema(&text).unwrap();
+        // Up to LIST_MAX paths are all listed, without a count.
+        let input = Input {
+            files: (0..LIST_MAX)
+                .map(|i| facts(&format!("notes/n{i:02}.md"), "---\nid: KB-1\n---\n# N\n"))
+                .collect(),
+            depth: 2,
+            ..Input::default()
+        };
+        let (text, _) = build(&input);
+        assert!(text.contains("notes/n09.md."), "{text}");
+        assert!(!text.contains("more."), "{text}");
     }
 
     /// FR-010: the draft does not depend on the order of the input lists.

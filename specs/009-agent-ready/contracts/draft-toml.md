@@ -33,6 +33,7 @@ The `[corpus]` question ends with one sentence for each list that is not empty:
 - "Files that use refs, which plumb reads as references: <paths>."
 - "Folders that cannot be a type directory (they contain : or \\) and are excluded: <paths>."
 - "Files that already have an id from another tool (adopt skips them; an id without the type's prefix is an id.format finding): <paths>." (from US2; in US1 the sentence ends after "another tool" with ": <paths>.")
+- In each of these sentences `<paths>` lists at most 10 paths in byte order; with more, the first 10 are followed by ", and <n> more".
 
 ## Example
 
