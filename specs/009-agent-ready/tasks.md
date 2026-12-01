@@ -37,7 +37,7 @@ Fixtures are synthetic. Before every commit, run the lead's confidentiality grep
 - [ ] T002 [P] Create the synthetic fixture `tests/fixtures/agent-ready/` as plan.md "Fixture"
   lists it: `repo/` (no `plumb.toml`), `variants/` and `README.md`. The README says the fixture
   is synthetic and what each file exercises. It also lists the files the tests create at run
-  time: symlinks, ignored files and CRLF files.
+  time: symlinks, ignored files (including `.venv/`) and CRLF files.
 
 ---
 
@@ -77,7 +77,7 @@ a draft that parses, the draft findings and the next step.
 
 - [ ] T006 [P] [US1] Write `crates/plumb/tests/cli_init.rs`. It covers:
   - text and JSON goldens of `plumb init` on `repo/`, with the draft compared to
-    `tests/fixtures/agent-ready/expected/plumb.toml` (contracts/draft-toml.md);
+    `tests/fixtures/agent-ready/expected/draft.toml` (contracts/draft-toml.md);
   - `plumb validate` on `repo/` after `init`, compared to `expected/validate-after-init.txt`;
   - every case in the spec's Edge Cases list that concerns `init`, using `variants/`;
   - gitignore handling (FR-002, FR-006):
@@ -91,6 +91,10 @@ a draft that parses, the draft findings and the next step.
     - `--root .` or `--out <new file>` under a parent corpus: exit 0;
   - `--out -` in text and JSON;
   - `--depth 0` exits 2, and a `--root` that does not exist exits 5;
+  - a non-UTF-8 byte in a markdown body: exit 5;
+  - `tests/fixtures/agent-ready/` is skipped like `schema-errors` by
+    `fixture_schemas_extend_the_example_schema` in `crates/plumb-core/tests/schema.rs` (the
+    draft does not extend the example schema);
   - malformed frontmatter: draft written, `unparsed` listed, `complete: false`, exit 1; with
     `--out -` in text mode the `unparsed` line goes to stderr;
   - `CLAUDE.md` symlinked to `AGENTS.md`: the instructions adopt command names only
@@ -103,7 +107,9 @@ a draft that parses, the draft findings and the next step.
     `<path>/**`), and `validate` after `init` reports nothing below them;
   - the non-UTF-8 path case runs on Linux only (`#[cfg(target_os = "linux")]`).
 - [ ] T007 [P] [US1] Write the draft-entry tests:
-  - `tests/fixtures/draft-schema/`: a decided schema, plus a variant with draft entries;
+  - `tests/fixtures/draft-schema/`: a decided schema, plus a variant with draft entries (both
+    extend `examples/schema/plumb.toml`, or are listed in `DELIBERATE_DEVIATIONS` in
+    `crates/plumb-core/tests/schema.rs`);
   - `crates/plumb/tests/cli_validate.rs`:
     - `schema.draft` findings with line and value, in text and JSON;
     - removing one `draft` line removes exactly that finding and shifts only the lines of the
@@ -120,14 +126,14 @@ a draft that parses, the draft findings and the next step.
     `claude_guard__cwd_post_without_project_dir.snap`;
   - the MCP session `tests/fixtures/mcp/session-errors.jsonl`;
   - the quoted example in `docs/hooks.md`.
-- [ ] T009 [US1] (after T006, which writes `expected/plumb.toml`) Write the list and print part of `crates/plumb/tests/cli_skill.rs`:
+- [ ] T009 [US1] (after T006, which writes `expected/draft.toml`) Write the list and print part of `crates/plumb/tests/cli_skill.rs`:
   - `plumb skill` lists the registered skills with their descriptions (`onboard` in US1);
   - `plumb skill onboard` prints the body;
   - an unknown name exits 2;
   - `plumb --help` contains the `after_help` line (FR-027);
   - every body starts with its title, then the preamble, and holds no version number;
   - no whole code span in a body equals a type or field name from
-    `tests/fixtures/agent-ready/expected/plumb.toml` (written by T006). Exempt are plumb's own
+    `tests/fixtures/agent-ready/expected/draft.toml` (written by T006). Exempt are plumb's own
     vocabulary (command and MCP tool names, the kinds `string`, `string-list`, `date`, `enum`)
     and the fixed draft names (`instructions`, `doc`, `title`, `requires`, `see-also`). Example
     names that must not appear: `decisions`, `billing`;
@@ -147,7 +153,8 @@ a draft that parses, the draft findings and the next step.
     passes a body longer than 9,000 characters through the `skill` result builder;
   - with `--expect-version` set to another version, the mismatch line precedes the body in
     `content[0]`;
-  - each serialized skill result stays under 002's `JSON_CAP`.
+  - a size guard: each shipped skill body stays under 9,000 characters, so the exemption from
+    002's caps never matters in practice;
 - [ ] T013 [P] [US1] Add these texts to `shipped_text_commands.rs`:
   - the no-corpus sentence;
   - `InitResult.next`;
@@ -191,7 +198,7 @@ a draft that parses, the draft findings and the next step.
 - [ ] T018 [US1] Write `crates/plumb/src/commands/init.rs`:
   - the no-follow walk (research R1, R8a), through a `list_tree` method of the `Lister` trait
     in `crates/plumb/src/fs.rs` that reports symlinks;
-  - the gitignore matcher and frontmatter-only reads;
+  - the gitignore matcher, frontmatter-only parsing and a whole-file UTF-8 check (research R9);
   - the root and parent checks, with data-model.md `InitResult.refused` for `init-exists`;
   - `--out` and the result (FR-008, FR-009).
 
@@ -218,7 +225,8 @@ a draft that parses, the draft findings and the next step.
 - [ ] T022 [US1] Update schemas and docs:
   - add `schemas/init.schema.json`;
   - regenerate every `schemas/*.schema.json` that embeds the rule-code or next-step enum, and
-    update the schema generation test in `crates/plumb-core`;
+    add the `init` (`Envelope<InitResult>`) and `skill` (`Envelope<SkillResult>`) entries to
+    `generated()` in `crates/plumb-core/tests/json_schema.rs`;
   - document the `init` and `skill` (list, print) exit codes in `docs/exit-codes.md` (the
     `schema.draft` rule is documented in contracts/schema-toml.md);
   - add `init` and `skill` to the README Commands table, and link this feature's contracts
@@ -282,7 +290,7 @@ a draft that parses, the draft findings and the next step.
   - touched files after a lock;
   - an escalated draft plus files without an ID gives `adopt` (FR-015 order);
   - text and JSON goldens.
-- [ ] T026 [P] [US2] Update `tests/fixtures/agent-ready/expected/plumb.toml` and the
+- [ ] T026 [P] [US2] Update `tests/fixtures/agent-ready/expected/draft.toml` and the
   `cli_init.rs` goldens to the US2 draft, with hand-written adopt commands, including for the
   folder variants with `'`, `[a]` and `{b}`. For each listed command, assert that running it
   selects exactly its group. Add an `adopt` case to `sweep_009` in
@@ -346,7 +354,8 @@ binary, and one source feeds every channel.
     `errors[]`.
 - [ ] T031 [P] [US3] Write `crates/plumb/tests/skills_docs.rs` (FR-026):
   - `docs/onboarding.md` equals `plumb skill onboard`;
-  - the `edit` and `relate` bodies contain the shared fragments byte for byte;
+  - the `edit`, `relate` and `onboard` bodies contain the shared fragments byte for byte (the
+    mention review in `relate` and `onboard`, the rules in `edit` and `relate`);
   - the repository skill with the pointer sentence removed equals its pre-009 text, kept as
     the reference in `tests/fixtures/guide/pre-009-SKILL.md` (copied before the goldens are
     updated).
@@ -383,7 +392,7 @@ binary, and one source feeds every channel.
     `Command.Skill.home`; FR-024, FR-025).
   - Results use data-model.md `SkillResult.files`, with the six install `action` values, and
     `SkillResult.check`.
-  - Extend `schemas/skill.schema.json` (with its entry in `crates/plumb-core/tests/json_schema.rs`
+  - Extend `schemas/skill.schema.json` (regenerated through `crates/plumb-core/tests/json_schema.rs`
     and the `skill` outputSchema in the `tools/list` goldens), and document the install and check exit codes in
     `docs/exit-codes.md`.
 - [ ] T036 [US3] Add `relate`, `edit` and `maintain` to `SKILLS` (the `skill` tool's enum grows:
@@ -405,7 +414,8 @@ binary, and one source feeds every channel.
     host, it states whether user-level `.agents/skills` or `.claude/skills` loading is
     documented or unverified.
 
-**Checkpoint**: US1–US3 pass independently; SC-002, SC-003 and SC-006 hold.
+**Checkpoint**: US1–US3 pass independently; SC-002 and SC-006 hold, and SC-003 holds for the
+texts present so far.
 
 ---
 

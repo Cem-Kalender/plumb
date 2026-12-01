@@ -28,7 +28,9 @@ is exactly one of these directives expands to the named text; no other templatin
 | `{{rules}}` | `guide::RULES` (rules 1–5, fixed part) | repository skill |
 | `{{mention-review}}` | the mention-review steps of `guide::onboarding` in the `Access::Mcp` wording (CLI command and MCP tool), without list numbers; `guide.rs` adds its numbers 2-4 around it, so the repository skill stays byte-identical | repository skill |
 
-Each body starts with `# plumb: <title>` and then `{{preamble}}`.
+Each body starts with `# plumb: <title>` and then `{{preamble}}`. `relate` includes `{{rules}}`
+(its mention review cites decision rule 5); `onboard`'s mention-review step is
+`{{mention-review}}`, never a second copy.
 
 ## Preamble (FR-021)
 
@@ -36,7 +38,7 @@ Each body starts with `# plumb: <title>` and then `{{preamble}}`.
 > `plumb`, written by `plumb guide` or `plumb plugin`), it is the authority on document types,
 > fields, reference types and syntax; if not, `plumb guide --out <file outside the repository>`
 > writes it once `plumb.toml` exists. If you read this from an installed skill file, run
-> `plumb skill --install --check` once per session; on exit 1 run `plumb skill --install` and
+> `plumb skill --install --check` once per session; on exit 1 run `plumb skill --install` (on exit 5, tell the user the file it names) and
 > read the skill again.
 
 ## Coverage per skill

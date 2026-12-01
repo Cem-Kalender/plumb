@@ -57,12 +57,12 @@ Where refusals appear in JSON:
 ## Text output
 
 - `init`: `wrote <path>: <g> document types, <d> draft entries to decide`, then one line per
-  group `  <type>  <dir>  <n> files  <adopt command>`, one line per exclusion `  exclude <glob>`,
+  group `  <type>  <dir>  <n> files  <adopt command>` (the command is omitted in US1), one line per exclusion `  exclude <glob>`,
   one line per skipped path `  skipped <path> (symbolic link)`, one per unparsed file
   `  unparsed <path> (frontmatter cannot be parsed)`,
   then one `next: <command>` line per `InitResult.next` entry. With `--out -`, stdout is the
-  draft only (no summary). In text mode, errors and the `skipped …` and `unparsed …` lines go to
-  stderr, so the output still says what was not processed; with `--out -` and `--format json`, the draft is in `result.text`.
+  draft only (no summary). With `--out -` in text mode, errors and the `skipped …` and
+  `unparsed …` lines go to stderr (without `--out -` they are part of the stdout summary), so the output still says what was not processed; with `--out -` and `--format json`, the draft is in `result.text`.
 - `adopt`: refusals of kind `type.unknown` end with `; did you mean <suggestion>?`. One line per file `<path>: <id>`, skipped files `<path>: skipped (has id <id>)` or `<path>: skipped (instruction file; adopt it with a pattern naming it)`,
   refusals `<path>: <kind> <message>`, then `adopted <n> files` or `refused; nothing written`.
 - `skill`: list: `<name>  <description>` per line; one: the body; install:

@@ -42,7 +42,8 @@ files, and `SKILL.md` files below the home directory.
 - `skills_docs.rs`: `docs/onboarding.md` and fragment identity;
 - `shipped_text_commands.rs`: FR-030;
 - `agent_ready_e2e.rs`: FR-031;
-- `mcp_skill.rs`: US1 (`skill` tool) and US4 (instructions).
+- `mcp_skill.rs`: US1 (`skill` tool) and US4 (instructions);
+- `us1_path.rs`: SC-001.
 
 **Target Platform**: as before (five release targets; `USERPROFILE` on Windows).
 
@@ -174,7 +175,7 @@ Synthetic only.
   - `docs/guides/` with two files of the same stem in different folders below `guides`;
   - `docs/overview.md`;
   - `services/billing/AGENTS.md` and `services/billing/docs/` (cut by depth);
-  - `.github/notes.md`, a git-ignored dot folder `.venv/`, a git-ignored `build/out.md`, a git-ignored single file
+  - `.github/notes.md`, a git-ignored dot folder `.venv/` (created at run time), a git-ignored `build/out.md`, a git-ignored single file
     `docs/scratch.md`, a root `.gitignore`, and a nested `docs/guides/.gitignore` with a `!`
     negation;
   - a symlink to a file and a symlink to a directory, both created by the test;
@@ -201,7 +202,9 @@ Synthetic only.
   - `plumb.toml.patch`: draft entries decided;
   - `frontmatter.patch`: the foreign `type: adr` key renamed;
   - `review.jsonl`: the review decisions.
-- `expected/` holds goldens per step.
+- `expected/` holds goldens per step. The expected draft is `expected/draft.toml`, not
+  `plumb.toml`, so the tests that scan `tests/fixtures/**/plumb.toml` do not take it for a
+  corpus.
 
 `tests/fixtures/draft-schema/` holds a decided schema and a variant with draft entries, for the
 `schema.draft` tests.

@@ -378,7 +378,7 @@ with `plumb.toml`; compare responses with golden files.
   MUST end with one byte-identical sentence, appended to the error's own message with `; ` (before
   any text a hook or MCP wrapper adds): to set plumb up here, run `plumb skill onboard` for the
   steps and `plumb init` for a draft schema (MCP: the `skill` tool).
-- **FR-002** (a `--root` that does not exist is exit 5, `input`): `plumb init [--out <path>] [--depth <n>]` MUST draft `plumb.toml` for the
+- **FR-002** (a `--root` that does not exist is exit 5, `input`): `plumb init [--root <dir>] [--out <path>] [--depth <n>]` MUST draft `plumb.toml` for the
   directory `--root` names (a plain directory relative to the working directory, without corpus
   resolution), or else the working directory. It lists files without following
   symbolic links. A path is excluded when any segment starts with `.` or a `.gitignore` file
@@ -552,8 +552,10 @@ init-to-status path and the adopt chain run end to end.)**
 - **FR-030**: A test MUST extract every command mention from every shipped text: a code span or
   code block line that starts with `plumb ` (with a space), with its subcommand path and `--flags`. Each one is
   checked against the clap definition: the subcommand exists, and each flag is a flag of that
-  subcommand or a global flag, and every positional clap requires is present (as a value or a
-  `<placeholder>`). Shipped texts include `docs/onboarding.md`, `README.md` and the repository
+  subcommand or a global flag, and, when the mention has anything after the subcommand path,
+  every positional clap requires is present (as a value or a `<placeholder>`); a bare
+  `plumb <command>` is a reference to the command and is checked for existence only. A mention
+  of root flags only (`plumb --version`) is checked against the root command. Shipped texts include `docs/onboarding.md`, `README.md` and the repository
   skill generated for every fixture schema that parses. Any mismatch fails the test, which names the text and
   the mention.
 - **FR-031**: A test MUST run every step of every shipped skill end to end on a synthetic

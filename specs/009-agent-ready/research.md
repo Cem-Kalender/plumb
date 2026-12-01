@@ -113,7 +113,8 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
   joins `\`-continued lines, splits words shell-like, stops at a word starting with `#`, stops at `|`, `>`, `<`-placeholders count as positionals, and takes
   the subcommand path (`hook <host> <event>` included) and every `--flag` (before `=`). It
   checks them against `Cli::command()` (clap `CommandFactory`): subcommand found, every long flag
-  defined on it or global, and every required positional present as a value or a `<placeholder>`.
+  defined on it or global, and, unless the mention is a bare `plumb <command>` reference, every required positional present
+  as a value or a `<placeholder>`; root-flag-only mentions are checked against the root command.
   The same helper records the commands run by the end-to-end scenarios
   (they run through `plumb::run` with argument vectors), so FR-031 compares the two sets.
 - **Texts scanned**: every shipped skill body, the repository skill for every fixture schema that parses
@@ -133,7 +134,9 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
 
 ## R9 Performance
 
-- **Decision**: `plumb init` reads frontmatter only (the YAML block, not the markdown body) and
+- **Decision**: `plumb init` parses frontmatter only (the YAML block, not the markdown body),
+  checks the whole file for valid UTF-8 (a byte scan, so a bad byte in the body is exit 5 as in
+  `validate`), and
   never descends into ignored directories. `draft::build` gets a case in
   `crates/plumb-core/benches/wallclock.rs` (local, SC-005 on the generated 2,000-file corpus) and
   in `crates/plumb-core/benches/instructions.rs` (the gungraun merge gate); the whole command,
