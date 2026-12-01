@@ -22,6 +22,8 @@ plumb-core.workspace = true
 clap.workspace = true
 walkdir.workspace = true
 globset.workspace = true
+# 009 research R1: git-compatible `.gitignore` matching for the `plumb init` draft.
+ignore.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 rayon.workspace = true

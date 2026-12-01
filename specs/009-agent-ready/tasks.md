@@ -31,10 +31,10 @@ Fixtures are synthetic. Before every commit, run the lead's confidentiality grep
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the `ignore` dependency (gitignore matcher, research R1) in `Cargo.toml`
+- [X] T001 Add the `ignore` dependency (gitignore matcher, research R1) in `Cargo.toml`
   `[workspace.dependencies]` and `crates/plumb/Cargo.toml`. Give R1's one-line reason as a
   comment and in the commit message; the PR description repeats it (Dependency gate).
-- [ ] T002 [P] Create the synthetic fixture `tests/fixtures/agent-ready/` as plan.md "Fixture"
+- [X] T002 [P] Create the synthetic fixture `tests/fixtures/agent-ready/` as plan.md "Fixture"
   lists it: `repo/` (no `plumb.toml`), `variants/` and `README.md`. The README says the fixture
   is synthetic and what each file exercises. It also lists the files the tests create at run
   time: symlinks, ignored files (including `.venv/`) and CRLF files.
