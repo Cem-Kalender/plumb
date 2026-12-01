@@ -403,6 +403,11 @@ impl Access {
     }
 }
 
+/// 009 FR-026: the one sentence the repository skill's onboarding section gains, pointing to the
+/// shipped onboarding skill. The section is otherwise unchanged.
+pub const ONBOARD_POINTER: &str = "For setting plumb up from a repository without `plumb.toml`, \
+run `plumb skill onboard` (MCP: the `skill` tool) for the steps.";
+
 /// 006 FR-047 (contracts/mcp.md "Guide sections" 1, 2 and 4): onboarding an existing
 /// knowledge base with the review workflow, not-a-link records, and plumb's block in
 /// instruction files. Fixed text (Principle II); the MCP guide adds the tool names. Steps 2-4
@@ -416,6 +421,7 @@ fn onboarding(s: &mut String, access: Access) {
     let _ = write!(
         s,
         "## Onboarding an existing knowledge base\n\n\
+         {ONBOARD_POINTER}\n\n\
          1. Include the instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and the like) in \
          the knowledge base: like every document they need frontmatter with an ID and a type.\n\
          2. {review}\n\

@@ -205,6 +205,7 @@ fn us1_texts() {
         lister: &plumb::fs::WalkdirLister,
         threads: None,
         claude_project_dir: None,
+        home: None,
     };
     let mut messages = Vec::new();
     for args in [
@@ -236,6 +237,7 @@ fn run_json(args: &[&str], cwd: &Path) -> (i32, serde_json::Value) {
         lister: &plumb::fs::WalkdirLister,
         threads: None,
         claude_project_dir: None,
+        home: None,
     };
     let mut full = vec!["plumb", "--format", "json"];
     full.extend_from_slice(args);
@@ -347,5 +349,26 @@ fn us2_texts() {
     let step = v["result"]["next_step"]["message"].as_str().unwrap();
     assert!(!mentions(step).is_empty(), "{step}");
     failures.extend(shipped_text::check_text("adopt next step", step));
+    assert_clean(failures);
+}
+
+/// 009 US3 texts: the `skill-foreign` and `no-home` messages, the `--check` summaries and the
+/// repository skill's pointer sentence (the `relate`, `edit` and `maintain` bodies are checked
+/// by `shipped_skills`).
+#[test]
+fn us3_texts() {
+    use plumb::commands::skill;
+    let mut failures = Vec::new();
+    for (name, text) in [
+        ("skill-foreign", skill::SKILL_FOREIGN),
+        ("no-home", skill::NO_HOME),
+        ("check mismatch", skill::CHECK_MISMATCH),
+        ("onboard pointer", plumb_core::guide::ONBOARD_POINTER),
+    ] {
+        assert!(!mentions(text).is_empty(), "{name}");
+        failures.extend(shipped_text::check_text(name, text));
+    }
+    failures.extend(shipped_text::check_text("check match", skill::CHECK_MATCH));
+    assert_eq!(plumb_core::skills::list().len(), 4);
     assert_clean(failures);
 }

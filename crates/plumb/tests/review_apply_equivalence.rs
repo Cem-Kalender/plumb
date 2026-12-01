@@ -266,6 +266,7 @@ fn stdin_equals_file() {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: None,
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = plumb::run_io(

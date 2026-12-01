@@ -69,6 +69,7 @@ fn run_in(args: &[&str], cwd: &Path, cpd: Option<&Path>, stdin: &str) -> Out {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: cpd.map(Path::to_path_buf),
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];

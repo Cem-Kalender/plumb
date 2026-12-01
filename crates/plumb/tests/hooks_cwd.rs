@@ -81,6 +81,7 @@ fn run_with(r: &Run<'_>, lister: &dyn Lister, threads: Option<usize>) -> String 
         lister,
         threads,
         claude_project_dir: r.project_dir.map(Path::to_path_buf),
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];

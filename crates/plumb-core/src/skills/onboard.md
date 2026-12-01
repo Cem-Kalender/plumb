@@ -91,6 +91,8 @@ document, section or path:
 
 {{mention-review}}
 
+Delete `review.jsonl` once it is applied; it is not part of the knowledge base.
+
 ## 7. Lock
 
 Run `plumb check`, then `plumb lock`. The lock records the reviewed state; later changes are
@@ -99,11 +101,29 @@ checked against it.
 ## 8. Connect the agent
 
 Restart an MCP server for plumb that was started before `plumb init`: its instructions are fixed
-when it starts. Then run `plumb plugin` to connect the agent host (`plumb plugin --host all` for
-every host plumb knows); it writes the hooks, the MCP server and the repository's own skill,
-generated from `plumb.toml`.
+when it starts. Then run `plumb plugin --project`. For Claude Code it writes a plugin (hooks
+after each edit and at the end of a turn, the MCP server, and the repository's own skill,
+generated from `plumb.toml`) and the repository settings that enable it for everyone; plain
+`plumb plugin` writes only the plugin folder, which Claude Code does not load by itself. Run
+`plumb plugin --project --host all` instead to connect every host plumb knows.
+
+For an agent host that `plumb plugin --host` does not know (an unknown value lists the known
+ones), copy the output of `plumb skill edit` into the instruction file that host reads at the
+start of every session. Without hooks nothing stops that agent from finishing with open items,
+so CI (step 9) is the backstop.
 
 ## 9. CI
 
-Run `plumb check` and `plumb lock --check` in CI, so a change that leaves the knowledge base
-inconsistent or the lock out of date fails the build.
+Commit `plumb.toml`, `plumb.lock`, `plumb.snapshot`, the `plumb.acks`, `plumb.escalations` and
+`plumb.notlinks` files that exist, and what `plumb plugin` wrote. Run `plumb check` and
+`plumb lock --check` in CI, so a change that leaves the knowledge base inconsistent or the lock
+out of date fails the build; the `plumb-maintain` skill (`plumb skill maintain`) lists the full
+set of CI checks.
+
+## 10. Skills for every session
+
+Run `plumb skill --install`. It writes plumb's skills (`plumb-onboard`, `plumb-relate`,
+`plumb-edit`, `plumb-maintain`) into the user-level skill folders of the agent hosts plumb knows,
+so every session in every repository has them. From now on, follow `plumb-edit` for every change
+to a document and `plumb-maintain` for schema changes, upgrades and CI (without the installed
+skills: `plumb skill edit`, `plumb skill maintain`).

@@ -69,6 +69,7 @@ pub fn effective_env<'a>(cli: &Cli, env: &Env<'a>) -> Env<'a> {
         lister: env.lister,
         threads: env.threads,
         claude_project_dir: env.claude_project_dir.clone(),
+        home: env.home.clone(),
     }
 }
 

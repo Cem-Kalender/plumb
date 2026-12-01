@@ -89,12 +89,25 @@ pub enum Command {
         #[arg(required = true, num_args = 1.., value_name = "PATTERN", value_parser = corpus_glob)]
         patterns: Vec<String>,
     },
-    /// plumb's workflow skills (009): without a name, list them; with a name, print that skill.
-    /// Needs no plumb.toml.
+    /// plumb's workflow skills (009): without a name, list them; with a name, print that skill;
+    /// with --install, write them into every user-level skill folder (`<home>/.claude/skills`,
+    /// `<home>/.agents/skills`). Needs no plumb.toml.
     Skill {
         /// The skill to print.
-        #[arg(value_parser = skill_names())]
+        #[arg(value_parser = skill_names(), conflicts_with_all = ["install", "check", "home"])]
         name: Option<String>,
+        /// Write every skill as `<home>/<folder>/plumb-<name>/SKILL.md`; removes plumb's skills
+        /// that are no longer shipped; never overwrites a SKILL.md that plumb did not write.
+        #[arg(long)]
+        install: bool,
+        /// With --install: write nothing; exit 1 when an installed skill is missing, differs or
+        /// would be removed.
+        #[arg(long, requires = "install")]
+        check: bool,
+        /// With --install: the home directory, relative to the working directory (default: HOME,
+        /// or USERPROFILE on Windows).
+        #[arg(long, requires = "install", value_name = "DIR")]
+        home: Option<PathBuf>,
     },
     /// Report every finding.
     Validate,

@@ -77,4 +77,10 @@ Where refusals appear in JSON:
   that matches only files adopt skips is not `adopt.no-match`; a pattern that is not a glob in the
   `[corpus]` syntax is a usage error (exit 2) (decided while building US2).
 - `skill`: list: `<name>  <description>` per line; one: the body; install:
-  `<action> <path>` per file, then `installed <n> skills in <k> folders` or the check summary.
+  `<action> <path>` per file, then `installed <n> skills in <k> folders` or the check summary
+  (`the installed skills match this plumb`, or `the installed skills differ from this plumb: run
+  `plumb skill --install``). `--check` lists every planned file, the matching ones as
+  `unchanged` (decided while building US3). Errors (exit 5) are `error_line`s with `result:
+  null` in JSON; a `--home` that is not an existing directory is `no-home` too, and a target
+  `SKILL.md` that is a symbolic link (or a `plumb-<name>` entry that is not a directory) counts as
+  foreign (decided while building US3).

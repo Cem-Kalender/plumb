@@ -70,6 +70,7 @@ fn stop(args: &[&str], cwd: &Path) -> common::Output {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: None,
+        home: None,
     };
     let (mut o, mut e) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];

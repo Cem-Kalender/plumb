@@ -48,6 +48,7 @@ pub static HOST: Host = Host {
     }],
     marker: Some("cursor_version"),
     own_stop_probe: Some(own_stop_probe),
+    user_skill_dir: Some(".agents/skills"),
 };
 
 /// The stop payload must be a JSON object; `status` and `loop_count` are not read (FR-012).

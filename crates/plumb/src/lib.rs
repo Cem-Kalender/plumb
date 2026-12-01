@@ -35,6 +35,9 @@ pub struct Env<'a> {
     /// `CLAUDE_PROJECT_DIR` as set by the agent environment (read by `hook` only; 002 FR-029).
     /// `--project-dir` overrides it.
     pub claude_project_dir: Option<PathBuf>,
+    /// The home directory (`HOME`, or `USERPROFILE` on Windows), read by `plumb skill --install`
+    /// only, and only when `--home` is absent (009 FR-024, FR-051).
+    pub home: Option<PathBuf>,
 }
 
 /// Run plumb with `args` (including the program name) and an empty stdin. Returns the exit
@@ -136,7 +139,13 @@ pub(crate) fn dispatch(
         Command::Adopt { doc_type, patterns } => {
             commands::adopt::run(cli, env, doc_type, patterns, out)
         }
-        Command::Skill { name } => commands::skill::run(cli, name.as_deref(), out),
+        Command::Skill {
+            install: true,
+            check,
+            home,
+            ..
+        } => commands::skill::run_install(cli, env, *check, home.as_deref(), out),
+        Command::Skill { name, .. } => commands::skill::run(cli, name.as_deref(), out),
         Command::Validate => commands::validate::run(cli, env, out),
         Command::Impact {
             target,

@@ -13,6 +13,9 @@
 //!
 //! Rewritten in 009 US2 (FR-015): `status` of the fixtures with files without an ID, whose next
 //! step is now `adopt` (before `fix-findings`); no exit code changed.
+//!
+//! Rewritten in 009 US3 (FR-026): `guide` of every corpus, whose skill file gains the one
+//! sentence pointing to `plumb skill onboard`; no exit code changed.
 
 mod common;
 

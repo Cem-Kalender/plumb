@@ -68,6 +68,12 @@ platform), so the tests create them in a temporary copy and assert that they exi
   to `kind`, as the `[corpus]` draft entry asks (without it, `plumb adopt decisions` refuses the
   file with `adopt.type-conflict`).
 
+- `review.jsonl`: the decisions of the mention review on the adopted repository (US3,
+  `agent_ready_e2e.rs`): every suggestion of `plumb mentions --review`, twelve accepted with a
+  reference type (`requires` along the chain 0003 → 0002 → 0001, so the edit scenario has a
+  passed-on pair) and one rejected (the README naming the overview, later linked by the relate
+  scenario, which leaves a not-a-link record for `plumb notlink --prune`).
+
 ## `expected/`
 
 Hand-written goldens per step. The expected draft is `expected/draft.toml`, not `plumb.toml`, so

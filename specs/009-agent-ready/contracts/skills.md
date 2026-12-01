@@ -41,6 +41,15 @@ Each body starts with `# plumb: <title>` and then `{{preamble}}`. `relate` inclu
 > `plumb skill --install --check` once per session; on exit 1 run `plumb skill --install` (on exit 5, tell the user the file it names) and
 > read the skill again.
 
+## Texts set while building US3
+
+- The pointer sentence (FR-026), `guide::ONBOARD_POINTER`: "For setting plumb up from a
+  repository without `plumb.toml`, run `plumb skill onboard` (MCP: the `skill` tool) for the
+  steps." It follows the heading of the onboarding section in both access variants.
+- The `skill` tool description names `edit`, `relate` and `maintain` too.
+- `edit` and `relate` end with `{{rules}}`; `edit` holds `{{workflow}}` after its start-of-session
+  step.
+
 ## Coverage per skill
 
 Required topics are FR-020's lists; FR-022 for `onboard`. Every command a body names is checked

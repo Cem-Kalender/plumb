@@ -44,6 +44,7 @@ pub static HOST: Host = Host {
     ],
     marker: Some("timestamp"),
     own_stop_probe: Some(own_stop_hook_present),
+    user_skill_dir: Some(".agents/skills"),
 };
 
 /// The hook file plumb owns.

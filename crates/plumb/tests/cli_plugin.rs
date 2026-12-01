@@ -28,6 +28,7 @@ fn run(dir: &Path, args: &[&str]) -> Out {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: None,
+        home: None,
     };
     let mut full = vec!["plumb"];
     full.extend_from_slice(args);

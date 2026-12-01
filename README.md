@@ -59,6 +59,11 @@ archive per platform, named `plumb-<version>-<target>`, and a `SHA256SUMS` file:
    (the path you installed it to; harmless when the flag is not set), or start it once and allow
    it under System Settings → Privacy & Security → Open Anyway.
 6. Check: `plumb --version`.
+7. Install plumb's workflow skills for your agents: `plumb skill --install`. It writes
+   `plumb-onboard`, `plumb-relate`, `plumb-edit` and `plumb-maintain` into `~/.claude/skills`
+   and `~/.agents/skills` (only plumb's own `plumb-*` folders; a `SKILL.md` plumb did not write is
+   never overwritten). Run it again after every upgrade; `plumb skill --install --check` exits 1
+   while the installed skills differ from the binary.
 
 ### From source
 
@@ -66,33 +71,42 @@ Developed and tested with Rust 1.100:
 
 ```sh
 cargo install --path crates/plumb --locked
+plumb skill --install
 ```
 
 ## Set up
 
-Onboarding a repository that already has markdown files? Follow
-[docs/onboarding.md](docs/onboarding.md): survey, schema, IDs, links, lock, connect, with the
-commands for each step.
+plumb sets itself up; an agent needs only the binary. In a repository with markdown files and no
+`plumb.toml`, any plumb command names the starting point:
 
-1. Write `plumb.toml` at the root of your knowledge base: start from
-   [examples/schema/plumb.toml](examples/schema/plumb.toml) and describe your document types,
-   reference types and fields (every entry needs a description; agents read them).
-   Agent instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) are documents like any other
-   when the knowledge base is the repository root: give each frontmatter (`id`, `type:
-   instructions`, `title`) before its text. `plumb plugin` writes its block into `AGENTS.md` and
+1. `plumb skill onboard` prints the onboarding steps ([docs/onboarding.md](docs/onboarding.md) is
+   the same text; with the installed skills it is `plumb-onboard`).
+2. `plumb init` drafts `plumb.toml` from the repository layout: a document type per folder that
+   holds markdown, fields from the frontmatter keys in use, exclusions for dot folders and
+   git-ignored paths, and a `draft` entry at every spot that needs a decision. `plumb validate`
+   lists the open ones (`schema.draft`) until they are decided.
+3. `plumb adopt <type> <pattern>` gives the existing files of each document type their
+   frontmatter (`id`, `type`, `title`), with the commands `plumb init` lists. Agent instruction
+   files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) are documents like any other: `plumb init`
+   gives them the type `instructions`. `plumb plugin` writes its block into `AGENTS.md` and
    `GEMINI.md`; the block is plumb's own and never read as content, so it never makes a file
    touched or stale. Coming from 0.1.1, whose example excluded them: a schema that still
    excludes them behaves as before; to include them, follow [docs/hosts.md](docs/hosts.md)
    ("Upgrading from 0.1.1").
-2. `plumb validate`: fix every finding it reports (each comes with a fix).
-3. `plumb lock`: records the reviewed state in `plumb.lock` and `plumb.snapshot`; commit both.
-4. Connect your agent: `plumb plugin` for Claude Code ([docs/claude-code.md](docs/claude-code.md)),
-   or `plumb plugin --host codex`, `--host gemini`, `--host copilot`, `--host cursor` or
-   `--host all` for other hosts. Commit the generated files. Not every host can deliver every
-   plumb feature; [docs/hosts.md](docs/hosts.md) lists the gaps and what stands in for them.
-5. Add the CI checks ([docs/ci.md](docs/ci.md)).
-6. For people: `plumb view` writes one HTML file that shows the corpus as a knowledge graph
+4. Link the documents with `plumb mentions --review` and `plumb mentions --apply <file>`, then
+   `plumb lock` (commit `plumb.lock` and `plumb.snapshot`).
+5. Connect your agent: `plumb plugin --project` for Claude Code
+   ([docs/claude-code.md](docs/claude-code.md)), or `plumb plugin --host codex`, `--host gemini`,
+   `--host copilot`, `--host cursor` or `--host all` for other hosts. Commit the generated files.
+   Not every host can deliver every plumb feature; [docs/hosts.md](docs/hosts.md) lists the gaps
+   and what stands in for them.
+6. Add the CI checks ([docs/ci.md](docs/ci.md)).
+7. For people: `plumb view` writes one HTML file that shows the corpus as a knowledge graph
    ([docs/view.md](docs/view.md)).
+
+`plumb status` names the next step at any point. To write `plumb.toml` by hand instead, start
+from [examples/schema/plumb.toml](examples/schema/plumb.toml) (every entry needs a description;
+agents read them).
 
 ## Quickstart
 
@@ -125,7 +139,7 @@ Every command accepts `--format json` (a stable, versioned envelope; schemas in 
 |---------|---------|
 | `init [--out <path>\|-] [--depth <n>]` | Draft `plumb.toml` for a repository without one: a document type per folder that holds markdown, fields from the frontmatter keys in use, exclusions for dot folders, git-ignored paths and symbolic links, and a `draft` entry at every spot that needs a decision (reported by `validate` as `schema.draft` until removed). Needs no `plumb.toml`; refuses when one exists. |
 | `adopt <doc-type> <pattern>…` | Give existing files of one document type their frontmatter (`id` from the type's prefix and the file name, `type`, `title` from the first heading), as the commands `plumb init` lists. Skips files that already have an `id`; an instruction file is adopted only by a pattern naming it; all or nothing. |
-| `skill [<name>]` | plumb's workflow skills, embedded in the binary: list them, or print one (`plumb skill onboard` sets plumb up in a repository). Needs no `plumb.toml`. |
+| `skill [<name>]`, `skill --install [--home <dir>] [--check]` | plumb's workflow skills, embedded in the binary (`onboard`, `relate`, `edit`, `maintain`): list them, print one (`plumb skill onboard` sets plumb up in a repository), or install them as `plumb-<name>` into every user-level skill folder (`~/.claude/skills`, `~/.agents/skills`); `--check` compares instead (exit 1 when out of date). Never overwrites a `SKILL.md` plumb did not write. Needs no `plumb.toml`. |
 | `validate` | Report every finding (schema, references, markers, anchors, constraints, cycles, terms, acks). |
 | `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file, ID or section, direct and transitive. |
 | `requirements <target> [--soft]` | What a file, ID or section must stay consistent with (its hard dependencies), with their current text. |

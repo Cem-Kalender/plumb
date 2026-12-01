@@ -30,6 +30,7 @@ fn run(args: &[&str], cwd: &Path, stdin: &str, lister: &dyn Lister, threads: Opt
         lister,
         threads,
         claude_project_dir: None,
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];

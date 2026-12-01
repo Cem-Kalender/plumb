@@ -41,6 +41,7 @@ fn hook(dir: &Path, version: Option<&str>, event: &str, stdin_file: &str, file: 
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: Some(dir.to_path_buf()),
+        home: None,
     };
     let mut args = vec!["plumb"];
     if let Some(v) = version {
@@ -159,6 +160,7 @@ fn stop_system_message_starts_with_the_mismatch() {
             lister: &WalkdirLister,
             threads: None,
             claude_project_dir: None,
+            home: None,
         };
         let run = |args: &[&str]| {
             let mut full = vec!["plumb", "--root", "kb", "--format", "json"];
@@ -273,6 +275,7 @@ fn other_commands_run_normally() {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: None,
+        home: None,
     };
     let run = |args: &[&str]| {
         let (mut o, mut e) = (Vec::new(), Vec::new());

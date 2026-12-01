@@ -21,7 +21,8 @@ Behavior is defined in [spec.md](spec.md); this file names the types and fields 
 | `status::NextStepKind` | gains `DecideSchema`, `Adopt` (serialized `decide-schema`, `adopt`), ordered after `FixError`, before `FixFindings` | FR-015 |
 | `skills::Skill` | `name: &'static str` (`onboard` …), `description: &'static str`, `source: &'static str` | FR-020 |
 | `skills::SkillResult` (JSON `result`) | every member is `Option`, and only the current mode's members are non-null. List: `skills: Vec<{name, description}>`; one: `name`, `body`; install: `files: Vec<{path, action}>` (`path` relative to the home, e.g. `.agents/skills/plumb-edit/SKILL.md`; folders in byte order, then paths in byte order; removal candidates are sorted before use, so enumeration order cannot matter), `check: Option<CheckStatus>` (`guide::CheckStatus`: `"match"`/`"mismatch"`; `null` when writing) | FR-023–FR-025 |
-| install `action` | `written`, `unchanged`, `removed`, `differs` (check), `missing` (check), `remove` (check) | FR-025 |
+| install `action` (`skills::InstallAction`, in `skills::InstallFile {path, action}`) | `written`, `unchanged` (install and check), `removed`, `differs` (check), `missing` (check), `remove` (check) | FR-025 |
+| `skills::InstallPlan` | `files`, `writes` (path, text), `foreign` (paths, byte order); built by `skills::plan_install(folders, found, version, check)` from `skills::Found` (`File(text)` or `Other`) | FR-025, R7 |
 
 Optional members that are absent serialize as `null`; they are never omitted.
 

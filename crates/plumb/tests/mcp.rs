@@ -103,6 +103,7 @@ fn session_mentions() {
         lister: &WalkdirLister,
         threads: Some(1),
         claude_project_dir: None,
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     plumb::run(
@@ -184,6 +185,7 @@ fn cli(dir: &Path, fmt: &str, args: &[&str]) -> (i32, String) {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: None,
+        home: None,
     };
     let mut full = vec!["plumb", "--root", "kb", "--format", fmt];
     full.extend_from_slice(args);

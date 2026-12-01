@@ -20,6 +20,11 @@ fn main() {
         claude_project_dir: std::env::var_os("CLAUDE_PROJECT_DIR")
             .filter(|v| !v.is_empty())
             .map(std::path::PathBuf::from),
+        // Read by `plumb skill --install` only, when `--home` is absent (009 FR-024). An empty
+        // value counts as unset.
+        home: std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from),
     };
     let mut out = io::stdout().lock();
     let mut err = io::stderr().lock();

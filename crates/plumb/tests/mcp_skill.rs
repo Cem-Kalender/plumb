@@ -61,7 +61,7 @@ fn skill_is_listed_with_and_without_a_corpus() {
             last["inputSchema"],
             json!({
                 "type": "object",
-                "properties": {"name": {"type": "string", "enum": ["onboard"], "description": "The skill to return (plumb skill <name>)."}},
+                "properties": {"name": {"type": "string", "enum": ["onboard", "relate", "edit", "maintain"], "description": "The skill to return (plumb skill <name>)."}},
                 "required": ["name"],
                 "additionalProperties": false
             })
@@ -89,7 +89,13 @@ fn skill_returns_the_body() {
                 "plumb_format": 1,
                 "command": "skill",
                 "complete": true,
-                "result": {"skills": null, "name": "onboard", "body": body},
+                "result": {
+                    "skills": null,
+                    "name": "onboard",
+                    "body": body,
+                    "files": null,
+                    "check": null
+                },
                 "errors": [],
                 "exit_code": 0,
                 "guidance": {"kind": "none", "message": "Follow the skill.", "command": null}
@@ -160,5 +166,26 @@ fn shipped_bodies_stay_under_the_text_cap() {
     for s in plumb_core::skills::list() {
         let n = plumb_core::skills::body(s.name).unwrap().chars().count();
         assert!(n < 9_000, "{}: {n} characters", s.name);
+    }
+}
+
+/// US3: every shipped skill, by name, is the text of `plumb skill <name>`.
+#[test]
+fn every_skill_is_served() {
+    let d = dir(false);
+    let names = ["onboard", "relate", "edit", "maintain"];
+    let calls: Vec<Value> = names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| call(i as u64 + 1, json!({"name": n})))
+        .collect();
+    let r = session(d.path(), &[], &calls);
+    for (i, n) in names.iter().enumerate() {
+        let body = cli_body(n);
+        assert_eq!(
+            r[i]["result"]["structuredContent"]["result"]["body"], body,
+            "{n}"
+        );
+        assert_eq!(r[i]["result"]["content"][0]["text"], body, "{n}");
     }
 }

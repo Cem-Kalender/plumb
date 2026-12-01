@@ -3,11 +3,11 @@ source: crates/plumb/tests/cli_instruction_files.rs
 expression: files
 ---
 {
-  ".agents/skills/plumb/SKILL.md": 17884,
+  ".agents/skills/plumb/SKILL.md": 18011,
   ".claude/plumb/.claude-plugin/plugin.json": 202,
   ".claude/plumb/.mcp.json": 210,
   ".claude/plumb/hooks/hooks.json": 585,
-  ".claude/plumb/skills/plumb/SKILL.md": 17863,
+  ".claude/plumb/skills/plumb/SKILL.md": 17990,
   ".codex/config.toml": 191,
   ".codex/hooks.json": 687,
   ".cursor/hooks.json": 202,

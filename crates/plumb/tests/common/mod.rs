@@ -58,6 +58,7 @@ pub fn run_cli(args: &[&str], cwd: &Path, lister: &dyn Lister, threads: Option<u
         lister,
         threads,
         claude_project_dir: None,
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];

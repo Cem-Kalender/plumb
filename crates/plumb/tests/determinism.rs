@@ -865,6 +865,7 @@ fn escalation_commands() {
                         lister,
                         threads: Some(threads),
                         claude_project_dir: None,
+                        home: None,
                     };
                     let (mut o, mut e) = (Vec::new(), Vec::new());
                     let mut full = vec!["plumb"];
@@ -1218,6 +1219,7 @@ fn scenario_sweep_002() {
                     lister,
                     threads: Some(threads),
                     claude_project_dir: None,
+                    home: None,
                 };
                 let (mut out, mut err) = (Vec::new(), Vec::new());
                 let code = plumb::run_io(
@@ -1454,6 +1456,7 @@ fn post_edit_deterministic(dir: &std::path::Path, file: &str, fmt: &str) -> Stri
                 lister,
                 threads: Some(threads),
                 claude_project_dir: None,
+                home: None,
             };
             let (mut out, mut err) = (Vec::new(), Vec::new());
             let code = plumb::run_io(
@@ -1757,6 +1760,7 @@ fn gemini_host() {
                     lister,
                     threads: Some(threads),
                     claude_project_dir: None,
+                    home: None,
                 };
                 let mut full = vec!["plumb", "--format", fmt];
                 full.extend_from_slice(global);
@@ -1846,6 +1850,7 @@ fn copilot_stop_outputs() {
                         lister,
                         threads: Some(threads),
                         claude_project_dir: None,
+                        home: None,
                     };
                     let (mut out, mut err) = (Vec::new(), Vec::new());
                     let code = plumb::run_io(
@@ -1911,6 +1916,7 @@ fn codex_hooks() {
                         lister,
                         threads: Some(threads),
                         claude_project_dir: None,
+                        home: None,
                     };
                     let root = p.root.to_str().unwrap().to_string();
                     let (mut out, mut err) = (Vec::new(), Vec::new());
@@ -2036,6 +2042,7 @@ fn all_hosts_and_cursor_stop() {
                         lister,
                         threads: Some(threads),
                         claude_project_dir: None,
+                        home: None,
                     };
                     let mut full = vec!["plumb", "--format", fmt, "--root", "kb"];
                     full.extend_from_slice(args);

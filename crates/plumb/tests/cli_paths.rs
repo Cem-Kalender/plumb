@@ -225,6 +225,7 @@ fn hook(args: &[&str], cwd: &Path, claude_project_dir: Option<&Path>, stdin: &st
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: claude_project_dir.map(Path::to_path_buf),
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut full = vec!["plumb"];
@@ -333,6 +334,7 @@ fn project_dir_is_ignored_by_other_commands() {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: Some(p.join("elsewhere")),
+        home: None,
     };
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = plumb::run(
@@ -392,6 +394,7 @@ fn absolute_root_error_names_the_working_directory() {
         lister: &WalkdirLister,
         threads: None,
         claude_project_dir: Some(p.clone()),
+        home: None,
     };
     let (mut o, mut e) = (Vec::new(), Vec::new());
     let given_s = s(&given);

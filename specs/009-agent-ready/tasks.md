@@ -337,7 +337,7 @@ binary, and one source feeds every channel.
 
 ### Tests (first, failing)
 
-- [ ] T030 [P] [US3] Extend `crates/plumb/tests/cli_skill.rs`:
+- [X] T030 [P] [US3] Extend `crates/plumb/tests/cli_skill.rs`:
   - `plumb skill` lists four skills, and the print goldens (text and JSON) are updated for the
     full preamble and the new onboard steps;
   - stale `plumb-*` folders created in reverse byte order are reported in byte order;
@@ -352,7 +352,7 @@ binary, and one source feeds every channel.
   - usage errors: `<name>` with `--install`, and `--check` or `--home` without `--install`;
   - text and JSON goldens for install and check, with `skill-foreign` and `no-home` in
     `errors[]`.
-- [ ] T031 [P] [US3] Write `crates/plumb/tests/skills_docs.rs` (FR-026):
+- [X] T031 [P] [US3] Write `crates/plumb/tests/skills_docs.rs` (FR-026):
   - `docs/onboarding.md` equals `plumb skill onboard`;
   - the `edit`, `relate` and `onboard` bodies contain the shared fragments byte for byte (the
     mention review in `relate` and `onboard`, the rules in `edit` and `relate`);
@@ -366,7 +366,7 @@ binary, and one source feeds every channel.
   - `tests/fixtures/guide/**/expected-SKILL.md`, `tests/fixtures/guide/decision-rules/mcp-SKILL.md`,
     and `tests/fixtures/guide/{changed,decision-rules}/.claude/skills/plumb/SKILL.md`;
   - `examples/claude-code/**/SKILL.md` and `examples/hosts/**/SKILL.md`.
-- [ ] T032 [US3] Write `crates/plumb/tests/agent_ready_e2e.rs` (FR-031, SC-002):
+- [X] T032 [US3] Write `crates/plumb/tests/agent_ready_e2e.rs` (FR-031, SC-002):
   - onboarding runs from `repo/`, using only `judgments/`, and ends with `plumb check`,
     `plumb lock`, `plumb lock --check` and `plumb plugin --check` all exiting 0;
   - the relate, edit and maintain scenarios run on the onboarded copy;
@@ -377,15 +377,15 @@ binary, and one source feeds every channel.
 
 ### Implementation
 
-- [ ] T033 [US3] Add data-model.md `Env.home` (from `HOME`, or `USERPROFILE` on Windows):
+- [X] T033 [US3] Add data-model.md `Env.home` (from `HOME`, or `USERPROFILE` on Windows):
   - in `crates/plumb/src/lib.rs` and `crates/plumb/src/main.rs`;
   - kept in `effective_env` in `crates/plumb/src/context.rs`;
   - `home` set in the other `Env { … }` constructions, in `crates/plumb/src/hook/hosts/mod.rs` and
     `crates/plumb/src/context.rs`, and `home: None` in the literals under `crates/plumb/tests/`.
-- [ ] T034 [US3] Add data-model.md `Host.user_skill_dir` in `crates/plumb/src/hook/hosts/mod.rs`,
+- [X] T034 [US3] Add data-model.md `Host.user_skill_dir` in `crates/plumb/src/hook/hosts/mod.rs`,
   and set it in `claude.rs`, `codex.rs`, `gemini.rs`, `copilot.rs`, `cursor.rs` and
   `test_host.rs` (`None`).
-- [ ] T035 [US3] Add `install_file(name, version)` and the install plan (research R7) in
+- [X] T035 [US3] Add `install_file(name, version)` and the install plan (research R7) in
   `crates/plumb-core/src/skills/mod.rs`.
   - In `crates/plumb/src/commands/skill.rs` and `cli.rs`, add `--install`, `--check` and
     `--home` (data-model.md `Command.Skill.install`, `Command.Skill.check`,
@@ -395,13 +395,13 @@ binary, and one source feeds every channel.
   - Extend `schemas/skill.schema.json` (regenerated through `crates/plumb-core/tests/json_schema.rs`
     and the `skill` outputSchema in the `tools/list` goldens), and document the install and check exit codes in
     `docs/exit-codes.md`.
-- [ ] T036 [US3] Add `relate`, `edit` and `maintain` to `SKILLS` (the `skill` tool's enum grows:
+- [X] T036 [US3] Add `relate`, `edit` and `maintain` to `SKILLS` (the `skill` tool's enum grows:
   update `tests/fixtures/mcp/session-coverage.jsonl`, `session-list-changed.jsonl`,
   `expected_inputs()` in `crates/plumb-core/tests/mcp_tools.rs` and
   `crates/plumb/tests/mcp_skill.rs`), and write their bodies in
   `crates/plumb-core/src/skills/relate.md`, `edit.md` and `maintain.md` (FR-020). Add the
   pointer sentence to the onboarding section in `crates/plumb-core/src/guide.rs` (FR-026).
-- [ ] T037 [US3] In `crates/plumb-core/src/skills/`, add FR-021's install-check rule to the
+- [X] T037 [US3] In `crates/plumb-core/src/skills/`, add FR-021's install-check rule to the
   preamble, and the skill-install step and the FR-022 step to `onboard.md`. Then:
   - regenerate `docs/onboarding.md` from `plumb skill onboard`;
   - in `README.md`:

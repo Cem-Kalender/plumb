@@ -31,6 +31,7 @@ pub static HOST: Host = Host {
     }],
     marker: None,
     own_stop_probe: None,
+    user_skill_dir: None,
 };
 
 fn parse(_: Event, input: &Result<String, String>) -> Result<HookInput, String> {

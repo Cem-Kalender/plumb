@@ -130,6 +130,29 @@ on a silent stop is not shown; after 5 follow-ups in one turn Cursor lets the ag
 Claude Code's project layout also present, Cursor sees two `plumb` skills (behaviour
 unverified).
 
+## User-level skills
+
+`plumb skill --install` writes plumb's four workflow skills (`plumb-onboard`, `plumb-relate`,
+`plumb-edit`, `plumb-maintain`) as `<home>/<folder>/plumb-<name>/SKILL.md` into every distinct
+user-level skill folder of the host registry: `~/.claude/skills` (Claude Code) and
+`~/.agents/skills` (the four hosts below). The home is `--home <dir>`, else `HOME`
+(`USERPROFILE` on Windows). Unlike `plumb plugin`, it writes below the home directory, never in
+the repository, and needs no `plumb.toml`. Whether each host loads skills from its user-level
+folder:
+
+| Host | Folder | Loading user-level skills |
+|------|--------|---------------------------|
+| Claude Code | `~/.claude/skills` | documented (personal skills); not run end to end by plumb's tests |
+| Codex CLI | `~/.agents/skills` | unverified |
+| Gemini CLI | `~/.agents/skills` | unverified |
+| GitHub Copilot | `~/.agents/skills` | unverified |
+| Cursor | `~/.agents/skills` | unverified |
+
+A host that does not read the folder ignores the files. The same text is always available from
+the binary (`plumb skill <name>`) and over MCP (the `skill` tool), so an agent on any host can
+read it; for a host `plumb plugin --host` does not know, the onboard skill says to copy the
+output of `plumb skill edit` into that host's instruction file.
+
 ## Gaps and what stands in for them
 
 Every gap and caveat below is also written into the host's pointer block, so the agent reads it.
