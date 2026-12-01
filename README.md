@@ -70,6 +70,10 @@ cargo install --path crates/plumb --locked
 
 ## Set up
 
+Onboarding a repository that already has markdown files? Follow
+[docs/onboarding.md](docs/onboarding.md): survey, schema, IDs, links, lock, connect, with the
+commands for each step.
+
 1. Write `plumb.toml` at the root of your knowledge base: start from
    [examples/schema/plumb.toml](examples/schema/plumb.toml) and describe your document types,
    reference types and fields (every entry needs a description; agents read them).
