@@ -66,17 +66,17 @@ guide/changed	lock	0	1548ad09e9e22617
 guide/decision-rules	validate	1	052c446256012c87
 guide/decision-rules	graph	1	1771c4a3626349a5
 guide/decision-rules	mentions --all	0	cf16a1f68cc1838b
-guide/decision-rules	status	0	c4afaa1c8e5120eb
+guide/decision-rules	status	0	dd9d21ca8d9bc4a3
 guide/decision-rules	lock	1	841169031078f9de
 guide/decision-rules/no-hard	validate	1	5ce89774234a5693
 guide/decision-rules/no-hard	graph	1	9d6d2fa5a39bc1c4
 guide/decision-rules/no-hard	mentions --all	0	3a410d001fda55ce
-guide/decision-rules/no-hard	status	0	635fe517abb3d9b4
+guide/decision-rules/no-hard	status	0	fb6a44d540b6d6dd
 guide/decision-rules/no-hard	lock	1	5e332e3186388fe7
 guide/example	validate	1	396776e9c1cbdd56
 guide/example	graph	1	af7e3124ecc983ef
 guide/example	mentions --all	0	3a410d001fda55ce
-guide/example	status	0	aca4e36a90c485fb
+guide/example	status	0	a7758f406e6f6c36
 guide/example	lock	1	2288e8dcf017c904
 guide/kinds	validate	0	54c3e0f6da187784
 guide/kinds	graph	0	9d4540ed2a664120
@@ -86,7 +86,7 @@ guide/kinds	lock	0	1548ad09e9e22617
 guide/mentions	validate	1	396776e9c1cbdd56
 guide/mentions	graph	1	af7e3124ecc983ef
 guide/mentions	mentions --all	0	577aefab29ab52e9
-guide/mentions	status	0	aca4e36a90c485fb
+guide/mentions	status	0	a7758f406e6f6c36
 guide/mentions	lock	1	2288e8dcf017c904
 harness-smoke	validate	0	ded3a916a32f6698
 harness-smoke	graph	0	f59b3fd7ae3ffa2f
@@ -121,7 +121,7 @@ impact-cycles	lock	1	50b5e38216f69cdb
 impact-errors	validate	1	78c2a33a992265d6
 impact-errors	graph	1	3724591efd0e0d65
 impact-errors	mentions --all	0	cdc5a99d9053785a
-impact-errors	status	0	2a5f80d01230bc26
+impact-errors	status	0	51bc63005e99ff0e
 impact-errors	lock	1	757f8f3df8fd077c
 impact-graph	validate	0	dd0b1d6ca9e2d01c
 impact-graph	graph	0	63d0d6755db56327
@@ -256,7 +256,7 @@ ordinary-links	lock	1	58d4b8071fabef00
 orphan-refs	validate	1	8769237323a0e8a2
 orphan-refs	graph	1	aa2dd0e1a31b714b
 orphan-refs	mentions --all	0	2b3b82424e85f820
-orphan-refs	status	0	9f44923969f8b615
+orphan-refs	status	0	88bb4d5617ee6dfe
 orphan-refs	lock	1	7044813f9700f6d7
 passed-on-chain/base	validate	0	ded3a916a32f6698
 passed-on-chain/base	graph	0	cf43ebe2008bd57a
@@ -416,7 +416,7 @@ terms/mentions	lock	0	bb4bb721ed10a7c1
 validate-broken	validate	1	d55ad908dc7fc2dd
 validate-broken	graph	1	0a875c520fa8cc4a
 validate-broken	mentions --all	0	17e7cb333932e16e
-validate-broken	status	0	cf91596253888a33
+validate-broken	status	0	5be749b20c7b1c50
 validate-broken	lock	1	e594492a2a1214b1
 validate-clean	validate	0	ded3a916a32f6698
 validate-clean	graph	0	47ac29b251311f9d

@@ -701,6 +701,7 @@
       "enum": [
         "fix-error",
         "decide-schema",
+        "adopt",
         "fix-findings",
         "review",
         "wait-on-user",

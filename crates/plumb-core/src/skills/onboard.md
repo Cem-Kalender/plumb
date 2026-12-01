@@ -17,7 +17,8 @@ and which folders are generated, vendored or throw-away.
 Run `plumb init` in the repository root. It writes `plumb.toml`: one document type per folder
 that holds markdown, `instructions` for the instruction files, fields from the frontmatter keys
 in use, the reference types `requires` (hard) and `see-also` (soft), and exclusions for dot
-folders, git-ignored paths and symbolic links. It lists the groups, the exclusions and the next
+folders, git-ignored paths and symbolic links. It lists the groups (each with the
+`plumb adopt <type> <pattern>` command that gives its files an ID), the exclusions and the next
 steps. When a `plumb.toml` already exists in a parent directory, `plumb init` refuses; run
 `plumb init --root .` to start a separate corpus here.
 
@@ -52,11 +53,31 @@ and refuses with `plugin-in-corpus` when those files are part of the knowledge b
 
 ## 4. IDs for every file
 
-`plumb validate` lists every file without frontmatter (`frontmatter.missing`) or without an ID
-(`id.missing`). Add the frontmatter to each one as the finding's fix says: `id` (the type's
-`id_prefix`, a hyphen and a slug of the file name), `type` (the document type) and `title`
-(from the first heading). Start with the instruction files. A file that already has an `id`
-from another tool keeps it only when it starts with the type's prefix; otherwise rename it.
+`plumb adopt <type> <pattern>` gives the files of one document type their frontmatter: `id` (the
+type's `id_prefix`, a hyphen and a slug of the file name), `type` and `title` (from the first
+heading). It skips files that already have an `id`, and writes nothing when it refuses a file.
+Run the commands `plumb init` listed, once the draft is decided, the instruction files first:
+
+- Use the decided type names: skip the groups whose folder you excluded, and run the command of
+  a merged group with the type it was merged into.
+- When unsure of a command, rebuild its patterns, relative to the repository root and in single
+  quotes: `'*.md'` for the root, `'<dir>/**/*.md'` for a folder that `plumb init` cut at
+  `--depth`, `'<dir>/*.md'` for any other folder, and `'**/<name>'` for each instruction file
+  name. In a folder name, write each of `*?[]{}\` as a one-character class (`[*]`), and a `'`
+  as `'\''`.
+- An instruction file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) is adopted only by a pattern that
+  ends with its name; `'*.md'` skips it.
+- On `adopt.slug-empty` or `adopt.collision`: rename the file, or write its `id` by hand, then
+  run the command again (it skips files that have an `id`).
+- On `adopt.type-conflict`: the file has a `type` key from another tool (the `[corpus]` draft
+  entry lists these files). Rename or remove that key, then run the command again.
+- Files that already have an `id` from another tool are listed in the `[corpus]` draft entry.
+  Adopt skips them, so write their `type` (and `title`) by hand. An `id` without the type's
+  prefix is then an `id.format` finding: give it a new ID with `plumb rename-id <old> <new>`,
+  which also updates the references to it.
+
+`plumb status` names `adopt` as the next step, with the folders that still have files without an
+ID, until every file has one.
 
 ## 5. Validate until clean
 

@@ -67,6 +67,11 @@ fn generated() -> Vec<(String, String)> {
     };
     let mut v = vec![
         ("ack", pretty(schema_for!(Envelope<AckResult>))),
+        // 009 US2: `plumb adopt`.
+        (
+            "adopt",
+            pretty(schema_for!(Envelope<plumb_core::edit::adopt::AdoptResult>)),
+        ),
         // `result` is `null` when input errors kept the check from running (exit 5).
         ("check", pretty(schema_for!(Envelope<Option<Completion>>))),
         ("coverage", pretty(schema_for!(Envelope<CoverageResult>))),

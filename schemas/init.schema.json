@@ -139,7 +139,7 @@
           "type": "boolean"
         },
         "adopt": {
-          "description": "The `plumb adopt` command for the group (US2); `null` in this version.",
+          "description": "The `plumb adopt` command for the group (FR-009); `null` for a group with 0 files.",
           "type": [
             "string",
             "null"

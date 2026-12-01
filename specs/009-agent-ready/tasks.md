@@ -245,7 +245,7 @@ a draft that parses, the draft findings and the next step.
 
 ### Tests (first, failing)
 
-- [ ] T023 [P] [US2] Add these judgment files to `tests/fixtures/agent-ready/judgments/`:
+- [X] T023 [P] [US2] Add these judgment files to `tests/fixtures/agent-ready/judgments/`:
   - `plumb.toml.patch`: draft entries decided. It is written by hand before T028, against the US2
     title text of contracts/draft-toml.md, and declares the key that `frontmatter.patch` renames
     `type: adr` to (`kind`);
@@ -253,7 +253,7 @@ a draft that parses, the draft findings and the next step.
     (SC-002).
 
   The unpatched `adr` file stays the refusal case in `cli_adopt.rs`.
-- [ ] T024 [US2] (after T023) Write `crates/plumb/tests/cli_adopt.rs`. It covers:
+- [X] T024 [US2] (after T023) Write `crates/plumb/tests/cli_adopt.rs`. It covers:
   - writing:
     - a new block;
     - a merge into existing frontmatter;
@@ -283,14 +283,14 @@ a draft that parses, the draft findings and the next step.
   - the US2 chain: on `repo/` with `judgments/` applied, run every adopt command `init` lists
     until `status` no longer says `adopt`, then `validate`, against
     `expected/validate-after-adopt.txt`.
-- [ ] T025 [P] [US2] Add the `adopt` next step to `crates/plumb/tests/cli_status.rs`:
+- [X] T025 [P] [US2] Add the `adopt` next step to `crates/plumb/tests/cli_status.rs`:
   - parent-directory counts;
   - the cap at 10;
   - an empty-string `id`;
   - touched files after a lock;
   - an escalated draft plus files without an ID gives `adopt` (FR-015 order);
   - text and JSON goldens.
-- [ ] T026 [P] [US2] Update `tests/fixtures/agent-ready/expected/draft.toml` and the
+- [X] T026 [P] [US2] Update `tests/fixtures/agent-ready/expected/draft.toml` and the
   `cli_init.rs` goldens to the US2 draft, with hand-written adopt commands, including for the
   folder variants with `'`, `[a]` and `{b}`. For each listed command, assert that running it
   selects exactly its group. Add an `adopt` case to `sweep_009` in
@@ -302,14 +302,14 @@ a draft that parses, the draft findings and the next step.
 
 ### Implementation
 
-- [ ] T027 [US2] Write `crates/plumb-core/src/edit/adopt.rs` and register it in
+- [X] T027 [US2] Write `crates/plumb-core/src/edit/adopt.rs` and register it in
   `crates/plumb-core/src/edit/mod.rs`. It covers selection, IDs, insertion and refusals
   (FR-011–FR-014, research R4), with these data-model.md types:
   - `Adopted.path`, `Adopted.id`, `Adopted.wrote`, `Adopted.title`;
   - `AdoptResult.doc_type`, `AdoptResult.adopted`, `AdoptResult.skipped`,
     `AdoptResult.refused`;
   - `Refusal.path`, `Refusal.kind` (the six values), `Refusal.message`, `Refusal.suggestion`.
-- [ ] T028 [US2] Write `crates/plumb/src/commands/adopt.rs` and add `Adopt` to
+- [X] T028 [US2] Write `crates/plumb/src/commands/adopt.rs` and add `Adopt` to
   `crates/plumb/src/cli.rs` (data-model.md `Command.Adopt.doc_type`, `Command.Adopt.patterns`),
   and register it in `crates/plumb/src/commands/mod.rs`.
   - Add `schemas/adopt.schema.json`, and list it in `crates/plumb-core/tests/json_schema.rs`.
@@ -317,7 +317,7 @@ a draft that parses, the draft findings and the next step.
     Commands table.
   - In `crates/plumb-core/src/draft.rs`, fill data-model.md `Group.adopt` (the FR-009 commands)
     and the title description that names `plumb adopt`, so that T026's goldens pass.
-- [ ] T029 [US2] Add data-model.md `NextStepKind::Adopt`, after `DecideSchema`, in `crates/plumb-core/src/status.rs`
+- [X] T029 [US2] Add data-model.md `NextStepKind::Adopt`, after `DecideSchema`, in `crates/plumb-core/src/status.rs`
   (FR-015), with the same `mcp_tools.rs`, `mcp/tools.rs`, MCP golden and README updates as T016,
   and regenerate the affected schemas. Add the adopt step to
   `crates/plumb-core/src/skills/onboard.md`: the FR-009 pattern rule, instruction files first,

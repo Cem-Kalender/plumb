@@ -71,10 +71,10 @@ fn prints_a_skill() {
     );
 }
 
-/// FR-020 (US1 part): the onboard body covers every step of US1, in order, and the review step
-/// is the shared fragment.
+/// FR-020 (US1 and US2 parts): the onboard body covers every step of US1 and US2, in order, and
+/// the review step is the shared fragment.
 #[test]
-fn onboard_covers_the_us1_steps() {
+fn onboard_covers_the_us1_and_us2_steps() {
     let body = plumb(&["skill", "onboard"]).stdout;
     let mut at = 0;
     for needle in [
@@ -90,6 +90,11 @@ fn onboard_covers_the_us1_steps() {
         "`.claude/**`",
         "`.agents/**`",
         "`plugin-in-corpus`",
+        "`plumb adopt <type> <pattern>`",
+        "instruction files first",
+        "`'**/<name>'`",
+        "`adopt.slug-empty`",
+        "`plumb rename-id <old> <new>`",
         "`plumb mentions --review > review.jsonl` (MCP: `mentions` with `review: true`)",
         "`plumb mentions --apply review.jsonl` (MCP: `mentions_apply` with the decisions)",
         "`plumb lock`",
@@ -102,7 +107,49 @@ fn onboard_covers_the_us1_steps() {
             None => panic!("{needle} missing or out of order after byte {at}:\n{body}"),
         }
     }
-    assert!(!body.contains("plumb adopt"), "adopt arrives with US2");
+    assert!(body.contains(ADOPT_STEP), "{body}");
+}
+
+/// The adopt step of `onboard` (US2; FR-009's pattern rule, FR-011, FR-012), as printed.
+const ADOPT_STEP: &str = r#"## 4. IDs for every file
+
+`plumb adopt <type> <pattern>` gives the files of one document type their frontmatter: `id` (the
+type's `id_prefix`, a hyphen and a slug of the file name), `type` and `title` (from the first
+heading). It skips files that already have an `id`, and writes nothing when it refuses a file.
+Run the commands `plumb init` listed, once the draft is decided, the instruction files first:
+
+- Use the decided type names: skip the groups whose folder you excluded, and run the command of
+  a merged group with the type it was merged into.
+- When unsure of a command, rebuild its patterns, relative to the repository root and in single
+  quotes: `'*.md'` for the root, `'<dir>/**/*.md'` for a folder that `plumb init` cut at
+  `--depth`, `'<dir>/*.md'` for any other folder, and `'**/<name>'` for each instruction file
+  name. In a folder name, write each of `*?[]{}\` as a one-character class (`[*]`), and a `'`
+  as `'\''`.
+- An instruction file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) is adopted only by a pattern that
+  ends with its name; `'*.md'` skips it.
+- On `adopt.slug-empty` or `adopt.collision`: rename the file, or write its `id` by hand, then
+  run the command again (it skips files that have an `id`).
+- On `adopt.type-conflict`: the file has a `type` key from another tool (the `[corpus]` draft
+  entry lists these files). Rename or remove that key, then run the command again.
+- Files that already have an `id` from another tool are listed in the `[corpus]` draft entry.
+  Adopt skips them, so write their `type` (and `title`) by hand. An `id` without the type's
+  prefix is then an `id.format` finding: give it a new ID with `plumb rename-id <old> <new>`,
+  which also updates the references to it.
+
+`plumb status` names `adopt` as the next step, with the folders that still have files without an
+ID, until every file has one.
+
+"#;
+
+/// The JSON print carries the same body, adopt step included.
+#[test]
+fn json_print_has_the_adopt_step() {
+    let out = plumb(&["skill", "onboard", "--format", "json"]);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert!(
+        v["result"]["body"].as_str().unwrap().contains(ADOPT_STEP),
+        "{v}"
+    );
 }
 
 /// FR-023: an unknown name is a clap usage error (stderr, exit 2, no JSON envelope).

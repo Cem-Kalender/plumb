@@ -1153,6 +1153,7 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
             match r["next_step"]["kind"].as_str().unwrap_or("none") {
                 "fix-error" => "fix-error",
                 "decide-schema" => "decide-schema",
+                "adopt" => "adopt",
                 "fix-findings" => "fix-findings",
                 "review" => "review",
                 "wait-on-user" => "wait-on-user",

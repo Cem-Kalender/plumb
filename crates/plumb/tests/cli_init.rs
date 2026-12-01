@@ -109,7 +109,7 @@ fn corpus(exclude: &[&str], question: &str) -> String {
 
 fn title(t: &str) -> String {
     format!(
-        "[doc_types.{t}.fields.title]\ndescription = \"Title of the document, from its first heading.\"\nrequired = true\nkind = \"string\"\n"
+        "[doc_types.{t}.fields.title]\ndescription = \"Title; `plumb adopt` takes it from the first heading.\"\nrequired = true\nkind = \"string\"\n"
     )
 }
 
@@ -155,12 +155,12 @@ fn fallback_doc() -> String {
 // ---- The repository fixture ---------------------------------------------------------------
 
 const REPO_TEXT: &str = "wrote plumb.toml: 6 document types, 12 draft entries to decide
-  instructions  .  3 files
-  billing  services/billing  3 files
-  decisions  docs/decisions  4 files
-  doc  .  1 file
-  docs  docs  1 file
-  guides  docs/guides  3 files
+  instructions  .  3 files  plumb adopt instructions '**/CLAUDE.md' '**/AGENTS.md'
+  billing  services/billing  3 files  plumb adopt billing 'services/billing/**/*.md'
+  decisions  docs/decisions  4 files  plumb adopt decisions 'docs/decisions/**/*.md'
+  doc  .  1 file  plumb adopt doc '*.md'
+  docs  docs  1 file  plumb adopt docs 'docs/*.md'
+  guides  docs/guides  3 files  plumb adopt guides 'docs/guides/**/*.md'
   exclude **/.*/**
   exclude **/.*
   exclude build/**
@@ -196,7 +196,7 @@ fn init_json_of_the_repository() {
     let dir = repo();
     let out = plumb(&["init", "--format", "json"], dir.path());
     assert_eq!(out.code, 0, "{}", out.stdout);
-    let group = |t: &str, d: &str, n: u64, cut: bool| json!({"type_name": t, "dir": d, "files": n, "cut": cut, "adopt": null});
+    let group = |t: &str, d: &str, n: u64, cut: bool, adopt: &str| json!({"type_name": t, "dir": d, "files": n, "cut": cut, "adopt": adopt});
     let unix = cfg!(unix);
     let link_excludes: Vec<&str> = if unix {
         vec!["docs/link-to-overview.md", "docs/linked-guides/**"]
@@ -216,12 +216,12 @@ fn init_json_of_the_repository() {
             "result": {
                 "path": "plumb.toml",
                 "groups": [
-                    group("instructions", ".", 3, false),
-                    group("billing", "services/billing", 3, true),
-                    group("decisions", "docs/decisions", 4, true),
-                    group("doc", ".", 1, false),
-                    group("docs", "docs", 1, false),
-                    group("guides", "docs/guides", 3, true),
+                    group("instructions", ".", 3, false, "plumb adopt instructions '**/CLAUDE.md' '**/AGENTS.md'"),
+                    group("billing", "services/billing", 3, true, "plumb adopt billing 'services/billing/**/*.md'"),
+                    group("decisions", "docs/decisions", 4, true, "plumb adopt decisions 'docs/decisions/**/*.md'"),
+                    group("doc", ".", 1, false, "plumb adopt doc '*.md'"),
+                    group("docs", "docs", 1, false, "plumb adopt docs 'docs/*.md'"),
+                    group("guides", "docs/guides", 3, true, "plumb adopt guides 'docs/guides/**/*.md'"),
                 ],
                 "excluded": excluded,
                 "drafts": 12,
@@ -282,7 +282,7 @@ fn gitignore_rules_inside_the_root_only() {
     // `published.draft.md` is re-included by the nested negation: guides has 3 files.
     assert_eq!(
         r["groups"][5],
-        json!({"type_name": "guides", "dir": "docs/guides", "files": 3, "cut": true, "adopt": null})
+        json!({"type_name": "guides", "dir": "docs/guides", "files": 3, "cut": true, "adopt": "plumb adopt guides 'docs/guides/**/*.md'"})
     );
     assert_eq!(r["groups"][4]["files"], 1);
 }
@@ -441,9 +441,9 @@ fn depth_one() {
         format!(
             "wrote plumb.toml: 4 document types, 7 draft entries to decide
   instructions  .  0 files
-  a  a  1 file
-  a-notes  a-notes  1 file
-  b  b  1 file
+  a  a  1 file  plumb adopt a 'a/**/*.md'
+  a-notes  a-notes  1 file  plumb adopt a-notes 'a-notes/**/*.md'
+  b  b  1 file  plumb adopt b 'b/**/*.md'
   exclude **/.*/**
   exclude **/.*
 {NEXT}"
@@ -588,7 +588,7 @@ fn only_claude_md() {
 }
 
 /// Edge case: `CLAUDE.md` is a symbolic link to `AGENTS.md`: skipped, excluded as its path, and
-/// not an instruction file found (US2 adds the adopt command, which names `AGENTS.md` only).
+/// not an instruction file found: the adopt command names `AGENTS.md` only.
 #[cfg(unix)]
 #[test]
 fn claude_md_symlinked_to_agents_md() {
@@ -601,7 +601,7 @@ fn claude_md_symlinked_to_agents_md() {
     assert_eq!(r["excluded"], json!(["**/.*/**", "**/.*", "CLAUDE.md"]));
     assert_eq!(
         r["groups"][0],
-        json!({"type_name": "instructions", "dir": ".", "files": 1, "cut": false, "adopt": null})
+        json!({"type_name": "instructions", "dir": ".", "files": 1, "cut": false, "adopt": "plumb adopt instructions '**/AGENTS.md'"})
     );
     // validate reports nothing for the link.
     let out = plumb(&["validate"], dir.path());
@@ -620,7 +620,7 @@ fn malformed_frontmatter() {
         format!(
             "wrote plumb.toml: 2 document types, 6 draft entries to decide
   instructions  .  0 files
-  notes  notes  2 files
+  notes  notes  2 files  plumb adopt notes 'notes/*.md'
   exclude **/.*/**
   exclude **/.*
   unparsed notes/bad.md (frontmatter cannot be parsed)
@@ -704,7 +704,7 @@ fn foreign_id_and_refs() {
     let dir = variant("foreign-keys");
     assert_eq!(plumb(&["init"], dir.path()).code, 0);
     let q = format!(
-        "{CORPUS_Q} Files that use refs, which plumb reads as references: pages/a.md. Files that already have an id from another tool: pages/a.md, pages/b.md."
+        "{CORPUS_Q} Files that use refs, which plumb reads as references: pages/a.md. Files that already have an id from another tool (adopt skips them; an id without the type's prefix is an id.format finding): pages/a.md, pages/b.md."
     );
     assert_eq!(
         read(dir.path(), "plumb.toml"),
@@ -737,9 +737,9 @@ fn reserved_names() {
         format!(
             "wrote plumb.toml: 4 document types, 7 draft entries to decide
   instructions  .  0 files
-  doc  .  1 file
-  doc-2  doc  1 file
-  instructions-2  instructions  1 file
+  doc  .  1 file  plumb adopt doc '*.md'
+  doc-2  doc  1 file  plumb adopt doc-2 'doc/*.md'
+  instructions-2  instructions  1 file  plumb adopt instructions-2 'instructions/*.md'
   exclude **/.*/**
   exclude **/.*
 {NEXT}"
@@ -788,9 +788,9 @@ fn colliding_names() {
         format!(
             "wrote plumb.toml: 4 document types, 7 draft entries to decide
   instructions  .  0 files
-  a-notes  a-notes  1 file
-  a-notes-2  a/notes  1 file
-  b-notes  b/notes  1 file
+  a-notes  a-notes  1 file  plumb adopt a-notes 'a-notes/*.md'
+  a-notes-2  a/notes  1 file  plumb adopt a-notes-2 'a/notes/**/*.md'
+  b-notes  b/notes  1 file  plumb adopt b-notes 'b/notes/**/*.md'
   exclude **/.*/**
   exclude **/.*
 {NEXT}"

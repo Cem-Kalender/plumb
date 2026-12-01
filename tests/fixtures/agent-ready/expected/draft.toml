@@ -13,7 +13,7 @@ draft = "Say what these documents are and when to use this type; rename, merge w
 id_prefix = "billing"
 dir = "services/billing"
 [doc_types.billing.fields.title]
-description = "Title of the document, from its first heading."
+description = "Title; `plumb adopt` takes it from the first heading."
 required = true
 kind = "string"
 
@@ -33,7 +33,7 @@ draft = "Say what this field records."
 required = false
 kind = "string"
 [doc_types.decisions.fields.title]
-description = "Title of the document, from its first heading."
+description = "Title; `plumb adopt` takes it from the first heading."
 required = true
 kind = "string"
 
@@ -43,7 +43,7 @@ draft = "Say what these documents are and when to use this type; rename, merge w
 id_prefix = "doc"
 dir = "."
 [doc_types.doc.fields.title]
-description = "Title of the document, from its first heading."
+description = "Title; `plumb adopt` takes it from the first heading."
 required = true
 kind = "string"
 
@@ -53,7 +53,7 @@ draft = "Say what these documents are and when to use this type; rename, merge w
 id_prefix = "docs"
 dir = "docs"
 [doc_types.docs.fields.title]
-description = "Title of the document, from its first heading."
+description = "Title; `plumb adopt` takes it from the first heading."
 required = true
 kind = "string"
 
@@ -68,7 +68,7 @@ draft = "Say what this field records."
 required = false
 kind = "string-list"
 [doc_types.guides.fields.title]
-description = "Title of the document, from its first heading."
+description = "Title; `plumb adopt` takes it from the first heading."
 required = true
 kind = "string"
 
@@ -78,7 +78,7 @@ draft = "Confirm: instruction files point agents to the documents they must read
 id_prefix = "instructions"
 dir = "."
 [doc_types.instructions.fields.title]
-description = "Title of the document, from its first heading."
+description = "Title; `plumb adopt` takes it from the first heading."
 required = true
 kind = "string"
 

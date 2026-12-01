@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/AdoptResult"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "AdoptResult": {
+      "description": "data-model.md `AdoptResult`: the `result` of `plumb adopt` (`schemas/adopt.schema.json`).",
+      "type": "object",
+      "properties": {
+        "doc_type": {
+          "type": "string"
+        },
+        "adopted": {
+          "description": "In path order; empty when anything is refused.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Adopted"
+          }
+        },
+        "skipped": {
+          "description": "In path order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Skipped"
+          }
+        },
+        "refused": {
+          "description": "In path order (the pattern for `adopt.no-match`).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Refusal"
+          }
+        }
+      },
+      "required": [
+        "doc_type",
+        "adopted",
+        "skipped",
+        "refused"
+      ]
+    },
+    "Adopted": {
+      "description": "data-model.md `Adopted`: one file given frontmatter.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "id": {
+          "type": "string"
+        },
+        "wrote": {
+          "description": "The keys written, in the order `id`, `type`, `title`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "title": {
+          "description": "The title written (`null` when `title` was not written).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "id",
+        "wrote"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "Skipped": {
+      "description": "data-model.md `AdoptResult.skipped`: a matched file adopt leaves alone.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "reason": {
+          "description": "`has-id` or `instruction-file`.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The file's `id` (`has-id` only; `null` for an `id` that is not a single value).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "reason"
+      ]
+    },
+    "Refusal": {
+      "description": "data-model.md `Refusal` (adopt's own shape): why nothing was written.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The file; the pattern for `adopt.no-match`; the document type for `type.unknown`.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "`adopt.no-match`, `adopt.collision`, `adopt.slug-empty`, `adopt.type-conflict`,\n`adopt.frontmatter` or `type.unknown`.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "suggestion": {
+          "description": "`type.unknown` only: the closest declared type.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "message"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

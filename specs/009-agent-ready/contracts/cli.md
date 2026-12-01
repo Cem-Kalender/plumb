@@ -70,7 +70,11 @@ Where refusals appear in JSON:
   nothing written) has `result: null` in JSON (`schemas/init.schema.json` allows it) and the
   error lines in text. With `--out -` in text mode, errors and the `skipped …` and
   `unparsed …` lines go to stderr (without `--out -` they are part of the stdout summary), so the output still says what was not processed; with `--out -` and `--format json`, the draft is in `result.text`.
-- `adopt`: refusals of kind `type.unknown` end with `; did you mean <suggestion>?`. One line per file `<path>: <id>`, skipped files `<path>: skipped (has id <id>)` or `<path>: skipped (instruction file; adopt it with a pattern naming it)`,
-  refusals `<path>: <kind> <message>`, then `adopted <n> files` or `refused; nothing written`.
+- `adopt`: refusals of kind `type.unknown` end with `; did you mean <suggestion>?`. One line per file `<path>: <id>`, skipped files `<path>: skipped (has id <id>)` (`skipped (has id)` when the `id` is a list or mapping; JSON `id: null`) or `<path>: skipped (instruction file; adopt it with a pattern naming it)`,
+  adopted and skipped files together in path order; then
+  refusals `<path>: <kind> <message>` in path order (the pattern for `adopt.no-match`, the type for
+  `type.unknown`), then `adopted <n> files` (`1 file`) or `refused; nothing written`. A pattern
+  that matches only files adopt skips is not `adopt.no-match`; a pattern that is not a glob in the
+  `[corpus]` syntax is a usage error (exit 2) (decided while building US2).
 - `skill`: list: `<name>  <description>` per line; one: the body; install:
   `<action> <path>` per file, then `installed <n> skills in <k> folders` or the check summary.

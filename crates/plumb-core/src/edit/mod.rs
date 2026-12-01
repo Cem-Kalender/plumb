@@ -1,4 +1,4 @@
-//! Edit plans for `new`, `link` and `rename-id` (US6; data-model.md "Edit plan"; research R15).
+//! Edit plans for `new`, `link`, `rename-id` and (009) `adopt` (US6; data-model.md "Edit plan"; research R15).
 //!
 //! The core never writes: it returns an [`EditPlan`] — per file, byte-range edits against the
 //! file's normalized content (or the full content of a new file), plus the full new contents of
@@ -11,6 +11,7 @@
 //! otherwise the command is refused and nothing is written.
 
 pub mod acks;
+pub mod adopt;
 pub mod escalate;
 pub(crate) mod link;
 mod new;

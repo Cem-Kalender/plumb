@@ -57,6 +57,17 @@ platform), so the tests create them in a temporary copy and assert that they exi
 - An unreadable file, a file with a non-UTF-8 byte in its body, a non-UTF-8 path (Linux only)
   and CRLF files.
 
+## `judgments/`: the scripted judgment (SC-002)
+
+- `plumb.toml.patch`: the draft entries of `expected/draft.toml` decided (descriptions written,
+  every `draft` line deleted, init's type names kept) and the field `kind` declared for
+  `decisions`. Its hunks carry no leading context before the `[corpus]` draft line, because the
+  `exclude` line above it differs where symbolic links cannot be created; the test helper
+  `apply_patch` locates hunks by content.
+- `frontmatter.patch`: the foreign `type: adr` of `docs/decisions/0003-report-cache.md` renamed
+  to `kind`, as the `[corpus]` draft entry asks (without it, `plumb adopt decisions` refuses the
+  file with `adopt.type-conflict`).
+
 ## `expected/`
 
 Hand-written goldens per step. The expected draft is `expected/draft.toml`, not `plumb.toml`, so

@@ -488,7 +488,8 @@ with `plumb.toml`; compare responses with golden files.
   `fix-findings`. `decide-schema` applies when any `schema.draft` finding that is not escalated
   exists: the message gives their number, the command is
   `plumb validate`. Otherwise `adopt` applies when any file has a `frontmatter.missing` or
-  `id.missing` finding or an empty-string `id`: the message gives the number of files and lists
+  `id.missing` finding or an empty-string `id` (its `id.format` finding with an empty value;
+  decided while building US2): the message gives the number of files and lists
   their parent directories (`.` for the root) with counts in
   byte order (at most 10, then "and N more"), and says to run one `plumb adopt` per document type,
   instruction files first; it counts the findings `fix-findings` would count (touched files after

@@ -229,3 +229,123 @@ fn us1_texts() {
     assert!(!mentions(plumb::cli::AFTER_HELP).is_empty());
     assert_clean(failures);
 }
+
+fn run_json(args: &[&str], cwd: &Path) -> (i32, serde_json::Value) {
+    let env = plumb::Env {
+        cwd: cwd.to_path_buf(),
+        lister: &plumb::fs::WalkdirLister,
+        threads: None,
+        claude_project_dir: None,
+    };
+    let mut full = vec!["plumb", "--format", "json"];
+    full.extend_from_slice(args);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = plumb::run(full, &env, &mut out, &mut err);
+    (code, serde_json::from_slice(&out).unwrap())
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let p = e.unwrap().path();
+        let target = to.join(p.file_name().unwrap());
+        if p.is_dir() {
+            copy_dir(&p, &target);
+        } else {
+            std::fs::copy(&p, &target).unwrap();
+        }
+    }
+}
+
+/// 009 US2 texts: the adopt commands `init` lists for every group, the draft descriptions, the
+/// adopt refusal messages and the `adopt` next-step message.
+#[test]
+fn us2_texts() {
+    let mut failures = Vec::new();
+    let fixtures = repo_root().join("tests/fixtures/agent-ready");
+    let mut commands = Vec::new();
+    for src in [
+        fixtures.join("repo"),
+        fixtures.join("variants/odd-folders"),
+        fixtures.join("variants/foreign-keys"),
+        fixtures.join("variants/reserved"),
+        fixtures.join("variants/collisions"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&src, dir.path());
+        let (code, v) = run_json(&["init"], dir.path());
+        assert_eq!(code, 0, "{v}");
+        for g in v["result"]["groups"].as_array().unwrap() {
+            if let Some(c) = g["adopt"].as_str() {
+                commands.push(c.to_string());
+            }
+        }
+        let draft = std::fs::read_to_string(dir.path().join("plumb.toml")).unwrap();
+        failures.extend(shipped_text::check_text("draft", &draft));
+    }
+    assert!(commands.len() >= 12, "{commands:?}");
+    for c in &commands {
+        match command(c) {
+            Some(m) => failures.extend(check(&m).err()),
+            None => failures.push(format!("adopt command `{c}` is not one command")),
+        }
+    }
+    failures.extend(shipped_text::check_text(
+        "title description",
+        plumb_core::draft::TITLE_DESCRIPTION,
+    ));
+    assert!(!mentions(plumb_core::draft::TITLE_DESCRIPTION).is_empty());
+
+    // Every adopt refusal kind, and the `adopt` next step, as plumb prints them.
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let write = |rel: &str, text: &str| {
+        let p = d.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    write(
+        "plumb.toml",
+        "schema_version = 1\n\n[corpus]\ninclude = [\"**/*.md\"]\n\n[doc_types.note]\ndescription = \"Notes.\"\nid_prefix = \"note\"\ndir = \"notes\"\n\n[ref_types.requires]\ndescription = \"Depends on.\"\nclass = \"hard\"\n",
+    );
+    write("notes/a_b/c.md", "# One\n");
+    write("notes/a-b/c.md", "# Two\n");
+    write("notes/日本/日本.md", "# Three\n");
+    write("notes/adr.md", "---\ntype: adr\n---\n# Record\n");
+    write("notes/broken.md", "---\nk: [unclosed\n---\n# Broken\n");
+    write("日本.md", "# Four\n");
+    let mut kinds = std::collections::BTreeSet::new();
+    let mut messages = Vec::new();
+    for args in [
+        &["adopt", "note", "notes/**/*.md", "missing/*.md"][..],
+        &["adopt", "note", "*.md"],
+        &["adopt", "notte", "*.md"],
+    ] {
+        let (code, v) = run_json(args, d);
+        assert_eq!(code, 1, "{v}");
+        for r in v["result"]["refused"].as_array().unwrap() {
+            kinds.insert(r["kind"].as_str().unwrap().to_string());
+            messages.push(r["message"].as_str().unwrap().to_string());
+        }
+    }
+    assert_eq!(
+        kinds.into_iter().collect::<Vec<_>>(),
+        [
+            "adopt.collision",
+            "adopt.frontmatter",
+            "adopt.no-match",
+            "adopt.slug-empty",
+            "adopt.type-conflict",
+            "type.unknown"
+        ]
+    );
+    for m in &messages {
+        failures.extend(shipped_text::check_text("adopt refusal", m));
+    }
+    let (_, v) = run_json(&["status"], d);
+    assert_eq!(v["result"]["next_step"]["kind"], "adopt", "{v}");
+    let step = v["result"]["next_step"]["message"].as_str().unwrap();
+    assert!(!mentions(step).is_empty(), "{step}");
+    failures.extend(shipped_text::check_text("adopt next step", step));
+    assert_clean(failures);
+}

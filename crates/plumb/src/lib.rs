@@ -133,6 +133,9 @@ pub(crate) fn dispatch(
             out: out_arg,
             depth,
         } => commands::init::run(cli, env, out_arg.as_deref(), *depth as usize, out, err),
+        Command::Adopt { doc_type, patterns } => {
+            commands::adopt::run(cli, env, doc_type, patterns, out)
+        }
         Command::Skill { name } => commands::skill::run(cli, name.as_deref(), out),
         Command::Validate => commands::validate::run(cli, env, out),
         Command::Impact {

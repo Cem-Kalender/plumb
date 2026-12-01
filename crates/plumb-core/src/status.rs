@@ -13,15 +13,17 @@
 //!    exits 3 before one exists);
 //! 2. `decide-schema` (009 FR-015): open `draft` entries of `plumb.toml` (`schema.draft`
 //!    findings that are not escalated; `plumb.toml` always counts as touched);
-//! 2. `fix-findings`: findings in files changed since the lock that are not escalated;
-//! 3. `review`: unresolved stale pairs;
-//! 4. `wait-on-user`: escalated pairs or findings, repeating the questions;
-//! 5. `link-mentions` (003 FR-012): nothing above, a lock exists, and unlinked mentions in
+//! 3. `adopt` (009 FR-015): touched files without an ID (`frontmatter.missing`, `id.missing`, or
+//!    an empty `id`), with their folders;
+//! 4. `fix-findings`: findings in files changed since the lock that are not escalated;
+//! 5. `review`: unresolved stale pairs;
+//! 6. `wait-on-user`: escalated pairs or findings, repeating the questions;
+//! 7. `link-mentions` (003 FR-012): nothing above, a lock exists, and unlinked mentions in
 //!    touched files (advisory: only status's next step; `check`, the stop hook and `lock`
 //!    ignore mentions);
-//! 6. `lock`: nothing open, but `plumb.lock` or `plumb.snapshot` is missing or differs from what
+//! 8. `lock`: nothing open, but `plumb.lock` or `plumb.snapshot` is missing or differs from what
 //!    `plumb lock` would write (what `plumb lock --check` compares);
-//! 7. `none`.
+//! 9. `none`.
 
 use serde::Serialize;
 
@@ -59,6 +61,8 @@ pub enum NextStepKind {
     FixError,
     // 009 (FR-015): decide the open `draft` entries of plumb.toml.
     DecideSchema,
+    // 009 (FR-015): give the files without an ID their frontmatter (`plumb adopt`).
+    Adopt,
     FixFindings,
     Review,
     WaitOnUser,
@@ -265,6 +269,51 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// 009 FR-015: the `adopt` step, when a touched file has no ID (`frontmatter.missing`,
+/// `id.missing`, or an empty-string `id`, reported as `id.format` with an empty value); the
+/// files' parent directories (`.` for the root) with counts, at most 10.
+fn adopt_step(c: &Completion) -> Option<NextStep> {
+    use crate::validate::finding::RuleCode;
+    let files: std::collections::BTreeSet<&str> = c
+        .findings
+        .iter()
+        .filter(|f| match f.rule {
+            RuleCode::FrontmatterMissing | RuleCode::IdMissing => true,
+            RuleCode::IdFormat => f.value.is_empty(),
+            _ => false,
+        })
+        .map(|f| f.path.as_str())
+        .collect();
+    if files.is_empty() {
+        return None;
+    }
+    let mut folders: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for p in &files {
+        *folders
+            .entry(p.rsplit_once('/').map_or(".", |(d, _)| d))
+            .or_default() += 1;
+    }
+    let mut listed: Vec<String> = folders
+        .iter()
+        .take(10)
+        .map(|(d, n)| format!("{d} ({n})"))
+        .collect();
+    if folders.len() > 10 {
+        listed.push(format!("and {} more", folders.len() - 10));
+    }
+    let n = files.len();
+    Some(NextStep {
+        kind: NextStepKind::Adopt,
+        message: format!(
+            "Give the {} without an ID {} frontmatter: run one `plumb adopt <type> <pattern>` per document type, instruction files first, with the patterns `plumb init` listed. Folders: {}.",
+            plural(n, "file", "files"),
+            if n == 1 { "its" } else { "their" },
+            listed.join(", ")
+        ),
+        command: Some("plumb validate".to_string()),
+    })
+}
+
 /// The next step (FR-036; 003 FR-012), from plumb's states only. `mentions` is the number of
 /// unlinked mentions in touched files.
 pub fn next_step(
@@ -301,6 +350,9 @@ pub fn next_step(
             ),
             Some("plumb validate"),
         );
+    }
+    if let Some(s) = adopt_step(c) {
+        return s;
     }
     if !c.findings.is_empty() {
         let n = c.findings.len();

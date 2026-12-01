@@ -218,6 +218,11 @@ fn words(text: &str) -> Vec<String> {
                     }
                 }
             }
+            // A shell escape (`'\''` inside a quoted pattern).
+            '\\' if chars.peek().is_some() => {
+                has = true;
+                cur.extend(chars.next());
+            }
             c if c.is_whitespace() => {
                 if has {
                     out.push(std::mem::take(&mut cur));

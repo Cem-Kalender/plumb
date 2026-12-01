@@ -2774,4 +2774,73 @@ fn sweep_009() {
             }
         }
     }
+    // `adopt` (SC-004): on `repo/` with the judgments applied, every command `init` listed, in
+    // its order; the outputs and every markdown file are byte-identical across listings.
+    let judgments = fixture_dir("agent-ready/judgments");
+    // (outputs, (path, content) of every markdown file)
+    type AdoptRun = (Vec<String>, Vec<(String, String)>);
+    let adopt_runs: Vec<AdoptRun> = listers
+        .iter()
+        .map(|(lister, threads)| {
+            let dir = tempfile::tempdir().unwrap();
+            prepare("repo", dir.path());
+            let init =
+                common::run_cli(&["init", "--format", "json"], dir.path(), *lister, *threads);
+            assert_eq!(init.code, 0, "{}", init.stdout);
+            for j in ["plumb.toml.patch", "frontmatter.patch"] {
+                common::apply_patch(
+                    dir.path(),
+                    &std::fs::read_to_string(judgments.join(j)).unwrap(),
+                );
+            }
+            let v: serde_json::Value = serde_json::from_str(&init.stdout).unwrap();
+            let mut outputs = Vec::new();
+            for g in v["result"]["groups"].as_array().unwrap() {
+                let Some(c) = g["adopt"].as_str() else {
+                    continue;
+                };
+                let words = common::shell_words(c);
+                for format in [None, Some("json")] {
+                    let mut args: Vec<&str> = words[1..].iter().map(String::as_str).collect();
+                    if let Some(f) = format {
+                        args.extend(["--format", f]);
+                    }
+                    let out = common::run_cli(&args, dir.path(), *lister, *threads);
+                    assert_eq!(out.code, 0, "{c}: {}", out.stdout);
+                    outputs.push(out.stdout);
+                }
+            }
+            let mut files = Vec::new();
+            let mut dirs = vec![dir.path().to_path_buf()];
+            while let Some(d) = dirs.pop() {
+                for e in std::fs::read_dir(&d).unwrap() {
+                    let p = e.unwrap().path();
+                    if p.is_symlink() {
+                        continue;
+                    }
+                    if p.is_dir() {
+                        dirs.push(p);
+                    } else if p.extension().is_some_and(|x| x == "md") {
+                        let rel = p
+                            .strip_prefix(dir.path())
+                            .unwrap()
+                            .to_string_lossy()
+                            .into_owned();
+                        files.push((rel, std::fs::read_to_string(&p).unwrap()));
+                    }
+                }
+            }
+            files.sort();
+            (outputs, files)
+        })
+        .collect();
+    assert!(
+        adopt_runs[0]
+            .0
+            .iter()
+            .any(|o| o.contains("adopted 3 files"))
+    );
+    for r in &adopt_runs[1..] {
+        assert_eq!(&adopt_runs[0], r, "adopt");
+    }
 }

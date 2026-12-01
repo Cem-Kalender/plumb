@@ -91,19 +91,19 @@ guide/changed	guide	0	4432aa88dc78745f
 guide/decision-rules	validate	1	052c446256012c87
 guide/decision-rules	graph	1	1771c4a3626349a5
 guide/decision-rules	mentions --all	0	cf16a1f68cc1838b
-guide/decision-rules	status	0	c4afaa1c8e5120eb
+guide/decision-rules	status	0	dd9d21ca8d9bc4a3
 guide/decision-rules	lock	1	841169031078f9de
 guide/decision-rules	guide	0	2154cfb9f650efa3
 guide/decision-rules/no-hard	validate	1	5ce89774234a5693
 guide/decision-rules/no-hard	graph	1	9d6d2fa5a39bc1c4
 guide/decision-rules/no-hard	mentions --all	0	3a410d001fda55ce
-guide/decision-rules/no-hard	status	0	635fe517abb3d9b4
+guide/decision-rules/no-hard	status	0	fb6a44d540b6d6dd
 guide/decision-rules/no-hard	lock	1	5e332e3186388fe7
 guide/decision-rules/no-hard	guide	0	b0ddff7fcae46e0d
 guide/example	validate	1	396776e9c1cbdd56
 guide/example	graph	1	af7e3124ecc983ef
 guide/example	mentions --all	0	3a410d001fda55ce
-guide/example	status	0	aca4e36a90c485fb
+guide/example	status	0	a7758f406e6f6c36
 guide/example	lock	1	2288e8dcf017c904
 guide/example	guide	0	2154cfb9f650efa3
 guide/kinds	validate	0	54c3e0f6da187784
@@ -115,7 +115,7 @@ guide/kinds	guide	0	d0ba8fbd4f30345a
 guide/mentions	validate	1	396776e9c1cbdd56
 guide/mentions	graph	1	af7e3124ecc983ef
 guide/mentions	mentions --all	0	577aefab29ab52e9
-guide/mentions	status	0	aca4e36a90c485fb
+guide/mentions	status	0	a7758f406e6f6c36
 guide/mentions	lock	1	2288e8dcf017c904
 guide/mentions	guide	0	bee22626c047cdd9
 harness-smoke	validate	0	ded3a916a32f6698
@@ -157,7 +157,7 @@ impact-cycles	guide	0	2154cfb9f650efa3
 impact-errors	validate	1	78c2a33a992265d6
 impact-errors	graph	1	3724591efd0e0d65
 impact-errors	mentions --all	0	cdc5a99d9053785a
-impact-errors	status	0	2a5f80d01230bc26
+impact-errors	status	0	51bc63005e99ff0e
 impact-errors	lock	1	757f8f3df8fd077c
 impact-errors	guide	0	2154cfb9f650efa3
 impact-graph	validate	0	dd0b1d6ca9e2d01c
@@ -199,7 +199,7 @@ lock-merge/base	guide	0	2154cfb9f650efa3
 managed-block-broken	validate	1	ea9415e3fd4a0d58
 managed-block-broken	graph	1	bfee773b44f7c1d5
 managed-block-broken	mentions --all	0	849013941fda8eca
-managed-block-broken	status	0	0432c02382715f0c
+managed-block-broken	status	0	67f911a70cb9bc8a
 managed-block-broken	lock	1	5be3d0611a281747
 managed-block-broken	guide	0	2154cfb9f650efa3
 markers-in-code	validate	0	ebd4e13d1bc0d82f
@@ -439,7 +439,7 @@ ordinary-links	guide	0	2154cfb9f650efa3
 orphan-refs	validate	1	8769237323a0e8a2
 orphan-refs	graph	1	aa2dd0e1a31b714b
 orphan-refs	mentions --all	0	2b3b82424e85f820
-orphan-refs	status	0	9f44923969f8b615
+orphan-refs	status	0	88bb4d5617ee6dfe
 orphan-refs	lock	1	7044813f9700f6d7
 orphan-refs	guide	0	2154cfb9f650efa3
 passed-on-chain/base	validate	0	ded3a916a32f6698
@@ -643,7 +643,7 @@ terms/mentions	guide	0	9aa72da68e6f5869
 validate-broken	validate	1	d55ad908dc7fc2dd
 validate-broken	graph	1	0a875c520fa8cc4a
 validate-broken	mentions --all	0	17e7cb333932e16e
-validate-broken	status	0	cf91596253888a33
+validate-broken	status	0	5be749b20c7b1c50
 validate-broken	lock	1	e594492a2a1214b1
 validate-broken	guide	0	c66712578ca0033a
 validate-clean	validate	0	ded3a916a32f6698

@@ -124,6 +124,7 @@ Every command accepts `--format json` (a stable, versioned envelope; schemas in 
 | Command | Purpose |
 |---------|---------|
 | `init [--out <path>\|-] [--depth <n>]` | Draft `plumb.toml` for a repository without one: a document type per folder that holds markdown, fields from the frontmatter keys in use, exclusions for dot folders, git-ignored paths and symbolic links, and a `draft` entry at every spot that needs a decision (reported by `validate` as `schema.draft` until removed). Needs no `plumb.toml`; refuses when one exists. |
+| `adopt <doc-type> <pattern>…` | Give existing files of one document type their frontmatter (`id` from the type's prefix and the file name, `type`, `title` from the first heading), as the commands `plumb init` lists. Skips files that already have an `id`; an instruction file is adopted only by a pattern naming it; all or nothing. |
 | `skill [<name>]` | plumb's workflow skills, embedded in the binary: list them, or print one (`plumb skill onboard` sets plumb up in a repository). Needs no `plumb.toml`. |
 | `validate` | Report every finding (schema, references, markers, anchors, constraints, cycles, terms, acks). |
 | `impact <target> [--soft] [--changed] [--baseline <lock>]` | Dependents of a file, ID or section, direct and transitive. |
@@ -149,8 +150,9 @@ are resolved against), `--project-dir <dir>` (hooks and MCP; overrides `CLAUDE_P
 version).
 
 `plumb status` picks its next step by a fixed rule, the first that applies: fix the input errors;
-decide the open `draft` entries of a drafted `plumb.toml` (`schema.draft` findings); fix the
-validation findings in files changed since the last lock; review the unresolved
+decide the open `draft` entries of a drafted `plumb.toml` (`schema.draft` findings); give the
+files without an ID their frontmatter with `plumb adopt`, one command per document type
+(the folders are listed with counts); fix the validation findings in files changed since the last lock; review the unresolved
 dependents; wait on the user's decision on the escalated items (the questions are repeated); run
 `plumb lock` (nothing is open but the lock is missing or out of date); nothing to do. The caveat
 of an acknowledgement stays listed until `plumb ack --prune` removes the acknowledgement;

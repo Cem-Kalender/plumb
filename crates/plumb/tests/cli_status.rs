@@ -559,3 +559,127 @@ fn decide_schema_order() {
         )
     );
 }
+
+// ---- 009: the `adopt` next step (spec FR-015, US2-4) -----------------------------------------
+
+const ADOPT_HOW: &str = "run one `plumb adopt <type> <pattern>` per document type, instruction files first, with the patterns `plumb init` listed.";
+
+/// `draft-schema/base/`, locked when `lock` (no draft entries).
+fn decided(lock: bool) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("draft-schema/base"), dir.path());
+    if lock {
+        assert_eq!(plumb(&["lock"], dir.path()).code, 0);
+    }
+    dir
+}
+
+/// After a lock, the files touched since then that have no ID (no frontmatter, no `id`): the
+/// number of files and their parent directories with counts, in byte order.
+#[test]
+fn files_without_an_id_give_adopt() {
+    let dir = decided(true);
+    std::fs::write(dir.path().join("rules/new.md"), "# New rule\n").unwrap();
+    std::fs::write(
+        dir.path().join("rules/second.md"),
+        "---\ntitle: Second\n---\n# Second\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("regulations/law.md"), "# Law\n").unwrap();
+    let message = format!(
+        "Give the 3 files without an ID their frontmatter: {ADOPT_HOW} Folders: regulations (1), rules (2)."
+    );
+    let out = plumb(&["status"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(
+        out.stdout
+            .ends_with(&format!("Next step: {message}\nRun: plumb validate\n")),
+        "{}",
+        out.stdout
+    );
+    let v = json_of(&plumb(&["status", "--format", "json"], dir.path()));
+    assert_eq!(
+        v["result"]["next_step"],
+        json!({"kind": "adopt", "message": message, "command": "plumb validate"})
+    );
+}
+
+/// FR-015: an empty-string `id` counts as no ID.
+#[test]
+fn an_empty_id_gives_adopt() {
+    let dir = decided(false);
+    std::fs::write(
+        dir.path().join("rules/empty.md"),
+        "---\nid: \"\"\ntype: rule\ntitle: Empty\n---\n# Empty\n",
+    )
+    .unwrap();
+    let v = json_of(&plumb(&["status", "--format", "json"], dir.path()));
+    assert_eq!(
+        v["result"]["next_step"],
+        json!({
+            "kind": "adopt",
+            "message": format!("Give the 1 file without an ID its frontmatter: {ADOPT_HOW} Folders: rules (1)."),
+            "command": "plumb validate"
+        })
+    );
+}
+
+/// FR-015: at most 10 folders, then "and N more"; files in the root are `.`.
+#[test]
+fn adopt_lists_at_most_ten_folders() {
+    let dir = decided(false);
+    for i in 1..=11 {
+        let p = dir.path().join(format!("f{i:02}/x.md"));
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, "# X\n").unwrap();
+    }
+    std::fs::write(dir.path().join("top.md"), "# Top\n").unwrap();
+    let v = json_of(&plumb(&["status", "--format", "json"], dir.path()));
+    assert_eq!(
+        v["result"]["next_step"]["message"],
+        format!(
+            "Give the 12 files without an ID their frontmatter: {ADOPT_HOW} Folders: . (1), f01 (1), f02 (1), f03 (1), f04 (1), f05 (1), f06 (1), f07 (1), f08 (1), f09 (1), and 2 more."
+        )
+    );
+}
+
+/// FR-015 order: draft entries come first; an escalated draft entry is not counted, so files
+/// without an ID give `adopt` (not `wait-on-user`).
+#[test]
+fn adopt_order_after_drafts() {
+    let dir = with_drafts(false);
+    std::fs::write(dir.path().join("rules/new.md"), "# New\n").unwrap();
+    let step = |d: &Path| {
+        json_of(&plumb(&["status", "--format", "json"], d))["result"]["next_step"]["kind"].clone()
+    };
+    assert_eq!(step(dir.path()), "decide-schema");
+
+    let dir = with_drafts(true);
+    let path = dir.path().join("plumb.toml");
+    let mut text = std::fs::read_to_string(&path).unwrap();
+    for line in [
+        "draft = \"Confirm the scope of the knowledge base.\"\n",
+        "draft = \"Say what the title records.\"\n",
+        "draft = \"Keep see-also or remove it.\"\n",
+    ] {
+        text = text.replacen(line, "", 1);
+    }
+    std::fs::write(&path, text).unwrap();
+    let out = plumb(
+        &[
+            "escalate",
+            "--finding",
+            "plumb.toml",
+            "--rule",
+            "schema.draft",
+            "--value",
+            "doc_types.rule",
+            "--question",
+            "Which documents are rules?",
+        ],
+        dir.path(),
+    );
+    assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+    std::fs::write(dir.path().join("rules/new.md"), "# New\n").unwrap();
+    assert_eq!(step(dir.path()), "adopt");
+}

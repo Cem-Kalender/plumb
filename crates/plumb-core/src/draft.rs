@@ -37,7 +37,8 @@ const FALLBACK_Q: &str = "No markdown documents yet: say which kinds of document
 const INSTRUCTIONS_Q: &str =
     "Confirm: instruction files point agents to the documents they must read.";
 const FIELD_Q: &str = "Say what this field records.";
-const TITLE_DESCRIPTION: &str = "Title of the document, from its first heading.";
+/// The description of every drafted `title` field (contracts/draft-toml.md, from US2).
+pub const TITLE_DESCRIPTION: &str = "Title; `plumb adopt` takes it from the first heading.";
 
 /// data-model.md `ValueKind`: the kind of one frontmatter value (FR-004).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -118,7 +119,7 @@ pub struct Group {
     pub files: usize,
     /// The directory has exactly `--depth` segments (its files below it belong to it).
     pub cut: bool,
-    /// The `plumb adopt` command for the group (US2); `null` in this version.
+    /// The `plumb adopt` command for the group (FR-009); `null` for a group with 0 files.
     pub adopt: Option<String>,
 }
 
@@ -409,7 +410,7 @@ pub fn build(input: &Input) -> (String, InitResult) {
     if !ids.is_empty() {
         let _ = write!(
             corpus_q,
-            " Files that already have an id from another tool: {}.",
+            " Files that already have an id from another tool (adopt skips them; an id without the type's prefix is an id.format finding): {}.",
             list(ids)
         );
     }
@@ -581,12 +582,22 @@ pub fn build(input: &Input) -> (String, InitResult) {
     let mut groups: Vec<Group> = raws
         .iter()
         .zip(&names)
-        .map(|(r, name)| Group {
-            type_name: name.clone(),
-            dir: r.dir.clone(),
-            files: r.files.len(),
-            cut: r.dir != "." && r.dir.split('/').count() == depth,
-            adopt: None,
+        .map(|(r, name)| {
+            let cut = r.dir != "." && r.dir.split('/').count() == depth;
+            let pattern = if r.dir == "." {
+                "*.md".to_string()
+            } else if cut {
+                format!("{}/**/*.md", glob_escape(&r.dir))
+            } else {
+                format!("{}/*.md", glob_escape(&r.dir))
+            };
+            Group {
+                type_name: name.clone(),
+                dir: r.dir.clone(),
+                files: r.files.len(),
+                cut,
+                adopt: adopt_command(name, &[pattern]),
+            }
         })
         .collect();
     if fallback {
@@ -599,6 +610,16 @@ pub fn build(input: &Input) -> (String, InitResult) {
         });
     }
     groups.sort_by(|a, b| a.type_name.cmp(&b.type_name));
+    // The instruction file names found, in the order of FR-009.
+    let found: Vec<String> = INSTRUCTION_FILES
+        .iter()
+        .filter(|n| {
+            instructions
+                .iter()
+                .any(|i| files[*i].path.rsplit('/').next() == Some(**n))
+        })
+        .map(|n| format!("**/{n}"))
+        .collect();
     groups.insert(
         0,
         Group {
@@ -606,7 +627,11 @@ pub fn build(input: &Input) -> (String, InitResult) {
             dir: ".".into(),
             files: instructions.len(),
             cut: false,
-            adopt: None,
+            adopt: if instructions.is_empty() {
+                None
+            } else {
+                adopt_command("instructions", &found)
+            },
         },
     );
     let mut unparsed: Vec<String> = unparsed.iter().map(|s| s.to_string()).collect();
@@ -625,6 +650,15 @@ pub fn build(input: &Input) -> (String, InitResult) {
             refused: None,
         },
     )
+}
+
+/// The adopt command of a group (FR-009): POSIX shell quoting, a `'` written `'\''`.
+fn adopt_command(type_name: &str, patterns: &[String]) -> Option<String> {
+    let quoted: Vec<String> = patterns
+        .iter()
+        .map(|p| format!("'{}'", p.replace('\'', "'\\''")))
+        .collect();
+    Some(format!("plumb adopt {type_name} {}", quoted.join(" ")))
 }
 
 /// The kind of an inferred field (FR-004) and whether the kinds were mixed.

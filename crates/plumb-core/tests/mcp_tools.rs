@@ -400,7 +400,7 @@ fn extension() -> Value {
             "properties": {
                 "kind": {
                     "type": "string",
-                    "enum": ["fix-error", "decide-schema", "fix-findings", "review", "wait-on-user", "link-mentions", "fix-review", "lock", "none"]
+                    "enum": ["fix-error", "decide-schema", "adopt", "fix-findings", "review", "wait-on-user", "link-mentions", "fix-review", "lock", "none"]
                 },
                 "message": {"type": "string"},
                 "command": {"type": ["string", "null"]}
