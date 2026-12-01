@@ -113,7 +113,8 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
   joins `\`-continued lines, splits words shell-like, stops at a word starting with `#`, stops at `|`, `>`, `<`-placeholders count as positionals, and takes
   the subcommand path (`hook <host> <event>` included) and every `--flag` (before `=`). It
   checks them against `Cli::command()` (clap `CommandFactory`): subcommand found, every long flag
-  defined on it or global. The same helper records the commands run by the end-to-end scenarios
+  defined on it or global, and every required positional present as a value or a `<placeholder>`.
+  The same helper records the commands run by the end-to-end scenarios
   (they run through `plumb::run` with argument vectors), so FR-031 compares the two sets.
 - **Texts scanned**: every shipped skill body, the repository skill for every fixture schema that parses
   under `tests/fixtures/**/plumb.toml` (both `Access` variants), `INSTRUCTIONS` and the no-corpus

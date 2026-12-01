@@ -174,7 +174,7 @@ Synthetic only.
   - `docs/guides/` with two files of the same stem in different folders below `guides`;
   - `docs/overview.md`;
   - `services/billing/AGENTS.md` and `services/billing/docs/` (cut by depth);
-  - `.github/notes.md`, a git-ignored `build/out.md`, a git-ignored single file
+  - `.github/notes.md`, a git-ignored dot folder `.venv/`, a git-ignored `build/out.md`, a git-ignored single file
     `docs/scratch.md`, a root `.gitignore`, and a nested `docs/guides/.gitignore` with a `!`
     negation;
   - a symlink to a file and a symlink to a directory, both created by the test;
@@ -184,6 +184,7 @@ Synthetic only.
     `escalate --finding`) and an unused not-a-link record (for `notlink --prune`).
 - `variants/` holds one small repository per `init` edge case in the spec's Edge Cases list:
   - no markdown; markdown only in ignored or dot folders; only `CLAUDE.md`;
+  - `CLAUDE.md` as a symlink to `AGENTS.md`;
   - malformed frontmatter; mixed kinds and nulls; a date field with a `TBD` value; a `refs` key
     and an `id` key from another tool;
   - reserved names (`doc/`, `instructions/`); two groups with the same type name;

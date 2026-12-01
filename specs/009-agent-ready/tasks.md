@@ -91,7 +91,11 @@ a draft that parses, the draft findings and the next step.
     - `--root .` or `--out <new file>` under a parent corpus: exit 0;
   - `--out -` in text and JSON;
   - `--depth 0` exits 2, and a `--root` that does not exist exits 5;
-  - malformed frontmatter: draft written, `unparsed` listed, `complete: false`, exit 1;
+  - malformed frontmatter: draft written, `unparsed` listed, `complete: false`, exit 1; with
+    `--out -` in text mode the `unparsed` line goes to stderr;
+  - `CLAUDE.md` symlinked to `AGENTS.md`: the instructions adopt command names only
+    `'**/AGENTS.md'`;
+  - an ignored dot folder is not listed in `exclude` again;
   - folder names with `:`, `\`, glob metacharacters and `'` (FR-003, FR-009), and a frontmatter
     key that is not a bare TOML key, all from `variants/`;
   - an `init-exists` refusal in `result.refused` (JSON);
@@ -127,7 +131,7 @@ a draft that parses, the draft findings and the next step.
     vocabulary (command and MCP tool names, the kinds `string`, `string-list`, `date`, `enum`)
     and the fixed draft names (`instructions`, `doc`, `title`, `requires`, `see-also`). Example
     names that must not appear: `decisions`, `billing`;
-  - text and JSON goldens for list, print and the unknown-name usage error.
+  - text and JSON goldens for list and print; the unknown name is a clap usage error (stderr, exit 2).
 - [ ] T010 [P] [US1] Add `sweep_009` with an `init` case to `crates/plumb/tests/determinism.rs`,
   using the shuffling test lister through `Env.lister` with 1 and 8 threads. Add
   `ShuffledLister::list_tree` in `crates/plumb/tests/common/mod.rs`.
@@ -141,7 +145,9 @@ a draft that parses, the draft findings and the next step.
   - an invalid name gives `isError: true` with the usage envelope (exit 2);
   - `content[0]` is the full body, uncapped: a unit test in `crates/plumb/src/mcp/tools.rs`
     passes a body longer than 9,000 characters through the `skill` result builder;
-  - a corpus tool without a corpus returns the FR-001 sentence.
+  - with `--expect-version` set to another version, the mismatch line precedes the body in
+    `content[0]`;
+  - each serialized skill result stays under 002's `JSON_CAP`.
 - [ ] T013 [P] [US1] Add these texts to `shipped_text_commands.rs`:
   - the no-corpus sentence;
   - `InitResult.next`;
@@ -261,6 +267,7 @@ a draft that parses, the draft findings and the next step.
     - `adopt.frontmatter`;
     - an unknown type is refused like `plumb new` refuses it (`type.unknown` with a suggestion,
       exit 1);
+    - `plumb adopt <type>` without a pattern exits 2;
   - a non-ASCII stem falls back to the path slug;
   - slugs are cut before the collision check;
   - a second run changes nothing;
@@ -297,7 +304,7 @@ a draft that parses, the draft findings and the next step.
 - [ ] T028 [US2] Write `crates/plumb/src/commands/adopt.rs` and add `Adopt` to
   `crates/plumb/src/cli.rs` (data-model.md `Command.Adopt.doc_type`, `Command.Adopt.patterns`),
   and register it in `crates/plumb/src/commands/mod.rs`.
-  - Add `schemas/adopt.schema.json`.
+  - Add `schemas/adopt.schema.json`, and list it in `crates/plumb-core/tests/json_schema.rs`.
   - Document the `adopt` exit codes in `docs/exit-codes.md`, and add `adopt` to the README
     Commands table.
   - In `crates/plumb-core/src/draft.rs`, fill data-model.md `Group.adopt` (the FR-009 commands)
@@ -376,7 +383,8 @@ binary, and one source feeds every channel.
     `Command.Skill.home`; FR-024, FR-025).
   - Results use data-model.md `SkillResult.files`, with the six install `action` values, and
     `SkillResult.check`.
-  - Extend `schemas/skill.schema.json` and document the install and check exit codes in
+  - Extend `schemas/skill.schema.json` (with its entry in `crates/plumb-core/tests/json_schema.rs`
+    and the `skill` outputSchema in the `tools/list` goldens), and document the install and check exit codes in
     `docs/exit-codes.md`.
 - [ ] T036 [US3] Add `relate`, `edit` and `maintain` to `SKILLS` (the `skill` tool's enum grows:
   update `tests/fixtures/mcp/session-coverage.jsonl`, `session-list-changed.jsonl`,

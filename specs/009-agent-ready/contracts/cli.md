@@ -10,7 +10,7 @@ Behavior: the FRs named.
 
 | Command | Needs `plumb.toml` | Writes | Exit | FR |
 |---------|--------------------|--------|------|----|
-| `init [--out <path>\|-] [--depth <n>]` | no (refuses when one exists) | `<root>/plumb.toml` or `--out` | 0 written; 1 `init-exists` (nothing written), or written with `unparsed` files (`complete: false`, as `validate` treats them); 5 unreadable or non-UTF-8 input (draft still written, `complete: false`) | FR-002–FR-010 |
+| `init [--out <path>\|-] [--depth <n>]` | no (refuses when one exists) | `<root>/plumb.toml` or `--out` | 0 written; 1 `init-exists` (nothing written), or written with `unparsed` files (`complete: false`, as `validate` treats them); 5 unreadable or non-UTF-8 input (draft still written, `complete: false`), or a missing `--root` or a failed write (nothing written) | FR-002–FR-010 |
 | `adopt <doc-type> <pattern>...` | yes | frontmatter of selected files | 0 adopted or nothing to do; 1 refused, including an unknown doc type (nothing written); 3 schema error; 5 input or write error | FR-011–FR-014 |
 | `skill` | no | — | 0 | FR-023 |
 | `skill <name>` | no | — (body on stdout) | 0; 2 unknown name | FR-023 |
@@ -26,7 +26,9 @@ Where refusals appear in JSON:
   `code`, and the offending `path` for `skill-foreign` (relative to the home, as in
   `SkillResult.files`); there is one entry per foreign file, in
   byte order.
-- An unknown `skill <name>` is the usage error `{kind: "usage", code: "invalid-argument"}`.
+- An unknown `skill <name>` behaves like other clap usage errors on the CLI (stderr, exit 2,
+  no JSON envelope). In MCP it is the usage envelope `{kind: "usage", code: "invalid-argument"}`
+  (contracts/mcp.md).
 
 ## Changed outputs
 
@@ -59,7 +61,8 @@ Where refusals appear in JSON:
   one line per skipped path `  skipped <path> (symbolic link)`, one per unparsed file
   `  unparsed <path> (frontmatter cannot be parsed)`,
   then one `next: <command>` line per `InitResult.next` entry. With `--out -`, stdout is the
-  draft only (no summary), and in text mode errors go to stderr; with `--out -` and `--format json`, the draft is in `result.text`.
+  draft only (no summary). In text mode, errors and the `skipped …` and `unparsed …` lines go to
+  stderr, so the output still says what was not processed; with `--out -` and `--format json`, the draft is in `result.text`.
 - `adopt`: refusals of kind `type.unknown` end with `; did you mean <suggestion>?`. One line per file `<path>: <id>`, skipped files `<path>: skipped (has id <id>)` or `<path>: skipped (instruction file; adopt it with a pattern naming it)`,
   refusals `<path>: <kind> <message>`, then `adopted <n> files` or `refused; nothing written`.
 - `skill`: list: `<name>  <description>` per line; one: the body; install:

@@ -62,7 +62,7 @@ links come only from the existing `plumb mentions` review, decided by the agent.
 - **No generic-harness story.** Point 1 is met by three channels every harness has at least
   one of: the CLI (any harness with a shell), the printed skills (`plumb skill <name>`, same text
   as the installed ones), and MCP (the `skill` tool). Hooks only automate what the edit skill
-  already prescribes (`plumb requirements` before an edit, `plumb impact --changed` after it,
+  already prescribes (`plumb requirements <id or address>` before an edit, `plumb impact --changed <file>` after it,
   `plumb check` before finishing), and CI (`plumb check`, `plumb lock --check`) is the backstop.
   An agent-agnostic hook format cannot exist: every host defines its own events and payloads,
   so wiring a host plumb does not know would be a guess (Principle V spirit; 005 rejected the
@@ -382,8 +382,9 @@ with `plumb.toml`; compare responses with golden files.
   directory `--root` names (a plain directory relative to the working directory, without corpus
   resolution), or else the working directory. It lists files without following
   symbolic links. A path is excluded when any segment starts with `.` or a `.gitignore` file
-  inside the root ignores it (gitignore semantics; global git configuration is not read); an
-  ignored directory is not descended into. The
+  inside the root ignores it (gitignore semantics; global git configuration is not read); dot
+  paths are excluded before the gitignore check, so they are not listed again, and an ignored
+  directory is not descended into. The
   instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, any directory) form the group
   `instructions`. Every other `.md` file belongs to the group named by its directory cut to its
   first `--depth` segments (default 2; files in the root form the group `.`).
@@ -435,7 +436,8 @@ with `plumb.toml`; compare responses with golden files.
   next steps: `plumb validate`, `plumb status`, then `plumb skill onboard`. Groups are listed
   `instructions` first, then by type name in byte order. The adopt command of a group is
   `plumb adopt <type> <pattern>...`: for `instructions` (listed first), `'**/<name>'` for each
-  instruction file name found, in the order `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`; `'*.md'` for
+  instruction file name found among the files of the `instructions` group (a skipped symlink or
+  an excluded file is not found), in the order `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`; `'*.md'` for
   the root; `'<dir>/**/*.md'` for a group directory with exactly `--depth` segments; otherwise
   `'<dir>/*.md'`. Glob escaping: each glob metacharacter (`*?[]{}\`) in `<dir>` is
   written as a one-character class (`[*]`, `[\\]`, …). Shell quoting: a `'` is written as `'\''`, so each pattern matches exactly its group. A group with 0 files has no
@@ -509,8 +511,8 @@ FR-026)**
     (and FR-022), CI, `plumb skill --install`.
   - `relate`: `plumb mentions` (single and `--review`/`--apply`), `plumb link`, `plumb notlink`,
     markers, hard versus soft, `plumb ref-profile`, `plumb coverage`.
-  - `edit`: start of session with `plumb status`; `plumb requirements` before an edit,
-    `plumb impact --changed` after it; stale pairs through update, `plumb ack` or
+  - `edit`: start of session with `plumb status`; `plumb requirements <id or address>` before an
+    edit, `plumb impact --changed <file>` after it; stale pairs through update, `plumb ack` or
     `plumb escalate`; `plumb check` before finishing; the decision rules.
   - `maintain`: schema changes (`plumb validate`, `plumb guide`, `plumb plugin --check`),
     `plumb rename-id`, re-lock, upgrading plumb (re-install skills, `plumb plugin` again,
@@ -544,13 +546,14 @@ FR-026)**
   `plumb skill onboard` and otherwise stays byte-identical. `docs/onboarding.md` equals `plumb skill onboard` (tested).
 - **FR-027**: `plumb --help` MUST name `plumb skill` as the starting point for agents.
 
-**Shipped-text checks (FR-030 from the foundation on; FR-031 complete in US3, with US1's and
-US2's steps run by their own story tests)**
+**Shipped-text checks (FR-030 from the foundation on; FR-031 from US3 on. Through US2 only the
+init-to-status path and the adopt chain run end to end.)**
 
 - **FR-030**: A test MUST extract every command mention from every shipped text: a code span or
   code block line that starts with `plumb ` (with a space), with its subcommand path and `--flags`. Each one is
   checked against the clap definition: the subcommand exists, and each flag is a flag of that
-  subcommand or a global flag. Shipped texts include `docs/onboarding.md`, `README.md` and the repository
+  subcommand or a global flag, and every positional clap requires is present (as a value or a
+  `<placeholder>`). Shipped texts include `docs/onboarding.md`, `README.md` and the repository
   skill generated for every fixture schema that parses. Any mismatch fails the test, which names the text and
   the mention.
 - **FR-031**: A test MUST run every step of every shipped skill end to end on a synthetic
