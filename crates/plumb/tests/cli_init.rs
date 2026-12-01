@@ -69,6 +69,22 @@ fn expected(rel: &str) -> String {
     std::fs::read_to_string(fixture_dir("agent-ready/expected").join(rel)).unwrap()
 }
 
+/// The repository fixture's symbolic links exist on Unix only (`repo()`); elsewhere every
+/// expectation is the same without their `exclude` and `skipped` entries.
+const LINKS: [&str; 2] = ["docs/link-to-overview.md", "docs/linked-guides"];
+
+fn without_links(s: &str) -> String {
+    if cfg!(unix) {
+        return s.to_string();
+    }
+    s.replace("\"docs/link-to-overview.md\", ", "")
+        .replace("\"docs/linked-guides/**\", ", "")
+        .lines()
+        .filter(|l| !LINKS.iter().any(|k| l.contains(k)))
+        .map(|l| format!("{l}\n"))
+        .collect()
+}
+
 fn read(dir: &Path, rel: &str) -> String {
     std::fs::read_to_string(dir.join(rel)).unwrap()
 }
@@ -138,7 +154,6 @@ fn fallback_doc() -> String {
 
 // ---- The repository fixture ---------------------------------------------------------------
 
-#[cfg(unix)]
 const REPO_TEXT: &str = "wrote plumb.toml: 6 document types, 12 draft entries to decide
   instructions  .  3 files
   billing  services/billing  3 files
@@ -161,26 +176,37 @@ next: plumb skill onboard
 ";
 
 /// US1-2: the draft of the repository fixture, its text summary, and nothing else written.
-#[cfg(unix)]
 #[test]
 fn init_writes_the_draft_of_the_repository() {
     let dir = repo();
     let out = plumb(&["init"], dir.path());
     assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
-    assert_eq!(out.stdout, REPO_TEXT);
+    assert_eq!(out.stdout, without_links(REPO_TEXT));
     assert_eq!(out.stderr, "");
-    assert_eq!(read(dir.path(), "plumb.toml"), expected("draft.toml"));
+    assert_eq!(
+        read(dir.path(), "plumb.toml"),
+        without_links(&expected("draft.toml"))
+    );
     // The draft parses and is a schema like any other.
-    plumb_core::schema::parse_schema(&expected("draft.toml")).unwrap();
+    plumb_core::schema::parse_schema(&without_links(&expected("draft.toml"))).unwrap();
 }
 
-#[cfg(unix)]
 #[test]
 fn init_json_of_the_repository() {
     let dir = repo();
     let out = plumb(&["init", "--format", "json"], dir.path());
     assert_eq!(out.code, 0, "{}", out.stdout);
     let group = |t: &str, d: &str, n: u64, cut: bool| json!({"type_name": t, "dir": d, "files": n, "cut": cut, "adopt": null});
+    let unix = cfg!(unix);
+    let link_excludes: Vec<&str> = if unix {
+        vec!["docs/link-to-overview.md", "docs/linked-guides/**"]
+    } else {
+        vec![]
+    };
+    let mut excluded = vec!["**/.*/**", "**/.*", "build/**", "docs/guides/wip.draft.md"];
+    excluded.extend(link_excludes);
+    excluded.push("docs/scratch.md");
+    let skipped: Vec<&str> = if unix { LINKS.to_vec() } else { vec![] };
     assert_eq!(
         json_of(&out),
         json!({
@@ -197,17 +223,9 @@ fn init_json_of_the_repository() {
                     group("docs", "docs", 1, false),
                     group("guides", "docs/guides", 3, true),
                 ],
-                "excluded": [
-                    "**/.*/**",
-                    "**/.*",
-                    "build/**",
-                    "docs/guides/wip.draft.md",
-                    "docs/link-to-overview.md",
-                    "docs/linked-guides/**",
-                    "docs/scratch.md"
-                ],
+                "excluded": excluded,
                 "drafts": 12,
-                "skipped": ["docs/link-to-overview.md", "docs/linked-guides"],
+                "skipped": skipped,
                 "unparsed": [],
                 "next": ["plumb validate", "plumb status", "plumb skill onboard"],
                 "text": null,
@@ -216,19 +234,24 @@ fn init_json_of_the_repository() {
             "errors": []
         })
     );
-    assert_eq!(read(dir.path(), "plumb.toml"), expected("draft.toml"));
+    assert_eq!(
+        read(dir.path(), "plumb.toml"),
+        without_links(&expected("draft.toml"))
+    );
 }
 
 /// US1-3: `plumb validate` after `init` lists every draft entry (`schema.draft`) and every file
 /// without an ID; nothing below the skipped symbolic links or in ignored paths is reported.
-#[cfg(unix)]
 #[test]
 fn validate_after_init() {
     let dir = repo();
     assert_eq!(plumb(&["init"], dir.path()).code, 0);
     let out = plumb(&["validate"], dir.path());
     assert_eq!(out.code, 1, "{}", out.stdout);
-    assert_eq!(out.stdout, expected("validate-after-init.txt"));
+    assert_eq!(
+        out.stdout,
+        without_links(&expected("validate-after-init.txt"))
+    );
 }
 
 /// FR-002, FR-006, FR-051: gitignore semantics: an ignored directory (`build/**`), an ignored
@@ -357,16 +380,17 @@ fn init_exists() {
 
 /// FR-008: `--out -` writes the draft to stdout only; in text mode the skipped and unparsed
 /// lines go to stderr; with JSON the draft is `result.text`.
-#[cfg(unix)]
 #[test]
 fn out_dash() {
     let dir = repo();
     let out = plumb(&["init", "--out", "-"], dir.path());
     assert_eq!(out.code, 0);
-    assert_eq!(out.stdout, expected("draft.toml"));
+    assert_eq!(out.stdout, without_links(&expected("draft.toml")));
     assert_eq!(
         out.stderr,
-        "  skipped docs/link-to-overview.md (symbolic link)\n  skipped docs/linked-guides (symbolic link)\n"
+        without_links(
+            "  skipped docs/link-to-overview.md (symbolic link)\n  skipped docs/linked-guides (symbolic link)\n"
+        )
     );
     assert!(!dir.path().join("plumb.toml").exists());
 
@@ -374,7 +398,7 @@ fn out_dash() {
     assert_eq!(out.code, 0);
     let v = json_of(&out);
     assert_eq!(v["result"]["path"], "-");
-    assert_eq!(v["result"]["text"], expected("draft.toml"));
+    assert_eq!(v["result"]["text"], without_links(&expected("draft.toml")));
     assert_eq!(v["result"]["drafts"], 12);
     assert!(!dir.path().join("plumb.toml").exists());
 }
