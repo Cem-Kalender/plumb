@@ -46,14 +46,17 @@ Start from [examples/schema/plumb.toml](../examples/schema/plumb.toml). Every en
   - One `hard` type (for example `requires`) for "if the target changes, the source may need
     changing". Only hard edges make dependents stale.
   - One `soft` type (for example `see-also`) for related reading.
-- Optional parts, documented in [mentions.md](mentions.md):
-  - `[terms]`;
-  - `[mentions]`: a suggested type, `names` fields, and `path_roots` for the sub-projects from
+- Optional parts:
+  - `[terms]`: the field that lists the terms a document defines (see the example schema);
+  - `[mentions]` ([mentions.md](mentions.md)): a suggested type, `names` fields, and `path_roots` for the sub-projects from
     step 1.4;
-  - `[numberings.<name>]` for the registers from step 1.4.
+  - `[numberings.<name>]` for the registers from step 1.4 ([mentions.md](mentions.md),
+    "Numberings").
 
 Run `plumb validate`. A schema error exits 3 and names the key. Fix it before going on. At this
-point every included file is reported as `frontmatter.missing`; that list is your work list.
+point every included file without frontmatter is reported as `frontmatter.missing`, and a file
+whose frontmatter came from another tool as `id.missing` and `type.missing`. Together they are
+your work list. `field.unknown` for that file's other keys appears once its `type` is set.
 
 ## 3. Give every document an ID
 
@@ -103,14 +106,18 @@ that the text names the target without depending on it.
 In bulk:
 
 ```sh
-plumb mentions --review > review.jsonl        # one line per suggestion, "decision": null
+plumb mentions --review > /tmp/review.jsonl   # one line per suggestion, "decision": null
 # edit each line: "decision":"accept" with "type":"<ref type>",
 #                 or "decision":"reject" with "reason":"<why>"
-plumb mentions --apply review.jsonl           # all or nothing; refused lines are listed
+# delete the lines you do not decide now (keep the first, header line)
+plumb mentions --apply /tmp/review.jsonl      # all or nothing; refused lines are listed
 ```
 
 - Accept a link only after reading both ends.
-- Undecided lines stay open for a later round.
+- A line still at `"decision": null` makes `--apply` refuse the whole file
+  (`review.undecided`). Delete it instead: a deleted line stays an open suggestion for a later
+  round.
+- Write the review file outside the repository, or do not commit it.
 - Section-level references go in a heading's marker block. The exact syntax is in
   `plumb guide`.
 
@@ -119,8 +126,9 @@ Then check the shape of the graph:
 - `plumb ref-profile` lists which (source type → target type) pairs occur per reference type and
   suggests constraints. Add the ones that hold to `[[constraints]]` yourself; plumb never adds
   them.
-- `plumb coverage` finds documents with no path to or from a given type, for example procedures
-  that carry out no rule.
+- `plumb coverage --from <type> --to <type>` finds documents of the first type with no path to
+  any document of the second, for example procedures that carry out no rule
+  (`plumb coverage --help` lists the other selectors).
 
 ## 5. Lock
 
@@ -131,15 +139,18 @@ plumb lock           # writes plumb.lock and plumb.snapshot
 ```
 
 Commit `plumb.toml`, `plumb.lock`, `plumb.snapshot`, and `plumb.acks` and `plumb.notlinks` if
-they exist, together with the edited files. From now on `plumb impact`, `plumb stale` and
-`plumb status` compare against this reviewed state.
+they exist, together with the edited files. From now on `plumb stale`, `plumb status` and
+`plumb impact --changed <file>` compare against this reviewed state.
 
 ## 6. Connect the agent and CI
 
-- `plumb plugin` sets up Claude Code: a hook after each edit, a stop hook, the MCP server and the
-  guide as a skill. For other hosts use `plumb plugin --host codex`, `gemini`, `copilot`,
-  `cursor` or `all`; [hosts.md](hosts.md) lists what each host can and cannot do. Commit the
-  generated files.
+- Claude Code: `plumb plugin --project` writes the plugin (a hook after each edit, a stop hook,
+  the MCP server and the guide as a skill) and the repository settings that enable it for
+  everyone. Plain `plumb plugin` writes only the plugin directory, which Claude Code does not
+  load by itself. Details and the `--layout project` alternative: [claude-code.md](claude-code.md).
+- Other hosts: `plumb plugin --host codex`, `gemini`, `copilot`, `cursor` or `all`;
+  [hosts.md](hosts.md) lists what each host can and cannot do.
+- Commit the generated files.
 - Add the CI checks from [ci.md](ci.md).
 - `plumb view` writes the graph as one HTML file for people ([view.md](view.md)).
 
@@ -153,4 +164,4 @@ they exist, together with the edited files. From now on `plumb impact`, `plumb s
       left open on purpose
 - [ ] `plumb ref-profile` reviewed; the constraints that hold are added
 - [ ] `plumb lock` written and committed with the files
-- [ ] `plumb plugin` run for the agent host; CI checks added
+- [ ] `plumb plugin --project` (or `--host …`) run for the agent host; CI checks added
