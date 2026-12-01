@@ -81,9 +81,8 @@ Pre-design check (2026-12-01):
   - draft entries are findings until removed;
   - adopt and install are all or nothing, with named refusals;
   - an unreadable file makes `init` exit 5 with `complete: false`;
-  - a file with malformed frontmatter exits 0 with `complete: true`. The draft is complete
-    without it, the file is listed under `unparsed`, and `validate` fails loudly on it
-    (`frontmatter.malformed`).
+  - a file with malformed frontmatter makes `init` exit 1 with `complete: false`. The draft
+    is still written, and the file is listed under `unparsed`.
 - [x] **IV. Machine-first**: three new result schemas; additive enum values; documented exit
   codes.
 - [x] **V. Explicit over inferred**:
@@ -190,13 +189,13 @@ Synthetic only.
   - reserved names (`doc/`, `instructions/`); two groups with the same type name;
   - folder names with `:`, `\`, glob metacharacters (`[a]`, `{b}`) and `'`;
   - a frontmatter key that is not a bare TOML key (`Last Updated`);
+  - an unreadable file, non-UTF-8 content and a non-UTF-8 path, all created by the test (the
+    path case on Linux only);
+  - a git-ignored folder with glob metacharacters.
 - Git cannot hold some of these files as they are: ignored files (`build/out.md`,
   `docs/scratch.md`, the ignored variants) and CRLF files (`.gitattributes` forces LF). The tests
   create them at run time in a temporary copy, as they do for symlinks, and assert that they
   exist.
-  - an unreadable file, non-UTF-8 content and a non-UTF-8 path, all created by the test (the
-    path case on Linux only);
-  - a git-ignored folder with glob metacharacters.
 - `judgments/` holds the scripted judgment (SC-002):
   - `plumb.toml.patch`: draft entries decided;
   - `frontmatter.patch`: the foreign `type: adr` key renamed;

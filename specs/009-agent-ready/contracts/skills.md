@@ -44,6 +44,9 @@ Each body starts with `# plumb: <title>` and then `{{preamble}}`.
 Required topics are FR-020's lists; FR-022 for `onboard`. Every command a body names is checked
 by FR-030 and run by FR-031.
 
+Until US3, the preamble is the text above up to "…once `plumb.toml` exists."; US3 adds the
+install-check sentences.
+
 ## Installed file (FR-024)
 
 ```markdown

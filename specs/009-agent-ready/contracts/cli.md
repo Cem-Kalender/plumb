@@ -10,7 +10,7 @@ Behavior: the FRs named.
 
 | Command | Needs `plumb.toml` | Writes | Exit | FR |
 |---------|--------------------|--------|------|----|
-| `init [--out <path>\|-] [--depth <n>]` | no (refuses when one exists) | `<root>/plumb.toml` or `--out` | 0 written (also with `unparsed` files, `complete: true`: the draft is complete, the files are listed, and `validate` reports them); 1 `init-exists`; 5 unreadable or non-UTF-8 input (draft still written, `complete: false`) | FR-002–FR-010 |
+| `init [--out <path>\|-] [--depth <n>]` | no (refuses when one exists) | `<root>/plumb.toml` or `--out` | 0 written; 1 `init-exists` (nothing written), or written with `unparsed` files (`complete: false`, as `validate` treats them); 5 unreadable or non-UTF-8 input (draft still written, `complete: false`) | FR-002–FR-010 |
 | `adopt <doc-type> <pattern>...` | yes | frontmatter of selected files | 0 adopted or nothing to do; 1 refused, including an unknown doc type (nothing written); 3 schema error; 5 input or write error | FR-011–FR-014 |
 | `skill` | no | — | 0 | FR-023 |
 | `skill <name>` | no | — (body on stdout) | 0; 2 unknown name | FR-023 |

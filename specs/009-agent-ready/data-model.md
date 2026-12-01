@@ -9,7 +9,7 @@ Behavior is defined in [spec.md](spec.md); this file names the types and fields 
 | `schema::DraftEntry` | `table: String` (dotted key, e.g. `doc_types.decisions`), `line: u32`, `question: String` | FR-007 |
 | `Schema.drafts` | `Vec<DraftEntry>`, in line order | FR-007 |
 | `RuleCode::SchemaDraft` | `schema.draft` (appended) | FR-007 |
-| `draft::FileFacts` (input) | `path: RelPath`, `keys: BTreeMap<String, ValueKind>` (the kind of the value in this file), `type_value: Option<String>`, `instruction_file: bool` | FR-002, FR-004 |
+| `draft::FileFacts` (input) | `path: RelPath`, `keys: BTreeMap<String, ValueKind>` (the kind of the value in this file), `type_value: Option<String>`, `instruction_file: bool`, `has_id: bool` (a non-empty `id`) | FR-002, FR-004 |
 | `draft::ValueKind` | `Date`, `StringList`, `Scalar`, `Null`, `Other` | FR-004 |
 | `draft::Input` | `files: Vec<FileFacts>`, `ignored: Vec<Ignored>`, `skipped: Vec<Ignored>` (symlinks; `dir` set for a link to a directory), `unparsed: Vec<RelPath>` (malformed frontmatter), `depth: usize` | FR-002, FR-006 |
 | `draft::Ignored` | `path: String`, `dir: bool` | FR-006 |

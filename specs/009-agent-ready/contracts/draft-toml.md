@@ -28,7 +28,7 @@ The `[corpus]` question ends with one sentence for each list that is not empty:
 - "Files whose frontmatter type differs from their group: <paths>."
 - "Files that use refs, which plumb reads as references: <paths>."
 - "Folders that cannot be a type directory (they contain : or \\) and are excluded: <paths>."
-- "Files that already have an id from another tool (adopt skips them; an id without the type's prefix is an id.format finding): <paths>."
+- "Files that already have an id from another tool (adopt skips them; an id without the type's prefix is an id.format finding): <paths>." (from US2; in US1 the sentence ends after "another tool" with ": <paths>.")
 
 ## Example
 

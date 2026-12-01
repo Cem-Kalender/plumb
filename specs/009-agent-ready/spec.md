@@ -131,8 +131,9 @@ links come only from the existing `plumb mentions` review, decided by the agent.
   directory are checked only when neither `--root` nor `--out` is given (FR-008). `--out` is
   relative to the working directory.
 - Q: Is malformed frontmatter an input error for `init`? → A: No. As in `validate`, it is not an
-  input error: the file is listed under `unparsed`, its keys are not counted, the draft is
-  written, exit 0. `init` exits 5 for input errors (unreadable files, non-UTF-8 content or paths, a missing
+  input error: the file is listed under `unparsed`, its keys are not counted, and the draft is
+  written; refined by analyze: the run reports `complete: false` and exits 1 (Principle III), as
+  `validate` does for the same file. `init` exits 5 for input errors (unreadable files, non-UTF-8 content or paths, a missing
   `--root`, a failed write).
 - Q: Which findings does `status` count for `decide-schema` and `adopt`? → A: `decide-schema`
   counts every `schema.draft` finding that is not escalated (refined in run 5; `plumb.toml`
@@ -345,7 +346,9 @@ with `plumb.toml`; compare responses with golden files.
   `dir = "docs"` and a draft entry asking which kinds of documents the repository will hold.
 - Markdown only in git-ignored or dot-folders: as with no markdown; the exclusions are listed.
 - A file whose frontmatter cannot be parsed: `plumb init` writes the draft, lists the file under
-  `unparsed` and exits 0; its keys are not counted, and `plumb validate` reports it as today. An
+  `unparsed`, reports `complete: false` and exits 1. Its keys are not counted, and
+  `plumb validate` reports it as today. After fixing the file, the agent adds its keys to the
+  draft by hand, or deletes `plumb.toml` and reruns `plumb init`. An
   unreadable or non-UTF-8 file makes `init` exit 5 (draft written, `complete: false`).
 - A frontmatter key with mixed value kinds across a group: kind `string` with a draft entry on
   the field that names the kinds found.
@@ -494,9 +497,14 @@ FR-026)**
 
 - **FR-020**: The binary MUST embed four skills, named `onboard`, `relate`, `edit` and
   `maintain`, installed as `plumb-<name>`. Each has a description that says when to use it.
-  - `onboard`: survey, `plumb init`, `plumb status` for the next step at any point, deciding the
-    draft entries (`id_prefix` before any adopt), `plumb adopt`, `plumb validate`
-    until clean, the mentions review, `plumb lock`, restarting an MCP server started before `plumb init`, connecting the agent with
+  - `onboard`: survey, `plumb init` (and what to do after its exit 1 or 5: fix the files, then
+    edit the draft or delete it and rerun), `plumb status` for the next step at any point,
+    deciding the draft entries (`id_prefix` before any adopt), the optional schema parts with
+    their syntax deferred to the repository skill (registers as `[numberings]`, sub-projects
+    as `[mentions] path_roots`, `[terms]`), keeping `.claude/**` and `.agents/**` excluded
+    (`plumb plugin` refuses with `plugin-in-corpus`), `plumb adopt` (from US2) with init's
+    patterns and the decided type names (skip excluded groups, use the surviving type for merged
+    ones, and rebuild a pattern by FR-009's rule when unsure), `plumb validate` until clean, the mentions review, `plumb lock`, restarting an MCP server started before `plumb init`, connecting the agent with
     `plumb plugin`
     (and FR-022), CI, `plumb skill --install`.
   - `relate`: `plumb mentions` (single and `--review`/`--apply`), `plumb link`, `plumb notlink`,

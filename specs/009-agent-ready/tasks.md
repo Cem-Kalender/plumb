@@ -91,6 +91,7 @@ a draft that parses, the draft findings and the next step.
     - `--root .` or `--out <new file>` under a parent corpus: exit 0;
   - `--out -` in text and JSON;
   - `--depth 0` exits 2, and a `--root` that does not exist exits 5;
+  - malformed frontmatter: draft written, `unparsed` listed, `complete: false`, exit 1;
   - folder names with `:`, `\`, glob metacharacters and `'` (FR-003, FR-009), and a frontmatter
     key that is not a bare TOML key, all from `variants/`;
   - an `init-exists` refusal in `result.refused` (JSON);
@@ -166,7 +167,8 @@ a draft that parses, the draft findings and the next step.
   - update the MCP goldens on purpose;
   - add it to the README paragraph that lists status's next-step order.
 - [ ] T017 [US1] Write `crates/plumb-core/src/draft.rs` with these data-model.md types:
-  - `FileFacts.path`, `FileFacts.keys`, `FileFacts.type_value`, `FileFacts.instruction_file`;
+  - `FileFacts.path`, `FileFacts.keys`, `FileFacts.type_value`, `FileFacts.instruction_file`,
+    `FileFacts.has_id`;
   - `ValueKind` (with `Null`);
   - `Ignored.path`, `Ignored.dir`;
   - `Input.files`, `Input.ignored`, `Input.skipped` (with the `dir` flag), `Input.unparsed`,
@@ -277,7 +279,9 @@ a draft that parses, the draft findings and the next step.
   `cli_init.rs` goldens to the US2 draft, with hand-written adopt commands, including for the
   folder variants with `'`, `[a]` and `{b}`. For each listed command, assert that running it
   selects exactly its group. Add an `adopt` case to `sweep_009` in
-  `crates/plumb/tests/determinism.rs`.
+  `crates/plumb/tests/determinism.rs`. Update the `cli_skill.rs` print goldens (text and JSON)
+  for the onboard adopt step. `plumb.toml.patch` keeps init's type names, so the chain runs
+  init's commands as listed.
   Add the adopt refusal messages, the `adopt` next-step message, the groups' adopt commands and
   the draft descriptions to `shipped_text_commands.rs`.
 
@@ -319,7 +323,9 @@ binary, and one source feeds every channel.
 ### Tests (first, failing)
 
 - [ ] T030 [P] [US3] Extend `crates/plumb/tests/cli_skill.rs`:
-  - `plumb skill` lists four skills;
+  - `plumb skill` lists four skills, and the print goldens (text and JSON) are updated for the
+    full preamble and the new onboard steps;
+  - stale `plumb-*` folders created in reverse byte order are reported in byte order;
   - install writes both folders, and nothing else under `<home>` (FR-024);
   - the output is ordered by folder, then path, in byte order;
   - `plumb skill <name>` equals the installed `SKILL.md` minus its frontmatter (US3-4);
@@ -451,8 +457,8 @@ binary, and one source feeds every channel.
 ## Parallel Example: User Story 1
 
 ```text
-T006 cli_init.rs | T007 draft-key tests | T008 no-corpus goldens | T009 cli_skill.rs
-T010 sweep | T011 us1_path.rs | T012 mcp_skill.rs | T013 shipped texts
+T006 cli_init.rs | T007 draft-key tests | T008 no-corpus goldens | T010 sweep | T011 us1_path.rs | T012 mcp_skill.rs | T013 shipped texts
+then T009 cli_skill.rs (reads T006's expected draft)
 ```
 
 ## Implementation Strategy
