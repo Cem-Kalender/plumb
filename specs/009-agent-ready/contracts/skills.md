@@ -10,7 +10,9 @@ onboard, relate, edit, maintain. Install output is in byte order (data-model.md)
 The test author of each story sets the wording of the following texts in the goldens, within the
 content the FRs require, and the checkpoint review approves it:
 
-- the `relate`, `edit` and `maintain` descriptions;
+- the `onboard`, `relate`, `edit` and `maintain` descriptions;
+- the pointer sentence added to the repository skill (FR-026);
+- the install and `--check` summary lines;
 - the `skill` tool description;
 - the next-step, refusal and error messages of contracts/cli.md.
 

@@ -10,7 +10,7 @@ Behavior: the FRs named.
 
 | Command | Needs `plumb.toml` | Writes | Exit | FR |
 |---------|--------------------|--------|------|----|
-| `init [--out <path>\|-] [--depth <n>]` | no (refuses when one exists) | `<root>/plumb.toml` or `--out` | 0 written (also with `unparsed` files); 1 `init-exists`; 5 unreadable or non-UTF-8 input (draft still written, `complete: false`) | FR-002–FR-010 |
+| `init [--out <path>\|-] [--depth <n>]` | no (refuses when one exists) | `<root>/plumb.toml` or `--out` | 0 written (also with `unparsed` files, `complete: true`: the draft is complete, the files are listed, and `validate` reports them); 1 `init-exists`; 5 unreadable or non-UTF-8 input (draft still written, `complete: false`) | FR-002–FR-010 |
 | `adopt <doc-type> <pattern>...` | yes | frontmatter of selected files | 0 adopted or nothing to do; 1 refused, including an unknown doc type (nothing written); 3 schema error; 5 input or write error | FR-011–FR-014 |
 | `skill` | no | — | 0 | FR-023 |
 | `skill <name>` | no | — (body on stdout) | 0; 2 unknown name | FR-023 |
@@ -23,7 +23,8 @@ Where refusals appear in JSON:
 
 - `init-exists` (exit 1) is `result.refused` (data-model.md `InitResult`), with `errors` empty.
 - `skill-foreign` and `no-home` (exit 5) are `errors[]` entries of `kind: "input"`, with that
-  `code`, and the offending `path` for `skill-foreign`; there is one entry per foreign file, in
+  `code`, and the offending `path` for `skill-foreign` (relative to the home, as in
+  `SkillResult.files`); there is one entry per foreign file, in
   byte order.
 - An unknown `skill <name>` is the usage error `{kind: "usage", code: "invalid-argument"}`.
 
@@ -36,10 +37,13 @@ Where refusals appear in JSON:
   ; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)
   ```
   Every golden that holds the no-corpus text is updated.
-- `validate`: findings with rule `schema.draft` (FR-007): `{"path": "plumb.toml", "line": <n>,
-  "rule": "schema.draft", "value": "<table key>", "message": "<question>"}`; text line
-  `plumb.toml:<n>: schema.draft [<table key>] <question>`. Sorted with the other findings by
-  (path, line).
+- `validate`: findings with rule `schema.draft` (FR-007) use 001's Finding shape and renderer.
+  The JSON includes at least `{"path": "plumb.toml", "line": <n>, "rule": "schema.draft",
+  "value": "<table key>", "message": "<question>", "fix": "decide, edit the table, then delete its
+  draft line"}` (the other Finding fields as 001 defines them). The text line is
+  `finding_line`'s: `plumb.toml:<n>: schema.draft: <question> [<table key>] — fix: decide, edit
+  the table, then delete its draft line`. The findings are sorted with the others by (path,
+  line).
 - `check`, `lock`: `plumb.toml` counts as touched, so `schema.draft` findings block like other
   touched findings; escalated ones wait on the user (FR-007).
 - `status`: `next_step.kind` gains `decide-schema` and `adopt`, after `fix-error` (FR-015).

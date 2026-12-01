@@ -80,7 +80,10 @@ Pre-design check (2026-12-01):
 - [x] **III. Fail loudly**:
   - draft entries are findings until removed;
   - adopt and install are all or nothing, with named refusals;
-  - an unreadable file makes `init` exit 5 with `complete: false`.
+  - an unreadable file makes `init` exit 5 with `complete: false`;
+  - a file with malformed frontmatter exits 0 with `complete: true`. The draft is complete
+    without it, the file is listed under `unparsed`, and `validate` fails loudly on it
+    (`frontmatter.malformed`).
 - [x] **IV. Machine-first**: three new result schemas; additive enum values; documented exit
   codes.
 - [x] **V. Explicit over inferred**:

@@ -116,7 +116,7 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
   defined on it or global. The same helper records the commands run by the end-to-end scenarios
   (they run through `plumb::run` with argument vectors), so FR-031 compares the two sets.
 - **Texts scanned**: every shipped skill body, the repository skill for every fixture schema that parses
-  under `tests/fixtures/*/plumb.toml` (both `Access` variants), `INSTRUCTIONS` and the no-corpus
+  under `tests/fixtures/**/plumb.toml` (both `Access` variants), `INSTRUCTIONS` and the no-corpus
   instructions, every MCP tool description, the no-corpus sentence, the `init` next steps, every
   `NextStep.command`, `docs/onboarding.md`, `README.md`, and from 009 on the texts each story
   adds (tasks.md lists them per story).

@@ -10,7 +10,7 @@ ones `agent_ready_e2e.rs` automates (spec FR-031); expected outputs are in
 cp -R tests/fixtures/agent-ready/repo "$T/repo" && cd "$T/repo"
 plumb validate            # exit 3, no-corpus; message names `plumb skill onboard`, `plumb init`
 plumb skill onboard       # the onboarding workflow
-plumb init                # writes plumb.toml; lists groups with their adopt commands
+plumb init                # writes plumb.toml; lists groups (adopt commands from US2)
 plumb validate            # exit 1: schema.draft findings + frontmatter.missing / id.missing
 plumb status              # next step: decide-schema
 ```

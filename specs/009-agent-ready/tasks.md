@@ -83,8 +83,11 @@ a draft that parses, the draft findings and the next step.
     - an ignored single `.md` file;
     - a nested `.gitignore` with a `!` negation;
     - a `.gitignore` in a parent of the root, which must have no effect (FR-051);
-  - `init-exists` for the target file, for a parent (with and without `--root`), and with
-    `--out`;
+  - `init-exists`:
+    - the target file exists: exit 1;
+    - a parent has `plumb.toml` and neither `--root` nor `--out` is given: exit 1;
+    - `--root <parent>`: exit 1, because the target exists;
+    - `--root .` or `--out <new file>` under a parent corpus: exit 0;
   - `--out -` in text and JSON;
   - `--depth 0` exits 2;
   - folder names with `:`, `\`, glob metacharacters and `'` (FR-003, FR-009), and a frontmatter
@@ -116,7 +119,8 @@ a draft that parses, the draft findings and the next step.
   - `plumb skill onboard` prints the body;
   - an unknown name exits 2;
   - `plumb --help` contains the `after_help` line (FR-027);
-  - every body starts with its title, then the preamble, and holds no version number;
+  - every body starts with its title, then the preamble, and holds no version number and no
+    document type, field or reference type name from any fixture schema;
   - text and JSON goldens for list, print and the unknown-name usage error.
 - [ ] T010 [P] [US1] Add `sweep_009` with an `init` case to `crates/plumb/tests/determinism.rs`,
   using the shuffling test lister through `Env.lister` with 1 and 8 threads. Add
@@ -129,6 +133,8 @@ a draft that parses, the draft findings and the next step.
   - the result follows 002's shape: `structuredContent.result.body` equals `plumb skill onboard`,
     with `exit_code` and `guidance`;
   - an invalid name gives `isError: true` with the usage envelope (exit 2);
+  - `content[0]` is the full body even when it is longer than 9,000 characters (a synthetic long
+    body registered under `#[cfg(test)]`);
   - a corpus tool without a corpus returns the FR-001 sentence.
 - [ ] T013 [P] [US1] Add these texts to `shipped_text_commands.rs`:
   - the no-corpus sentence;
@@ -158,7 +164,8 @@ a draft that parses, the draft findings and the next step.
   - `FileFacts.path`, `FileFacts.keys`, `FileFacts.type_value`, `FileFacts.instruction_file`;
   - `ValueKind` (with `Null`);
   - `Ignored.path`, `Ignored.dir`;
-  - `Input.files`, `Input.ignored`, `Input.skipped`, `Input.unparsed`, `Input.depth`;
+  - `Input.files`, `Input.ignored`, `Input.skipped` (with the `dir` flag), `Input.unparsed`,
+    `Input.depth`;
   - `Group.type_name`, `Group.dir`, `Group.files`, `Group.cut`, `Group.adopt`;
   - `InitResult.path` (`-` for stdout), `InitResult.groups`, `InitResult.excluded`,
     `InitResult.drafts`, `InitResult.skipped`, `InitResult.unparsed`, `InitResult.next`,
@@ -184,7 +191,8 @@ a draft that parses, the draft findings and the next step.
   (T037), and not FR-022 (T037). Until T029, the IDs step says to add frontmatter by hand as
   `plumb validate` lists it. In
   `crates/plumb/src/commands/skill.rs` and `cli.rs`, add list and print (data-model.md
-  `Command.Skill.name`) and the `after_help` line.
+  `Command.Skill.name`) and the `after_help` line. Register the module in
+  `crates/plumb/src/commands/mod.rs`.
 - [ ] T021 [US1] Add `schemas/skill.schema.json` (data-model.md `SkillResult.skills`,
   `SkillResult.name`, `SkillResult.body`; T035 extends it), then the `skill` MCP tool (FR-040),
   whose `outputSchema` includes that file: the definition in
@@ -272,7 +280,8 @@ a draft that parses, the draft findings and the next step.
     `AdoptResult.refused`;
   - `Refusal.path`, `Refusal.kind` (the six values), `Refusal.suggestion`.
 - [ ] T028 [US2] Write `crates/plumb/src/commands/adopt.rs` and add `Adopt` to
-  `crates/plumb/src/cli.rs` (data-model.md `Command.Adopt.doc_type`, `Command.Adopt.patterns`).
+  `crates/plumb/src/cli.rs` (data-model.md `Command.Adopt.doc_type`, `Command.Adopt.patterns`),
+  and register it in `crates/plumb/src/commands/mod.rs`.
   - Add `schemas/adopt.schema.json`.
   - Document the `adopt` exit codes in `docs/exit-codes.md`, and add `adopt` to the README
     Commands table.
@@ -396,7 +405,7 @@ binary, and one source feeds every channel.
 - [ ] T040 [P] Add benchmarks and record them:
   - `draft::build` cases in `crates/plumb-core/benches/wallclock.rs` and `instructions.rs`
     (instruction-count gate);
-  - a wall-clock case for the whole `plumb init` on the generated 2,000-file corpus in
+  - a wall-clock case for the whole `plumb init` on a copy of the generated 2,000-file corpus without its `plumb.toml`, in
     `crates/plumb/benches/init.rs` (SC-005, local only), with a `[[bench]] name = "init",
     harness = false` entry in `crates/plumb/Cargo.toml`;
   - the results in `docs/benchmarks.md`.

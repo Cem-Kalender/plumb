@@ -400,9 +400,7 @@ with `plumb.toml`; compare responses with golden files.
 - **FR-005**: The draft MUST give every document type, field and reference type a factual
   `description`, so the schema parses (`[corpus]` has none). The exact texts are in
   contracts/draft-toml.md.
-  Examples: a type gets "Markdown files in `docs` (12 files)", or "Markdown files in
-  `docs/decisions` and below (12 files)" for a group with `--depth` segments; a field gets "Frontmatter
-  key found in 9 of 12 files". These tables also get a `draft` entry (and `[corpus]` one, FR-006, whose question
+  These tables also get a `draft` entry (and `[corpus]` one, FR-006, whose question
   ends with the file lists of contracts/draft-toml.md):
   each document type (meaning, keep, merge or exclude), each inferred field (meaning), and the two
   reference types (meaning; hard only if a change to the target may require changing the
@@ -451,7 +449,8 @@ with `plumb.toml`; compare responses with golden files.
   `instruction-file`). Adopt runs whether or not draft entries are open. A pattern that
   matches no corpus file is `adopt.no-match` (exit 1, nothing written; the refusal's `path` is
   the pattern). Files that
-  already have a non-empty `id` (valid or not) are listed as skipped with it. A null or empty
+  already have a non-empty `id` (valid or not) are listed as skipped with it (`has-id`, checked
+  before the instruction-file rule). A null or empty
   `id`, `type` or `title` counts as missing (FR-013 fills it in on its existing line).
 - **FR-012**: The ID MUST be `<id_prefix>-<slug>`, where slug is the file stem made into a slug
   and cut to `[id] slug_max_len` by `plumb new`'s rule (`edit::new::slug`: at the last hyphen
@@ -487,7 +486,8 @@ with `plumb.toml`; compare responses with golden files.
   escalated draft entry leads to `wait-on-user` only when no `adopt`, `fix-findings` or `review`
   step applies.
 
-**Shipped skills (US1: `onboard`; US3: `relate`, `edit`, `maintain`, install, FR-022)**
+**Shipped skills (US1: `onboard`, FR-027; US3: `relate`, `edit`, `maintain`, install, FR-022,
+FR-026)**
 
 - **FR-020**: The binary MUST embed four skills, named `onboard`, `relate`, `edit` and
   `maintain`, installed as `plumb-<name>`. Each has a description that says when to use it.
@@ -520,7 +520,7 @@ with `plumb.toml`; compare responses with golden files.
   `<dir>` is each distinct `user_skill_dir` of the host registry (a new field, see
   Clarifications), in byte order, so a new host adds its folder with no other change. The file holds frontmatter (`name: plumb-<name>`, `description`,
   `metadata: {generator: plumb, plumb-version: <version>}`) and then the body. `--home` defaults
-  to `HOME`, or `USERPROFILE` on Windows. The command writes nothing outside these folders.
+  to `HOME` on Unix and `USERPROFILE` on Windows. The command writes nothing outside these folders.
 - **FR-025**: Install MUST be all or nothing. A target `SKILL.md` without plumb's `metadata`
   exits 5 (`skill-foreign`) and nothing is written (a write error midway is exit 5 too, and
   rerunning install repairs it); `--check` exits 5 for it too. Plumb-written `SKILL.md` files of skills no longer
@@ -537,7 +537,7 @@ with `plumb.toml`; compare responses with golden files.
 US2's steps run by their own story tests)**
 
 - **FR-030**: A test MUST extract every command mention from every shipped text: a code span or
-  code block line that starts with `plumb`, with its subcommand path and `--flags`. Each one is
+  code block line that starts with `plumb ` (with a space), with its subcommand path and `--flags`. Each one is
   checked against the clap definition: the subcommand exists, and each flag is a flag of that
   subcommand or a global flag. Shipped texts include `docs/onboarding.md`, `README.md` and the repository
   skill generated for every fixture schema that parses. Any mismatch fails the test, which names the text and
@@ -563,7 +563,7 @@ US2's steps run by their own story tests)**
   and JSON output.
 - **FR-051**: `plumb init` and `plumb adopt` MUST read only the files below the root and their
   arguments (plus FR-008's existence check, and for `adopt` the usual `plumb.toml` discovery, in parent
-  directories). `plumb skill --install` reads `HOME` or `USERPROFILE` only when `--home` is absent
+  directories). `plumb skill --install` uses `HOME` or `USERPROFILE` only when `--home` is absent
   (Principle I: an explicit, overridable input).
 
 ### Key Entities
@@ -602,8 +602,8 @@ US2's steps run by their own story tests)**
 - Skill frontmatter `metadata` is a string map (Agent Skills format), so hosts ignore it.
 - Release archives ship the binary only. The README install steps gain `plumb skill --install`.
   plumb cannot run code at install time.
-- Gitignore parsing adds one dependency (the `ignore` crate's gitignore matcher; reason in the
-  plan).
+- Gitignore parsing adds one dependency (the `ignore` crate's gitignore matcher; reason in
+  research R1).
 
 ### Non-goals
 

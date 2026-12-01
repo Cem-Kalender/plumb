@@ -11,7 +11,7 @@ Behavior is defined in [spec.md](spec.md); this file names the types and fields 
 | `RuleCode::SchemaDraft` | `schema.draft` (appended) | FR-007 |
 | `draft::FileFacts` (input) | `path: RelPath`, `keys: BTreeMap<String, ValueKind>` (the kind of the value in this file), `type_value: Option<String>`, `instruction_file: bool` | FR-002, FR-004 |
 | `draft::ValueKind` | `Date`, `StringList`, `Scalar`, `Null`, `Other` | FR-004 |
-| `draft::Input` | `files: Vec<FileFacts>`, `ignored: Vec<Ignored>`, `skipped: Vec<RelPath>` (symlinks), `unparsed: Vec<RelPath>` (malformed frontmatter), `depth: usize` | FR-002, FR-006 |
+| `draft::Input` | `files: Vec<FileFacts>`, `ignored: Vec<Ignored>`, `skipped: Vec<Ignored>` (symlinks; `dir` set for a link to a directory), `unparsed: Vec<RelPath>` (malformed frontmatter), `depth: usize` | FR-002, FR-006 |
 | `draft::Ignored` | `path: String`, `dir: bool` | FR-006 |
 | `draft::Group` | `type_name: String`, `dir: String` (`.` for the root), `files: usize`, `cut: bool` (FR-009), `adopt: Option<String>` (command; `None` for 0 files; filled from US2 on) | FR-002, FR-003, FR-009 |
 | `draft::InitResult` (JSON `result`) | `path: String` (`-` for stdout), `groups: Vec<Group>`, `excluded: Vec<String>`, `drafts: usize`, `skipped: Vec<String>`, `unparsed: Vec<String>`, `next: Vec<String>`, `text: Option<String>` (draft, only with `--out -`), `refused: Option<{kind: "init-exists", path, message}>` (exit 1; nothing written) | FR-009 |
@@ -20,8 +20,10 @@ Behavior is defined in [spec.md](spec.md); this file names the types and fields 
 | `edit::adopt::Refusal` | `path` (the pattern for `adopt.no-match`; the doc type for `type.unknown`), `kind` (`adopt.no-match`, `adopt.collision`, `adopt.slug-empty`, `adopt.type-conflict`, `adopt.frontmatter`, `type.unknown`), `message`, `suggestion: Option<String>` (`type.unknown` only, the closest declared type) | FR-011–FR-014 |
 | `status::NextStepKind` | gains `DecideSchema`, `Adopt` (serialized `decide-schema`, `adopt`), ordered after `FixError`, before `FixFindings` | FR-015 |
 | `skills::Skill` | `name: &'static str` (`onboard` …), `description: &'static str`, `source: &'static str` | FR-020 |
-| `skills::SkillResult` (JSON `result`) | list: `skills: Vec<{name, description}>`; one: `name`, `body`; install: `files: Vec<{path, action}>` (folders in byte order, then paths in byte order; removal candidates are sorted before use, so enumeration order cannot matter), `check: Option<CheckStatus>` (`guide::CheckStatus`: `"match"`/`"mismatch"`; `null` when writing) | FR-023–FR-025 |
+| `skills::SkillResult` (JSON `result`) | list: `skills: Vec<{name, description}>`; one: `name`, `body`; install: `files: Vec<{path, action}>` (`path` relative to the home, e.g. `.agents/skills/plumb-edit/SKILL.md`; folders in byte order, then paths in byte order; removal candidates are sorted before use, so enumeration order cannot matter), `check: Option<CheckStatus>` (`guide::CheckStatus`: `"match"`/`"mismatch"`; `null` when writing) | FR-023–FR-025 |
 | install `action` | `written`, `unchanged`, `removed`, `differs` (check), `missing` (check), `remove` (check) | FR-025 |
+
+Optional members that are absent serialize as `null`; they are never omitted.
 
 ## CLI (`plumb`)
 
