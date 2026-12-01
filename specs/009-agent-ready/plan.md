@@ -1,0 +1,166 @@
+# Implementation Plan: agent-ready plumb (self-setup and shipped skills)
+
+**Branch**: `009-agent-ready` | **Date**: 2026-12-01 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `/specs/009-agent-ready/spec.md`
+
+## Summary
+
+Three commands and one schema key. Decisions are in [research.md](research.md), types in
+[data-model.md](data-model.md), interfaces in [contracts/](contracts/).
+
+- **`plumb init`**: the CLI walks the root (sorted, no symlinks, gitignore matcher R1), reads
+  frontmatter only, and hands file facts to the IO-free `plumb_core::draft::build`. That
+  function groups the files, names the types, infers kinds and renders the TOML text
+  (contracts/draft-toml.md, R2).
+- **`draft` key**: `parse_schema` accepts the key, `validate` reports `schema.draft`, and the
+  completion check treats it as blocking (R3). `status` gains `decide-schema` and `adopt`.
+- **`plumb adopt`**: `plumb_core::edit::adopt` builds an `Edit` that the existing
+  all-or-nothing writer applies (R4).
+- **`plumb skill`**: embedded skill sources with fragment directives, shared with `guide.rs`
+  (R5). Install targets come from the host registry's new `skill_dir` (R6), and installed files
+  carry an ownership marker (R7).
+- **MCP**: a `skill` tool, plus instructions that depend on whether a corpus exists
+  (contracts/mcp.md). **No-corpus**: one appended sentence in `InvocationContext::no_corpus`.
+- **Tests**: a shipped-text command check and end-to-end skill scenarios on a new synthetic
+  fixture `tests/fixtures/agent-ready/` (R8).
+
+## Technical Context
+
+**Language/Version**: Rust stable (toolchain 1.100), edition 2024; same workspace.
+
+**Primary Dependencies**: existing (clap, walkdir, globset, toml, serde_json); new: `ignore`
+(gitignore matcher only, R1).
+
+**Storage**: no new plumb file. New outputs: the draft `plumb.toml`, frontmatter in adopted
+files, and `SKILL.md` files below the home directory.
+
+**Testing**: `cargo test`, insta goldens, `crates/plumb/tests/determinism.rs` (`sweep_009`:
+`init` and `adopt` with shuffled listing). New test files:
+
+- `cli_init.rs`, `cli_adopt.rs`, `cli_skill.rs`: one per command;
+- `skills_docs.rs`: `docs/onboarding.md` and fragment identity;
+- `shipped_text_commands.rs`: FR-030;
+- `agent_ready_e2e.rs`: FR-031;
+- `mcp_skill.rs`: US4.
+
+**Target Platform**: as before (five release targets; `USERPROFILE` on Windows).
+
+**Project Type**: CLI tool plus library (Cargo workspace), unchanged.
+
+**Performance Goals**: `init` on the generated 2,000-file corpus under 2 s (SC-005, R9). The
+budgets of existing commands are unchanged; `validate` only gains a scan of the `draft` list.
+
+**Constraints**: existing JSON is unchanged except additive enum values (`schema.draft`,
+`decide-schema`, `adopt`). The no-corpus message changes (text only; `kind` unchanged).
+
+**Scale/Scope**:
+
+- new: 3 commands, 1 schema key, 1 rule code, 2 next-step kinds, 1 MCP tool, 4 skills;
+- changed: the host registry field, `docs/onboarding.md` (generated), README
+  install step 7.
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+Pre-design check (2026-12-01):
+
+- [x] **I. Determinism**:
+  - every list is sorted (paths and names in byte order);
+  - the draft and adopt output are byte-identical under shuffled listing (`sweep_009`);
+  - the home directory enters only as `--home` or `Env.home`.
+- [x] **II. Schema single source**:
+  - the draft is a schema like any other;
+  - shipped skills are schema-independent workflow text that defers to the repository skill
+    generated from the schema (FR-021);
+  - workflow passages have one source (R5).
+- [x] **III. Fail loudly**:
+  - draft entries are findings until removed;
+  - adopt and install are all or nothing, with named refusals;
+  - an unreadable file makes `init` exit 5 with `complete: false`.
+- [x] **IV. Machine-first**: three new result schemas; additive enum values; documented exit
+  codes.
+- [x] **V. Explicit over inferred**:
+  - the draft declares no references, constraints, terms or numberings;
+  - types come from folders as a draft that the agent must confirm (`draft` entries); nothing
+    in the corpus graph is inferred;
+  - status suggests no type for adopt (spec clarification).
+- [x] **VI. Performance**: R9 bench cases; existing gates unchanged.
+- [x] **VII. Realistic corpora**: the synthetic fixture has the messy cases:
+  - frontmatter from another tool, mixed kinds, a `type` conflict;
+  - instruction files at two levels, dot and git-ignored folders;
+  - colliding stems, a symlink, malformed frontmatter.
+- [x] **VIII. Minimal footprint**: one dependency (`ignore`) with its one-line reason; no
+  network; single binary (skills embedded).
+
+**Under strain (no violation)**: `init` reads a directory tree that is not yet a corpus. It is
+a new input class, but it is still files on disk plus arguments (Principle I's definition of
+input).
+
+Post-design re-check (after Phase 1): all items pass; Complexity Tracking empty.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/009-agent-ready/
+├── plan.md, research.md, data-model.md, quickstart.md
+├── contracts/ (cli.md, mcp.md, skills.md, draft-toml.md)
+└── tasks.md
+```
+
+### Source Code (repository root)
+
+```text
+crates/plumb-core/src/
+├── draft.rs                 # init: grouping, naming, kinds, TOML text (new)
+├── edit/adopt.rs            # adopt edit (new)
+├── skills/mod.rs            # skill registry, fragment expansion, install file text (new)
+├── skills/{onboard,relate,edit,maintain}.md   # sources (new)
+├── schema/{mod,parse}.rs    # `draft` key, DraftEntry
+├── validate/{mod,finding}.rs  # schema.draft
+├── completion.rs            # draft findings always block
+├── status.rs                # decide-schema, adopt
+├── guide.rs                 # WORKFLOW, RULES, onboarding shared with skills
+└── mcp_tools.rs             # `skill` tool
+crates/plumb/src/
+├── cli.rs                   # Init, Adopt, Skill; after_help
+├── commands/{init,adopt,skill}.rs   # new
+├── context.rs               # no-corpus sentence
+├── lib.rs, main.rs          # Env.home
+├── hook/hosts/{mod,claude,codex,gemini,copilot,cursor,test_host}.rs  # user_skill_dir
+└── mcp/{server,tools}.rs    # instructions, skill tool
+crates/plumb/tests/          # test files listed under Testing; common/shipped_text.rs
+crates/plumb-core/benches/{wallclock,instructions}.rs   # draft::build cases
+tests/fixtures/agent-ready/  # synthetic un-onboarded repository + judgments/ + expected/
+schemas/{init,adopt,skill}.schema.json; status/validate schemas regenerated
+docs/onboarding.md (generated), docs/exit-codes.md, docs/hosts.md, docs/claude-code.md,
+README.md, CHANGELOG.md
+```
+
+**Structure Decision**: the existing workspace layout. The core stays IO-free, and the CLI
+does the IO.
+
+## Fixture `tests/fixtures/agent-ready/`
+
+Synthetic only.
+
+- `repo/` is the un-onboarded repository:
+  - `README.md`, `CLAUDE.md`, `AGENTS.md`;
+  - `docs/decisions/` with 4 files that have `status`/`date` frontmatter, one with `type: adr`
+    for the conflict;
+  - `docs/guides/` with two files of the same stem in different folders below `guides`;
+  - `docs/overview.md`;
+  - `services/billing/AGENTS.md` and `services/billing/docs/` (cut by depth);
+  - `.github/notes.md`, a git-ignored `build/out.md`, a `.gitignore`;
+  - a symlink created by the test, and one file with malformed frontmatter in a variant;
+  - backticked paths and IDs between documents, so `plumb mentions --review` has suggestions.
+- `judgments/` holds the scripted judgment: `plumb.toml` edits as a patch (draft entries
+  decided, the `adr` conflict resolved) and the review decisions file.
+- `expected/` holds goldens per step.
+
+## Complexity Tracking
+
+None.
