@@ -133,8 +133,8 @@ a draft that parses, the draft findings and the next step.
   - the result follows 002's shape: `structuredContent.result.body` equals `plumb skill onboard`,
     with `exit_code` and `guidance`;
   - an invalid name gives `isError: true` with the usage envelope (exit 2);
-  - `content[0]` is the full body even when it is longer than 9,000 characters (a synthetic long
-    body registered under `#[cfg(test)]`);
+  - `content[0]` is the full body, uncapped: a unit test in `crates/plumb/src/mcp/tools.rs`
+    passes a body longer than 9,000 characters through the `skill` result builder;
   - a corpus tool without a corpus returns the FR-001 sentence.
 - [ ] T013 [P] [US1] Add these texts to `shipped_text_commands.rs`:
   - the no-corpus sentence;
