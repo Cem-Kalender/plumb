@@ -102,7 +102,7 @@ a draft that parses, the draft findings and the next step.
   - skipped symlinks appear in `exclude` (a file link as its path, a directory link as
     `<path>/**`), and `validate` after `init` reports nothing below them;
   - the non-UTF-8 path case runs on Linux only (`#[cfg(target_os = "linux")]`).
-- [ ] T007 [P] [US1] Write the draft-key tests:
+- [ ] T007 [P] [US1] Write the draft-entry tests:
   - `tests/fixtures/draft-schema/`: a decided schema, plus a variant with draft entries;
   - `crates/plumb/tests/cli_validate.rs`:
     - `schema.draft` findings with line and value, in text and JSON;
@@ -465,7 +465,7 @@ binary, and one source feeds every channel.
 ## Parallel Example: User Story 1
 
 ```text
-T006 cli_init.rs | T007 draft-key tests | T008 no-corpus goldens | T010 sweep | T011 us1_path.rs | T012 mcp_skill.rs | T013 shipped texts
+T006 cli_init.rs | T007 draft-entry tests | T008 no-corpus goldens | T010 sweep | T011 us1_path.rs | T012 mcp_skill.rs | T013 shipped texts
 then T009 cli_skill.rs (reads T006's expected draft)
 ```
 
