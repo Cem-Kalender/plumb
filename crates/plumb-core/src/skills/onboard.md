@@ -19,8 +19,10 @@ that holds markdown, `instructions` for the instruction files, fields from the f
 in use, the reference types `requires` (hard) and `see-also` (soft), and exclusions for dot
 folders, git-ignored paths and symbolic links. It lists the groups (each with the
 `plumb adopt <type> <pattern>` command that gives its files an ID), the exclusions and the next
-steps. When a `plumb.toml` already exists in a parent directory, `plumb init` refuses; run
-`plumb init --root .` to start a separate corpus here.
+steps. When a `plumb.toml` already exists in a parent directory, `plumb init` refuses: work in
+that corpus instead, or run `plumb init --root .` to start a separate corpus here and add this
+folder (`"<folder>/**"`) to the `exclude` list of the parent's `[corpus]`, so the parent's
+`plumb validate` and `plumb check` do not report its files.
 
 - On exit 1 with `unparsed` files: their frontmatter cannot be parsed. Fix each file, then add
   its keys to the draft by hand, or delete `plumb.toml` and run `plumb init` again.

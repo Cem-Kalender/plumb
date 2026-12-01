@@ -60,7 +60,10 @@
     tool): `plumb guide --check` and `plumb plugin --check` report a mismatch until you run
     `plumb plugin` (with your `--host` options) or `plumb guide` again and commit the result;
   - every `no-corpus` message ends with the setup sentence above;
-  - MCP: `tools/list` has the `skill` tool, and `initialize.instructions` the extra sentence.
+  - MCP: `tools/list` has the `skill` tool, and `initialize.instructions` the extra sentence;
+    every tool's `outputSchema` allows the new `guidance.kind` values `decide-schema` and
+    `adopt`;
+  - `plumb --help` ends with a line for agents pointing to `plumb skill`.
 
   A schema without `draft` keys parses as before; plumb 0.1.5 rejects a `draft` key with
   `unknown-key` (exit 3). Lock, snapshot and record formats are unchanged.
