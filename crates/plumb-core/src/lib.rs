@@ -30,6 +30,7 @@ pub mod requirements;
 pub mod review;
 pub mod schema;
 pub mod scope;
+pub mod skills;
 pub mod snapshot;
 pub mod stale;
 pub mod status;

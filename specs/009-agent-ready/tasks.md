@@ -43,14 +43,14 @@ Fixtures are synthetic. Before every commit, run the lead's confidentiality grep
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T003 Write the command-mention extractor and clap checker (research R8) in
+- [X] T003 Write the command-mention extractor and clap checker (research R8) in
   `crates/plumb/tests/common/shipped_text.rs`. It provides `mentions(text) -> Vec<Mention>`,
   `check(mention) -> Result`, and a recorder for the argument vectors of commands that ran.
-- [ ] T004 Write `crates/plumb/tests/shipped_text_commands.rs` (spec FR-030) over the texts that
+- [X] T004 Write `crates/plumb/tests/shipped_text_commands.rs` (spec FR-030) over the texts that
   exist today (research R8 "Texts scanned"). Fix every wrong mention it finds in the text's own
   source file, and update the goldens those fixes change. Each story's test block adds that
   story's new texts.
-- [ ] T005 Write the skill registry, tests first, in `crates/plumb-core/src/skills/mod.rs`
+- [X] T005 Write the skill registry, tests first, in `crates/plumb-core/src/skills/mod.rs`
   (contracts/skills.md), and register it in `crates/plumb-core/src/lib.rs`.
   - Unit tests for the fragment expansion come first and must fail.
   - The registry has data-model.md `Skill.name`, `Skill.description` and `Skill.source`,

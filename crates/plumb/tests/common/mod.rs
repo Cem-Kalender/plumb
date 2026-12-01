@@ -6,6 +6,7 @@
 #![allow(dead_code)]
 
 pub mod hosts;
+pub mod shipped_text;
 
 use std::path::{Path, PathBuf};
 

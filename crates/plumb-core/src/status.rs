@@ -41,6 +41,14 @@ pub struct ChangedAddress {
     pub deleted: bool,
 }
 
+/// Every `NextStep.command` [`next_step`] can return (009 FR-030 checks each against the CLI).
+pub const NEXT_STEP_COMMANDS: [&str; 4] = [
+    "plumb validate",
+    "plumb stale",
+    "plumb mentions --touched",
+    "plumb lock",
+];
+
 /// data-model.md `NextStep.kind`, in the order of the rule (FR-036).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
