@@ -729,6 +729,7 @@ fn foreign_skill_refuses_everything() {
     }
 }
 
+#[cfg(unix)]
 const NOT_REGULAR: &str = "this SKILL.md is not a regular UTF-8 file (a symbolic link, a folder, or not UTF-8), so plumb does not write it; move its folder elsewhere, then run `plumb skill --install` again";
 
 const NOT_FOLDER: &str = "this is not a folder (a file or a symbolic link), so plumb does not write below it; move it elsewhere, then run `plumb skill --install` again";
