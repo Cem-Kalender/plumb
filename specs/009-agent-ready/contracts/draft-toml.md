@@ -49,9 +49,7 @@ draft = "Keep, rename or replace; soft references never make anything stale."
 class = "soft"
 ```
 
-Ordering: `schema_version`, `[corpus]`, `[doc_types.*]` in byte order of the name, each followed
-by its fields in byte order (`title` sorted with the rest), then `[ref_types.*]` in byte order.
-Within a table: `description` (not in `[corpus]`), `draft`, then the table's other keys in the
-order shown. With no
+Ordering follows spec FR-010: `schema_version`, `[corpus]`, `[doc_types.*]` with their fields,
+`[ref_types.*]`; within a table the key order shown. With no
 group except `instructions` (spec Edge Cases), a `doc` type with `dir = "docs"` and the draft of the spec's edge
 case is added.

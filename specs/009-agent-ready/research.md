@@ -8,7 +8,9 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
 - **Decision**: `ignore::gitignore::GitignoreBuilder` (the `ignore` crate, matcher module only;
   the crate's parallel walker is not used). One matcher per `.gitignore` file found while walking
   (root first, nested files apply below their directory, later rules override earlier ones as in
-  git). The walk is plumb's own sorted `walkdir` walk, which already skips symbolic links.
+  git). The corpus `WalkdirLister` follows links and does not report them, so `init` uses a new
+  `Lister::list_tree` (no-follow, reports symlinks as skipped) in `crates/plumb/src/fs.rs`; it
+  goes through `Env.lister`, so the determinism sweep can shuffle it.
 - **Rationale**: gitignore semantics (negation, anchoring, directory-only rules, precedence of
   nested files) are subtle; a partial reimplementation on `globset` would misjudge real
   repositories. The matcher is deterministic and reads only the files given to it.
@@ -103,7 +105,7 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
 
 ## R8 Extracting command mentions (FR-030)
 
-- **Decision**: a test helper `crates/plumb/tests/common/mentions_check.rs` scans markdown text
+- **Decision**: a test helper `crates/plumb/tests/common/shipped_text.rs` scans markdown text
   for inline code spans and fenced code block lines starting with `plumb ` (also after `$ `),
   splits words shell-like, stops at `|`, `>`, `<`-placeholders count as positionals, and takes
   the subcommand path (`hook <host> <event>` included) and every `--flag` (before `=`). It
@@ -113,7 +115,8 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
 - **Texts scanned**: every shipped skill body, the repository skill for every fixture schema
   under `tests/fixtures/*/plumb.toml` (both `Access` variants), `INSTRUCTIONS` and the no-corpus
   instructions, every MCP tool description, the no-corpus sentence, the `init` next steps, every
-  `NextStep.command`, `docs/onboarding.md`.
+  `NextStep.command`, `docs/onboarding.md`, `README.md`, and from 009 on the texts each story
+  adds (tasks.md lists them per story).
 - **Rejected**: checking only `--help` output (does not see the texts agents read).
 
 ## R8a How `init` resolves its directory

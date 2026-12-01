@@ -17,21 +17,22 @@ plumb status              # next step: decide-schema
 
 ## US2: IDs
 
-Apply `judgments/plumb.toml.patch` (decided draft entries), then:
+Apply `$FIX/judgments/plumb.toml.patch` and `$FIX/judgments/frontmatter.patch`
+(`FIX`: the absolute path of `tests/fixtures/agent-ready`, set before the `cd`), then:
 
 ```sh
 plumb status              # next step: adopt, folders with counts
-plumb adopt instructions '**/CLAUDE.md' '**/AGENTS.md' '**/GEMINI.md'
-plumb adopt decisions 'docs/decisions/*.md'   # and the other commands init listed
+plumb adopt instructions '**/CLAUDE.md' '**/AGENTS.md'   # the commands init listed, in order
+plumb adopt decisions 'docs/decisions/*.md'
 plumb validate            # no frontmatter.missing / id.missing left
 ```
 
 ## Relations, lock, connect
 
 ```sh
-plumb mentions --review > "$T/review.jsonl"   # replace with judgments/review.jsonl decisions
-plumb mentions --apply judgments/review.jsonl
-plumb check && plumb lock
+plumb mentions --review > "$T/review.jsonl"   # decisions: $FIX/judgments/review.jsonl
+plumb mentions --apply "$FIX/judgments/review.jsonl"
+plumb check && plumb lock && plumb lock --check
 plumb plugin --project && plumb plugin --check
 ```
 

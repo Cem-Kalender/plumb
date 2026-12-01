@@ -366,7 +366,7 @@ with `plumb.toml`; compare responses with golden files.
 **Draft schema (US1)**
 
 - **FR-001**: Every `no-corpus` error message (every variant, every command, hook and MCP tool)
-  MUST end with one byte-identical clause, appended to the error's own message with `; ` (before
+  MUST end with one byte-identical sentence, appended to the error's own message with `; ` (before
   any text a hook or MCP wrapper adds): to set plumb up here, run `plumb skill onboard` for the
   steps and `plumb init` for a draft schema (MCP: the `skill` tool).
 - **FR-002**: `plumb init [--out <path>] [--depth <n>]` MUST draft `plumb.toml` for the
@@ -392,7 +392,8 @@ with `plumb.toml`; compare responses with golden files.
   Inferred fields are optional (`required = false`).
 - **FR-005**: The draft MUST give every document type, field and reference type a factual
   `description`, so the schema parses (`[corpus]` has none).
-  Examples: a type gets "Markdown files in `docs/decisions` (12 files)", a field gets "Frontmatter
+  Examples: a type gets "Markdown files in `docs/decisions` (12 files)" ("in `<dir>` and below"
+  for a group with `--depth` segments), a field gets "Frontmatter
   key found in 9 of 12 files". These tables also get a `draft` entry: `[corpus]` (confirm scope),
   each document type (meaning, keep, merge or exclude), each inferred field (meaning), and the two
   reference types (meaning; hard only if a change to the target may require changing the
@@ -458,7 +459,9 @@ with `plumb.toml`; compare responses with golden files.
   their parent directories (`.` for the root) with counts in
   byte order (at most 10, then "and N more"), and says to run one `plumb adopt` per document type,
   instruction files first; it counts the findings `fix-findings` would count (touched files after
-  a lock). The command is `plumb validate`. Existing kinds and their order are unchanged.
+  a lock). The command is `plumb validate`. Existing kinds and their order are unchanged, so an
+  escalated draft entry leads to `wait-on-user` only when no `adopt`, `fix-findings` or `review`
+  step applies.
 
 **Shipped skills (US1: `onboard` printable; US3: the rest)**
 
@@ -509,7 +512,7 @@ with `plumb.toml`; compare responses with golden files.
 - **FR-030**: A test MUST extract every command mention from every shipped text: a code span or
   code block line that starts with `plumb`, with its subcommand path and `--flags`. Each one is
   checked against the clap definition: the subcommand exists, and each flag is a flag of that
-  subcommand or a global flag. Shipped texts include `docs/onboarding.md` and the repository
+  subcommand or a global flag. Shipped texts include `docs/onboarding.md`, `README.md` and the repository
   skill generated for every fixture schema. Any mismatch fails the test, which names the text and
   the mention.
 - **FR-031**: A test MUST run every step of every shipped skill end to end on a synthetic
@@ -548,9 +551,10 @@ with `plumb.toml`; compare responses with golden files.
 - **SC-001**: On the synthetic fixture, a scripted agent reaches a schema that parses and a
   named next step. It uses only commands named in plumb's own output, starting from one failing
   command: at most 4 commands (`validate`, `skill onboard`, `init`, `status`).
-- **SC-002**: The full onboarding scenario (FR-031) ends with `plumb check` exit 0 and
-  `plumb lock --check` exit 0. Its only inputs from outside plumb are the scripted judgments:
-  draft-entry edits and review decisions.
+- **SC-002**: The full onboarding scenario (FR-031) ends with `plumb check`, `plumb lock`,
+  `plumb lock --check` and `plumb plugin --check` exiting 0. Its only inputs from outside plumb
+  are the scripted judgments: draft-entry edits, the frontmatter fixes the draft entries ask for
+  (a foreign `type` key), and review decisions.
 - **SC-003**: 100% of the command mentions in shipped texts pass FR-030, and 100% of the
   command mentions in shipped skills are covered by FR-031.
 - **SC-004**: `plumb init` and `plumb adopt` output and written files are byte-identical across

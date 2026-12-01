@@ -9,11 +9,11 @@ Behavior is defined in [spec.md](spec.md); this file names the types and fields 
 | `schema::DraftEntry` | `table: String` (dotted key, e.g. `doc_types.decisions`), `line: u32`, `question: String` | FR-007 |
 | `Schema.drafts` | `Vec<DraftEntry>`, in line order | FR-007 |
 | `RuleCode::SchemaDraft` | `schema.draft` (appended) | FR-007 |
-| `draft::FileFacts` (input) | `path: RelPath`, `keys: BTreeMap<String, ValueKind>`, `type_value: Option<String>`, `instruction_file: bool` | FR-002, FR-004 |
-| `draft::ValueKind` | `Date`, `StringList`, `Scalar`, `Other` | FR-004 |
+| `draft::FileFacts` (input) | `path: RelPath`, `keys: BTreeMap<String, ValueKind>` (the kind of the value in this file), `type_value: Option<String>`, `instruction_file: bool` | FR-002, FR-004 |
+| `draft::ValueKind` | `Date`, `StringList`, `Scalar`, `Null`, `Other`; a key present with a null value counts as found in that file (FR-005 counts) and is ignored for the kind unless every value is null (then `string`) | FR-004 |
 | `draft::Input` | `files: Vec<FileFacts>`, `ignored: Vec<Ignored>`, `skipped: Vec<RelPath>` (symlinks), `unparsed: Vec<RelPath>` (malformed frontmatter), `depth: usize` | FR-002, FR-006 |
 | `draft::Ignored` | `path: String`, `dir: bool` | FR-006 |
-| `draft::Group` | `type_name`, `dir`, `files: usize`, `cut: bool`, `adopt: String` (command) | FR-002, FR-003, FR-009 |
+| `draft::Group` | `type_name: String`, `dir: String` (`.` for the root), `files: usize`, `cut: bool` (dir has exactly `--depth` segments), `adopt: Option<String>` (command; `None` for 0 files) | FR-002, FR-003, FR-009 |
 | `draft::InitResult` (JSON `result`) | `path: String` (`-` for stdout), `groups: Vec<Group>`, `excluded: Vec<String>`, `drafts: usize`, `skipped: Vec<String>`, `unparsed: Vec<String>`, `next: Vec<String>`, `text: Option<String>` (draft, only with `--out -`) | FR-009 |
 | `edit::adopt::Adopted` | `path`, `id`, `wrote: Vec<String>` (keys written, subset of `id`, `type`, `title` in that order), `title: Option<String>` | FR-013 |
 | `edit::adopt::AdoptResult` (JSON `result`) | `doc_type`, `adopted: Vec<Adopted>`, `skipped: Vec<{path, id}>` (already had an ID, valid or not), `refused: Vec<Refusal>` | FR-011–FR-014 |

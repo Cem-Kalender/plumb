@@ -94,7 +94,12 @@ Pre-design check (2026-12-01):
 - [x] **VIII. Minimal footprint**: one dependency (`ignore`) with its one-line reason; no
   network; single binary (skills embedded).
 
-**Under strain (no violation)**: `init` reads a directory tree that is not yet a corpus. It is
+**Under strain (no violation)**:
+
+- The shipped skills are hand-written workflow text, not generated from a schema. They name no
+  type, field or reference type, they defer to the repository skill (Principle II), and they
+  share their workflow passages with `guide.rs`, which already holds fixed workflow text.
+- `init` reads a directory tree that is not yet a corpus. It is
 a new input class, but it is still files on disk plus arguments (Principle I's definition of
 input).
 
@@ -116,6 +121,7 @@ specs/009-agent-ready/
 ```text
 crates/plumb-core/src/
 ├── draft.rs                 # init: grouping, naming, kinds, TOML text (new)
+├── (crates/plumb/src/fs.rs: Lister::list_tree, no-follow walk reporting symlinks)
 ├── edit/adopt.rs            # adopt edit (new)
 ├── skills/mod.rs            # skill registry, fragment expansion, install file text (new)
 ├── skills/{onboard,relate,edit,maintain}.md   # sources (new)
@@ -154,12 +160,22 @@ Synthetic only.
   - `docs/guides/` with two files of the same stem in different folders below `guides`;
   - `docs/overview.md`;
   - `services/billing/AGENTS.md` and `services/billing/docs/` (cut by depth);
-  - `.github/notes.md`, a git-ignored `build/out.md`, a `.gitignore`;
-  - a symlink created by the test, and one file with malformed frontmatter in a variant;
+  - `.github/notes.md`, a git-ignored `build/out.md`, a git-ignored single file
+    `docs/scratch.md`, a root `.gitignore`, and a nested `docs/guides/.gitignore` with a `!`
+    negation;
+  - a symlink created by the test;
   - backticked paths and IDs between documents, so `plumb mentions --review` has suggestions.
-- `judgments/` holds the scripted judgment: `plumb.toml` edits as a patch (draft entries
-  decided, the `adr` conflict resolved) and the review decisions file.
+- `variants/` holds one small repository per `init` edge case in the spec's Edge Cases list:
+  no markdown, only `CLAUDE.md`, malformed frontmatter, mixed kinds and nulls, reserved names,
+  and a non-UTF-8 path created by the test.
+- `judgments/` holds the scripted judgment (SC-002):
+  - `plumb.toml.patch`: draft entries decided;
+  - `frontmatter.patch`: the foreign `type: adr` key renamed;
+  - `review.jsonl`: the review decisions.
 - `expected/` holds goldens per step.
+
+`tests/fixtures/draft-schema/` holds a decided schema and a variant with draft entries, for the
+`schema.draft` tests.
 
 ## Complexity Tracking
 
