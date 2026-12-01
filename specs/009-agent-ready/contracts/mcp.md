@@ -22,8 +22,8 @@ No plumb.toml was found at the corpus root plumb resolved (the project directory
 ## Tool `skill` (FR-040)
 
 - It is listed in every `tools/list`, last, with or without a schema.
-- `inputSchema`: `{"type": "object", "properties": {"name": {"type": "string", "enum": [<skills::list() names>]}}, "required": ["name"]}`.
-- `outputSchema`: from `schemas/skill.schema.json` (the print shape).
+- `inputSchema`: `{"type": "object", "properties": {"name": {"type": "string", "enum": [<skills::list() names, registry order>]}}, "required": ["name"]}`.
+- `outputSchema`: the whole `SkillResult` schema of `schemas/skill.schema.json`.
 - Result, as in 002:
   - `structuredContent` is the `plumb skill <name> --format json` envelope (`result.name`,
     `result.body`), plus `exit_code` and `guidance`;

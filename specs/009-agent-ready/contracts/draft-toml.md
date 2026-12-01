@@ -72,4 +72,7 @@ The ordering follows spec FR-010:
 - `[doc_types.*]`, each with its fields;
 - `[ref_types.*]`.
 
-Within a table, the keys come in the order shown: `description`, `draft`, then the others.
+Within a table, the keys come in the order shown: `description`, `draft`, then the others. The
+exception is `[corpus]`, which has `include`, `exclude`, then `draft`. A field name that is not a
+bare TOML key is written as a quoted key (`[doc_types.decisions.fields."Last Updated"]`), and
+the `schema.draft` value spells it the same way.

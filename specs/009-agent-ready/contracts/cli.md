@@ -35,7 +35,7 @@ Where refusals appear in JSON:
   ```text
   ; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill` tool)
   ```
- The goldens to update are listed in tasks.md T008.
+  Every golden that holds the no-corpus text is updated.
 - `validate`: findings with rule `schema.draft` (FR-007): `{"path": "plumb.toml", "line": <n>,
   "rule": "schema.draft", "value": "<table key>", "message": "<question>"}`; text line
   `plumb.toml:<n>: schema.draft [<table key>] <question>`. Sorted with the other findings by

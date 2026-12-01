@@ -410,10 +410,11 @@ with `plumb.toml`; compare responses with golden files.
   declares no constraints, terms, mentions or numberings.
 - **FR-006**: `[corpus]` MUST hold `draft` and `include = ["**/*.md"]` and `exclude` = `"**/.*/**"`, `"**/.*"`,
   then in byte order: each topmost git-ignored directory and each directory FR-003 cannot hold
-  as `<dir>/**`, and each git-ignored `.md` file outside them and each skipped symbolic link as
-  its path. Every entry is escaped as FR-009 escapes patterns, so the draft parses and a
-  skipped symlink is out of scope for `validate` and `adopt`.
-- **FR-007**: The schema language MUST accept `draft` (a non-empty string) in `[corpus]`,
+  as `<dir>/**`, each skipped symbolic link to a directory as `<path>/**`, and each git-ignored
+  `.md` file outside them and each skipped symbolic link to a file as its path. Every entry gets
+  FR-009's glob escaping (not its shell quoting), so the draft parses and nothing below a
+  skipped symlink is in scope for `validate` or `adopt`.
+- **FR-007**: The schema language MUST accept `draft` (a string that is not empty after trimming) in `[corpus]`,
   `[doc_types.<t>]`, `[doc_types.<t>.fields.<f>]` and `[ref_types.<r>]`. `plumb validate` MUST
   report each one as finding `schema.draft`: path `plumb.toml`, the key's line, value the table
   key (`doc_types.decisions`), and the question as message. `plumb.toml` always counts as touched,
@@ -432,8 +433,8 @@ with `plumb.toml`; compare responses with golden files.
   `plumb adopt <type> <pattern>...`: for `instructions` (listed first), `'**/<name>'` for each
   instruction file name found, in the order `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`; `'*.md'` for
   the root; `'<dir>/**/*.md'` for a group directory with exactly `--depth` segments; otherwise
-  `'<dir>/*.md'`. Glob metacharacters (`*?[]{}`) in `<dir>` are escaped with `[...]` and a `'`
-  is written as `'\''`, so each pattern matches exactly its group. A group with 0 files has no
+  `'<dir>/*.md'`. Glob escaping: each glob metacharacter (`*?[]{}\`) in `<dir>` is
+  written as a one-character class (`[*]`, `[\\]`, …). Shell quoting: a `'` is written as `'\''`, so each pattern matches exactly its group. A group with 0 files has no
   adopt command. These patterns never overlap except with instruction
   files, which FR-011 protects. With `--format json` it uses the standard
   envelope and a new JSON schema `schemas/init.schema.json`.
@@ -470,7 +471,8 @@ with `plumb.toml`; compare responses with golden files.
 - **FR-014**: Adopt MUST be all or nothing. The commands of FR-009, the skills and the
   messages use POSIX shell quoting. A file whose `type` differs from `<doc-type>` is
   `adopt.type-conflict`, a file with malformed frontmatter `adopt.frontmatter`; an unknown
-  doc type is refused as `plumb new` refuses it (`type.unknown` with the closest declared type);
+  doc type is refused with `new`'s code, message and suggestion (`type.unknown` with the closest
+  declared type), in adopt's own refusal shape (data-model.md);
   each refusal exits 1 and writes nothing. The result lists each file with its ID
   (JSON: `schemas/adopt.schema.json`).
 - **FR-015**: `plumb status` MUST gain two next-step kinds after `fix-error` and before
@@ -560,7 +562,8 @@ US2's steps run by their own story tests)**
   envelopes with format versions, exit codes added to `docs/exit-codes.md`, and goldens for text
   and JSON output.
 - **FR-051**: `plumb init` and `plumb adopt` MUST read only the files below the root and their
-  arguments (plus FR-008's existence check of `plumb.toml` in parent directories). `plumb skill --install` reads `HOME` or `USERPROFILE` only when `--home` is absent
+  arguments (plus FR-008's existence check, and for `adopt` the usual `plumb.toml` discovery, in parent
+  directories). `plumb skill --install` reads `HOME` or `USERPROFILE` only when `--home` is absent
   (Principle I: an explicit, overridable input).
 
 ### Key Entities
@@ -592,7 +595,8 @@ US2's steps run by their own story tests)**
 
 ## Assumptions
 
-- Partly unverified (documented per host by T037, as 005 states gaps): hosts read user-level
+- Partly unverified (documented per host in `docs/hosts.md` "User-level skills", as 005 states
+  gaps): hosts read user-level
   skills from `~/.claude/skills` (Claude Code) and `~/.agents/skills`
   (hosts that read `.agents/skills`). Files that differ only in folder are harmless.
 - Skill frontmatter `metadata` is a string map (Agent Skills format), so hosts ignore it.

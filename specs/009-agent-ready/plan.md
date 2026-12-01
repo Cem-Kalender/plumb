@@ -15,7 +15,7 @@ Three commands and one schema key. Decisions are in [research.md](research.md), 
   (contracts/draft-toml.md, R2).
 - **`draft` key**: `parse_schema` accepts the key, `validate` reports `schema.draft`, and the
   completion check treats it as blocking (R3). `status` gains `decide-schema` and `adopt`.
-- **`plumb adopt`**: `plumb_core::edit::adopt` builds an `Edit` that the existing
+- **`plumb adopt`**: `plumb_core::edit::adopt` builds an `EditPlan` that the existing
   all-or-nothing writer applies (R4).
 - **`plumb skill`**: embedded skill sources with fragment directives, shared with `guide.rs`
   (R5). Install targets come from the host registry's new `user_skill_dir` (R6), and installed files
@@ -67,8 +67,9 @@ budgets of existing commands are unchanged; `validate` only gains a scan of the 
 Pre-design check (2026-12-01):
 
 - [x] **I. Determinism**:
-  - every list is sorted (paths and names in byte order), except that `init` lists
-    `instructions` first (FR-009);
+  - every list is sorted (paths and names in byte order), with two exceptions: `init` lists
+    `instructions` first (FR-009), and the skills come in registry order (onboard, relate,
+    edit, maintain; contracts/skills.md);
   - the draft and adopt output are byte-identical under shuffled listing (`sweep_009`);
   - the home directory enters only as `--home` or `Env.home`.
 - [x] **II. Schema single source**:
@@ -169,7 +170,7 @@ Synthetic only.
   - `.github/notes.md`, a git-ignored `build/out.md`, a git-ignored single file
     `docs/scratch.md`, a root `.gitignore`, and a nested `docs/guides/.gitignore` with a `!`
     negation;
-  - a symlink created by the test;
+  - a symlink to a file and a symlink to a directory, both created by the test;
   - backticked paths and IDs between documents, so `plumb mentions --review` has suggestions,
     and `review.jsonl` accepts a two-hop chain of hard references, so the edit scenario has a
     passed-on pair (`ack --origin`).
@@ -177,7 +178,8 @@ Synthetic only.
   - no markdown; markdown only in ignored or dot folders; only `CLAUDE.md`;
   - malformed frontmatter; mixed kinds and nulls; a `refs` key from another tool;
   - reserved names (`doc/`, `instructions/`); two groups with the same type name;
-  - folder names with `:`, glob metacharacters (`[a]`, `{b}`) and `'`;
+  - folder names with `:`, `\`, glob metacharacters (`[a]`, `{b}`) and `'`;
+  - a frontmatter key that is not a bare TOML key (`Last Updated`);
   - an unreadable file, non-UTF-8 content and a non-UTF-8 path, all created by the test (the
     path case on Linux only);
   - a git-ignored folder with glob metacharacters.

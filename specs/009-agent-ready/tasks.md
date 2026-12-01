@@ -87,9 +87,11 @@ a draft that parses, the draft findings and the next step.
     `--out`;
   - `--out -` in text and JSON;
   - `--depth 0` exits 2;
-  - folder names with `:`, glob metacharacters and `'` (FR-003, FR-009), from `variants/`;
+  - folder names with `:`, `\`, glob metacharacters and `'` (FR-003, FR-009), and a frontmatter
+    key that is not a bare TOML key, all from `variants/`;
   - an `init-exists` refusal in `result.refused` (JSON);
-  - a skipped symlink appears in `exclude`, and `validate` after `init` does not report it;
+  - skipped symlinks appear in `exclude` (a file link as its path, a directory link as
+    `<path>/**`), and `validate` after `init` reports nothing below them;
   - the non-UTF-8 path case runs on Linux only (`#[cfg(target_os = "linux")]`).
 - [ ] T007 [P] [US1] Write the draft-key tests:
   - `tests/fixtures/draft-schema/`: a decided schema, plus a variant with draft entries;
@@ -97,7 +99,7 @@ a draft that parses, the draft findings and the next step.
     - `schema.draft` findings with line and value, in text and JSON;
     - removing one `draft` line removes exactly that finding and shifts only the lines of the
       draft keys below it (US1-5);
-    - an empty `draft` string is a schema error (exit 3);
+    - an empty or whitespace-only `draft` string is a schema error (exit 3);
   - `crates/plumb/tests/cli_check.rs` and `cli_status.rs`:
     - drafts block `check` and `lock` after a lock with no file touched;
     - an escalated draft entry gives `wait-on-user`;
@@ -183,7 +185,9 @@ a draft that parses, the draft findings and the next step.
   `plumb validate` lists it. In
   `crates/plumb/src/commands/skill.rs` and `cli.rs`, add list and print (data-model.md
   `Command.Skill.name`) and the `after_help` line.
-- [ ] T021 [US1] Add the `skill` MCP tool (FR-040): the definition in
+- [ ] T021 [US1] Add `schemas/skill.schema.json` (data-model.md `SkillResult.skills`,
+  `SkillResult.name`, `SkillResult.body`; T035 extends it), then the `skill` MCP tool (FR-040),
+  whose `outputSchema` includes that file: the definition in
   `crates/plumb-core/src/mcp_tools.rs`, with its `name` enum from `skills::list()` (data-model.md
   `mcp_tools`), and the handler in `crates/plumb/src/mcp/tools.rs`.
   - Update the `tools/list` goldens `tests/fixtures/mcp/session-coverage.jsonl` and
@@ -192,8 +196,6 @@ a draft that parses, the draft findings and the next step.
   - Add `skill` to the MCP tool list in `docs/claude-code.md`.
 - [ ] T022 [US1] Update schemas and docs:
   - add `schemas/init.schema.json`;
-  - add `schemas/skill.schema.json` (data-model.md `SkillResult.skills`, `SkillResult.name`,
-    `SkillResult.body`);
   - regenerate every `schemas/*.schema.json` that embeds the rule-code or next-step enum, and
     update the schema generation test in `crates/plumb-core`;
   - document the `init` and `skill` (list, print) exit codes and the `schema.draft` rule in
@@ -232,6 +234,7 @@ a draft that parses, the draft findings and the next step.
     - skipped files with valid and invalid IDs;
     - a null or empty `id`, `type` or `title` filled in on its existing line;
     - an instruction file matched by `'*.md'` is skipped with reason `instruction-file`;
+    - nothing below a skipped directory symlink is selected;
   - title escaping (quotes, backslash, a control character);
   - refusals:
     - `adopt.type-conflict`;

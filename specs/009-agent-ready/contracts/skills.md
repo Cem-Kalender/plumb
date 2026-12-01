@@ -1,5 +1,19 @@
 # Contract: shipped skills (009)
 
+## Order
+
+`SKILLS`, `list()`, `plumb skill`, `SkillResult.skills` and the MCP enum all use registry order:
+onboard, relate, edit, maintain. Install output is in byte order (data-model.md).
+
+## Exact texts not fixed here
+
+The test author of each story sets the wording of the following texts in the goldens, within the
+content the FRs require, and the checkpoint review approves it:
+
+- the `relate`, `edit` and `maintain` descriptions;
+- the `skill` tool description;
+- the next-step, refusal and error messages of contracts/cli.md.
+
 ## Sources and fragments (FR-020, FR-026)
 
 `crates/plumb-core/src/skills/<name>.md` for `onboard`, `relate`, `edit`, `maintain`. A line that
