@@ -74,6 +74,9 @@ pub fn run(
                     let why = match (s.reason, &s.id) {
                         ("has-id", Some(id)) => format!("skipped (has id {})", render::esc(id)),
                         ("has-id", None) => "skipped (has id)".to_string(),
+                        ("plumb-owned", _) => {
+                            "skipped (only plumb's managed block, not a document)".to_string()
+                        }
                         _ => "skipped (instruction file; adopt it with a pattern naming it)"
                             .to_string(),
                     };

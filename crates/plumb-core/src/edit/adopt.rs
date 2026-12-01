@@ -3,7 +3,8 @@
 //! files, planned as an [`EditPlan`] so the CLI's all-or-nothing writer applies it.
 //!
 //! - Selection (FR-011): the corpus files that match any pattern (the `[corpus]` glob syntax,
-//!   corpus-relative). A file with a non-empty `id` is skipped (`has-id`); then an instruction
+//!   corpus-relative). A file that holds only plumb's managed block is not a document and is
+//!   skipped (`plumb-owned`, 006 FR-006); a file with a non-empty `id` is skipped (`has-id`); then an instruction
 //!   file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) is skipped unless a pattern whose last segment
 //!   is its literal name matched it (`instruction-file`).
 //! - IDs (FR-012): `<id_prefix>-<slug of the stem>`, cut by `plumb new`'s rule before any
@@ -46,7 +47,8 @@ pub struct Adopted {
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct Skipped {
     pub path: RelPath,
-    /// `has-id` or `instruction-file`.
+    /// `plumb-owned` (only plumb's managed block, not a document), `has-id` or
+    /// `instruction-file`.
     pub reason: &'static str,
     /// The file's `id` (`has-id` only; `null` for an `id` that is not a single value).
     pub id: Option<String>,
@@ -245,6 +247,15 @@ pub fn adopt(corpus: &Corpus, doc_type: &str, patterns: &[String]) -> AdoptRun {
             continue;
         }
         matched_any.extend(hits.iter().map(|p| p.as_str()));
+        // 006 FR-006: a file that holds only plumb's managed block is not a document.
+        if crate::parse::markdown::plumb_owned(text) {
+            result.skipped.push(Skipped {
+                path: path.clone(),
+                reason: "plumb-owned",
+                id: None,
+            });
+            continue;
+        }
         let doc = docs.get(path).copied();
         let (raw_id, _) = raw_of(doc, "id");
         if present(&raw_id) {
@@ -409,6 +420,15 @@ fn empty_block(text: &str) -> bool {
     false
 }
 
+/// Where the trailing comment of an empty or null value starts in `rest` (the text after the
+/// key's colon): the whitespace before the first `#` that follows whitespace.
+fn comment_start(rest: &str) -> Option<usize> {
+    let b = rest.as_bytes();
+    let hash =
+        (0..b.len()).find(|&i| b[i] == b'#' && i > 0 && (b[i - 1] == b' ' || b[i - 1] == b'\t'))?;
+    Some(rest[..hash].trim_end_matches([' ', '\t']).len())
+}
+
 fn write_one(c: &Candidate, id: &str, doc_type: &str, with_title: bool) -> (FileEdit, Adopted) {
     let text = c.text;
     let starts = line_starts(text);
@@ -440,13 +460,15 @@ fn write_one(c: &Candidate, id: &str, doc_type: &str, with_title: bool) -> (File
         match line {
             Some(n) if !matches!(raw, RawScalar::Absent) => {
                 // Null or empty: the value on the key's own line.
+                // A trailing comment stays, with the spaces before it.
                 let l = line_text(text, &starts, n);
-                let head = &l[..l.find(':').map_or(l.len(), |i| i + 1)];
+                let colon = l.find(':').map_or(l.len(), |i| i + 1);
+                let comment = comment_start(&l[colon..]).map_or("", |i| &l[colon + i..]);
                 let (a, _) = lines_range(&starts, n, n);
                 edits.push(ByteEdit {
                     start: a,
                     end: a + l.len(),
-                    text: format!("{head} {value}"),
+                    text: format!("{} {value}{comment}", &l[..colon]),
                 });
             }
             _ => inserted.push_str(&format!("{key}: {value}\n")),
@@ -517,6 +539,14 @@ mod tests {
             "\"a \\\"b\\\" \\\\ c\\u0007\""
         );
         assert_eq!(yaml_quoted("Zoë"), "\"Zoë\"");
+    }
+
+    #[test]
+    fn comments() {
+        assert_eq!(comment_start("  # fill me"), Some(0));
+        assert_eq!(comment_start(" ~ # x"), Some(2));
+        assert_eq!(comment_start(" \"\""), None);
+        assert_eq!(comment_start("#x"), None);
     }
 
     #[test]

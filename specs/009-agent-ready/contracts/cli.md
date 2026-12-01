@@ -70,7 +70,7 @@ Where refusals appear in JSON:
   nothing written) has `result: null` in JSON (`schemas/init.schema.json` allows it) and the
   error lines in text. With `--out -` in text mode, errors and the `skipped …` and
   `unparsed …` lines go to stderr (without `--out -` they are part of the stdout summary), so the output still says what was not processed; with `--out -` and `--format json`, the draft is in `result.text`.
-- `adopt`: refusals of kind `type.unknown` end with `; did you mean <suggestion>?`. One line per file `<path>: <id>`, skipped files `<path>: skipped (has id <id>)` (`skipped (has id)` when the `id` is a list or mapping; JSON `id: null`) or `<path>: skipped (instruction file; adopt it with a pattern naming it)`,
+- `adopt`: refusals of kind `type.unknown` end with `; did you mean <suggestion>?`. One line per file `<path>: <id>`, skipped files `<path>: skipped (has id <id>)` (`skipped (has id)` when the `id` is a list or mapping; JSON `id: null`) or `<path>: skipped (instruction file; adopt it with a pattern naming it)` or `<path>: skipped (only plumb's managed block, not a document)`,
   adopted and skipped files together in path order; then
   refusals `<path>: <kind> <message>` in path order (the pattern for `adopt.no-match`, the type for
   `type.unknown`), then `adopted <n> files` (`1 file`) or `refused; nothing written`. A pattern

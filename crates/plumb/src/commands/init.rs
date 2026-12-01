@@ -280,14 +280,21 @@ pub fn run(
         }
     }
     candidates.dedup();
-    // Read in parallel; the indexed collect keeps the sorted order.
-    let read: Vec<Result<Result<FileFacts, ()>, String>> = candidates
+    // Read in parallel; the indexed collect keeps the sorted order. A file that holds only
+    // plumb's managed block is not a document (006 FR-006, the predicate `validate` uses): it
+    // belongs to no group (`None`).
+    let read: Vec<Result<Option<Result<FileFacts, ()>>, String>> = candidates
         .par_iter()
         .map(|(name, rel)| match std::fs::read(root.join(rel)) {
             Err(e) => Err(format!("cannot read file: {}", e.kind())),
             Ok(bytes) => match String::from_utf8(bytes) {
                 Err(_) => Err("file content is not valid UTF-8".to_string()),
-                Ok(text) => Ok(plumb_core::draft::read_facts(name, &text)),
+                Ok(text)
+                    if plumb_core::parse::markdown::plumb_owned(&plumb_core::normalize(&text)) =>
+                {
+                    Ok(None)
+                }
+                Ok(text) => Ok(Some(plumb_core::draft::read_facts(name, &text))),
             },
         })
         .collect();
@@ -300,8 +307,9 @@ pub fn run(
     for ((name, _), r) in candidates.iter().zip(read) {
         match r {
             Err(message) => errors.push(input_error(name.clone(), message)),
-            Ok(Ok(facts)) => input.files.push(facts),
-            Ok(Err(())) => {
+            Ok(None) => {}
+            Ok(Some(Ok(facts))) => input.files.push(facts),
+            Ok(Some(Err(()))) => {
                 input.files.push(FileFacts::unparsed(name));
                 input.unparsed.push(name.clone());
             }

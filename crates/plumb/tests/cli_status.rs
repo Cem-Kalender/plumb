@@ -562,7 +562,7 @@ fn decide_schema_order() {
 
 // ---- 009: the `adopt` next step (spec FR-015, US2-4) -----------------------------------------
 
-const ADOPT_HOW: &str = "run one `plumb adopt <type> <pattern>` per document type, instruction files first, with the patterns `plumb init` listed.";
+const ADOPT_HOW: &str = "run one `plumb adopt <type> <pattern>` per document type, instruction files first. A pattern is relative to the corpus root and selects files of that type only, for example `plumb adopt <type> 'docs/new.md'` for one file or `plumb adopt <type> 'docs/*.md'` for a folder.";
 
 /// `draft-schema/base/`, locked when `lock` (no draft entries).
 fn decided(lock: bool) -> tempfile::TempDir {

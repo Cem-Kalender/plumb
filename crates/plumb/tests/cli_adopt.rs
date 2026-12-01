@@ -447,6 +447,84 @@ fn nothing_below_a_skipped_directory_link() {
     assert_eq!(read(dir.path(), "shared/b.md"), "# B\n");
 }
 
+/// 006 FR-006: files that hold only plumb's managed block (`plumb plugin --host all` wrote them
+/// before the draft) are not documents: adopt never selects them and lists them as skipped.
+#[test]
+fn plugin_owned_files_are_skipped() {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture_dir("agent-ready/variants/claude-only"), dir.path());
+    let d = dir.path();
+    assert_eq!(plumb(&["init"], d).code, 0);
+    assert_eq!(plumb(&["plugin", "--host", "all"], d).code, 0);
+    std::fs::remove_file(d.join("plumb.toml")).unwrap();
+    assert_eq!(plumb(&["init"], d).code, 0);
+    let agents = read(d, "AGENTS.md");
+    let out = plumb(
+        &[
+            "adopt",
+            "instructions",
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/GEMINI.md",
+        ],
+        d,
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        "AGENTS.md: skipped (only plumb's managed block, not a document)
+CLAUDE.md: instructions-claude
+GEMINI.md: skipped (only plumb's managed block, not a document)
+adopted 1 file
+"
+    );
+    assert_eq!(read(d, "AGENTS.md"), agents);
+    let out = plumb(
+        &["adopt", "instructions", "AGENTS.md", "--format", "json"],
+        d,
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        json_of(&out)["result"]["skipped"],
+        json!([{"path": "AGENTS.md", "reason": "plumb-owned", "id": null}])
+    );
+}
+
+/// FR-013: a comment on a null or empty key line stays; the value goes before it.
+#[test]
+fn comments_on_filled_lines_are_kept() {
+    let dir = corpus(&[(
+        "notes/c.md",
+        "---\nid:  # fill me\ntype: \"\" # the type\ntitle: ~\t# later\n---\n# Commented\n",
+    )]);
+    let out = plumb(&["adopt", "note", "notes/c.md"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        read(dir.path(), "notes/c.md"),
+        "---\nid: note-c  # fill me\ntype: note # the type\ntitle: \"Commented\"\t# later\n---\n# Commented\n"
+    );
+}
+
+/// FR-013: a file without a trailing line break keeps every byte (no line break is added at
+/// its end).
+#[test]
+fn no_trailing_newline() {
+    let dir = corpus(&[
+        ("notes/bare.md", "# Bare"),
+        ("notes/fm.md", "---\nowner: ops\n---\nText only"),
+    ]);
+    let out = plumb(&["adopt", "note", "notes/*.md"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        read(dir.path(), "notes/bare.md"),
+        "---\nid: note-bare\ntype: note\ntitle: \"Bare\"\n---\n# Bare"
+    );
+    assert_eq!(
+        read(dir.path(), "notes/fm.md"),
+        "---\nid: note-fm\ntype: note\ntitle: \"fm\"\nowner: ops\n---\nText only"
+    );
+}
+
 // ---- The US2 chain (Independent Test) --------------------------------------------------------
 
 fn copy_dir(from: &Path, to: &Path) {
@@ -483,7 +561,7 @@ fn judgment(name: &str) -> String {
     std::fs::read_to_string(fixture_dir("agent-ready/judgments").join(name)).unwrap()
 }
 
-const ADOPT_STEP: &str = "Next step: Give the 15 files without an ID their frontmatter: run one `plumb adopt <type> <pattern>` per document type, instruction files first, with the patterns `plumb init` listed. Folders: . (3), docs (1), docs/decisions (4), docs/guides (1), docs/guides/deploy (1), docs/guides/setup (1), services/billing (1), services/billing/docs (2), services/billing/docs/internal (1).\nRun: plumb validate\n";
+const ADOPT_STEP: &str = "Next step: Give the 15 files without an ID their frontmatter: run one `plumb adopt <type> <pattern>` per document type, instruction files first. A pattern is relative to the corpus root and selects files of that type only, for example `plumb adopt <type> 'docs/new.md'` for one file or `plumb adopt <type> 'docs/*.md'` for a folder. Folders: . (3), docs (1), docs/decisions (4), docs/guides (1), docs/guides/deploy (1), docs/guides/setup (1), services/billing (1), services/billing/docs (2), services/billing/docs/internal (1).\nRun: plumb validate\n";
 
 /// US2 Independent Test: on `repo/` with the judgments applied, every adopt command `init`
 /// listed runs in its order until `status` no longer says `adopt`; then `validate` is clean.

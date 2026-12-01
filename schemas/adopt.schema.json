@@ -112,7 +112,7 @@
           "$ref": "#/$defs/RelPath"
         },
         "reason": {
-          "description": "`has-id` or `instruction-file`.",
+          "description": "`plumb-owned` (only plumb's managed block, not a document), `has-id` or\n`instruction-file`.",
           "type": "string"
         },
         "id": {

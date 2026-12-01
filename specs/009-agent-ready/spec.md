@@ -388,7 +388,10 @@ with `plumb.toml`; compare responses with golden files.
   paths are excluded before the gitignore check, so they are not listed again, and an ignored
   directory is not descended into. The
   instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, any directory) form the group
-  `instructions`. Every other `.md` file belongs to the group named by its directory cut to its
+  `instructions`. A file that holds only plumb's managed block (006 FR-006, the predicate
+  `validate` uses; for example `AGENTS.md` written by `plumb plugin --host all`) is not a
+  document: it is in no group, counted nowhere and named by no adopt pattern (decided while
+  building US2). Every other `.md` file belongs to the group named by its directory cut to its
   first `--depth` segments (default 2; files in the root form the group `.`).
 - **FR-003**: Each group becomes `[doc_types.<name>]`. The name is the slug (`hints::slugify`) of
   the group directory's last segment, `doc` for the root; `doc` and `instructions` are reserved,
@@ -458,7 +461,9 @@ with `plumb.toml`; compare responses with golden files.
   (so `'*.md'` never gives `CLAUDE.md` a folder type; it is listed as skipped with reason
   `instruction-file`). Adopt runs whether or not draft entries are open. A pattern that
   matches no corpus file is `adopt.no-match` (exit 1, nothing written; the refusal's `path` is
-  the pattern). Files that
+  the pattern). A file that holds only plumb's managed block (006 FR-006) is never selected:
+  it is listed as skipped with reason `plumb-owned` (checked first; decided while building
+  US2). Files that
   already have a non-empty `id` (valid or not) are listed as skipped with it (`has-id`, checked
   before the instruction-file rule). A null or empty
   `id`, `type` or `title` counts as missing (FR-013 fills it in on its existing line).
@@ -473,7 +478,7 @@ with `plumb.toml`; compare responses with golden files.
 - **FR-013**: For each file, adopt MUST write the missing keys (FR-011) among `id`, `type` and
   `title` (`title` only when the type declares it). Absent keys are inserted, in that order, as
   the first lines of the frontmatter, creating the block when there is none; a null or empty key
-  gets its value on its existing line; a present `type` equal to `<doc-type>` stays where it
+  gets its value on its existing line (a trailing comment on that line stays); a present `type` equal to `<doc-type>` stays where it
   is. `title` is the plain text of the first heading of any level (ATX or
   setext, inline markup removed), else the file stem, as a double-quoted YAML string (`\`, `"` and control characters escaped,
   the rest as written). All other bytes and the file's line endings stay unchanged.

@@ -893,3 +893,30 @@ fn fixture_has_no_plumb_toml() {
         }
     }
 }
+
+/// 006 FR-006: `AGENTS.md` and `GEMINI.md` that hold only plumb's managed block (written by
+/// `plumb plugin --host all` in an earlier setup) are not documents: `init` leaves them out of
+/// the `instructions` count and its adopt patterns.
+#[test]
+fn plugin_written_instruction_files_are_not_counted() {
+    let dir = variant("claude-only");
+    assert_eq!(plumb(&["init"], dir.path()).code, 0);
+    let out = plumb(&["plugin", "--host", "all"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(read(dir.path(), "AGENTS.md").starts_with("<!-- >>> plumb"));
+    assert!(read(dir.path(), "GEMINI.md").starts_with("<!-- >>> plumb"));
+    std::fs::remove_file(dir.path().join("plumb.toml")).unwrap();
+    let out = plumb(&["init"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        format!(
+            "wrote plumb.toml: 2 document types, 5 draft entries to decide
+  instructions  .  1 file  plumb adopt instructions '**/CLAUDE.md'
+  doc  docs  0 files
+  exclude **/.*/**
+  exclude **/.*
+{NEXT}"
+        )
+    );
+}
