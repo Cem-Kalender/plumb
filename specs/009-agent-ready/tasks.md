@@ -121,7 +121,7 @@ a draft that parses, the draft findings and the next step.
   - an unknown name exits 2;
   - `plumb --help` contains the `after_help` line (FR-027);
   - every body starts with its title, then the preamble, and holds no version number;
-  - no body holds, as a backticked token, a name from the decided `agent-ready` schema that is
+  - no body holds, as a backticked token, a name from `tests/fixtures/agent-ready/expected/plumb.toml` (the draft) that is
     not one of plumb's fixed draft names (`instructions`, `doc`, `title`, `requires`,
     `see-also`): for example `decisions`, `billing` or `status`;
   - text and JSON goldens for list, print and the unknown-name usage error.
