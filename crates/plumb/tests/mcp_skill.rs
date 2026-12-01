@@ -1,5 +1,5 @@
-//! The MCP `skill` tool (009 US1 part, spec FR-040; contracts/mcp.md "Tool `skill`"). US4 adds
-//! the `initialize` instructions.
+//! The MCP `skill` tool (009 US1 part, spec FR-040; contracts/mcp.md "Tool `skill`") and, from
+//! US4, the `initialize` instructions (FR-041).
 
 mod common;
 mod mcp_session;
@@ -188,4 +188,70 @@ fn every_skill_is_served() {
         );
         assert_eq!(r[i]["result"]["content"][0]["text"], body, "{n}");
     }
+}
+
+// --- US4: `initialize.instructions` (spec FR-041; contracts/mcp.md) ----------------------------
+
+fn initialize(id: u64) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, "method": "initialize",
+           "params": {"protocolVersion": "2025-11-25", "capabilities": {},
+                      "clientInfo": {"name": "test", "version": "1"}}})
+}
+
+const WITH_CORPUS: &str = "Before changing an item of the knowledge base, call `requirements` to see what it must stay consistent with. Before you finish, call `check` and resolve what it reports. For 'which X have no path to any Y' questions call coverage; impact, requirements and stale cover declared references only. The `skill` tool returns plumb's workflow skills (onboard, relate, edit, maintain).";
+
+const WITHOUT_CORPUS: &str = "No plumb.toml was found in the project directory or its parents (or at --root), so plumb is not set up there. Call the `skill` tool with {\"name\": \"onboard\"} and follow it; its first command is `plumb init`, which drafts plumb.toml from the repository layout. Restart this MCP server after `plumb init`.";
+
+/// With a corpus (found by `--root` or by the parent search), the existing text gains the
+/// `skill` sentence.
+#[test]
+fn initialize_with_a_corpus_names_the_skill_tool() {
+    let d = dir(true);
+    let r = session(d.path(), &["--root", "kb"], &[initialize(1)]);
+    assert_eq!(r[0]["result"]["instructions"], WITH_CORPUS);
+    assert_eq!(plumb::mcp::server::INSTRUCTIONS, WITH_CORPUS);
+    let r = session(&d.path().join("kb"), &[], &[initialize(1)]);
+    assert_eq!(r[0]["result"]["instructions"], WITH_CORPUS);
+}
+
+/// Without a corpus (no plumb.toml up the tree, or none at `--root`), the fixed no-corpus text.
+/// The rest of the result is unchanged.
+#[test]
+fn initialize_without_a_corpus_points_at_onboarding() {
+    for args in [&[][..], &["--root", "missing"][..]] {
+        let d = dir(false);
+        let r = session(d.path(), args, &[initialize(1)]);
+        let result = &r[0]["result"];
+        assert_eq!(result["instructions"], WITHOUT_CORPUS, "{args:?}");
+        assert_eq!(plumb::mcp::server::NO_CORPUS_INSTRUCTIONS, WITHOUT_CORPUS);
+        assert_eq!(result["protocolVersion"], "2025-11-25");
+        assert_eq!(result["serverInfo"]["name"], "plumb");
+    }
+}
+
+/// The root is resolved at every `initialize`: a corpus created after the server started is seen
+/// by the next `initialize`.
+#[test]
+fn initialize_resolves_the_root_each_time() {
+    let d = dir(false);
+    let steps = vec![
+        Step::Send(initialize(1).to_string()),
+        Step::Write {
+            path: "plumb.toml".into(),
+            content: Some(
+                std::fs::read_to_string(fixture_dir("invoicing").join("plumb.toml")).unwrap(),
+            ),
+            append: None,
+        },
+        Step::Send(initialize(2).to_string()),
+    ];
+    let s = serve(&[], d.path(), steps, None, &WalkdirLister);
+    assert_eq!(s.code, 0, "{}", s.stderr);
+    let r: Vec<Value> = s
+        .stdout
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(r[0]["result"]["instructions"], WITHOUT_CORPUS);
+    assert_eq!(r[1]["result"]["instructions"], WITH_CORPUS);
 }

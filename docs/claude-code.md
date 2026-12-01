@@ -140,6 +140,18 @@ reference type, with suggested constraints; never writes). `impact`, `requiremen
 cover declared references only (hard ones for `stale`): their results say so in `covers`, in the
 text and in `guidance`, and `initialize.instructions` says it too.
 
+The `skill` tool returns plumb's workflow skills (`onboard`, `relate`, `edit`, `maintain`): the
+same text as `plumb skill <name>`. It needs no corpus.
+
+`initialize.instructions` depends on whether the root resolves to a corpus when the client
+connects ([009 contracts/mcp.md](../specs/009-agent-ready/contracts/mcp.md)):
+
+- With a `plumb.toml`, it is the text above (call `requirements` before a change, `check` before
+  you finish, `coverage` for "no path" questions), plus one sentence that names the `skill` tool.
+- Without one (none in the project directory or its parents, or none at `--root`), it says that
+  plumb is not set up there: call `skill` with `{"name": "onboard"}` and follow it, starting with
+  `plumb init`, then restart the MCP server.
+
 ## Validation
 
 `claude plugin validate .claude/plumb` and `claude plugin validate .` (the marketplace) pass with

@@ -426,11 +426,11 @@ texts present so far.
 
 **Independent Test**: spec US4.
 
-- [ ] T038 [P] [US4] Write part 2 of `crates/plumb/tests/mcp_skill.rs`: `initialize` with and
+- [X] T038 [P] [US4] Write part 2 of `crates/plumb/tests/mcp_skill.rs`: `initialize` with and
   without `plumb.toml`. Update the `initialize` responses in `tests/fixtures/mcp/session-*.jsonl`
   (read by `crates/plumb/tests/mcp.rs`),
   and add both instruction texts to `shipped_text_commands.rs`.
-- [ ] T039 [US4] In `crates/plumb/src/mcp/server.rs`, resolve the root at `initialize` (new) and
+- [X] T039 [US4] In `crates/plumb/src/mcp/server.rs`, resolve the root at `initialize` (new) and
   add `NO_CORPUS_INSTRUCTIONS` and the `skill` sentence, and describe both instruction texts in
   `docs/claude-code.md`.
 

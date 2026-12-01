@@ -720,8 +720,7 @@ fn relate(rec: &Recorder, onboarded: &Path) {
         .nth(1)
         .and_then(|t| t.split("```").next())
         .unwrap()
-        .replace("services/payments", "services/billing")
-        .replace("rules-register", "docs-rules");
+        .replace("services/payments", "services/billing");
     a.write("plumb.toml", &(a.read("plumb.toml") + "\n" + &toml));
     a.run(&["validate"], 0);
     let after = a.run(&["mentions"], 0).stdout;

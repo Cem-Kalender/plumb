@@ -56,7 +56,7 @@ add what applies to `plumb.toml` (one `[mentions]` table holds all its keys), th
 
 ```toml
 [mentions]
-addresses = "see-also"   # reference type suggested for ID and name mentions
+addresses = "see-also"   # reference type suggested for ID, name, key and path mentions
 names = ["code"]         # fields whose values name their document
 terms = "see-also"       # find defined terms; the suggested reference type
 path_roots = [
@@ -70,7 +70,7 @@ description = "Terms this document is the single authoritative definition of."
 [numberings.rule]
 description = "Numbered rules, defined in the rule register. Cite a rule by its key, for example R-12."
 pattern = "R-[1-9][0-9]*"
-registers = ["rules-register"]
+registers = ["docs-rules"]
 ```
 
 - `names`: text cites a document by a name or code ("per the Single File Rule"). Declare each

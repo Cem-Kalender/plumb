@@ -406,7 +406,7 @@ input schema never allows a missing or null decision.
 
 ```toml
 [mentions]
-addresses = "see-also"     # suggested type for address and name mentions (optional)
+addresses = "see-also"     # suggested type for address, name, key and path mentions (optional)
 terms = "uses-term"        # enables term mentions; suggested type (optional; needs [terms])
 names = ["code"]           # frontmatter fields whose values name their document (optional)
 path_roots = [             # sub-project directories for path resolution (optional; 0.1.3)

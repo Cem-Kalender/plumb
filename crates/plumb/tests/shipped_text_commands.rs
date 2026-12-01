@@ -108,10 +108,14 @@ fn repository_skills() {
     assert_clean(failures);
 }
 
-/// The MCP instructions and every tool description (with and without a schema).
+/// Both MCP instruction texts and every tool description (with and without a schema).
 #[test]
 fn mcp_texts() {
     let mut failures = shipped_text::check_text("INSTRUCTIONS", plumb::mcp::server::INSTRUCTIONS);
+    failures.extend(shipped_text::check_text(
+        "NO_CORPUS_INSTRUCTIONS",
+        plumb::mcp::server::NO_CORPUS_INSTRUCTIONS,
+    ));
     let example = parse_schema(include_str!("../../../examples/schema/plumb.toml")).unwrap();
     for schema in [None, Some(&example)] {
         for t in plumb_core::mcp_tools::tools(schema) {
