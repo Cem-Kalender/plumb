@@ -671,6 +671,74 @@ fn relate(rec: &Recorder, onboarded: &Path) {
     a.run(&["coverage", "--from", "guides", "--to", "decisions"], 0);
     let out = a.run(&["ref-profile"], 0);
     assert!(out.stdout.contains("requires (hard)"), "{}", out.stdout);
+
+    // Make plumb find more relations: the relate skill's own TOML, adapted to this repository.
+    a.write(
+        "docs/rules.md",
+        "---\nid: docs-rules\ntype: docs\ntitle: \"Rules\"\n---\n# Rules\n\n- R-1 One configuration file per service.\n",
+    );
+    a.replace(
+        "docs/decisions/0002-one-config-file.md",
+        "type: decisions\n",
+        "type: decisions\ncode: \"Single File Rule\"\n",
+    );
+    a.replace(
+        "docs/decisions/0003-report-cache.md",
+        "type: decisions\n",
+        "type: decisions\ndefines: [report cache]\n",
+    );
+    a.append(
+        "services/billing/docs/runbook.md",
+        "\nPer the Single File Rule the service reads one file, as R-1 says.\n",
+    );
+    a.append(
+        "docs/guides/setup/intro.md",
+        "\nThe Report Cache starts empty.\n",
+    );
+    a.append(
+        "services/billing/docs/api.md",
+        "\nFor outages, see `docs/runbook.md`.\n",
+    );
+    let wanted = [
+        "billing-runbook names decisions-0002-one-config-file (name)",
+        "billing-runbook names docs-rules (key)",
+        "guides-docs-guides-setup-intro names decisions-0003-report-cache (term)",
+        "billing-api names billing-runbook (path)",
+    ];
+    a.write("plumb.toml", &(a.read("plumb.toml") + "\n[doc_types.decisions.fields.code]\ndescription = \"The name the decision is cited by.\"\nrequired = false\nkind = \"string\"\n"));
+    a.run(&["validate"], 1); // `defines` is no field until [terms] declares it
+    let before = a.run(&["mentions"], 0).stdout;
+    for w in wanted {
+        assert!(
+            !before.contains(w),
+            "found before configuring: {w}\n{before}"
+        );
+    }
+    let relate = plumb_core::skills::body("relate").unwrap();
+    let toml = relate
+        .split("```toml\n")
+        .nth(1)
+        .and_then(|t| t.split("```").next())
+        .unwrap()
+        .replace("services/payments", "services/billing")
+        .replace("rules-register", "docs-rules");
+    a.write("plumb.toml", &(a.read("plumb.toml") + "\n" + &toml));
+    a.run(&["validate"], 0);
+    let after = a.run(&["mentions"], 0).stdout;
+    for w in wanted {
+        assert!(
+            after.contains(w),
+            "not found after configuring: {w}\n{after}"
+        );
+    }
+    // The repository's own skill now describes them.
+    let outside = tempfile::tempdir().unwrap();
+    let guide = outside.path().join("plumb-guide.md");
+    a.run(&["guide", "--out", guide.to_str().unwrap()], 0);
+    let text = std::fs::read_to_string(&guide).unwrap();
+    for section in ["## Numbered items", "## Paths in sub-projects"] {
+        assert!(text.contains(section), "{section}");
+    }
 }
 
 /// The `maintain` skill: catching staleness, a schema change, renaming, the lock and record
@@ -825,11 +893,15 @@ fn maintain(rec: &Recorder, onboarded: &Path, outside: &Path) {
     a.run(&["skill", "--install", "--check", "--home", h], 0);
     a.run(&["plugin", "--project", "--host", "all"], 0);
     a.run(&["plugin", "--check", "--project", "--host", "all"], 0);
+    a.run(&["guide"], 0);
+    a.run(&["guide", "--check"], 0);
     a.run(&["skill", "edit"], 0);
     a.run(&["check"], 0);
 
     // CI.
     a.run(&["validate"], 0);
+    a.run(&["check"], 0);
+    a.run(&["guide", "--check"], 0);
     a.run(&["stale", "--baseline", baseline.to_str().unwrap()], 0);
     a.run(&["lock", "--check"], 0);
     a.run(&["plugin", "--check"], 0);

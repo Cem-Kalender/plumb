@@ -361,6 +361,8 @@ fn us3_texts() {
     let mut failures = Vec::new();
     for (name, text) in [
         ("skill-foreign", skill::SKILL_FOREIGN),
+        ("skill-foreign, not regular", skill::SKILL_NOT_REGULAR),
+        ("skill-foreign, not a folder", skill::SKILL_NOT_FOLDER),
         ("no-home", skill::NO_HOME),
         ("check mismatch", skill::CHECK_MISMATCH),
         ("onboard pointer", plumb_core::guide::ONBOARD_POINTER),

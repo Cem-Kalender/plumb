@@ -60,7 +60,8 @@ After installing a new plumb version:
 
 1. Run `plumb skill --install`, so the installed skills match the binary.
 2. Run `plumb plugin` again with its options, then `plumb plugin --check`: the generated hooks
-   and MCP server carry the version, and the repository's own skill may change too.
+   and MCP server carry the version, and the repository's own skill may change too. Where the
+   repository uses `plumb guide` instead, run `plumb guide` again, then `plumb guide --check`.
 3. Wherever the output of `plumb skill edit` was pasted into an instruction file (a host that
    `plumb plugin` does not connect), replace it with the new output.
 4. Run `plumb check`, then `plumb lock` when it asks for one.
@@ -70,11 +71,13 @@ After installing a new plumb version:
 Run these in CI, with the plumb version the integration was generated for:
 
 - `plumb validate`: every finding fails the build, also in files nobody touched;
+- `plumb check`: nothing is open (exit 6 while questions wait on the user);
 - on pull requests, `plumb stale --baseline <lock file>`, with the target branch's `plumb.lock`
   saved to that file and its `plumb.snapshot` next to it, so a pull request cannot hide stale
   dependents by committing a new lock;
 - `plumb lock --check`: the committed lock is what `plumb lock` writes;
-- `plumb plugin --check`, with the options the integration was generated with.
+- `plumb plugin --check`, with the options the integration was generated with, or
+  `plumb guide --check` where the repository commits the skill `plumb guide` writes.
 
 ## Showing the knowledge base
 

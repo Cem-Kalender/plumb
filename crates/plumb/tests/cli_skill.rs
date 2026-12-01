@@ -110,6 +110,8 @@ fn onboard_covers_every_step() {
         "`plumb status`",
         "`plumb validate`",
         "`id_prefix`",
+        "`plumb skill relate`",
+        "`[mentions] names`",
         "`[numberings]`",
         "`[mentions] path_roots`",
         "`[terms]`",
@@ -130,7 +132,7 @@ fn onboard_covers_every_step() {
         "`plumb plugin --project --host all`",
         "`plumb plugin --host`",
         "`plumb skill edit`",
-        "`plumb lock --check`",
+        "`plumb skill maintain`",
         "`plumb skill --install`",
     ] {
         match body[at..].find(needle) {
@@ -307,10 +309,9 @@ so CI (step 9) is the backstop.
 ## 9. CI
 
 Commit `plumb.toml`, `plumb.lock`, `plumb.snapshot`, the `plumb.acks`, `plumb.escalations` and
-`plumb.notlinks` files that exist, and what `plumb plugin` wrote. Run `plumb check` and
-`plumb lock --check` in CI, so a change that leaves the knowledge base inconsistent or the lock
-out of date fails the build; the `plumb-maintain` skill (`plumb skill maintain`) lists the full
-set of CI checks.
+`plumb.notlinks` files that exist, and what `plumb plugin` wrote. Then add the CI checks the
+`plumb-maintain` skill lists (`plumb skill maintain`, section "CI"), so a change that leaves the
+knowledge base inconsistent or the lock out of date fails the build.
 
 ## 10. Skills for every session
 
@@ -723,8 +724,65 @@ fn foreign_skill_refuses_everything() {
         assert_eq!(out.code, 5);
         assert_eq!(
             out.stdout,
-            format!("error (input): .claude/skills/plumb-onboard/SKILL.md: {FOREIGN}\n")
+            format!("error (input): .claude/skills/plumb-onboard/SKILL.md: {NOT_REGULAR}\n")
         );
+    }
+}
+
+const NOT_REGULAR: &str = "this SKILL.md is not a regular UTF-8 file (a symbolic link, a folder, or not UTF-8), so plumb does not write it; move its folder elsewhere, then run `plumb skill --install` again";
+
+const NOT_FOLDER: &str = "this is not a folder (a file or a symbolic link), so plumb does not write below it; move it elsewhere, then run `plumb skill --install` again";
+
+/// FR-025: a `plumb-<name>` entry that is a file is not plumb's: exit 5, named by its own path,
+/// nothing written, for install and `--check`.
+#[test]
+fn a_file_named_like_a_skill_folder_refuses() {
+    let home = tempfile::tempdir().unwrap();
+    let h = home.path();
+    std::fs::create_dir_all(h.join(".claude/skills")).unwrap();
+    std::fs::write(h.join(".claude/skills/plumb-onboard"), "not a folder\n").unwrap();
+    let before = files_below(h);
+    for extra in [&[][..], &["--check"]] {
+        let out = install(h, extra);
+        assert_eq!(out.code, 5, "{extra:?}");
+        assert_eq!(
+            out.stdout,
+            format!("error (input): .claude/skills/plumb-onboard: {NOT_FOLDER}\n")
+        );
+        assert_eq!(files_below(h), before, "{extra:?} wrote");
+    }
+    let out = install(h, &["--format", "json"]);
+    let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
+    assert_eq!(v["errors"][0]["code"], "skill-foreign");
+    assert_eq!(v["errors"][0]["path"], ".claude/skills/plumb-onboard");
+    assert_eq!(v["result"], serde_json::Value::Null);
+}
+
+/// FR-025: a `plumb-<name>` entry that is a symbolic link to a folder outside the home is not
+/// plumb's: exit 5, and nothing is written anywhere, inside the link's target included.
+#[test]
+fn a_linked_skill_folder_refuses() {
+    #[cfg(unix)]
+    {
+        let home = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let h = home.path();
+        std::fs::create_dir_all(h.join(".agents/skills")).unwrap();
+        std::os::unix::fs::symlink(outside.path(), h.join(".agents/skills/plumb-edit")).unwrap();
+        let before = files_below(h);
+        for extra in [&[][..], &["--check"]] {
+            let out = install(h, extra);
+            assert_eq!(out.code, 5, "{extra:?}");
+            assert_eq!(
+                out.stdout,
+                format!("error (input): .agents/skills/plumb-edit: {NOT_FOLDER}\n")
+            );
+            assert_eq!(files_below(h), before, "{extra:?} wrote in the home");
+            assert!(
+                files_below(outside.path()).is_empty(),
+                "{extra:?} wrote through the link"
+            );
+        }
     }
 }
 

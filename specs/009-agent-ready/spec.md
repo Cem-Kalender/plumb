@@ -531,6 +531,13 @@ FR-026)**
     move and a deletion; `maintain` also covers catching staleness (`plumb status`,
     `plumb stale`, `plumb stale --baseline <lock file>` in CI), the union-merge repair
     (`--normalize`) and the cleanups (`--prune`). FR-031 also checks the skill descriptions.
+  - Decided in the US3 review: the optional schema parts are not deferred to the repository
+    skill, which describes them only once a schema uses them. `relate` has a section "Make
+    plumb find more relations" with minimal TOML for `[mentions]` (`addresses`, `names`,
+    `terms`, `path_roots`), `[terms]` and `[numberings.<name>]`, and `onboard` points to it.
+    Every TOML snippet in a shipped body is parsed with the schema parser (`skills_docs.rs`),
+    and the e2e relate scenario uses them to surface name, term, key and path mentions.
+    `onboard`'s CI step points to `maintain`'s CI list.
 - **FR-021** (second rule from US3): Each skill body MUST begin, after its title, with two rules. First, the repository skill, when one
   exists (or `plumb guide --out <file outside the repository>` succeeds), is the authority on
   types, fields, reference types and syntax; the shipped skill covers the workflow. Second, if read from an installed

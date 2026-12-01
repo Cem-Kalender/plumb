@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use plumb_core::guide::CheckStatus;
 use plumb_core::output::{Envelope, OutputError};
-use plumb_core::skills::{Found, InstallAction, SkillResult, plan_install};
+use plumb_core::skills::{ForeignKind, Found, InstallAction, SkillResult, plan_install};
 
 use crate::Env;
 use crate::cli::Cli;
@@ -43,7 +43,13 @@ pub fn run(cli: &Cli, name: Option<&str>, out: &mut dyn Write) -> i32 {
 /// The message of a `no-home` error without a home.
 pub const NO_HOME: &str = "no home directory: neither --home nor HOME (USERPROFILE on Windows) is set; run `plumb skill --install --home <dir>`";
 
-/// The message of a `skill-foreign` error.
+/// The message of a `skill-foreign` error for a `SKILL.md` that is not a regular UTF-8 file.
+pub const SKILL_NOT_REGULAR: &str = "this SKILL.md is not a regular UTF-8 file (a symbolic link, a folder, or not UTF-8), so plumb does not write it; move its folder elsewhere, then run `plumb skill --install` again";
+
+/// The message of a `skill-foreign` error for a `plumb-<name>` entry that is not a folder.
+pub const SKILL_NOT_FOLDER: &str = "this is not a folder (a file or a symbolic link), so plumb does not write below it; move it elsewhere, then run `plumb skill --install` again";
+
+/// The message of a `skill-foreign` error for a regular `SKILL.md` that plumb did not write.
 pub const SKILL_FOREIGN: &str = "this SKILL.md was not written by plumb (its frontmatter has no `metadata.generator: plumb`), so plumb does not overwrite it; move its folder elsewhere, then run `plumb skill --install` again";
 
 /// The `--check` summary when every installed file matches.
@@ -84,7 +90,14 @@ pub fn run_install(
         let errors = plan
             .foreign
             .iter()
-            .map(|p| error("skill-foreign", Some(p.clone()), SKILL_FOREIGN.into()))
+            .map(|f| {
+                let message = match f.kind {
+                    ForeignKind::NotPlumbs => SKILL_FOREIGN,
+                    ForeignKind::NotRegular => SKILL_NOT_REGULAR,
+                    ForeignKind::NotFolder => SKILL_NOT_FOLDER,
+                };
+                error("skill-foreign", Some(f.path.clone()), message.into())
+            })
             .collect();
         return fail(cli, out, errors);
     }
@@ -160,7 +173,7 @@ fn survey(home: &Path, folders: &[&str]) -> Result<Vec<(String, Found)>, Box<Out
                 Ok(m) if m.is_dir() => {}
                 // A symbolic link or a file named `plumb-<name>`: never plumb's.
                 Ok(_) => {
-                    found.push((rel, Found::Other));
+                    found.push((rel, Found::NotFolder));
                     continue;
                 }
                 Err(e) => return Err(unreadable(&rel, e)),

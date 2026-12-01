@@ -248,9 +248,30 @@ pub fn is_plumb_owned(text: &str) -> bool {
 pub enum Found {
     /// A regular file with this UTF-8 text.
     File(String),
-    /// Anything else: a symbolic link, a directory, a file that is not UTF-8, or a
-    /// `plumb-<name>` folder that is itself a symbolic link. Never plumb's.
+    /// `SKILL.md` is not a regular UTF-8 file: a symbolic link, a folder, or not UTF-8.
     Other,
+    /// The `plumb-<name>` entry itself is not a folder (a file or a symbolic link).
+    NotFolder,
+}
+
+/// Why a target is refused (`skill-foreign`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ForeignKind {
+    /// A regular `SKILL.md` without `metadata.generator: plumb`.
+    NotPlumbs,
+    /// `SKILL.md` is a symbolic link, a folder or not UTF-8.
+    NotRegular,
+    /// The `plumb-<name>` entry is a file or a symbolic link; its path is the entry's.
+    NotFolder,
+}
+
+/// One refused target.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Foreign {
+    /// Relative to the home, with `/`: the `SKILL.md`, or the `plumb-<name>` entry for
+    /// [`ForeignKind::NotFolder`].
+    pub path: String,
+    pub kind: ForeignKind,
 }
 
 /// The install plan (research R7): every target, and every refusal, before any write.
@@ -260,9 +281,9 @@ pub struct InstallPlan {
     pub files: Vec<InstallFile>,
     /// The text to write for each `written` file, by path.
     pub writes: Vec<(String, String)>,
-    /// Target `SKILL.md` files that plumb did not write (`skill-foreign`), in byte order. When
-    /// any exists, nothing is written.
-    pub foreign: Vec<String>,
+    /// Targets plumb did not write (`skill-foreign`), in byte order of their paths. When any
+    /// exists, nothing is written.
+    pub foreign: Vec<Foreign>,
 }
 
 impl InstallPlan {
@@ -303,8 +324,17 @@ pub fn plan_install(
                         InstallAction::Written
                     }
                 }
-                Some(_) => {
-                    plan.foreign.push(path.clone());
+                Some(f) => {
+                    let (fpath, kind) = match f {
+                        Found::File(_) => (path.clone(), ForeignKind::NotPlumbs),
+                        Found::Other => (path.clone(), ForeignKind::NotRegular),
+                        Found::NotFolder => (
+                            path.trim_end_matches("/SKILL.md").to_string(),
+                            ForeignKind::NotFolder,
+                        ),
+                    };
+                    plan.foreign.push(Foreign { path: fpath, kind });
+                    shipped.insert(path.clone());
                     continue;
                 }
             };
@@ -321,7 +351,7 @@ pub fn plan_install(
                 .and_then(|r| r.strip_prefix("/plumb-"))
                 .is_some_and(|r| r.ends_with("/SKILL.md") && !r[..r.len() - 9].contains('/'))
         });
-        if !in_folder || shipped.contains(*path) || plan.foreign.iter().any(|p| p == path) {
+        if !in_folder || shipped.contains(*path) {
             continue;
         }
         if let Found::File(t) = f
@@ -479,6 +509,7 @@ mod tests {
         // A target plumb did not write: refused, listed in byte order.
         let found = vec![
             (".b/plumb-onboard/SKILL.md".to_string(), Found::Other),
+            (".b/plumb-relate/SKILL.md".to_string(), Found::NotFolder),
             (
                 ".a/plumb-onboard/SKILL.md".to_string(),
                 Found::File("# mine\n".into()),
@@ -486,9 +517,18 @@ mod tests {
         ];
         for check in [false, true] {
             let p = plan_install(&[".a", ".b"], &found, v, check);
+            let got: Vec<(&str, ForeignKind)> = p
+                .foreign
+                .iter()
+                .map(|f| (f.path.as_str(), f.kind))
+                .collect();
             assert_eq!(
-                p.foreign,
-                [".a/plumb-onboard/SKILL.md", ".b/plumb-onboard/SKILL.md"]
+                got,
+                [
+                    (".a/plumb-onboard/SKILL.md", ForeignKind::NotPlumbs),
+                    (".b/plumb-onboard/SKILL.md", ForeignKind::NotRegular),
+                    (".b/plumb-relate", ForeignKind::NotFolder),
+                ]
             );
         }
     }

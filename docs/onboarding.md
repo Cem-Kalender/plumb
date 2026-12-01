@@ -44,7 +44,8 @@ At any point, run `plumb status`: it names the next step and the command for it.
 - `[corpus]`: confirm the scope. The question names the files whose frontmatter needs a fix
   first (for example a `type` key from another tool that differs from the folder's type).
 
-Optional parts of the schema, written as the repository's own skill shows them (syntax there):
+Optional parts let plumb find more relations; `plumb skill relate` ("Make plumb find more
+relations") has their syntax: names and codes documents are cited by (`[mentions] names`),
 registers whose numbered keys documents cite (`[numberings]`), sub-projects whose files write
 paths relative to their own folder (`[mentions] path_roots`), and defined terms (`[terms]`).
 
@@ -117,10 +118,9 @@ so CI (step 9) is the backstop.
 ## 9. CI
 
 Commit `plumb.toml`, `plumb.lock`, `plumb.snapshot`, the `plumb.acks`, `plumb.escalations` and
-`plumb.notlinks` files that exist, and what `plumb plugin` wrote. Run `plumb check` and
-`plumb lock --check` in CI, so a change that leaves the knowledge base inconsistent or the lock
-out of date fails the build; the `plumb-maintain` skill (`plumb skill maintain`) lists the full
-set of CI checks.
+`plumb.notlinks` files that exist, and what `plumb plugin` wrote. Then add the CI checks the
+`plumb-maintain` skill lists (`plumb skill maintain`, section "CI"), so a change that leaves the
+knowledge base inconsistent or the lock out of date fails the build.
 
 ## 10. Skills for every session
 

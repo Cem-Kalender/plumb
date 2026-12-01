@@ -83,4 +83,7 @@ Where refusals appear in JSON:
   `unchanged` (decided while building US3). Errors (exit 5) are `error_line`s with `result:
   null` in JSON; a `--home` that is not an existing directory is `no-home` too, and a target
   `SKILL.md` that is a symbolic link (or a `plumb-<name>` entry that is not a directory) counts as
-  foreign (decided while building US3).
+  foreign (decided while building US3). The `skill-foreign` message says what is wrong: a
+  regular `SKILL.md` without plumb's `metadata`, a `SKILL.md` that is not a regular UTF-8 file,
+  or a `plumb-<name>` entry that is not a folder, whose `path` is then the entry itself (US3
+  review round 1).

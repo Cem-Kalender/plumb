@@ -29,7 +29,7 @@ elsewhere in the target document then makes nothing stale.
 ## Unlinked mentions
 
 `plumb mentions` lists text that names a document, a section or a corpus file (an ID, a path in a
-code span or link, or a name the schema configures) without a reference;
+code span or link, and what the next section configures) without a reference;
 `plumb mentions <file or id>` narrows the list to one file or document. For each mention, choose
 one:
 
@@ -45,6 +45,44 @@ block. For many mentions at once (onboarding, after an import), decide them in o
 {{mention-review}}
 
 Delete `review.jsonl` once it is applied; it is not part of the knowledge base.
+
+## Make plumb find more relations
+
+Without configuration, plumb finds IDs, section addresses and the paths of corpus files in code
+spans and links. Where documents cite each other by name, by a defined term or by a numbered key,
+add what applies to `plumb.toml` (one `[mentions]` table holds all its keys), then run
+`plumb validate` (exit 3 names a wrong key), `plumb mentions` to decide the new mentions, and
+`plumb plugin` or `plumb guide` again, so the repository's own skill describes them.
+
+```toml
+[mentions]
+addresses = "see-also"   # reference type suggested for ID and name mentions
+names = ["code"]         # fields whose values name their document
+terms = "see-also"       # find defined terms; the suggested reference type
+path_roots = [
+  { dir = "services/payments", description = "Payments sub-project; its files write paths relative to it." },
+]
+
+[terms]
+field = "defines"
+description = "Terms this document is the single authoritative definition of."
+
+[numberings.rule]
+description = "Numbered rules, defined in the rule register. Cite a rule by its key, for example R-12."
+pattern = "R-[1-9][0-9]*"
+registers = ["rules-register"]
+```
+
+- `names`: text cites a document by a name or code ("per the Single File Rule"). Declare each
+  field (`string` or `string-list`) on the types that carry it; a value two documents carry is
+  never matched.
+- `terms` with `[terms]`: a document lists the terms it defines in that frontmatter field
+  (`defines: [late fee]`); the term elsewhere, in any case, is a mention of that document.
+- `[numberings.<name>]`: a register defines numbered keys that other files cite. `pattern` is
+  the key, `registers` the IDs of the documents that define keys: a table row, list item or
+  heading that starts with the key. A cited key no register defines is listed as undefined.
+- `path_roots`: files below `dir` write paths relative to it (`docs/api.md` for
+  `services/payments/docs/api.md`).
 
 ## Finding gaps
 

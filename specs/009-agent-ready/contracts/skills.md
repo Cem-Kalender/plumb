@@ -47,6 +47,8 @@ Each body starts with `# plumb: <title>` and then `{{preamble}}`. `relate` inclu
   repository without `plumb.toml`, run `plumb skill onboard` (MCP: the `skill` tool) for the
   steps." It follows the heading of the onboarding section in both access variants.
 - The `skill` tool description names `edit`, `relate` and `maintain` too.
+- `relate` holds the "Make plumb find more relations" section with one ```toml block; every
+  ```toml block of a body must parse when added to a minimal schema (`skills_docs.rs`).
 - `edit` and `relate` end with `{{rules}}`; `edit` holds `{{workflow}}` after its start-of-session
   step.
 
