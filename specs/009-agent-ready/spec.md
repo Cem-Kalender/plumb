@@ -195,6 +195,21 @@ links come only from the existing `plumb mentions` review, decided by the agent.
   and `"` and control characters (`\uXXXX`), other text as written; `--depth` below 1 is a usage
   error (exit 2).
 
+### Session 2026-12-01 (clarify run 7; fourth independent scan)
+
+- Q: What does adopt do when a file stem has an empty slug (a non-ASCII name)? → A: It is
+  handled like a collision: that file uses its path slug. Only an empty or still-duplicate path
+  slug refuses (`adopt.slug-empty`, `adopt.collision`); the message names each file and says to
+  rename it or write its `id` by hand and rerun adopt (which skips it). The onboard skill says
+  the same.
+- Q: Which channel's wording does the shared mention-review fragment have in the shipped
+  skills? → A: The rendering that names both the CLI command and the MCP tool (today's
+  `Access::Mcp` text), because one shipped body serves CLI and MCP. The repository skill keeps
+  its two variants, built from the same fragment.
+- Q: Which files does the `adopt` next step count? → A: Files with `frontmatter.missing` or
+  `id.missing`, and files whose `id` is an empty string; folders are each file's parent
+  directory (`.` for the root).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - From nothing to a valid draft (Priority: P1)
@@ -227,9 +242,10 @@ output with a golden file.
 4. **Given** the draft, **When** `plumb status` runs, **Then** the next step is `decide-schema`
    with the number of open draft entries and the command `plumb validate`.
 5. **Given** a `draft` entry removed after the agent edited the table, **When** `plumb validate`
-   runs, **Then** that finding is gone and no other output changes.
+   runs, **Then** that finding is gone; the other findings are unchanged except the lines of
+   draft keys below the removed line, and the `decide-schema` count drops by one.
 6. **Given** `plumb.toml` exists in the working directory or a parent, **When** `plumb init`
-   runs without `--root`, **Then** it exits 1 (`init-exists`) naming that file, and writes
+   runs without `--root` or `--out`, **Then** it exits 1 (`init-exists`) naming that file, and writes
    nothing.
 
 ---
@@ -412,9 +428,11 @@ with `plumb.toml`; compare responses with golden files.
   `id`, `type` or `title` is filled in on its existing line (no second key).
 - **FR-012**: The ID MUST be `<id_prefix>-<slug>`, where slug is `hints::slugify` of the file
   stem, cut to `[id] slug_max_len` at the last hyphen that fits (before any collision check).
-  When this ID collides with an existing ID or another selected file's ID, every file involved
-  uses the slug of its corpus-relative path without extension, cut the same way. An ID that is still duplicate, or an
-  empty slug, is `adopt.collision` or `adopt.slug-empty` (exit 1, nothing written).
+  When the stem slug is empty, or the ID collides with an existing ID or another selected file's
+  ID, every file involved uses the slug of its corpus-relative path without extension, cut the
+  same way. An empty path slug is `adopt.slug-empty`, a still-duplicate ID `adopt.collision`
+  (exit 1, nothing written); the message names each file and says to rename it, or to write its
+  `id` by hand and rerun adopt.
 - **FR-013**: For each file, adopt MUST write the missing keys among `id`, `type` and `title`
   (`title` only when the type declares it), in that order, as the first lines of the frontmatter,
   creating the block when there is none; a present `type` equal to `<doc-type>` stays where it
@@ -428,8 +446,9 @@ with `plumb.toml`; compare responses with golden files.
 - **FR-015**: `plumb status` MUST gain two next-step kinds after `fix-error` and before
   `fix-findings`. `decide-schema` applies when any `schema.draft` finding that is not escalated
   exists: the message gives their number, the command is
-  `plumb validate`. Otherwise `adopt` applies when any `frontmatter.missing` or `id.missing`
-  finding exists: the message gives the number of files and lists their folders with counts in
+  `plumb validate`. Otherwise `adopt` applies when any file has a `frontmatter.missing` or
+  `id.missing` finding or an empty-string `id`: the message gives the number of files and lists
+  their parent directories (`.` for the root) with counts in
   byte order (at most 10, then "and N more"), and says to run one `plumb adopt` per document type,
   instruction files first; it counts the findings `fix-findings` would count (touched files after
   a lock). The command is `plumb validate`. Existing kinds and their order are unchanged.
@@ -472,7 +491,8 @@ with `plumb.toml`; compare responses with golden files.
   or would be removed, listing them.
 - **FR-026**: There MUST be one source per passage. The repository skill's workflow and decision
   rules sections and its mention-review steps are the same embedded fragments as in the `edit`
-  and `relate` bodies; its onboarding section gains one sentence pointing to
+  and `relate` bodies (the shipped bodies use the wording that names both the CLI command and
+  the MCP tool); its onboarding section gains one sentence pointing to
   `plumb skill onboard` and otherwise stays byte-identical. `docs/onboarding.md` equals `plumb skill onboard` (tested).
 - **FR-027**: `plumb --help` MUST name `plumb skill` as the starting point for agents.
 

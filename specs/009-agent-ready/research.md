@@ -67,8 +67,9 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
   (`onboard.md`, `relate.md`, `edit.md`, `maintain.md`), included with `include_str!`. A file may
   contain fragment directives on their own line (`{{preamble}}`, `{{workflow}}`, `{{rules}}`,
   `{{mention-review}}`) that expand to the FR-021 preamble and to text `guide.rs` already has:
-  `WORKFLOW`, `RULES`, and the mention-review steps of `guide::onboarding`, extracted into a
-  constant with `Access::Cli` wording. `guide.rs` keeps using the same constants, so its output
+  `WORKFLOW`, `RULES`, and the mention-review steps of `guide::onboarding`, extracted into one
+  function of `Access`; the shipped bodies use the `Access::Mcp` wording, which names both the
+  CLI command and the MCP tool. `guide.rs` keeps using the same constants, so its output
   stays byte-identical except for the one pointer sentence of spec FR-026, and the repository
   skill and the shipped skills cannot diverge. `skills::body`,
   `skills::install_file` and `skills::list` are the only producers; `plumb skill`, `--install`,

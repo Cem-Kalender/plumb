@@ -10,7 +10,7 @@ is exactly one of these directives expands to the named text; no other templatin
 | `{{preamble}}` | the FR-021 rules (below) | — |
 | `{{workflow}}` | `guide::WORKFLOW` | repository skill |
 | `{{rules}}` | `guide::RULES` (rules 1–5, fixed part) | repository skill |
-| `{{mention-review}}` | the mention-review steps of `guide::onboarding` with `Access::Cli` | repository skill |
+| `{{mention-review}}` | the mention-review steps of `guide::onboarding` in the `Access::Mcp` wording (CLI command and MCP tool) | repository skill |
 
 Each body starts with `# plumb: <title>` and then `{{preamble}}`.
 

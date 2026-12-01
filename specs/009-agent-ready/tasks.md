@@ -154,6 +154,7 @@ parses, the draft findings and the next step.
   - title escaping (quotes, backslash, a control character);
   - the refusals `adopt.type-conflict`, `adopt.collision` (after path fallback),
     `adopt.slug-empty`, `adopt.no-match` and `adopt.frontmatter`; an unknown type exits 2;
+  - a non-ASCII stem falls back to the path slug;
   - slug cutting before collision checks;
   - a second run is a no-op;
   - text and JSON goldens.
