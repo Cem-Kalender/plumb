@@ -8,8 +8,8 @@ The root is resolved once at `initialize`, as for tool calls.
 
 - Corpus found: today's `INSTRUCTIONS` followed by: ` The \`skill\` tool returns plumb's workflow
   skills (onboard, relate, edit, maintain).`
-- No corpus: `NO_CORPUS_INSTRUCTIONS`: `This directory has no plumb.toml, so plumb is not set up
-  here. Call the \`skill\` tool with {"name": "onboard"} and follow it; it starts with \`plumb
+- No corpus: `NO_CORPUS_INSTRUCTIONS`: `No plumb.toml was found at the corpus root plumb resolved (the project directory, or
+  --root), so plumb is not set up there. Call the \`skill\` tool with {"name": "onboard"} and follow it; it starts with \`plumb
   init\`, which drafts plumb.toml from the repository layout.`
 
 ## Tool `skill` (FR-040)

@@ -395,7 +395,8 @@ with `plumb.toml`; compare responses with golden files.
   `description`, so the schema parses (`[corpus]` has none).
   Examples: a type gets "Markdown files in `docs` (12 files)", or "Markdown files in
   `docs/decisions` and below (12 files)" for a group with `--depth` segments; a field gets "Frontmatter
-  key found in 9 of 12 files". These tables also get a `draft` entry (and `[corpus]` one, FR-006):
+  key found in 9 of 12 files". These tables also get a `draft` entry (and `[corpus]` one, FR-006, whose question
+  ends with the file lists of contracts/draft-toml.md):
   each document type (meaning, keep, merge or exclude), each inferred field (meaning), and the two
   reference types (meaning; hard only if a change to the target may require changing the
   source). `[ref_types.requires]` is `hard`, `[ref_types.see-also]` is `soft`. The draft
@@ -417,7 +418,8 @@ with `plumb.toml`; compare responses with golden files.
 - **FR-009**: The `init` result MUST list the path written, the groups (type, directory, file
   count, adopt command), the exclusions, the number of draft entries, the skipped and `unparsed`
   paths and the
-  next steps: `plumb validate`, then `plumb skill onboard`. The adopt command of a group is
+  next steps: `plumb validate`, `plumb status`, then `plumb skill onboard`. Groups are listed
+  `instructions` first, then by type name in byte order. The adopt command of a group is
   `plumb adopt <type> <pattern>...`: for `instructions` (listed first), `'**/<name>'` for each
   instruction file name found, in the order `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`; `'*.md'` for
   the root; `'<dir>/**/*.md'` for a group directory with exactly `--depth` segments; otherwise
@@ -433,13 +435,15 @@ with `plumb.toml`; compare responses with golden files.
 - **FR-011**: `plumb adopt <doc-type> <pattern>...` MUST select the corpus files (in `[corpus]`
   scope) that match any pattern (glob syntax of `[corpus]`, corpus-relative) and have no `id`.
   An instruction file is selected only by a pattern whose last segment is its literal file name
-  (so `'*.md'` never gives `CLAUDE.md` a folder type; it is listed as skipped). A pattern that
+  (so `'*.md'` never gives `CLAUDE.md` a folder type; it is listed as skipped with reason
+  `instruction-file`). Adopt runs whether or not draft entries are open. A pattern that
   matches no corpus file is `adopt.no-match` (exit 1, nothing written; the refusal's `path` is
   the pattern). Files that
   already have a non-empty `id` (valid or not) are listed as skipped with it. A null or empty
   `id`, `type` or `title` counts as missing (FR-013 fills it in on its existing line).
-- **FR-012**: The ID MUST be `<id_prefix>-<slug>`, where slug is `hints::slugify` of the file
-  stem, cut to `[id] slug_max_len` at the last hyphen that fits (before any collision check).
+- **FR-012**: The ID MUST be `<id_prefix>-<slug>`, where slug is the file stem made into a slug
+  and cut to `[id] slug_max_len` by `plumb new`'s rule (`edit::new::slug`: at the last hyphen
+  that fits, at the limit when there is none), before any collision check.
   When the stem slug is empty, or the ID collides with an existing ID or another selected file's
   ID, every file involved uses the slug of its corpus-relative path without extension, cut the
   same way. An empty path slug is `adopt.slug-empty`, a still-duplicate ID `adopt.collision`
@@ -471,7 +475,8 @@ with `plumb.toml`; compare responses with golden files.
 
 - **FR-020**: The binary MUST embed four skills, named `onboard`, `relate`, `edit` and
   `maintain`, installed as `plumb-<name>`. Each has a description that says when to use it.
-  - `onboard`: survey, `plumb init`, deciding the draft entries, `plumb adopt`, `plumb validate`
+  - `onboard`: survey, `plumb init`, `plumb status` for the next step at any point, deciding the
+    draft entries (`id_prefix` before any adopt), `plumb adopt`, `plumb validate`
     until clean, the mentions review, `plumb lock`, restarting an MCP server started before `plumb init`, connecting the agent with
     `plumb plugin`
     (and FR-022), CI, `plumb skill --install`.
@@ -538,7 +543,7 @@ with `plumb.toml`; compare responses with golden files.
   envelopes with format versions, exit codes added to `docs/exit-codes.md`, and goldens for text
   and JSON output.
 - **FR-051**: `plumb init` and `plumb adopt` MUST read only the files below the root and their
-  arguments. `plumb skill --install` reads `HOME` or `USERPROFILE` only when `--home` is absent
+  arguments (plus FR-008's existence check of `plumb.toml` in parent directories). `plumb skill --install` reads `HOME` or `USERPROFILE` only when `--home` is absent
   (Principle I: an explicit, overridable input).
 
 ### Key Entities

@@ -67,7 +67,8 @@ budgets of existing commands are unchanged; `validate` only gains a scan of the 
 Pre-design check (2026-12-01):
 
 - [x] **I. Determinism**:
-  - every list is sorted (paths and names in byte order);
+  - every list is sorted (paths and names in byte order), except that `init` lists
+    `instructions` first (FR-009);
   - the draft and adopt output are byte-identical under shuffled listing (`sweep_009`);
   - the home directory enters only as `--home` or `Env.home`.
 - [x] **II. Schema single source**:

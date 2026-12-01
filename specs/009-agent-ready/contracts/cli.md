@@ -42,9 +42,9 @@ loading the schema.
 
 - `init`: `wrote plumb.toml: <g> document types, <d> draft entries to decide`, then one line per
   group `  <type>  <dir>  <n> files  <adopt command>`, one line per exclusion `  exclude <glob>`,
-  then `next: plumb validate` and `then: plumb skill onboard`. With `--out -`, stdout is the
+  then one `next: <command>` line per `InitResult.next` entry. With `--out -`, stdout is the
   draft only (no summary); with `--out -` and `--format json`, the draft is in `result.text`.
-- `adopt`: one line per file `<path>: <id>`, skipped files `<path>: skipped (has id <id>)`,
+- `adopt`: one line per file `<path>: <id>`, skipped files `<path>: skipped (has id <id>)` or `<path>: skipped (instruction file; adopt it with a pattern naming it)`,
   refusals `<path>: <kind> <message>`, then `adopted <n> files` or `refused; nothing written`.
 - `skill`: list: `<name>  <description>` per line; one: the body; install:
   `<action> <path>` per file, then `installed <n> skills in <k> folders` or the check summary.

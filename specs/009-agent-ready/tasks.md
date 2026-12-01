@@ -101,7 +101,8 @@ a draft that parses, the draft findings and the next step.
 - [ ] T008 [P] [US1] Make the no-corpus expectations end with the FR-001 sentence:
   - `crates/plumb/tests/cli_paths.rs`, `cli_basics.rs`, `hooks_cwd.rs`, `host_copilot.rs`;
   - the snapshots `crates/plumb/tests/snapshots/claude_guard__*no_toml*.snap` and
-    `claude_guard__cwd_post_without_project_dir.snap`.
+    `claude_guard__cwd_post_without_project_dir.snap`;
+  - the MCP session `tests/fixtures/mcp/session-errors.jsonl`.
 - [ ] T009 [P] [US1] Write the list and print part of `crates/plumb/tests/cli_skill.rs`:
   - `plumb skill` lists the registered skills with their descriptions (`onboard` in US1);
   - `plumb skill onboard` prints the body;
@@ -168,12 +169,16 @@ a draft that parses, the draft findings and the next step.
 - [ ] T019 [US1] Append the FR-001 sentence (`NO_CORPUS_SETUP`) in
   `InvocationContext::no_corpus` in `crates/plumb/src/context.rs`.
 - [ ] T020 [US1] Write the US1 part of `crates/plumb-core/src/skills/onboard.md`: every FR-020
-  onboard step except adopt (T029) and skill install (T037), and not FR-022 (T037). In
+  onboard step (including `plumb status` for the next step) except adopt (T029) and skill install
+  (T037), and not FR-022 (T037). In
   `crates/plumb/src/commands/skill.rs` and `cli.rs`, add list and print (data-model.md
   `Command.Skill.name`) and the `after_help` line.
 - [ ] T021 [US1] Add the `skill` MCP tool (FR-040): the definition in
   `crates/plumb-core/src/mcp_tools.rs`, with its `name` enum from `skills::list()` (data-model.md
   `mcp_tools`), and the handler in `crates/plumb/src/mcp/tools.rs`.
+  - Update the `tools/list` goldens `tests/fixtures/mcp/session-coverage.jsonl` and
+    `session-list-changed.jsonl`, and `TOOL_NAMES` in `crates/plumb-core/tests/mcp_tools.rs`.
+  - Add `skill` to the MCP tool list in `docs/claude-code.md`.
 - [ ] T022 [US1] Update schemas and docs:
   - add `schemas/init.schema.json`;
   - add `schemas/skill.schema.json` (data-model.md `SkillResult.skills`, `SkillResult.name`,
@@ -212,7 +217,7 @@ a draft that parses, the draft findings and the next step.
   - skipping and filling:
     - skipped files with valid and invalid IDs;
     - a null or empty `id`, `type` or `title` filled in on its existing line;
-    - an instruction file matched by `'*.md'` is skipped;
+    - an instruction file matched by `'*.md'` is skipped with reason `instruction-file`;
   - title escaping (quotes, backslash, a control character);
   - refusals:
     - `adopt.type-conflict`;
@@ -352,7 +357,8 @@ binary, and one source feeds every channel.
   without `plumb.toml`. Update the existing MCP session goldens in `crates/plumb/tests/mcp.rs`,
   and add both instruction texts to `shipped_text_commands.rs`.
 - [ ] T039 [US4] Add `NO_CORPUS_INSTRUCTIONS` and the `skill` sentence in
-  `crates/plumb/src/mcp/server.rs`.
+  `crates/plumb/src/mcp/server.rs`, and describe both instruction texts in
+  `docs/claude-code.md`.
 
 **Checkpoint**: US1–US4 pass independently.
 
@@ -364,10 +370,13 @@ binary, and one source feeds every channel.
   - `draft::build` cases in `crates/plumb-core/benches/wallclock.rs` and `instructions.rs`
     (instruction-count gate);
   - a wall-clock case for the whole `plumb init` on the generated 2,000-file corpus in
-    `crates/plumb/benches/init.rs` (SC-005, local only);
+    `crates/plumb/benches/init.rs` (SC-005, local only), with a `[[bench]] name = "init",
+    harness = false` entry in `crates/plumb/Cargo.toml`;
   - the results in `docs/benchmarks.md`.
 - [ ] T041 Write the `CHANGELOG.md` entry, covering:
   - the new commands;
+  - the `skill` MCP tool and the no-corpus MCP instructions;
+  - the next-step kinds `decide-schema` and `adopt`;
   - `schema.draft`;
   - the no-corpus sentence;
   - the repository skill pointer (rerun `plumb plugin` or `plumb guide`, per the spec's

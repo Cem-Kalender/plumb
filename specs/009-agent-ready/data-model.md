@@ -10,17 +10,17 @@ Behavior is defined in [spec.md](spec.md); this file names the types and fields 
 | `Schema.drafts` | `Vec<DraftEntry>`, in line order | FR-007 |
 | `RuleCode::SchemaDraft` | `schema.draft` (appended) | FR-007 |
 | `draft::FileFacts` (input) | `path: RelPath`, `keys: BTreeMap<String, ValueKind>` (the kind of the value in this file), `type_value: Option<String>`, `instruction_file: bool` | FR-002, FR-004 |
-| `draft::ValueKind` | `Date`, `StringList`, `Scalar`, `Null`, `Other`; a key present with a null value counts as found in that file (FR-005 counts) and is ignored for the kind unless every value is null (then `string`) | FR-004 |
+| `draft::ValueKind` | `Date`, `StringList`, `Scalar`, `Null`, `Other` (rules: FR-004; a null-valued key counts as found for FR-005's counts) | FR-004 |
 | `draft::Input` | `files: Vec<FileFacts>`, `ignored: Vec<Ignored>`, `skipped: Vec<RelPath>` (symlinks), `unparsed: Vec<RelPath>` (malformed frontmatter), `depth: usize` | FR-002, FR-006 |
 | `draft::Ignored` | `path: String`, `dir: bool` | FR-006 |
-| `draft::Group` | `type_name: String`, `dir: String` (`.` for the root), `files: usize`, `cut: bool` (dir has exactly `--depth` segments), `adopt: Option<String>` (command; `None` for 0 files) | FR-002, FR-003, FR-009 |
+| `draft::Group` | `type_name: String`, `dir: String` (`.` for the root), `files: usize`, `cut: bool` (FR-009), `adopt: Option<String>` (command; `None` for 0 files) | FR-002, FR-003, FR-009 |
 | `draft::InitResult` (JSON `result`) | `path: String` (`-` for stdout), `groups: Vec<Group>`, `excluded: Vec<String>`, `drafts: usize`, `skipped: Vec<String>`, `unparsed: Vec<String>`, `next: Vec<String>`, `text: Option<String>` (draft, only with `--out -`) | FR-009 |
-| `edit::adopt::Adopted` | `path`, `id`, `wrote: Vec<String>` (keys written, subset of `id`, `type`, `title` in that order), `title: Option<String>` | FR-013 |
-| `edit::adopt::AdoptResult` (JSON `result`) | `doc_type`, `adopted: Vec<Adopted>`, `skipped: Vec<{path, id}>` (already had an ID, valid or not), `refused: Vec<Refusal>` | FR-011–FR-014 |
+| `edit::adopt::Adopted` | `path`, `id`, `wrote: Vec<String>` (keys written, FR-013), `title: Option<String>` | FR-013 |
+| `edit::adopt::AdoptResult` (JSON `result`) | `doc_type`, `adopted: Vec<Adopted>`, `skipped: Vec<{path, reason, id: Option<String>}>` (`reason`: `has-id` with the `id`, or `instruction-file`; FR-011), `refused: Vec<Refusal>` | FR-011–FR-014 |
 | `edit::adopt::Refusal` | `path` (the pattern for `adopt.no-match`), `kind` (`adopt.no-match`, `adopt.collision`, `adopt.slug-empty`, `adopt.type-conflict`, `adopt.frontmatter`), `message` | FR-011–FR-014 |
 | `status::NextStepKind` | gains `DecideSchema`, `Adopt` (serialized `decide-schema`, `adopt`), ordered after `FixError`, before `FixFindings` | FR-015 |
 | `skills::Skill` | `name: &'static str` (`onboard` …), `description: &'static str`, `source: &'static str` | FR-020 |
-| `skills::SkillResult` (JSON `result`) | list: `skills: Vec<{name, description}>`; one: `name`, `body`; install: `files: Vec<{path, action}>` (folders in byte order, then paths in byte order), `check: Option<CheckStatus>` (`guide::CheckStatus`: `"match"`/`"mismatch"`; `null` when writing) | FR-023–FR-025 |
+| `skills::SkillResult` (JSON `result`) | list: `skills: Vec<{name, description}>`; one: `name`, `body`; install: `files: Vec<{path, action}>` (folders in byte order, then paths in byte order; removal candidates are sorted before use, so enumeration order cannot matter), `check: Option<CheckStatus>` (`guide::CheckStatus`: `"match"`/`"mismatch"`; `null` when writing) | FR-023–FR-025 |
 | install `action` | `written`, `unchanged`, `removed`, `differs` (check), `missing` (check), `remove` (check) | FR-025 |
 
 ## CLI (`plumb`)

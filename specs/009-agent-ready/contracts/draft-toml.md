@@ -49,6 +49,10 @@ draft = "Keep, rename or replace; soft references never make anything stale."
 class = "soft"
 ```
 
+The `[corpus]` question ends with one sentence per non-empty list (paths comma-separated, in
+byte order): "Files whose frontmatter type differs from their group: <paths>." and "Files that
+use refs, which plumb reads as references: <paths>."
+
 Ordering follows spec FR-010: `schema_version`, `[corpus]`, `[doc_types.*]` with their fields,
 `[ref_types.*]`; within a table the key order shown. With no
 group except `instructions` (spec Edge Cases), a `doc` type with `dir = "docs"` and the draft of the spec's edge
