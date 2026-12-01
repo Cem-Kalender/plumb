@@ -39,8 +39,9 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
   table without spans, so the line comes from a second, spanned parse
   (`toml::de::DeTable::parse`) that runs only when the text contains a `draft` key. `validate` emits one
   finding per entry with rule `schema.draft`, path `plumb.toml`; `RuleCode::SchemaDraft` is
-  added at the end (codes are only added). The completion check (`completion.rs`) treats these
-  findings as blocking regardless of touched files.
+  added at the end (codes are only added). The completion check (`completion.rs`) counts
+  `plumb.toml` as always touched, so these findings block under the existing rules and can be
+  escalated like any finding.
 - **Rationale**: an explicit key the agent deletes is machine-checkable and does not abuse
   `description`; findings (exit 1) keep the rest of `validate` running, so the agent sees the
   whole work list at once. A schema error (exit 3) would hide every file finding.

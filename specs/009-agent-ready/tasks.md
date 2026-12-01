@@ -75,7 +75,8 @@ parses, the draft findings and the next step.
   - text and JSON goldens of `plumb init` on the fixture, with the draft compared to
     `tests/fixtures/agent-ready/expected/plumb.toml` (contracts/draft-toml.md);
   - the edge cases of spec "Edge Cases" (no markdown, unparsed file, symlink skipped,
-    non-UTF-8 path exits 5, mixed kinds, reserved names, `--depth 1`);
+    non-UTF-8 path exits 5, mixed kinds, null values, invalid dates, reserved type names,
+    reserved frontmatter keys `id`/`type`/`refs`, only `CLAUDE.md` present, `--depth 1`);
   - `init-exists` for the target file, for a parent (with and without `--root`) and for
     `--out`;
   - `--out -` in text and JSON;
@@ -85,7 +86,8 @@ parses, the draft findings and the next step.
   - `crates/plumb/tests/cli_validate.rs`: `schema.draft` findings with line and value, text and
     JSON; an empty `draft` string is a schema error, exit 3;
   - `crates/plumb/tests/cli_check.rs` and `cli_status.rs`: drafts block `check`/`lock` after a
-    lock with no file touched; next step `decide-schema` comes after `fix-error`.
+    lock with no file touched; an escalated draft entry gives `wait-on-user`; next step
+    `decide-schema` comes after `fix-error`.
 - [ ] T008 [P] [US1] Update the no-corpus expectations to end with the FR-001 sentence (spec
   FR-001) in `crates/plumb/tests/cli_paths.rs`, `cli_basics.rs`, `hooks_cwd.rs`,
   `host_copilot.rs` and the `crates/plumb/tests/snapshots/claude_guard__*no_toml*.snap` and
@@ -105,7 +107,7 @@ parses, the draft findings and the next step.
   `Schema.drafts` as in data-model.md (spanned line: research R3).
 - [ ] T012 [US1] Add `RuleCode::SchemaDraft` (`schema.draft`) and its findings in
   `crates/plumb-core/src/validate/finding.rs` and `validate/mod.rs`. In
-  `crates/plumb-core/src/completion.rs`, make draft findings block whatever was touched.
+  `crates/plumb-core/src/completion.rs`, count `plumb.toml` as always touched (FR-007).
 - [ ] T013 [US1] Add `NextStepKind::DecideSchema` (data-model.md `NextStepKind`) in
   `crates/plumb-core/src/status.rs`, after `FixError` (FR-015, first half).
 - [ ] T014 [US1] Write `crates/plumb-core/src/draft.rs`: data-model.md `Input` (`files`, `ignored`, `skipped`,

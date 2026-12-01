@@ -126,14 +126,15 @@ links come only from the existing `plumb mentions` review, decided by the agent.
   listed; an invalid one keeps its `id.format` finding, fixed by hand as `validate` suggests.
   The slug is cut to `slug_max_len` before collisions are checked.
 - Q: How does `init` read `--root`, and does it skip the parent check? → A: `--root` is a plain
-  directory relative to the working directory (no corpus resolution). With `--root`, only
-  `<root>/plumb.toml` refuses; without it, the working directory and its parents are checked.
-  `--out` is relative to the working directory.
+  directory relative to the working directory (no corpus resolution). The target file
+  (`--out`, else `<root>/plumb.toml`) refuses when it exists; the parents of the working
+  directory are checked only when neither `--root` nor `--out` is given (FR-008). `--out` is
+  relative to the working directory.
 - Q: Is malformed frontmatter an input error for `init`? → A: No. As in `validate`, it is not an
   input error: the file is listed under `unparsed`, its keys are not counted, the draft is
   written, exit 0. `init` exits 5 only for unreadable files and non-UTF-8 content or paths.
 - Q: Which findings does `status` count for `decide-schema` and `adopt`? → A: `decide-schema`
-  counts every `schema.draft` finding whatever was touched (as FR-007 blocks on them) and comes
+  counts every `schema.draft` finding (`plumb.toml` always counts as touched) and comes
   after `fix-error`; `adopt` uses the same touched-file set as `fix-findings`.
 - Q: Does sharing fragments change the repository skill of onboarded repositories? → A: Only by
   one added sentence in its onboarding section pointing to `plumb skill onboard`; workflow and
@@ -153,6 +154,27 @@ links come only from the existing `plumb mentions` review, decided by the agent.
   `Host.user_skill_dir: Option<&'static str>`: `.claude/skills` for Claude Code,
   `.agents/skills` for Codex, Gemini, Copilot and Cursor, `None` for the test host. Install uses
   the distinct values in byte order.
+
+### Session 2026-12-01 (clarify run 5; second independent scan)
+
+- Q: Which patterns does the `instructions` adopt command list? → A: Only the instruction file
+  names actually found (in the fixed order `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, each as
+  `'**/<name>'`); a group with 0 files gets no adopt command. FR-011 stays strict, so every
+  listed command runs.
+- Q: Which frontmatter keys does the draft never declare as fields? → A: Every reserved key of
+  the schema language (`id`, `type`, `refs`). The `[corpus]` draft entry names the files whose
+  `type` differs from their group and the files that use `refs` (plumb reads `refs` as
+  references).
+- Q: Does an escalated `schema.draft` finding still count? → A: It is a finding like any other:
+  `plumb.toml` always counts as touched, so drafts block `check` and `lock` under the existing
+  completion rules; an escalated draft entry is excluded from `decide-schema` and leads to
+  `wait-on-user` with its question.
+- Q: Where does the no-corpus pointer go in wrapped channels? → A: It is appended to the
+  `no-corpus` error's own message with `; `, before any text a hook or MCP wrapper adds.
+- Q: When is a group "cut at `--depth`", and how are kinds inferred from odd values? → A: Any
+  group directory with exactly `--depth` segments uses `'<dir>/**/*.md'`. Null values are
+  ignored for kinds; `date` requires every value to be a valid calendar date (the existing
+  `date` check).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -283,9 +305,9 @@ with `plumb.toml`; compare responses with golden files.
   unreadable or non-UTF-8 file makes `init` exit 5 (draft written, `complete: false`).
 - A frontmatter key with mixed value kinds across a group: kind `string` with a draft entry on
   the field that names the kinds found.
-- Frontmatter keys `id` and `type` already in use by another tool: never declared as fields; the
-  corpus draft entry names the files whose `type` differs from their group (`plumb adopt`
-  refuses those, US2-3).
+- Frontmatter keys reserved by plumb (`id`, `type`, `refs`) already in use by another tool: never
+  declared as fields; the corpus draft entry names the files whose `type` differs from their
+  group (`plumb adopt` refuses those, US2-3) and the files that use `refs`.
 - Two groups would get the same type name: FR-003's collision rule.
 - A symbolic link: not followed, and listed in the result (`skipped`).
 - `plumb adopt` with a pattern that matches no corpus file: exit 1 (`adopt.no-match`).
@@ -301,8 +323,9 @@ with `plumb.toml`; compare responses with golden files.
 **Draft schema (US1)**
 
 - **FR-001**: Every `no-corpus` error message (every variant, every command, hook and MCP tool)
-  MUST end with one byte-identical sentence, appended after the existing text: to set plumb up here, run `plumb skill onboard` for the steps
-  and `plumb init` for a draft schema (MCP: the `skill` tool).
+  MUST end with one byte-identical clause, appended to the error's own message with `; ` (before
+  any text a hook or MCP wrapper adds): to set plumb up here, run `plumb skill onboard` for the
+  steps and `plumb init` for a draft schema (MCP: the `skill` tool).
 - **FR-002**: `plumb init [--out <path>] [--depth <n>]` MUST draft `plumb.toml` for the
   directory `--root` names (a plain directory relative to the working directory, without corpus
   resolution), or else the working directory. It lists files without following
@@ -319,8 +342,8 @@ with `plumb.toml`; compare responses with golden files.
   in path order; an empty slug becomes `group`. `id_prefix` equals the name. `dir` is the group directory. `instructions` is
   always declared, with `dir = "."`.
 - **FR-004**: Each type MUST declare `title` (string, required) and one field per other
-  frontmatter key used in its files, except `id` and `type`. The kind is `date` when every value
-  is a `YYYY-MM-DD` string, `string-list` when every value is a list of strings, `string` when
+  frontmatter key used in its files, except the reserved keys (`id`, `type`, `refs`). Null values
+  are ignored. The kind is `date` when every value is a valid `YYYY-MM-DD` date, `string-list` when every value is a list of strings, `string` when
   every value is a scalar, and otherwise `string` with a draft entry naming the kinds found.
   Inferred fields are optional (`required = false`).
 - **FR-005**: The draft MUST give every table a factual `description`, so the schema parses.
@@ -336,8 +359,9 @@ with `plumb.toml`; compare responses with golden files.
 - **FR-007**: The schema language MUST accept `draft` (a non-empty string) in `[corpus]`,
   `[doc_types.<t>]`, `[doc_types.<t>.fields.<f>]` and `[ref_types.<r>]`. `plumb validate` MUST
   report each one as finding `schema.draft`: path `plumb.toml`, the key's line, value the table
-  key (`doc_types.decisions`), and the question as message. These findings block `plumb lock` and
-  `plumb check` whether or not a file was touched. Nothing else reads `draft`.
+  key (`doc_types.decisions`), and the question as message. `plumb.toml` always counts as touched,
+  so these findings block `plumb lock` and `plumb check` under the existing completion rules
+  (an escalated one waits on the user like any escalated finding). Nothing else reads `draft`.
 - **FR-008**: `plumb init` MUST refuse (exit 1, `init-exists`, nothing written) when the target
   file (`--out`, relative to the working directory, or `<root>/plumb.toml`) exists, or, when
   neither `--root` nor `--out` is given, when a parent of the working directory has
@@ -347,9 +371,10 @@ with `plumb.toml`; compare responses with golden files.
   count, adopt command), the exclusions, the number of draft entries, the skipped and `unparsed`
   paths and the
   next steps: `plumb validate`, then `plumb skill onboard`. The adopt command of a group is
-  `plumb adopt <type> <pattern>`: `'**/CLAUDE.md' '**/AGENTS.md' '**/GEMINI.md'` for
-  `instructions` (listed first), `'*.md'` for the root, `'<dir>/**/*.md'` for a directory cut at
-  `--depth`, otherwise `'<dir>/*.md'`. These patterns never overlap except with instruction
+  `plumb adopt <type> <pattern>...`: for `instructions` (listed first), `'**/<name>'` for each
+  instruction file name found, in the order `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`; `'*.md'` for
+  the root; `'<dir>/**/*.md'` for a group directory with exactly `--depth` segments; otherwise
+  `'<dir>/*.md'`. A group with 0 files has no adopt command. These patterns never overlap except with instruction
   files, which adopt skips once they have an ID. With `--format json` it uses the standard
   envelope and a new JSON schema `schemas/init.schema.json`.
 - **FR-010**: The draft MUST be byte-identical for identical files and arguments, whatever the
@@ -377,8 +402,8 @@ with `plumb.toml`; compare responses with golden files.
   doc type a usage error (exit 2); each writes nothing. The result lists each file with its ID
   (JSON: `schemas/adopt.schema.json`).
 - **FR-015**: `plumb status` MUST gain two next-step kinds after `fix-error` and before
-  `fix-findings`. `decide-schema` applies when any `schema.draft` finding exists (whatever was
-  touched): the message gives their number, the command is
+  `fix-findings`. `decide-schema` applies when any `schema.draft` finding that is not escalated
+  exists: the message gives their number, the command is
   `plumb validate`. Otherwise `adopt` applies when any `frontmatter.missing` or `id.missing`
   finding exists: the message gives the number of files and lists their folders with counts in
   byte order (at most 10, then "and N more"), and says to run one `plumb adopt` per document type,

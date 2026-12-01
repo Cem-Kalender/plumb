@@ -24,14 +24,15 @@ Behavior: the FRs named.
 ## Changed outputs
 
 - `no-corpus` (every variant, FR-001): the message ends with
-  `To set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft
-  schema (MCP: the `skill` tool).` Golden tests that contain no-corpus messages
+  `; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft
+  schema (MCP: the `skill` tool)`, appended to the error's own message before any wrapper text. Golden tests that contain no-corpus messages
   (`cli_paths.rs`, `hooks_cwd.rs`, `host_copilot.rs`, MCP sessions) are updated.
 - `validate`: findings with rule `schema.draft` (FR-007): `{"path": "plumb.toml", "line": <n>,
   "rule": "schema.draft", "value": "<table key>", "message": "<question>"}`; text line
   `plumb.toml:<n>: schema.draft [<table key>] <question>`. Sorted with the other findings by
   (path, line).
-- `check`, `lock`: `schema.draft` findings count as blocking findings in every run (FR-007).
+- `check`, `lock`: `plumb.toml` counts as touched, so `schema.draft` findings block like other
+  touched findings; escalated ones wait on the user (FR-007).
 - `status`: `next_step.kind` gains `decide-schema` and `adopt`, after `fix-error` (FR-015).
 - `guide`, `plugin`: the repository skill's onboarding section gains one sentence pointing to
   `plumb skill onboard` (FR-026); existing `--check` runs report a mismatch once after upgrade.
