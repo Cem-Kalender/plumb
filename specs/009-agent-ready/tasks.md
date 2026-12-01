@@ -101,20 +101,22 @@ parses, the draft findings and the next step.
 ### Implementation
 
 - [ ] T011 [US1] In `crates/plumb-core/src/schema/mod.rs` and `schema/parse.rs`, add the `draft`
-  key to the four tables, `DraftEntry`, and `Schema.drafts` with the spanned line
-  (research R3).
+  key to the four tables, with `DraftEntry.table`, `DraftEntry.line`, `DraftEntry.question` and
+  `Schema.drafts` as in data-model.md (spanned line: research R3).
 - [ ] T012 [US1] Add `RuleCode::SchemaDraft` (`schema.draft`) and its findings in
   `crates/plumb-core/src/validate/finding.rs` and `validate/mod.rs`. In
   `crates/plumb-core/src/completion.rs`, make draft findings block whatever was touched.
-- [ ] T013 [US1] Add `NextStepKind::DecideSchema` in `crates/plumb-core/src/status.rs`, after
-  `FixError` (FR-015, first half).
-- [ ] T014 [US1] Write `crates/plumb-core/src/draft.rs`: `Input`, `FileFacts`, `Group` and
-  `build()`, covering grouping, reserved names and collisions, kind inference and TOML
+- [ ] T013 [US1] Add `NextStepKind::DecideSchema` (data-model.md `NextStepKind`) in
+  `crates/plumb-core/src/status.rs`, after `FixError` (FR-015, first half).
+- [ ] T014 [US1] Write `crates/plumb-core/src/draft.rs`: data-model.md `Input` (`files`, `ignored`, `skipped`,
+  `unparsed`, `depth`), `FileFacts`, `ValueKind`, `Group` (`type_name`, `dir`, `files`, `cut`,
+  `adopt`), `InitResult` (every field listed there) and `build()`, covering grouping, reserved names and collisions, kind inference and TOML
   rendering (FR-002–FR-006, FR-010). Unit tests check that every rendered draft parses with
   `parse_schema`.
 - [ ] T015 [US1] Write `crates/plumb/src/commands/init.rs`: the walk, the gitignore matcher,
   frontmatter-only reads, the root and parent checks, `--out`, and the result (research R8a,
-  FR-008, FR-009). Add the `Init` command to `crates/plumb/src/cli.rs` and register the module
+  FR-008, FR-009). Add the `Init` command to `crates/plumb/src/cli.rs` (data-model.md `Command.Init`: `out`,
+  `depth` ≥ 1, default 2) and register the module
   in `crates/plumb/src/commands/mod.rs`.
 - [ ] T016 [US1] Append the FR-001 sentence in `InvocationContext::no_corpus` in
   `crates/plumb/src/context.rs`.
@@ -158,9 +160,11 @@ parses, the draft findings and the next step.
 ### Implementation
 
 - [ ] T024 [US2] Write `crates/plumb-core/src/edit/adopt.rs`: selection, IDs, insertion and
-  refusals (FR-011–FR-014, research R4). Register it in `crates/plumb-core/src/edit/mod.rs`.
+  refusals (FR-011–FR-014, research R4), with data-model.md `Adopted` (`path`, `id`, `wrote`,
+  `title`), `AdoptResult` (`doc_type`, `adopted`, `skipped`, `refused`) and `Refusal.kind` (the
+  five values listed there). Register it in `crates/plumb-core/src/edit/mod.rs`.
 - [ ] T025 [US2] Write `crates/plumb/src/commands/adopt.rs`, add `Adopt` to
-  `crates/plumb/src/cli.rs`, and add `schemas/adopt.schema.json`.
+  `crates/plumb/src/cli.rs` (data-model.md `Command.Adopt`: `doc_type`, `patterns` ≥ 1), and add `schemas/adopt.schema.json`.
 - [ ] T026 [US2] Add `NextStepKind::Adopt` in `crates/plumb-core/src/status.rs` (FR-015, second
   half) and regenerate `schemas/status.schema.json`.
 - [ ] T027 [US2] Add the adopt step (pattern rule of FR-009, instruction files first) to
@@ -205,15 +209,16 @@ binary, and one source feeds every channel.
 
 ### Implementation
 
-- [ ] T031 [US3] Add `Env.home` (from `HOME`, or `USERPROFILE` on Windows) in
+- [ ] T031 [US3] Add data-model.md `Env.home` (from `HOME`, or `USERPROFILE` on Windows) in
   `crates/plumb/src/lib.rs` and `crates/plumb/src/main.rs`, and keep it in `effective_env` in
   `crates/plumb/src/context.rs`.
-- [ ] T032 [US3] Add `Host.user_skill_dir` in `crates/plumb/src/hook/hosts/mod.rs` and set it in
+- [ ] T032 [US3] Add data-model.md `Host.user_skill_dir` in `crates/plumb/src/hook/hosts/mod.rs` and set it in
   `claude.rs`, `codex.rs`, `gemini.rs`, `copilot.rs`, `cursor.rs` and `test_host.rs` (`None`).
 - [ ] T033 [US3] Add `install_file(name, version)` and the install plan in
   `crates/plumb-core/src/skills/mod.rs` (research R7). Add `--install`, `--check` and `--home`
-  in `crates/plumb/src/commands/skill.rs` and `cli.rs` (FR-024, FR-025), and extend
-  `schemas/skill.schema.json`.
+  in `crates/plumb/src/commands/skill.rs` and `cli.rs` (data-model.md `Command.Skill`; FR-024,
+  FR-025). Results use data-model.md `SkillResult.files` with install `action` (the six values
+  listed there) and `SkillResult.check`; extend `schemas/skill.schema.json`.
 - [ ] T034 [US3] Write `crates/plumb-core/src/skills/relate.md`, `edit.md` and `maintain.md`
   (FR-020). Add the pointer sentence to the onboarding section in
   `crates/plumb-core/src/guide.rs` (FR-026).
