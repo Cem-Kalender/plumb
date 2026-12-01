@@ -104,6 +104,11 @@ Pre-design check (2026-12-01):
 - The shipped skills are hand-written workflow text, not generated from a schema. They name no
   type, field or reference type, they defer to the repository skill (Principle II), and they
   share their workflow passages with `guide.rs`, which already holds fixed workflow text.
+- `adopt` selects an instruction file (006's fixed names `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
+  which plumb already treats specially for its managed block) only through a pattern naming it
+  (FR-011). This guards how CLI patterns expand and affects no validation, graph or impact
+  result. The rejected alternative, no guard, lets `'*.md'` give instruction files a folder type
+  silently.
 - `init` writes fixed names (`title`, `requires`, `see-also`, `instructions`, `doc`) into a
   draft. They are output for the agent to confirm, not rules plumb enforces, and every one of
   them is in a table with a `draft` entry, apart from `title`.
@@ -176,13 +181,18 @@ Synthetic only.
   - a symlink to a file and a symlink to a directory, both created by the test;
   - backticked paths and IDs between documents, so `plumb mentions --review` has suggestions,
     and `review.jsonl` accepts a two-hop chain of hard references, so the edit scenario has a
-    passed-on pair (`ack --origin`).
+    passed-on pair (`ack --origin`). The scenarios also create a finding in a touched file (for
+    `escalate --finding`) and an unused not-a-link record (for `notlink --prune`).
 - `variants/` holds one small repository per `init` edge case in the spec's Edge Cases list:
   - no markdown; markdown only in ignored or dot folders; only `CLAUDE.md`;
   - malformed frontmatter; mixed kinds and nulls; a `refs` key from another tool;
   - reserved names (`doc/`, `instructions/`); two groups with the same type name;
   - folder names with `:`, `\`, glob metacharacters (`[a]`, `{b}`) and `'`;
   - a frontmatter key that is not a bare TOML key (`Last Updated`);
+- Git cannot hold some of these files as they are: ignored files (`build/out.md`,
+  `docs/scratch.md`, the ignored variants) and CRLF files (`.gitattributes` forces LF). The tests
+  create them at run time in a temporary copy, as they do for symlinks, and assert that they
+  exist.
   - an unreadable file, non-UTF-8 content and a non-UTF-8 path, all created by the test (the
     path case on Linux only);
   - a git-ignored folder with glob metacharacters.

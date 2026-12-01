@@ -132,7 +132,8 @@ links come only from the existing `plumb mentions` review, decided by the agent.
   relative to the working directory.
 - Q: Is malformed frontmatter an input error for `init`? → A: No. As in `validate`, it is not an
   input error: the file is listed under `unparsed`, its keys are not counted, the draft is
-  written, exit 0. `init` exits 5 only for unreadable files and non-UTF-8 content or paths.
+  written, exit 0. `init` exits 5 for input errors (unreadable files, non-UTF-8 content or paths, a missing
+  `--root`, a failed write).
 - Q: Which findings does `status` count for `decide-schema` and `adopt`? → A: `decide-schema`
   counts every `schema.draft` finding that is not escalated (refined in run 5; `plumb.toml`
   always counts as touched) and comes after `fix-error`; `adopt` uses the same touched-file set as `fix-findings`.
@@ -553,7 +554,8 @@ US2's steps run by their own story tests)**
   the shipped skills in the registry). Its result follows 002's tool-result shape, and
   `structuredContent.result.body` equals the output of `plumb skill <name>` (contracts/mcp.md).
 - **FR-041**: When the root resolves to no corpus at `initialize`, `instructions` MUST be a
-  fixed text: no `plumb.toml` at the project directory, call `skill` with `onboard`, set up with
+  fixed text (contracts/mcp.md): no `plumb.toml` at the resolved corpus root (project directory
+  or `--root`), call `skill` with `onboard`, set up with
   `plumb init`. Otherwise the existing text gains one sentence naming the `skill` tool.
 
 **Cross-cutting**

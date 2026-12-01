@@ -36,7 +36,8 @@ Fixtures are synthetic. Before every commit, run the lead's confidentiality grep
   comment and in the commit message; the PR description repeats it (Dependency gate).
 - [ ] T002 [P] Create the synthetic fixture `tests/fixtures/agent-ready/` as plan.md "Fixture"
   lists it: `repo/` (no `plumb.toml`), `variants/` and `README.md`. The README says the fixture
-  is synthetic and what each file exercises.
+  is synthetic and what each file exercises. It also lists the files the tests create at run
+  time: symlinks, ignored files and CRLF files.
 
 ---
 
@@ -89,7 +90,7 @@ a draft that parses, the draft findings and the next step.
     - `--root <parent>`: exit 1, because the target exists;
     - `--root .` or `--out <new file>` under a parent corpus: exit 0;
   - `--out -` in text and JSON;
-  - `--depth 0` exits 2;
+  - `--depth 0` exits 2, and a `--root` that does not exist exits 5;
   - folder names with `:`, `\`, glob metacharacters and `'` (FR-003, FR-009), and a frontmatter
     key that is not a bare TOML key, all from `variants/`;
   - an `init-exists` refusal in `result.refused` (JSON);
@@ -119,8 +120,10 @@ a draft that parses, the draft findings and the next step.
   - `plumb skill onboard` prints the body;
   - an unknown name exits 2;
   - `plumb --help` contains the `after_help` line (FR-027);
-  - every body starts with its title, then the preamble, and holds no version number and no
-    document type, field or reference type name from any fixture schema;
+  - every body starts with its title, then the preamble, and holds no version number;
+  - no body holds, as a backticked token, a name from the decided `agent-ready` schema that is
+    not one of plumb's fixed draft names (`instructions`, `doc`, `title`, `requires`,
+    `see-also`): for example `decisions`, `billing` or `status`;
   - text and JSON goldens for list, print and the unknown-name usage error.
 - [ ] T010 [P] [US1] Add `sweep_009` with an `init` case to `crates/plumb/tests/determinism.rs`,
   using the shuffling test lister through `Env.lister` with 1 and 8 threads. Add
@@ -243,6 +246,7 @@ a draft that parses, the draft findings and the next step.
     - a null or empty `id`, `type` or `title` filled in on its existing line;
     - an instruction file matched by `'*.md'` is skipped with reason `instruction-file`;
     - nothing below a skipped directory symlink is selected;
+    - a `.gitignore` or markdown file in a parent of the root is never read (FR-051);
   - title escaping (quotes, backslash, a control character);
   - refusals:
     - `adopt.type-conflict`;
@@ -278,7 +282,7 @@ a draft that parses, the draft findings and the next step.
   - `Adopted.path`, `Adopted.id`, `Adopted.wrote`, `Adopted.title`;
   - `AdoptResult.doc_type`, `AdoptResult.adopted`, `AdoptResult.skipped`,
     `AdoptResult.refused`;
-  - `Refusal.path`, `Refusal.kind` (the six values), `Refusal.suggestion`.
+  - `Refusal.path`, `Refusal.kind` (the six values), `Refusal.message`, `Refusal.suggestion`.
 - [ ] T028 [US2] Write `crates/plumb/src/commands/adopt.rs` and add `Adopt` to
   `crates/plumb/src/cli.rs` (data-model.md `Command.Adopt.doc_type`, `Command.Adopt.patterns`),
   and register it in `crates/plumb/src/commands/mod.rs`.
@@ -287,7 +291,7 @@ a draft that parses, the draft findings and the next step.
     Commands table.
   - In `crates/plumb-core/src/draft.rs`, fill data-model.md `Group.adopt` (the FR-009 commands)
     and the title description that names `plumb adopt`, and update the `cli_init.rs` goldens.
-- [ ] T029 [US2] Add data-model.md `NextStepKind::Adopt` in `crates/plumb-core/src/status.rs`
+- [ ] T029 [US2] Add data-model.md `NextStepKind::Adopt`, after `DecideSchema`, in `crates/plumb-core/src/status.rs`
   (FR-015), with the same `mcp_tools.rs`, `mcp/tools.rs`, MCP golden and README updates as T016,
   and regenerate the affected schemas. Add the adopt step to
   `crates/plumb-core/src/skills/onboard.md`: the FR-009 pattern rule, instruction files first,
@@ -369,7 +373,8 @@ binary, and one source feeds every channel.
   preamble, and the skill-install step and the FR-022 step to `onboard.md`. Then:
   - regenerate `docs/onboarding.md` from `plumb skill onboard`;
   - in `README.md`:
-    - add `plumb skill --install` as install step 7;
+    - add `plumb skill --install` as install step 7 of "From a release" and as the last step of
+      "From source";
     - make "Set up" point to `plumb skill onboard`, `plumb init` and `plumb adopt` instead of
       writing `plumb.toml` by hand;
     - add `skill --install` to the Commands table;

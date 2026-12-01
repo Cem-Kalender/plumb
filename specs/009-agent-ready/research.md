@@ -110,7 +110,7 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
 
 - **Decision**: a test helper `crates/plumb/tests/common/shipped_text.rs` scans markdown text
   for inline code spans and fenced code block lines starting with `plumb ` (also after `$ `),
-  splits words shell-like, stops at `|`, `>`, `<`-placeholders count as positionals, and takes
+  joins `\`-continued lines, splits words shell-like, stops at a word starting with `#`, stops at `|`, `>`, `<`-placeholders count as positionals, and takes
   the subcommand path (`hook <host> <event>` included) and every `--flag` (before `=`). It
   checks them against `Cli::command()` (clap `CommandFactory`): subcommand found, every long flag
   defined on it or global. The same helper records the commands run by the end-to-end scenarios
