@@ -109,7 +109,9 @@ parses, the draft findings and the next step.
   `crates/plumb-core/src/validate/finding.rs` and `validate/mod.rs`. In
   `crates/plumb-core/src/completion.rs`, count `plumb.toml` as always touched (FR-007).
 - [ ] T013 [US1] Add `NextStepKind::DecideSchema` (data-model.md `NextStepKind`) in
-  `crates/plumb-core/src/status.rs`, after `FixError` (FR-015, first half).
+  `crates/plumb-core/src/status.rs`, after `FixError` (FR-015, first half); add the kind to the
+  status `next_step.kind` enum in `crates/plumb-core/src/mcp_tools.rs` and to the guidance kind
+  mapping in `crates/plumb/src/mcp/tools.rs`, and update the MCP goldens on purpose.
 - [ ] T014 [US1] Write `crates/plumb-core/src/draft.rs`: data-model.md `Input` (`files`, `ignored`, `skipped`,
   `unparsed`, `depth`), `FileFacts`, `ValueKind`, `Group` (`type_name`, `dir`, `files`, `cut`,
   `adopt`), `InitResult` (every field listed there) and `build()`, covering grouping, reserved names and collisions, kind inference and TOML
@@ -171,7 +173,7 @@ parses, the draft findings and the next step.
 - [ ] T025 [US2] Write `crates/plumb/src/commands/adopt.rs`, add `Adopt` to
   `crates/plumb/src/cli.rs` (data-model.md `Command.Adopt`: `doc_type`, `patterns` ≥ 1), and add `schemas/adopt.schema.json`.
 - [ ] T026 [US2] Add `NextStepKind::Adopt` in `crates/plumb-core/src/status.rs` (FR-015, second
-  half) and regenerate `schemas/status.schema.json`.
+  half), with the same `mcp_tools.rs` and `mcp/tools.rs` additions as T013, and regenerate `schemas/status.schema.json`.
 - [ ] T027 [US2] Add the adopt step (pattern rule of FR-009, instruction files first) to
   `crates/plumb-core/src/skills/onboard.md`. Add the `adopt` message to
   `shipped_text_commands.rs`.

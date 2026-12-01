@@ -210,6 +210,13 @@ links come only from the existing `plumb mentions` review, decided by the agent.
   `id.missing`, and files whose `id` is an empty string; folders are each file's parent
   directory (`.` for the root).
 
+### Session 2026-12-01 (clarify run 8; fifth independent scan: no critical ambiguities)
+
+- Minor, decided: after all names are set, the `-2`, `-3` rule runs once more across all groups
+  in path order, so a whole-path slug that equals another group's name cannot collide; the
+  `onboard` skill tells an MCP client to restart the MCP server after `plumb init` (its
+  instructions are fixed at `initialize`).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - From nothing to a valid draft (Priority: P1)
@@ -375,8 +382,8 @@ with `plumb.toml`; compare responses with golden files.
   the group directory's last segment, `doc` for the root; `doc` and `instructions` are reserved,
   so a folder group whose slug is one of them uses its whole-path slug, and gets `-2`, `-3` in
   path order if that is still reserved. When names collide, every colliding
-  group uses the slug of its whole directory path. A name that still collides gets `-2`, `-3`
-  in path order; an empty slug becomes `group`. `id_prefix` equals the name. `dir` is the group directory. `instructions` is
+  group uses the slug of its whole directory path. A name that still collides (with any group's
+  final name) gets `-2`, `-3` in path order; an empty slug becomes `group`. `id_prefix` equals the name. `dir` is the group directory. `instructions` is
   always declared, with `dir = "."`.
 - **FR-004**: Each type MUST declare `title` (string, required) and one field per other
   frontmatter key used in its files, except the reserved keys (`id`, `type`, `refs`). Null values
@@ -458,7 +465,8 @@ with `plumb.toml`; compare responses with golden files.
 - **FR-020**: The binary MUST embed four skills, named `onboard`, `relate`, `edit` and
   `maintain`, installed as `plumb-<name>`. Each has a description that says when to use it.
   - `onboard`: survey, `plumb init`, deciding the draft entries, `plumb adopt`, `plumb validate`
-    until clean, the mentions review, `plumb lock`, connecting the agent with `plumb plugin`
+    until clean, the mentions review, `plumb lock`, restarting an MCP server started before `plumb init`, connecting the agent with
+    `plumb plugin`
     (and FR-022), CI, `plumb skill --install`.
   - `relate`: `plumb mentions` (single and `--review`/`--apply`), `plumb link`, `plumb notlink`,
     markers, hard versus soft, `plumb ref-profile`, `plumb coverage`.
