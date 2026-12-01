@@ -475,7 +475,7 @@ mod tests {
         );
         assert_eq!(
             std::fs::read_to_string(d.path().join(".test-host/plumb.txt")).unwrap(),
-            "plumb kb 0.1.4\n"
+            "plumb kb 0.1.5\n"
         );
         let (code, out, _) = run(
             &["--root", "kb", "plugin", "--host", "all", "--check"],

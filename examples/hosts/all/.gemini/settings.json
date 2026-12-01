@@ -7,7 +7,7 @@
           {
             "name": "plumb-post-edit",
             "type": "command",
-            "command": "plumb --expect-version 0.1.4 --root \"kb\" hook gemini post-edit",
+            "command": "plumb --expect-version 0.1.5 --root \"kb\" hook gemini post-edit",
             "timeout": 30000
           }
         ]
@@ -19,7 +19,7 @@
           {
             "name": "plumb-stop",
             "type": "command",
-            "command": "plumb --expect-version 0.1.4 --root \"kb\" hook gemini stop",
+            "command": "plumb --expect-version 0.1.5 --root \"kb\" hook gemini stop",
             "timeout": 60000
           }
         ]
@@ -31,7 +31,7 @@
       "command": "plumb",
       "args": [
         "--expect-version",
-        "0.1.4",
+        "0.1.5",
         "--root",
         "kb",
         "mcp"

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.5 — onboarding walkthrough
+
+- **Docs**: [docs/onboarding.md](docs/onboarding.md) takes an existing repository with markdown
+  files from survey through schema, IDs (frontmatter added to existing files), links
+  (`plumb mentions`, one at a time or in bulk with `--review`/`--apply`), lock, and connecting the
+  agent and CI, using only existing commands. The README's "Set up" links to it.
+- No behaviour change: output and exit codes are 0.1.4's, apart from the version string.
+
 ## 0.1.4 — emphasis-line definitions under a bold title line
 
 - **Fix**: with `forms = ["emphasis-line"]`, a register paragraph whose first line is a bold
