@@ -25,8 +25,7 @@ loading the schema.
 
 - `no-corpus` (every variant, FR-001): the message ends with
   `; to set plumb up here, run `plumb skill onboard` for the steps and `plumb init` for a draft
-  schema (MCP: the `skill` tool)`, appended to the error's own message before any wrapper text. Golden tests that contain no-corpus messages
-  (`cli_paths.rs`, `hooks_cwd.rs`, `host_copilot.rs`, MCP sessions) are updated.
+  schema (MCP: the `skill` tool)`, appended to the error's own message before any wrapper text. The goldens to update are listed in tasks.md T008.
 - `validate`: findings with rule `schema.draft` (FR-007): `{"path": "plumb.toml", "line": <n>,
   "rule": "schema.draft", "value": "<table key>", "message": "<question>"}`; text line
   `plumb.toml:<n>: schema.draft [<table key>] <question>`. Sorted with the other findings by

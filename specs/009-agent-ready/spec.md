@@ -134,8 +134,8 @@ links come only from the existing `plumb mentions` review, decided by the agent.
   input error: the file is listed under `unparsed`, its keys are not counted, the draft is
   written, exit 0. `init` exits 5 only for unreadable files and non-UTF-8 content or paths.
 - Q: Which findings does `status` count for `decide-schema` and `adopt`? → A: `decide-schema`
-  counts every `schema.draft` finding (`plumb.toml` always counts as touched) and comes
-  after `fix-error`; `adopt` uses the same touched-file set as `fix-findings`.
+  counts every `schema.draft` finding that is not escalated (refined in run 5; `plumb.toml`
+  always counts as touched) and comes after `fix-error`; `adopt` uses the same touched-file set as `fix-findings`.
 - Q: Does sharing fragments change the repository skill of onboarded repositories? → A: Only by
   one added sentence in its onboarding section pointing to `plumb skill onboard`; workflow and
   decision rules stay byte-identical (the same constants). `plumb guide --check` and
@@ -271,7 +271,7 @@ commands that `plumb init` listed until `plumb status` no longer says `adopt`, t
 **Acceptance Scenarios**:
 
 1. **Given** files without an ID under `docs/decisions/`, **When** `plumb adopt decisions
-   'docs/decisions/*.md'` runs, **Then** each gets `id`, `type` and `title` at the top of its
+   'docs/decisions/**/*.md'` (the command `plumb init` listed) runs, **Then** each gets `id`, `type` and `title` at the top of its
    frontmatter (a new block when it had none); every other byte is unchanged.
 2. **Given** two files whose derived IDs collide, **When** adopt runs, **Then** both get the
    path-derived ID (FR-012); if those collide as well, nothing is written and the collision is
@@ -357,7 +357,8 @@ with `plumb.toml`; compare responses with golden files.
 - `plumb adopt` on a file that already has an ID: skipped and listed; not an error.
 - `plumb skill --install` with no home (no `--home`, no `HOME`/`USERPROFILE`): exit 5
   (`no-home`).
-- A shipped skill removed in a later version: its plumb-written folder is deleted on install.
+- A shipped skill removed in a later version: install deletes its plumb-written `SKILL.md`, then
+  the folder if it is empty; other files stay.
 
 ## Requirements *(mandatory)*
 
@@ -394,7 +395,7 @@ with `plumb.toml`; compare responses with golden files.
   `description`, so the schema parses (`[corpus]` has none).
   Examples: a type gets "Markdown files in `docs` (12 files)", or "Markdown files in
   `docs/decisions` and below (12 files)" for a group with `--depth` segments; a field gets "Frontmatter
-  key found in 9 of 12 files". These tables also get a `draft` entry: `[corpus]` (confirm scope),
+  key found in 9 of 12 files". These tables also get a `draft` entry (and `[corpus]` one, FR-006):
   each document type (meaning, keep, merge or exclude), each inferred field (meaning), and the two
   reference types (meaning; hard only if a change to the target may require changing the
   source). `[ref_types.requires]` is `hard`, `[ref_types.see-also]` is `soft`. The draft
@@ -421,7 +422,7 @@ with `plumb.toml`; compare responses with golden files.
   instruction file name found, in the order `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`; `'*.md'` for
   the root; `'<dir>/**/*.md'` for a group directory with exactly `--depth` segments; otherwise
   `'<dir>/*.md'`. A group with 0 files has no adopt command. These patterns never overlap except with instruction
-  files, which adopt skips once they have an ID. With `--format json` it uses the standard
+  files, which FR-011 protects. With `--format json` it uses the standard
   envelope and a new JSON schema `schemas/init.schema.json`.
 - **FR-010**: The draft MUST be byte-identical for identical files and arguments, whatever the
   listing order, and stable in layout. Tables come in byte order of their names, fields in byte
@@ -431,7 +432,10 @@ with `plumb.toml`; compare responses with golden files.
 
 - **FR-011**: `plumb adopt <doc-type> <pattern>...` MUST select the corpus files (in `[corpus]`
   scope) that match any pattern (glob syntax of `[corpus]`, corpus-relative) and have no `id`.
-  A pattern that matches no corpus file is `adopt.no-match` (exit 1, nothing written). Files that
+  An instruction file is selected only by a pattern whose last segment is its literal file name
+  (so `'*.md'` never gives `CLAUDE.md` a folder type; it is listed as skipped). A pattern that
+  matches no corpus file is `adopt.no-match` (exit 1, nothing written; the refusal's `path` is
+  the pattern). Files that
   already have a non-empty `id` (valid or not) are listed as skipped with it. A null or empty
   `id`, `type` or `title` counts as missing (FR-013 fills it in on its existing line).
 - **FR-012**: The ID MUST be `<id_prefix>-<slug>`, where slug is `hints::slugify` of the file
@@ -463,7 +467,7 @@ with `plumb.toml`; compare responses with golden files.
   escalated draft entry leads to `wait-on-user` only when no `adopt`, `fix-findings` or `review`
   step applies.
 
-**Shipped skills (US1: `onboard` printable; US3: the rest)**
+**Shipped skills (US1: `onboard`; US3: `relate`, `edit`, `maintain`, install, FR-022)**
 
 - **FR-020**: The binary MUST embed four skills, named `onboard`, `relate`, `edit` and
   `maintain`, installed as `plumb-<name>`. Each has a description that says when to use it.
@@ -513,17 +517,17 @@ with `plumb.toml`; compare responses with golden files.
   code block line that starts with `plumb`, with its subcommand path and `--flags`. Each one is
   checked against the clap definition: the subcommand exists, and each flag is a flag of that
   subcommand or a global flag. Shipped texts include `docs/onboarding.md`, `README.md` and the repository
-  skill generated for every fixture schema. Any mismatch fails the test, which names the text and
+  skill generated for every fixture schema that parses. Any mismatch fails the test, which names the text and
   the mention.
 - **FR-031**: A test MUST run every step of every shipped skill end to end on a synthetic
   fixture repository. Onboarding goes from no `plumb.toml` to a lock and `plumb plugin --check`
   exit 0. Relate, edit and maintain each get a scenario. The test fails when a command mentioned in a shipped
   skill was not run by any scenario with the same subcommand and at least the flags it names.
 
-**MCP (US4)**
+**MCP (FR-040 with US1, because FR-001 names the tool; FR-041 in US4)**
 
 - **FR-040**: `plumb mcp` MUST list a `skill` tool at all times. Its argument is `name` (enum of
-  the shipped skills). The result text equals `plumb skill <name>`.
+  the shipped skills in the registry). The result text equals `plumb skill <name>`.
 - **FR-041**: When the root resolves to no corpus at `initialize`, `instructions` MUST be a
   fixed text: no `plumb.toml` at the project directory, call `skill` with `onboard`, set up with
   `plumb init`. Otherwise the existing text gains one sentence naming the `skill` tool.

@@ -141,8 +141,9 @@ crates/plumb/src/
 crates/plumb/tests/          # test files listed under Testing, us1_path.rs (SC-001);
                              # common/shipped_text.rs; common/mod.rs (ShuffledLister::list_tree)
 crates/plumb-core/benches/{wallclock,instructions}.rs   # draft::build cases
+crates/plumb/benches/init.rs # wall-clock `plumb init` on 2,000 files (SC-005, local)
 tests/fixtures/agent-ready/  # synthetic un-onboarded repository + judgments/ + expected/
-schemas/{init,adopt,skill}.schema.json; status/validate schemas regenerated
+schemas/{init,adopt,skill}.schema.json; every schema embedding the rule-code or next-step enum regenerated
 docs/onboarding.md (generated), docs/exit-codes.md, docs/benchmarks.md, docs/hosts.md, docs/claude-code.md,
 README.md, CHANGELOG.md
 ```

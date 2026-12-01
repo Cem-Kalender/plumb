@@ -100,7 +100,7 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
   plans every target first (write, unchanged, remove), refuses the whole run when any target is foreign, listing every foreign
   file (exit 5, `skill-foreign`), then writes atomically per file (temp file and rename, as
   `fs::write_lock_files`). Removal covers `<folder>/plumb-*/SKILL.md` owned by plumb whose name is
-  not shipped, and then the empty folder.
+  not shipped, and then the folder if it is empty (other files stay).
 - **Rationale**: never overwrite a user's own skill; upgrades remove renamed skills.
 
 ## R8 Extracting command mentions (FR-030)
@@ -112,7 +112,7 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
   checks them against `Cli::command()` (clap `CommandFactory`): subcommand found, every long flag
   defined on it or global. The same helper records the commands run by the end-to-end scenarios
   (they run through `plumb::run` with argument vectors), so FR-031 compares the two sets.
-- **Texts scanned**: every shipped skill body, the repository skill for every fixture schema
+- **Texts scanned**: every shipped skill body, the repository skill for every fixture schema that parses
   under `tests/fixtures/*/plumb.toml` (both `Access` variants), `INSTRUCTIONS` and the no-corpus
   instructions, every MCP tool description, the no-corpus sentence, the `init` next steps, every
   `NextStep.command`, `docs/onboarding.md`, `README.md`, and from 009 on the texts each story
@@ -132,5 +132,6 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
 - **Decision**: `plumb init` reads frontmatter only (the YAML block, not the markdown body) and
   never descends into ignored directories. `draft::build` gets a case in
   `crates/plumb-core/benches/wallclock.rs` (local, SC-005 on the generated 2,000-file corpus) and
-  in `crates/plumb-core/benches/instructions.rs` (the gungraun merge gate).
+  in `crates/plumb-core/benches/instructions.rs` (the gungraun merge gate); the whole command,
+  walk and reads included, gets a local wall-clock case in `crates/plumb/benches/init.rs`.
 - **Rationale**: SC-005 target; the gate covers regressions deterministically.
