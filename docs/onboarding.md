@@ -3,7 +3,10 @@
 This walkthrough takes a repository that already has markdown files and no plumb setup. It ends
 with a validated, locked corpus and a connected agent. It is written for an agent doing the work,
 and a person can follow it the same way. Every step uses commands plumb already has. Once a
-`plumb.toml` exists, `plumb guide` gives the full syntax for that schema.
+`plumb.toml` exists, `plumb guide --out /tmp/plumb-guide.md` writes the full syntax for that
+schema to a file you can read. Give it a path outside the repository: without `--out` it
+writes `.claude/skills/plumb/SKILL.md` into the repository, which `plumb plugin` in step 6
+replaces with its own copy. Delete that file if it was written by accident.
 
 What gets added to the files:
 
@@ -22,7 +25,9 @@ The order is: survey → schema → IDs → links → lock → connect.
    (design notes, decisions, runbooks, API docs, instruction files) is a candidate document type.
 2. Decide the scope. Include the knowledge the agent must keep consistent. Exclude generated,
    vendored and throw-away files (changelogs, build output, `node_modules`, drafts). Dot-folders
-   (`.github/`, `.claude/`) usually stay out. Agent instruction files (`CLAUDE.md`, `AGENTS.md`,
+   (`.github/`, `.claude/`) usually stay out (`"**/.*/**"` in `exclude`). If you include some,
+   still exclude `.claude/**`: the skill that `plumb plugin` writes there is not a plumb
+   document and would fail `validate`. Agent instruction files (`CLAUDE.md`, `AGENTS.md`,
    `GEMINI.md`) belong in: they point to other documents, so they are hubs in the graph.
 3. Note any files that already have frontmatter from another tool (`layout`, `tags`, `date`).
    plumb reports every frontmatter key its schema does not declare, so declare those keys as
@@ -76,7 +81,7 @@ title: Auth design
 - For more than a handful of files, write a small script rather than editing by hand:
   - Derive the type from the folder.
   - Derive the slug from the file name: lowercase letters, digits and single hyphens, at most
-    `slug_max_len` characters.
+    `[id] slug_max_len` characters (default 60).
   - Take the title from the first heading.
   - Merge into an existing frontmatter block instead of adding a second one.
 - If scripts cannot run, convert in small batches and run `plumb validate` after each batch.
@@ -106,7 +111,8 @@ that the text names the target without depending on it.
 In bulk:
 
 ```sh
-plumb mentions --review > /tmp/review.jsonl   # one line per suggestion, "decision": null
+plumb mentions --review > /tmp/review.jsonl   # one line per suggestion or undefined citation,
+                                              # "decision": null
 # edit each line: "decision":"accept" with "type":"<ref type>",
 #                 or "decision":"reject" with "reason":"<why>"
 # delete the lines you do not decide now (keep the first, header line)
@@ -117,9 +123,11 @@ plumb mentions --apply /tmp/review.jsonl      # all or nothing; refused lines ar
 - A line still at `"decision": null` makes `--apply` refuse the whole file
   (`review.undecided`). Delete it instead: a deleted line stays an open suggestion for a later
   round.
+- A line of `"kind":"undefined"` (a cited key no register defines) accepts only `reject`: fix
+  the citation or the register instead.
 - Write the review file outside the repository, or do not commit it.
 - Section-level references go in a heading's marker block. The exact syntax is in
-  `plumb guide`.
+  the guide (see the top of this page).
 
 Then check the shape of the graph:
 
@@ -152,7 +160,8 @@ they exist, together with the edited files. From now on `plumb stale`, `plumb st
   [hosts.md](hosts.md) lists what each host can and cannot do.
 - Commit the generated files.
 - Add the CI checks from [ci.md](ci.md).
-- `plumb view` writes the graph as one HTML file for people ([view.md](view.md)).
+- `plumb view --out <path>` writes the graph as one HTML file for people ([view.md](view.md)).
+  Without `--out` it writes `plumb-view.html` in the working directory; don't commit it.
 
 ## Checklist
 
