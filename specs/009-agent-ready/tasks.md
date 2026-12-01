@@ -88,7 +88,9 @@ a draft that parses, the draft findings and the next step.
   - `--out -` in text and JSON;
   - `--depth 0` exits 2;
   - folder names with `:`, glob metacharacters and `'` (FR-003, FR-009), from `variants/`;
-  - an `init-exists` refusal in `result.refused` (JSON).
+  - an `init-exists` refusal in `result.refused` (JSON);
+  - a skipped symlink appears in `exclude`, and `validate` after `init` does not report it;
+  - the non-UTF-8 path case runs on Linux only (`#[cfg(target_os = "linux")]`).
 - [ ] T007 [P] [US1] Write the draft-key tests:
   - `tests/fixtures/draft-schema/`: a decided schema, plus a variant with draft entries;
   - `crates/plumb/tests/cli_validate.rs`:
@@ -168,7 +170,8 @@ a draft that parses, the draft findings and the next step.
   - the no-follow walk (research R1, R8a), through a `list_tree` method of the `Lister` trait
     in `crates/plumb/src/fs.rs` that reports symlinks;
   - the gitignore matcher and frontmatter-only reads;
-  - the root and parent checks, `--out`, and the result (FR-008, FR-009).
+  - the root and parent checks, with data-model.md `InitResult.refused` for `init-exists`;
+  - `--out` and the result (FR-008, FR-009).
 
   Add `Init` to `crates/plumb/src/cli.rs` (data-model.md `Command.Init.out` and
   `Command.Init.depth`) and register the module in `crates/plumb/src/commands/mod.rs`.
@@ -184,7 +187,8 @@ a draft that parses, the draft findings and the next step.
   `crates/plumb-core/src/mcp_tools.rs`, with its `name` enum from `skills::list()` (data-model.md
   `mcp_tools`), and the handler in `crates/plumb/src/mcp/tools.rs`.
   - Update the `tools/list` goldens `tests/fixtures/mcp/session-coverage.jsonl` and
-    `session-list-changed.jsonl`, and `TOOL_NAMES` in `crates/plumb-core/tests/mcp_tools.rs`.
+    `session-list-changed.jsonl`, `TOOL_NAMES` in `crates/plumb-core/src/mcp_tools.rs` and the
+    tool-name list in `crates/plumb-core/tests/mcp_tools.rs`.
   - Add `skill` to the MCP tool list in `docs/claude-code.md`.
 - [ ] T022 [US1] Update schemas and docs:
   - add `schemas/init.schema.json`;
@@ -263,7 +267,7 @@ a draft that parses, the draft findings and the next step.
   - `Adopted.path`, `Adopted.id`, `Adopted.wrote`, `Adopted.title`;
   - `AdoptResult.doc_type`, `AdoptResult.adopted`, `AdoptResult.skipped`,
     `AdoptResult.refused`;
-  - `Refusal.path`, `Refusal.kind` (the five values).
+  - `Refusal.path`, `Refusal.kind` (the six values), `Refusal.suggestion`.
 - [ ] T028 [US2] Write `crates/plumb/src/commands/adopt.rs` and add `Adopt` to
   `crates/plumb/src/cli.rs` (data-model.md `Command.Adopt.doc_type`, `Command.Adopt.patterns`).
   - Add `schemas/adopt.schema.json`.
@@ -344,7 +348,9 @@ binary, and one source feeds every channel.
     `SkillResult.check`.
   - Extend `schemas/skill.schema.json` and document the install and check exit codes in
     `docs/exit-codes.md`.
-- [ ] T036 [US3] Add `relate`, `edit` and `maintain` to `SKILLS`, and write their bodies in
+- [ ] T036 [US3] Add `relate`, `edit` and `maintain` to `SKILLS` (the `skill` tool's enum grows:
+  update `tests/fixtures/mcp/session-coverage.jsonl`, `session-list-changed.jsonl` and
+  `crates/plumb/tests/mcp_skill.rs`), and write their bodies in
   `crates/plumb-core/src/skills/relate.md`, `edit.md` and `maintain.md` (FR-020). Add the
   pointer sentence to the onboarding section in `crates/plumb-core/src/guide.rs` (FR-026).
 - [ ] T037 [US3] In `crates/plumb-core/src/skills/`, add FR-021's install-check rule to the
@@ -374,8 +380,8 @@ binary, and one source feeds every channel.
   without `plumb.toml`. Update the `initialize` responses in `tests/fixtures/mcp/session-*.jsonl`
   (read by `crates/plumb/tests/mcp.rs`),
   and add both instruction texts to `shipped_text_commands.rs`.
-- [ ] T039 [US4] Add `NO_CORPUS_INSTRUCTIONS` and the `skill` sentence in
-  `crates/plumb/src/mcp/server.rs`, and describe both instruction texts in
+- [ ] T039 [US4] In `crates/plumb/src/mcp/server.rs`, resolve the root at `initialize` (new) and
+  add `NO_CORPUS_INSTRUCTIONS` and the `skill` sentence, and describe both instruction texts in
   `docs/claude-code.md`.
 
 **Checkpoint**: US1–US4 pass independently.

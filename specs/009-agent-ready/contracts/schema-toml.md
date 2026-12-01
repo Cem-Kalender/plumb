@@ -7,8 +7,8 @@ spec FR-007.
 ## Key `draft`
 
 - **Where**: `[corpus]`, `[doc_types.<t>]`, `[doc_types.<t>.fields.<f>]` and `[ref_types.<r>]`.
-- **Type**: a non-empty string. An empty string is the schema error `draft` with code `empty`,
-  exit 3.
+- **Type**: a string that is not empty after trimming. Otherwise it is a schema error with code
+  `invalid-value` at key `<table>.draft`, exit 3.
 - **Who reads it**: `validate` only. Every other derived component ignores it, including the
   guide, scaffolding and the graph.
 

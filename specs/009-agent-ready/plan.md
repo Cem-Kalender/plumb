@@ -130,7 +130,7 @@ crates/plumb-core/src/
 ├── skills/{onboard,relate,edit,maintain}.md   # sources (new)
 ├── schema/{mod,parse}.rs    # `draft` key, DraftEntry
 ├── validate/{mod,finding}.rs  # schema.draft
-├── completion.rs            # unchanged: already counts plumb.toml as touched (T015 asserts)
+├── completion.rs            # unchanged: already counts plumb.toml as touched (T007 asserts)
 ├── status.rs                # decide-schema, adopt
 ├── guide.rs                 # WORKFLOW, RULES, onboarding shared with skills
 └── mcp_tools.rs             # `skill` tool
@@ -170,13 +170,17 @@ Synthetic only.
     `docs/scratch.md`, a root `.gitignore`, and a nested `docs/guides/.gitignore` with a `!`
     negation;
   - a symlink created by the test;
-  - backticked paths and IDs between documents, so `plumb mentions --review` has suggestions.
+  - backticked paths and IDs between documents, so `plumb mentions --review` has suggestions,
+    and `review.jsonl` accepts a two-hop chain of hard references, so the edit scenario has a
+    passed-on pair (`ack --origin`).
 - `variants/` holds one small repository per `init` edge case in the spec's Edge Cases list:
   - no markdown; markdown only in ignored or dot folders; only `CLAUDE.md`;
   - malformed frontmatter; mixed kinds and nulls; a `refs` key from another tool;
   - reserved names (`doc/`, `instructions/`); two groups with the same type name;
   - folder names with `:`, glob metacharacters (`[a]`, `{b}`) and `'`;
-  - an unreadable file, non-UTF-8 content and a non-UTF-8 path, all created by the test.
+  - an unreadable file, non-UTF-8 content and a non-UTF-8 path, all created by the test (the
+    path case on Linux only);
+  - a git-ignored folder with glob metacharacters.
 - `judgments/` holds the scripted judgment (SC-002):
   - `plumb.toml.patch`: draft entries decided;
   - `frontmatter.patch`: the foreign `type: adr` key renamed;

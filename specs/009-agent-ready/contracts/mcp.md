@@ -5,7 +5,7 @@ convention and text cap apply unchanged.
 
 ## `initialize.instructions` (FR-041)
 
-The root is resolved once at `initialize`, as for tool calls.
+`initialize` now resolves the root once, as tool calls do (new in 009).
 
 With a corpus, today's `INSTRUCTIONS` is followed by:
 
@@ -28,7 +28,9 @@ No plumb.toml was found at the corpus root plumb resolved (the project directory
   - `structuredContent` is the `plumb skill <name> --format json` envelope (`result.name`,
     `result.body`), plus `exit_code` and `guidance`;
   - `result.body` is byte-equal to the stdout of `plumb skill <name>`;
-  - `content[0]` is that text under 002's cap.
+  - `content[0]` is the whole body: the `skill` tool is exempt from 002's cap, because a body has
+    no entries that could be dropped;
+  - `guidance` is `{kind: "none", message: "Follow the skill.", command: null}`.
 - An unknown name gives `isError: true` with the usage envelope of `plumb skill <name>` (exit 2),
   following 002's argument-error convention.
 - It reads no file and needs no corpus.

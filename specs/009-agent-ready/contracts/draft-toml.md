@@ -1,8 +1,38 @@
 # Contract: the draft `plumb.toml` (009)
 
-Layout (FR-005, FR-006, FR-010); values are TOML basic strings. Example for a synthetic
-repository with `docs/decisions/` (frontmatter `status`, `date`), `docs/guides/`,
-`services/billing/docs/`, `README.md`, `CLAUDE.md`, `AGENTS.md`, `.github/`, and a git-ignored
+This is the layout and wording of the draft (spec FR-003 to FR-006 and FR-010). Values are TOML
+basic strings. `<n>`, `<m>`, `<dir>` and `<paths>` are filled in as named. Lists of paths are
+comma-separated and in byte order. Glob entries are escaped as FR-009 describes.
+
+## Fixed texts
+
+| Where | `description` | `draft` |
+|-------|---------------|---------|
+| header comment (first lines) | `# Draft written by \`plumb init\`. Decide every \`draft\` entry, edit the table, then delete the` / `# \`draft\` line. \`plumb validate\` lists the open ones; \`plumb skill onboard\` has the steps.` | — |
+| `[corpus]` | (none) | `Confirm the scope: exclude generated, vendored and throw-away files; keep the knowledge to keep consistent.`, followed by the sentences below |
+| folder type, not cut | `Markdown files in \`<dir>\` (<n> files).` | `Say what these documents are and when to use this type; rename, merge with another type, or exclude the folder.` |
+| folder type, cut at `--depth` | `Markdown files in \`<dir>\` and below (<n> files).` | as above |
+| root type `doc` | `Markdown files in the repository root (<n> files).` | as above |
+| fallback `doc` (no other group) | `Documents of this repository; plumb new creates them in \`docs\`.` | `No markdown documents yet: say which kinds of documents this repository will hold, and add one type per kind.` |
+| `instructions` | `Agent instruction files (CLAUDE.md, AGENTS.md, GEMINI.md) in any folder (<n> files).` | `Confirm: instruction files point agents to the documents they must read.` |
+| field `title` (US1) | `Title of the document, from its first heading.` | — |
+| field `title` (from US2) | `Title; \`plumb adopt\` takes it from the first heading.` | — |
+| inferred field | `Frontmatter key found in <m> of <n> files.` | `Say what this field records.`, followed by ` Kinds found: <kinds>.` when the kinds are mixed (FR-004) |
+| `[ref_types.requires]` | `The source depends on the target.` | `Keep, rename or replace; hard means a change in the target may require changing the source.` |
+| `[ref_types.see-also]` | `Related reading.` | `Keep, rename or replace; soft references never make anything stale.` |
+
+`<kinds>` lists the kinds found, comma-separated, in the order date, string-list, scalar, other.
+
+The `[corpus]` question ends with one sentence for each list that is not empty:
+
+- "Files whose frontmatter type differs from their group: <paths>."
+- "Files that use refs, which plumb reads as references: <paths>."
+- "Folders that cannot be a type directory (they contain : or \\) and are excluded: <paths>."
+
+## Example
+
+The example repository has `docs/decisions/` (frontmatter `status`, `date`), `docs/guides/`,
+`services/billing/docs/`, `README.md`, `CLAUDE.md`, `AGENTS.md`, `.github/` and a git-ignored
 `build/`:
 
 ```toml
@@ -13,15 +43,15 @@ schema_version = 1
 [corpus]
 include = ["**/*.md"]
 exclude = ["**/.*/**", "**/.*", "build/**"]
-draft = "Confirm the scope: exclude generated, vendored and throw-away files; keep the knowledge to keep consistent."
+draft = "Confirm the scope: …"
 
 [doc_types.billing]
 description = "Markdown files in `services/billing` and below (3 files)."
-draft = "Say what these documents are and when to use this type; rename, merge with another type, or exclude the folder."
+draft = "Say what these documents are …"
 id_prefix = "billing"
 dir = "services/billing"
 [doc_types.billing.fields.title]
-description = "Title; `plumb adopt` takes it from the first heading."
+description = "Title of the document, from its first heading."
 required = true
 kind = "string"
 
@@ -33,27 +63,13 @@ draft = "Say what this field records."
 required = false
 kind = "date"
 …
-
-[doc_types.doc]          # the root group
-[doc_types.guides]
-[doc_types.instructions]  # dir = "."
-
-[ref_types.requires]
-description = "The source depends on the target."
-draft = "Keep, rename or replace; hard means a change in the target may require changing the source."
-class = "hard"
-
-[ref_types.see-also]
-description = "Related reading."
-draft = "Keep, rename or replace; soft references never make anything stale."
-class = "soft"
 ```
 
-The `[corpus]` question ends with one sentence per non-empty list (paths comma-separated, in
-byte order): "Files whose frontmatter type differs from their group: <paths>." and "Files that
-use refs, which plumb reads as references: <paths>."
+The ordering follows spec FR-010:
 
-Ordering follows spec FR-010: `schema_version`, `[corpus]`, `[doc_types.*]` with their fields,
-`[ref_types.*]`; within a table the key order shown. With no
-group except `instructions` (spec Edge Cases), a `doc` type with `dir = "docs"` and the draft of the spec's edge
-case is added.
+- `schema_version`;
+- `[corpus]`;
+- `[doc_types.*]`, each with its fields;
+- `[ref_types.*]`.
+
+Within a table, the keys come in the order shown: `description`, `draft`, then the others.

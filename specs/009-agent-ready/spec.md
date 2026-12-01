@@ -53,9 +53,9 @@ links come only from the existing `plumb mentions` review, decided by the agent.
   (`.claude/skills/plumb/SKILL.md`, `.agents/skills/plumb/SKILL.md` or the plugin's skill).
 - **User skill folder**: `<home>/<dir>`, where `<dir>` is a host's user-level skill directory
   in plumb's host registry (`.claude/skills`, `.agents/skills`) (FR-024).
-- **Shipped text**: any text the binary emits that tells an agent what to run: shipped skills,
-  repository skills, MCP instructions and tool descriptions, error messages, next steps
-  (FR-030).
+- **Shipped text**: a text that plumb ships to tell an agent what to run, from the list in
+  research R8 ("Texts scanned"): skills, MCP instructions and tool descriptions, the no-corpus
+  sentence, and the `init`, `adopt` and `status` messages and commands (FR-030).
 
 ## Scope decisions
 
@@ -352,7 +352,7 @@ with `plumb.toml`; compare responses with golden files.
   declared as fields; the corpus draft entry names the files whose `type` differs from their
   group (`plumb adopt` refuses those, US2-3) and the files that use `refs`.
 - Two groups would get the same type name: FR-003's collision rule.
-- A symbolic link: not followed, and listed in the result (`skipped`).
+- A symbolic link: not followed, listed in the result (`skipped`) and excluded (FR-006).
 - A folder name that `dir` cannot hold (`:` or `\`), or one with glob metacharacters or `'`:
   FR-003 and FR-009 handle these.
 - `plumb adopt` with a pattern that matches no corpus file: exit 1 (`adopt.no-match`).
@@ -368,11 +368,11 @@ with `plumb.toml`; compare responses with golden files.
 
 **Draft schema (US1; the adopt commands of FR-009 and the `plumb adopt` wording arrive with US2)**
 
-- **FR-001**: Every `no-corpus` error message (every variant, every command, hook and MCP tool)
+- **FR-001** (exact bytes: contracts/cli.md): Every `no-corpus` error message (every variant, every command, hook and MCP tool)
   MUST end with one byte-identical sentence, appended to the error's own message with `; ` (before
   any text a hook or MCP wrapper adds): to set plumb up here, run `plumb skill onboard` for the
   steps and `plumb init` for a draft schema (MCP: the `skill` tool).
-- **FR-002**: `plumb init [--out <path>] [--depth <n>]` MUST draft `plumb.toml` for the
+- **FR-002** (a `--root` that does not exist is exit 5, `input`): `plumb init [--out <path>] [--depth <n>]` MUST draft `plumb.toml` for the
   directory `--root` names (a plain directory relative to the working directory, without corpus
   resolution), or else the working directory. It lists files without following
   symbolic links. A path is excluded when any segment starts with `.` or a `.gitignore` file
@@ -387,17 +387,19 @@ with `plumb.toml`; compare responses with golden files.
   path order if that is still reserved. When names collide, every colliding
   group uses the slug of its whole directory path. A name that still collides (with any group's
   final name) gets `-2`, `-3` in path order; an empty slug becomes `group`. A directory that
-  `dir` cannot hold (a `:` or `\` in its path) is not a group: its files are excluded, and the
+  `dir` cannot hold (a `:` or `\` in its path) is not a group: it is excluded (FR-006), and the
   `[corpus]` draft entry names it. `id_prefix` equals the name. `dir` is the group directory. `instructions` is
   always declared, with `dir = "."`.
 - **FR-004**: Each type MUST declare `title` (string, required) and one field per other
   frontmatter key used in its files, except the reserved keys (`id`, `type`, `refs`). Null values
   are ignored for the kind, but a key with a null value counts as found for FR-005's counts. The
   kind is `date` when every value is a valid `YYYY-MM-DD` date, `string-list` when every value is a list of strings, `string` when
-  every value is a scalar or every value is null, and otherwise `string` with a draft entry naming the kinds found.
+  every value is a scalar (a date counts as a scalar) or every value is null, and otherwise
+  `string`, with the kinds found added to the field's draft question (contracts/draft-toml.md).
   Inferred fields are optional (`required = false`).
 - **FR-005**: The draft MUST give every document type, field and reference type a factual
-  `description`, so the schema parses (`[corpus]` has none).
+  `description`, so the schema parses (`[corpus]` has none). The exact texts are in
+  contracts/draft-toml.md.
   Examples: a type gets "Markdown files in `docs` (12 files)", or "Markdown files in
   `docs/decisions` and below (12 files)" for a group with `--depth` segments; a field gets "Frontmatter
   key found in 9 of 12 files". These tables also get a `draft` entry (and `[corpus]` one, FR-006, whose question
@@ -407,8 +409,10 @@ with `plumb.toml`; compare responses with golden files.
   source). `[ref_types.requires]` is `hard`, `[ref_types.see-also]` is `soft`. The draft
   declares no constraints, terms, mentions or numberings.
 - **FR-006**: `[corpus]` MUST hold `draft` and `include = ["**/*.md"]` and `exclude` = `"**/.*/**"`, `"**/.*"`,
-  then the git-ignored paths of FR-002 in byte order: each topmost ignored directory as
-  `<dir>/**`, each ignored `.md` file outside them as its path.
+  then in byte order: each topmost git-ignored directory and each directory FR-003 cannot hold
+  as `<dir>/**`, and each git-ignored `.md` file outside them and each skipped symbolic link as
+  its path. Every entry is escaped as FR-009 escapes patterns, so the draft parses and a
+  skipped symlink is out of scope for `validate` and `adopt`.
 - **FR-007**: The schema language MUST accept `draft` (a non-empty string) in `[corpus]`,
   `[doc_types.<t>]`, `[doc_types.<t>.fields.<f>]` and `[ref_types.<r>]`. `plumb validate` MUST
   report each one as finding `schema.draft`: path `plumb.toml`, the key's line, value the table
@@ -437,7 +441,7 @@ with `plumb.toml`; compare responses with golden files.
   listing order, and stable in layout. Tables come in byte order of their names, fields in byte
   order, and each table's description comes before its draft.
 
-**Adopt (US2)**
+**Adopt (US2; FR-015's `decide-schema` arrives with US1)**
 
 - **FR-011**: `plumb adopt <doc-type> <pattern>...` MUST select the corpus files (in `[corpus]`
   scope) that match any pattern (glob syntax of `[corpus]`, corpus-relative) and have no `id`.
@@ -463,7 +467,8 @@ with `plumb.toml`; compare responses with golden files.
   is. `title` is the plain text of the first heading of any level (ATX or
   setext, inline markup removed), else the file stem, as a double-quoted YAML string (`\`, `"` and control characters escaped,
   the rest as written). All other bytes and the file's line endings stay unchanged.
-- **FR-014**: Adopt MUST be all or nothing. A file whose `type` differs from `<doc-type>` is
+- **FR-014**: Adopt MUST be all or nothing. The commands of FR-009, the skills and the
+  messages use POSIX shell quoting. A file whose `type` differs from `<doc-type>` is
   `adopt.type-conflict`, a file with malformed frontmatter `adopt.frontmatter`; an unknown
   doc type is refused as `plumb new` refuses it (`type.unknown` with the closest declared type);
   each refusal exits 1 and writes nothing. The result lists each file with its ID
@@ -497,7 +502,7 @@ with `plumb.toml`; compare responses with golden files.
   - `maintain`: schema changes (`plumb validate`, `plumb guide`, `plumb plugin --check`),
     `plumb rename-id`, re-lock, upgrading plumb (re-install skills, `plumb plugin` again,
     re-copy `plumb skill edit` wherever FR-022 pasted it), CI, `plumb view`.
-- **FR-021**: Each skill body MUST begin, after its title, with two rules. First, the repository skill, when one
+- **FR-021** (second rule from US3): Each skill body MUST begin, after its title, with two rules. First, the repository skill, when one
   exists (or `plumb guide --out <file outside the repository>` succeeds), is the authority on
   types, fields, reference types and syntax; the shipped skill covers the workflow. Second, if read from an installed
   skill file, run `plumb skill --install --check` once per session; on exit 1, run
@@ -515,7 +520,8 @@ with `plumb.toml`; compare responses with golden files.
   `metadata: {generator: plumb, plumb-version: <version>}`) and then the body. `--home` defaults
   to `HOME`, or `USERPROFILE` on Windows. The command writes nothing outside these folders.
 - **FR-025**: Install MUST be all or nothing. A target `SKILL.md` without plumb's `metadata`
-  exits 5 (`skill-foreign`) and nothing is written; `--check` exits 5 for it too. Plumb-written `SKILL.md` files of skills no longer
+  exits 5 (`skill-foreign`) and nothing is written (a write error midway is exit 5 too, and
+  rerunning install repairs it); `--check` exits 5 for it too. Plumb-written `SKILL.md` files of skills no longer
   shipped are removed, then their folder if it is empty (other files stay). `--check` writes nothing and exits 1 when any file is missing, differs
   or would be removed, listing them.
 - **FR-026**: There MUST be one source per passage. The repository skill's workflow and decision
@@ -575,7 +581,7 @@ US2's steps run by their own story tests)**
   `plumb lock --check` and `plumb plugin --check` exiting 0. Its only inputs from outside plumb
   are the scripted judgments: draft-entry edits, the frontmatter fixes the draft entries ask for
   (a foreign `type` key), and review decisions.
-- **SC-003**: 100% of the command mentions in shipped texts pass FR-030, and 100% of the
+- **SC-003**: 100% of the command mentions in the shipped texts of research R8 pass FR-030, and 100% of the
   command mentions in shipped skills are covered by FR-031.
 - **SC-004**: `plumb init` and `plumb adopt` output and written files are byte-identical across
   runs with shuffled listing order (the determinism sweep).
@@ -586,7 +592,8 @@ US2's steps run by their own story tests)**
 
 ## Assumptions
 
-- Hosts read user-level skills from `~/.claude/skills` (Claude Code) and `~/.agents/skills`
+- Partly unverified (documented per host by T037, as 005 states gaps): hosts read user-level
+  skills from `~/.claude/skills` (Claude Code) and `~/.agents/skills`
   (hosts that read `.agents/skills`). Files that differ only in folder are harmless.
 - Skill frontmatter `metadata` is a string map (Agent Skills format), so hosts ignore it.
 - Release archives ship the binary only. The README install steps gain `plumb skill --install`.
