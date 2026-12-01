@@ -1,0 +1,416 @@
+# Feature Specification: agent-ready plumb (self-setup and shipped skills)
+
+**Feature Branch**: `009-agent-ready`
+
+**Created**: 2026-12-01
+
+**Status**: Draft
+
+**Input**: Owner intent (confirmed verbatim): any agent, in any harness, with any model, in any
+repository, existing or new, can use plumb fully without anyone explaining it. plumb sets
+itself up: with no `plumb.toml` it drafts the starting point from the repository layout and
+leads the agent through IDs, links, lock and connecting the agent; the agent supplies only
+judgment, and every spot that needs judgment stays listed until it is filled in. plumb ships
+schema-independent, user-level skills that cover the whole job (onboarding, relations, editing
+consistently, staleness, maintenance), installed by plumb, kept in step with the binary, and
+deferring to the repository's generated skill. A shell-only agent gets the same guidance from
+the binary; MCP gets an onboarding tool. One embedded source feeds every channel.
+
+## Overview
+
+Today every command without `plumb.toml` fails with `no-corpus`, and nothing in the binary says
+how to start. `plumb mcp` starts without a corpus, but its instructions assume one. The
+onboarding walkthrough (`docs/onboarding.md`) exists only in the repository, so an agent that
+has just the binary never sees it, and the schema, the frontmatter of every existing file and
+the links are written by hand. `plumb guide` and `plumb plugin` need a schema, so their skills
+arrive only after onboarding is done.
+
+This feature adds three things, each built from plumb's own rules (Principle II) and producing
+byte-identical output for identical input (Principle I):
+
+1. **A draft schema** (`plumb init`): document types from the folders that hold markdown,
+   fields from frontmatter keys already in use, the instruction files as their own type,
+   dot-folders and git-ignored paths excluded. Every spot that needs the agent's judgment
+   carries a `draft` entry, and `plumb validate` reports each one until it is removed.
+2. **IDs for existing files** (`plumb adopt`): frontmatter written into existing files of one
+   document type, derived from the file name and its first heading.
+3. **Shipped skills** (`plumb skill`): four workflow skills embedded in the binary, printed on
+   request, installed into the user-level skill folders of the hosts plumb knows, and offered as
+   an MCP tool. The no-corpus error and the MCP instructions point to them.
+
+Relations stay explicit (Principle V): the draft declares reference types but no edges, and
+links come only from the existing `plumb mentions` review, decided by the agent.
+
+**Users**: AI agents in any harness (primary); repository owners who install plumb; CI.
+
+**Terms used in this spec** (in addition to 001–007's):
+
+- **Draft entry**: a `draft = "<question>"` key in a table of `plumb.toml`; it marks a spot that
+  needs the agent's judgment (FR-005).
+- **Group**: the files that `plumb init` turns into one document type (FR-002).
+- **Shipped skill**: one of the four workflow skills embedded in the binary (FR-020).
+- **Repository skill**: the schema-specific skill `plumb guide` or `plumb plugin` generates
+  (`.claude/skills/plumb/SKILL.md`, `.agents/skills/plumb/SKILL.md` or the plugin's skill).
+- **User skill folder**: `<home>/<dir>`, where `<dir>` is a project skill directory a host in
+  plumb's host registry reads (`.claude/skills`, `.agents/skills`) (FR-024).
+- **Shipped text**: any text the binary emits that tells an agent what to run: shipped skills,
+  repository skills, MCP instructions and tool descriptions, error messages, next steps
+  (FR-030).
+
+## Scope decisions
+
+- **No generic-harness story.** Point 1 is met by three channels every harness has at least
+  one of: the CLI (any harness with a shell), the printed skills (`plumb skill <name>`, same text
+  as the installed ones), and MCP (the `skill` tool). Hooks only automate what the edit skill
+  already prescribes (`plumb requirements` before an edit, `plumb impact --changed` after it,
+  `plumb check` before finishing), and CI (`plumb check`, `plumb lock --check`) is the backstop.
+  An agent-agnostic hook format cannot exist: every host defines its own events and payloads,
+  so wiring a host plumb does not know would be a guess (Principle V spirit; 005 rejected the
+  same). The onboard skill tells an agent on an unknown host to put the edit skill's rules
+  into that host's instruction file (FR-022).
+- **`init` and `adopt` are CLI only.** Writing the schema and every file's frontmatter needs
+  the binary, and a harness that can run `plumb mcp` can run `plumb`. The MCP server offers the
+  skills (FR-040), so an MCP client learns which commands to run.
+- **No edge inference.** The draft holds no references; `plumb mentions --review` remains the
+  only source of link suggestions.
+
+## Clarifications
+
+### Session 2026-12-01 (lead decisions given with the feature request)
+
+- P1 is usable on its own: an agent in an un-onboarded repository gets from nothing to a valid
+  draft and knows the next step. Later stories add adopt, the full skill set with install, and
+  MCP.
+- Shipped texts are tested mechanically: every `plumb <command> --flag` they mention must exist
+  in the CLI, and every documented step runs end to end on a synthetic fixture.
+- Fixtures are synthetic only.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - From nothing to a valid draft (Priority: P1)
+
+An agent works in a repository with markdown files and no `plumb.toml`. It runs any plumb
+command and gets `no-corpus`, whose message names `plumb skill onboard` and `plumb init`.
+`plumb skill onboard` prints the onboarding workflow. `plumb init` writes a draft `plumb.toml`
+that parses. `plumb validate` then lists every draft entry (`schema.draft`) and every file
+without an ID, and `plumb status` names the next step.
+
+**Why this priority**: without it the agent cannot start, and every later step needs a schema.
+
+**Independent Test**: on a synthetic repository (folders with markdown, frontmatter from
+another tool, instruction files, a dot-folder, a git-ignored build folder), run any command,
+then `plumb skill onboard`, `plumb init`, `plumb validate`, `plumb status`, and compare each
+output with a golden file.
+
+**Acceptance Scenarios**:
+
+1. **Given** no `plumb.toml` in the working directory or its parents, **When** `plumb validate`
+   runs, **Then** it exits 3 with `no-corpus`, and the message names `plumb skill onboard` and
+   `plumb init`.
+2. **Given** the same repository, **When** `plumb init` runs, **Then** `plumb.toml` is written
+   with one document type per group, `instructions` for the instruction files, fields from the
+   frontmatter keys in use, `requires` (hard) and `see-also` (soft), and exclusions for
+   dot-folders and git-ignored paths; it exits 0 and `plumb validate` does not exit 3.
+3. **Given** the draft, **When** `plumb validate` runs, **Then** each `draft` entry is one
+   `schema.draft` finding (path `plumb.toml`, line of the key, the table as value, the question
+   as message), together with `frontmatter.missing` or `id.missing` for files without an ID.
+4. **Given** the draft, **When** `plumb status` runs, **Then** the next step is `decide-schema`
+   with the number of open draft entries and the command `plumb validate`.
+5. **Given** a `draft` entry removed after the agent edited the table, **When** `plumb validate`
+   runs, **Then** that finding is gone and no other output changes.
+6. **Given** `plumb.toml` exists in the working directory or a parent, **When** `plumb init`
+   runs without `--root`, **Then** it exits 1 (`init-exists`) naming that file, and writes
+   nothing.
+
+---
+
+### User Story 2 - IDs for existing files (Priority: P2)
+
+With the schema decided, the agent gives every existing file frontmatter in one command per
+document type, instead of a script or hand edits.
+
+**Why this priority**: the step with the most mechanical work; P1 already shows the work list.
+
+**Independent Test**: on the P1 fixture with the draft entries resolved, run the `plumb adopt`
+commands that `plumb status` suggests until it suggests none, then `plumb validate`; compare
+the changed files and outputs with golden files.
+
+**Acceptance Scenarios**:
+
+1. **Given** files without an ID under `docs/decisions/`, **When** `plumb adopt decisions
+   'docs/decisions/**'` runs, **Then** each gets `id`, `type` and `title` at the top of its
+   frontmatter (a new block when it had none); every other byte is unchanged.
+2. **Given** two files whose derived IDs collide, **When** adopt runs, **Then** both get the
+   path-derived ID (FR-012); if those collide as well, nothing is written and the collision is
+   reported (exit 1).
+3. **Given** a file whose frontmatter has `type` with another value, **When** adopt selects it,
+   **Then** nothing is written and the file is reported (`adopt.type-conflict`, exit 1).
+4. **Given** files without an ID and no draft entries, **When** `plumb status` runs, **Then** the
+   next step is `adopt` with a runnable command for the first group (FR-015).
+5. **Given** the same input twice, **When** adopt runs on fresh copies, **Then** the results
+   are byte-identical; a second run on the adopted corpus changes nothing.
+
+---
+
+### User Story 3 - Skills that cover the whole job, installed by plumb (Priority: P3)
+
+`plumb skill --install` writes the four shipped skills into every user skill folder, so every
+session in every repository has them before any setup. They cover onboarding, relations,
+editing and maintenance; they defer to the repository skill; and they report when the binary
+has moved on.
+
+**Why this priority**: P1 already prints the onboarding skill; install and the other skills
+make the guidance permanent and complete.
+
+**Independent Test**: with a temporary home, run `plumb skill --install`, check the files, run
+`plumb skill --install --check` (exit 0), change one file (exit 1), install again (exit 0);
+run the end-to-end scenarios of FR-031.
+
+**Acceptance Scenarios**:
+
+1. **Given** an empty home, **When** `plumb skill --install --home <h>` runs, **Then**
+   `<h>/.claude/skills/plumb-<name>/SKILL.md` and `<h>/.agents/skills/plumb-<name>/SKILL.md`
+   exist for each shipped skill, with `name`, `description` and plumb's `metadata`.
+2. **Given** installed skills from another plumb version, **When**
+   `plumb skill --install --check` runs, **Then** it exits 1 and lists every differing file.
+3. **Given** a `SKILL.md` at a target path that plumb did not write, **When** install runs,
+   **Then** nothing is written and it exits 5 naming the file.
+4. **Given** a shipped skill, **When** `plumb skill <name>` runs, **Then** stdout is the skill's
+   body, identical to the body of the installed `SKILL.md`.
+5. **Given** the onboarding skill, **When** `docs/onboarding.md` is compared with
+   `plumb skill onboard`, **Then** they are equal.
+
+---
+
+### User Story 4 - MCP clients find the onboarding (Priority: P4)
+
+An MCP client starts `plumb mcp` in a repository without `plumb.toml`. The initialize
+instructions say the repository is not set up and point to the `skill` tool, which returns
+the same text as `plumb skill`.
+
+**Why this priority**: MCP-only discovery; the CLI channel of P1 already works in every shell.
+
+**Independent Test**: an MCP session (JSON lines in, JSON lines out) in a directory without and
+with `plumb.toml`; compare responses with golden files.
+
+**Acceptance Scenarios**:
+
+1. **Given** no `plumb.toml`, **When** the client sends `initialize`, **Then** `instructions`
+   is the no-corpus text naming the `skill` tool and `plumb init`.
+2. **Given** a corpus, **When** the client sends `initialize`, **Then** `instructions` is
+   today's text plus one sentence naming the `skill` tool.
+3. **Given** any directory, **When** the client calls `skill` with `{"name": "onboard"}`,
+   **Then** the result text equals `plumb skill onboard`.
+4. **Given** no `plumb.toml`, **When** the client calls a corpus tool, **Then** the error is the
+   no-corpus message, including the pointer of FR-001.
+
+### Edge Cases
+
+- No markdown at all (a new repository): the draft has `instructions` and one `doc` type with
+  `dir = "docs"` and a draft entry asking which kinds of documents the repository will hold.
+- Markdown only in git-ignored or dot-folders: as with no markdown; the exclusions are listed.
+- A file whose frontmatter cannot be parsed: `plumb init` writes the draft, lists the file as an
+  input error and exits 5 (Principle III); its keys are not counted.
+- A frontmatter key with mixed value kinds across a group: kind `string` with a draft entry on
+  the field that names the kinds found.
+- Frontmatter keys `id` and `type` already in use by another tool: never declared as fields; the
+  corpus draft entry names the files whose `type` differs from their group (`plumb adopt`
+  refuses those, US2-3).
+- Two groups would get the same type name: FR-003's collision rule.
+- A symbolic link: not followed, and listed in the result (`skipped`).
+- `plumb adopt` with a pattern that matches no corpus file: exit 1 (`adopt.no-match`).
+- `plumb adopt` on a file that already has an ID: skipped and listed; not an error.
+- `plumb skill --install` with no home (no `--home`, no `HOME`/`USERPROFILE`): exit 5
+  (`no-home`).
+- A shipped skill removed in a later version: its plumb-written folder is deleted on install.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Draft schema (US1)**
+
+- **FR-001**: The `no-corpus` error message MUST end with: to set plumb up here, run
+  `plumb skill onboard` for the steps and `plumb init` for a draft schema (MCP: the `skill`
+  tool). It is the same sentence in every command, hook and MCP tool error.
+- **FR-002**: `plumb init [--out <path>] [--depth <n>]` MUST draft `plumb.toml` for the
+  directory `--root` names, or else the working directory. It lists files without following
+  symbolic links. A path is excluded when any segment starts with `.` or a `.gitignore` file
+  inside the root ignores it (gitignore semantics; global git configuration is not read). The
+  instruction files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, any directory) form the group
+  `instructions`. Every other `.md` file belongs to the group named by its directory cut to its
+  first `--depth` segments (default 2; files in the root form the group `.`).
+- **FR-003**: Each group becomes `[doc_types.<name>]`. The name is the slug (`hints::slugify`) of
+  the group directory's last segment, `doc` for the root. When names collide, every colliding
+  group uses the slug of its whole directory path. A name that still collides gets `-2`, `-3`
+  in path order. `id_prefix` equals the name. `dir` is the group directory. `instructions` is
+  always declared, with `dir = "."`.
+- **FR-004**: Each type MUST declare `title` (string, required) and one field per other
+  frontmatter key used in its files, except `id` and `type`. The kind is `date` when every value
+  is a `YYYY-MM-DD` string, `string-list` when every value is a list of strings, `string` when
+  every value is a scalar, and otherwise `string` with a draft entry naming the kinds found.
+  Inferred fields are optional (`required = false`).
+- **FR-005**: The draft MUST give every table a factual `description`, so the schema parses.
+  Examples: a type gets "Markdown files in `docs/decisions` (12 files)", a field gets "Frontmatter
+  key found in 9 of 12 files". These tables also get a `draft` entry: `[corpus]` (confirm scope),
+  each document type (meaning, keep, merge or exclude), each inferred field (meaning), and the two
+  reference types (meaning; hard only if a change to the target may require changing the
+  source). `[ref_types.requires]` is `hard`, `[ref_types.see-also]` is `soft`. The draft
+  declares no constraints, terms, mentions or numberings.
+- **FR-006**: `[corpus]` MUST be `include = ["**/*.md"]` and `exclude` = `"**/.*/**"`, `".*"`,
+  then the excluded paths of FR-002 in byte order, each written as `<dir>/**` for a directory or
+  as a file path.
+- **FR-007**: The schema language MUST accept `draft` (a non-empty string) in `[corpus]`,
+  `[doc_types.<t>]`, `[doc_types.<t>.fields.<f>]` and `[ref_types.<r>]`. `plumb validate` MUST
+  report each one as finding `schema.draft`: path `plumb.toml`, the key's line, value the table
+  key (`doc_types.decisions`), and the question as message. These findings block `plumb lock` and
+  `plumb check` whether or not a file was touched. Nothing else reads `draft`.
+- **FR-008**: `plumb init` MUST refuse (exit 1, `init-exists`, nothing written) when the target
+  file exists, or when `--out` is absent and `plumb.toml` exists in the root or one of its
+  parents. In the parent case it names that file and says `--root` makes nesting explicit.
+  `--out -` writes the draft to stdout and never refuses.
+- **FR-009**: The `init` result MUST list the path written, the groups (type, directory, file
+  count), the exclusions, the number of draft entries, the skipped paths and the next steps:
+  `plumb validate`, then `plumb skill onboard`. With `--format json` it uses the standard
+  envelope and a new JSON schema `schemas/init.schema.json`.
+- **FR-010**: The draft MUST be byte-identical for identical files and arguments, whatever the
+  listing order, and stable in layout. Tables come in byte order of their names, fields in byte
+  order, and each table's description comes before its draft.
+
+**Adopt (US2)**
+
+- **FR-011**: `plumb adopt <doc-type> <pattern>...` MUST select the corpus files (in `[corpus]`
+  scope) that match any pattern (glob syntax of `[corpus]`, corpus-relative) and have no `id`.
+  A pattern that matches no corpus file is `adopt.no-match` (exit 1, nothing written). Files that
+  already have an `id` are listed as skipped.
+- **FR-012**: The ID MUST be `<id_prefix>-<slug>`, where slug is `hints::slugify` of the file
+  stem. When this ID collides with an existing ID or another selected file's ID, every file
+  involved uses the slug of its corpus-relative path without extension. A slug longer than
+  `[id] slug_max_len` is cut at the last hyphen that fits. An ID that is still duplicate, or an
+  empty slug, is `adopt.collision` or `adopt.slug-empty` (exit 1, nothing written).
+- **FR-013**: For each file, adopt MUST write `id`, then `type`, then `title` (when the type
+  declares it and the file has none) as the first lines of the frontmatter, creating the block
+  when there is none. `title` is the text of the first heading, else the file stem, as a
+  double-quoted YAML string. All other bytes and the file's line endings stay unchanged.
+- **FR-014**: Adopt MUST be all or nothing. A file whose `type` differs from `<doc-type>` is
+  `adopt.type-conflict`, a file with malformed frontmatter `adopt.frontmatter`, an unknown
+  doc type a usage error (exit 2); each writes nothing. The result lists each file with its ID
+  (JSON: `schemas/adopt.schema.json`).
+- **FR-015**: `plumb status` MUST gain two next-step kinds before `fix-findings`. `decide-schema`
+  applies when any `schema.draft` finding exists (command `plumb validate`). Otherwise `adopt`
+  applies when any `frontmatter.missing` or `id.missing` finding exists. For the first such
+  directory in byte order whose files lie under exactly one type's `dir`, the command is
+  `plumb adopt <type> '<dir>/**'`; when no type fits, it is `plumb validate` with a message to
+  pick the type. Existing kinds and their order are unchanged.
+
+**Shipped skills (US1: `onboard` printable; US3: the rest)**
+
+- **FR-020**: The binary MUST embed four skills, named `onboard`, `relate`, `edit` and
+  `maintain`, installed as `plumb-<name>`. Each has a description that says when to use it.
+  - `onboard`: survey, `plumb init`, deciding the draft entries, `plumb adopt`, `plumb validate`
+    until clean, the mentions review, `plumb lock`, connecting the agent with `plumb plugin`
+    (and FR-022), CI, `plumb skill --install`.
+  - `relate`: `plumb mentions` (single and `--review`/`--apply`), `plumb link`, `plumb notlink`,
+    markers, hard versus soft, `plumb ref-profile`, `plumb coverage`.
+  - `edit`: start of session with `plumb status`; `plumb requirements` before an edit,
+    `plumb impact --changed` after it; stale pairs through update, `plumb ack` or
+    `plumb escalate`; `plumb check` before finishing; the decision rules.
+  - `maintain`: schema changes (`plumb validate`, `plumb guide`, `plumb plugin --check`),
+    `plumb rename-id`, re-lock, upgrading plumb (re-install skills, `plumb plugin` again), CI,
+    `plumb view`.
+- **FR-021**: Each skill body MUST begin with two rules. First, the repository skill, when one
+  exists (or `plumb guide --out <file outside the repository>` succeeds), is the authority on
+  types, fields, reference types and syntax; the shipped skill covers the workflow. Second, run
+  `plumb skill --install --check` once per session; on exit 1, run `plumb skill --install` and
+  reread the skill. Bodies hold no version number and no repository-specific name.
+- **FR-022**: `onboard` MUST cover connecting a host that `plumb plugin --host` does not list:
+  copy the output of `plumb skill edit` into that host's instruction file, and rely on CI.
+- **FR-023**: `plumb skill` without a name MUST list the skills (name, description); with
+  `<name>` it prints that body. An unknown name is a usage error (exit 2). JSON:
+  `schemas/skill.schema.json`.
+- **FR-024**: `plumb skill --install [--home <dir>] [--check]` MUST write
+  `<home>/<dir>/plumb-<name>/SKILL.md` for every shipped skill and every user skill folder.
+  `<dir>` is each distinct project skill directory in the host registry, so a new host adds its
+  folder with no other change. The file holds frontmatter (`name: plumb-<name>`, `description`,
+  `metadata: {generator: plumb, plumb-version: <version>}`) and then the body. `--home` defaults
+  to `HOME`, or `USERPROFILE` on Windows. The command writes nothing outside these folders.
+- **FR-025**: Install MUST be all or nothing. A target `SKILL.md` without plumb's `metadata`
+  exits 5 and nothing is written. Plumb-written `plumb-*` folders whose skill is no longer
+  shipped are removed. `--check` writes nothing and exits 1 when any file is missing, differs
+  or would be removed, listing them.
+- **FR-026**: There MUST be one source per passage. The repository skill's workflow, decision
+  rules and onboarding sections are generated from the same embedded fragments as the `edit`,
+  `relate` and `onboard` bodies. `docs/onboarding.md` equals `plumb skill onboard` (tested).
+- **FR-027**: `plumb --help` MUST name `plumb skill` as the starting point for agents.
+
+**Shipped-text checks (all stories)**
+
+- **FR-030**: A test MUST extract every command mention from every shipped text: a code span or
+  code block line that starts with `plumb`, with its subcommand path and `--flags`. Each one is
+  checked against the clap definition: the subcommand exists, and each flag is a flag of that
+  subcommand or a global flag. Shipped texts include `docs/onboarding.md` and the repository
+  skill generated for every fixture schema. Any mismatch fails the test, which names the text and
+  the mention.
+- **FR-031**: A test MUST run every step of every shipped skill end to end on a synthetic
+  fixture repository. Onboarding goes from no `plumb.toml` to a lock and `plumb plugin --check`
+  exit 0. Relate, edit and maintain each get a scenario. The test fails when a (subcommand, flag
+  set) mentioned in a shipped skill was not run by any scenario.
+
+**MCP (US4)**
+
+- **FR-040**: `plumb mcp` MUST list a `skill` tool at all times. Its argument is `name` (enum of
+  the shipped skills). The result text equals `plumb skill <name>`.
+- **FR-041**: When the root resolves to no corpus at `initialize`, `instructions` MUST be a
+  fixed text: no `plumb.toml` at the project directory, call `skill` with `onboard`, set up with
+  `plumb init`. Otherwise the existing text gains one sentence naming the `skill` tool.
+
+**Cross-cutting**
+
+- **FR-050**: Every new command and finding MUST follow the existing contracts. That means JSON
+  envelopes with format versions, exit codes added to `docs/exit-codes.md`, and goldens for text
+  and JSON output.
+- **FR-051**: `plumb init` and `plumb adopt` MUST read only the files below the root and their
+  arguments. `plumb skill --install` reads `HOME` or `USERPROFILE` only when `--home` is absent
+  (Principle I: an explicit, overridable input).
+
+### Key Entities
+
+- **Draft entry**: table key, line, question (FR-007).
+- **Group**: directory, type name, files, frontmatter keys with kinds (FR-002 to FR-004).
+- **Shipped skill**: name, description, body built from fragments (FR-020, FR-026).
+- **User skill folder**: home plus a host-registry skill directory (FR-024).
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: On the synthetic fixture, a scripted agent reaches a schema that parses and a
+  named next step. It uses only commands named in plumb's own output, starting from one failing
+  command: at most 4 commands (`validate`, `skill onboard`, `init`, `status`).
+- **SC-002**: The full onboarding scenario (FR-031) ends with `plumb check` exit 0 and
+  `plumb lock --check` exit 0. Its only inputs from outside plumb are the scripted judgments:
+  draft-entry edits and review decisions.
+- **SC-003**: 100% of the command mentions in shipped texts pass FR-030, and 100% of the
+  (subcommand, flag set) mentions in shipped skills are run by FR-031.
+- **SC-004**: `plumb init` and `plumb adopt` output and written files are byte-identical across
+  two runs with reversed listing order (determinism gate).
+- **SC-005**: `plumb init` on the 2,000-file generated corpus finishes in under 2 seconds on the
+  reference laptop (Principle VI target).
+- **SC-006**: After a version change, `plumb skill --install --check` exits 1. After
+  `plumb skill --install`, it exits 0.
+
+## Assumptions
+
+- Hosts read user-level skills from `~/.claude/skills` (Claude Code) and `~/.agents/skills`
+  (hosts that read `.agents/skills`). Files that differ only in folder are harmless.
+- Skill frontmatter `metadata` is a string map (Agent Skills format), so hosts ignore it.
+- Release archives ship the binary only. The README install steps gain `plumb skill --install`.
+  plumb cannot run code at install time.
+- Gitignore parsing adds one dependency (the `ignore` crate's gitignore matcher; reason in the
+  plan).
+
+### Non-goals
+
+- Inferring references, constraints, terms, mentions configuration or numberings in the draft.
+- MCP tools for `init` or `adopt`; hook wiring for hosts outside the host registry.
+- Changing what `status` says before the first lock about mentions (003 decision kept).
