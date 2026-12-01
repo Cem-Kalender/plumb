@@ -16,7 +16,7 @@ With a corpus, today's `INSTRUCTIONS` is followed by:
 Without a corpus, `NO_CORPUS_INSTRUCTIONS` is:
 
 ```text
-No plumb.toml was found at the corpus root plumb resolved (the project directory, or --root), so plumb is not set up there. Call the `skill` tool with {"name": "onboard"} and follow it; it starts with `plumb init`, which drafts plumb.toml from the repository layout. Restart this MCP server after `plumb init`.
+No plumb.toml was found in the project directory or its parents (or at --root), so plumb is not set up there. Call the `skill` tool with {"name": "onboard"} and follow it; it starts with `plumb init`, which drafts plumb.toml from the repository layout. Restart this MCP server after `plumb init`.
 ```
 
 ## Tool `skill` (FR-040)
@@ -28,7 +28,8 @@ No plumb.toml was found at the corpus root plumb resolved (the project directory
   - `structuredContent` is the `plumb skill <name> --format json` envelope (`result.name`,
     `result.body`), plus `exit_code` and `guidance`;
   - `result.body` is byte-equal to the stdout of `plumb skill <name>`;
-  - `content[0]` is the whole body: the `skill` tool is exempt from 002's cap, because a body has
+  - `content[0]` is the whole body: the `skill` tool is exempt from both of 002's caps (the 9,000-character text cap and
+    the JSON cap), because a body has
     no entries that could be dropped;
   - `guidance` is `{kind: "none", message: "Follow the skill.", command: null}`.
 - An unknown name gives `isError: true` with the usage envelope of `plumb skill <name>` (exit 2),

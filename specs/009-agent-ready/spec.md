@@ -249,7 +249,7 @@ output with a golden file.
    as message), together with `frontmatter.missing` or `id.missing` for files without an ID.
 4. **Given** the draft, **When** `plumb status` runs, **Then** the next step is `decide-schema`
    with the number of open draft entries and the command `plumb validate`.
-5. **Given** a `draft` entry removed after the agent edited the table, **When** `plumb validate`
+5. **Given** only a `draft` line removed, **When** `plumb validate`
    runs, **Then** that finding is gone; the other findings are unchanged except the lines of
    draft keys below the removed line, and the `decide-schema` count drops by one.
 6. **Given** `plumb.toml` exists in the working directory or a parent, **When** `plumb init`
@@ -351,7 +351,9 @@ with `plumb.toml`; compare responses with golden files.
   the field that names the kinds found.
 - Frontmatter keys reserved by plumb (`id`, `type`, `refs`) already in use by another tool: never
   declared as fields; the corpus draft entry names the files whose `type` differs from their
-  group (`plumb adopt` refuses those, US2-3) and the files that use `refs`.
+  group (`plumb adopt` refuses those, US2-3), the files that use `refs`, and the files that
+  already have an `id` from another tool (adopt skips them; one without the type's prefix is an
+  `id.format` finding to fix by hand or with `plumb rename-id`).
 - Two groups would get the same type name: FR-003's collision rule.
 - A symbolic link: not followed, listed in the result (`skipped`) and excluded (FR-006).
 - A folder name that `dir` cannot hold (`:` or `\`), or one with glob metacharacters or `'`:
@@ -516,13 +518,13 @@ FR-026)**
   `<name>` it prints that body. An unknown name, or `<name>` together with `--install`, is a usage
   error (exit 2); `--check` and `--home` require `--install`. JSON:
   `schemas/skill.schema.json`.
-- **FR-024**: `plumb skill --install [--home <dir>] [--check]` MUST write
+- **FR-024** (`--home` is relative to the working directory): `plumb skill --install [--home <dir>] [--check]` MUST write
   `<home>/<dir>/plumb-<name>/SKILL.md` for every shipped skill and every user skill folder.
   `<dir>` is each distinct `user_skill_dir` of the host registry (a new field, see
   Clarifications), in byte order, so a new host adds its folder with no other change. The file holds frontmatter (`name: plumb-<name>`, `description`,
   `metadata: {generator: plumb, plumb-version: <version>}`) and then the body. `--home` defaults
   to `HOME` on Unix and `USERPROFILE` on Windows. The command writes nothing outside these folders.
-- **FR-025**: Install MUST be all or nothing. A target `SKILL.md` without plumb's `metadata`
+- **FR-025**: Install MUST plan every refusal before any write (all or nothing for refusals). A target `SKILL.md` without plumb's `metadata`
   exits 5 (`skill-foreign`) and nothing is written (a write error midway is exit 5 too, and
   rerunning install repairs it); `--check` exits 5 for it too. Plumb-written `SKILL.md` files of skills no longer
   shipped are removed, then their folder if it is empty (other files stay). `--check` writes nothing and exits 1 when any file is missing, differs

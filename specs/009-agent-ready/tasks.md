@@ -115,15 +115,17 @@ a draft that parses, the draft findings and the next step.
     `claude_guard__cwd_post_without_project_dir.snap`;
   - the MCP session `tests/fixtures/mcp/session-errors.jsonl`;
   - the quoted example in `docs/hooks.md`.
-- [ ] T009 [P] [US1] Write the list and print part of `crates/plumb/tests/cli_skill.rs`:
+- [ ] T009 [US1] (after T006, which writes `expected/plumb.toml`) Write the list and print part of `crates/plumb/tests/cli_skill.rs`:
   - `plumb skill` lists the registered skills with their descriptions (`onboard` in US1);
   - `plumb skill onboard` prints the body;
   - an unknown name exits 2;
   - `plumb --help` contains the `after_help` line (FR-027);
   - every body starts with its title, then the preamble, and holds no version number;
-  - no body holds, as a backticked token, a name from `tests/fixtures/agent-ready/expected/plumb.toml` (the draft) that is
-    not one of plumb's fixed draft names (`instructions`, `doc`, `title`, `requires`,
-    `see-also`): for example `decisions`, `billing` or `status`;
+  - no whole code span in a body equals a type or field name from
+    `tests/fixtures/agent-ready/expected/plumb.toml` (written by T006). Exempt are plumb's own
+    vocabulary (command and MCP tool names, the kinds `string`, `string-list`, `date`, `enum`)
+    and the fixed draft names (`instructions`, `doc`, `title`, `requires`, `see-also`). Example
+    names that must not appear: `decisions`, `billing`;
   - text and JSON goldens for list, print and the unknown-name usage error.
 - [ ] T010 [P] [US1] Add `sweep_009` with an `init` case to `crates/plumb/tests/determinism.rs`,
   using the shuffling test lister through `Env.lister` with 1 and 8 threads. Add
@@ -203,14 +205,14 @@ a draft that parses, the draft findings and the next step.
   `mcp_tools`), and the handler in `crates/plumb/src/mcp/tools.rs`.
   - Update the `tools/list` goldens `tests/fixtures/mcp/session-coverage.jsonl` and
     `session-list-changed.jsonl`, `TOOL_NAMES` in `crates/plumb-core/src/mcp_tools.rs` and the
-    tool-name list in `crates/plumb-core/tests/mcp_tools.rs`.
+    tool-name list and `expected_inputs()` in `crates/plumb-core/tests/mcp_tools.rs`.
   - Add `skill` to the MCP tool list in `docs/claude-code.md`.
 - [ ] T022 [US1] Update schemas and docs:
   - add `schemas/init.schema.json`;
   - regenerate every `schemas/*.schema.json` that embeds the rule-code or next-step enum, and
     update the schema generation test in `crates/plumb-core`;
-  - document the `init` and `skill` (list, print) exit codes and the `schema.draft` rule in
-    `docs/exit-codes.md`;
+  - document the `init` and `skill` (list, print) exit codes in `docs/exit-codes.md` (the
+    `schema.draft` rule is documented in contracts/schema-toml.md);
   - add `init` and `skill` to the README Commands table, and link this feature's contracts
     (including `contracts/schema-toml.md`: the `draft` key and `schema.draft`) in the README
     contracts list.
@@ -228,13 +230,14 @@ a draft that parses, the draft findings and the next step.
 ### Tests (first, failing)
 
 - [ ] T023 [P] [US2] Add these judgment files to `tests/fixtures/agent-ready/judgments/`:
-  - `plumb.toml.patch`: draft entries decided, written against the US2 draft (after T028 changes
-    the title descriptions);
-  - `frontmatter.patch`: the foreign `type: adr` key renamed, as the corpus draft entry asks
+  - `plumb.toml.patch`: draft entries decided. It is written by hand before T028, against the US2
+    title text of contracts/draft-toml.md, and declares the key that `frontmatter.patch` renames
+    `type: adr` to (`kind`);
+  - `frontmatter.patch`: the foreign `type: adr` key renamed to `kind`, as the corpus draft entry asks
     (SC-002).
 
   The unpatched `adr` file stays the refusal case in `cli_adopt.rs`.
-- [ ] T024 [P] [US2] Write `crates/plumb/tests/cli_adopt.rs`. It covers:
+- [ ] T024 [US2] (after T023) Write `crates/plumb/tests/cli_adopt.rs`. It covers:
   - writing:
     - a new block;
     - a merge into existing frontmatter;
@@ -270,7 +273,11 @@ a draft that parses, the draft findings and the next step.
   - touched files after a lock;
   - an escalated draft plus files without an ID gives `adopt` (FR-015 order);
   - text and JSON goldens.
-- [ ] T026 [P] [US2] Add an `adopt` case to `sweep_009` in `crates/plumb/tests/determinism.rs`.
+- [ ] T026 [P] [US2] Update `tests/fixtures/agent-ready/expected/plumb.toml` and the
+  `cli_init.rs` goldens to the US2 draft, with hand-written adopt commands, including for the
+  folder variants with `'`, `[a]` and `{b}`. For each listed command, assert that running it
+  selects exactly its group. Add an `adopt` case to `sweep_009` in
+  `crates/plumb/tests/determinism.rs`.
   Add the adopt refusal messages, the `adopt` next-step message, the groups' adopt commands and
   the draft descriptions to `shipped_text_commands.rs`.
 
@@ -290,12 +297,13 @@ a draft that parses, the draft findings and the next step.
   - Document the `adopt` exit codes in `docs/exit-codes.md`, and add `adopt` to the README
     Commands table.
   - In `crates/plumb-core/src/draft.rs`, fill data-model.md `Group.adopt` (the FR-009 commands)
-    and the title description that names `plumb adopt`, and update the `cli_init.rs` goldens.
+    and the title description that names `plumb adopt`, so that T026's goldens pass.
 - [ ] T029 [US2] Add data-model.md `NextStepKind::Adopt`, after `DecideSchema`, in `crates/plumb-core/src/status.rs`
   (FR-015), with the same `mcp_tools.rs`, `mcp/tools.rs`, MCP golden and README updates as T016,
   and regenerate the affected schemas. Add the adopt step to
   `crates/plumb-core/src/skills/onboard.md`: the FR-009 pattern rule, instruction files first,
-  and the slug-refusal advice from FR-012.
+  and the slug-refusal advice from FR-012, plus fixing ids that another tool put there (the
+  `[corpus]` draft lists them).
 
 **Checkpoint**: US1 and US2 pass independently.
 
@@ -365,7 +373,8 @@ binary, and one source feeds every channel.
   - Extend `schemas/skill.schema.json` and document the install and check exit codes in
     `docs/exit-codes.md`.
 - [ ] T036 [US3] Add `relate`, `edit` and `maintain` to `SKILLS` (the `skill` tool's enum grows:
-  update `tests/fixtures/mcp/session-coverage.jsonl`, `session-list-changed.jsonl` and
+  update `tests/fixtures/mcp/session-coverage.jsonl`, `session-list-changed.jsonl`,
+  `expected_inputs()` in `crates/plumb-core/tests/mcp_tools.rs` and
   `crates/plumb/tests/mcp_skill.rs`), and write their bodies in
   `crates/plumb-core/src/skills/relate.md`, `edit.md` and `maintain.md` (FR-020). Add the
   pointer sentence to the onboarding section in `crates/plumb-core/src/guide.rs` (FR-026).

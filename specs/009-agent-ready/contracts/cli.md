@@ -59,7 +59,7 @@ Where refusals appear in JSON:
   one line per skipped path `  skipped <path> (symbolic link)`, one per unparsed file
   `  unparsed <path> (frontmatter cannot be parsed)`,
   then one `next: <command>` line per `InitResult.next` entry. With `--out -`, stdout is the
-  draft only (no summary); with `--out -` and `--format json`, the draft is in `result.text`.
+  draft only (no summary), and in text mode errors go to stderr; with `--out -` and `--format json`, the draft is in `result.text`.
 - `adopt`: refusals of kind `type.unknown` end with `; did you mean <suggestion>?`. One line per file `<path>: <id>`, skipped files `<path>: skipped (has id <id>)` or `<path>: skipped (instruction file; adopt it with a pattern naming it)`,
   refusals `<path>: <kind> <message>`, then `adopted <n> files` or `refused; nothing written`.
 - `skill`: list: `<name>  <description>` per line; one: the body; install:

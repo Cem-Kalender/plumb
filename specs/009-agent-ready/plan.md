@@ -185,7 +185,8 @@ Synthetic only.
     `escalate --finding`) and an unused not-a-link record (for `notlink --prune`).
 - `variants/` holds one small repository per `init` edge case in the spec's Edge Cases list:
   - no markdown; markdown only in ignored or dot folders; only `CLAUDE.md`;
-  - malformed frontmatter; mixed kinds and nulls; a `refs` key from another tool;
+  - malformed frontmatter; mixed kinds and nulls; a date field with a `TBD` value; a `refs` key
+    and an `id` key from another tool;
   - reserved names (`doc/`, `instructions/`); two groups with the same type name;
   - folder names with `:`, `\`, glob metacharacters (`[a]`, `{b}`) and `'`;
   - a frontmatter key that is not a bare TOML key (`Last Updated`);

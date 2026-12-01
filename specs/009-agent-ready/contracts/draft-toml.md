@@ -17,7 +17,7 @@ comma-separated and in byte order. Glob entries are escaped as FR-009 describes.
 | `instructions` | `Agent instruction files (CLAUDE.md, AGENTS.md, GEMINI.md) in any folder (<n> files).` | `Confirm: instruction files point agents to the documents they must read.` |
 | field `title` (US1) | `Title of the document, from its first heading.` | — |
 | field `title` (from US2) | `Title; \`plumb adopt\` takes it from the first heading.` | — |
-| inferred field | `Frontmatter key found in <m> of <n> files.` | `Say what this field records.`, followed by ` Kinds found: <kinds>.` when the kinds are mixed (FR-004) |
+| inferred field | `Frontmatter key found in <m> of <n> files.` | `Say what this field records.`, followed by ` Kinds found: <kinds>.` only in FR-004's last ("otherwise") case; a date plus other scalars is not mixed |
 | `[ref_types.requires]` | `The source depends on the target.` | `Keep, rename or replace; hard means a change in the target may require changing the source.` |
 | `[ref_types.see-also]` | `Related reading.` | `Keep, rename or replace; soft references never make anything stale.` |
 
@@ -28,6 +28,7 @@ The `[corpus]` question ends with one sentence for each list that is not empty:
 - "Files whose frontmatter type differs from their group: <paths>."
 - "Files that use refs, which plumb reads as references: <paths>."
 - "Folders that cannot be a type directory (they contain : or \\) and are excluded: <paths>."
+- "Files that already have an id from another tool (adopt skips them; an id without the type's prefix is an id.format finding): <paths>."
 
 ## Example
 
