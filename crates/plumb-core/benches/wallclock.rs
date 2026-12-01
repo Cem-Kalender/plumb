@@ -42,6 +42,10 @@
 //! file with 1,500 accepted suggestion keys (one parse, the checks, 1,500 reference markers, one
 //! validation).
 //! Stop-and-report thresholds: 300 ms, 150 ms, 1.5 s.
+//!
+//! 009 T040: (y) `draft::build`, the draft `plumb.toml` of `plumb init` from the frontmatter
+//! facts of the generated 2,000-file corpus (seed 1; the facts are read before measuring). The
+//! whole command, walk and file reads included, is `crates/plumb/benches/init.rs` (SC-005).
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use plumb_core::Corpus;
@@ -654,5 +658,36 @@ fn t006(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, t027, t088, t095, t003, t051, t004, t006);
+/// 009 T040: the input of `draft::build` for the generated corpus, as `plumb init` reads it
+/// (default `--depth` 2).
+fn draft_input(files: usize) -> plumb_core::draft::Input {
+    let g = plumb_fixtures::generate(1, files);
+    plumb_core::draft::Input {
+        files: g
+            .files
+            .iter()
+            .map(|(p, t)| plumb_core::draft::read_facts(p, t).expect("generated frontmatter"))
+            .collect(),
+        depth: 2,
+        ..plumb_core::draft::Input::default()
+    }
+}
+
+fn t009(c: &mut Criterion) {
+    let input = draft_input(2000);
+    let (text, result) = plumb_core::draft::build(&input);
+    eprintln!(
+        "T040 draft: {} bytes, {} groups, {} draft entries",
+        text.len(),
+        result.groups.len(),
+        result.drafts
+    );
+    let mut group = c.benchmark_group("t009");
+    group.bench_function("y_draft_build_2000", |b| {
+        b.iter(|| std::hint::black_box(plumb_core::draft::build(&input)))
+    });
+    group.finish();
+}
+
+criterion_group!(benches, t027, t088, t095, t003, t051, t004, t006, t009);
 criterion_main!(benches);

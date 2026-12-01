@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 const RUNNING: &str = env!("CARGO_PKG_VERSION");
 /// contracts/cli.md, written by hand.
-const NOTICE_999: &str = "plumb: version mismatch — plugin generated for 9.9.9, running 0.1.5; install 9.9.9 or run plumb plugin again.";
+const NOTICE_999: &str = "plumb: version mismatch — plugin generated for 9.9.9, running 0.1.6; install 9.9.9 or run plumb plugin again.";
 
 fn project() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -239,7 +239,7 @@ fn mcp_results_carry_the_mismatch() {
             json!({
                 "message": NOTICE_999,
                 "expected": "9.9.9",
-                "running": "0.1.5"
+                "running": "0.1.6"
             }),
         );
         sc.extend(p["structuredContent"].as_object().unwrap().clone());

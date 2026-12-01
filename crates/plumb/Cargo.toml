@@ -44,3 +44,8 @@ workspace = true
 [[bench]]
 name = "mcp"
 harness = false
+
+# `plumb init` on the generated 2,000-file corpus (009 T040; SC-005): wall clock, local only.
+[[bench]]
+name = "init"
+harness = false

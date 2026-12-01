@@ -8,10 +8,16 @@ ones `agent_ready_e2e.rs` automates (spec FR-031); expected outputs are in
 
 ```sh
 cp -R tests/fixtures/agent-ready/repo "$T/repo" && cd "$T/repo"
+# the files git cannot hold (tests/fixtures/agent-ready/README.md); without them the draft
+# lacks their exclusions and differs from expected/draft.toml
+mkdir -p build .venv/lib && echo '# Generated' > build/out.md && echo '# Vendored' > .venv/lib/readme.md
+echo '# Scratch' > docs/scratch.md && echo '# Work in progress' > docs/guides/wip.draft.md
+ln -s overview.md docs/link-to-overview.md && ln -s guides docs/linked-guides   # Unix only
 plumb validate            # exit 3, no-corpus; message names `plumb skill onboard`, `plumb init`
 plumb skill onboard       # the onboarding workflow
-plumb init                # writes plumb.toml; lists groups (adopt commands from US2)
+plumb init                # writes plumb.toml (= expected/draft.toml); lists groups with adopt commands
 plumb validate            # exit 1: schema.draft findings + frontmatter.missing / id.missing
+                          # (= expected/validate-after-init.txt)
 plumb status              # next step: decide-schema
 ```
 
@@ -26,7 +32,7 @@ plumb status              # next step: adopt, folders with counts
 plumb adopt instructions '**/CLAUDE.md' '**/AGENTS.md'
 plumb adopt billing 'services/billing/**/*.md'
 plumb adopt decisions 'docs/decisions/**/*.md'  # ... then doc, docs and guides
-plumb validate            # no frontmatter.missing / id.missing left
+plumb validate            # exit 0 (= expected/validate-after-adopt.txt)
 ```
 
 ## Relations, lock, connect

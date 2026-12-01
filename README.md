@@ -13,6 +13,10 @@ unresolved. When only the user can decide, the agent escalates the question inst
 `plumb.snapshot`) and what the changed item must stay consistent with. The same input always
 gives byte-identical output.
 
+**Start here** (agent or person): in a repository without `plumb.toml`, run `plumb skill onboard`
+for the setup steps and `plumb init` for a draft `plumb.toml`, then follow the skill
+([Set up](#set-up)). Over MCP, the `skill` tool returns the same steps.
+
 ## Install
 
 ### From a release
@@ -111,7 +115,7 @@ agents read them).
 ## Quickstart
 
 ```sh
-cd my-knowledge-base            # a directory with plumb.toml (see examples/schema/plumb.toml)
+cd my-knowledge-base            # a directory with plumb.toml (none yet: plumb skill onboard, plumb init)
 plumb validate                  # every finding, with a fix for each; exit 1 if any
 plumb lock                      # record fingerprints in plumb.lock (commit it)
 # … edit rules/payment-terms.md …

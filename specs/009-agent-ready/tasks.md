@@ -440,14 +440,14 @@ texts present so far.
 
 ## Phase 7: Polish
 
-- [ ] T040 [P] Add benchmarks and record them:
+- [X] T040 [P] Add benchmarks and record them:
   - `draft::build` cases in `crates/plumb-core/benches/wallclock.rs` and `instructions.rs`
     (instruction-count gate);
   - a wall-clock case for the whole `plumb init` on a copy of the generated 2,000-file corpus without its `plumb.toml`, in
     `crates/plumb/benches/init.rs` (SC-005, local only), with a `[[bench]] name = "init",
     harness = false` entry in `crates/plumb/Cargo.toml`;
   - the results in `docs/benchmarks.md`.
-- [ ] T041 Write the `CHANGELOG.md` entry, covering:
+- [X] T041 Write the `CHANGELOG.md` entry, covering:
   - the new commands;
   - the `skill` MCP tool and the no-corpus MCP instructions;
   - the next-step kinds `decide-schema` and `adopt`;
@@ -455,7 +455,7 @@ texts present so far.
   - the no-corpus sentence;
   - the repository skill pointer (rerun `plumb plugin` or `plumb guide`, per the spec's
     clarifications).
-- [ ] T042 Run quickstart.md by hand on a fresh copy of the fixture, and fix any divergence.
+- [X] T042 Run quickstart.md by hand on a fresh copy of the fixture, and fix any divergence.
 
 ---
 
