@@ -392,8 +392,8 @@ with `plumb.toml`; compare responses with golden files.
   Inferred fields are optional (`required = false`).
 - **FR-005**: The draft MUST give every document type, field and reference type a factual
   `description`, so the schema parses (`[corpus]` has none).
-  Examples: a type gets "Markdown files in `docs/decisions` (12 files)" ("in `<dir>` and below"
-  for a group with `--depth` segments), a field gets "Frontmatter
+  Examples: a type gets "Markdown files in `docs` (12 files)", or "Markdown files in
+  `docs/decisions` and below (12 files)" for a group with `--depth` segments; a field gets "Frontmatter
   key found in 9 of 12 files". These tables also get a `draft` entry: `[corpus]` (confirm scope),
   each document type (meaning, keep, merge or exclude), each inferred field (meaning), and the two
   reference types (meaning; hard only if a change to the target may require changing the
@@ -430,10 +430,10 @@ with `plumb.toml`; compare responses with golden files.
 **Adopt (US2)**
 
 - **FR-011**: `plumb adopt <doc-type> <pattern>...` MUST select the corpus files (in `[corpus]`
-  scope) that match any pattern (glob syntax of `[corpus]`, corpus-relative) and have no `id` (a null or empty value counts as none).
+  scope) that match any pattern (glob syntax of `[corpus]`, corpus-relative) and have no `id`.
   A pattern that matches no corpus file is `adopt.no-match` (exit 1, nothing written). Files that
   already have a non-empty `id` (valid or not) are listed as skipped with it. A null or empty
-  `id`, `type` or `title` is filled in on its existing line (no second key).
+  `id`, `type` or `title` counts as missing (FR-013 fills it in on its existing line).
 - **FR-012**: The ID MUST be `<id_prefix>-<slug>`, where slug is `hints::slugify` of the file
   stem, cut to `[id] slug_max_len` at the last hyphen that fits (before any collision check).
   When the stem slug is empty, or the ID collides with an existing ID or another selected file's
@@ -441,7 +441,7 @@ with `plumb.toml`; compare responses with golden files.
   same way. An empty path slug is `adopt.slug-empty`, a still-duplicate ID `adopt.collision`
   (exit 1, nothing written); the message names each file and says to rename it, or to write its
   `id` by hand and rerun adopt.
-- **FR-013**: For each file, adopt MUST write the missing keys among `id`, `type` and `title`
+- **FR-013**: For each file, adopt MUST write the missing keys (FR-011) among `id`, `type` and `title`
   (`title` only when the type declares it), in that order, as the first lines of the frontmatter,
   creating the block when there is none; a present `type` equal to `<doc-type>` stays where it
   is. `title` is the plain text of the first heading of any level (ATX or
@@ -479,7 +479,7 @@ with `plumb.toml`; compare responses with golden files.
   - `maintain`: schema changes (`plumb validate`, `plumb guide`, `plumb plugin --check`),
     `plumb rename-id`, re-lock, upgrading plumb (re-install skills, `plumb plugin` again), CI,
     `plumb view`.
-- **FR-021**: Each skill body MUST begin with two rules. First, the repository skill, when one
+- **FR-021**: Each skill body MUST begin, after its title, with two rules. First, the repository skill, when one
   exists (or `plumb guide --out <file outside the repository>` succeeds), is the authority on
   types, fields, reference types and syntax; the shipped skill covers the workflow. Second, if read from an installed
   skill file, run `plumb skill --install --check` once per session; on exit 1, run

@@ -18,7 +18,7 @@ Three commands and one schema key. Decisions are in [research.md](research.md), 
 - **`plumb adopt`**: `plumb_core::edit::adopt` builds an `Edit` that the existing
   all-or-nothing writer applies (R4).
 - **`plumb skill`**: embedded skill sources with fragment directives, shared with `guide.rs`
-  (R5). Install targets come from the host registry's new `skill_dir` (R6), and installed files
+  (R5). Install targets come from the host registry's new `user_skill_dir` (R6), and installed files
   carry an ownership marker (R7).
 - **MCP**: a `skill` tool, plus instructions that depend on whether a corpus exists
   (contracts/mcp.md). **No-corpus**: one appended sentence in `InvocationContext::no_corpus`.
@@ -121,7 +121,6 @@ specs/009-agent-ready/
 ```text
 crates/plumb-core/src/
 ├── draft.rs                 # init: grouping, naming, kinds, TOML text (new)
-├── (crates/plumb/src/fs.rs: Lister::list_tree, no-follow walk reporting symlinks)
 ├── edit/adopt.rs            # adopt edit (new)
 ├── skills/mod.rs            # skill registry, fragment expansion, install file text (new)
 ├── skills/{onboard,relate,edit,maintain}.md   # sources (new)
@@ -135,14 +134,16 @@ crates/plumb/src/
 ├── cli.rs                   # Init, Adopt, Skill; after_help
 ├── commands/{init,adopt,skill}.rs   # new
 ├── context.rs               # no-corpus sentence
+├── fs.rs                    # Lister::list_tree: no-follow walk reporting symlinks
 ├── lib.rs, main.rs          # Env.home
 ├── hook/hosts/{mod,claude,codex,gemini,copilot,cursor,test_host}.rs  # user_skill_dir
 └── mcp/{server,tools}.rs    # instructions, skill tool
-crates/plumb/tests/          # test files listed under Testing; common/shipped_text.rs
+crates/plumb/tests/          # test files listed under Testing, us1_path.rs (SC-001);
+                             # common/shipped_text.rs; common/mod.rs (ShuffledLister::list_tree)
 crates/plumb-core/benches/{wallclock,instructions}.rs   # draft::build cases
 tests/fixtures/agent-ready/  # synthetic un-onboarded repository + judgments/ + expected/
 schemas/{init,adopt,skill}.schema.json; status/validate schemas regenerated
-docs/onboarding.md (generated), docs/exit-codes.md, docs/hosts.md, docs/claude-code.md,
+docs/onboarding.md (generated), docs/exit-codes.md, docs/benchmarks.md, docs/hosts.md, docs/claude-code.md,
 README.md, CHANGELOG.md
 ```
 
@@ -166,8 +167,10 @@ Synthetic only.
   - a symlink created by the test;
   - backticked paths and IDs between documents, so `plumb mentions --review` has suggestions.
 - `variants/` holds one small repository per `init` edge case in the spec's Edge Cases list:
-  no markdown, only `CLAUDE.md`, malformed frontmatter, mixed kinds and nulls, reserved names,
-  and a non-UTF-8 path created by the test.
+  - no markdown; markdown only in ignored or dot folders; only `CLAUDE.md`;
+  - malformed frontmatter; mixed kinds and nulls; a `refs` key from another tool;
+  - reserved names (`doc/`, `instructions/`); two groups with the same type name;
+  - an unreadable file, non-UTF-8 content and a non-UTF-8 path, all created by the test.
 - `judgments/` holds the scripted judgment (SC-002):
   - `plumb.toml.patch`: draft entries decided;
   - `frontmatter.patch`: the foreign `type: adr` key renamed;

@@ -17,8 +17,9 @@ Behavior: the FRs named.
 | `skill --install [--home <dir>]` | no | `<home>/<user_skill_dir>/plumb-<name>/SKILL.md` | 0; 5 `no-home`, `skill-foreign`, write error | FR-024, FR-025 |
 | `skill --install --check [--home <dir>]` | no | — | 0 match; 1 mismatch; 5 as above (a foreign `SKILL.md` included) | FR-025 |
 
-Argument rules: spec FR-002, FR-008, FR-023 and the clarifications (clap enforces the usage
-errors, exit 2).
+Argument rules: spec FR-002, FR-008, FR-023 and the clarifications. clap enforces the usage
+errors (exit 2), except `adopt`'s unknown doc type, which the command reports with exit 2 after
+loading the schema.
 
 ## Changed outputs
 

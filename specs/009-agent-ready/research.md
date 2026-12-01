@@ -24,7 +24,7 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
 
 - **Decision**: grouping, naming, field-kind inference and TOML rendering in a new IO-free module
   `plumb-core/src/draft.rs` that takes a sorted list of (path, frontmatter keys and value kinds,
-  is-ignored decision) and returns the TOML text and the `InitResult`. The CLI command
+  is-ignored decision; data-model.md `Input` holds them as `files` and `ignored`) and returns the TOML text and the `InitResult`. The CLI command
   (`crates/plumb/src/commands/init.rs`) walks, reads `.gitignore` files and frontmatter, and
   writes.
 - **Rationale**: same split as every other command (core pure, CLI does IO); the determinism
@@ -97,7 +97,7 @@ Each entry: decision, rationale, rejected alternatives. Spec references are to
 ## R7 Ownership and upgrade of installed skills
 
 - **Decision**: a file is plumb's when its frontmatter has `metadata.generator: plumb`. Install
-  plans every target first (write, unchanged, remove), refuses the whole run on the first foreign
+  plans every target first (write, unchanged, remove), refuses the whole run when any target is foreign, listing every foreign
   file (exit 5, `skill-foreign`), then writes atomically per file (temp file and rename, as
   `fs::write_lock_files`). Removal covers `<folder>/plumb-*/SKILL.md` owned by plumb whose name is
   not shipped, and then the empty folder.

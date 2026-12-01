@@ -22,8 +22,10 @@ Apply `$FIX/judgments/plumb.toml.patch` and `$FIX/judgments/frontmatter.patch`
 
 ```sh
 plumb status              # next step: adopt, folders with counts
-plumb adopt instructions '**/CLAUDE.md' '**/AGENTS.md'   # the commands init listed, in order
-plumb adopt decisions 'docs/decisions/*.md'
+# every adopt command init listed, in its order, for example:
+plumb adopt instructions '**/CLAUDE.md' '**/AGENTS.md'
+plumb adopt decisions 'docs/decisions/**/*.md'
+plumb adopt doc '*.md'                          # ... and the docs, guides and billing commands
 plumb validate            # no frontmatter.missing / id.missing left
 ```
 

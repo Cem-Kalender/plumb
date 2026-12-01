@@ -20,7 +20,7 @@ Behavior is defined in [spec.md](spec.md); this file names the types and fields 
 | `edit::adopt::Refusal` | `path`, `kind` (`adopt.no-match`, `adopt.collision`, `adopt.slug-empty`, `adopt.type-conflict`, `adopt.frontmatter`), `message` | FR-011–FR-014 |
 | `status::NextStepKind` | gains `DecideSchema`, `Adopt` (serialized `decide-schema`, `adopt`), ordered after `FixError`, before `FixFindings` | FR-015 |
 | `skills::Skill` | `name: &'static str` (`onboard` …), `description: &'static str`, `source: &'static str` | FR-020 |
-| `skills::SkillResult` (JSON `result`) | list: `skills: Vec<{name, description}>`; one: `name`, `body`; install: `files: Vec<{path, action}>`, `check: Option<match/mismatch>` | FR-023–FR-025 |
+| `skills::SkillResult` (JSON `result`) | list: `skills: Vec<{name, description}>`; one: `name`, `body`; install: `files: Vec<{path, action}>`, `check: Option<CheckStatus>` (`guide::CheckStatus`: `"match"`/`"mismatch"`; `null` when writing) | FR-023–FR-025 |
 | install `action` | `written`, `unchanged`, `removed`, `differs` (check), `missing` (check), `remove` (check) | FR-025 |
 
 ## CLI (`plumb`)

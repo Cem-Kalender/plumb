@@ -61,7 +61,10 @@ Fixtures are synthetic. Before every commit, run the lead's confidentiality grep
 
   In `crates/plumb-core/src/guide.rs`, move the mention-review steps into a shared function of
   `Access`. Guide output must stay byte-identical, so the `cli_guide.rs` goldens do not change.
-  Add unit tests for the fragment expansion.
+  Write the unit tests for the fragment expansion first, and see them fail before the code.
+
+  The preamble holds FR-021's first rule. US3 adds the install-check rule, together with
+  `skill --install`.
 
 **Checkpoint**: the foundation is ready, and existing goldens are unchanged.
 
@@ -104,12 +107,14 @@ parses, the draft findings and the next step.
   - `plumb skill` lists the four names with their descriptions;
   - `plumb skill onboard` prints the body;
   - an unknown name exits 2;
-  - `plumb --help` contains the `after_help` line (FR-027).
+  - `plumb --help` contains the `after_help` line (FR-027);
+  - every body starts with its title and then the preamble, and holds no version number.
 - [ ] T010 [P] [US1] Add `sweep_009` with an init case to `crates/plumb/tests/determinism.rs`.
-  It uses the shuffling test lister through `Env.lister`, with 1 and 8 threads.
+  It uses the shuffling test lister through `Env.lister`, with 1 and 8 threads. Add
+  `ShuffledLister::list_tree` in `crates/plumb/tests/common/mod.rs`.
 - [ ] T011 [P] [US1] Write `crates/plumb/tests/us1_path.rs` (SC-001). It chains `validate`,
-  `skill onboard`, `init` and `status` on a copy of `repo/`. At each step, the next command must
-  appear in the previous output, and the final next step is `decide-schema`.
+  `skill onboard`, `init` and `status` on a copy of `repo/`. Each command after the first must be
+  named in an earlier output, and the final next step is `decide-schema`.
 - [ ] T012 [P] [US1] Add to `shipped_text_commands.rs`:
   - the no-corpus sentence;
   - the `init` next steps and the adopt commands;
@@ -154,13 +159,16 @@ parses, the draft findings and the next step.
   `crates/plumb/src/commands/mod.rs`.
 - [ ] T018 [US1] Append the FR-001 sentence in `InvocationContext::no_corpus` in
   `crates/plumb/src/context.rs`.
-- [ ] T019 [US1] Write the full `onboard` body in `crates/plumb-core/src/skills/onboard.md`
-  (FR-020 onboard list, FR-021, FR-022). In `crates/plumb/src/commands/skill.rs` and `cli.rs`,
+- [ ] T019 [US1] Write the US1 part of the `onboard` body in
+  `crates/plumb-core/src/skills/onboard.md`: every FR-020 onboard step and FR-022, except the
+  adopt step (T028) and the skill-install step (T035). Each step uses only commands that exist at
+  this checkpoint, so the FR-030 test passes. In `crates/plumb/src/commands/skill.rs` and `cli.rs`,
   add list and print (data-model.md `Command.Skill.name`) and the `after_help` line.
 - [ ] T020 [US1] Add `schemas/init.schema.json`, and `schemas/skill.schema.json` with the
   data-model.md `SkillResult.skills`, `SkillResult.name` and `SkillResult.body` shapes.
   Regenerate every `schemas/*.schema.json` that embeds the rule-code or next-step enum, and
-  update the schema generation test in `crates/plumb-core`.
+  update the schema generation test in `crates/plumb-core`. Document the `init` and `skill`
+  (list, print) exit codes and the `schema.draft` rule in `docs/exit-codes.md`.
 
 **Checkpoint**: US1 passes its independent test on its own; MVP.
 
@@ -223,7 +231,8 @@ parses, the draft findings and the next step.
   - `Refusal.kind` (the five values).
 - [ ] T026 [US2] Write `crates/plumb/src/commands/adopt.rs`. Add `Adopt` to
   `crates/plumb/src/cli.rs` (data-model.md `Command.Adopt.doc_type`, and
-  `Command.Adopt.patterns` with at least one), and add `schemas/adopt.schema.json`.
+  `Command.Adopt.patterns` with at least one), and add `schemas/adopt.schema.json`. Document the
+  `adopt` exit codes in `docs/exit-codes.md`.
 - [ ] T027 [US2] Add data-model.md `NextStepKind::Adopt` in `crates/plumb-core/src/status.rs`
   (FR-015), with the same `mcp_tools.rs` and `mcp/tools.rs` additions as T015, and regenerate
   the affected schemas.
@@ -279,16 +288,20 @@ binary, and one source feeds every channel.
   add `--install`, `--check` and `--home` (data-model.md `Command.Skill.install`,
   `Command.Skill.check`, `Command.Skill.home`; FR-024, FR-025). Results use data-model.md
   `SkillResult.files` with the six install `action` values, and `SkillResult.check`. Extend
-  `schemas/skill.schema.json`.
+  `schemas/skill.schema.json`, and document the install and check exit codes in
+  `docs/exit-codes.md`.
 - [ ] T035 [US3] Write the full bodies of `crates/plumb-core/src/skills/relate.md`, `edit.md` and
-  `maintain.md` (FR-020). Add the pointer sentence to the onboarding section in
+  `maintain.md` (FR-020). Add the install-check rule to the preamble (FR-021), and the
+  `plumb skill --install` step to `onboard.md`. Add the pointer sentence to the onboarding section in
   `crates/plumb-core/src/guide.rs` (FR-026).
 - [ ] T036 [US3] Update the docs:
   - regenerate `docs/onboarding.md` from `plumb skill onboard`;
   - in `README.md`, add `plumb skill --install` as install step 7, and make "Set up" point to
     `plumb skill onboard`, `plumb init` and `plumb adopt` instead of writing `plumb.toml` by
-    hand (README added to the scanned texts);
-  - add a "User-level skills" section to `docs/hosts.md` and `docs/claude-code.md`.
+    hand;
+  - add a "User-level skills" section to `docs/hosts.md` and `docs/claude-code.md`. For each
+    host, state whether user-level `.agents/skills` or `.claude/skills` loading is documented
+    or unverified (as 005 states gaps).
 
 **Checkpoint**: US1–US3 pass independently; SC-002, SC-003 and SC-006 hold.
 
@@ -327,15 +340,13 @@ binary, and one source feeds every channel.
 
 - [ ] T040 [P] Add `draft::build` bench cases in `crates/plumb-core/benches/wallclock.rs` and
   `instructions.rs`, and record the SC-005 result in `docs/benchmarks.md`.
-- [ ] T041 [P] Document the `init`, `adopt` and `skill` exit codes and the `schema.draft` rule in
-  `docs/exit-codes.md`.
-- [ ] T042 Write the `CHANGELOG.md` entry, covering:
+- [ ] T041 Write the `CHANGELOG.md` entry, covering:
   - the new commands;
   - `schema.draft`;
   - the no-corpus sentence;
   - the repository skill pointer (rerun `plumb plugin` or `plumb guide`, as the spec's
     clarifications say).
-- [ ] T043 Run quickstart.md by hand on a fresh copy of the fixture and fix any divergence.
+- [ ] T042 Run quickstart.md by hand on a fresh copy of the fixture and fix any divergence.
 
 ---
 
