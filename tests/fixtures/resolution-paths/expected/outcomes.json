@@ -1,0 +1,334 @@
+{
+  "schema": "plumb.toml",
+  "rows": [
+    {
+      "row": "P1",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 11,
+      "column": 9,
+      "text": "docs/decisions.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-billing-decisions",
+      "status": "unlinked"
+    },
+    {
+      "row": "P2",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 12,
+      "column": 14,
+      "text": "docs/decisions.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-decisions",
+      "status": "marked"
+    },
+    {
+      "row": "P3",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 38,
+      "column": 43,
+      "text": "docs/decisions.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#reference",
+      "target": "doc-billing-decisions",
+      "status": "unlinked"
+    },
+    {
+      "row": "P4",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 13,
+      "column": 28,
+      "text": "/docs/decisions.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-decisions",
+      "status": "unlinked"
+    },
+    {
+      "row": "P5",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 14,
+      "column": 19,
+      "text": "../decisions.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-billing-decisions",
+      "status": "unlinked"
+    },
+    {
+      "row": "P6",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 15,
+      "column": 16,
+      "text": "./invoicing.md",
+      "outcome": "self"
+    },
+    {
+      "row": "P7",
+      "file": "services/billing/CLAUDE.md",
+      "line": 11,
+      "column": 7,
+      "text": "CLAUDE.md",
+      "outcome": "ambiguous",
+      "source": "agent-billing#layout",
+      "candidates": [
+        {
+          "path": "CLAUDE.md",
+          "address": "agent-root",
+          "link_command": "plumb link agent-billing#layout see-also agent-root"
+        },
+        {
+          "path": "services/billing/CLAUDE.md",
+          "address": "agent-billing",
+          "link_command": null
+        }
+      ]
+    },
+    {
+      "row": "P8",
+      "file": "services/billing/CLAUDE.md",
+      "line": 13,
+      "column": 37,
+      "text": "CLAUDE.md",
+      "outcome": "ambiguous",
+      "source": "agent-billing#layout",
+      "candidates": [
+        {
+          "path": "CLAUDE.md",
+          "address": "agent-root",
+          "link_command": "plumb link agent-billing#layout see-also agent-root"
+        },
+        {
+          "path": "services/billing/CLAUDE.md",
+          "address": "agent-billing",
+          "link_command": null
+        }
+      ]
+    },
+    {
+      "row": "P9",
+      "file": "services/billing/CLAUDE.md",
+      "line": 15,
+      "column": 26,
+      "text": "CLAUDE.md",
+      "outcome": "mention",
+      "source": "agent-billing#layout",
+      "target": "agent-root",
+      "status": "marked"
+    },
+    {
+      "row": "P10",
+      "file": "services/billing/CLAUDE.md",
+      "line": 17,
+      "column": 15,
+      "text": "CLAUDE.md",
+      "outcome": "self",
+      "marker_used": true
+    },
+    {
+      "row": "P11",
+      "file": "CLAUDE.md",
+      "line": 8,
+      "column": 7,
+      "text": "CLAUDE.md",
+      "outcome": "self"
+    },
+    {
+      "row": "P12",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 16,
+      "column": 22,
+      "text": "docs/guide/invoicing.md",
+      "outcome": "ambiguous",
+      "source": "doc-billing-invoicing#decisions",
+      "candidates": [
+        {
+          "path": "docs/guide/invoicing.md",
+          "address": "doc-invoicing",
+          "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-invoicing"
+        },
+        {
+          "path": "services/billing/docs/guide/invoicing.md",
+          "address": "doc-billing-invoicing",
+          "link_command": null
+        }
+      ]
+    },
+    {
+      "row": "P13",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 17,
+      "column": 14,
+      "text": "docs/policies.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-policies",
+      "status": "unlinked"
+    },
+    {
+      "row": "P14",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 18,
+      "column": 17,
+      "text": "docs/shared.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-services-shared",
+      "status": "unlinked"
+    },
+    {
+      "row": "P15",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 19,
+      "column": 11,
+      "text": "docs/common.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-billing-common",
+      "status": "unlinked"
+    },
+    {
+      "row": "P16",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 20,
+      "column": 20,
+      "text": "docs/common.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-services-common",
+      "status": "marked"
+    },
+    {
+      "row": "P17",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 21,
+      "column": 29,
+      "text": "docs/decisions.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-billing-decisions",
+      "status": "unlinked"
+    },
+    {
+      "row": "P18",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 22,
+      "column": 24,
+      "text": "docs/decisions.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-billing-decisions",
+      "status": "unlinked"
+    },
+    {
+      "row": "P19",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 23,
+      "column": 32,
+      "text": "../decisions.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-billing-decisions#adr-log",
+      "status": "unlinked"
+    },
+    {
+      "row": "P20",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 24,
+      "column": 11,
+      "text": "my%20notes.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-billing-notes",
+      "status": "unlinked"
+    },
+    {
+      "row": "P21",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 25,
+      "column": 18,
+      "text": "%2E%2E/decisions.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-billing-decisions",
+      "status": "unlinked"
+    },
+    {
+      "row": "P22",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 26,
+      "column": 32,
+      "text": "docs/notes.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-notes",
+      "status": "unlinked"
+    },
+    {
+      "row": "P23",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 27,
+      "column": 15,
+      "text": "docs/decisions.md:12",
+      "outcome": "nothing"
+    },
+    {
+      "row": "P23",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 27,
+      "column": 42,
+      "text": "docs/*.md",
+      "outcome": "nothing"
+    },
+    {
+      "row": "P23",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 31,
+      "column": 2,
+      "text": "docs/decisions.md",
+      "outcome": "nothing",
+      "note": "inside a fenced code block"
+    },
+    {
+      "row": "P24",
+      "file": "services/billing/CLAUDE.md",
+      "line": 19,
+      "column": 13,
+      "text": "docs/decisions.md",
+      "outcome": "mention",
+      "source": "agent-billing#layout",
+      "target": "doc-billing-decisions",
+      "status": "unlinked"
+    },
+    {
+      "row": "P25",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 28,
+      "column": 26,
+      "text": "docs/decisions.md",
+      "outcome": "mention",
+      "source": "doc-billing-invoicing#decisions",
+      "target": "doc-billing-decisions",
+      "status": "marked"
+    }
+  ],
+  "unused_markers": [
+    {
+      "path": "services/billing/docs/guide/invoicing.md",
+      "line": 21,
+      "target": "doc-policies",
+      "scope": "block",
+      "reason": "covers-nothing",
+      "row": "P17"
+    },
+    {
+      "path": "services/billing/docs/guide/invoicing.md",
+      "line": 28,
+      "target": "doc-decisions",
+      "scope": "block",
+      "reason": "covers-nothing",
+      "row": "P25"
+    }
+  ]
+}

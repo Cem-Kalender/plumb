@@ -1,0 +1,38 @@
+schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md"]
+
+[doc_types.instructions]
+description = "Agent instruction file (CLAUDE.md) of the repository or of a sub-project."
+id_prefix = "agent"
+dir = "."
+[doc_types.instructions.fields.title]
+description = "What the instructions cover."
+required = true
+kind = "string"
+
+[doc_types.doc]
+description = "A document of the repository or of a sub-project: a decision log, a policy, a guide."
+id_prefix = "doc"
+dir = "."
+[doc_types.doc.fields.title]
+description = "Document title."
+required = true
+kind = "string"
+
+[ref_types.requires]
+description = "The source is only correct if the target stays as it is."
+class = "hard"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"
+
+[mentions]
+addresses = "see-also"
+path_roots = [
+  { dir = "services", description = "Services area; its documents write paths relative to services." },
+  { dir = "services/billing", description = "Billing service sub-project; its instruction file and docs write paths relative to services/billing." },
+]
