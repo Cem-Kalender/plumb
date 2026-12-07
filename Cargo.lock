@@ -785,6 +785,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "plumb-related"
+version = "0.1.7"
+dependencies = [
+ "plumb-core",
+ "rayon",
+ "serde",
+]
+
+[[package]]
 name = "ppv-lite86"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"

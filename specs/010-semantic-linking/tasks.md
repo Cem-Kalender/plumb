@@ -28,7 +28,7 @@ cold storage); run the lead's confidentiality grep before every commit.
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `crates/plumb-related/` (Cargo.toml with `plumb-core`, `serde`, `rayon`;
+- [X] T001 Create `crates/plumb-related/` (Cargo.toml with `plumb-core`, `serde`, `rayon`;
   `src/lib.rs` empty modules per plan.md) and add it to the workspace `Cargo.toml` members
   (research R1, R6).
 - [ ] T002 [P] `crates/plumb/tests/guard_010.rs` and `guard_010.golden`, blessed on unchanged code
@@ -39,7 +39,7 @@ cold storage); run the lead's confidentiality grep before every commit.
   document per fixture with any line starting ``Semantic candidates: `plumb related `` removed
   (FR-027 is the only allowed change), as FNV-1a hashes with the version normalized (spec FR-060,
   SC-007). Green through every phase without re-blessing.
-- [ ] T003 [P] `crates/plumb/tests/boundary_010.rs`: asserts `plumb-core`'s `Cargo.toml` has no
+- [X] T003 [P] `crates/plumb/tests/boundary_010.rs`: asserts `plumb-core`'s `Cargo.toml` has no
   `plumb-related` dependency and that `crates/plumb/src/commands/` and `crates/plumb/src/mcp/`
   name `plumb_related` only in `related.rs`, `sections.rs` and the MCP dispatch of those two tools
   (spec FR-036, research R1).
