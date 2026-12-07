@@ -40,12 +40,12 @@ at a position when both contain it and A ⊊ B on the corpus (document sets as s
 is a strict part of its document; ranges of one document by containment). Spec FR-022 gives the
 numberings read at a key token.
 
-**`numbering.unknown-bind`**: per (numbering, entry) with an empty region, in that order; path
-`plumb.toml`, line 1, value the entry; message "`binds` entry `<entry>` of numbering `<name>`
-names no part of the corpus: <reason>" (reasons: "no document has the ID `<id>`", "`<id>`
-declares no anchor `<anchor>` (or declares it twice)", "`<id>` is not a unique document ID", "no
-corpus file matches it"); fix "set
-`binds` of [numberings.<name>] to a document, section, glob or type of the corpus, or remove the
+**`numbering.unknown-bind`**: one per (numbering, entry) with an empty region, sorted with every
+other finding (`sort_findings`: path, line, rule, value, message); path `plumb.toml`, line 1,
+value the entry; message "`binds` entry `<entry>` of numbering `<name>` names no part of the
+corpus: <reason>" (reasons: "no document has the ID `<id>`", "`<id>` declares no anchor
+`<anchor>` (or declares it twice)", "`<id>` is not a unique document ID", "no corpus file matches
+it"); fix "set `binds` of [numberings.<name>] to a document, section, glob or type of the corpus, or remove the
 entry"; hint the closest document ID or anchor (`null` for glob and type entries).
 
 **`citation.ambiguous`**: per ambiguous key occurrence with a candidate of a numbering with

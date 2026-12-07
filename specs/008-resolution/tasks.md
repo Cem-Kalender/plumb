@@ -29,7 +29,7 @@ the lead's confidentiality grep before every commit.
 
 ## Phase 1: Setup
 
-- [ ] T001 `crates/plumb/tests/guard_008.rs` and `guard_008.golden`, blessed on unchanged code
+- [x] T001 `crates/plumb/tests/guard_008.rs` and `guard_008.golden`, blessed on unchanged code
   (`PLUMB_GUARD_008_BLESS=1`, as `guard_007`): for every pre-008 fixture corpus (`tests/fixtures/**`
   with a `plumb.toml`, `resolution-*` excluded) the JSON output and exit code of `validate`,
   `graph`, `mentions --all`, `status`, `guide` and `lock` (temporary copy) as FNV-1a hashes with
@@ -40,7 +40,7 @@ the lead's confidentiality grep before every commit.
   or listed 0.1.7 form (spec FR-040, SC-005). Blessed on 0.1.6 code, so the corpora include
   009's `draft-schema/*` and the `guide/*` goldens with the onboard pointer. Green through every
   later phase without re-blessing; T030 makes it strict.
-- [ ] T002 Before T001: confirm research R1 on parsed corpora; write the hand-reviewed list (fixture,
+- [x] T002 Before T001: confirm research R1 on parsed corpora; write the hand-reviewed list (fixture,
   file, line, column, 0.1.4 (= 0.1.6) and 0.1.7 outcome, class C1–C6, derived fields) to
   `crates/plumb/tests/guard_008.expected`; update research R1 if it differs. Also survey the
   `agent-ready` corpus as `crates/plumb/tests/agent_ready_e2e.rs` builds it (`plumb init` plus

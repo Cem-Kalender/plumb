@@ -102,8 +102,8 @@ pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
 }
 
 /// 008 FR-024 (contracts/schema-toml.md `numbering.unknown-bind`): one finding per (numbering,
-/// entry) of `binds` whose region is empty, in (numbering, entry) order, with the closest
-/// document ID or anchor as the hint for `doc:` entries.
+/// entry) of `binds` whose region is empty, with the closest document ID or anchor as the hint
+/// for `doc:` entries. Output order is `sort_findings`', as for every other finding.
 fn unknown_binds(corpus: &Corpus, parsed: &Parsed, toml: &RelPath, out: &mut Vec<Pending>) {
     use crate::bindings::{Unbound, region};
     let docs = &parsed.documents;
