@@ -71,7 +71,9 @@ cold storage); run the lead's confidentiality grep before every commit.
 - [ ] T007 [P] [US1] `crates/plumb/tests/cli_anchor.rs`: text and JSON goldens for A1, A2, A6,
   A12; exit codes 0/1; MCP `anchor` equal to the CLI; `plumb validate` after each success reports
   no new finding (SC-001); `rename-id` of an anchor created by the command (FR-008).
-- [ ] T008 [US1] `crates/plumb-core/src/edit/anchor.rs` (research R8): scope resolution, heading
+- [ ] T008 [US1] `crates/plumb-core/src/edit/anchor.rs` (research R8; data-model.md
+  `AnchorResult.address`, `AnchorResult.path`, `AnchorResult.line`, `AnchorResult.created`,
+  `AnchorResult.refused`): scope resolution, heading
   candidates by text and `--line`, name derivation and free suffix (FR-004), `--anchor`
   (FR-005), insertion through `EditPlan` (FR-006), refusals (FR-002, FR-003); register in
   `edit/mod.rs`.
@@ -101,10 +103,11 @@ FR-001–FR-008 and rows A1–A22; merge into the feature branch only after it p
 - [ ] T012 [US2] `crates/plumb-core/src/skills/relate.md`, `onboard.md`, `docs/onboarding.md`: the
   one-sentence pointer, tightening existing wording to stay under the cap with every rule kept;
   the reviewer compares old and new sentence by sentence (FR-026).
-- [ ] T013 [US2] After T009 and T020: `crates/plumb/tests/shipped_text_commands.rs` covers every
+- [ ] T013 [US2] After T009, T018 and T021: `crates/plumb/tests/shipped_text_commands.rs` covers every
   command in `discover` (FR-026, SC-002).
 
-**Checkpoint (build-review)**: T010 and T013 green; review of the skill text against FR-020–FR-026
+**Checkpoint (build-review)**: T010 green for the text; the checkpoint closes when T013 is green
+(after US1 and US3's T018/T021 land); review of the skill text against FR-020–FR-026
 and the tightened passages; merge only after it passes.
 
 ---
@@ -125,29 +128,32 @@ and the tightened passages; merge only after it passes.
   `graph`, `lock --check` byte-identical before and after (US3 scenario 5).
 - [ ] T017 [P] [US3] `crates/plumb-related/src/detln.rs` with tests against a table of exact
   values (research R4).
-- [ ] T018 [US3] `crates/plumb-related/src/segments.rs`: segments, owners, prose from T004's
+- [ ] T018 [P] [US3] `crates/plumb-core/src/notlinks.rs` related records (research R9,
+  data-model.md "Notlink record"); `crates/plumb/src/commands/notlink.rs` `--related`; MCP
+  `notlink.related`; `crates/plumb/tests/cli_notlink.rs` first: add, refuse unknown address,
+  `--text` with `--related` is exit 2, `--prune` keeps a resolving record, mention readers ignore
+  it (FR-024, FR-060).
+- [ ] T019 [US3] `crates/plumb-related/src/segments.rs`: segments, owners, prose from T004's
   ranges, words with the name folding (spec Terms; research R2, R3); data-model.md
   `Segment.address`, `Segment.within`, `Segment.anchor_command` (with `--line` when the heading
-  text repeats in `within`).
-- [ ] T019 [US3] `crates/plumb-related/src/index.rs` (inverted index, stop words, boilerplate,
+  text repeats in `within`), `Segment.level`, `Segment.lines`, `Segment.heading_path`.
+- [ ] T020 [US3] `crates/plumb-related/src/index.rs` (inverted index, stop words, boilerplate,
   BM25, two-word minimum; FR-032, research R6, R7) and `signals.rs` (mention, vocabulary,
-  neighbourhood, schema; FR-033), exclusion (FR-031, reading `plumb.notlinks` related records).
-- [ ] T020 [US3] `crates/plumb-related/src/rank.rs` (fusion, tie-breaks, `--limit`, 6-decimal
-  strings; FR-034, FR-035); `crates/plumb/src/commands/related.rs`, `cli.rs`, `render.rs`; MCP
+  neighbourhood, schema; FR-033), exclusion (FR-031; related records from T018), filling
+  data-model.md `RelatedEntry.families` and `RelatedResult.excluded`.
+- [ ] T021 [US3] `crates/plumb-related/src/rank.rs` (fusion, tie-breaks, `--limit`; FR-034,
+  FR-035): data-model.md `RelatedEntry.score` (6-decimal string), `RelatedResult.omitted`,
+  `RelatedResult.link_hint`; `crates/plumb/src/commands/related.rs`, `cli.rs`, `render.rs`; MCP
   tool `related`; `schemas/related.schema.json`.
-- [ ] T021 [US3] `crates/plumb-core/src/notlinks.rs` related records (research R9, data-model.md
-  "Notlink record"); `crates/plumb/src/commands/notlink.rs` `--related`; MCP `notlink.related`;
-  `crates/plumb/tests/cli_notlink.rs`: add, refuse unknown address, `--text` with `--related` is
-  exit 2, `--prune` keeps a resolving record, mention readers ignore it (FR-060).
 
-**Checkpoint (build-review)**: T015/T016/T021 green, T002/T003 green; review against FR-030–FR-036
+**Checkpoint (build-review)**: T015/T016/T018 green, T002/T003 green; review against FR-030–FR-036
 and rows R1–R25; merge only after it passes.
 
 ---
 
 ## Phase 6: User Story 4 — section export (P3)
 
-**Goal**: spec FR-040–FR-042. **Independent test**: spec US4. Starts when T018 lands.
+**Goal**: spec FR-040–FR-042. **Independent test**: spec US4. Starts when T019 lands.
 
 - [ ] T022 [P] [US4] `crates/plumb-related/tests/sections.rs`: one test per row X1–X10 on T014,
   asserting data-model.md `Segment.prose`, `Segment.signals`, `Segment.heading_path`,
@@ -155,8 +161,9 @@ and rows R1–R25; merge only after it passes.
   (SC-004); failing first.
 - [ ] T023 [P] [US4] `crates/plumb/tests/cli_sections.rs`: JSON golden, narrowing, `sections.unknown`,
   MCP `sections` equal to the CLI with `truncation`.
-- [ ] T024 [US4] `crates/plumb-related/src/sections.rs`, `crates/plumb/src/commands/sections.rs`,
-  `cli.rs`, `render.rs`; MCP tool `sections`; `schemas/sections.schema.json` (FR-040, FR-041).
+- [ ] T024 [US4] `crates/plumb-related/src/sections.rs`: data-model.md `Segment.prose`,
+  `Segment.signals`, `SectionsResult.skipped`; `crates/plumb/src/commands/sections.rs`, `cli.rs`,
+  `render.rs`; MCP tool `sections`; `schemas/sections.schema.json` (FR-040, FR-041).
 - [ ] T025 [US4] `docs/semantic-linking.md`: the export and the embedding recipe (FR-042), no
   model or network in plumb.
 
@@ -171,7 +178,7 @@ and rows R1–R25; merge only after it passes.
 - [ ] T026 [P] [US5] Fixture `tests/fixtures/semantic-gold/` (≥ 40 synthetic documents, invented
   domain) and `expected/gold.json` (data-model.md "Gold truth"), classes E1–E5 with ≥ 3 instances
   each, no planted link declared; reviewed by hand (FR-050).
-- [ ] T027 [US5] After T020: `crates/plumb/tests/semantic_eval.rs` (research R10): one test per
+- [ ] T027 [US5] After T021: `crates/plumb/tests/semantic_eval.rs` (research R10): one test per
   row E1–E5 asserting the class expectation, the per-layer table printed, SC-005 floors asserted,
   optional L2 from `PLUMB_EVAL_EMBEDDINGS`, agent judgments scored from `judgments.json` when
   present (FR-051).
@@ -200,15 +207,15 @@ and rows R1–R25; merge only after it passes.
 
 ## Dependencies
 
-- T001 → T003, T018–T024; T004 → T018; T002 before any story change.
-- US1 (T005–T009) independent of US3; US2's T013 needs T009 and T020.
-- US4 needs T018 (segments); US5's T027 needs T020.
+- T001 → T003, T017–T024; T004 → T019; T018 → T020; T002 before any story change.
+- US1 (T005–T009) independent of US3; US2's T013 needs T009, T018 and T021.
+- US4 needs T019 (segments); US5's T027 needs T021.
 - Polish after every story checkpoint.
 
 ## Parallel examples
 
 - After T004: T005, T006, T007 (US1) ∥ T010, T011 (US2) ∥ T014, T015, T016, T017 (US3) ∥ T026 (US5).
-- US4: T022 ∥ T023 once T018 lands.
+- US3: T017 ∥ T018 ∥ T019. US4: T022 ∥ T023 once T019 lands.
 - Polish: T029 ∥ T030 ∥ T031.
 
 ## Implementation strategy

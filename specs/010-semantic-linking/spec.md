@@ -234,11 +234,11 @@ reported, never changed; anything not exactly one anchorable heading is refused.
   unambiguous ID; the candidates are the top-level headings of level 2–6 inside the scope's range
   whose heading text (008/FR-030's rendered, collapsed, trimmed text) equals `<heading>`
   byte-exact, narrowed by `--line` to the heading starting on that line.
-- **FR-002**: Exactly one candidate MUST be anchored; none is `anchor.no-heading` (hint: the
-  closest heading text in the scope, `hints::closest`); several is `anchor.ambiguous-heading`
-  listing each line and its command with `--line`. A heading nested in a container, or matching
-  only at level 1, is `anchor.not-a-section` resp. `marker.level1`. Refusals exit 1 and write
-  nothing (as `plumb link`).
+- **FR-002**: Exactly one candidate MUST be anchored; several is `anchor.ambiguous-heading`
+  listing each line and its command with `--line`. With no candidate: if a heading with that text
+  exists in the scope inside a container, `anchor.not-a-section`; else if one exists at level 1,
+  `marker.level1`; else `anchor.no-heading` (hint: the closest heading text in the scope,
+  `hints::closest`). Refusals exit 1 and write nothing (as `plumb link`).
 - **FR-003**: An already anchored candidate MUST be reported with its address and `created:
   false`, exit 0, nothing written; `--anchor` naming another value is then
   `anchor.exists`, exit 1.
@@ -308,7 +308,8 @@ shipped skill stays under the cap.
 - **FR-023**: To link a section that has no address the agent MUST run the candidate's
   `anchor_command` (US1), then `plumb link` with section addresses where only that part matters.
 - **FR-024**: A rejected candidate MUST be recorded with `plumb notlink <subject> <candidate>
-  --related --reason <why>` (D2), so no agent proposes it again.
+  --related --reason <why>` (D2), so no agent proposes it again; both addresses must resolve
+  (else `notlink.unknown`), the pair need not be currently listed.
 - **FR-025**: Reading budget priority MUST be stated: the subject's own candidates first; then
   documents `plumb coverage` reports as gaps; then hubs (most incoming references in `plumb
   graph`); stop when the user's budget or the candidate list is exhausted, and report what was
@@ -342,13 +343,14 @@ with fixed tie-breaks.
   (df + 0.5))`) summed over shared words; a candidate with fewer than two distinct shared words
   has no lexical evidence. Reasons list the shared words by contribution (at most 5).
 - **FR-033**: **mention**: the subject range mentions the candidate's node (or the candidate the
-  subject) by any 003–008 mention, linked or not excluded by FR-031; score = number of such
-  occurrences. **vocabulary**: keys (006) and terms (001) that both sides cite or define, scored
+  subject) by any 003–008 mention that FR-031 does not exclude (a linked mention's pair is excluded);
+  score = number of such occurrences. **vocabulary**: keys (006) and terms (001) that both sides cite or define, scored
   by Σ ln(N / segments citing or defining it). **neighbourhood**: targets both reference
   (coupling) and sources referencing both (co-citation), at node level, scored by Σ ln(N /
   in-degree resp. out-degree). **schema**: a `min` constraint (001) from the subject's type to
-  the candidate's type or back; score 2 when the subject has fewer such references than `min`,
-  else 1. Anchor names, IDs and link destinations are never words; they enter only through
+  the candidate's type or back; score 2 when the constrained side has fewer references matching
+  the constraint's selector (reference type or class) to documents of the other type than
+  `min`, else 1. Anchor names, IDs and link destinations are never words; they enter only through
   these families.
 - **FR-034**: Each family MUST rank the candidates with evidence by its score (descending, then
   path, then line); a candidate's **score** is Σ over families of 1 / (60 + rank). The list is
@@ -456,11 +458,13 @@ recorded.
 - **FR-060**: For every existing command and MCP tool, output and exit codes MUST be
   byte-identical to 0.1.7's, except: `skill` list and `skill --install` (US2), MCP `tools/list`
   (three new tools), the `relate` and `onboard` bodies (FR-026), `notlink` (accepts `--related`)
-  and `mentions`' unused-record counts (a `related` record is never an unused mention record).
+  and `plumb.notlinks` readers (a `related` record is never counted as an unused mention
+  record, so `mentions` counts stay as in 0.1.7).
 - **FR-061**: New JSON results (`anchor`, `related`, `sections`) MUST carry format 1 and committed
   schemas in `schemas/`; the new refusal codes (`anchor.no-heading`, `anchor.ambiguous-heading`,
   `anchor.not-a-section`, `anchor.name-required`, `anchor.exists`, `anchor.no-document`,
-  `related.no-subject`, `sections.unknown`) are not validation rules; `anchor.format`,
+  `related.no-subject`, `sections.unknown`, `notlink.unknown` for a `--related` address that
+  does not resolve) are not validation rules; `anchor.format`,
   `anchor.duplicate` and `marker.level1` keep their 001 meaning.
 - **FR-062**: All output MUST be deterministic: byte-identical across runs, file orders and 1/8
   threads; no LLM, embeddings, network, clock or randomness.
@@ -489,7 +493,8 @@ recorded.
 - **SC-002** (US2): `discover` contains every FR-020–FR-025 step; 100% of commands in shipped
   text pass `plumb check`; every shipped body < 9,000 characters.
 - **SC-003** (US3): 100% of R-rows give their outcome; 0 already-linked or rejected pairs listed;
-  `validate`, `graph`, `lock`, `stale`, `impact` byte-identical with and without the crate built.
+  `validate`, `graph`, `lock`, `stale`, `impact` byte-identical before and after `related` and
+  `sections` runs, and equal to 0.1.7's on every pre-010 fixture.
 - **SC-004** (US4): 100% of X-rows give their outcome; every listed `anchor_command` succeeds when
   run on a copy of the fixture.
 - **SC-005** (US5): on the gold corpus, L1 recall@10 ≥ 90% for E1 and ≥ 80% for E2; E5 decoys

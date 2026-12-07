@@ -25,7 +25,7 @@ and an integration test harness. Tests first, one per edge-case row (`a01_…`, 
 **Project Type**: CLI plus libraries (Cargo workspace).
 **Performance Goals**: spec FR-063; `bench-gate` 3% `ir`.
 **Constraints**: spec FR-060–FR-062 (byte identity, determinism across platforms).
-**Scale/Scope**: 3 commands, 3 MCP tools, 1 skill, 8 refusal codes, 1 record kind; FR-001–FR-064.
+**Scale/Scope**: 3 commands, 3 MCP tools, 1 skill, 9 refusal codes, 1 record kind; FR-001–FR-064.
 
 ## Constitution Check
 
