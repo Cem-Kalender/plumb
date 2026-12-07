@@ -33,6 +33,12 @@
 //! 009 (T040): `draft_build_2000`, the draft `plumb.toml` of `plumb init` (`draft::build`) from
 //! the frontmatter facts of `plumb_fixtures::generate(1, 2000)`, read in the argument.
 //!
+//! 008 (T031, FR-044, research R7): `resolution_paths`, the full mentions scan of
+//! `plumb_fixtures::onboarding(1, 2000)` with two path roots and ten path-index documents (1,000
+//! paths, 5% unresolved); `resolution_binds`, the same scan with `binds` on its three numberings;
+//! `resolution_titles_spans`, the same scan plus 200 notes of ten anchored common-title sections
+//! each, with heading titles as names and `code_spans = true`.
+//!
 //! 004 (T064, SC-006): `view_2000`, the view build with layout, body trees and the data block, on
 //! `plumb_fixtures::generate(1, 2000)`.
 
@@ -641,6 +647,193 @@ fn draft_build_2000(input: plumb_core::draft::Input) -> usize {
     black_box(plumb_core::draft::build(black_box(&input)).0.len())
 }
 
+/// 008 T031 (FR-044, research R7): the onboarding corpus with two path roots, `policies` and
+/// `procedures`, and ten path-index documents (five below the `policies` root, five in `docs/`),
+/// each listing 100 paths written from the corpus root: 950 name corpus files, 50 (5%) name no
+/// file. Each path below a root is tried against the writing file's folder, each root and the
+/// corpus root.
+fn resolution_paths_corpus() -> Corpus {
+    let o = plumb_fixtures::onboarding(1, 2000);
+    let g = o.generated;
+    let schema = g.schema.replacen(
+        "names = [\"label\"]\n",
+        "names = [\"label\"]\npath_roots = [\n  { dir = \"policies\", description = \"Policies; paths relative to policies.\" },\n  { dir = \"procedures\", description = \"Procedures; paths relative to procedures.\" },\n]\n",
+        1,
+    );
+    assert_ne!(schema, g.schema, "the onboarding schema declares names");
+    let mut c = Corpus::new(parse_schema(&schema).expect("onboarding schema with path roots"));
+    let targets: Vec<&String> = g
+        .files
+        .keys()
+        .filter(|p| p.contains('/') && p.ends_with(".md"))
+        .collect();
+    assert!(targets.len() >= 950, "enough corpus files to name");
+    for (p, t) in &g.files {
+        c.insert_file(RelPath::new(p).expect("generated path"), t);
+    }
+    let mut next = 0usize;
+    for i in 0..10 {
+        let (path, id, ty) = if i < 5 {
+            (
+                format!("policies/path-index-{i}.md"),
+                format!("policies-path-index-{i}"),
+                "policy",
+            )
+        } else {
+            (
+                format!("docs/path-index-{i}.md"),
+                format!("register-path-index-{i}"),
+                "register",
+            )
+        };
+        let mut text =
+            format!("---\nid: {id}\ntype: {ty}\ntitle: Path index {i}\n---\n# Path index {i}\n\n");
+        for j in 0..100 {
+            if j % 20 == 19 {
+                text.push_str(&format!("- `rules/retired-{i}-{j:03}.md` was retired.\n"));
+            } else {
+                let t = targets[(next * 7) % targets.len()];
+                next += 1;
+                text.push_str(&format!("- `{t}` describes this area.\n"));
+            }
+        }
+        c.insert_file(RelPath::new(&path).expect("index path"), &text);
+    }
+    c.lock = Some(read_lock(&g.lock).0);
+    c.lock_text = Some(g.lock);
+    c.snapshot = Some(g.snapshot);
+    c
+}
+
+// 008 T031: `plumb mentions --all` core work with path roots, 1,000 written paths and their 50
+// unresolved paths (the review's suggestions, one scan).
+#[library_benchmark]
+#[bench::files_2000(resolution_paths_corpus())]
+fn resolution_paths(c: Corpus) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    let (m, u, p) = plumb_core::mentions::all_suggestions(c, &parsed);
+    black_box(m.len() + u.len() + p.len())
+}
+
+/// 008 T031: the onboarding corpus with `binds` on all three numberings: `adr` bound to the
+/// policies and the procedures (`type:policy`, `procedures/**`), `b-policies` to `type:policy`
+/// and `b-procedures` to `procedures/**`, so every key token in a policy or a procedure takes
+/// the region test of each binding numbering whose pattern matches it.
+fn resolution_binds_corpus() -> Corpus {
+    let o = plumb_fixtures::onboarding(1, 2000);
+    let g = o.generated;
+    let mut schema = g.schema.clone();
+    for (registers, binds) in [
+        (
+            "registers = [\"register-decisions\"]\n",
+            "binds = [\"type:policy\", \"procedures/**\"]\n",
+        ),
+        (
+            "registers = [\"register-policy-checks\"]\n",
+            "binds = [\"type:policy\"]\n",
+        ),
+        (
+            "registers = [\"register-procedure-checks\"]\n",
+            "binds = [\"procedures/**\"]\n",
+        ),
+    ] {
+        let with = schema.replacen(registers, &format!("{registers}{binds}"), 1);
+        assert_ne!(with, schema, "the onboarding schema declares {registers}");
+        schema = with;
+    }
+    let mut c = Corpus::new(parse_schema(&schema).expect("onboarding schema with binds"));
+    for (p, t) in &g.files {
+        c.insert_file(RelPath::new(p).expect("generated path"), t);
+    }
+    c.lock = Some(read_lock(&g.lock).0);
+    c.lock_text = Some(g.lock);
+    c.snapshot = Some(g.snapshot);
+    c
+}
+
+// 008 T031: `plumb mentions --all` core work with key bindings (every key mention and undefined
+// citation of the three bound numberings).
+#[library_benchmark]
+#[bench::files_2000(resolution_binds_corpus())]
+fn resolution_binds(c: Corpus) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    let (m, u, p) = plumb_core::mentions::all_suggestions(c, &parsed);
+    black_box(m.len() + u.len() + p.len())
+}
+
+/// The ten common section titles of every note of [`resolution_titles_spans_corpus`].
+const COMMON_TITLES: [&str; 10] = [
+    "Overview",
+    "Background",
+    "Scope",
+    "Decision",
+    "Status",
+    "Consequences",
+    "Risks",
+    "Open questions",
+    "References",
+    "Next steps",
+];
+
+/// 008 T031 (the US4 review scenario): the onboarding corpus plus 200 notes, each with ten
+/// anchored sections under the same common titles and one anchored section with a title of its
+/// own; `names` adds `{ headings = true, case = "ignore" }` and `code_spans = true`. Each section
+/// writes common titles in prose and in code spans (ambiguous names), a code span holding a
+/// corpus path, and the previous note's own title (a name mention).
+fn resolution_titles_spans_corpus() -> Corpus {
+    let o = plumb_fixtures::onboarding(1, 2000);
+    let g = o.generated;
+    let schema = g.schema.replacen(
+        "names = [\"label\"]\n",
+        "names = [\"label\", { headings = true, case = \"ignore\" }]\ncode_spans = true\n",
+        1,
+    );
+    assert_ne!(schema, g.schema, "the onboarding schema declares names");
+    let schema = format!(
+        "{schema}\n[doc_types.note]\ndescription = \"Working notes.\"\nid_prefix = \"note\"\ndir = \"notes\"\n[doc_types.note.fields.title]\ndescription = \"Short title.\"\nrequired = true\nkind = \"string\"\n"
+    );
+    let mut c = Corpus::new(parse_schema(&schema).expect("onboarding schema with headings"));
+    for (p, t) in &g.files {
+        c.insert_file(RelPath::new(p).expect("generated path"), t);
+    }
+    for n in 0..200usize {
+        let mut text =
+            format!("---\nid: note-{n:04}\ntype: note\ntitle: Note {n}\n---\n# Note {n}\n\n");
+        for (k, title) in COMMON_TITLES.iter().enumerate() {
+            let anchor = title.to_lowercase().replace(' ', "-");
+            let other = COMMON_TITLES[(k + 3) % COMMON_TITLES.len()];
+            text.push_str(&format!(
+                "## {title}\n<!-- plumb:anchor {anchor} -->\n\nThe {other} part is kept short; see `{other}` and `docs/decisions.md` before the {title} review.\n"
+            ));
+            if n > 0 {
+                text.push_str(&format!("The Ledger summary {} still applies.\n", n - 1));
+            }
+            text.push('\n');
+        }
+        text.push_str(&format!(
+            "## Ledger summary {n}\n<!-- plumb:anchor ledger-summary -->\n\nNumbers of this note.\n"
+        ));
+        c.insert_file(
+            RelPath::new(&format!("notes/note-{n:04}.md")).expect("note path"),
+            &text,
+        );
+    }
+    c
+}
+
+// 008 T031: `plumb mentions --all` core work with heading titles as names and code spans read
+// (ambiguous common titles, name mentions, code spans matched whole).
+#[library_benchmark]
+#[bench::files_2200(resolution_titles_spans_corpus())]
+fn resolution_titles_spans(c: Corpus) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    let (m, u, p) = plumb_core::mentions::all_suggestions(c, &parsed);
+    black_box(m.len() + u.len() + p.len() + plumb_core::mentions::ambiguous_names(c, &parsed).len())
+}
+
 library_benchmark_group!(
     name = plumb,
     benchmarks = [
@@ -668,7 +861,10 @@ library_benchmark_group!(
         onboarding_apply_1500,
         register_precision_emphasis,
         register_precision_path_roots,
-        draft_build_2000
+        draft_build_2000,
+        resolution_paths,
+        resolution_binds,
+        resolution_titles_spans
     ]
 );
 

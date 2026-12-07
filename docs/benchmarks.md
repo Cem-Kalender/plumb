@@ -750,3 +750,64 @@ snapshot (5 document types, 9 `draft` entries, a 153 KB draft):
 
 Result: **pass**. The draft's size comes from the `[corpus]` entry that lists the files whose
 frontmatter `type` differs from their folder's type (every generated file).
+
+## Resolution fixes (008)
+
+### T031 — Polish: new gungraun cases and wall clock (2026-12-07)
+
+**New gungraun cases** (`crates/plumb-core/benches/instructions.rs`, spec 008 FR-044, research
+R7), each the `plumb mentions --all` core work (`mentions::all_suggestions`: every mention,
+undefined citation and unresolved path, one scan) on `plumb_fixtures::onboarding(1, 2000)`
+changed in the benchmark argument:
+
+- `resolution_paths`: two path roots (`policies`, `procedures`) and ten path-index documents
+  (five below the `policies` root, five in `docs/`), each listing 100 paths written from the
+  corpus root: 950 name corpus files, 50 (5%) name none. 1,892 path mentions (942 of the base
+  corpus), 56 unresolved paths (6 of the base corpus).
+- `resolution_binds`: `binds` on all three numberings (`adr` on `type:policy` and
+  `procedures/**`, `b-policies` on `type:policy`, `b-procedures` on `procedures/**`), so every key
+  token in a policy or procedure takes the region test; the outcome equals the base corpus's (563
+  key mentions, 70 undefined citations).
+- `resolution_titles_spans` (the US4 review scenario): 200 notes added, each with ten anchored
+  sections under the same ten common titles and one anchored title of its own, writing common
+  titles in prose and in code spans, a corpus path in a code span and the previous note's own
+  title; `names = ["label", { headings = true, case = "ignore" }]` and `code_spans = true`.
+  3,773 name mentions, 2,942 path mentions (2,000 from code spans), 523 ambiguous names.
+
+Their counts and the 3% `ir` gate on every existing case come from the CI `bench-gate` job
+(Linux, Valgrind); Valgrind is not available on the reference machine. The new cases have no
+merge-base baseline, so the gate records them; for schemas without the 008 keys the added work
+is an empty root list in path resolution, a `binds` test per numbering without bindings and no
+heading names or code-span scan.
+
+**Wall clock**, in memory (`Corpus::parse` + `mentions::all_suggestions`, release profile,
+median of 21 runs; Apple M5 Pro, rustc 1.100.0, load average 10–15):
+
+| Case | Median |
+|------|--------|
+| base onboarding corpus | 48.9 ms |
+| `resolution_paths` | 52.0 ms |
+| `resolution_binds` | 50.6 ms |
+| `resolution_titles_spans` | 778.4 ms |
+
+Breakdown of `resolution_titles_spans` (median of 7): the 200 notes with `names = ["label"]`,
+with or without `code_spans`: 59.6 ms; `{ headings = true }` (exact case): 80.6 ms;
+`{ headings = true, case = "ignore" }` without the notes: 618 ms, with 100/200/400 notes:
+688/730/925 ms. The cost is the case-`ignore` scan: every character whose lowercase is the first
+character of a folded name value starts a candidate lookup (`MentionIndex::best_at`), also
+inside a token, and heading titles make those first characters common letters.
+
+**End to end**, release binary, `plumb-fixtures generate --seed 1 --files 2000 --onboarding` on
+disk (`base`) and the same with `names = ["label", { headings = true, case = "ignore" }]` and
+`code_spans = true` (`headings`), median of 7 (hook: 11), load average 9–15:
+
+| Command | base | headings | Budget (006/FR-063) |
+|---------|------|----------|---------------------|
+| `plumb validate` | 184.5 ms | 186.6 ms | 2 s |
+| `plumb status` | 183.1 ms | 1,052.4 ms | — |
+| `plumb mentions --all` | 215.9 ms | 991.8 ms | — |
+| `plumb hook claude post-edit` (a policy edited, after `lock`) | 139.3 ms | 219.5 ms | 200 ms |
+
+Result: paths and bindings cost no measurable time. Case-`ignore` heading names are **open**:
+the post-edit hook exceeds 200 ms on this loaded machine and `status` and `mentions --all` take
+about five times as long; exact-case heading names and code spans stay within budget.

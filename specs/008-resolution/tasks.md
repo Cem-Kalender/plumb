@@ -176,7 +176,7 @@ S1–S10).
   in `crates/plumb/tests/determinism.rs` (after `sweep_009`) over the three fixtures and their
   variants (shuffled listing and `path_roots`, `binds`, `names` order; 1 and 8 threads) (FR-043,
   SC-007).
-- [ ] T031 [P] Benchmarks `resolution_paths`, `resolution_binds`, `resolution_titles_spans` in
+- [x] T031 [P] Benchmarks `resolution_paths`, `resolution_binds`, `resolution_titles_spans` in
   `crates/plumb-core/benches/instructions.rs` (research R7); `bench-gate` passes (FR-044); a
   "Resolution fixes (008)" section in `docs/benchmarks.md`, as 009's.
 - [x] T032 [P] `README.md` (the `mentions` and `notlink` rows of the command table: the new keys
