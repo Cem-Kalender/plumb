@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-07
 
-**Status**: Draft (open decisions listed under Clarifications; every other choice defaulted in
+**Status**: Clarified 2026-12-07 (owner decisions D1–D4 and three clarify answers; other choices in
 Assumptions)
 
 **Input**: User description: "Feature 010: help an agent find semantic relationships between a
@@ -61,6 +61,13 @@ schema authors, human reviewers, CI.
 
 - D1–D4 decided by the owner: the recommended option of each, as stated below. D5: 0.1.8;
   the timing of every release is the owner's call (0.1.7 is on hold).
+- Q: Should `plumb related` also work on the whole knowledge base at once? → A: Yes:
+  `plumb related --all [--limit n]` lists the top-n strongest unlinked pairs across the corpus,
+  same signals and exclusions, each pair once (FR-037).
+- Q: Should the post-edit hook show `related` candidates for an edited file? → A: One advisory
+  pointer line only, nothing computed (FR-027).
+- Q: Should the evaluation assert a minimum precision for `related`? → A: Yes: L1 precision@5 ≥
+  60% over E1 and E2 subjects, E4 decoys counting as misses (SC-005).
 
 ### Decisions
 
@@ -137,7 +144,10 @@ agent run on the US5 gold corpus follows it (US5).
    topic only), the instruction to choose the reference type from the repository skill's
    descriptions, the verifier step with the self-check fallback, and the priority order.
 3. **Given** `relate` and `onboard`, **Then** each points to `discover` in one sentence.
-4. **Given** any shipped skill body of 9,000 characters or more, **Then**
+4. **Given** an agent edits `policies/retention.md` (ID `policy-retention`), **Then** the post-edit
+   hook's output ends with ``Semantic candidates: `plumb related policy-retention` (skill
+   `discover`).`` and its exit code is unchanged; for a file without a usable ID no such line.
+5. **Given** any shipped skill body of 9,000 characters or more, **Then**
    `shipped_bodies_stay_under_the_text_cap` fails; **given** a command in `discover` that
    `plumb check` rejects, **Then** the shipped-text test fails (must fail)
 
@@ -217,8 +227,8 @@ asserts the SC-005 floors; `docs/semantic-linking.md` records the numbers.
    L2 (L1 + export recipe), per planted class.
 2. **Given** the gold truth file, **Then** every planted link class (E-rows) has at least three
    instances and every decoy class at least three.
-3. **Given** a change that drops L1 recall@10 on the rare-word or structure-only class below its
-   floor, **Then** the harness test fails (must fail)
+3. **Given** a change that drops L1 recall@10 on the rare-word or structure-only class, or L1
+   precision@5 over those subjects, below its floor, **Then** the harness test fails (must fail)
 
 ### Edge Cases
 
@@ -300,7 +310,8 @@ shipped skill stays under the cap.
   retriever, the `plumb sections` recipe; (c) read both ends of each candidate (the subject's
   section and the candidate's), never only the reasons.
 - **FR-021**: The rubric MUST classify each candidate: **reference** (one side's correctness
-  depends on, implements, constrains or derives from the other) → `plumb link`; **plain
+  depends on, implements, constrains or derives from the other) → `plumb link` from the
+  dependent side (source) to the side it depends on (target), whichever of the two is the subject; **plain
   mention** (the text names the other without depending on it) → mention marker; **topic only**
   (similar subject, no dependency) → reject. The reference type is chosen from the repository
   skill's reference-type descriptions; hard when a change in the target could make the source
@@ -323,6 +334,12 @@ shipped skill stays under the cap.
   stays equal to `onboard` (009); every shipped body stays under 9,000 characters (the existing
   test), shortened wording keeping every rule; every command in shipped text passes `plumb
   check` (008/FR-046's test). The passages shared with `plumb guide` are unchanged (008/FR-042).
+
+- **FR-027**: The post-edit hook (every host) MUST end its output for an edited file that is a
+  document with a usable ID with one advisory line naming the exact command and the skill:
+  ``Semantic candidates: `plumb related <id>` (skill `discover`).``; nothing is computed for
+  it (no index, no ranking), it never changes the hook's exit code or decision, and a file
+  without a usable ID gets no line.
 
 ### US3: related
 
@@ -369,6 +386,14 @@ with fixed tie-breaks.
   `neighbourhood`: shared addresses; `schema`: constraint and counts). Output also has
   `subject`, `excluded`, `omitted`, and `link_hint`: the `plumb link` and `plumb notlink
   --related` command forms. MCP tool `related` equals the CLI.
+- **FR-037**: `plumb related --all [--limit <n>]` MUST rank candidate **pairs** across the corpus:
+  every document with a usable ID is a subject (FR-030–FR-034 unchanged); each unordered pair of
+  documents {A, B} is listed at most once, as its highest-scoring entry among A's candidates in B
+  and B's candidates in A (ties: the entry whose subject path sorts first). Pairs are sorted by score
+  descending, then the two paths and lines in lexicographic order, cut to `--limit` (default
+  50; `omitted` counts the rest); each entry carries both ends (FR-035 fields for each) and the
+  reasons of the side that scored higher. A subject argument together with `--all` is
+  `related.usage`, exit 2. MCP tool `related` takes `all: true` and equals the CLI.
 - **FR-036**: `related` MUST live outside the deterministic core: a separate crate
   (`plumb-related`) that reads the parsed corpus, the graph, the mention scan and
   `plumb.notlinks`; `plumb-core` never depends on it, and no result of `validate`, `check`,
@@ -401,6 +426,9 @@ with fixed tie-breaks.
 | R23 | equal scores | order by path, then line |
 | R24 | file without a usable ID as subject | `related.no-subject`, exit 1 |
 | R25 | 1 vs 8 threads, shuffled file order | byte-identical output |
+| R26 | `--all`: A lists a segment of B and B lists a segment of A | one entry for {A, B}, the higher score |
+| R27 | `--all`: an already-linked or rejected pair | not listed (counted in `excluded`) |
+| R28 | `--all` with a subject argument | `related.usage`, exit 2 |
 
 ### US4: section export
 
@@ -461,20 +489,20 @@ recorded.
 ### Cross-cutting
 
 - **FR-060**: For every existing command and MCP tool, output and exit codes MUST be
-  byte-identical to 0.1.7's, except: `skill` list and `skill --install` (US2), MCP `tools/list`
-  (three new tools), the `relate` and `onboard` bodies (FR-026), `notlink` (accepts `--related`)
+  byte-identical to 0.1.7's, except: `skill` list and `skill --install` (US2), the post-edit
+  hook's added pointer line (FR-027), MCP `tools/list` (three new tools), the `relate` and `onboard` bodies (FR-026), `notlink` (accepts `--related`)
   and `plumb.notlinks` readers (a `related` record is never counted as an unused mention
   record, so `mentions` counts stay as in 0.1.7).
 - **FR-061**: New JSON results (`anchor`, `related`, `sections`) MUST carry format 1 and committed
   schemas in `schemas/`; the new refusal codes (`anchor.no-heading`, `anchor.ambiguous-heading`,
   `anchor.not-a-section`, `anchor.name-required`, `anchor.exists`, `anchor.no-document`,
-  `related.no-subject`, `sections.unknown`, `notlink.unknown` for a `--related` address that
+  `related.no-subject`, `related.usage`, `sections.unknown`, `notlink.unknown` for a `--related` address that
   does not resolve) are not validation rules; `anchor.format`,
   `anchor.duplicate` and `marker.level1` keep their 001 meaning.
 - **FR-062**: All output MUST be deterministic: byte-identical across runs, file orders and 1/8
   threads; no LLM, embeddings, network, clock or randomness.
 - **FR-063**: Performance targets: `anchor` and `related <one subject>` under 200 ms, `sections`
-  under 2 s, at 2,000 files on reference hardware; instruction-count benchmarks for each; the 3%
+  and `related --all` under 2 s, at 2,000 files on reference hardware; instruction-count benchmarks for each; the 3%
   gate unchanged.
 - **FR-064**: Fixtures MUST be synthetic; docs (`README.md` command table, `docs/semantic-linking.md`,
   `docs/exit-codes.md`) and a CHANGELOG entry cover every command, option, record kind and the
@@ -495,14 +523,16 @@ recorded.
 
 - **SC-001** (US1): 100% of A-rows give their outcome; 0 existing anchors changed in any run;
   `validate` after every successful run reports no new finding.
-- **SC-002** (US2): `discover` contains every FR-020–FR-025 step; 100% of commands in shipped
+- **SC-002** (US2): `discover` contains every FR-020–FR-025 step; the hook pointer (FR-027) appears
+  for 100% of edited documents with a usable ID and never changes an exit code; 100% of commands in shipped
   text pass `plumb check`; every shipped body < 9,000 characters.
 - **SC-003** (US3): 100% of R-rows give their outcome; 0 already-linked or rejected pairs listed;
   `validate`, `graph`, `lock`, `stale`, `impact` byte-identical before and after `related` and
   `sections` runs, and equal to 0.1.7's on every pre-010 fixture.
 - **SC-004** (US4): 100% of X-rows give their outcome; every listed `anchor_command` succeeds when
   run on a copy of the fixture.
-- **SC-005** (US5): on the gold corpus, L1 recall@10 ≥ 90% for E1 and ≥ 80% for E2; E5 decoys
+- **SC-005** (US5): on the gold corpus, L1 recall@10 ≥ 90% for E1 and ≥ 80% for E2; L1
+  precision@5 ≥ 60% over the E1 and E2 subjects (a listed E4 decoy counts as a miss); E5 decoys
   never in a `lexical` top-10; L0, L1 (and L2 when run) numbers recorded per class.
 - **SC-006**: every row of the A, R, X and E tables is a test.
 - **SC-007**: outputs byte-identical across varied file order and 1/8 threads; FR-063 targets met;
@@ -518,8 +548,8 @@ recorded.
   the fusion constant 60 are fixed, general rules, not per-language lists or tuned per corpus.
 - Fixed-point or otherwise platform-stable arithmetic is a plan decision; byte identity is
   required on every platform plumb ships.
-- `related` and `sections` run on demand only: the post-edit hook, `status` and `check` do not
-  call them (cost and Principle V).
+- `related` and `sections` run on demand only: the post-edit hook (which only prints the FR-027
+  pointer), `status` and `check` do not call them (cost and Principle V).
 - No on-disk index: the index is built per call (a cache would be optimisation only).
 - The A/B rerun on the client copy is the owner's decision and outside this feature; no client
   content appears in fixtures or docs.
