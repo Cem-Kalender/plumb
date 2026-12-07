@@ -287,7 +287,9 @@ From 010, `plumb notlink <a> <b> --related --reason <why>` writes a **related re
 (`{"from":"<a>","to":"<b>","kind":"related","reason":"<why>"}`, no `text`): `a` and `b` are not
 related, so `plumb related` lists the pair in neither direction (counted in `excluded.notlinked`).
 Both must be addresses that resolve (else `notlink.unknown`); the pair need not be listed at the
-time. Mention readers ignore related records (they are never unused); `--prune` removes one only
+time. A pair already recorded, in either order, is refused (`notlink.already-dismissed`), and so
+is the same item twice or a document or section with a section inside it (`notlink.never-listed`):
+`plumb related` never lists those. Mention readers ignore related records (they are never unused); `--prune` removes one only
 when an address no longer resolves. `plumb related` reads the file like `impact`: a malformed
 line makes the result incomplete, never an error.
 

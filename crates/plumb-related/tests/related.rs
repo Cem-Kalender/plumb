@@ -509,7 +509,7 @@ fn lexical_scores_are_bm25_by_the_formula() {
 #[test]
 fn same_type_constraint_counts_once() {
     let schema = plumb_core::schema::parse_schema(
-        "schema_version = 1\n\n[doc_types.rule]\ndescription = \"A rule.\"\nid_prefix = \"rule\"\n[doc_types.rule.fields.title]\ndescription = \"Title.\"\nrequired = true\nkind = \"string\"\n\n[ref_types.requires]\ndescription = \"Needs.\"\nclass = \"hard\"\n\n[[constraints]]\ndescription = \"Every rule requires a rule.\"\nfrom = \"rule\"\nto = \"rule\"\nselector = \"requires\"\nmin = 1\n",
+        "schema_version = 1\n\n[doc_types.rule]\ndescription = \"A rule.\"\nid_prefix = \"rule\"\ndir = \"rules\"\n[doc_types.rule.fields.title]\ndescription = \"Title.\"\nrequired = true\nkind = \"string\"\n\n[ref_types.requires]\ndescription = \"Needs.\"\nclass = \"hard\"\n\n[[constraints]]\ndescription = \"Every rule requires a rule.\"\nfrom = \"rule\"\nto = \"rule\"\nselector = \"requires\"\nmin = 1\n",
     )
     .unwrap();
     let mut c = Corpus::new(schema);

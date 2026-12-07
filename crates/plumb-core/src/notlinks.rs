@@ -253,6 +253,19 @@ pub fn render<'a>(records: impl IntoIterator<Item = &'a Notlink>) -> String {
     record_file::render(records)
 }
 
+/// What the conflicting lines `group` of `text` record: `related pair` for related records,
+/// else `mention`.
+fn conflict_subject(text: &str, group: &[u32]) -> &'static str {
+    let related = group
+        .first()
+        .and_then(|&l| text.lines().nth(l as usize - 1))
+        .is_some_and(|l| {
+            serde_json::from_str::<Value>(l)
+                .is_ok_and(|v| v.get("kind").and_then(Value::as_str) == Some("related"))
+        });
+    if related { "related pair" } else { "mention" }
+}
+
 /// The problems of `text` (contracts/files.md table), sorted by line.
 pub fn problems(text: &str) -> Vec<NotlinksProblem> {
     let c = record_file::check::<Notlink>(text);
@@ -273,8 +286,9 @@ pub fn problems(text: &str) -> Vec<NotlinksProblem> {
             code: ProblemCode::Conflict.as_str(),
             line: group.first().copied(),
             message: format!(
-                "plumb.notlinks lines {} record the same mention with different reasons; delete one of them by hand, then run plumb notlink --normalize",
-                shown.join(", ")
+                "plumb.notlinks lines {} record the same {} with different reasons; delete one of them by hand, then run plumb notlink --normalize",
+                shown.join(", "),
+                conflict_subject(text, &group)
             ),
             lines: Some(group),
         });
@@ -494,8 +508,9 @@ fn writable(corpus: &Corpus) -> Result<(), Box<NotlinkRun>> {
             corpus,
             "notlink.conflict",
             format!(
-                "plumb.notlinks lines {} record the same mention with different reasons; delete one of them by hand, then run plumb notlink --normalize",
-                lines.join(", ")
+                "plumb.notlinks lines {} record the same {} with different reasons; delete one of them by hand, then run plumb notlink --normalize",
+                lines.join(", "),
+                conflict_subject(text, group)
             ),
         )));
     }
@@ -653,6 +668,40 @@ pub fn notlink_related(corpus: &Corpus, from: &str, to: &str, reason: &str) -> N
             );
         }
     }
+    // 010 review 1: a pair `plumb related` never lists (the same item, or one containing the
+    // other) is no candidate to reject.
+    let (a, b) = (
+        Address::parse(from).expect("resolves"),
+        Address::parse(to).expect("resolves"),
+    );
+    let contains = |x: &Address, y: &Address| {
+        parsed
+            .documents
+            .iter()
+            .find(|d| d.id.as_ref().is_some_and(|i| i.as_str() == y.doc_id()))
+            .is_some_and(|d| d.containers(y).contains(x))
+    };
+    if a == b || contains(&a, &b) || contains(&b, &a) {
+        return refuse(
+            corpus,
+            "notlink.never-listed",
+            format!(
+                "`{from}` and `{to}` are the same item or one contains the other; plumb related never lists such a pair, so there is nothing to reject"
+            ),
+        );
+    }
+    let existing = corpus.notlinks.as_deref().map(read).unwrap_or_default();
+    // 010 review 1: one record per pair, in either order (as `notlink.already-dismissed` for a
+    // mention).
+    if existing.iter().any(|r| {
+        r.is_related() && ((r.from == from && r.to == to) || (r.from == to && r.to == from))
+    }) {
+        return refuse(
+            corpus,
+            "notlink.already-dismissed",
+            format!("`{from}` and `{to}` are already recorded as not related in plumb.notlinks"),
+        );
+    }
     let new = Notlink {
         from: from.to_string(),
         to: to.to_string(),
@@ -660,7 +709,6 @@ pub fn notlink_related(corpus: &Corpus, from: &str, to: &str, reason: &str) -> N
         reason: reason.to_string(),
         kind: Some(NotlinkKind::Related),
     };
-    let existing = corpus.notlinks.as_deref().map(read).unwrap_or_default();
     let text = render(existing.iter().chain(std::iter::once(&new)));
     run(
         corpus,

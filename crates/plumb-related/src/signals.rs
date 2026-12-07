@@ -30,6 +30,7 @@
 //! [`crate::detln::ln`], so scores are the same bits on every platform.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 
 use plumb_core::graph::EdgeKind;
 use plumb_core::mentions::{Mention, MentionKind};
@@ -94,28 +95,91 @@ pub struct Signals {
     pub notlinked: BTreeMap<Address, BTreeSet<Address>>,
 }
 
-/// The node-to-segment map: every addressed segment by its address, and every entry by the
-/// segment of the section or document owning it.
-pub fn node_segments(parsed: &Parsed, segs: &[Segment]) -> BTreeMap<Address, u32> {
-    let mut out: BTreeMap<Address, u32> = BTreeMap::new();
-    for (i, s) in segs.iter().enumerate() {
-        if let Some(a) = &s.address {
-            out.insert(a.clone(), i as u32);
-        }
-    }
-    let mut entries = Vec::new();
-    for s in segs.iter().filter(|s| s.level == 0) {
-        let doc = &parsed.documents[s.doc];
-        for e in &doc.entries {
-            if let (Some(addr), Some(owner)) = (doc.entry_address(e), doc.entry_owner(e))
-                && let Some(&si) = out.get(&owner)
-            {
-                entries.push((addr, si));
+/// 010 FR-031, FR-033: the one mapping from a graph node to the node of the segment that holds
+/// it, used for every family's evidence and for exclusion alike. A segment's address is its
+/// own node; an entry counts as its owning section or document; any other node (a section
+/// nested inside a segment) as the node of the segment containing it.
+pub struct SegmentNodes<'a> {
+    parsed: &'a Parsed,
+    segs: &'a [Segment],
+    /// Segment address → segment.
+    by_address: BTreeMap<Address, u32>,
+    /// Document ID → document index.
+    doc_of: BTreeMap<&'a str, usize>,
+    /// Document index → its segments.
+    doc_segs: BTreeMap<usize, Range<usize>>,
+}
+
+impl<'a> SegmentNodes<'a> {
+    pub fn new(parsed: &'a Parsed, segs: &'a [Segment]) -> SegmentNodes<'a> {
+        let mut by_address = BTreeMap::new();
+        let mut doc_segs: BTreeMap<usize, Range<usize>> = BTreeMap::new();
+        for (i, s) in segs.iter().enumerate() {
+            if let Some(a) = &s.address {
+                by_address.insert(a.clone(), i as u32);
             }
+            doc_segs.entry(s.doc).or_insert(i..i).end = i + 1;
+        }
+        let doc_of = doc_segs
+            .keys()
+            .filter_map(|&d| parsed.documents[d].id.as_ref().map(|id| (id.as_str(), d)))
+            .collect();
+        SegmentNodes {
+            parsed,
+            segs,
+            by_address,
+            doc_of,
+            doc_segs,
         }
     }
-    out.extend(entries);
-    out
+
+    /// The segment holding node `a`, if `a` is a node of a document with segments.
+    pub fn segment(&self, a: &Address) -> Option<u32> {
+        if let Some(&i) = self.by_address.get(a) {
+            return Some(i);
+        }
+        let &d = self.doc_of.get(a.doc_id())?;
+        let doc = &self.parsed.documents[d];
+        let at = match (a.entry_key(), a.anchor()) {
+            (Some(k), _) => {
+                let owner = doc.entry_owner(doc.entry(k)?)?;
+                if let Some(&i) = self.by_address.get(&owner) {
+                    return Some(i);
+                }
+                doc.entry(k)?.range.start
+            }
+            (None, Some(anchor)) => {
+                doc.sections
+                    .iter()
+                    .find(|x| x.anchor.as_str() == anchor)?
+                    .range
+                    .start
+            }
+            (None, None) => return None,
+        };
+        let r = self.doc_segs.get(&d)?;
+        self.segs[r.clone()]
+            .iter()
+            .rposition(|x| x.range.start <= at)
+            .map(|k| (r.start + k) as u32)
+    }
+
+    /// The node of the segment holding `a` (`a` itself when no segment holds it).
+    pub fn node(&self, a: &Address) -> Address {
+        self.segment(a)
+            .map_or_else(|| a.clone(), |i| self.segs[i as usize].node().clone())
+    }
+}
+
+/// The node-to-segment map: every addressed segment by its address, and every other node of
+/// the graph by the segment holding it ([`SegmentNodes`]).
+pub fn node_segments(parsed: &Parsed, segs: &[Segment]) -> BTreeMap<Address, u32> {
+    let nodes = SegmentNodes::new(parsed, segs);
+    parsed
+        .graph
+        .addresses()
+        .filter_map(|a| nodes.segment(a).map(|i| (a.clone(), i)))
+        .collect()
 }
 
 impl Signals {
@@ -128,6 +192,7 @@ impl Signals {
         mentions: &[Mention],
         related_pairs: &[(String, String)],
     ) -> Signals {
+        let nodes = SegmentNodes::new(parsed, segs);
         let mut s = Signals {
             occ_by_seg: vec![Vec::new(); segs.len()],
             seg_items: vec![Vec::new(); segs.len()],
@@ -161,7 +226,7 @@ impl Signals {
             let i = s.occurrences.len();
             s.occurrences.push(Occurrence {
                 seg,
-                target: m.target.clone(),
+                target: nodes.node(&m.target),
                 reason: format!(
                     "{} \"{}\" at {}:{}",
                     m.kind.as_str(),
@@ -172,7 +237,7 @@ impl Signals {
             });
             s.occ_by_seg[seg as usize].push(i);
             s.occ_by_target_doc
-                .entry(m.target.doc_id().to_string())
+                .entry(s.occurrences[i].target.doc_id().to_string())
                 .or_default()
                 .push(i);
             for item in cited_items(m, &numberings, &keys) {
@@ -214,17 +279,16 @@ impl Signals {
             s.item_segs.push(at.into_iter().collect());
         }
 
-        // References (graph edges of reference kind, ambiguous identities left out).
+        // References (graph edges of reference kind, ambiguous identities left out), each end
+        // as its segment node (an entry counts as its owning section or document).
         for (from, to, kind) in parsed.graph.edges() {
             if matches!(kind, EdgeKind::Ref { .. }) {
+                let (from, to) = (nodes.node(from), nodes.node(to));
                 s.out_refs
                     .entry(from.clone())
                     .or_default()
                     .insert(to.clone());
-                s.in_refs
-                    .entry(to.clone())
-                    .or_default()
-                    .insert(from.clone());
+                s.in_refs.entry(to).or_default().insert(from);
             }
         }
 
@@ -492,6 +556,9 @@ impl Signals {
         };
         let mut parts: BTreeMap<u32, Vec<(String, f64)>> = BTreeMap::new();
         for (ci, c) in self.constraints.iter().enumerate() {
+            // Once per constraint and candidate, whatever the direction (FR-033): the first
+            // unmet direction, the subject as the constrained side first.
+            let mut once: BTreeMap<u32, String> = BTreeMap::new();
             let sides: [(bool, &str); 2] = [(c.from == ts, &c.to), (c.to == ts, &c.from)];
             for (k, (applies, other)) in sides.into_iter().enumerate() {
                 if !applies {
@@ -499,7 +566,7 @@ impl Signals {
                 }
                 for &d in self.docs_by_type.get(other).map_or(&[][..], Vec::as_slice) {
                     let Some(&h) = head.get(&d) else { continue };
-                    if d == subject.doc || !candidate(h) {
+                    if d == subject.doc || !candidate(h) || once.contains_key(&h) {
                         continue;
                     }
                     // The constrained side: the `from` document.
@@ -509,21 +576,25 @@ impl Signals {
                     if found >= c.min {
                         continue;
                     }
-                    let w = 2.0;
-                    let reason = format!(
-                        "{} → {} min {} {}: {} has {found}",
-                        c.from,
-                        c.to,
-                        c.min,
-                        c.selector,
-                        id(constrained)
+                    once.insert(
+                        h,
+                        format!(
+                            "{} → {} min {} {}: {} has {found}",
+                            c.from,
+                            c.to,
+                            c.min,
+                            c.selector,
+                            id(constrained)
+                        ),
                     );
-                    // The constraint's index keeps two equal reasons apart in the sum.
-                    parts
-                        .entry(h)
-                        .or_default()
-                        .push((format!("{ci:08}\u{0}{reason}"), w));
                 }
+            }
+            for (h, reason) in once {
+                // The constraint's index keeps two equal reasons apart in the sum.
+                parts
+                    .entry(h)
+                    .or_default()
+                    .push((format!("{ci:08}\u{0}{reason}"), 2.0));
             }
         }
         parts
