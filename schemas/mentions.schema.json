@@ -357,6 +357,13 @@
           "items": {
             "$ref": "#/$defs/Address"
           }
+        },
+        "sections": {
+          "description": "008 FR-031: the heading source's entry (`field` `#heading`): the sections whose\nheading title it is, sorted; omitted when empty (field sources' entries).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
         }
       },
       "required": [

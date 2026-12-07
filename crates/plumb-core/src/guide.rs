@@ -462,6 +462,10 @@ fn mention_kinds(schema: &Schema) -> String {
     if !m.names.is_empty() {
         kinds.push("configured name");
     }
+    // 008 US4 (contracts/cli.md "Guide text"): with `{ headings = true }`.
+    if m.headings.is_some() {
+        kinds.push("section title");
+    }
     if m.terms.is_some() {
         kinds.push("defined term");
     }
@@ -525,8 +529,15 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
          follows declared hard references only (soft references never make anything stale). \
          plumb never flags a dependency that nobody declared. Text that names {} without a \
          declared reference is listed by `plumb mentions`{tool}; never tell the user that plumb \
-         will flag an undeclared dependent.\n\n",
-        mention_kinds(schema)
+         will flag an undeclared dependent.{}\n\n",
+        mention_kinds(schema),
+        // 008 US4 (contracts/cli.md "Guide text"): with `code_spans = true`.
+        if schema.mentions.code_spans {
+            " A code span that holds exactly an ID, a key, a name or a term counts as text naming \
+             it."
+        } else {
+            ""
+        }
     );
     let m = &schema.mentions;
     let mut usual = Vec::new();

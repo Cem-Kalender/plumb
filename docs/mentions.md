@@ -25,8 +25,9 @@ Scanned for addresses, names and terms: body text, headings, list items, table c
 on its own), link text, and the text between inline HTML tags. Not scanned: frontmatter, code
 spans, fenced and indented code, HTML comments (all plumb markers), the HTML tags themselves,
 link and image destinations, image text, autolinks. Text split by emphasis (`**late** fee`) is
-joined. Code spans and link and image destinations are read for paths only, so a path mention
-never overlaps another mention; a link such as `[rule-x](rules/x.md)` gives an address mention
+joined. Code spans and link and image destinations are read for paths only (with `[mentions]
+code_spans = true` a code span is also read as a whole, see [Section titles and code
+spans](#section-titles-and-code-spans)), so a path mention never overlaps another mention; a link such as `[rule-x](rules/x.md)` gives an address mention
 (its text) and a path mention (its destination), and one declared reference links both.
 
 Matches never overlap: the earliest-starting match wins, then the longest; at equal start and
@@ -438,6 +439,74 @@ A value is resolved per mentioning file among the documents that carry it throug
 whose scope contains the file: one is a `name` mention; several are ambiguous for that file only
 (`ambiguous_names` lists each value once per set of candidates) and never matched. So one label
 used by two documents with disjoint scopes is matched in each scope and is not ambiguous.
+
+## Section titles and code spans
+
+Specification: `specs/008-resolution/` (spec.md FR-030–FR-033, contracts/syntax.md "US4"). Both
+are opt-in (0.1.7); a schema without them behaves as before.
+
+**Section titles.** An entry `{ headings = true }` in `[mentions] names` (with `scope` and
+`case` as for a field entry; at most one) lets every anchored section carry its heading title as
+a name:
+
+```toml
+[mentions]
+names = ["code", { headings = true, case = "ignore" }]
+```
+
+The title is the heading's text as rendered (emphasis joined, code spans and link text as text,
+markers removed), whitespace runs as one space, trimmed. When the heading defines a key of a
+numbering with the `heading` form, the key and the characters after it that are not letters or
+digits are removed: `## 8.2 Storage limits` is titled "Storage limits", `## ADR-12: Use one
+database` "Use one database", and `## ADR-12` carries no name. A heading without an anchor, or
+whose anchor is declared twice, carries none.
+
+A title is matched like any name (same boundaries, the entry's `case`) and resolved among every
+item that carries the text in scope of the mentioning file, documents through name fields and
+sections through their titles:
+
+1. an item enclosing another item drops (a document whose `names` value equals its own
+   section's title counts once, as that section; so does a section enclosing a subsection of
+   the same title);
+2. if sections of the mentioning document carry it, only they count: one is the document's own
+   section (nothing reported; a heading is never a mention of its own title), several are
+   ambiguous;
+3. otherwise one item is a `name` mention of that section (or document), several are ambiguous.
+
+An ambiguous value is listed in `ambiguous_names` once per source and set of candidates; the
+heading source's entry has `field` `#heading`, `documents` `[]` and `sections`, the sections
+whose title it is:
+
+```json
+{ "name": "Archive rules", "field": "#heading", "documents": [],
+  "sections": ["policy-archive#rules", "policy-ledger#rules"] }
+```
+
+At equal length an address still wins over a title (a title equal to a document ID is an
+address mention). Title mentions are advisory text evidence like every mention: they create no
+edge.
+
+**Section numbers** need no new key: they are keys of a numbering whose `forms` include
+`heading`, with the specs as registers, for example `pattern = "[1-9][0-9]*\\.[1-9][0-9]*"`,
+`register_types = ["spec"]`, `forms = ["heading"]`. "§8.2" in the specification that defines
+`8.2` cites its own definition; "section 8.2" elsewhere, with three specifications defining it,
+is an ambiguous key (see [Numberings](#numberings); 008's `binds` narrows where a numbering's
+keys are meant).
+
+**Code spans.** With `[mentions] code_spans = true`, a code span whose content (spaces around
+it removed) is not a path that resolves (a path mention, or a path naming the file itself) is
+matched for addresses, keys, names, section titles and terms as one text; a match counts only
+when it covers the whole content, positioned at the content's start, with the usual tie order
+(address, key, name, term). So `` `rule-payment-terms` ``, `` ` ADR-12 ` `` and `` `Billing
+API` `` are mentions; `` `see ADR-12` `` and `` `ADR-12a` `` are not; `` `docs/decisions.md` ``
+stays a path mention; a mention marker written inside a code span is content, not a marker. A
+key in a code span is a citation in every sense: undefined, it is listed in `undefined` and,
+with `undefined = "finding"`, it is the finding `citation.undefined` and `plumb lock` refuses;
+`` `8.2` `` that names no file is a key citation, never a missing path.
+
+A schema that sets `headings` to anything but `true`, combines it with `field`, lists it twice,
+or sets `code_spans` to a non-boolean is a schema error (`invalid-value`, exit 3); an unknown key
+in the entry is `unknown-key`. plumb 0.1.6 rejects either key (`unknown-key`).
 
 ## Where mentions are shown
 
