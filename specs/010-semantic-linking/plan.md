@@ -10,7 +10,9 @@ Three commands, one skill, one evaluation. US1 `plumb anchor` is an edit in `plu
 `plumb sections` live in a new crate `plumb-related` that depends on `plumb-core` and is called
 only by the CLI and MCP layers (Principle V boundary, research R1); `plumb-core` gains one
 read-only accessor for the mention scan's matched ranges (R3). US2 is shipped skill text
-(`skills/discover.md`, pointers in `relate.md`/`onboard.md`). US5 is a synthetic gold corpus
+(`skills/discover.md`, pointers in `relate.md`/`onboard.md`) plus one static pointer line in the
+post-edit hook (FR-027, research R11; no `plumb-related` call). `plumb related --all` (FR-037)
+ranks pairs across the corpus from the same per-subject lists (R12). US5 is a synthetic gold corpus
 and an integration test harness. Tests first, one per edge-case row (`a01_…`, `r07_…`, `x03_…`,
 `e02_…`), goldens for every new JSON result, determinism sweep `sweep_010`, guard `guard_010`.
 
@@ -25,7 +27,8 @@ and an integration test harness. Tests first, one per edge-case row (`a01_…`, 
 **Project Type**: CLI plus libraries (Cargo workspace).
 **Performance Goals**: spec FR-063; `bench-gate` 3% `ir`.
 **Constraints**: spec FR-060–FR-062 (byte identity, determinism across platforms).
-**Scale/Scope**: 3 commands, 3 MCP tools, 1 skill, 9 refusal codes, 1 record kind; FR-001–FR-064.
+**Scale/Scope**: 3 commands (`related` with `--all`), 3 MCP tools, 1 skill, 1 hook line, 10 refusal
+codes, 1 record kind; FR-001–FR-064.
 
 ## Constitution Check
 
@@ -37,8 +40,9 @@ and an integration test harness. Tests first, one per edge-case row (`a01_…`, 
   `excluded`/`omitted` counts, `sections` reports `skipped`.
 - [x] **IV. Machine-first**: three JSON results with format 1 and committed schemas; MCP equal.
 - [x] **V. Explicit over inferred**: candidates live in `plumb-related`, outside `plumb-core`;
-  no result reads them; an edge exists only after `plumb link`.
-- [x] **VI. Performance**: three benches; targets FR-063.
+  no result reads them; an edge exists only after `plumb link`. The hook's FR-027 line is static
+  text naming a command; the hook computes no candidate (R11).
+- [x] **VI. Performance**: four benches (`related --all` included); targets FR-063.
 - [x] **VII. Realistic corpora**: synthetic fixtures with broken variants (refusals) and a gold
   corpus.
 - [x] **VIII. Minimal footprint**: no new dependency; no model, network or daemon.
@@ -58,9 +62,10 @@ crates/plumb-related/ (NEW crate, US3, US4)
   signals.rs (mention, vocabulary, neighbourhood, schema)  rank.rs (fusion, ties)  detln.rs (R4)
   sections.rs (US4 export)   benches/instructions.rs
 crates/plumb/src/  cli.rs, commands/{anchor,related,sections}.rs (NEW), commands/notlink.rs (--related),
-  mcp/tools.rs, render.rs
+  mcp/tools.rs, render.rs, hook/mod.rs (FR-027 pointer line, R11)
 crates/plumb/tests/  cli_anchor.rs cli_related.rs cli_sections.rs semantic_eval.rs guard_010.rs
-  determinism.rs mcp_skill.rs skills_docs.rs shipped_text_commands.rs
+  determinism.rs mcp_skill.rs skills_docs.rs shipped_text_commands.rs hooks_pointer_010.rs
+  (hook goldens updated: snapshots/{claude_guard,hooks}__post_*.snap, hosts/*/expected/post_edit_*.out)
 crates/plumb-core/tests/anchor.rs   crates/plumb-related/tests/{related,sections}.rs
 tests/fixtures/{semantic-anchor,semantic-related,semantic-gold}/   schemas/{anchor,related,sections}.schema.json
 docs/semantic-linking.md (NEW), docs/exit-codes.md, docs/benchmarks.md, README.md, CHANGELOG.md
@@ -78,11 +83,15 @@ docs/semantic-linking.md (NEW), docs/exit-codes.md, docs/benchmarks.md, README.m
   the `discover` pointer is paid for by tightening their own wording (no rule dropped; reviewed
   sentence by sentence at the US2 checkpoint).
 - `guard_008` stays green unchanged; `guard_010` pins byte identity of every pre-010 command
-  output against 0.1.7 except the FR-060 list.
+  output against 0.1.7 except the FR-060 list; for the post-edit hook it hashes every host's
+  output with the FR-027 line removed, so the pointer is the only change (R11).
+- `hook/mod.rs`: 009 left `post_edit` and `cap` as they are; 010 adds the pointer lines as a fixed
+  tail outside the capped part, so 005's cap property and every truncation notice stay the same.
 
 **Parallel building**: after Setup, US1 (core edit) and US3+US4 (new crate) run in parallel;
-US4 shares `segments.rs` with US3 and starts when the segment builder lands. US2 text starts in
-parallel; its commands test runs once US1 and US3 exist. US5's corpus starts in parallel; the
+US4 shares `segments.rs` with US3 and starts when the segment builder lands. US2 text and the
+hook pointer start in parallel (the pointer needs no US3 code); the commands test runs once US1
+and US3 exist. `--all` is built on top of US3's single-subject ranking. US5's corpus starts in parallel; the
 harness needs US3.
 
 ## Order of work

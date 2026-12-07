@@ -29,12 +29,29 @@ Every command takes `--format text|json` (default text) and the global `--root`.
 - Text output, one block per entry:
 
 ```text
-1  0.032266  procedures/archive.md  proc-archive#tape-rotation
+1  0.032266  procedures/tapes.md  proc-tapes#rotation
    lexical #1: tape, cold, storage   neighbourhood #3: reg-storage-act
 2  0.016129  policies/backup.md  (unanchored "Offsite copies" in policy-backup, line 22)
    anchor: plumb anchor policy-backup "Offsite copies"
    lexical #2: offsite, tape
 excluded: 3 linked, 1 not related   omitted: 0
+link:    plumb link <source> <reference type> <target>
+reject:  plumb notlink <subject> <candidate> --related --reason <why>
+```
+
+## `plumb related --all [--limit <n>]`
+
+- Ranks unordered document pairs across the corpus (FR-037, research R12); `--limit` default 50.
+- `--all` with a subject argument: `related.usage`, exit 2 (`plumb: --all takes no subject`).
+- Text output, one block per pair (subject end first, reasons of the winning side):
+
+```text
+1  0.032787  procedures/archive.md (proc-archive) → policies/retention.md  policy-retention#retention-periods
+   lexical #1: tape, cold, storage
+2  0.016129  policies/hr.md (policy-hr) → policies/backup.md  (unanchored "Offsite copies" in policy-backup, line 22)
+   anchor: plumb anchor policy-backup "Offsite copies"
+   vocabulary #1: offsite
+excluded: 41 linked, 2 not related   omitted: 17
 link:    plumb link <source> <reference type> <target>
 reject:  plumb notlink <subject> <candidate> --related --reason <why>
 ```
@@ -53,9 +70,21 @@ reject:  plumb notlink <subject> <candidate> --related --reason <why>
 
 ## MCP tools
 
-`anchor` {scope, heading, line?, anchor?}, `related` {subject, limit?}, `sections` {targets?}:
+`anchor` {scope, heading, line?, anchor?}, `related` {subject?, all?, limit?}, `sections` {targets?}:
 results equal the CLI JSON `result`, with the standard `exit_code`, `guidance`, `truncation`
-(list limit applies to `entries` and `segments`). `notlink` gains `related: bool`.
+(list limit applies to `entries`, `pairs` and `segments`). `related` with `all: true` equals
+`plumb related --all`; `all: true` with `subject`, or neither, is `related.usage` (exit 2). `notlink` gains `related: bool`.
+
+## Post-edit hook (FR-027, research R11)
+
+Every host's post-edit output ends, per edited document with a usable ID in input order, with:
+
+```text
+Semantic candidates: `plumb related policy-retention` (skill `discover`).
+```
+
+after any truncation notice; exit code, decision, `truncated` and `omitted` unchanged; no line
+for a file without a usable ID.
 
 ## Shipped skill
 

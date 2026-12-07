@@ -37,6 +37,22 @@ families with evidence.
 `subject` (address, path), `entries` [RelatedEntry], `excluded` {linked, notlinked}, `omitted`,
 `link_hint` {link, notlink}.
 
+## RelatedPair (US3, `--all`, FR-037, research R12)
+
+| Field | Type | Notes |
+|---|---|---|
+| `score` | string | the winning entry's score (6 decimals) |
+| `subject` | object | the end that was the subject of the winning entry: its document's `path`, `id`, `type`, `address` (the document ID), `lines` |
+| `candidate` | RelatedEntry without `score`/`families` | the other end, a segment (FR-035 fields) |
+| `families` | as RelatedEntry | the winning entry's families and reasons |
+
+Invariants: each unordered document pair at most once; `subject.path` ≠ `candidate.path`.
+
+## RelatedAllResult
+
+`all: true`, `pairs` [RelatedPair], `excluded` {linked, notlinked} (summed over subjects),
+`omitted` (pairs not shown), `link_hint` {link, notlink}. No `subject` member.
+
 ## SectionsResult
 
 `segments` [Segment], `skipped` [path].

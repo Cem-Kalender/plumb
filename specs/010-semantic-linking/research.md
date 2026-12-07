@@ -9,7 +9,8 @@ does not repeat them.
   `plumb-core` does not depend on it (Cargo forbids the cycle, so no core result can call it).
   The CLI and MCP layers call it only from `related` and `sections`. `guard_010` asserts that
   `validate`, `check`, `lock`, `stale`, `impact`, `requirements`, `graph`, `coverage`, `status`
-  and the hooks produce byte-identical output on every fixture, and a test greps that
+  and the hooks (post-edit with the FR-027 line removed, R11) produce byte-identical output on
+  every fixture, and a test greps that
   `crates/plumb/src/commands/` uses `plumb_related` only in `related.rs` and `sections.rs`.
 - **Rationale**: a crate boundary is checked by the compiler, a module boundary only by review.
 - **Alternatives**: a module in `plumb-core` behind a feature flag (the flag would be on in the
@@ -94,7 +95,41 @@ does not repeat them.
 ## R10 Evaluation harness
 
 - **Decision**: `semantic_eval.rs` runs the library functions directly (no process per subject),
-  computes per-class precision@k/recall@k, prints a markdown table, asserts SC-005 floors. L2
+  computes per-class precision@k/recall@k, prints a markdown table, asserts SC-005 floors: L1
+  recall@10 per class, and L1 precision@5 pooled over the E1 and E2 subjects (hits in the top 5
+  that are planted targets of that subject ÷ entries listed in the top 5; a listed E4 decoy is a
+  miss, an unplanted non-decoy entry also counts against it). L2
   reads an optional JSON file of recipe hits; the documented recipe (docs) is run by the owner
   with any local model. The agent run of the US2 loop is owner-run with Claude, outside CI; its
   links and rejections are scored by the same harness from a `judgments.json` file.
+
+## R11 Post-edit pointer line (FR-027)
+
+- **Decision**: `hook/mod.rs` `post_edit` appends, for each edited corpus file whose document has
+  a usable ID, in input order, the line ``Semantic candidates: `plumb related <id>` (skill
+  `discover`).`` after the capped text (after any truncation notice). The lines are a fixed
+  tail: `cap` runs with the budget `CAP` minus their length plus newlines, so the total stays
+  under `CAP` and the tail is never cut. A file without a usable ID (or not in the corpus) gets
+  no line; when only such files were edited the hook stays silent as in 0.1.7. Exit code,
+  decision, `truncated`, `omitted` and `complete` are computed before the tail and unchanged.
+  Every host adapter renders the same text, so every post-edit golden gains exactly these lines.
+- **Rationale**: static text costs nothing per edit (no index, Principle V/VI); the agent learns the
+  command at the moment it has a subject. A tail outside the cap keeps 005's cap behaviour intact.
+- **Alternatives**: computing the top candidates in the hook (cost per edit; a candidate list in
+  the core's output path); a pointer only when the file is new (misses changed documents).
+
+## R12 `related --all` (FR-037)
+
+- **Decision**: build the index and signal tables once; run the single-subject ranking for every
+  document with a usable ID (rayon over subjects, results collected in subject path order);
+  `--limit` does not apply per subject. Each entry (subject document A, candidate segment in B)
+  is keyed by the unordered document pair {A, B}; per pair keep the entry with the higher exact
+  score, ties to the entry whose subject path sorts first. Pairs are sorted by score descending,
+  then the lower end's (path, line), then the higher end's (path, line), where the subject end's
+  line is 1; cut to `--limit` (default 50). `excluded` sums the excluded (subject, segment)
+  entries over all subjects (same meaning as single-subject); `omitted` counts pairs not shown.
+- **Rationale**: identical scores to `plumb related <A>` for the winning entry (R26 testable by
+  comparing with the single-subject output); one index for all subjects keeps 2,000 files under
+  2 s (FR-063).
+- **Alternatives**: one global query per segment pair (quadratic, new scoring); per-subject top-n
+  before merging (a pair's score would depend on `--limit`).

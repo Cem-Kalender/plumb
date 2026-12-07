@@ -37,6 +37,32 @@ optionals are omitted.
 Scores are strings with exactly 6 decimals (byte-stable formatting). An unanchored entry has
 `"address": null`, `within`, `anchor_command`.
 
+## `related --all`
+
+```json
+{
+  "all": true,
+  "pairs": [
+    {
+      "score": "0.032787",
+      "subject": {"path": "procedures/archive.md", "id": "proc-archive", "type": "procedure",
+                  "address": "proc-archive", "lines": [1, 40]},
+      "candidate": {"path": "policies/retention.md", "id": "policy-retention", "type": "policy",
+                    "address": "policy-retention#retention-periods", "level": 2,
+                    "heading": "Retention periods", "lines": [12, 30]},
+      "families": {"lexical": {"score": "4.118200", "rank": 1, "reasons": ["tape", "cold", "storage"]}}
+    }
+  ],
+  "excluded": {"linked": 41, "notlinked": 2},
+  "omitted": 17,
+  "link_hint": {"link": "plumb link <source> <reference type> <target>",
+                "notlink": "plumb notlink <subject> <candidate> --related --reason <why>"}
+}
+```
+
+Same schema file (`related.schema.json`, one of the two shapes). Refusal `related.usage` (exit 2)
+uses the standard refusal envelope.
+
 ## `sections`
 
 ```json
