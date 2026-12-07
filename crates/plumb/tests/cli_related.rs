@@ -491,7 +491,7 @@ fn r30_name_required_text_and_anchor_with_a_name_succeeds() {
     );
     assert_eq!(
         lines.next().unwrap(),
-        "   anchor: plumb anchor --anchor <name> -- note-archiv Übersicht  (choose a name: the heading has no ASCII name)"
+        "   anchor: plumb anchor --anchor <name> -- note-archiv 'Übersicht'  (choose a name: the heading has no ASCII name)"
     );
     let v = json_of(&plumb(&kb, true, &["related", "note-kranich"]));
     assert_eq!(v["result"]["entries"][0]["anchor_command"], Value::Null);

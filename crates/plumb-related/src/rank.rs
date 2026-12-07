@@ -128,9 +128,18 @@ pub struct Candidate {
     pub heading_path: Vec<String>,
     /// First and last line.
     pub lines: [u32; 2],
-    /// The `plumb anchor` command that gives an unanchored heading its address.
+    /// The `plumb anchor` command that gives an unanchored heading its address (absent when
+    /// `anchor_name_required`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anchor_command: Option<String>,
+    /// `true` when the unanchored heading has no derived name (a non-ASCII letter or digit, or
+    /// none): run `plumb anchor --anchor <name>` with a chosen name. Absent otherwise.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub anchor_name_required: bool,
+    /// With `anchor_name_required`: the command with `--anchor <name>` (text output only).
+    #[serde(skip)]
+    #[cfg_attr(feature = "json-schema", schemars(skip))]
+    pub anchor_hint: Option<String>,
 }
 
 /// data-model.md `RelatedEntry`.
@@ -546,6 +555,8 @@ impl<'c> Context<'c> {
             heading_path: s.heading_path.clone(),
             lines: [s.lines.0, s.lines.1],
             anchor_command: s.anchor_command.clone(),
+            anchor_name_required: s.anchor_name_required,
+            anchor_hint: s.anchor_hint.clone(),
         }
     }
 }

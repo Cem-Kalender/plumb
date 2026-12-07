@@ -168,6 +168,12 @@ fn entry_block(lead: &str, c: &Candidate, families: &Families) -> Vec<String> {
     if let Some(cmd) = &c.anchor_command {
         out.push(format!("   anchor: {}", esc(cmd)));
     }
+    if let Some(hint) = &c.anchor_hint {
+        out.push(format!(
+            "   anchor: {}  (choose a name: the heading has no ASCII name)",
+            esc(hint)
+        ));
+    }
     let fams: Vec<String> = families
         .iter()
         .map(|(name, f)| {

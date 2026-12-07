@@ -55,7 +55,7 @@ Every command takes `--format text|json` (default text) and the global `--root`.
    anchor: plumb anchor -- policy-backup 'Offsite copies'
    lexical #2: offsite, tape
 3  0.015873  notes/archiv.md  (unanchored "Übersicht" in note-archiv, line 9)
-   anchor: plumb anchor --anchor <name> -- note-archiv Übersicht  (choose a name: the heading has no ASCII name)
+   anchor: plumb anchor --anchor <name> -- note-archiv 'Übersicht'  (choose a name: the heading has no ASCII name)
    lexical #3: kranich, schleuse
 excluded: 3 linked, 1 not related   omitted: 0
 link:    plumb link <source> <reference type> <target>

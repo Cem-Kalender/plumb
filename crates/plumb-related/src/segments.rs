@@ -22,7 +22,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use plumb_core::edit::anchor::{anchor_command, headings};
+use plumb_core::edit::anchor::{NAME_MAX, anchor_command, derived_name, headings};
 use plumb_core::mentions::MatchedRange;
 use plumb_core::model::{Address, RelPath};
 use plumb_core::parse::Document;
@@ -57,8 +57,16 @@ pub struct Segment {
     /// For an unanchored heading: the innermost usable anchored section containing it, else
     /// the document.
     pub within: Option<Address>,
-    /// For an unanchored heading: the `plumb anchor` command that gives it an address.
+    /// For an unanchored heading with a derived name: the `plumb anchor` command that gives it
+    /// an address (FR-035: never a command `plumb anchor` refuses).
     pub anchor_command: Option<String>,
+    /// For an unanchored heading without a derived name (D1: a non-ASCII letter or digit, or
+    /// an empty name; `plumb anchor`'s own [`derived_name`]): `true`, and `anchor_command` is
+    /// `None`.
+    pub anchor_name_required: bool,
+    /// With `anchor_name_required`: the command with `--anchor <name>` to fill in (text output
+    /// only).
+    pub anchor_hint: Option<String>,
     /// The prose (spec Terms).
     pub prose: String,
     /// The words of the prose, in order.
@@ -153,6 +161,8 @@ fn document_segments(
         address: Some(file.clone()),
         within: None,
         anchor_command: None,
+        anchor_name_required: false,
+        anchor_hint: None,
         prose: String::new(),
         words: Vec::new(),
     });
@@ -164,9 +174,10 @@ fn document_segments(
         }
         stack.push((h.level, heading.clone()));
         let next = heads.get(k + 1);
-        let (address, within, command) = match anchored.get(&h.line) {
+        let (address, within, command, hint) = match anchored.get(&h.line) {
             Some(&si) => (
                 Some(Address::section(&id, &doc.sections[si].anchor)),
+                None,
                 None,
                 None,
             ),
@@ -179,7 +190,13 @@ fn document_segments(
                     > 1;
                 let command =
                     anchor_command(within.as_str(), &heading, twice.then_some(h.line), None);
-                (None, Some(within), Some(command))
+                if derived_name(&heading, NAME_MAX.min(corpus.schema.anchor.max_len)).is_some() {
+                    (None, Some(within), Some(command), None)
+                } else {
+                    // The same command with the name to choose, before the `--`.
+                    let hint = command.replacen(" -- ", " --anchor <name> -- ", 1);
+                    (None, Some(within), None, Some(hint))
+                }
             }
         };
         out.push(Segment {
@@ -197,6 +214,8 @@ fn document_segments(
             range: h.start..next.map_or(text.len(), |n| n.start),
             address,
             within,
+            anchor_name_required: hint.is_some(),
+            anchor_hint: hint,
             anchor_command: command,
             prose: String::new(),
             words: Vec::new(),

@@ -184,11 +184,15 @@
           "maxItems": 2
         },
         "anchor_command": {
-          "description": "The `plumb anchor` command that gives an unanchored heading its address.",
+          "description": "The `plumb anchor` command that gives an unanchored heading its address (absent when\n`anchor_name_required`).",
           "type": [
             "string",
             "null"
           ]
+        },
+        "anchor_name_required": {
+          "description": "`true` when the unanchored heading has no derived name (a non-ASCII letter or digit, or\nnone): run `plumb anchor --anchor <name>` with a chosen name. Absent otherwise.",
+          "type": "boolean"
         },
         "score": {
           "description": "Σ 1/(60 + rank) over the families with evidence, 6 decimals.",
@@ -207,6 +211,7 @@
         "heading",
         "heading_path",
         "lines",
+        "anchor_name_required",
         "score",
         "families"
       ]
@@ -521,11 +526,15 @@
           "maxItems": 2
         },
         "anchor_command": {
-          "description": "The `plumb anchor` command that gives an unanchored heading its address.",
+          "description": "The `plumb anchor` command that gives an unanchored heading its address (absent when\n`anchor_name_required`).",
           "type": [
             "string",
             "null"
           ]
+        },
+        "anchor_name_required": {
+          "description": "`true` when the unanchored heading has no derived name (a non-ASCII letter or digit, or\nnone): run `plumb anchor --anchor <name>` with a chosen name. Absent otherwise.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -536,7 +545,8 @@
         "level",
         "heading",
         "heading_path",
-        "lines"
+        "lines",
+        "anchor_name_required"
       ]
     },
     "OutputError": {
