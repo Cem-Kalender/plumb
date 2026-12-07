@@ -4001,17 +4001,23 @@ impl MentionIndex<'_> {
             } else {
                 None
             };
+            // As the scan: a span naming a corpus file (with or without a usable ID, a self
+            // mention included) is a path ([`Self::span_is_path`]); an unresolved one is, unless
+            // matched as a whole.
             let path =
                 crate::path_resolution::readings(&self.path_roots, doc.path.as_str(), &span.text)
                     .is_some_and(|r| {
-                        !crate::path_resolution::candidates(&self.paths, &r).is_empty()
-                            || (self.is_unresolved(&r) && whole.is_none())
+                        self.names_corpus_file(&r) || (self.is_unresolved(&r) && whole.is_none())
                     });
             let kind = match (path, whole) {
                 (true, _) => MentionKind::Path,
                 (false, Some(k @ (MentionKind::Address | MentionKind::Key))) => k,
                 _ => continue,
             };
+            // As the scan: a span without a mentioning item reports nothing.
+            if self.mentioning_item(doc, span.at, span.owner).is_none() {
+                continue;
+            }
             let Some(block) = doc.text_blocks.get(span.block) else {
                 continue;
             };
