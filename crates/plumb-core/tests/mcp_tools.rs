@@ -295,7 +295,7 @@ fn expected_inputs() -> Value {
                 "type": "object",
                 "properties": {
                     "from": {"type": "string", "description": "The mentioning item (`source` in mentions)."},
-                    "to": {"type": "string", "description": "The mentioned item (`target` in mentions)."},
+                    "to": {"type": "string", "description": "The mentioned item (`target` in mentions); `path:` for an unresolved path (a path that names no file)."},
                     "text": {"type": "string", "description": "The mention's text, exactly as `text` in mentions."},
                     "reason": {"type": "string", "description": "Why the text is not a link."},
                     "prune": {"type": "boolean", "description": "Remove the records that no longer apply to a mention."},

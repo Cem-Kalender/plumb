@@ -33,8 +33,13 @@ pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
             a.line,
             a.text.as_str(),
             format!(
-                "`{}` names this file first and other files further out: {}",
+                "`{}` names this file first and {} further out: {}",
                 a.text,
+                if others.len() == 1 {
+                    "another file"
+                } else {
+                    "other files"
+                },
                 others.join(", ")
             ),
             "write the path from the corpus root with `/` or relative to this file with `./`, or name the meant document with a mention marker in the same block",

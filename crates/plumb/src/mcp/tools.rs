@@ -1315,7 +1315,8 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
             "mentions"
                 if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0
                     || open_advisory_undefined(r)
-                    || r["counts"]["unresolved_paths"].as_u64().unwrap_or(0) > 0 =>
+                    || r["counts"]["unresolved_paths"].as_u64().unwrap_or(0) > 0
+                    || r["counts"]["ambiguous_paths"].as_u64().unwrap_or(0) > 0 =>
             {
                 let mut message = String::new();
                 if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0 {
@@ -1329,7 +1330,18 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 if r["counts"]["unresolved_paths"].as_u64().unwrap_or(0) > 0 {
                     message.push_str("For each unresolved path (`unresolved_paths`): correct the path (`hint` is the closest corpus path) or create the file; record one meant as written as not a link (`notlink_command`, or the notlink tool) unless it is `null` (unresolved paths are then validation errors). ");
                 }
-                message.push_str("To decide many at once: call mentions with `review: true`, then mentions_apply with your decisions.");
+                // 008 FR-005: ambiguous paths (never review lines, so the review sentence below
+                // needs another open item).
+                if r["counts"]["ambiguous_paths"].as_u64().unwrap_or(0) > 0 {
+                    message.push_str("For each ambiguous path (`ambiguous_paths`, it names the mentioning file first and another file further out): write the path from the corpus root with `/` or relative to the file with `./`, or put a mention marker naming the meant document in the same block; it is advisory unless `unresolved_paths` is `\"finding\"` (then `path.ambiguous` is a validation error). ");
+                }
+                if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0
+                    || open_advisory_undefined(r)
+                    || r["counts"]["unresolved_paths"].as_u64().unwrap_or(0) > 0
+                {
+                    message.push_str("To decide many at once: call mentions with `review: true`, then mentions_apply with your decisions.");
+                }
+                let message = message.trim_end().to_string();
                 ("link-mentions", message, Some("plumb mentions".into()))
             }
             "mentions" if r["lines"].as_array().is_some_and(|l| !l.is_empty()) => (

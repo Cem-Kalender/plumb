@@ -835,3 +835,32 @@ before the fix, 139.3 ms and 219.5 ms at load average 9–15 (first run). The ho
 Result: **pass**. Paths and bindings cost no measurable time; with case-`ignore` heading names
 the hook costs what `base` costs, and `status` and `mentions --all` cost about a quarter more
 than `base` instead of about five times as much.
+
+### Final review — the strict configuration (2026-12-07)
+
+The same `--onboarding` corpus (seed 1, 2,000 files) with every 008 key on (`strict`):
+`names = ["label", { headings = true, case = "ignore" }]`, `code_spans = true` and
+`unresolved_paths = "finding"` (`validate` then reports 9 findings, among them the base corpus's
+unresolved and ambiguous paths, exit 1). Release binary, `base` and `strict` run alternately,
+median of 21 runs; Apple M5 Pro, load average 8–10; `impact` of `reg-access-approval-0075`:
+
+| Command | base | strict | Budget (006/FR-063) |
+|---------|------|--------|---------------------|
+| `plumb validate` | 131.5 ms | 210.8 ms | 2 s |
+| `plumb impact <id>` | 142.0 ms | 296.1 ms | 200 ms |
+| `plumb status` | 179.4 ms | 314.0 ms | — |
+| `plumb hook claude post-edit` (a policy edited; load 10–12) | 222.0 ms | 350.4 ms | 200 ms |
+
+Per key (median of 15, load 8–10, same `impact`): `base` 163.0 ms, with heading names
+(case `ignore`) 257.7 ms, plus `code_spans` 256.4 ms, plus `unresolved_paths = "finding"`
+339.7 ms; `impact` of a policy (`policies-access-budget-0027`): 174.9, 190.5, 187.6 and
+272.3 ms; `validate`: 181.7, 183.0, 176.8 and 288.0 ms. Heading names cost an `impact` only
+where the target has many titled sections; `unresolved_paths = "finding"` costs every command
+that validates about 90–100 ms, because the strict path check (`mentions::strict_paths`)
+builds the mention index and scans every document, names included.
+
+Result: under this load the strict configuration has **no margin** to the 200 ms single-file
+budget: `impact` and the hook exceed it (the final review measured `impact` at 189 ms at load
+7–11; `base` itself is near the budget at this load). The default configuration costs what
+`base` costs; the largest single cost is `unresolved_paths = "finding"`, and a strict path
+check that scans paths only is the remedy if the budget must hold for strict schemas under load.

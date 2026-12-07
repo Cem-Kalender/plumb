@@ -74,7 +74,8 @@ FR-031); the heading source's entry has `field` `#heading`, `documents` `[]` and
 
 All errors, sorted with other findings, escalatable. `path.unresolved`: "`<path>` names no file of
 the corpus" (+ hint), fix "correct the path, or create the file". `path.ambiguous`: "`<path>` names
-this file first and other files further out: <paths>", fix "write the path from the corpus root
+this file first and another file further out: <path>" (several: "other files further out:
+<paths>"), fix "write the path from the corpus root
 with `/` or relative to this file with `./`, or name the meant document with a mention marker in
 the same block". US3 texts: contracts/schema-toml.md.
 

@@ -467,7 +467,7 @@ fn strict_validate_and_lock() {
         .unwrap();
     assert_eq!(
         f["message"],
-        "`CLAUDE.md` names this file first and other files further out: CLAUDE.md"
+        "`CLAUDE.md` names this file first and another file further out: CLAUDE.md"
     );
     let lock = plumb(&["--format", "json", "lock"], dir.path());
     assert_ne!(lock.code, 0);
@@ -529,6 +529,48 @@ fn us1_scenario_6_self_tie_refuses_lock_under_finding() {
     let m = json_of(&plumb(&["--format", "json", "mentions"], dir.path()));
     assert_eq!(m["result"]["ambiguous_paths"][0]["path"], B);
     assert!(m["result"]["entries"].as_array().unwrap().is_empty());
+}
+
+/// FR-005, FR-046 (final review): an ambiguous path alone (no unlinked mention, undefined
+/// citation or unresolved path) still selects the `link-mentions` guidance of the MCP
+/// `mentions` tool, which says how to resolve it and never points at `review: true` (ambiguous
+/// paths are no review lines).
+#[test]
+fn mcp_guidance_for_ambiguous_paths_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = fixture_dir("resolution-paths");
+    std::fs::copy(src.join("plumb.toml"), dir.path().join("plumb.toml")).unwrap();
+    std::fs::copy(src.join("CLAUDE.md"), dir.path().join("CLAUDE.md")).unwrap();
+    std::fs::create_dir_all(dir.path().join("services/billing")).unwrap();
+    std::fs::write(
+        dir.path().join(B),
+        "---\nid: agent-billing\ntype: instructions\ntitle: Billing service instructions\n---\n# Billing service instructions\n\nRead `CLAUDE.md` before every change.\n",
+    )
+    .unwrap();
+    let r = mcp_call(dir.path(), "mentions", json!({}));
+    let sc = &r["structuredContent"];
+    assert_eq!(sc["result"]["counts"]["ambiguous_paths"], 1, "{sc}");
+    assert_eq!(sc["result"]["counts"]["unlinked"], 0, "{sc}");
+    // Zero counts of unresolved paths are omitted.
+    assert_eq!(
+        sc["result"]["counts"]["unresolved_paths"]
+            .as_u64()
+            .unwrap_or(0),
+        0,
+        "{sc}"
+    );
+    assert_eq!(
+        sc["guidance"]["kind"], "link-mentions",
+        "{}",
+        sc["guidance"]
+    );
+    let message = sc["guidance"]["message"].as_str().unwrap();
+    assert!(message.starts_with("For each ambiguous path"), "{message}");
+    assert!(
+        message.contains("`/`") && message.contains("`./`"),
+        "{message}"
+    );
+    assert!(!message.contains("review: true"), "{message}");
 }
 
 /// contracts/cli.md: `status` counts open unresolved paths (touched and corpus) next to the
