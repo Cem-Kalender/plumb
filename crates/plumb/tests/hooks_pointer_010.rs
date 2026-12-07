@@ -335,3 +335,69 @@ fn the_version_notice_stays_first() {
         "{text}"
     );
 }
+
+/// FR-027, R11: the tail is bounded. When the pointer lines would take more than a quarter of
+/// `CAP`, one line names the command for all of them instead; the whole text stays within `CAP`.
+#[test]
+fn a_patch_of_many_documents_gets_one_summary_line() {
+    // 120 documents, each a dependent of `policy-retention#periods`, all edited by one patch
+    // with `policies/retention.md`; no lock, so every dependent is listed. The fixed lines of
+    // 121 files alone exceed the budget, so even the cap's final cut is exercised: the summary
+    // line still follows it and the total stays within `CAP`.
+    let n = 120;
+    let notes: Vec<(String, String)> = (0..n)
+        .map(|i| {
+            (
+                format!("notes/edited-{i:03}.md"),
+                format!(
+                    "---\nid: note-edited-{i:03}\ntype: note\ntitle: Edited {i}\nrefs:\n  implements:\n    - policy-retention#periods\n---\n\n# Edited {i}\n\nCarries out the retention periods.\n"
+                ),
+            )
+        })
+        .collect();
+    let mut edited: Vec<String> = notes.iter().map(|(r, _)| r.clone()).collect();
+    edited.insert(0, "policies/retention.md".to_string());
+    let refs: Vec<&str> = edited.iter().map(String::as_str).collect();
+    let p = project(&notes, &refs);
+    std::fs::remove_file(p.kb.join("plumb.lock")).unwrap();
+    let mut patch = String::from("*** Begin Patch\n");
+    for rel in &edited {
+        patch.push_str(&format!(
+            "*** Update File: kb/{rel}\n@@\n+A sentence added by the test.\n"
+        ));
+    }
+    patch.push_str("*** End Patch\n");
+    let stdin = serde_json::json!({
+        "session_id": "s", "transcript_path": "t", "cwd": p.root.to_string_lossy(),
+        "hook_event_name": "PostToolUse", "model": "m", "permission_mode": "default",
+        "turn_id": "t1", "tool_name": "apply_patch", "tool_use_id": "c1",
+        "tool_input": {"command": patch}, "tool_response": "Success."
+    })
+    .to_string();
+    // The individual lines would exceed the quarter of the cap.
+    let lines: usize = edited
+        .iter()
+        .map(|r| {
+            let id = if r.starts_with("policies/") {
+                "policy-retention".to_string()
+            } else {
+                format!("note-{}", &r["notes/".len()..r.len() - 3])
+            };
+            pointer(&id).chars().count() + 1
+        })
+        .sum();
+    assert!(lines > CAP / 4, "{lines}");
+    let r = run(&p, "codex", &stdin);
+    assert_eq!(r.code, 0);
+    let text = agent_text("codex", &r).unwrap();
+    assert!(text.chars().count() <= CAP, "{}", text.chars().count());
+    let all: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        all[all.len() - 1],
+        format!(
+            "Semantic candidates: `plumb related <id>` for each of the {} edited documents (skill `discover`).",
+            n + 1
+        )
+    );
+    assert_eq!(text.matches("Semantic candidates:").count(), 1);
+}

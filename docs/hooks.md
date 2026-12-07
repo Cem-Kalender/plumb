@@ -183,10 +183,17 @@ Semantic candidates: `plumb related policy-retention` (skill `discover`).
 
 The line is static text: the hook computes no candidate (no index, no ranking). It comes after
 the capped text, after any truncation line, and the cap keeps room for it, so the whole text stays
-within 9,000 characters (a text near the cap may keep fewer entries than without the line). A file
-without a usable ID gets no line, and an edit that touches no corpus file stays silent. The exit
-code, the decision, `truncated` and `complete` are unchanged. Every host's post-edit hook ends with
-the same lines ([hosts.md](hosts.md#post-edit-text)).
+within 9,000 characters (a text near the cap may keep fewer entries than without the line). When
+the lines would take more than a quarter of the cap (an edit of many documents at once), one line
+replaces them:
+
+```text
+Semantic candidates: `plumb related <id>` for each of the 40 edited documents (skill `discover`).
+```
+
+A file without a usable ID gets no line, and an edit that touches no corpus file stays silent.
+The exit code and the decision are unchanged. Every host's post-edit hook ends with the same lines
+([hosts.md](hosts.md#post-edit-text)).
 
 **Corpus errors come first.** The post-edit hook loads the corpus before it looks at the edited
 path, so while the corpus cannot be loaded (an invalid `plumb.toml`, an unreadable file), even an

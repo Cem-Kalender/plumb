@@ -340,7 +340,7 @@ fn expected_inputs() -> Value {
         },
         {
             "name": "skill",
-            "description": "Returns one of plumb's workflow skills, the same text as `plumb skill <name>`. Call it with `onboard` when there is no plumb.toml or a tool reports no-corpus: it sets plumb up in the repository. `edit` covers changing documents consistently, `relate` linking them, and `maintain` schema changes, upgrades and CI. Needs no corpus and reads no file.",
+            "description": "Returns one of plumb's workflow skills, the same text as `plumb skill <name>`. Call it with `onboard` when there is no plumb.toml or a tool reports no-corpus: it sets plumb up in the repository. `edit` covers changing documents consistently, `relate` linking them, `discover` finding the links the text does not state, and `maintain` schema changes, upgrades and CI. Needs no corpus and reads no file.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

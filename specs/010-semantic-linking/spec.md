@@ -344,7 +344,11 @@ shipped skill stays under the cap.
   document with a usable ID with one advisory line naming the exact command and the skill:
   ``Semantic candidates: `plumb related <id>` (skill `discover`).``; nothing is computed for
   it (no index, no ranking), it never changes the hook's exit code or decision, and a file
-  without a usable ID gets no line.
+  without a usable ID gets no line. The lines come after the capped text and the cap keeps room
+  for them, so the whole output stays within the hook cap; near the cap the capped part keeps
+  fewer entries and its truncation notice counts them. When the lines would take more than a
+  quarter of the cap, one line replaces them: ``Semantic candidates: `plumb related <id>` for
+  each of the N edited documents (skill `discover`).``
 
 ### US3: related
 
@@ -495,7 +499,10 @@ recorded.
 
 - **FR-060**: For every existing command and MCP tool, output and exit codes MUST be
   byte-identical to 0.1.7's, except: `skill` list and `skill --install` (US2), the post-edit
-  hook's added pointer line (FR-027), MCP `tools/list` (three new tools), the `relate` and `onboard` bodies (FR-026), `notlink` (accepts `--related`)
+  hook's added pointer line (FR-027; a post-edit text cut at the cap keeps fewer entries, and its
+  truncation notice counts them), MCP `tools/list` (three new tools; the `skill` tool's
+  description and name list gain `discover`), the MCP `initialize` instructions' skill list
+  (gains `discover`), the `relate` and `onboard` bodies (FR-026), `notlink` (accepts `--related`)
   and `plumb.notlinks` readers (a `related` record is never counted as an unused mention
   record, so `mentions` counts stay as in 0.1.7).
 - **FR-061**: New JSON results (`anchor`, `related`, `sections`) MUST carry format 1 and committed

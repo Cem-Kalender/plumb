@@ -201,7 +201,7 @@ fn initialize(id: u64) -> Value {
                       "clientInfo": {"name": "test", "version": "1"}}})
 }
 
-const WITH_CORPUS: &str = "Before changing an item of the knowledge base, call `requirements` to see what it must stay consistent with. Before you finish, call `check` and resolve what it reports. For 'which X have no path to any Y' questions call coverage; impact, requirements and stale cover declared references only. The `skill` tool returns plumb's workflow skills (onboard, relate, edit, maintain).";
+const WITH_CORPUS: &str = "Before changing an item of the knowledge base, call `requirements` to see what it must stay consistent with. Before you finish, call `check` and resolve what it reports. For 'which X have no path to any Y' questions call coverage; impact, requirements and stale cover declared references only. The `skill` tool returns plumb's workflow skills (onboard, relate, discover, edit, maintain).";
 
 const WITHOUT_CORPUS: &str = "No plumb.toml was found in the project directory or its parents (or at --root), so plumb is not set up there. Call the `skill` tool with {\"name\": \"onboard\"} and follow it; its first command is `plumb init`, which drafts plumb.toml from the repository layout. Restart this MCP server after `plumb init`.";
 

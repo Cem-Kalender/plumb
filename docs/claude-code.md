@@ -141,8 +141,8 @@ reference type, with suggested constraints; never writes). `impact`, `requiremen
 cover declared references only (hard ones for `stale`): their results say so in `covers`, in the
 text and in `guidance`, and `initialize.instructions` says it too.
 
-The `skill` tool returns plumb's workflow skills (`onboard`, `relate`, `edit`, `maintain`): the
-same text as `plumb skill <name>`. It needs no corpus.
+The `skill` tool returns plumb's workflow skills (`onboard`, `relate`, `discover`, `edit`,
+`maintain`): the same text as `plumb skill <name>`. It needs no corpus.
 
 `initialize.instructions` depends on whether the root resolves to a corpus when the client
 connects ([009 contracts/mcp.md](../specs/009-agent-ready/contracts/mcp.md)):

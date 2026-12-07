@@ -65,7 +65,7 @@ pub fn schema_hash(toml_text: &str) -> String {
 }
 
 /// 009 FR-040: the `skill` tool's description.
-pub const SKILL_DESCRIPTION: &str = "Returns one of plumb's workflow skills, the same text as `plumb skill <name>`. Call it with `onboard` when there is no plumb.toml or a tool reports no-corpus: it sets plumb up in the repository. `edit` covers changing documents consistently, `relate` linking them, and `maintain` schema changes, upgrades and CI. Needs no corpus and reads no file.";
+pub const SKILL_DESCRIPTION: &str = "Returns one of plumb's workflow skills, the same text as `plumb skill <name>`. Call it with `onboard` when there is no plumb.toml or a tool reports no-corpus: it sets plumb up in the repository. `edit` covers changing documents consistently, `relate` linking them, `discover` finding the links the text does not state, and `maintain` schema changes, upgrades and CI. Needs no corpus and reads no file.";
 
 const LIMIT: &str = "At most this many entries per list; the entries left out are counted in `omitted`, and `truncation` says so.";
 

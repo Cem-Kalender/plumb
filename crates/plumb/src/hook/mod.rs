@@ -415,11 +415,11 @@ pub fn post_edit(
     }
     // 010 FR-027 (research R11): one static pointer line per edited document with a usable ID,
     // in input order, as a fixed tail after the capped text; the cap leaves room for it.
-    let pointers: Vec<String> = rels
+    let ids: Vec<String> = rels
         .iter()
         .filter_map(|rel| usable_id(&parsed, rel))
-        .map(|id| pointer_line(&id))
         .collect();
+    let pointers = pointer_lines(&ids);
     let tail: usize = pointers.iter().map(|l| l.chars().count() + 1).sum();
     let (mut text, omitted) = cap_within(&head, &blocks, CAP.saturating_sub(tail));
     for line in &pointers {
@@ -441,6 +441,24 @@ pub fn post_edit(
 /// Static text: nothing is computed for it.
 pub fn pointer_line(id: &str) -> String {
     format!("Semantic candidates: `plumb related {id}` (skill `discover`).")
+}
+
+/// 010 FR-027 (research R11): the most characters the pointer lines (each with its line break)
+/// may take, a quarter of [`CAP`]; beyond it one summary line replaces them.
+pub const POINTER_SHARE: usize = CAP / 4;
+
+/// The pointer lines for the edited documents `ids`, in input order: one line each, or, when
+/// those would take more than [`POINTER_SHARE`], one line naming the command for all of them.
+fn pointer_lines(ids: &[String]) -> Vec<String> {
+    let lines: Vec<String> = ids.iter().map(|id| pointer_line(id)).collect();
+    let len: usize = lines.iter().map(|l| l.chars().count() + 1).sum();
+    if len <= POINTER_SHARE {
+        return lines;
+    }
+    vec![format!(
+        "Semantic candidates: `plumb related <id>` for each of the {} edited documents (skill `discover`).",
+        ids.len()
+    )]
 }
 
 /// The ID of the document at `rel` when it is usable: declared once, so it names a graph node.
@@ -1151,5 +1169,27 @@ mod tests {
             "{clipped}"
         );
         assert_eq!(visible_len(&clipped), MAX_LINE);
+    }
+
+    /// 010 FR-027: the pointer lines while they fit in a quarter of the cap; one more and a
+    /// single summary line replaces them.
+    #[test]
+    fn pointer_lines_fall_back_to_one_line_past_the_share() {
+        let id = |i: usize| format!("doc-{i:04}");
+        let line_len = pointer_line(&id(0)).chars().count() + 1;
+        let fit = POINTER_SHARE / line_len;
+        let ids: Vec<String> = (0..fit).map(id).collect();
+        let lines = pointer_lines(&ids);
+        assert_eq!(lines.len(), fit);
+        assert_eq!(lines[0], pointer_line("doc-0000"));
+        let ids: Vec<String> = (0..=fit).map(id).collect();
+        assert_eq!(
+            pointer_lines(&ids),
+            [format!(
+                "Semantic candidates: `plumb related <id>` for each of the {} edited documents (skill `discover`).",
+                fit + 1
+            )]
+        );
+        assert!(pointer_lines(&[]).is_empty());
     }
 }
