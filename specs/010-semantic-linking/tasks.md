@@ -31,7 +31,7 @@ cold storage); run the lead's confidentiality grep before every commit.
 - [X] T001 Create `crates/plumb-related/` (Cargo.toml with `plumb-core`, `serde`, `rayon`;
   `src/lib.rs` empty modules per plan.md) and add it to the workspace `Cargo.toml` members
   (research R1, R6).
-- [ ] T002 [P] `crates/plumb/tests/guard_010.rs` and `guard_010.golden`, blessed on unchanged code
+- [X] T002 [P] `crates/plumb/tests/guard_010.rs` and `guard_010.golden`, blessed on unchanged code
   (`PLUMB_GUARD_010_BLESS=1`, as `guard_008`): for every fixture corpus with a `plumb.toml`
   (`semantic-*` excluded) the JSON output and exit code of `validate`, `check`, `graph`, `lock`
   (temporary copy), `stale`, `status`, `coverage`, `mentions --all`, `guide`, and the post-edit
