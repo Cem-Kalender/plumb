@@ -1,8 +1,18 @@
 {
   "_comment": "010 T014, written by hand from the files (README.md): per subject, every listed entry (an addressed segment by `address`, an unanchored one by `within`, `heading` and `line`) with its families and their reasons (lexical: the shared words as a set, sorted; the order by contribution is asserted by the row tests), and the excluded counts. Scores and ranks are not listed here.",
+  "chk-access": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
   "chk-onboarding": {
     "entries": [
+      {"path": "standards/crypto.md", "address": "std-crypto",
+       "families": {"schema": ["checklist → standard min 1 implements: chk-onboarding has 0"]}},
       {"path": "standards/security.md", "address": "std-security",
+       "families": {"schema": ["checklist → standard min 1 implements: chk-onboarding has 0"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "std-crypto": {
+    "entries": [
+      {"path": "checklists/onboarding.md", "address": "chk-onboarding",
        "families": {"schema": ["checklist → standard min 1 implements: chk-onboarding has 0"]}}
     ],
     "excluded": {"linked": 0, "notlinked": 0}
@@ -15,6 +25,20 @@
     "excluded": {"linked": 0, "notlinked": 0}
   },
   "note-alpha": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-archiv": {
+    "entries": [
+      {"path": "notes/kranich.md", "address": "note-kranich",
+       "families": {"lexical": ["kranich", "schleuse"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-kranich": {
+    "entries": [
+      {"path": "notes/archiv.md", "within": "note-archiv", "heading": "Übersicht", "line": 9,
+       "families": {"lexical": ["kranich", "schleuse"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
   "note-beta": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
   "note-brief": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
   "note-cjk-a": {

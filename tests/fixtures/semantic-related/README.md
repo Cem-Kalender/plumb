@@ -2,7 +2,7 @@
 
 010 US3 (`plumb related`, spec rows R1–R28). Synthetic content only. `expected/related.json`
 (per subject) and `expected/related-all.json` (`--all`) are written by hand from these files.
-`## Document history` / `Reviewed yearly by records office.` is the same segment in 17 of the 29
+`## Document history` / `Reviewed yearly by records office.` is the same segment in 17 of the 33
 documents with an ID (boilerplate).
 
 | Row | Where |
@@ -27,7 +27,7 @@ documents with an ID (boilerplate).
 | R18 | `late-fee` in `notes/invoices.md`, `late fee` in `notes/dunning.md` |
 | R19 | `notes/code.md`: `zebrafish walrus` in a code span, fenced code, frontmatter and a marker only; `notes/walrus.md` has them as prose |
 | R20 | `policies/retention.md` line 7: `[cold storage](archive.md)` |
-| R21 | `checklists/onboarding.md` (no `implements`) and `standards/security.md`; the `min = 1` constraint |
+| R21 | `checklists/onboarding.md` (no `implements`) and `standards/security.md`, `standards/crypto.md`; the `min = 1` constraint |
 | R22 | `notes/empty.md`: frontmatter only |
 | R23 | proc-vault lists `notes/links.md` (neighbourhood #1) and `notes/vault-log.md` (lexical #1) with equal scores |
 | R24 | `notes/scratch.md`: no frontmatter, no ID |
@@ -35,3 +35,5 @@ documents with an ID (boilerplate).
 | R26 | proc-archive ↔ policy-retention; note-invoices ↔ note-dunning (equal both ways) |
 | R27 | proc-archive with policy-backup, policy-disposal (linked) and policy-media (not related) |
 | R28 | CLI only (`related <subject> --all`, `related`) |
+| R29 | `checklists/access.md` (chk-access) implements `standards/crypto.md`: its `min = 1` is met, so `standards/security.md` gets no schema evidence from it |
+| R30 | `notes/archiv.md` `## Übersicht` (unanchored, line 9, no ASCII name) shares `kranich`, `schleuse` with `notes/kranich.md` |

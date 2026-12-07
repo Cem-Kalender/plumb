@@ -210,7 +210,7 @@ fn all_text_golden() {
         + "   mention #1: key \"E4\" at notes/dunning.md:7   vocabulary #1: E4\n"
         + "3  0.032522  notes/invoices.md (note-invoices) → policies/exceptions.md  policy-exceptions\n"
         + "   mention #1: key \"E4\" at notes/invoices.md:7   vocabulary #2: E4\n"
-        + "excluded: 4 linked, 2 not related   omitted: 16\n"
+        + "excluded: 4 linked, 2 not related   omitted: 17\n"
         + LINK
         + "reject:  plumb notlink <subject> <candidate> --related --reason <why>\n";
     assert_eq!(o.stdout, want);
@@ -222,7 +222,8 @@ fn all_json_shape_and_default_limit() {
     let v = json_of(&plumb(&kb, true, &["related", "--all"]));
     let r = &v["result"];
     assert_eq!(r["all"], true);
-    assert_eq!(r["pairs"].as_array().unwrap().len(), 19);
+    // 20 pairs (expected/related-all.json).
+    assert_eq!(r["pairs"].as_array().unwrap().len(), 20);
     assert_eq!(r["omitted"], 0);
     assert!(r.get("subject").is_none() && r.get("entries").is_none());
     assert_eq!(
@@ -338,7 +339,7 @@ fn mcp_related_all_limit_truncates_pairs() {
         json!(full["result"]["pairs"].as_array().unwrap()[..2])
     );
     assert_eq!(sc["truncation"]["truncated"], true);
-    assert_eq!(sc["truncation"]["omitted"], 17);
+    assert_eq!(sc["truncation"]["omitted"], 18);
     assert_eq!(sc["truncation"]["full_command"], "plumb related --all");
     let r = mcp_related(&kb, json!({"subject": "proc-archive", "limit": 1}));
     let sc = &r["structuredContent"];
@@ -470,4 +471,110 @@ fn mcp_notlink_related_equals_the_cli() {
         assert_eq!(r["structuredContent"]["exit_code"], 2, "{args}");
         assert_eq!(r["isError"], true, "{args}");
     }
+}
+
+/// R30 through the CLI: the text names `--anchor <name>` and why; the JSON has no command; the
+/// command with a chosen `--anchor` succeeds on a copy and gives the section its address.
+#[test]
+fn r30_name_required_text_and_anchor_with_a_name_succeeds() {
+    let (_t, kb) = project();
+    let o = plumb(&kb, false, &["related", "note-kranich"]);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    let mut lines = o.stdout.lines();
+    assert!(
+        lines
+            .next()
+            .unwrap()
+            .ends_with("  notes/archiv.md  (unanchored \"Übersicht\" in note-archiv, line 9)"),
+        "{}",
+        o.stdout
+    );
+    assert_eq!(
+        lines.next().unwrap(),
+        "   anchor: plumb anchor --anchor <name> -- note-archiv Übersicht  (choose a name: the heading has no ASCII name)"
+    );
+    let v = json_of(&plumb(&kb, true, &["related", "note-kranich"]));
+    assert_eq!(v["result"]["entries"][0]["anchor_command"], Value::Null);
+    assert_eq!(v["result"]["entries"][0]["anchor_name_required"], true);
+    // Without a name `plumb anchor` refuses; with one it succeeds.
+    let o = plumb(&kb, false, &["anchor", "--", "note-archiv", "Übersicht"]);
+    assert_eq!(o.code, 1, "{}", o.stdout);
+    let o = plumb(
+        &kb,
+        false,
+        &[
+            "anchor",
+            "--anchor",
+            "uebersicht",
+            "--",
+            "note-archiv",
+            "Übersicht",
+        ],
+    );
+    assert_eq!(o.code, 0, "{}{}", o.stdout, o.stderr);
+    let v = json_of(&plumb(&kb, true, &["related", "note-kranich"]));
+    assert_eq!(
+        v["result"]["entries"][0]["address"],
+        "note-archiv#uebersicht"
+    );
+}
+
+/// SC-004 on this fixture: every listed `anchor_command` succeeds on a copy (each on its own).
+#[test]
+fn every_listed_anchor_command_succeeds() {
+    let (_t, kb) = project();
+    let all = json_of(&plumb(&kb, true, &["related", "--all", "--limit", "1000"]));
+    let mut commands: Vec<String> = Vec::new();
+    for sub in ["proc-archive", "note-hold", "policy-backup", "note-kranich"] {
+        let v = json_of(&plumb(&kb, true, &["related", sub]));
+        for e in v["result"]["entries"].as_array().unwrap() {
+            if let Some(c) = e["anchor_command"].as_str() {
+                commands.push(c.to_string());
+            }
+        }
+    }
+    for p in all["result"]["pairs"].as_array().unwrap() {
+        if let Some(c) = p["candidate"]["anchor_command"].as_str() {
+            commands.push(c.to_string());
+        }
+    }
+    commands.sort();
+    commands.dedup();
+    assert!(commands.len() >= 3, "{commands:?}");
+    for c in commands {
+        // The printed form: `plumb anchor [--line n] -- <scope> <heading>`, words single-quoted.
+        let words = shell_words(c.strip_prefix("plumb ").unwrap());
+        let (_t2, kb2) = project();
+        let args: Vec<&str> = words.iter().map(String::as_str).collect();
+        let o = plumb(&kb2, false, &args);
+        assert_eq!(o.code, 0, "{c}: {}{}", o.stdout, o.stderr);
+    }
+}
+
+/// Split a command printed by plumb (plain words and single-quoted words, `'\''` inside).
+fn shell_words(s: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut quoted = false;
+    let mut any = false;
+    for c in s.chars() {
+        match (c, quoted) {
+            ('\'', _) => {
+                quoted = !quoted;
+                any = true;
+            }
+            ('\\', false) => {}
+            (' ', false) => {
+                if any || !cur.is_empty() {
+                    out.push(std::mem::take(&mut cur));
+                }
+                any = false;
+            }
+            (c, _) => cur.push(c),
+        }
+    }
+    if any || !cur.is_empty() {
+        out.push(cur);
+    }
+    out
 }

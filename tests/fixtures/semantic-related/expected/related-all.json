@@ -1,7 +1,9 @@
 {
   "_comment": "010 T014, written by hand: `plumb related --all` lists exactly these unordered document pairs (each once), with the excluded entries summed over all subjects (proc-archive: policy-backup and policy-disposal#shredding linked, policy-media not related; policy-backup and policy-disposal: proc-archive linked; policy-media: proc-archive not related). `winners` are pairs whose two directions tie, so the subject path sorting first wins (R26).",
   "pairs": [
+    ["checklists/onboarding.md", "standards/crypto.md"],
     ["checklists/onboarding.md", "standards/security.md"],
+    ["notes/archiv.md", "notes/kranich.md"],
     ["notes/brief.md", "procedures/archive.md"],
     ["notes/cjk-a.md", "notes/cjk-b.md"],
     ["notes/dunning.md", "notes/invoices.md"],

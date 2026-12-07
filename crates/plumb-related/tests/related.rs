@@ -383,6 +383,51 @@ fn r21_unmet_min_constraint_is_schema_score_two() {
     );
 }
 
+/// R29: a met `min` constraint (chk-access implements std-crypto) gives no schema evidence,
+/// in either direction; the unmet one of chk-onboarding still does, for every standard.
+#[test]
+fn r29_met_min_constraint_gives_no_schema_evidence() {
+    let c = corpus();
+    let r = list(&c, "chk-access");
+    assert!(by_address(&r, "std-security").is_none(), "{:?}", paths(&r));
+    assert!(r.entries.is_empty(), "{:?}", paths(&r));
+    // std-crypto is linked from chk-access, but without evidence it is not counted.
+    assert_eq!((r.excluded.linked, r.excluded.notlinked), (0, 0));
+    let r = list(&c, "std-security");
+    assert!(by_address(&r, "chk-access").is_none(), "{:?}", paths(&r));
+    let r = list(&c, "chk-onboarding");
+    let got: Vec<(&str, Vec<&str>)> = r
+        .entries
+        .iter()
+        .map(|e| (e.candidate.address.as_deref().unwrap(), family_names(e)))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("std-crypto", vec!["schema"]),
+            ("std-security", vec!["schema"])
+        ]
+    );
+}
+
+/// R30: an unanchored heading without an ASCII name: no command that `plumb anchor` would
+/// refuse; `anchor_name_required` instead.
+#[test]
+fn r30_heading_without_ascii_name_requires_a_name() {
+    let r = list(&corpus(), "note-kranich");
+    let e = unanchored(&r, "notes/archiv.md", 9).expect("the Übersicht segment");
+    assert_eq!(e.candidate.heading.as_deref(), Some("Übersicht"));
+    assert_eq!(e.candidate.within.as_deref(), Some("note-archiv"));
+    let v = serde_json::to_value(&e.candidate).unwrap();
+    assert_eq!(v["anchor_command"], Value::Null);
+    assert_eq!(v["anchor_name_required"], true);
+    // An ASCII heading keeps its command and has no `anchor_name_required`.
+    let r = list(&corpus(), "proc-archive");
+    let e = unanchored(&r, "policies/retention.md", 14).expect("Offsite copies");
+    let v = serde_json::to_value(&e.candidate).unwrap();
+    assert!(v.get("anchor_name_required").is_none(), "{v}");
+}
+
 #[test]
 fn r22_subject_without_prose_or_structure_has_an_empty_list() {
     let r = list(&corpus(), "note-empty");
@@ -692,6 +737,7 @@ fn limit_cuts_and_counts_omitted() {
     assert_eq!(r.omitted, 3);
     assert_eq!(r.entries[0], full.entries[0]);
     let all = related_all(&c, Some(5)).result;
-    assert_eq!((all.pairs.len(), all.omitted), (5, 14));
+    // 20 pairs (expected/related-all.json).
+    assert_eq!((all.pairs.len(), all.omitted), (5, 15));
     assert!(all.all);
 }
