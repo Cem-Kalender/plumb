@@ -178,7 +178,7 @@ S1–S10).
 - [ ] T031 [P] Benchmarks `resolution_paths`, `resolution_binds`, `resolution_titles_spans` in
   `crates/plumb-core/benches/instructions.rs` (research R7); `bench-gate` passes (FR-044); a
   "Resolution fixes (008)" section in `docs/benchmarks.md`, as 009's.
-- [ ] T032 [P] `README.md` (the `mentions` and `notlink` rows of the command table: the new keys
+- [x] T032 [P] `README.md` (the `mentions` and `notlink` rows of the command table: the new keys
   and `path:`), `CHANGELOG.md` `## 0.1.7 — spec 008: resolution fixes` in 0.1.6's layout: keys,
   rule codes, a **Compatibility** block ("output and exit codes are 0.1.6's apart from the version
   string and": classes C1–C6 with the upgrade step; `plumb skill --install --check` reports a
@@ -190,7 +190,7 @@ S1–S10).
   `git grep -l 0.1.6 -- . ':!specs' ':!CHANGELOG.md'` lists: `examples/`, host
   `expected/version_mismatch_*.out`, `claude_guard__version_*.snap`, `tests/fixtures/mcp/session-*.jsonl`,
   `cli_version.rs`, `parity_doc.rs`, …; as 009's 852c0f4), one commit.
-- [ ] T036 [P] (spec FR-046, SC-008) Shipped skill text for the delivered stories (`crates/plumb-core/src/skills/`),
+- [x] T036 [P] (spec FR-046, SC-008) Shipped skill text for the delivered stories (`crates/plumb-core/src/skills/`),
   never in the passages shared with `guide.rs` (plan.md "Rebase on 0.1.6"):
   `relate.md` "Unlinked mentions": one sentence that `plumb mentions` also lists ambiguous paths
   (write `/`, `./` or a mention marker in the same block) and unresolved paths (correct the path,
@@ -201,7 +201,7 @@ S1–S10).
   `mentions --touched` bullet also names paths that name no file or several, and the moving-file
   bullet says `plumb mentions` lists the old path as unresolved. Regenerate `docs/onboarding.md`
   from `plumb skill onboard` when `onboard.md` changes.
-- [ ] T037 (spec FR-046, SC-008) Tests pinning shipped text: `crates/plumb/tests/skills_docs.rs` stays green
+- [x] T037 (spec FR-046, SC-008) Tests pinning shipped text: `crates/plumb/tests/skills_docs.rs` stays green
   (`onboarding_doc_is_the_onboard_skill`, `repository_skill_gained_only_the_pointer`,
   `toml_snippets_parse_as_schema`, whose `relate` counts change only if T036 extends the TOML
   example, then parsing every new key); `crates/plumb/tests/shipped_text_commands.rs` gains a
