@@ -188,3 +188,67 @@ fn toml_snippets_parse_as_schema() {
     let bad = format!("{MINIMAL_SCHEMA}\n[mentions]\nnames = [\"nothing\"]\n");
     assert!(plumb_core::schema::parse_schema(&bad).is_err());
 }
+
+/// 008 FR-046 (tasks.md T036): the shipped skills state what 008 adds to `plumb mentions`. The
+/// `relate` skill names every new key and how to resolve ambiguous and unresolved paths; `relate`
+/// and `onboard` say a review line of kind `unresolved` or `undefined` can only be rejected,
+/// right after the shared review steps (which stay unchanged, FR-042: checked above); `edit`
+/// names those paths in its `mentions --touched` and moving-file bullets.
+#[test]
+fn skills_state_the_008_mention_rules() {
+    let (edit, relate, onboard) = (skill("edit"), skill("relate"), skill("onboard"));
+    let reject_only = "A line of kind `unresolved` or `undefined` can only be rejected";
+    for (name, body) in [("relate", &relate), ("onboard", &onboard)] {
+        let at = body.find(reject_only).unwrap_or_else(|| panic!("{name}"));
+        let review = body
+            .find("- Run `plumb mentions --apply review.jsonl`")
+            .unwrap();
+        assert!(
+            review < at,
+            "{name}: the reject-only line must follow the review steps"
+        );
+    }
+    let more = section(&relate, "Make plumb find more relations");
+    for key in [
+        "`binds` in `[numberings.<name>]`",
+        "`ambiguous = \"finding\"` makes",
+        "`{ headings = true }` as an entry of `names`",
+        "`code_spans = true`",
+        "`unresolved_paths = \"finding\"`",
+    ] {
+        assert!(more.contains(key), "relate lacks {key}");
+    }
+    let unlinked = section(&relate, "Unlinked mentions");
+    assert!(unlinked.contains("write the path from the root with `/` or from the file with `./`, or put a\nmention marker in the same block"));
+    assert!(onboard.contains(
+        "Resolve an ambiguous path with\n`/`, `./` or a mention marker in the same block."
+    ));
+    assert!(unlinked.contains("`plumb notlink <from> path: --text <text> --reason <why>`"));
+    assert!(unlinked.contains("unless `unresolved_paths = \"finding\"` (below)"));
+    for key in [
+        "{ headings = true }",
+        "code_spans",
+        "binds",
+        "ambiguous",
+        "unresolved_paths",
+    ] {
+        assert!(onboard.contains(key), "onboard lacks {key}");
+    }
+    assert!(edit.contains("and paths that name no file or several"));
+    assert!(edit.contains("`plumb mentions` lists the old path as unresolved"));
+    assert!(edit.contains("unless `plumb.toml` sets `unresolved_paths = \"finding\"`"));
+}
+
+/// 008 FR-046: the inline TOML of the 008 bullets in `relate` parses with the real schema
+/// parser. (US4's `names = [{ headings = true }]` and `code_spans = true` are added with US4.)
+#[test]
+fn relate_inline_008_keys_parse() {
+    let relate = skill("relate");
+    let binds = "binds = [\"doc:procedure-intake\"]";
+    assert!(relate.contains(&format!("`{binds}`")));
+    let schema = format!(
+        "{MINIMAL_SCHEMA}\n[mentions]\nunresolved_paths = \"finding\"\n\n[numberings.step]\ndescription = \"Steps.\"\npattern = \"E[1-9][0-9]*\"\nregisters = [\"procedure-intake\"]\n{binds}\nambiguous = \"finding\"\n"
+    );
+    let parsed = plumb_core::schema::parse_schema(&schema).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(parsed.numberings.len(), 1);
+}
