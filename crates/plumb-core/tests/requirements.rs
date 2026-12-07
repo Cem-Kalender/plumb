@@ -373,6 +373,8 @@ fn default_filter_keeps_every_requirements_result() {
             "entries",
             // 007: neither are its fixtures.
             "register-precision",
+            // 008: neither are its fixtures.
+            "resolution-",
         ]
         .iter()
         .any(|p| name.starts_with(p))
