@@ -83,7 +83,7 @@ cold storage); run the lead's confidentiality grep before every commit.
 - [ ] T009 [US1] `crates/plumb/src/cli.rs`, `commands/anchor.rs`, `render.rs`: the command and
   text output (contracts/cli.md); `crates/plumb-core/src/mcp_tools.rs` and
   `crates/plumb/src/mcp/tools.rs`: tool `anchor`; `schemas/anchor.schema.json` regenerated
-  (FR-007, contracts/json.md).
+  (FR-007, FR-061 `anchor.*` refusal codes, contracts/json.md).
 
 **Checkpoint (build-review)**: T006/T007 green; independent review of the US1 diff against
 FR-001–FR-008 and rows A1–A22; merge into the feature branch only after it passes.
@@ -109,9 +109,6 @@ FR-001–FR-008 and rows A1–A22; merge into the feature branch only after it p
 - [ ] T012 [US2] `crates/plumb-core/src/skills/relate.md`, `onboard.md`, `docs/onboarding.md`: the
   one-sentence pointer, tightening existing wording to stay under the cap with every rule kept;
   the reviewer compares old and new sentence by sentence (FR-026).
-- [ ] T013 [US2] After T009, T018 and T021: `crates/plumb/tests/shipped_text_commands.rs` covers every
-  command in `discover` (FR-026, SC-002).
-
 - [ ] T033 [P] [US2] Tests first: `crates/plumb/tests/hooks_pointer_010.rs` (spec US2 scenario 4,
   FR-027, SC-002): for every host's post-edit hook, an edited `policies/retention.md` (ID
   `policy-retention`) ends with ``Semantic candidates: `plumb related policy-retention` (skill
@@ -129,10 +126,10 @@ FR-001–FR-008 and rows A1–A22; merge into the feature branch only after it p
   `version_mismatch_post_edit*.out` where the edited file has a usable ID; `hook_cap.rs` unchanged
   and green.
 
-**Checkpoint (build-review)**: T010, T033, T035 green for the text and hook (no US3 code needed:
-the pointer is static); the checkpoint closes when T013 is green (after US1 and US3's T018/T021
-land); review of the skill text against FR-020–FR-027, the tightened passages and the golden
-diffs; merge only after it passes.
+**Checkpoint (build-review)**: T010, T033, T035 green (no US3 code needed: the skill text and the
+pointer are static); review of the skill text against FR-020–FR-027, the tightened passages and
+the golden diffs; merge only after it passes. That every command `discover` names passes `plumb
+check` is T013 in Polish, once US1 and US3 exist.
 
 ---
 
@@ -153,15 +150,17 @@ diffs; merge only after it passes.
   `graph`, `lock --check` byte-identical before and after (US3 scenario 5).
 - [ ] T017 [P] [US3] `crates/plumb-related/src/detln.rs` with tests against a table of exact
   values (research R4).
-- [ ] T018 [P] [US3] `crates/plumb-core/src/notlinks.rs` related records (research R9,
-  data-model.md "Notlink record"); `crates/plumb/src/commands/notlink.rs` `--related`; MCP
+- [ ] T018 [P] [US3] `crates/plumb-core/src/notlinks.rs` related records (research R9;
+  data-model.md `Notlink record.from`, `Notlink record.to`, `Notlink record.kind` = `"related"`,
+  `Notlink record.reason`, key (from, to, kind)); `crates/plumb/src/commands/notlink.rs` `--related`; MCP
   `notlink.related`; `crates/plumb/tests/cli_notlink.rs` first: add, refuse unknown address,
   `--text` with `--related` is exit 2, `--prune` keeps a resolving record, mention readers ignore
   it (FR-024, FR-060).
 - [ ] T019 [US3] `crates/plumb-related/src/segments.rs`: segments, owners, prose from T004's
   ranges, words with the name folding (spec Terms; research R2, R3); data-model.md
   `Segment.address`, `Segment.within`, `Segment.anchor_command` (with `--line` when the heading
-  text repeats in `within`), `Segment.level`, `Segment.lines`, `Segment.heading_path`.
+  text repeats in `within`), `Segment.level`, `Segment.lines`, `Segment.heading` (`null` for a
+  head segment), `Segment.heading_path`.
 - [ ] T020 [US3] `crates/plumb-related/src/index.rs` (inverted index, stop words, boilerplate,
   BM25, two-word minimum; FR-032, research R6, R7) and `signals.rs` (mention, vocabulary,
   neighbourhood, schema; FR-033), exclusion (FR-031; related records from T018), filling
@@ -175,11 +174,15 @@ diffs; merge only after it passes.
   (A lists a segment of B and B one of A: one pair, the higher score, equal to that entry in
   `plumb related <A>` / `<B>`; tie to the subject path sorting first) and `r27_…` (linked or
   rejected pair absent, counted in `excluded`); in `crates/plumb/tests/cli_related.rs` `r28_…`
-  (`related <subject> --all` → `related.usage`, exit 2; MCP `all: true` with `subject`, and with
+  (`related <subject> --all`, and `related` with neither, → `related.usage`, exit 2; MCP `all: true` with `subject`, and with
   neither, likewise), text and JSON goldens of `--all`, `--limit` default 50 and `omitted`, MCP
   `related {all: true}` equal to the CLI with `truncation` on `pairs`; data-model.md
   `RelatedPair`, `RelatedAllResult`; failing first.
-- [ ] T037 [US3] After T021: `crates/plumb-related/src/rank.rs` `rank_all` (research R12; FR-037):
+- [ ] T037 [US3] After T021: `crates/plumb-related/src/rank.rs` `rank_all` (research R12; FR-037,
+  FR-061 `related.usage`; data-model.md `RelatedPair.score` (6-decimal string),
+  `RelatedPair.subject`, `RelatedPair.candidate`, `RelatedPair.families`,
+  `RelatedAllResult.pairs`, `RelatedAllResult.excluded` (summed entries),
+  `RelatedAllResult.omitted`):
   per-subject lists without `--limit`, pair key, winner and tie, sort, cut, summed `excluded`;
   `crates/plumb/src/cli.rs` `--all` (conflicts with the subject → `related.usage`, exit 2),
   `commands/related.rs`, `render.rs` (contracts/cli.md); MCP `related` `all`;
@@ -215,7 +218,8 @@ FR-030–FR-037 and rows R1–R28; merge only after it passes.
 **Goal**: spec FR-050–FR-052. **Independent test**: spec US5.
 
 - [ ] T026 [P] [US5] Fixture `tests/fixtures/semantic-gold/` (≥ 40 synthetic documents, invented
-  domain) and `expected/gold.json` (data-model.md "Gold truth"), classes E1–E5 with ≥ 3 instances
+  domain) and `expected/gold.json` (data-model.md `Gold truth.planted[].class` ∈ E1|E2|E3 and
+  `Gold truth.decoys[].class` ∈ E4|E5), classes E1–E5 with ≥ 3 instances
   each, no planted link declared; reviewed by hand (FR-050).
 - [ ] T027 [US5] After T021: `crates/plumb/tests/semantic_eval.rs` (research R10): one test per
   row E1–E5 asserting the class expectation, the per-layer table printed, SC-005 floors asserted
@@ -233,6 +237,8 @@ FR-030–FR-037 and rows R1–R28; merge only after it passes.
 
 ## Phase 8: Polish & cross-cutting
 
+- [ ] T013 [US2] After T009, T018 and T021: `crates/plumb/tests/shipped_text_commands.rs` covers
+  every command in `discover` (FR-026, SC-002).
 - [ ] T029 [P] `crates/plumb-related/benches/instructions.rs` (and registration in the bench gate):
   `related` one subject, `related --all` and `sections` at 2,000 files; `crates/plumb-core/benches/
   instructions.rs`: `anchor` at 2,000 files; wall-clock numbers in `docs/benchmarks.md` (FR-063).
@@ -252,7 +258,7 @@ FR-030–FR-037 and rows R1–R28; merge only after it passes.
 
 - T001 → T003, T017–T024; T004 → T019; T018 → T020; T021 → T037; T002 before any story change.
 - T034 and T035 land together (T034 changes every post-edit golden); neither needs US3.
-- US1 (T005–T009) independent of US3; US2's T013 needs T009, T018 and T021.
+- US1 (T005–T009) independent of US3; T013 (Polish) needs T009, T018 and T021.
 - US4 needs T019 (segments); US5's T027 needs T021.
 - Polish after every story checkpoint.
 

@@ -33,7 +33,7 @@ syntax it must know. 010 closes both gaps without moving judgment into plumb:
   for any external retriever.
 - **US5** a synthetic gold corpus and harness measure precision and recall per layer.
 
-**Base**: 0.1.7 (spec 008, branch `008-resolution` at e4bae1b). **Users**: AI agents (primary),
+**Base**: 0.1.7 (spec 008, PR #8, branch `008-build` at e4bae1b). **Users**: AI agents (primary),
 schema authors, human reviewers, CI.
 
 **Terms** (in addition to 001–008's):
@@ -390,10 +390,10 @@ with fixed tie-breaks.
   every document with a usable ID is a subject (FR-030–FR-034 unchanged); each unordered pair of
   documents {A, B} is listed at most once, as its highest-scoring entry among A's candidates in B
   and B's candidates in A (ties: the entry whose subject path sorts first). Pairs are sorted by score
-  descending, then the two paths and lines in lexicographic order, cut to `--limit` (default
-  50; `omitted` counts the rest); each entry carries both ends (FR-035 fields for each) and the
-  reasons of the side that scored higher. A subject argument together with `--all` is
-  `related.usage`, exit 2. MCP tool `related` takes `all: true` and equals the CLI.
+  descending, then the lower end's (path, line), then the higher end's (path, line), the subject
+  end's line counting as 1, cut to `--limit` (default 50; `omitted` counts the rest); each entry carries both ends (FR-035 fields for each) and the
+  reasons of the side that scored higher. A subject argument together with `--all`, or
+  neither, is `related.usage`, exit 2. MCP tool `related` takes `all: true` and equals the CLI.
 - **FR-036**: `related` MUST live outside the deterministic core: a separate crate
   (`plumb-related`) that reads the parsed corpus, the graph, the mention scan and
   `plumb.notlinks`; `plumb-core` never depends on it, and no result of `validate`, `check`,

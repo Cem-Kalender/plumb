@@ -42,7 +42,10 @@ reject:  plumb notlink <subject> <candidate> --related --reason <why>
 ## `plumb related --all [--limit <n>]`
 
 - Ranks unordered document pairs across the corpus (FR-037, research R12); `--limit` default 50.
-- `--all` with a subject argument: `related.usage`, exit 2 (`plumb: --all takes no subject`).
+- `--all` with a subject argument, or neither a subject nor `--all`: `related.usage`, exit 2
+  (`plumb: --all takes no subject` / `plumb: related needs a subject or --all`).
+- With `--all`, `excluded` counts excluded (subject, segment) entries summed over all subjects,
+  not pairs: a pair excluded from both sides counts twice.
 - Text output, one block per pair (subject end first, reasons of the winning side):
 
 ```text
