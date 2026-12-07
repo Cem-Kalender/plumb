@@ -186,7 +186,7 @@ S1–S10).
   new keys (`unknown-key`, exit 3) and reports `path:` records as malformed, and the
   `--expect-version 0.1.7` line with `plumb plugin` and `plumb skill --install` again (FR-040,
   FR-045). New keys in `docs/mentions.md`'s `[mentions]` block are annotated `0.1.7`.
-- [ ] T033 Version 0.1.7 in `Cargo.toml`, `Cargo.lock` and every pinned version string (what
+- [x] T033 Version 0.1.7 in `Cargo.toml`, `Cargo.lock` and every pinned version string (what
   `git grep -l 0.1.6 -- . ':!specs' ':!CHANGELOG.md'` lists: `examples/`, host
   `expected/version_mismatch_*.out`, `claude_guard__version_*.snap`, `tests/fixtures/mcp/session-*.jsonl`,
   `cli_version.rs`, `parity_doc.rs`, …; as 009's 852c0f4), one commit.
