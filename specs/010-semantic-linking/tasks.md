@@ -66,8 +66,8 @@ cold storage); run the lead's confidentiality grep before every commit.
 - [X] T005 [P] [US1] Fixture `tests/fixtures/semantic-anchor/` (`plumb.toml`, `policies/retention.md`
   with duplicate `## Exceptions`, a blockquote heading, a level-1 heading, a setext heading, an
   80-character heading, a non-ASCII heading, a heading with reference markers and no anchor, a
-  CRLF file, an ID-less file) with `expected/outcomes.json` for rows A1–A22, reviewed by hand.
-- [X] T006 [P] [US1] `crates/plumb-core/tests/anchor.rs`: one test per row A1–A22 (on T005,
+  CRLF file, an ID-less file) with `expected/outcomes.json` for rows A1–A23, reviewed by hand.
+- [X] T006 [P] [US1] `crates/plumb-core/tests/anchor.rs`: one test per row A1–A23 (on T005,
   each on a temporary copy), asserting the written bytes, data-model.md `AnchorResult.address`,
   `AnchorResult.created`, `AnchorResult.refused` (rule, value, hint, candidates), and for A22 the
   unchanged lock fingerprints and `stale` output; failing first.
@@ -86,7 +86,7 @@ cold storage); run the lead's confidentiality grep before every commit.
   (FR-007, FR-061 `anchor.*` refusal codes, contracts/json.md).
 
 **Checkpoint (build-review)**: T006/T007 green; independent review of the US1 diff against
-FR-001–FR-008 and rows A1–A22; merge into the feature branch only after it passes.
+FR-001–FR-008 and rows A1–A23; merge into the feature branch only after it passes.
 
 ---
 

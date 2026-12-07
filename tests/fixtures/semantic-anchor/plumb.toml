@@ -1,6 +1,6 @@
 schema_version = 1
 
-# 010 US1 (spec rows A1–A22): `plumb anchor`. Synthetic content only.
+# 010 US1 (spec rows A1–A23): `plumb anchor`. Synthetic content only.
 
 [corpus]
 include = ["**/*.md"]

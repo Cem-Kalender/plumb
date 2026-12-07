@@ -1,5 +1,5 @@
 {
-  "about": "010 US1 rows A1-A22 (spec.md), written by hand from the spec and the fixture's line numbers. Each row runs its steps in order on one temporary copy; the expectation is the last step's result. `marker` is the one line the last step inserts (before `line`, which is the marker's own line); a refusal writes nothing. `hint_contains` is a substring of the refusal's hint.",
+  "about": "010 US1 rows A1-A23 (spec.md), written by hand from the spec and the fixture's line numbers. Each row runs its steps in order on one temporary copy; the expectation is the last step's result. `marker` is the one line the last step inserts (before `line`, which is the marker's own line); a refusal writes nothing. `hint_contains` is a substring of the refusal's hint.",
   "rows": {
     "A1": {
       "steps": [{"scope": "policy-retention", "heading": "Retention periods"}],
@@ -111,6 +111,10 @@
       "result": {"address": "policy-retention#retention-periods", "path": "policies/retention.md", "line": 12, "created": true},
       "marker": "<!-- plumb:anchor retention-periods -->",
       "status_changed": [{"address": "policy-retention#retention-periods", "deleted": false}]
+    },
+    "A23": {
+      "steps": [{"scope": "policy-dup", "heading": "Same"}],
+      "refused": {"rule": "anchor.duplicate", "path": "policies/dup.md", "line": 10, "value": "same", "candidates": [], "hint_contains": "rename one of the two markers"}
     }
   }
 }

@@ -1,4 +1,4 @@
-//! 010 T006 (spec US1, FR-001–FR-008, rows A1–A22): `plumb anchor` on
+//! 010 T006 (spec US1, FR-001–FR-008, rows A1–A23): `plumb anchor` on
 //! `tests/fixtures/semantic-anchor/`, one test per row, each on its own in-memory copy of the
 //! fixture. The expectations are `expected/outcomes.json`, written by hand from the spec table
 //! and the fixture's line numbers: the result (`address`, `path`, `line`, `created`) or the
@@ -336,6 +336,11 @@ fn a20_heading_only_inside_a_fenced_code_block_is_no_heading() {
 #[test]
 fn a21_file_without_a_usable_id_is_no_document() {
     check("A21");
+}
+
+#[test]
+fn a23_heading_whose_anchor_is_declared_twice_is_refused_as_duplicate() {
+    check("A23");
 }
 
 #[test]
