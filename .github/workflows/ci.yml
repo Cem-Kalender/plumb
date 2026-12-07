@@ -106,6 +106,7 @@ jobs:
     env:
       GUNGRAUN_RUNNER_VERSION: "0.20.0"
       THRESHOLD: "ir=3%"
+      CARGO_PROFILE_BENCH_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v4.2.2
         with:
@@ -132,6 +133,15 @@ jobs:
         run: |
           cargo bench -p plumb-core --bench instructions -- \
             --baseline=base --callgrind-limits="$THRESHOLD"
+      - name: Upload callgrind profiles (temporary, x86 investigation for PR #8)
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: callgrind-x86
+          path: |
+            target/gungraun/**
+            target/release/deps/instructions-*
+          retention-days: 3
       # 002 SC-016: `tools/call status` against a running `plumb mcp` on the 2,000-file corpus.
       # The benchmark fails before measuring when the median of 5 round trips exceeds 2 s
       # (crates/plumb/benches/mcp.rs); the criterion run itself is kept short.
