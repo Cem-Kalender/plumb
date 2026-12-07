@@ -353,6 +353,21 @@ fn expected_inputs() -> Value {
             }
         },
         {
+            "name": "sections",
+            "description": "Exports every section of the documents with an ID (or of `targets`) for an external retriever, such as a host's semantic search or a local embedding model: each with its `address` (or `within` and the `anchor_command` that gives it one), heading path, lines, `prose` (the text `related` ranks) and `signals` (references in and out, mentions, keys, terms). Index `prose` by `address`; judge what the retriever returns by the skill `discover`, then link it with `link`. Files without an ID are listed in `skipped`. Never writes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "targets": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Only these documents: IDs or corpus-relative file paths."
+                    }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "skill",
             "description": "Returns one of plumb's workflow skills, the same text as `plumb skill <name>`. Call it with `onboard` when there is no plumb.toml or a tool reports no-corpus: it sets plumb up in the repository. `edit` covers changing documents consistently, `relate` linking them, `discover` finding the links the text does not state, and `maintain` schema changes, upgrades and CI. Needs no corpus and reads no file.",
             "inputSchema": {
@@ -506,6 +521,7 @@ fn tools_list_on_the_example_schema() {
             "ref_profile",
             "anchor",
             "related",
+            "sections",
             "skill"
         ]
     );

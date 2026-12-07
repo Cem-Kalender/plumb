@@ -91,7 +91,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 19] = [
+const SPECS: [Spec; 20] = [
     Spec {
         name: "status",
         command: "status",
@@ -398,6 +398,17 @@ const SPECS: [Spec; 19] = [
             list("pairs", TextMap::Always),
         ],
         narrow: "call related with a larger `limit`",
+        filter_text: false,
+    },
+    // 010 US4 (contracts/cli.md "MCP tools"): `targets` narrows to documents; `segments` is cut
+    // by the result cap like every list.
+    Spec {
+        name: "sections",
+        command: "sections",
+        params: &[("targets", Kind::StrList, false)],
+        write: false,
+        lists: &[list("segments", TextMap::Always)],
+        narrow: "call sections with fewer `targets`",
         filter_text: false,
     },
     // 003 US3: the profile is cut by its own rule (pairs inside each reference type, then
@@ -946,6 +957,22 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             }
             (argv, words)
         }
+        "sections" => {
+            let mut argv = vec!["sections".to_string()];
+            let mut words = argv.clone();
+            argv.push("--".to_string());
+            for t in
+                a.0.get("targets")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+            {
+                argv.push(t.to_string());
+                words.push(shell_word(t));
+            }
+            (argv, words)
+        }
         "related" => {
             let mut argv = vec!["related".to_string()];
             let mut words = argv.clone();
@@ -1342,6 +1369,16 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
             "related" => (
                 "review",
                 "Judge each entry by the skill `discover` (read both texts): link a real dependency with link (run `anchor_command` first when `address` is null), reject the others with notlink `related: true` and a reason.".into(),
+                None,
+            ),
+            "sections" if code == 1 => (
+                "fix-error",
+                "No such document: see `result.refused.hint`, then call sections again with document IDs or corpus file paths.".into(),
+                None,
+            ),
+            "sections" => (
+                "none",
+                "Index each segment's `prose` by its `address` (or `within` and `heading` when `address` is null) in your retriever; judge what it returns by the skill `discover`, then link it with link (run `anchor_command` first when `address` is null).".into(),
                 None,
             ),
             "anchor" if code == 1 => (

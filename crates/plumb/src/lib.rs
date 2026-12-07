@@ -342,6 +342,7 @@ pub(crate) fn dispatch(
             out,
             err,
         ),
+        Command::Sections { targets } => commands::sections::run(cli, env, targets, out),
         Command::Guide {
             out: out_arg,
             check,

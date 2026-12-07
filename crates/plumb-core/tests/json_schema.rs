@@ -151,6 +151,8 @@ fn generated() -> Vec<(String, String)> {
 const OTHER_CRATES: &[&str] = &[
     // crates/plumb-related/tests/json_schema.rs
     "related.schema.json",
+    // crates/plumb-related/tests/json_schema.rs (010 US4)
+    "sections.schema.json",
 ];
 
 #[test]

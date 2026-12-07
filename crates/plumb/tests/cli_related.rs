@@ -90,8 +90,8 @@ fn json_golden_of_an_unanchored_entry() {
     let o = plumb(&kb, true, &["related", "note-hold"]);
     assert_eq!(o.code, 0);
     let v = json_of(&o);
-    // The family's own score: BM25 of `hold` and `litigation` (k1 = 1.2, b = 0.75; N = 72,
-    // avgdl = 363/72; computed independently of this code, see the library test
+    // The family's own score: BM25 of `hold` and `litigation` (k1 = 1.2, b = 0.75; N = 79,
+    // avgdl = 391/79; computed independently of this code, see the library test
     // `lexical_scores_are_bm25_by_the_formula`).
     let want = json!({
         "plumb_format": 1,
@@ -112,7 +112,7 @@ fn json_golden_of_an_unanchored_entry() {
                 "anchor_command": "plumb anchor --line 18 -- policy-retention Exceptions",
                 "score": "0.016393",
                 "families": {
-                    "lexical": {"score": "6.771230", "rank": 1, "reasons": ["hold", "litigation"]}
+                    "lexical": {"score": "6.902584", "rank": 1, "reasons": ["hold", "litigation"]}
                 }
             }],
             "excluded": {"linked": 0, "notlinked": 0},
@@ -210,7 +210,7 @@ fn all_text_golden() {
         + "   lexical #1: a, fee, late   vocabulary #1: E4\n"
         + "3  0.032787  policies/exceptions.md (policy-exceptions) → notes/dunning.md  note-dunning\n"
         + "   mention #1: key \"E4\" at notes/dunning.md:7   vocabulary #1: E4\n"
-        + "excluded: 10 linked, 2 not related   omitted: 19\n"
+        + "excluded: 13 linked, 2 not related   omitted: 19\n"
         + LINK
         + "reject:  plumb notlink <subject> <candidate> --related --reason <why>\n";
     assert_eq!(o.stdout, want);

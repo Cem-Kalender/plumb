@@ -1,8 +1,8 @@
 # semantic-related
 
-010 US3 (`plumb related`, spec rows R1–R28). Synthetic content only. `expected/related.json`
+010 US3 (`plumb related`, spec rows R1–R28) and US4 (`plumb sections`, rows X1–X10). Synthetic content only. `expected/related.json`
 (per subject) and `expected/related-all.json` (`--all`) are written by hand from these files.
-`## Document history` / `Reviewed yearly by records office.` is the same segment in 17 of the 38
+`## Document history` / `Reviewed yearly by records office.` is the same segment in 17 of the 40
 documents with an ID (boilerplate).
 
 | Row | Where |
@@ -41,3 +41,18 @@ documents with an ID (boilerplate).
 | R32 | `notes/sluice.md` also shares `decision register` with the head of `notes/decisions.md`; `notes/canal.md#locks` refers to `note-barge` (`see-also`); the head of `notes/canal.md`, `#locks` and `#moorings` all share `towpath`, `mooring` with `notes/barge.md` |
 | R33 | `--all`: the pair `notes/barge.md` / `notes/canal.md` (a section-level link, words shared by `#moorings` too) |
 | (FR-033 evidence) | `notes/ferry.md` cites `D3`, an entry of `note-decisions#log` in its unanchored `### Pending` (line 17) |
+
+US4 (`plumb sections`; `notes/quay.md` and `notes/wharf.md` were added for X5, X7 and X8):
+
+| Row | Where |
+|---|---|
+| X1 | `policies/retention.md` `## Retention periods` (anchored `retention-periods`, line 9) |
+| X2 | `policies/retention.md` `## Offsite copies` (unanchored, line 14) |
+| X3 | `policies/retention.md` two `## Exceptions` (lines 18, 22) |
+| X4 | `policies/retention.md` lines 1–8: the text before the first heading |
+| X5 | `notes/quay.md` `### Old berths` (unanchored, line 14) below the anchored `## Archive` |
+| X6 | `notes/scratch.md`: no frontmatter, no ID |
+| X7 | `notes/quay.md` `## Sources` (anchored, line 18): only a table of two links to `notes/wharf.md`, and two `see-also` markers |
+| X8 | `notes/quay.md` `## Inside item`, a heading inside a list item of `## Tasks` (line 28) |
+| X9 | CLI and library: an argument naming nothing |
+| X10 | MCP `sections` and the CLI |

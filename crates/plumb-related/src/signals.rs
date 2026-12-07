@@ -55,6 +55,9 @@ pub struct Occurrence {
     pub target_seg: Option<u32>,
     /// The reason text: `<kind> "<text>" at <path>:<line>`.
     pub reason: String,
+    /// The mention's kind and matched text (010 US4 `signals.mentions`).
+    pub kind: MentionKind,
+    pub text: String,
 }
 
 /// A `min` constraint between two document types.
@@ -80,6 +83,8 @@ pub struct Signals {
     pub occ_by_target_doc: BTreeMap<String, Vec<usize>>,
     /// Vocabulary item → its display text (the key as defined, the term as declared).
     pub item_names: Vec<String>,
+    /// Vocabulary item → whether it is a key (else a term).
+    pub item_is_key: Vec<bool>,
     /// Item → the segments citing or defining it, ascending.
     pub item_segs: Vec<Vec<u32>>,
     /// Segment → its items, ascending.
@@ -88,7 +93,7 @@ pub struct Signals {
     /// its segment node, FR-031), each with the smallest segments holding the raw targets.
     pub out_refs: BTreeMap<Address, BTreeMap<Address, BTreeSet<u32>>>,
     /// Reference target node → its distinct source nodes, each with the smallest segments
-    /// holding the raw sources.
+    /// holding the declaration lines.
     pub in_refs: BTreeMap<Address, BTreeMap<Address, BTreeSet<u32>>>,
     /// The `min` constraints of the schema, in schema order.
     pub constraints: Vec<MinConstraint>,
@@ -112,6 +117,8 @@ pub struct SegmentNodes<'a> {
     doc_of: BTreeMap<&'a str, usize>,
     /// Document index → its segments.
     doc_segs: BTreeMap<usize, Range<usize>>,
+    /// Path → its segments.
+    path_segs: BTreeMap<&'a str, Range<usize>>,
 }
 
 impl<'a> SegmentNodes<'a> {
@@ -128,13 +135,27 @@ impl<'a> SegmentNodes<'a> {
             .keys()
             .filter_map(|&d| parsed.documents[d].id.as_ref().map(|id| (id.as_str(), d)))
             .collect();
+        let path_segs = doc_segs
+            .values()
+            .map(|r| (segs[r.start].path.as_str(), r.clone()))
+            .collect();
         SegmentNodes {
             parsed,
             segs,
             by_address,
             doc_of,
             doc_segs,
+            path_segs,
         }
+    }
+
+    /// FR-033: the smallest segment holding line `line` of `path` (an occurrence or a
+    /// declaration: a mention, a reference marker; a line of the frontmatter is the head
+    /// segment's), if `path` has segments.
+    pub fn at(&self, path: &str, line: u32) -> Option<u32> {
+        let r = self.path_segs.get(path)?;
+        let k = self.segs[r.clone()].partition_point(|x| x.lines.0 <= line);
+        Some((r.start + k.max(1) - 1) as u32)
     }
 
     /// The segment holding node `a`, if `a` is a node of a document with segments.
@@ -196,17 +217,6 @@ impl Signals {
             seg_items: vec![Vec::new(); segs.len()],
             ..Signals::default()
         };
-        // Segments of each document (by path), for locating a line.
-        let mut by_path: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
-        for (i, seg) in segs.iter().enumerate() {
-            let e = by_path.entry(seg.path.as_str()).or_insert((i, i));
-            e.1 = i + 1;
-        }
-        let locate = |path: &str, line: u32| -> Option<u32> {
-            let &(a, b) = by_path.get(path)?;
-            let k = segs[a..b].partition_point(|x| x.lines.0 <= line);
-            Some((a + k.max(1) - 1) as u32)
-        };
 
         // Mentions (every status), and the key and term citations among them.
         let mut items: BTreeMap<String, (String, BTreeSet<u32>)> = BTreeMap::new();
@@ -217,8 +227,19 @@ impl Signals {
                 .get(&parsed.documents[di].path)
                 .map(String::as_str)
         });
+        // Declared terms in their documents' head segments, first, so a term is named as its
+        // first declaration (in path order) declares it.
+        for seg in segs.iter().enumerate().filter(|(_, x)| x.level == 0) {
+            for t in &parsed.documents[seg.1.doc].terms {
+                items
+                    .entry(term_item(&t.term))
+                    .or_insert_with(|| (t.term.clone(), BTreeSet::new()))
+                    .1
+                    .insert(seg.0 as u32);
+            }
+        }
         for m in mentions {
-            let Some(seg) = locate(m.path.as_str(), m.line) else {
+            let Some(seg) = nodes.at(m.path.as_str(), m.line) else {
                 continue;
             };
             let i = s.occurrences.len();
@@ -233,6 +254,8 @@ impl Signals {
                     m.path,
                     m.line
                 ),
+                kind: m.kind,
+                text: m.text.clone(),
             });
             s.occ_by_seg[seg as usize].push(i);
             s.occ_by_target_doc
@@ -247,11 +270,11 @@ impl Signals {
                     .insert(seg);
             }
         }
-        // Key definitions in their blocks' segments; declared terms in the head segment.
+        // Key definitions in their blocks' segments.
         for ((numbering, folded), defs) in &keys.defs {
             for d in defs {
                 let doc = &parsed.documents[d.doc];
-                let Some(seg) = locate(doc.path.as_str(), d.line) else {
+                let Some(seg) = nodes.at(doc.path.as_str(), d.line) else {
                     continue;
                 };
                 items
@@ -261,17 +284,9 @@ impl Signals {
                     .insert(seg);
             }
         }
-        for seg in segs.iter().enumerate().filter(|(_, x)| x.level == 0) {
-            for t in &parsed.documents[seg.1.doc].terms {
-                items
-                    .entry(term_item(&t.term))
-                    .or_insert_with(|| (t.term.clone(), BTreeSet::new()))
-                    .1
-                    .insert(seg.0 as u32);
-            }
-        }
-        for (i, (_, (name, at))) in items.into_iter().enumerate() {
+        for (i, (item, (name, at))) in items.into_iter().enumerate() {
             s.item_names.push(name);
+            s.item_is_key.push(item.starts_with("k\u{0}"));
             for &seg in &at {
                 s.seg_items[seg as usize].push(i as u32);
             }
@@ -279,10 +294,12 @@ impl Signals {
         }
 
         // References (graph edges of reference kind, ambiguous identities left out), each end
-        // as its segment node, with the smallest segment holding the other raw end.
+        // as its segment node, with the smallest segment holding the other raw end: the source
+        // end's is the segment holding the declaration line (FR-033, [`SegmentNodes::at`]), the
+        // target end's the segment holding the target node.
         for (from, to, kind) in parsed.graph.edges() {
-            if matches!(kind, EdgeKind::Ref { .. }) {
-                let (from_seg, to_seg) = (nodes.segment(from), nodes.segment(to));
+            if let EdgeKind::Ref { loc, .. } = kind {
+                let (from_seg, to_seg) = (nodes.at(loc.path.as_str(), loc.line), nodes.segment(to));
                 let (from, to) = (nodes.node(from), nodes.node(to));
                 let out = s
                     .out_refs

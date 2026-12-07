@@ -472,7 +472,8 @@ fn r31_entry_reference_excludes_the_pair_from_both_sides() {
 
 /// FR-032: the lexical family's own score is BM25 as specified (k1 = 1.2, b = 0.75, IDF
 /// `ln(1 + (N − df + 0.5)/(df + 0.5))`). Values computed independently from the fixture's
-/// words (N = 72 segments, avgdl = 363/72) by a separate script, not by this code.
+/// words (N = 79 segments, avgdl = 391/79; 72 and 363/72 before 010 US4 added note-quay and
+/// note-wharf) by a separate script, not by this code.
 #[test]
 fn lexical_scores_are_bm25_by_the_formula() {
     let c = corpus();
@@ -483,27 +484,27 @@ fn lexical_scores_are_bm25_by_the_formula() {
     let hold = list(&c, "note-hold");
     assert_eq!(
         score("hold", unanchored(&hold, "policies/retention.md", 18)),
-        "6.771230"
+        "6.902584"
     );
     let a = list(&c, "proc-archive");
     assert_eq!(
         score("brief", unanchored(&a, "notes/brief.md", 9)),
-        "7.685000"
+        "7.861722"
     );
     assert_eq!(
         score(
             "periods",
             by_address(&a, "policy-retention#retention-periods")
         ),
-        "7.376256"
+        "7.555910"
     );
     assert_eq!(
         score("head", by_address(&a, "policy-retention")),
-        "5.275385"
+        "5.427360"
     );
     assert_eq!(
         score("offsite", unanchored(&a, "policies/retention.md", 14)),
-        "2.908778"
+        "2.991112"
     );
 }
 
@@ -782,8 +783,9 @@ fn r27_all_omits_linked_and_rejected_pairs() {
         );
     }
     // R27 pairs (4 linked, 2 not related), R31 (sluice: decisions' head and #log;
-    // decisions: sluice), R32 (barge: canal's head and #locks; canal: barge).
-    assert_eq!((all.excluded.linked, all.excluded.notlinked), (10, 2));
+    // decisions: sluice), R32 (barge: canal's head and #locks; canal: barge), and the US4 rows
+    // (quay: wharf's head and #crane; wharf: quay#sources).
+    assert_eq!((all.excluded.linked, all.excluded.notlinked), (13, 2));
 }
 
 /// The families of an entry as `expected/related.json` writes them (lexical reasons sorted).

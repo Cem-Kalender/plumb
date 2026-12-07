@@ -19,6 +19,7 @@ pub mod plugin;
 pub mod ref_profile;
 pub mod related;
 pub mod requirements;
+pub mod sections;
 pub mod skill;
 pub mod stale;
 pub mod status;

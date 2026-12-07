@@ -288,6 +288,13 @@ pub enum Command {
         #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
         limit: Option<u32>,
     },
+    /// Export every section (010): its address or the command that gives it one, heading path,
+    /// lines, prose (the text `plumb related` ranks) and signals (references, mentions, keys,
+    /// terms), for an external retriever. Files without an ID are listed as skipped.
+    Sections {
+        /// Document IDs or corpus file paths (default: every document).
+        targets: Vec<String>,
+    },
     /// Generate agent guidance from the schema.
     Guide {
         #[arg(long)]
@@ -430,6 +437,7 @@ impl Command {
             Command::RenameId { .. } => "rename-id",
             Command::Anchor { .. } => "anchor",
             Command::Related { .. } => "related",
+            Command::Sections { .. } => "sections",
             Command::Guide { .. } => "guide",
             Command::Graph => "graph",
             Command::View { .. } => "view",

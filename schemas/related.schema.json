@@ -462,7 +462,7 @@
       ]
     },
     "Candidate": {
-      "description": "The segment fields of an entry (data-model.md `Segment` without `prose` and `signals`).",
+      "description": "The segment fields of an entry (data-model.md `Segment` without `prose` and `signals`); a\n`plumb sections` segment adds those two.",
       "type": "object",
       "properties": {
         "path": {

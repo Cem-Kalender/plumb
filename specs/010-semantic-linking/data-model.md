@@ -23,7 +23,7 @@ Fields are JSON members (contracts/json.md); Rust types mirror them.
 | `within`, `anchor_command` | string? | only when `address` is `null`; `anchor_command` is `null` when the heading has no derived name (D1 or empty) |
 | `anchor_name_required` | bool | only when `address` is `null` and the heading has no derived name (`true`; absent otherwise): run `plumb anchor --anchor <name>` with a chosen name |
 | `prose` | string | spec Terms (US4 only; US3 keeps words) |
-| `signals` | Signals | refs out/in (address, type), mentions (kind, target, text), keys, terms |
+| `signals` | Signals | refs out/in (address, type; out on the smallest segment holding the declaration line, in on the one holding the target node, as US3's evidence, FR-033), mentions (kind, target, text), keys (as defined), terms (as declared) |
 
 Invariants: segments of one document partition its text blocks; order (path, line).
 
@@ -56,7 +56,7 @@ Invariants: each unordered document pair at most once; `subject.path` ≠ `candi
 
 ## SectionsResult
 
-`segments` [Segment], `skipped` [path].
+`segments` [Segment], `skipped` [path], `refused` {rule, value, hint}? (`sections.unknown`).
 
 ## Notlink record (extended, R9)
 
