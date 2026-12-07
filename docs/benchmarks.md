@@ -781,33 +781,57 @@ is an empty root list in path resolution, a `binds` test per numbering without b
 heading names or code-span scan.
 
 **Wall clock**, in memory (`Corpus::parse` + `mentions::all_suggestions`, release profile,
-median of 21 runs; Apple M5 Pro, rustc 1.100.0, load average 10–15):
+median of 21 runs; Apple M5 Pro, rustc 1.100.0; first run load average 10–15, second run after
+the case-`ignore` fix below, load average 14–16):
 
-| Case | Median |
-|------|--------|
-| base onboarding corpus | 48.9 ms |
-| `resolution_paths` | 52.0 ms |
-| `resolution_binds` | 50.6 ms |
-| `resolution_titles_spans` | 778.4 ms |
+| Case | First run | After the fix |
+|------|-----------|---------------|
+| base onboarding corpus | 48.9 ms | 58.0 ms |
+| `resolution_paths` | 52.0 ms | 65.6 ms |
+| `resolution_binds` | 50.6 ms | 66.6 ms |
+| `resolution_titles_spans` | 778.4 ms | 164.9 ms |
 
-Breakdown of `resolution_titles_spans` (median of 7): the 200 notes with `names = ["label"]`,
-with or without `code_spans`: 59.6 ms; `{ headings = true }` (exact case): 80.6 ms;
-`{ headings = true, case = "ignore" }` without the notes: 618 ms, with 100/200/400 notes:
-688/730/925 ms. The cost is the case-`ignore` scan: every character whose lowercase is the first
-character of a folded name value starts a candidate lookup (`MentionIndex::best_at`), also
-inside a token, and heading titles make those first characters common letters.
+The first run's breakdown of `resolution_titles_spans` (median of 7): the 200 notes with
+`names = ["label"]`, with or without `code_spans`: 59.6 ms; `{ headings = true }` (exact case):
+80.6 ms; `{ headings = true, case = "ignore" }` without the notes: 618 ms, with 100/200/400 notes:
+688/730/925 ms. The cost was the case-`ignore` scan (`MentionIndex::best_at`, 006 FR-027): every
+character whose lowercase is the first character of a folded name value tried every value with
+that first character, also inside a word, and the onboarding corpus's 834 distinct anchored
+heading titles fill those buckets.
+
+**The fix** (`crates/plumb-core/src/mentions.rs`, the name boundary rule of docs/mentions.md: a
+value whose first character is a letter, digit, `-` or `_` needs a token boundary before it, for
+every name source and both cases): right after a token character only values starting with
+another character are tried (`folded_inner`), and elsewhere a value starting with a token
+character is tried only when its leading token is a prefix of the text's lowercased token
+(`folded_tokens`, one ordered lookup per prefix length up to the longest such token); the
+candidates are tried in the old bucket order, and `match_folded` no longer allocates. The exact
+names already worked this way (looked up by their first token at token starts). The unit test
+`folded_name_work_follows_word_starts` pins it: the same 400 words written with 2 or 30
+characters cost 9,206 and 11,606 counted steps (before: 70,570 and 641,770). Equivalence: the
+release binaries before and after give byte-identical stdout, stderr and exit codes for
+`mentions --all` (JSON and text), `mentions`, `status`, `validate` and `impact` of three
+documents on 198 corpora (every `tests/fixtures/**` corpus with its `variants/` and `errors/`
+schemas, the three benchmark corpora written to disk, the two onboarding corpora below, the US4
+review corpora at 250–4,000 files and a case-folding corpus with `K` (Kelvin sign), `İ`, final
+`ς`, `ẞ`, `ǅ`, `§ 4`, `-` and `_` titles): 1,381 runs each, 0 differences.
 
 **End to end**, release binary, `plumb-fixtures generate --seed 1 --files 2000 --onboarding` on
 disk (`base`) and the same with `names = ["label", { headings = true, case = "ignore" }]` and
-`code_spans = true` (`headings`), median of 7 (hook: 11), load average 9–15:
+`code_spans = true` (`headings`); before and after the fix run alternately, median of 11 (hook:
+21), load average 14:
 
-| Command | base | headings | Budget (006/FR-063) |
-|---------|------|----------|---------------------|
-| `plumb validate` | 184.5 ms | 186.6 ms | 2 s |
-| `plumb status` | 183.1 ms | 1,052.4 ms | — |
-| `plumb mentions --all` | 215.9 ms | 991.8 ms | — |
-| `plumb hook claude post-edit` (a policy edited, after `lock`) | 139.3 ms | 219.5 ms | 200 ms |
+| Command | base | headings before | headings after | Budget (006/FR-063) |
+|---------|------|-----------------|----------------|---------------------|
+| `plumb validate` | 171.0 ms | 205.6 ms | 214.5 ms | 2 s |
+| `plumb status` | 218.5 ms | 997.0 ms | 269.5 ms | — |
+| `plumb mentions --all` | 210.6 ms | 859.3 ms | 277.7 ms | — |
+| `plumb hook claude post-edit` (a policy edited, after `lock`) | 185.2 ms | 188.5 ms | 169.6 ms | 200 ms |
 
-Result: paths and bindings cost no measurable time. Case-`ignore` heading names are **open**:
-the post-edit hook exceeds 200 ms on this loaded machine and `status` and `mentions --all` take
-about five times as long; exact-case heading names and code spans stay within budget.
+At load average 8–9 the hook took 143.0 ms (`base`) and 144.9 ms (`headings`, after the fix);
+before the fix, 139.3 ms and 219.5 ms at load average 9–15 (first run). The hook times at load
+14 are the machine's load: `base` itself takes 185 ms there.
+
+Result: **pass**. Paths and bindings cost no measurable time; with case-`ignore` heading names
+the hook costs what `base` costs, and `status` and `mentions --all` cost about a quarter more
+than `base` instead of about five times as much.

@@ -590,12 +590,15 @@ fn final_sigma(c: char) -> char {
 /// folded `value`: each character lowercased, a space of `value` matching a whitespace run.
 fn match_folded(rest: &str, value: &str) -> Option<usize> {
     let mut chars = rest.char_indices().peekable();
-    let mut buf: std::collections::VecDeque<char> = std::collections::VecDeque::new();
+    // The lowercase characters of the current text character not yet compared (no allocation:
+    // this runs for every candidate at every word start).
+    let mut buf = 'x'.to_lowercase();
+    buf.next();
     let mut end = 0;
     for vc in value.chars() {
         crate::work::step(1);
         if vc == ' ' {
-            if !buf.is_empty() {
+            if buf.len() != 0 {
                 return None;
             }
             let mut n = 0;
@@ -612,19 +615,36 @@ fn match_folded(rest: &str, value: &str) -> Option<usize> {
             }
             continue;
         }
-        if buf.is_empty() {
+        if buf.len() == 0 {
             let (i, c) = chars.next()?;
             if c.is_whitespace() {
                 return None;
             }
-            buf.extend(c.to_lowercase().map(final_sigma));
+            buf = c.to_lowercase();
             end = i + c.len_utf8();
         }
-        if buf.pop_front()? != vc {
+        if buf.next().map(final_sigma)? != vc {
             return None;
         }
     }
-    buf.is_empty().then_some(end)
+    (buf.len() == 0).then_some(end)
+}
+
+/// The folded token at the start of `rest`, at most `max` bytes, appended to `out`: the longest
+/// run of token characters ([`is_token_char`], ASCII) the text's characters lowercase to (as
+/// [`match_folded`] reads them), so `K` (Kelvin sign) reads as `k` and `İ` as `i`. Every folded
+/// value starting with a token character that matches at `rest` has its leading token as a
+/// prefix of this run: the run is the text's lowercased characters up to the first one that is
+/// not a token character, and the value's leading token is compared to exactly those.
+fn folded_token(rest: &str, max: usize, out: &mut String) {
+    for c in rest.chars() {
+        for l in c.to_lowercase() {
+            if out.len() == max || !is_token_char(l) {
+                return;
+            }
+            out.push(l);
+        }
+    }
 }
 
 /// An unambiguous document: its index in `Parsed.documents` and its unambiguous anchors.
@@ -655,6 +675,23 @@ pub struct MentionIndex<'a> {
     /// character, longest first. Looked up with the first character of the text's character
     /// lowercased, so `İ` (two characters lowercased) and `K` (Kelvin sign) find their names.
     folded_first: BTreeMap<char, Vec<NameCand<'a>>>,
+    /// Per [`Self::folded_first`] bucket, the positions (ascending) of its values that start with
+    /// a character that is not a token character; buckets without one are absent. The name
+    /// boundary rule (docs/mentions.md "Kind" table: a boundary is needed at each end of a value
+    /// whose character there is a letter, digit, `-` or `_`; 003 FR-001, 006 FR-027) means a
+    /// value starting with a token character never matches right after a token character, so
+    /// there only these values are tried. The same rule already holds for the exact names:
+    /// [`Self::names`] are looked up only at token starts, [`Self::punct_names`] anywhere.
+    folded_inner: BTreeMap<char, Vec<usize>>,
+    /// The bucket's other values (starting with a token character), by their leading token
+    /// ([`leading_token`] of the folded value): bucket positions (ascending) in
+    /// `folded_first[<the token's first character>]`. Such a value can only match where the
+    /// lowercased text starts with its leading token, so at a position the tried values are
+    /// those whose leading token is a prefix of the text's folded token there
+    /// ([`folded_token`]): one lookup per prefix length instead of the whole bucket.
+    folded_tokens: BTreeMap<String, Vec<usize>>,
+    /// The longest key of [`Self::folded_tokens`], in bytes (ASCII).
+    folded_token_max: usize,
     /// 006 research R9: each document's membership in each name source's scope (008 US4: the
     /// heading source last).
     membership: ScopeMembership,
@@ -798,6 +835,8 @@ struct NameTables<'a> {
     names: BTreeMap<std::borrow::Cow<'a, str>, Vec<NameCand<'a>>>,
     punct_names: BTreeMap<char, Vec<NameCand<'a>>>,
     folded_first: BTreeMap<char, Vec<NameCand<'a>>>,
+    folded_inner: BTreeMap<char, Vec<usize>>,
+    folded_tokens: BTreeMap<String, Vec<usize>>,
     membership: ScopeMembership,
     groups: ScopeGroups,
     ambiguous_names: Vec<AmbiguousName>,
@@ -1235,12 +1274,36 @@ fn name_tables<'a>(
                 .then(a.value.cmp(&b.value))
         });
     }
+    // After sorting: the positions index the buckets as they are scanned.
+    let folded_inner = folded_first
+        .iter()
+        .filter_map(|(c, cands)| {
+            let inner: Vec<usize> = cands
+                .iter()
+                .enumerate()
+                .filter(|(_, cand)| !cand.value.starts_with(is_token_char))
+                .map(|(i, _)| i)
+                .collect();
+            (!inner.is_empty()).then_some((*c, inner))
+        })
+        .collect();
+    let mut folded_tokens: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for cands in folded_first.values() {
+        for (i, cand) in cands.iter().enumerate() {
+            let token = leading_token(&cand.value);
+            if !token.is_empty() {
+                folded_tokens.entry(token.to_string()).or_default().push(i);
+            }
+        }
+    }
     ambiguous_names.sort();
     ambiguous_names.dedup();
     NameTables {
         names,
         punct_names,
         folded_first,
+        folded_inner,
+        folded_tokens,
         membership,
         groups,
         ambiguous_names,
@@ -1364,6 +1427,8 @@ impl<'a> MentionIndex<'a> {
             names,
             punct_names,
             folded_first,
+            folded_inner,
+            folded_tokens,
             membership,
             groups,
             ambiguous_names,
@@ -1386,6 +1451,9 @@ impl<'a> MentionIndex<'a> {
             names,
             punct_names,
             folded_first,
+            folded_inner,
+            folded_token_max: folded_tokens.keys().map(String::len).max().unwrap_or(0),
+            folded_tokens,
             membership,
             groups,
             terms,
@@ -1827,14 +1895,21 @@ impl<'a> MentionIndex<'a> {
                 let token_start = is_token_char(c) && !before.is_some_and(is_token_char);
                 let word_start = c.is_alphanumeric() && !before.is_some_and(char::is_alphanumeric);
                 let punct = has_punct && !is_token_char(c) && self.punct_names.contains_key(&c);
+                let after_token = before.is_some_and(is_token_char);
+                // Right after a token character only the bucket's values that start with
+                // another character can match ([`MentionIndex::folded_inner`]).
                 let folded = has_folded
-                    && c.to_lowercase()
-                        .next()
-                        .is_some_and(|l| self.folded_first.contains_key(&final_sigma(l)));
+                    && c.to_lowercase().next().is_some_and(|l| {
+                        let l = final_sigma(l);
+                        if after_token {
+                            self.folded_inner.contains_key(&l)
+                        } else {
+                            self.folded_first.contains_key(&l)
+                        }
+                    });
                 if !token_start && !word_start && !punct && !folded && here.is_empty() {
                     continue;
                 }
-                let after_token = before.is_some_and(is_token_char);
                 let Some((end, kind, cited)) = self.best_at(
                     di,
                     block,
@@ -2307,12 +2382,28 @@ impl<'a> MentionIndex<'a> {
             && let Some(l) = c().to_lowercase().next().map(final_sigma)
         {
             crate::work::lookup(self.folded_first.len());
-            for cand in self.folded_first.get(&l).into_iter().flatten() {
-                crate::work::step(1);
-                // A value starting with a token character needs a token boundary before it.
-                if cand.value.starts_with(is_token_char) && after_token {
-                    continue;
+            let bucket = self.folded_first.get(&l).map_or(&[][..], Vec::as_slice);
+            // The bucket's values that can match here, tried in bucket order (only ties of equal
+            // length could depend on it): the values starting with another character
+            // ([`Self::folded_inner`]) and, unless a token character precedes (a value starting
+            // with a token character needs a token boundary before it), the values whose
+            // leading token starts the text's folded token ([`Self::folded_tokens`]).
+            crate::work::lookup(self.folded_inner.len());
+            let mut tried: Vec<usize> = self.folded_inner.get(&l).cloned().unwrap_or_default();
+            if !after_token {
+                word.clear();
+                folded_token(rest, self.folded_token_max, word);
+                for end in 1..=word.len() {
+                    crate::work::lookup(self.folded_tokens.len());
+                    if let Some(at) = self.folded_tokens.get(&word[..end]) {
+                        tried.extend(at);
+                    }
                 }
+                tried.sort_unstable();
+            }
+            for i in tried {
+                crate::work::step(1);
+                let cand = &bucket[i];
                 if let Some(len) = self.folded_fits(rest, cand) {
                     matched.push((len, cand));
                 }
@@ -3649,6 +3740,61 @@ mod tests {
         // both as `νόμος`).
         assert_eq!(match_folded("ΝΌΜΟΣ x", &fold_name("Νόμος")), Some(10));
         assert_eq!(match_folded("νόμος", &fold_name("ΝΌΜΟΣ")), Some(10));
+    }
+
+    /// 008 FR-044 (Principle VI): case-`ignore` names are tried where they can start, not at
+    /// every character. Fifty heading titles `S1 notes` … `S50 notes` (case `ignore`) share the
+    /// first character `s`; the same 400 words written short (`sa`) and long (`sasss…`, 30
+    /// characters, 29 of them `s`) cost about the same counted work, because a value starting
+    /// with a token character needs a token boundary before it and is only tried where its
+    /// leading token starts the text's folded token. Checked to fail when every character whose
+    /// lowercase starts a value tries the whole bucket (short 70,570 → long 641,770; now
+    /// 9,206 → 11,606).
+    #[test]
+    fn folded_name_work_follows_word_starts() {
+        let corpus = |word: &str| {
+            let schema = "schema_version = 1\n[corpus]\ninclude = [\"**/*.md\"]\n\
+                [doc_types.note]\ndescription = \"Notes.\"\nid_prefix = \"note\"\ndir = \"notes\"\n\
+                [doc_types.note.fields.title]\ndescription = \"Title.\"\nrequired = true\nkind = \"string\"\n\
+                [ref_types.see-also]\ndescription = \"Related.\"\nclass = \"soft\"\n\
+                [mentions]\naddresses = \"see-also\"\nnames = [{ headings = true, case = \"ignore\" }]\n";
+            let mut c = Corpus::new(crate::schema::parse_schema(schema).unwrap());
+            let mut titles =
+                String::from("---\nid: note-titles\ntype: note\ntitle: Titles\n---\n# Titles\n");
+            for i in 1..=50 {
+                titles.push_str(&format!(
+                    "\n## S{i} notes\n<!-- plumb:anchor s{i} -->\n\nText.\n"
+                ));
+            }
+            c.insert_file(RelPath::new("notes/titles.md").unwrap(), &titles);
+            let words = vec![word; 40].join(" ");
+            let mut t = String::from(
+                "---\nid: note-text\ntype: note\ntitle: Text\n---\n# Text\n\nSee s7 notes.\n",
+            );
+            for _ in 0..10 {
+                t.push_str(&format!("\n{words}.\n"));
+            }
+            c.insert_file(RelPath::new("notes/text.md").unwrap(), &t);
+            c
+        };
+        let measure = |word: &str| {
+            let c = corpus(word);
+            let parsed = c.parse();
+            crate::work::take();
+            let (all, _) = super::all(&c, &parsed);
+            let work = crate::work::take();
+            assert_eq!(
+                all.iter()
+                    .map(|m| (m.text.as_str(), m.target.to_string()))
+                    .collect::<Vec<_>>(),
+                [("s7 notes", "note-titles#s7".to_string())],
+                "{word}"
+            );
+            work
+        };
+        let long = format!("sa{}", "s".repeat(28));
+        let (short, long) = (measure("sa"), measure(&long));
+        assert!(short > 0 && long < short * 2, "short {short} → long {long}");
     }
 
     /// 008 US4 (Principle VI, FR-044): with `{ headings = true }` and ten common section titles
