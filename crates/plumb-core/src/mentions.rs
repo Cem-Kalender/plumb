@@ -642,9 +642,6 @@ pub struct MentionIndex<'a> {
     /// 007 data-model.md `MentionIndex.path_roots`: the `dir`s of `[mentions] path_roots`,
     /// sorted by descending length (step 2 of [`resolve_path`]).
     path_roots: Vec<String>,
-    /// 008 FR-033 (`code_spans = true` only): every corpus file by path, with or without a
-    /// usable ID; a code span naming one is a path, never matched as a whole.
-    corpus_paths: BTreeMap<&'a str, ()>,
     /// Names that start with a token character, by their first token, longest name first
     /// (case `exact`).
     names: BTreeMap<std::borrow::Cow<'a, str>, Vec<NameCand<'a>>>,
@@ -1368,11 +1365,6 @@ impl<'a> MentionIndex<'a> {
             parsed,
             ids,
             paths,
-            corpus_paths: if config.code_spans {
-                corpus.files().keys().map(|p| (p.as_str(), ())).collect()
-            } else {
-                BTreeMap::new()
-            },
             path_roots: {
                 let mut r: Vec<String> = config.path_roots.iter().map(|r| r.dir.clone()).collect();
                 r.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
@@ -1426,11 +1418,22 @@ impl<'a> MentionIndex<'a> {
         let Some(domain) = domain else {
             return false;
         };
-        readings.iter().all(|r| {
+        !self.names_corpus_file(readings)
+            && readings
+                .iter()
+                .all(|r| r.path.as_deref().is_some_and(|p| domain.contains(p)))
+    }
+
+    /// 008 FR-011, FR-033: whether a reading names a corpus file, with or without a usable ID.
+    /// The one test shared by US2 (such a path is never unresolved) and US4 (such a code span
+    /// resolves as a path and is never matched as a whole): a path with a candidate (a
+    /// mention, a self mention or an ambiguous path) names one by construction.
+    fn names_corpus_file(&self, readings: &[crate::path_resolution::Reading]) -> bool {
+        readings.iter().any(|r| {
             crate::work::lookup(self.corpus_files.len());
             r.path
                 .as_deref()
-                .is_some_and(|p| !self.corpus_files.contains(p) && domain.contains(p))
+                .is_some_and(|p| self.corpus_files.contains(p))
         })
     }
 
@@ -1894,18 +1897,14 @@ impl<'a> MentionIndex<'a> {
         }
     }
 
-    /// 008 FR-033: whether a code span of document `doc` resolves as a path: it names a corpus
-    /// file (a mention, a self mention, an ambiguous path, or a file without a usable ID, lead
-    /// decision on FR-033 and U11); such a span is never matched as a whole.
+    /// 008 FR-033: whether a code span of document `doc` resolves as a path: a reading of it
+    /// names a corpus file ([`Self::names_corpus_file`]: a mention, a self mention, an
+    /// ambiguous path, or a file without a usable ID, lead decision on FR-033 and U11); such a
+    /// span is never matched as a whole. An unresolved path does not resolve: it is matched,
+    /// and when matched it is not listed as unresolved ([`Self::scan_paths`]).
     fn span_is_path(&self, doc: &Document, span: &crate::parse::markdown::CodeSpan) -> bool {
-        crate::work::lookup(self.corpus_paths.len());
-        resolve_path(
-            &self.corpus_paths,
-            &self.path_roots,
-            doc.path.as_str(),
-            &span.text,
-        )
-        .is_some()
+        crate::path_resolution::readings(&self.path_roots, doc.path.as_str(), &span.text)
+            .is_some_and(|r| self.names_corpus_file(&r))
     }
 
     /// 008 FR-033: the address, key, name, heading-title or term match covering the whole
@@ -2020,7 +2019,18 @@ impl<'a> MentionIndex<'a> {
         let sources = doc
             .code_spans
             .iter()
-            .map(|s| (s.owner, s.block, s.at, s.line, s.column, &s.text, None))
+            .map(|s| {
+                (
+                    s.owner,
+                    s.block,
+                    s.at,
+                    s.line,
+                    s.column,
+                    &s.text,
+                    None,
+                    Some(s),
+                )
+            })
             .chain(doc.link_dests.iter().map(|l| {
                 (
                     l.owner,
@@ -2030,9 +2040,11 @@ impl<'a> MentionIndex<'a> {
                     l.column,
                     &l.dest,
                     l.fragment.as_deref(),
+                    None,
                 )
             }));
-        for (owner, block, at, line, column, text, fragment) in sources {
+        let code_spans = self.corpus.schema.mentions.code_spans;
+        for (owner, block, at, line, column, text, fragment, span) in sources {
             crate::work::step(1);
             let Some(readings) =
                 crate::path_resolution::readings(&self.path_roots, doc.path.as_str(), text)
@@ -2043,8 +2055,10 @@ impl<'a> MentionIndex<'a> {
             if cands.is_empty() {
                 // 008 FR-011: no candidate; unresolved when nothing exists under any reading
                 // and every reading lies in the corpus domain, else silent. A marker never
-                // makes it resolve.
+                // makes it resolve. FR-033: a code span matched as a whole (`code_spans =
+                // true`) is that mention, never an unresolved path.
                 if self.is_unresolved(&readings)
+                    && !(code_spans && span.is_some_and(|s| self.span_match(di, s).is_some()))
                     && let Some(source) = self.mentioning_item(doc, at, owner)
                 {
                     out.unresolved.push(PathHit {

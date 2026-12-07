@@ -789,3 +789,100 @@ fn code_span_naming_a_file_without_id_is_no_name_mention() {
     assert_eq!(here[0]["kind"], "name");
     assert_eq!(here[0]["target"], "doc-billing-api");
 }
+
+// --- FR-033 with US1/US2 (integration) -------------------------------------------------------
+
+/// The `resolution-paths` fixture with `extra` added to `[mentions]` and the `title` field as a
+/// name, plus `docs/archive.md` titled `docs/retired.md` and `docs/agents.md` titled
+/// `CLAUDE.md`: two documents whose name is written like a path.
+fn paths_with_names(extra: &str) -> Corpus {
+    let mut f = layered_files("resolution-paths", None);
+    let mut schema = f["plumb.toml"].clone();
+    schema.push_str("names = [\"title\"]\n");
+    schema.push_str(extra);
+    f.insert("plumb.toml".into(), schema);
+    f.insert(
+        "docs/archive.md".into(),
+        "---\nid: doc-archive\ntype: doc\ntitle: docs/retired.md\n---\n# Archive\n\nOld logs.\n"
+            .into(),
+    );
+    f.insert(
+        "docs/agents.md".into(),
+        "---\nid: doc-agents\ntype: doc\ntitle: CLAUDE.md\n---\n# Agents\n\nAgent notes.\n".into(),
+    );
+    corpus_from_files(&f)
+}
+
+/// FR-033 (with FR-011): a code span that reads as a path naming no file (US2 would list it as
+/// unresolved) but is matched whole as a name is a name mention only, never an unresolved path.
+/// Without `code_spans` the same span is the unresolved path (U1).
+#[test]
+fn fr033_unresolved_looking_span_matched_as_a_name_is_a_name_mention_only() {
+    let r = all_mentions(&paths_with_names("code_spans = true\n"));
+    for (line, column) in [(11, 18), (24, 8), (24, 32)] {
+        let here = at(&r, "entries", "docs/missing.md", line, column);
+        assert_eq!(here.len(), 1, "{line}:{column} {}", r["entries"]);
+        assert_eq!(here[0]["kind"], "name");
+        assert_eq!(here[0]["target"], "doc-archive");
+        assert!(
+            at(&r, "unresolved_paths", "docs/missing.md", line, column).is_empty(),
+            "{line}:{column} {}",
+            r["unresolved_paths"]
+        );
+    }
+    // The other unresolved paths of the fixture stay (U5: no name, no key).
+    assert_eq!(
+        at(&r, "unresolved_paths", "docs/missing.md", 15, 17).len(),
+        1,
+        "{}",
+        r["unresolved_paths"]
+    );
+
+    let r = all_mentions(&paths_with_names(""));
+    let u = at(&r, "unresolved_paths", "docs/missing.md", 11, 18);
+    assert_eq!(u.len(), 1, "{}", r["unresolved_paths"]);
+    assert_eq!(u[0]["text"], "docs/retired.md");
+    assert!(at(&r, "entries", "docs/missing.md", 11, 18).is_empty());
+
+    // Strict paths: the matched span is no `path.unresolved` finding either; U5 still is.
+    let c = paths_with_names("code_spans = true\nunresolved_paths = \"finding\"\n");
+    let found: Vec<(String, u32, String)> = validate(&c)
+        .result
+        .findings
+        .iter()
+        .filter(|f| f.rule.as_str() == "path.unresolved" && f.path.as_str() == "docs/missing.md")
+        .map(|f| (f.rule.as_str().to_string(), f.line, f.value.clone()))
+        .collect();
+    assert!(found.iter().all(|f| f.2 != "docs/retired.md"), "{found:?}");
+    assert!(
+        found
+            .iter()
+            .any(|f| f.1 == 15 && f.2 == "Docs/Decisions.md"),
+        "{found:?}"
+    );
+}
+
+/// FR-033 (with FR-004): a code span whose path is a self tie (P7) resolves as a path: it is
+/// the ambiguous path, never a name mention of the document whose name it equals.
+#[test]
+fn fr033_self_tie_path_in_a_span_is_an_ambiguous_path_not_a_name() {
+    let r = all_mentions(&paths_with_names("code_spans = true\n"));
+    let file = "services/billing/CLAUDE.md";
+    let a = at(&r, "ambiguous_paths", file, 11, 7);
+    assert_eq!(a.len(), 1, "{}", r["ambiguous_paths"]);
+    assert_eq!(a[0]["text"], "CLAUDE.md");
+    assert!(
+        at(&r, "entries", file, 11, 7).is_empty(),
+        "{}",
+        r["entries"]
+    );
+    assert!(at(&r, "unresolved_paths", file, 11, 7).is_empty());
+    // The same name in plain text is a name mention (the path rule only).
+    assert!(
+        list(&r, "entries")
+            .iter()
+            .all(|e| e["kind"] != "name" || e["target"] != "doc-agents"),
+        "{}",
+        r["entries"]
+    );
+}
