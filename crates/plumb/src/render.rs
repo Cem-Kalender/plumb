@@ -221,6 +221,38 @@ pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> 
     lines
 }
 
+/// One ambiguous name of `plumb mentions` (text). 008 FR-031: the heading source's entry is
+/// carried by sections; in a set mixing sections and documents each entry also names the items
+/// of the other sources, through one source or several.
+fn ambiguous_name_line(a: &plumb_core::mentions::AmbiguousName) -> String {
+    let docs: Vec<&str> = a
+        .documents
+        .iter()
+        .chain(&a.sections)
+        .map(|d| d.as_str())
+        .collect();
+    let others: Vec<&str> = a.others.iter().map(|d| d.as_str()).collect();
+    format!(
+        "ambiguous name `{}` (field {}): carried by {}{}; never matched",
+        esc(&a.name),
+        esc(&a.field),
+        docs.join(", "),
+        if others.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " and, through {}, by {}",
+                if a.other_sources > 1 {
+                    "other name sources"
+                } else {
+                    "another name source"
+                },
+                others.join(", ")
+            )
+        }
+    )
+}
+
 /// `plumb mentions` (003 contracts/cli.md): every entry, then the unused markers and the
 /// ambiguous names, one line each.
 pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
@@ -243,29 +275,7 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
         ));
     }
     for a in &r.ambiguous_names {
-        // 008 FR-031: the heading source's entry is carried by sections; in a set mixing
-        // sections and documents each entry also names the items of the other sources.
-        let docs: Vec<&str> = a
-            .documents
-            .iter()
-            .chain(&a.sections)
-            .map(|d| d.as_str())
-            .collect();
-        let others: Vec<&str> = a.others.iter().map(|d| d.as_str()).collect();
-        lines.push(format!(
-            "ambiguous name `{}` (field {}): carried by {}{}; never matched",
-            esc(&a.name),
-            esc(&a.field),
-            docs.join(", "),
-            if others.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    " and, through another name source, by {}",
-                    others.join(", ")
-                )
-            }
-        ));
+        lines.push(ambiguous_name_line(a));
     }
     // 006 FR-034, FR-036: undefined citations, then keys defined in several registers in scope.
     for u in &r.undefined {
@@ -1488,6 +1498,34 @@ mod tests {
     use super::*;
     use plumb_core::model::RelPath;
     use plumb_core::validate::finding::{Issue, RuleCode};
+
+    /// US4 review nit: the other items of a set are named through one source or several.
+    #[test]
+    fn ambiguous_name_line_names_one_or_several_other_sources() {
+        use plumb_core::mentions::AmbiguousName;
+        use plumb_core::model::Address;
+        let addr = |s: &str| Address::parse(s).unwrap();
+        let mut a = AmbiguousName {
+            name: "Month close".into(),
+            field: "#heading".into(),
+            documents: vec![],
+            sections: vec![addr("note-c#close")],
+            others: vec![addr("note-a"), addr("note-b")],
+            other_sources: 2,
+        };
+        assert_eq!(
+            ambiguous_name_line(&a),
+            "ambiguous name `Month close` (field #heading): carried by note-c#close and, \
+             through other name sources, by note-a, note-b; never matched"
+        );
+        a.other_sources = 1;
+        a.others.pop();
+        assert_eq!(
+            ambiguous_name_line(&a),
+            "ambiguous name `Month close` (field #heading): carried by note-c#close and, \
+             through another name source, by note-a; never matched"
+        );
+    }
 
     /// Every count agrees with its noun (review note 3).
     #[test]

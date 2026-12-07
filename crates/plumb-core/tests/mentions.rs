@@ -220,6 +220,7 @@ fn names_on_mentions_names() {
             // 008: only the heading source's entries carry sections.
             sections: vec![],
             others: vec![],
+            other_sources: 0,
         }]
     );
 }

@@ -886,3 +886,72 @@ fn fr033_self_tie_path_in_a_span_is_an_ambiguous_path_not_a_name() {
         r["entries"]
     );
 }
+
+/// FR-031 text output: the heading entry of a set whose documents carry the value through two
+/// field sources names them as carried through other name sources (`other_sources` 2); a field
+/// entry's sections come through the heading source only.
+#[test]
+fn heading_entry_counts_the_other_name_sources() {
+    let schema = r#"schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+
+[doc_types.note]
+description = "Notes."
+id_prefix = "note"
+dir = "notes"
+[doc_types.note.fields.title]
+description = "Title."
+required = true
+kind = "string"
+[doc_types.note.fields.code]
+description = "Code."
+required = false
+kind = "string"
+[doc_types.note.fields.label]
+description = "Label."
+required = false
+kind = "string"
+
+[ref_types.see-also]
+description = "Related."
+class = "soft"
+
+[mentions]
+addresses = "see-also"
+names = ["code", "label", { headings = true }]
+"#;
+    let mut c = Corpus::new(parse_schema(schema).unwrap());
+    for (p, t) in [
+        (
+            "notes/a.md",
+            "---\nid: note-a\ntype: note\ntitle: A\ncode: Month close\n---\n# A\n\nText.\n",
+        ),
+        (
+            "notes/b.md",
+            "---\nid: note-b\ntype: note\ntitle: B\nlabel: Month close\n---\n# B\n\nText.\n",
+        ),
+        (
+            "notes/c.md",
+            "---\nid: note-c\ntype: note\ntitle: C\n---\n# C\n\n## Month close\n<!-- plumb:anchor close -->\n\nText.\n",
+        ),
+        (
+            "notes/m.md",
+            "---\nid: note-m\ntype: note\ntitle: M\n---\n# M\n\nSee Month close.\n",
+        ),
+    ] {
+        c.insert_file(RelPath::new(p).unwrap(), t);
+    }
+    let names = plumb_core::mentions::ambiguous_names(&c, &c.parse());
+    let by_field: BTreeMap<&str, usize> = names
+        .iter()
+        .filter(|a| a.name == "Month close")
+        .map(|a| (a.field.as_str(), a.other_sources))
+        .collect();
+    assert_eq!(
+        by_field,
+        BTreeMap::from([("#heading", 2), ("code", 1), ("label", 1)]),
+        "{names:?}"
+    );
+}

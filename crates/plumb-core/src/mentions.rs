@@ -233,6 +233,10 @@ pub struct AmbiguousName {
     #[serde(skip)]
     #[cfg_attr(feature = "json-schema", schemars(skip))]
     pub others: Vec<Address>,
+    /// How many name sources carry `others` (text output wording); not in JSON.
+    #[serde(skip)]
+    #[cfg_attr(feature = "json-schema", schemars(skip))]
+    pub other_sources: usize,
 }
 
 /// data-model.md `MentionsResult.scope`.
@@ -905,6 +909,11 @@ struct ValueSets {
     own: BTreeMap<usize, CandidateSet>,
 }
 
+/// Cost: O(groups × carriers of the value) per value, never per mentioning document. A value
+/// carried by sections reaches this even with one carrier (the one-carrier early return in
+/// `name_tables` is skipped, since the mentioning document's own sections must win), so the
+/// heading source costs O(values × groups) in all: one [`base_set`] per distinct scope
+/// signature (cached) and one pass over each group's set.
 fn value_sets(
     docs: &[Document],
     membership: &ScopeMembership,
@@ -1143,6 +1152,7 @@ fn name_tables<'a>(
                 .filter(|c| items.contains(&(c.0, c.2)))
                 .map(|c| c.1)
                 .collect();
+            let sources = fields.len();
             for si in fields {
                 ambiguous_names.push(if si == heading_source {
                     AmbiguousName {
@@ -1151,6 +1161,7 @@ fn name_tables<'a>(
                         documents: Vec::new(),
                         sections: sections.clone(),
                         others: documents.clone(),
+                        other_sources: sources - 1,
                     }
                 } else {
                     AmbiguousName {
@@ -1159,6 +1170,8 @@ fn name_tables<'a>(
                         documents: documents.clone(),
                         sections: Vec::new(),
                         others: sections.clone(),
+                        // The sections carry it through the heading source only.
+                        other_sources: usize::from(!sections.is_empty()),
                     }
                 });
             }
@@ -3657,16 +3670,38 @@ mod tests {
             "Status",
             "History",
         ];
-        let corpus = |n: usize| {
-            let schema = "schema_version = 1\n[corpus]\ninclude = [\"**/*.md\"]\n\
+        // `scoped`: three name sources over different directories (the code field in
+        // `notes/a`, the label field in `notes/b` and `notes/c`, the headings in `notes/a` and
+        // `notes/c`), every seventh document's code and every eleventh document's label equal
+        // to a heading title: the work grows with values × scope groups, never with values ×
+        // documents.
+        let corpus = |n: usize, scoped: bool| {
+            let names = if scoped {
+                "[{ field = \"code\", scope = [\"notes/a/**\"] }, \
+                 { field = \"label\", scope = [\"notes/b/**\", \"notes/c/**\"] }, \
+                 { headings = true, case = \"ignore\", scope = [\"notes/a/**\", \"notes/c/**\"] }]"
+            } else {
+                "[{ headings = true, case = \"ignore\" }]"
+            };
+            let schema = format!(
+                "schema_version = 1\n[corpus]\ninclude = [\"**/*.md\"]\n\
                 [doc_types.note]\ndescription = \"Notes.\"\nid_prefix = \"note\"\ndir = \"notes\"\n\
                 [doc_types.note.fields.title]\ndescription = \"Title.\"\nrequired = true\nkind = \"string\"\n\
+                [doc_types.note.fields.code]\ndescription = \"Code.\"\nrequired = false\nkind = \"string\"\n\
+                [doc_types.note.fields.label]\ndescription = \"Label.\"\nrequired = false\nkind = \"string\"\n\
                 [ref_types.see-also]\ndescription = \"Related.\"\nclass = \"soft\"\n\
-                [mentions]\naddresses = \"see-also\"\nnames = [{ headings = true, case = \"ignore\" }]\n";
-            let mut c = Corpus::new(crate::schema::parse_schema(schema).unwrap());
+                [mentions]\naddresses = \"see-also\"\nnames = {names}\n"
+            );
+            let mut c = Corpus::new(crate::schema::parse_schema(&schema).unwrap());
             for i in 0..n {
+                let code = match i {
+                    _ if !scoped => "",
+                    _ if i % 7 == 0 => "code: Scope\n",
+                    _ if i % 11 == 0 => "label: Risks\n",
+                    _ => "",
+                };
                 let mut t = format!(
-                    "---\nid: note-{i}\ntype: note\ntitle: Note {i}\n---\n# Note {i}\n\n\
+                    "---\nid: note-{i}\ntype: note\ntitle: Note {i}\n{code}---\n# Note {i}\n\n\
                      See the overview, the scope and the risks of note-{}.\n",
                     (i + 1) % n
                 );
@@ -3680,12 +3715,16 @@ mod tests {
                         ));
                     }
                 }
-                c.insert_file(RelPath::new(&format!("notes/n{i}.md")).unwrap(), &t);
+                let dir = if scoped { ["a", "b", "c"][i % 3] } else { "." };
+                c.insert_file(
+                    RelPath::new(&format!("notes/{dir}/n{i}.md").replace("/./", "/")).unwrap(),
+                    &t,
+                );
             }
             c
         };
-        let measure = |n: usize| {
-            let c = corpus(n);
+        let measure = |n: usize, scoped: bool| {
+            let c = corpus(n, scoped);
             let parsed = c.parse();
             crate::work::take();
             let (all, _) = super::all(&c, &parsed);
@@ -3695,12 +3734,14 @@ mod tests {
             assert!(all.len() >= n, "{} mentions", all.len());
             (full, counts)
         };
-        let (small, large) = (measure(500), measure(2000));
-        for (s, l, what) in [
-            (small.0, large.0, "full scan"),
-            (small.1, large.1, "counts"),
-        ] {
-            assert!(s > 0 && l < s * 6, "{what}: {s} → {l}");
+        for scoped in [false, true] {
+            let (small, large) = (measure(500, scoped), measure(2000, scoped));
+            for (s, l, what) in [
+                (small.0, large.0, "full scan"),
+                (small.1, large.1, "counts"),
+            ] {
+                assert!(s > 0 && l < s * 6, "{what} (scoped {scoped}): {s} → {l}");
+            }
         }
     }
 
