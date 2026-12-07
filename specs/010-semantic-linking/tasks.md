@@ -67,20 +67,20 @@ cold storage); run the lead's confidentiality grep before every commit.
   with duplicate `## Exceptions`, a blockquote heading, a level-1 heading, a setext heading, an
   80-character heading, a non-ASCII heading, a heading with reference markers and no anchor, a
   CRLF file, an ID-less file) with `expected/outcomes.json` for rows A1–A22, reviewed by hand.
-- [ ] T006 [P] [US1] `crates/plumb-core/tests/anchor.rs`: one test per row A1–A22 (on T005,
+- [X] T006 [P] [US1] `crates/plumb-core/tests/anchor.rs`: one test per row A1–A22 (on T005,
   each on a temporary copy), asserting the written bytes, data-model.md `AnchorResult.address`,
   `AnchorResult.created`, `AnchorResult.refused` (rule, value, hint, candidates), and for A22 the
   unchanged lock fingerprints and `stale` output; failing first.
-- [ ] T007 [P] [US1] `crates/plumb/tests/cli_anchor.rs`: text and JSON goldens for A1, A2, A6,
+- [X] T007 [P] [US1] `crates/plumb/tests/cli_anchor.rs`: text and JSON goldens for A1, A2, A6,
   A12; exit codes 0/1; MCP `anchor` equal to the CLI; `plumb validate` after each success reports
   no new finding (SC-001); `rename-id` of an anchor created by the command (FR-008).
-- [ ] T008 [US1] `crates/plumb-core/src/edit/anchor.rs` (research R8; data-model.md
+- [X] T008 [US1] `crates/plumb-core/src/edit/anchor.rs` (research R8; data-model.md
   `AnchorResult.address`, `AnchorResult.path`, `AnchorResult.line`, `AnchorResult.created`,
   `AnchorResult.refused`): scope resolution, heading
   candidates by text and `--line`, name derivation and free suffix (FR-004), `--anchor`
   (FR-005), insertion through `EditPlan` (FR-006), refusals (FR-002, FR-003); register in
   `edit/mod.rs`.
-- [ ] T009 [US1] `crates/plumb/src/cli.rs`, `commands/anchor.rs`, `render.rs`: the command and
+- [X] T009 [US1] `crates/plumb/src/cli.rs`, `commands/anchor.rs`, `render.rs`: the command and
   text output (contracts/cli.md); `crates/plumb-core/src/mcp_tools.rs` and
   `crates/plumb/src/mcp/tools.rs`: tool `anchor`; `schemas/anchor.schema.json` regenerated
   (FR-007, FR-061 `anchor.*` refusal codes, contracts/json.md).

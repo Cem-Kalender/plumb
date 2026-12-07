@@ -91,7 +91,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 17] = [
+const SPECS: [Spec; 18] = [
     Spec {
         name: "status",
         command: "status",
@@ -254,6 +254,21 @@ const SPECS: [Spec; 17] = [
         params: &[("old", Kind::Str, true), ("new", Kind::Str, true)],
         write: true,
         lists: &[list("edits", TextMap::WhenNoErrors)],
+        narrow: "run the command below",
+        filter_text: false,
+    },
+    // 010 US1 (FR-007): `plumb anchor`.
+    Spec {
+        name: "anchor",
+        command: "anchor",
+        params: &[
+            ("scope", Kind::Str, true),
+            ("heading", Kind::Str, true),
+            ("line", Kind::Count, false),
+            ("anchor", Kind::Str, false),
+        ],
+        write: true,
+        lists: &[],
         narrow: "run the command below",
         filter_text: false,
     },
@@ -820,6 +835,17 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             vec!["rename-id".into(), "--".into(), s("old"), s("new")],
             vec!["validate".into()],
         ),
+        "anchor" => {
+            let mut argv = vec!["anchor".to_string()];
+            if let Some(n) = a.0.get("line").and_then(Value::as_u64) {
+                argv.push(format!("--line={n}"));
+            }
+            if let Some(x) = a.str("anchor") {
+                argv.push(format!("--anchor={x}"));
+            }
+            argv.extend(["--".to_string(), s("scope"), s("heading")]);
+            (argv, vec!["validate".into()])
+        }
         "lock" => (vec!["lock".into()], vec!["lock".into(), "--check".into()]),
         "coverage" => {
             let mut opts = selector_args("from", a.0.get("from"));
@@ -1252,6 +1278,21 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 None,
             ),
             "notlink" => ("none", "Done; plumb.notlinks is up to date.".into(), None),
+            "anchor" if code == 1 => (
+                "fix-error",
+                "The anchor call was refused: see `result.refused` (its `hint`, or the command per heading in `candidates`), then call anchor again.".into(),
+                None,
+            ),
+            "anchor" if r["created"] == true => (
+                "none",
+                "Anchored: `result.address` is the section's address; use it with link.".into(),
+                None,
+            ),
+            "anchor" => (
+                "none",
+                "Already anchored: `result.address` is the section's address; nothing was written.".into(),
+                None,
+            ),
             "new" | "link" | "rename_id" if code == 1 => (
                 "fix-error",
                 format!(
