@@ -1,0 +1,70 @@
+---
+source: crates/plumb/tests/cli_resolution_paths.rs
+expression: text.stdout
+---
+services/billing/CLAUDE.md:15:26  agent-billing#layout names agent-root (path), marked
+services/billing/CLAUDE.md:19:13  agent-billing#layout names doc-billing-decisions (path), no declared reference
+  link:  plumb link agent-billing#layout see-also doc-billing-decisions
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
+  or record as not a link:  plumb notlink agent-billing#layout doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:11:9  doc-billing-invoicing#decisions names doc-billing-decisions (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:12:14  doc-billing-invoicing#decisions names doc-decisions (path), marked
+services/billing/docs/guide/invoicing.md:13:28  doc-billing-invoicing#decisions names doc-decisions (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-decisions
+  or mark as a plain mention:  <!-- plumb:mention doc-decisions -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-decisions --text /docs/decisions.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:14:19  doc-billing-invoicing#decisions names doc-billing-decisions (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text ../decisions.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:17:14  doc-billing-invoicing#decisions names doc-policies (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-policies
+  or mark as a plain mention:  <!-- plumb:mention doc-policies -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-policies --text docs/policies.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:18:17  doc-billing-invoicing#decisions names doc-services-shared (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-services-shared
+  or mark as a plain mention:  <!-- plumb:mention doc-services-shared -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-services-shared --text docs/shared.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:19:11  doc-billing-invoicing#decisions names doc-billing-common (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-common
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-common -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-common --text docs/common.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:20:20  doc-billing-invoicing#decisions names doc-services-common (path), marked
+services/billing/docs/guide/invoicing.md:21:29  doc-billing-invoicing#decisions names doc-billing-decisions (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:22:24  doc-billing-invoicing#decisions names doc-billing-decisions (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:23:32  doc-billing-invoicing#decisions names doc-billing-decisions#adr-log (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions#adr-log
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions#adr-log -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-decisions#adr-log --text ../decisions.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:24:11  doc-billing-invoicing#decisions names doc-billing-notes (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-notes
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-notes -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-notes --text 'my%20notes.md' --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:25:18  doc-billing-invoicing#decisions names doc-billing-decisions (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text '%2E%2E/decisions.md' --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:26:32  doc-billing-invoicing#decisions names doc-notes (path), no declared reference
+  link:  plumb link doc-billing-invoicing#decisions see-also doc-notes
+  or mark as a plain mention:  <!-- plumb:mention doc-notes -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#decisions doc-notes --text docs/notes.md --reason '<why it is not a link>'
+services/billing/docs/guide/invoicing.md:28:26  doc-billing-invoicing#decisions names doc-billing-decisions (path), marked
+services/billing/docs/guide/invoicing.md:38:43  doc-billing-invoicing#reference names doc-billing-decisions (path), no declared reference
+  link:  plumb link doc-billing-invoicing#reference see-also doc-billing-decisions
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
+  or record as not a link:  plumb notlink doc-billing-invoicing#reference doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
+unused mention marker services/billing/docs/guide/invoicing.md:21  doc-policies (block scope): covers-nothing
+unused mention marker services/billing/docs/guide/invoicing.md:28  doc-decisions (block scope): covers-nothing
+Ambiguous path services/billing/CLAUDE.md:11:7 CLAUDE.md (agent-billing#layout): CLAUDE.md, services/billing/CLAUDE.md
+Ambiguous path services/billing/CLAUDE.md:13:37 CLAUDE.md (agent-billing#layout): CLAUDE.md, services/billing/CLAUDE.md
+Ambiguous path services/billing/docs/guide/invoicing.md:16:22 docs/guide/invoicing.md (doc-billing-invoicing#decisions): docs/guide/invoicing.md, services/billing/docs/guide/invoicing.md
+14 unlinked mentions (0 linked, 4 marked). Mentions are advisory: they never fail validate, check, lock or CI.

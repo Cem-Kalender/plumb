@@ -555,6 +555,7 @@ fn file_text(
         outbound,
         inbound,
         undefined,
+        ambiguous_paths,
     } = plumb_core::mentions::post_edit_block(corpus, parsed, &rel_path, &items);
     // 006 FR-025 (b): a malformed `plumb.notlinks` line: one notice line in the mention block,
     // and the output is incomplete (dismissed mentions may be listed).
@@ -625,6 +626,30 @@ fn file_text(
                         e.push_str(&format!("\n  or intentional: {}", render::esc(c)));
                     }
                     e
+                })
+                .collect(),
+            command: "plumb mentions".into(),
+        });
+    }
+    // 008 FR-005: the ambiguous paths in the edited file only (never those of other files that
+    // name it as a candidate), after its undefined citations, under the same cap.
+    if !ambiguous_paths.is_empty() {
+        blocks.push(Block {
+            head: Some(
+                "Paths that name this file first and other files further out (advisory; write the path from the corpus root with `/` or relative to this file with `./`, or name the meant document with a mention marker in the same block):"
+                    .to_string(),
+            ),
+            entries: ambiguous_paths
+                .iter()
+                .map(|a| {
+                    format!(
+                        "- {}:{} ambiguous path {} ({}): {}",
+                        render::esc(a.path.as_str()),
+                        a.line,
+                        render::esc(&a.text),
+                        a.source,
+                        render::ambiguous_path_candidates(a)
+                    )
                 })
                 .collect(),
             command: "plumb mentions".into(),

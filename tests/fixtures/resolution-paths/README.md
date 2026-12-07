@@ -4,7 +4,8 @@ Synthetic corpus for spec 008 User Story 1 (path ranking, FR-001–FR-006). Ever
 sentence is invented. `README.md` is excluded by the schema; `expected/` holds no Markdown and
 `src/main.rs` is no corpus file (no `.md`). Tests copy the corpus or read it in place.
 
-Schema (`plumb.toml`): document types `instructions` (`agent-…`) and `doc` (`doc-…`), both
+Schema (`plumb.toml`): the example schema (`examples/schema/plumb.toml`) plus the document type
+`doc` (`doc-…`, `dir = "."`); its `instructions` type (`agent-…`) also has
 `dir = "."`; `[mentions] addresses = "see-also"`; path roots `services` and `services/billing`.
 No 008 key is used, so every outcome below is the default (advisory) one.
 

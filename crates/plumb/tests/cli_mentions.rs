@@ -343,8 +343,7 @@ fn schema_error_exit_3() {
 /// (`CLAUDE.md` in `CLAUDE.md`, `retention.md` in `rules/retention.md`), every distractor of
 /// `CLAUDE.md#distractors` (`:12` suffix, glob, trailing `/`, case mismatch, backslash,
 /// sentence, URL, query, a last segment `.` or `..`, excluded `drafts/plan.md`, non-corpus `README.md` and `notes.txt`,
-/// leaving the root, whitespace, a `plumb:` comment in a code span, `my%20file.md` not decoded
-/// to `docs/my file.md`, an autolink), the fenced and indented code blocks, raw HTML, plumb's
+/// leaving the root, whitespace, a `plumb:` comment in a code span, an autolink), the fenced and indented code blocks, raw HTML, plumb's
 /// managed block, the path in `rules/archive.md`'s frontmatter title, `missing.md`, the link
 /// leaving the root and the unused reference definition `[unused]`.
 #[test]
@@ -422,6 +421,16 @@ fn path_mentions_fixture() {
             "rule-retention",
             "rules/retention.md",
             "marked",
+        ),
+        // 008 FR-001 (C1): `docs/my%20file.md` is decoded to `docs/my file.md`.
+        row(
+            "CLAUDE.md",
+            35,
+            13,
+            "agent-claude#distractors",
+            "def-my-file",
+            "docs/my%20file.md",
+            "unlinked",
         ),
         // Relative to `docs/` first.
         row(
@@ -534,7 +543,7 @@ fn path_mentions_fixture() {
     assert_eq!(got, want);
     assert_eq!(
         v["result"]["counts"],
-        json!({"unlinked": 13, "linked": 1, "marked": 1, "dismissed": 0, "undefined": 0, "undefined_dismissed": 0})
+        json!({"unlinked": 14, "linked": 1, "marked": 1, "dismissed": 0, "undefined": 0, "undefined_dismissed": 0})
     );
     // FR-014: advisory; validate is clean and no path creates an edge.
     let validate = plumb(&["--format", "json", "validate"], &dir);

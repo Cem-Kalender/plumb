@@ -24,6 +24,7 @@ pub mod numbering;
 pub mod output;
 pub mod parse;
 pub mod passed_on;
+pub mod path_resolution;
 pub mod plugin;
 pub mod profile;
 pub mod record_file;

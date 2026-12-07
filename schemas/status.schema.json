@@ -727,16 +727,41 @@
         "undefined": {
           "description": "006 FR-036: open undefined citations in touched files and in the corpus (advisory;\nnever selects the next step).",
           "$ref": "#/$defs/StatusUndefined"
+        },
+        "ambiguous_paths": {
+          "description": "008 FR-005: ambiguous paths in touched files and in the corpus (advisory; never selects\nthe next step); omitted when both are zero.",
+          "$ref": "#/$defs/StatusPathCounts"
         }
       },
       "required": [
         "touched",
         "corpus",
-        "undefined"
+        "undefined",
+        "ambiguous_paths"
       ]
     },
     "StatusUndefined": {
       "description": "006 contracts/cli.md `status.mentions.undefined`.",
+      "type": "object",
+      "properties": {
+        "touched": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "corpus": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "touched",
+        "corpus"
+      ]
+    },
+    "StatusPathCounts": {
+      "description": "008 contracts/cli.md `status.mentions.ambiguous_paths` (US2 adds `unresolved_paths`).",
       "type": "object",
       "properties": {
         "touched": {

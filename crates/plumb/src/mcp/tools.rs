@@ -317,6 +317,8 @@ const SPECS: [Spec; 17] = [
             list("ambiguous_names", TextMap::Always),
             list("undefined", TextMap::Always),
             list("ambiguous_keys", TextMap::Always),
+            // 008 FR-005: one text line per ambiguous path.
+            list("ambiguous_paths", TextMap::Always),
             list("unused_notlinks", TextMap::Always),
             // 006: `review: true` (the review file: its header, then one line per entry).
             list("lines", TextMap::AfterHeader),

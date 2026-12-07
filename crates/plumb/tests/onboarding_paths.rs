@@ -3,7 +3,7 @@
 //! depth) cover at least 90% of the hand-checked hub links in `expected/hub-links.txt`, and
 //! none of them is on a line of `expected/path-negatives.txt` (globs, `:line` suffixes, paths
 //! outside the root, missing files, trailing `/`, case mismatches, backslashes, sentences in a
-//! code span, URLs, self mentions, fenced blocks).
+//! code span, URLs, self mentions, fenced blocks); 008: its self ties are its ambiguous paths.
 
 mod common;
 
@@ -83,4 +83,25 @@ fn instruction_file_path_mentions_cover_the_hub_links() {
         let at = n[0].rsplit_once(':').unwrap().0;
         assert!(!lines.contains(at), "negative {n:?} is a path mention");
     }
+    // 008 FR-004 (C3): the negatives that are self ties are exactly the ambiguous paths.
+    let ambiguous: BTreeSet<String> = v["result"]["ambiguous_paths"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| {
+            format!(
+                "{}:{}:{}",
+                a["path"].as_str().unwrap(),
+                a["line"],
+                a["column"]
+            )
+        })
+        .collect();
+    let self_ties: BTreeSet<String> = negatives
+        .iter()
+        .filter(|n| n[2].starts_with("ambiguous path"))
+        .map(|n| n[0].clone())
+        .collect();
+    assert_eq!(self_ties.len(), 3);
+    assert_eq!(ambiguous, self_ties);
 }

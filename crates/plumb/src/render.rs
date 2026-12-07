@@ -264,6 +264,18 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
             defs.join(", ")
         ));
     }
+    // 008 FR-005: ambiguous paths (self ties), one line each.
+    for a in &r.ambiguous_paths {
+        lines.push(format!(
+            "Ambiguous path {}:{}:{} {} ({}): {}",
+            esc(a.path.as_str()),
+            a.line,
+            a.column,
+            esc(&a.text),
+            a.source,
+            ambiguous_path_candidates(a)
+        ));
+    }
     // 006 FR-023: records that dismiss nothing (`--all`).
     for u in &r.unused_notlinks {
         lines.push(format!(
@@ -276,6 +288,15 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
     }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines
+}
+
+/// 008 contracts/cli.md: the candidate paths of an ambiguous path, comma-separated.
+pub fn ambiguous_path_candidates(a: &plumb_core::mentions::AmbiguousPath) -> String {
+    a.candidates
+        .iter()
+        .map(|c| esc(c.path.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// One undefined citation (006 FR-034): `<path>:<line>:<column>  <source> cites <key>
@@ -1080,6 +1101,15 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
                 "citations of undefined keys"
             ),
             u.corpus
+        ));
+    }
+    // 008 contracts/cli.md: its own advisory line, only when non-zero; never a next step. US2
+    // fills the unresolved counts.
+    let a = &r.mentions.ambiguous_paths;
+    if !a.is_zero() {
+        lines.push(format!(
+            "Paths: {} unresolved and {} ambiguous in touched files, {} and {} in the corpus",
+            0, a.touched, 0, a.corpus
         ));
     }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));
