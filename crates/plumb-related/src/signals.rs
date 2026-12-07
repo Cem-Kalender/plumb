@@ -55,6 +55,9 @@ pub struct Occurrence {
     pub target_seg: Option<u32>,
     /// The reason text: `<kind> "<text>" at <path>:<line>`.
     pub reason: String,
+    /// The mention's kind and matched text (010 US4 `signals.mentions`).
+    pub kind: MentionKind,
+    pub text: String,
 }
 
 /// A `min` constraint between two document types.
@@ -80,6 +83,8 @@ pub struct Signals {
     pub occ_by_target_doc: BTreeMap<String, Vec<usize>>,
     /// Vocabulary item → its display text (the key as defined, the term as declared).
     pub item_names: Vec<String>,
+    /// Vocabulary item → whether it is a key (else a term).
+    pub item_is_key: Vec<bool>,
     /// Item → the segments citing or defining it, ascending.
     pub item_segs: Vec<Vec<u32>>,
     /// Segment → its items, ascending.
@@ -217,6 +222,17 @@ impl Signals {
                 .get(&parsed.documents[di].path)
                 .map(String::as_str)
         });
+        // Declared terms in their documents' head segments, first, so a term is named as its
+        // first declaration (in path order) declares it.
+        for seg in segs.iter().enumerate().filter(|(_, x)| x.level == 0) {
+            for t in &parsed.documents[seg.1.doc].terms {
+                items
+                    .entry(term_item(&t.term))
+                    .or_insert_with(|| (t.term.clone(), BTreeSet::new()))
+                    .1
+                    .insert(seg.0 as u32);
+            }
+        }
         for m in mentions {
             let Some(seg) = locate(m.path.as_str(), m.line) else {
                 continue;
@@ -233,6 +249,8 @@ impl Signals {
                     m.path,
                     m.line
                 ),
+                kind: m.kind,
+                text: m.text.clone(),
             });
             s.occ_by_seg[seg as usize].push(i);
             s.occ_by_target_doc
@@ -247,7 +265,7 @@ impl Signals {
                     .insert(seg);
             }
         }
-        // Key definitions in their blocks' segments; declared terms in the head segment.
+        // Key definitions in their blocks' segments.
         for ((numbering, folded), defs) in &keys.defs {
             for d in defs {
                 let doc = &parsed.documents[d.doc];
@@ -261,17 +279,9 @@ impl Signals {
                     .insert(seg);
             }
         }
-        for seg in segs.iter().enumerate().filter(|(_, x)| x.level == 0) {
-            for t in &parsed.documents[seg.1.doc].terms {
-                items
-                    .entry(term_item(&t.term))
-                    .or_insert_with(|| (t.term.clone(), BTreeSet::new()))
-                    .1
-                    .insert(seg.0 as u32);
-            }
-        }
-        for (i, (_, (name, at))) in items.into_iter().enumerate() {
+        for (i, (item, (name, at))) in items.into_iter().enumerate() {
             s.item_names.push(name);
+            s.item_is_key.push(item.starts_with("k\u{0}"));
             for &seg in &at {
                 s.seg_items[seg as usize].push(i as u32);
             }

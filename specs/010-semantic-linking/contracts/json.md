@@ -77,6 +77,13 @@ uses the standard refusal envelope.
  "signals":{"refs_out":[],"refs_in":[],"mentions":[],"keys":[],"terms":[]}}],"skipped":[]}
 ```
 
+A segment has the `related` entry's segment fields (`within`, `anchor_command`,
+`anchor_name_required` as there) plus `prose` and `signals`: `refs_out`/`refs_in`
+`[{address, type}]` (sorted, once each), `mentions` `[{kind, target, text}]` (each distinct one
+once, in source order), `keys` and `terms` (strings, the key as defined, the term as declared).
+A refused argument (`sections.unknown`, exit 1) gives empty `segments` and `skipped` and
+`refused` {rule, value, hint}. MCP truncation adds `result.omitted.segments`.
+
 ## `plumb.notlinks` related record
 
 ```json

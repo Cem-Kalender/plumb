@@ -197,16 +197,16 @@ FR-030–FR-037 and rows R1–R28; merge only after it passes.
 
 **Goal**: spec FR-040–FR-042. **Independent test**: spec US4. Starts when T019 lands.
 
-- [ ] T022 [P] [US4] `crates/plumb-related/tests/sections.rs`: one test per row X1–X10 on T014,
+- [X] T022 [P] [US4] `crates/plumb-related/tests/sections.rs`: one test per row X1–X10 on T014,
   asserting data-model.md `Segment.prose`, `Segment.signals`, `Segment.heading_path`,
   `SectionsResult.skipped`; and that every listed `anchor_command` succeeds on a temporary copy
   (SC-004); failing first.
-- [ ] T023 [P] [US4] `crates/plumb/tests/cli_sections.rs`: JSON golden, narrowing, `sections.unknown`,
+- [X] T023 [P] [US4] `crates/plumb/tests/cli_sections.rs`: JSON golden, narrowing, `sections.unknown`,
   MCP `sections` equal to the CLI with `truncation`.
-- [ ] T024 [US4] `crates/plumb-related/src/sections.rs`: data-model.md `Segment.prose`,
+- [X] T024 [US4] `crates/plumb-related/src/sections.rs`: data-model.md `Segment.prose`,
   `Segment.signals`, `SectionsResult.skipped`; `crates/plumb/src/commands/sections.rs`, `cli.rs`,
   `render.rs`; MCP tool `sections`; `schemas/sections.schema.json` (FR-040, FR-041).
-- [ ] T025 [US4] `docs/semantic-linking.md`: the export and the embedding recipe (FR-042), no
+- [X] T025 [US4] `docs/semantic-linking.md`: the export and the embedding recipe (FR-042), no
   model or network in plumb.
 
 **Checkpoint (build-review)**: T022/T023 green; review against FR-040–FR-042 and X1–X10.

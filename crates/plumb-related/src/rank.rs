@@ -101,7 +101,8 @@ pub struct LinkHint {
     pub notlink: String,
 }
 
-/// The segment fields of an entry (data-model.md `Segment` without `prose` and `signals`).
+/// The segment fields of an entry (data-model.md `Segment` without `prose` and `signals`); a
+/// `plumb sections` segment adds those two.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct Candidate {
@@ -589,7 +590,13 @@ impl<'c> Context<'c> {
 
     /// An entry's segment fields.
     pub fn candidate(&self, seg: u32) -> Candidate {
-        let s = &self.segs[seg as usize];
+        Candidate::of(&self.segs[seg as usize])
+    }
+}
+
+impl Candidate {
+    /// The segment fields of `s` (`plumb related` entries, `plumb sections` segments).
+    pub fn of(s: &Segment) -> Candidate {
         Candidate {
             path: s.path.clone(),
             id: s.id.clone(),
@@ -648,7 +655,7 @@ pub fn notlink_hint(subject: &str) -> String {
     format!("plumb notlink {subject} <candidate> --related --reason <why>")
 }
 
-fn early<T: Default>(corpus: &Corpus) -> Option<Run<T>> {
+pub(crate) fn early<T: Default>(corpus: &Corpus) -> Option<Run<T>> {
     (!corpus.input_errors.is_empty()).then(|| Run {
         result: T::default(),
         complete: false,

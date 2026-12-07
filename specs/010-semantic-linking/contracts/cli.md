@@ -94,9 +94,19 @@ reject:  plumb notlink <subject> <candidate> --related --reason <why>
 
 ## `plumb sections [<file|id>...]`
 
-- No argument: all documents with a usable ID. An argument naming nothing: `sections.unknown`.
-- Text output: one line per segment (`path:line  address-or-(within › heading)  N words`);
-  the JSON carries prose and signals.
+- No argument: all documents with a usable ID. An argument is a corpus file path or a
+  document ID; one naming neither (a section address included) is refused: `sections.unknown`,
+  exit 1, the first such argument, with the closest document ID in the hint.
+- Text output: one line per segment (`path:line  address-or-(within › heading)  N words`), then
+  `skipped: <path> (no usable ID)` per skipped file; `plumb sections: no segments` when none;
+  a refusal prints `refused: sections.unknown "<arg>"` and the indented hint. The JSON carries
+  prose and signals.
+
+```text
+policies/retention.md:1  policy-retention  9 words
+policies/retention.md:9  policy-retention#retention-periods  10 words
+policies/retention.md:14  (policy-retention › Offsite copies)  12 words
+```
 
 ## `plumb notlink <a> <b> --related --reason <why>`
 

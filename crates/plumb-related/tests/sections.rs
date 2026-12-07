@@ -482,7 +482,8 @@ fn signals_of_terms() {
         ["Tidal window"]
     );
     let boarding = at(&r, "notes/pilot.md", 9);
-    assert_eq!(boarding.signals.terms, ["tidal window"]);
+    // A term is named as declared, wherever it is cited (one item, one name).
+    assert_eq!(boarding.signals.terms, ["Tidal window"]);
     assert_eq!(
         boarding.signals.mentions,
         [mention("term", "note-glossary", "tidal window")]
