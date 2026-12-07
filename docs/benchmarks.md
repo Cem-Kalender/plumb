@@ -842,25 +842,77 @@ The same `--onboarding` corpus (seed 1, 2,000 files) with every 008 key on (`str
 `names = ["label", { headings = true, case = "ignore" }]`, `code_spans = true` and
 `unresolved_paths = "finding"` (`validate` then reports 9 findings, among them the base corpus's
 unresolved and ambiguous paths, exit 1). Release binary, `base` and `strict` run alternately,
-median of 21 runs; Apple M5 Pro, load average 8–10; `impact` of `reg-access-approval-0075`:
+median of 21 runs; Apple M5 Pro; `impact` of `reg-access-approval-0075` (a regulation with five
+titled sections; its 56 changed items and dependents are the inbound targets).
+
+**First measurement** (load average 8–10; hook 10–12):
 
 | Command | base | strict | Budget (006/FR-063) |
 |---------|------|--------|---------------------|
 | `plumb validate` | 131.5 ms | 210.8 ms | 2 s |
 | `plumb impact <id>` | 142.0 ms | 296.1 ms | 200 ms |
 | `plumb status` | 179.4 ms | 314.0 ms | — |
-| `plumb hook claude post-edit` (a policy edited; load 10–12) | 222.0 ms | 350.4 ms | 200 ms |
+| `plumb hook claude post-edit` (a policy edited) | 222.0 ms | 350.4 ms | 200 ms |
 
-Per key (median of 15, load 8–10, same `impact`): `base` 163.0 ms, with heading names
-(case `ignore`) 257.7 ms, plus `code_spans` 256.4 ms, plus `unresolved_paths = "finding"`
-339.7 ms; `impact` of a policy (`policies-access-budget-0027`): 174.9, 190.5, 187.6 and
-272.3 ms; `validate`: 181.7, 183.0, 176.8 and 288.0 ms. Heading names cost an `impact` only
-where the target has many titled sections; `unresolved_paths = "finding"` costs every command
-that validates about 90–100 ms, because the strict path check (`mentions::strict_paths`)
-builds the mention index and scans every document, names included.
+Per key (`impact`, median of 15): `base` 163.0 ms, heading names (case `ignore`) 257.7 ms, plus
+`code_spans` 256.4 ms, plus `unresolved_paths = "finding"` 339.7 ms. Two costs:
 
-Result: under this load the strict configuration has **no margin** to the 200 ms single-file
-budget: `impact` and the hook exceed it (the final review measured `impact` at 189 ms at load
-7–11; `base` itself is near the budget at this load). The default configuration costs what
-`base` costs; the largest single cost is `unresolved_paths = "finding"`, and a strict path
-check that scans paths only is the remedy if the budget must hold for strict schemas under load.
+1. **Strict validation** (`unresolved_paths = "finding"`, and likewise `undefined` and
+   `ambiguous = "finding"` on numberings) built a mention index with every name source per check
+   and scanned every document's text for names, to find paths (or keys); with each rule on, up
+   to three indexes and three full scans. In process (`crate::validate::validate_parsed`):
+   12.2 ms `base`, 27.5 ms `strict`.
+2. **Impact's unlinked mentions** (`mentions::unlinked_of`) scan only documents that may name a
+   target (research R5 prefilter). A case-`ignore` heading title was looked for by its first
+   word only, so a title such as "Vendor change" let every document with "change" through, and
+   a title carried by every regulation ("Article 1") was looked for although it never resolves
+   to one item: 398 of 2,000 documents scanned, 159.6 ms against 22.3 ms in `base` (in process).
+
+**The fix** (`crates/plumb-core/src/mentions.rs`):
+
+1. `strict_findings`: validation's strict checks share one index and one scan per document, in
+   the parts they read (`Parts`): the text part (addresses, keys, names, terms; whole code spans)
+   only in documents where a strict numbering applies, the path part only under
+   `unresolved_paths = "finding"`. The index carries name sources and terms only when a check
+   reads them: a key check (names compete with keys at a position, 006 FR-033) or strict paths
+   with `code_spans` (a code span matched as a whole is no unresolved path, FR-033). The unit test
+   `strict_path_work_excludes_the_name_scan` pins it: 60 notes with labels and case-`ignore`
+   heading titles named all over the text cost exactly the counted work of the same notes
+   without name sources (113,760 steps; with the full index and text scan: 9,867,770).
+2. `inbound_hits`: a name value counts for the prefilter only if it can name a target from
+   another document (`NameCand::may_name`: a section-carried value only through a scope group
+   whose single item lies in a target document; the own-section resolution is the mentioning
+   document itself, never reported), and a case-`ignore` value is looked for whole, in the
+   lowercased text with whitespace runs read as one space (`fold_ws`), as `match_folded`
+   compares it. The unit test `inbound_prefilter_keeps_folded_titles` pins the tab, Kelvin sign,
+   `İ` and final-sigma cases against the full scan. 88 documents scanned; `mentions_of` 48.9 ms.
+
+**Equivalence**: the release binaries before and after give byte-identical stdout, stderr and
+exit codes for `validate`, `lock --check`, `check`, `status`, `mentions` and `impact` of three
+documents (JSON and text) and `mentions --all` (JSON) on 634 corpora: every `tests/fixtures/**`
+corpus with its `variants/` and `errors/` schemas, each fixture corpus also with three injected
+strict schemas (`unresolved_paths = "finding"`; plus `code_spans = true`; plus `undefined` and
+`ambiguous = "finding"` on every numbering) and each variant with the last, the case-folding and
+US4 review corpora and the four benchmark corpora (`base`, headings, headings with code spans,
+`strict`): 9,164 runs each, 0 differences; 35 of the corpora have strict findings. And `impact`
+(JSON and text) and `requirements` (JSON) of up to 60 graph nodes each (documents and sections)
+on the 53 corpora with name sources or terms: 5,679 runs each, 0 differences.
+
+**After the fix** (load average 7–8 falling from 25; same method):
+
+| Command | base | strict | Budget (006/FR-063) |
+|---------|------|--------|---------------------|
+| `plumb validate` | 140.8 ms | 152.1 ms | 2 s |
+| `plumb impact <id>` | 142.8 ms | 173.3 ms | 200 ms |
+| `plumb status` | 180.1 ms | 244.6 ms | — |
+| `plumb hook claude post-edit` (a policy edited) | 142.1 ms | 154.4 ms | 200 ms |
+
+Per key (`impact`, median of 15): `base` 157.2 ms, heading names 176.1 ms, plus `code_spans`
+184.0 ms, plus `unresolved_paths = "finding"` 187.1 ms. In process, `strict` `impact` costs
+93 ms against 49 ms in `base`: the rest is the heading names' index (about 8 ms) and the scan
+of the 88 documents that name a target, which is the result. `status` counts every mention of
+the corpus, so it scans everything by design.
+
+Result: **pass**. Strict validation costs what `base` costs; `impact` and the post-edit hook
+under the strict configuration stay under the 200 ms budget under load, with a margin of about
+13–46 ms at load 7–15 (the final review measured `impact` at 189 ms at load 7–11 before the fix).

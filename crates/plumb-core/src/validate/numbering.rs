@@ -10,7 +10,12 @@ use crate::numbering::{self, KeyIndex};
 use crate::parse::Document;
 use crate::{Corpus, Parsed};
 
-pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
+pub fn check(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    strict: &crate::mentions::StrictFindings,
+    out: &mut Vec<Pending>,
+) {
     let docs: &[Document] = &parsed.documents;
     let schema = &corpus.schema;
     if schema.numberings.is_empty() {
@@ -68,7 +73,7 @@ pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
         }
     }
     // FR-034: strict numberings' undefined citations (the same scan as `plumb mentions`).
-    for u in crate::mentions::strict_undefined(corpus, parsed) {
+    for u in &strict.undefined {
         let f = Issue::new(
             RuleCode::CitationUndefined,
             u.line,
@@ -83,7 +88,7 @@ pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
         out.push(Pending::new(f, Hint::None));
     }
     // 008 FR-025: ambiguous citations with a candidate of a strict numbering.
-    for a in crate::mentions::strict_ambiguous(corpus, parsed) {
+    for a in &strict.ambiguous {
         let definitions: Vec<&str> = a.definitions.iter().map(|d| d.as_str()).collect();
         let f = Issue::new(
             RuleCode::CitationAmbiguous,

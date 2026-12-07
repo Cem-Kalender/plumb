@@ -159,9 +159,11 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     let cycles = parsed.graph.cycle_components(schema);
     cycles::check(docs, &cycles, &mut pending);
     terms::check(docs, &mut pending);
-    numbering::check(corpus, parsed, &mut pending);
+    // The strict checks of numberings and paths share one scan (Principle VI, FR-044).
+    let strict = crate::mentions::strict_findings(corpus, parsed);
+    numbering::check(corpus, parsed, &strict, &mut pending);
     path_roots::check(corpus, &mut pending);
-    paths::check(corpus, parsed, &mut pending);
+    paths::check(&strict, &mut pending);
     // 009 FR-007: every open draft entry of plumb.toml (path `plumb.toml`, always touched).
     if let Ok(path) = RelPath::new(crate::SCHEMA_FILE) {
         for d in &schema.drafts {

@@ -505,6 +505,26 @@ struct Scan {
     strict_ambiguous: Vec<StrictAmbiguous>,
 }
 
+/// The parts of a document's scan ([`MentionIndex::scan_document`]). The parts are independent:
+/// each appends to its own lists of [`Scan`] (paths: `hits` of kind `Path`, `ambiguous_paths`,
+/// `unresolved`, `self_selected`; text: every other occurrence, undefined citation and
+/// ambiguous key, from the text blocks and, with `code_spans`, from code spans matched as a
+/// whole), so a part's findings never depend on whether the other part ran.
+#[derive(Clone, Copy, Debug)]
+struct Parts {
+    /// Addresses, keys, names and terms in the text blocks (and whole code spans).
+    text: bool,
+    /// Path mentions, ambiguous and unresolved paths (008 US1, US2).
+    paths: bool,
+}
+
+impl Parts {
+    const ALL: Parts = Parts {
+        text: true,
+        paths: true,
+    };
+}
+
 /// 008 FR-011: an unresolved path found by the scanner.
 #[derive(Clone, Debug)]
 struct PathHit {
@@ -563,6 +583,23 @@ struct NameCand<'a> {
     /// 008 FR-031: for a value a section carries, its resolution per mentioning document,
     /// computed once ([`value_sets`]); `None`: 0.1.4's resolution.
     res: Option<Box<NameRes>>,
+}
+
+impl NameCand<'_> {
+    /// Whether an occurrence of this value can name an item of one of `docs` in another
+    /// document ([`MentionIndex::inbound_hits`]' prefilter). Without section carriers: when one
+    /// of `docs` carries it (0.1.4). With them (008 FR-031) the occurrence names what
+    /// [`NameRes::get`] gives: a mentioning document whose own sections carry the value gets
+    /// one of those sections (its own document: never reported, FR-004), any other the single
+    /// item of its group's set; so only a group whose single item lies in `docs` counts. A
+    /// value carried by many documents (a common heading title) resolves for no group and is
+    /// no needle.
+    fn may_name(&self, docs: &BTreeSet<usize>) -> bool {
+        match &self.res {
+            Some(res) => res.base.iter().flatten().any(|(d, _)| docs.contains(d)),
+            None => self.carriers.iter().any(|(d, _, _)| docs.contains(d)),
+        }
+    }
 }
 
 /// 006 FR-027 (case `ignore`): 001's term normalization of a name value: each character
@@ -1313,7 +1350,18 @@ fn name_tables<'a>(
 impl<'a> MentionIndex<'a> {
     /// Build the index for a parsed corpus under `corpus.schema`'s `[mentions]`.
     pub fn new(corpus: &'a Corpus, parsed: &'a Parsed) -> MentionIndex<'a> {
+        Self::build(corpus, parsed, true)
+    }
+
+    /// Build the index; without `names` the name sources (field values and heading titles) and
+    /// the terms are left out, so only addresses, keys and paths are candidates. Such an index
+    /// answers every question that does not read a name or term: path resolution (008 FR-001–
+    /// FR-004, FR-011) without `code_spans` (FR-033 reads names in code spans).
+    fn build(corpus: &'a Corpus, parsed: &'a Parsed, names: bool) -> MentionIndex<'a> {
+        static NO_NAMES: std::sync::LazyLock<crate::schema::MentionsConfig> =
+            std::sync::LazyLock::new(crate::schema::MentionsConfig::default);
         let config = &corpus.schema.mentions;
+        let name_config: &crate::schema::MentionsConfig = if names { config } else { &NO_NAMES };
         let mut ids: BTreeMap<&'a str, IdEntry<'a>> = BTreeMap::new();
         for (i, doc) in parsed.documents.iter().enumerate() {
             crate::work::step(1);
@@ -1351,7 +1399,7 @@ impl<'a> MentionIndex<'a> {
 
         // Terms: declared in exactly one file, by an unambiguous document.
         let mut terms: BTreeMap<String, Vec<(String, usize)>> = BTreeMap::new();
-        if config.terms.is_some() {
+        if name_config.terms.is_some() {
             let mut declared: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
             for (i, doc) in parsed.documents.iter().enumerate() {
                 for t in &doc.terms {
@@ -1432,7 +1480,7 @@ impl<'a> MentionIndex<'a> {
             membership,
             groups,
             ambiguous_names,
-        } = name_tables(parsed, config, &ids, &keys);
+        } = name_tables(parsed, name_config, &ids, &keys);
         let bindings = crate::bindings::Bindings::new(&numberings, parsed);
         let addresses_only = names.is_empty()
             && punct_names.is_empty()
@@ -1846,7 +1894,7 @@ impl<'a> MentionIndex<'a> {
     }
 
     /// Every occurrence in document `di` (with content `content`), appended to `out` unsorted.
-    fn scan_document(&self, di: usize, content: &str, out: &mut Scan) {
+    fn scan_document(&self, di: usize, content: &str, parts: Parts, out: &mut Scan) {
         let doc = &self.parsed.documents[di];
         let usable = doc
             .file_address()
@@ -1854,6 +1902,21 @@ impl<'a> MentionIndex<'a> {
         if !usable {
             return; // no usable ID: no mentioning item
         }
+        if parts.text {
+            self.scan_text(di, content, out);
+        }
+        if parts.paths {
+            self.scan_paths(di, out);
+        }
+        if parts.text && self.corpus.schema.mentions.code_spans {
+            self.scan_code_spans(di, out);
+        }
+    }
+
+    /// The text blocks of document `di` (a document with a usable ID): addresses, keys, names
+    /// and terms, appended to `out`.
+    fn scan_text(&self, di: usize, content: &str, out: &mut Scan) {
+        let doc = &self.parsed.documents[di];
         let mut lines: Option<LineIndex> = None;
         let mut word = String::new();
         let mut matched: Vec<(usize, &NameCand<'_>)> = Vec::new();
@@ -1978,10 +2041,6 @@ impl<'a> MentionIndex<'a> {
                     selectors: Vec::new(),
                 });
             }
-        }
-        self.scan_paths(di, out);
-        if self.corpus.schema.mentions.code_spans {
-            self.scan_code_spans(di, out);
         }
     }
 
@@ -2493,10 +2552,16 @@ impl<'a> MentionIndex<'a> {
 
     /// Everything the scanner finds in document `di` only.
     fn scan_doc(&self, di: usize) -> Scan {
+        self.scan_doc_parts(di, Parts::ALL)
+    }
+
+    /// What the scanner finds in document `di` only, in the given parts of the scan. Each part
+    /// finds exactly what it finds in the whole scan ([`Parts`]).
+    fn scan_doc_parts(&self, di: usize, parts: Parts) -> Scan {
         let mut out = Scan::default();
         let doc = &self.parsed.documents[di];
         if let Some(content) = self.corpus.files().get(&doc.path) {
-            self.scan_document(di, content, &mut out);
+            self.scan_document(di, content, parts, &mut out);
         }
         out
     }
@@ -2517,26 +2582,24 @@ impl<'a> MentionIndex<'a> {
         for cands in self.names.values().chain(self.punct_names.values()) {
             for cand in cands {
                 crate::work::step(1);
-                if cand
-                    .carriers
-                    .iter()
-                    .any(|(d, _, _)| target_docs.contains(d))
-                {
+                if cand.may_name(&target_docs) {
                     needles.insert(&cand.value);
                 }
             }
         }
-        // 006: a case-`ignore` name's first chunk, folded as the block text is.
+        // 006: a case-`ignore` name (folded), by its first chunk. [`match_folded`] compares
+        // the value to the text's characters lowercased one by one (`ς` read as `σ`, as
+        // [`fold_lower`] reads the text) and a space of the value to a whitespace run, so a
+        // text the value matches in contains the first chunk in its [`fold_lower`] form and the
+        // whole value in that form with whitespace runs read as one space ([`fold_ws`]).
+        let mut folded_values: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
         for cands in self.folded_first.values() {
             for cand in cands {
                 crate::work::step(1);
-                if cand
-                    .carriers
-                    .iter()
-                    .any(|(d, _, _)| target_docs.contains(d))
+                if cand.may_name(&target_docs)
                     && let Some(first) = cand.value.split(' ').next()
                 {
-                    lower_needles.insert(fold_lower(first));
+                    folded_values.entry(first).or_default().insert(&cand.value);
                 }
             }
         }
@@ -2580,9 +2643,16 @@ impl<'a> MentionIndex<'a> {
             };
             let names_in = |text: &str| {
                 needles.iter().any(|n| text.contains(n))
-                    || (!lower_needles.is_empty() && {
+                    || ((!lower_needles.is_empty() || !folded_values.is_empty()) && {
                         let lower = fold_lower(text);
+                        let mut spaced: Option<String> = None;
                         lower_needles.iter().any(|n| lower.contains(n.as_str()))
+                            || folded_values.iter().any(|(first, values)| {
+                                lower.contains(first) && {
+                                    let spaced = spaced.get_or_insert_with(|| fold_ws(&lower));
+                                    values.iter().any(|v| spaced.contains(v))
+                                }
+                            })
                     })
             };
             // 008 FR-033: with `code_spans`, a span's content is matched like block text.
@@ -2610,7 +2680,7 @@ impl<'a> MentionIndex<'a> {
                 continue;
             };
             let mut found = Scan::default();
-            self.scan_document(i, content, &mut found);
+            self.scan_document(i, content, Parts::ALL, &mut found);
             out.extend(found.hits.into_iter().filter(|h| {
                 crate::work::lookup(targets.len());
                 targets.contains(&h.target)
@@ -2898,52 +2968,61 @@ impl<'a> MentionIndex<'a> {
         }
     }
 
-    /// 006 FR-034 (validation): the undefined citations of numberings with `undefined =
-    /// "finding"`, sorted; only documents in scope of such a numbering (or one of its
-    /// registers) are scanned. Not-a-link records are never applied (the index has none).
-    fn strict_undefined(&self) -> Vec<UndefinedCitation> {
-        let strict: Vec<usize> = (0..self.numberings.len())
-            .filter(|&k| self.numberings[k].numbering.undefined == UndefinedRule::Finding)
-            .collect();
-        if strict.is_empty() {
-            return Vec::new();
-        }
-        let mut out = Vec::new();
+    /// Validation's strict checks in one pass (006 FR-034, 008 FR-014, FR-025), each sorted:
+    /// the undefined citations of numberings with `undefined = "finding"` (documents in scope of
+    /// such a numbering or bound to it), the ambiguous key occurrences with a candidate of a
+    /// numbering with `ambiguous = "finding"` (documents where such a numbering is read) and,
+    /// with `unresolved_paths = "finding"`, every unresolved and ambiguous path. Each document
+    /// is scanned once, in the parts its checks read ([`Parts`]): the text part only where a
+    /// key check applies, the path part only for strict paths.
+    fn strict_findings(&self) -> StrictFindings {
+        let rule = |f: fn(&crate::schema::Numbering) -> bool| -> Vec<usize> {
+            (0..self.numberings.len())
+                .filter(|&k| f(self.numberings[k].numbering))
+                .collect()
+        };
+        let undefined = rule(|n| n.undefined == UndefinedRule::Finding);
+        let ambiguous = rule(|n| n.ambiguous == AmbiguousRule::Finding);
+        let paths = self.strict_paths;
+        let mut out = StrictFindings::default();
         for di in 0..self.parsed.documents.len() {
             crate::work::step(1);
-            if !strict
+            let u = undefined
                 .iter()
-                .any(|&k| self.num_membership.contains(di, k) || self.bindings.binds_doc(k, di))
-            {
+                .any(|&k| self.num_membership.contains(di, k) || self.bindings.binds_doc(k, di));
+            let a = ambiguous.iter().any(|&k| self.numbering_applies(di, k));
+            if !(u || a || paths) {
                 continue;
             }
-            out.extend(
-                self.scan_doc(di)
-                    .undefined
-                    .iter()
-                    .filter(|u| strict.contains(&u.numbering))
-                    .map(|u| self.undefined_citation(u)),
+            let scan = self.scan_doc_parts(
+                di,
+                Parts {
+                    text: u || a,
+                    paths,
+                },
             );
-        }
-        out.sort_by(|a, b| undefined_key(a).cmp(&undefined_key(b)));
-        out
-    }
-
-    /// 008 FR-025: the ambiguous key occurrences with a candidate of a numbering with
-    /// `ambiguous = "finding"`, sorted; only documents where such a numbering is read are
-    /// scanned.
-    fn strict_ambiguous(&self) -> Vec<StrictAmbiguous> {
-        let strict: Vec<usize> = (0..self.numberings.len())
-            .filter(|&k| self.numberings[k].numbering.ambiguous == AmbiguousRule::Finding)
-            .collect();
-        let mut out = Vec::new();
-        for di in 0..self.parsed.documents.len() {
-            crate::work::step(1);
-            if strict.iter().any(|&k| self.numbering_applies(di, k)) {
-                out.extend(self.scan_doc(di).strict_ambiguous);
+            if u {
+                out.undefined.extend(
+                    scan.undefined
+                        .iter()
+                        .filter(|x| undefined.contains(&x.numbering))
+                        .map(|x| self.undefined_citation(x)),
+                );
+            }
+            if a {
+                out.ambiguous.extend(scan.strict_ambiguous);
+            }
+            if paths {
+                out.unresolved_paths
+                    .extend(scan.unresolved.iter().map(|x| self.unresolved_path(x)));
+                out.ambiguous_paths.extend(scan.ambiguous_paths);
             }
         }
-        out.sort();
+        out.undefined
+            .sort_by(|a, b| undefined_key(a).cmp(&undefined_key(b)));
+        out.ambiguous.sort();
+        out.unresolved_paths.sort();
+        out.ambiguous_paths.sort();
         out
     }
 }
@@ -3031,25 +3110,6 @@ pub fn unresolved_state(
         .min()
 }
 
-/// 008 FR-014 (validation): with `unresolved_paths = "finding"`, every unresolved path and every
-/// ambiguous path of the corpus, each sorted (empty otherwise). Never reads `plumb.notlinks`.
-pub fn strict_paths(corpus: &Corpus, parsed: &Parsed) -> (Vec<UnresolvedPath>, Vec<AmbiguousPath>) {
-    if corpus.schema.mentions.unresolved_paths != crate::schema::PathRule::Finding {
-        return (Vec::new(), Vec::new());
-    }
-    let mut index = MentionIndex::new(corpus, parsed);
-    index.dismissals.clear();
-    let (mut unresolved, mut ambiguous) = (Vec::new(), Vec::new());
-    for di in 0..parsed.documents.len() {
-        let scan = index.scan_doc(di);
-        unresolved.extend(scan.unresolved.iter().map(|u| index.unresolved_path(u)));
-        ambiguous.extend(scan.ambiguous_paths);
-    }
-    unresolved.sort();
-    ambiguous.sort();
-    (unresolved, ambiguous)
-}
-
 /// 006 FR-024/FR-035: the state of the undefined citation with key `(from, to, text)` (`to`
 /// is `<numbering>:<key>`), `None` when no current undefined citation has the key. Scans only
 /// the mentioning item's document.
@@ -3090,33 +3150,39 @@ pub fn citation_state(
         })
 }
 
-/// 006 FR-034: the undefined citations of numberings with `undefined = "finding"` (the
-/// `citation.undefined` findings of validation), sorted. Never reads `plumb.notlinks`.
-pub fn strict_undefined(corpus: &Corpus, parsed: &Parsed) -> Vec<UndefinedCitation> {
-    if !corpus
-        .schema
-        .numberings
-        .values()
-        .any(|n| n.undefined == UndefinedRule::Finding)
-    {
-        return Vec::new();
-    }
-    let mut index = MentionIndex::new(corpus, parsed);
-    index.dismissals.clear();
-    index.strict_undefined()
+/// Validation's strict checks (006 FR-034, 008 FR-014, FR-025): what `citation.undefined`,
+/// `citation.ambiguous`, `path.unresolved` and `path.ambiguous` report, each sorted.
+#[derive(Clone, Debug, Default)]
+pub struct StrictFindings {
+    /// The undefined citations of numberings with `undefined = "finding"`.
+    pub undefined: Vec<UndefinedCitation>,
+    /// The ambiguous key occurrences with a candidate of a numbering with `ambiguous =
+    /// "finding"`.
+    pub ambiguous: Vec<StrictAmbiguous>,
+    /// With `unresolved_paths = "finding"`: every unresolved path.
+    pub unresolved_paths: Vec<UnresolvedPath>,
+    /// With `unresolved_paths = "finding"`: every ambiguous path (self tie).
+    pub ambiguous_paths: Vec<AmbiguousPath>,
 }
 
-/// 008 FR-025: the occurrences that are `citation.ambiguous` findings of validation, sorted.
-pub fn strict_ambiguous(corpus: &Corpus, parsed: &Parsed) -> Vec<StrictAmbiguous> {
-    if !corpus
-        .schema
+/// Validation's strict checks ([`StrictFindings`]) with one index and one scan per document,
+/// of the parts the checks read. The index carries the name sources and terms only when a
+/// check reads them: a key check (names compete with keys at a position, 006 FR-033) or strict
+/// paths with `code_spans` (a code span matched as a whole is no unresolved path, FR-033).
+/// Never reads `plumb.notlinks`. Empty without a strict rule.
+pub fn strict_findings(corpus: &Corpus, parsed: &Parsed) -> StrictFindings {
+    let schema = &corpus.schema;
+    let keys = schema
         .numberings
         .values()
-        .any(|n| n.ambiguous == AmbiguousRule::Finding)
-    {
-        return Vec::new();
+        .any(|n| n.undefined == UndefinedRule::Finding || n.ambiguous == AmbiguousRule::Finding);
+    let paths = schema.mentions.unresolved_paths == crate::schema::PathRule::Finding;
+    if !keys && !paths {
+        return StrictFindings::default();
     }
-    MentionIndex::new(corpus, parsed).strict_ambiguous()
+    let mut index = MentionIndex::build(corpus, parsed, keys || schema.mentions.code_spans);
+    index.dismissals.clear();
+    index.strict_findings()
 }
 
 /// 006 FR-023: the keys of the records of `plumb.notlinks` that dismiss a current mention
@@ -3218,6 +3284,25 @@ fn fold_lower(s: &str) -> String {
     } else {
         lower
     }
+}
+
+/// `s` with every run of whitespace read as one space (the spaces of a folded name value,
+/// [`fold_name`], match whitespace runs: [`match_folded`]).
+fn fold_ws(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut ws = false;
+    for c in s.chars() {
+        if c.is_whitespace() {
+            if !ws {
+                out.push(' ');
+            }
+            ws = true;
+        } else {
+            out.push(c);
+            ws = false;
+        }
+    }
+    out
 }
 
 /// 008 US1: [`crate::path_resolution::resolve_path`] (moved there; the nearest-ranked candidate).
@@ -3715,6 +3800,135 @@ mod tests {
             c.insert_file(RelPath::new(p).unwrap(), content);
         }
         c
+    }
+
+    /// Principle VI, FR-044 (final review of 008): the strict path check
+    /// (`unresolved_paths = "finding"`, without `code_spans`) reads paths only: with many names
+    /// (field values and case-`ignore` heading titles, named all over the text) its counted work
+    /// equals the work without any name source, and its findings are the same. Checked to fail
+    /// with the index built with names and every document's text scanned (the work then grows
+    /// several times).
+    #[test]
+    fn strict_path_work_excludes_the_name_scan() {
+        let corpus = |names: &str| {
+            let schema = format!(
+                "schema_version = 1\n[corpus]\ninclude = [\"**/*.md\"]\n\
+                [doc_types.note]\ndescription = \"Notes.\"\nid_prefix = \"note\"\ndir = \"notes\"\n\
+                [doc_types.note.fields.title]\ndescription = \"Title.\"\nrequired = true\nkind = \"string\"\n\
+                [doc_types.note.fields.label]\ndescription = \"Label.\"\nkind = \"string\"\n\
+                [ref_types.see-also]\ndescription = \"Related.\"\nclass = \"soft\"\n\
+                [mentions]\naddresses = \"see-also\"\n{names}unresolved_paths = \"finding\"\n"
+            );
+            let mut c = Corpus::new(crate::schema::parse_schema(&schema).unwrap());
+            for i in 0..60 {
+                let mut t = format!(
+                    "---\nid: note-n{i}\ntype: note\ntitle: Note {i}\nlabel: Label number {i}\n---\n# Note {i}\n"
+                );
+                for j in 0..10 {
+                    t.push_str(&format!(
+                        "\n## Topic {j} of note {i}\n<!-- plumb:anchor t{j} -->\n\n\
+                        Label number {k}, topic {j} of note {k} and topic {j} of note {i}; \
+                        see `notes/n{k}.md` and `notes/missing-{i}-{j}.md`.\n",
+                        k = (i + 1) % 60
+                    ));
+                }
+                c.insert_file(RelPath::new(&format!("notes/n{i}.md")).unwrap(), &t);
+            }
+            c
+        };
+        let measure = |names: &str| {
+            let c = corpus(names);
+            let parsed = c.parse();
+            crate::work::take();
+            let s = super::strict_findings(&c, &parsed);
+            let work = crate::work::take();
+            let found: Vec<(String, u32, String)> = s
+                .unresolved_paths
+                .iter()
+                .map(|u| (u.path.to_string(), u.line, u.text.clone()))
+                .collect();
+            assert!(s.ambiguous_paths.is_empty() && s.undefined.is_empty());
+            (found, work)
+        };
+        let (none, w_none) = measure("");
+        let (many, w_many) =
+            measure("names = [\"label\", { headings = true, case = \"ignore\" }]\n");
+        assert_eq!(none.len(), 600);
+        assert_eq!(many, none);
+        assert_eq!(w_many, w_none, "with names {w_many}, without {w_none}");
+    }
+
+    /// The inbound prefilter (`unlinked_of`, used by impact and requirements) keeps every
+    /// document a case-`ignore` heading title of a target is written in: across a whitespace
+    /// run with a tab, with a Kelvin sign, `İ` or a final sigma; a document writing only a
+    /// common title (carried by every note) or only a title's first word names no target. The
+    /// results equal the full scan restricted to the targets. Checked to fail with the whole
+    /// value looked up without reading whitespace runs as one space.
+    #[test]
+    fn inbound_prefilter_keeps_folded_titles() {
+        let schema = "schema_version = 1\n[corpus]\ninclude = [\"**/*.md\"]\n\
+            [doc_types.note]\ndescription = \"Notes.\"\nid_prefix = \"note\"\ndir = \"notes\"\n\
+            [doc_types.note.fields.title]\ndescription = \"Title.\"\nrequired = true\nkind = \"string\"\n\
+            [ref_types.see-also]\ndescription = \"Related.\"\nclass = \"soft\"\n\
+            [mentions]\naddresses = \"see-also\"\nnames = [{ headings = true, case = \"ignore\" }]\n";
+        let mut c = Corpus::new(crate::schema::parse_schema(schema).unwrap());
+        let mut target =
+            String::from("---\nid: note-target\ntype: note\ntitle: Target\n---\n# Target\n");
+        for (a, t) in [
+            ("vc", "Vendor change"),
+            ("kt", "Kelvin test"),
+            ("is", "İstanbul office"),
+            ("os", "Odysseuς plan"),
+            ("sc", "Scope"),
+        ] {
+            target.push_str(&format!("\n## {t}\n<!-- plumb:anchor {a} -->\n\nText.\n"));
+        }
+        c.insert_file(RelPath::new("notes/target.md").unwrap(), &target);
+        let texts = [
+            "See the VENDOR \t  change rules.",
+            "The \u{212A}ELVIN TEST applies.",
+            "The İSTANBUL OFFICE decides.",
+            "ODYSSEUΣ PLAN first.",
+            "A vendor without the title, and the scope.",
+        ];
+        for (i, t) in texts.iter().enumerate() {
+            c.insert_file(
+                RelPath::new(&format!("notes/o{i}.md")).unwrap(),
+                &format!("---\nid: note-o{i}\ntype: note\ntitle: Other {i}\n---\n# Other {i}\n\n## Scope\n<!-- plumb:anchor scope -->\n\n{t}\n"),
+            );
+        }
+        let parsed = c.parse();
+        let targets: BTreeSet<crate::model::Address> = [
+            "note-target",
+            "note-target#vc",
+            "note-target#kt",
+            "note-target#is",
+            "note-target#os",
+            "note-target#sc",
+        ]
+        .iter()
+        .map(|a| crate::model::Address::parse(a).unwrap())
+        .collect();
+        let got: Vec<(String, String)> = super::unlinked_of(&c, &parsed, &targets)
+            .iter()
+            .map(|m| (m.source.to_string(), m.target.to_string()))
+            .collect();
+        let (all, _) = super::all(&c, &parsed);
+        let want: Vec<(String, String)> = all
+            .iter()
+            .filter(|m| targets.contains(&m.target))
+            .map(|m| (m.source.to_string(), m.target.to_string()))
+            .collect();
+        assert_eq!(got, want);
+        assert_eq!(
+            got,
+            [
+                ("note-o0#scope".to_string(), "note-target#vc".to_string()),
+                ("note-o1#scope".to_string(), "note-target#kt".to_string()),
+                ("note-o2#scope".to_string(), "note-target#is".to_string()),
+                ("note-o3#scope".to_string(), "note-target#os".to_string()),
+            ]
+        );
     }
 
     /// 006 FR-027: case-`ignore` names fold each character on its own and read a whitespace

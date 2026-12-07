@@ -5,11 +5,9 @@
 
 use super::finding::{Issue, RuleCode};
 use super::{Hint, Pending};
-use crate::{Corpus, Parsed};
 
-pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
-    let (unresolved, ambiguous) = crate::mentions::strict_paths(corpus, parsed);
-    for u in unresolved {
+pub fn check(strict: &crate::mentions::StrictFindings, out: &mut Vec<Pending>) {
+    for u in &strict.unresolved_paths {
         let f = Issue::new(
             RuleCode::PathUnresolved,
             u.line,
@@ -19,9 +17,12 @@ pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
         )
         .at(&u.path);
         // The hint of `plumb mentions` (the closest corpus path), computed already.
-        out.push(Pending::new(f, u.hint.map_or(Hint::None, Hint::Exact)));
+        out.push(Pending::new(
+            f,
+            u.hint.clone().map_or(Hint::None, Hint::Exact),
+        ));
     }
-    for a in ambiguous {
+    for a in &strict.ambiguous_paths {
         let others: Vec<&str> = a
             .candidates
             .iter()
