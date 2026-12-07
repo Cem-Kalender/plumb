@@ -340,6 +340,7 @@ fn pre_006_corpora() -> Vec<String> {
                 && !top.is_some_and(|t| t.starts_with("register-precision"))
                 && !top.is_some_and(|t| t.starts_with("resolution-"))
                 && top != Some("draft-schema")
+                && !top.is_some_and(|t| t.starts_with("resolution-"))
                 && !NEW_CASES_IN_006
                     .iter()
                     .any(|n| r == n || r.starts_with(&format!("{n}/")))

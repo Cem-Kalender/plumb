@@ -63,7 +63,7 @@ use crate::parse::Document;
 use crate::parse::frontmatter::YamlNode;
 use crate::parse::lines::LineIndex;
 use crate::parse::markdown::{MentionMarker, MentionScope};
-use crate::schema::{CaseRule, RefClass, UndefinedRule};
+use crate::schema::{AmbiguousRule, CaseRule, RefClass, UndefinedRule};
 use crate::scope::{CompiledScope, ScopeMembership};
 use crate::validate::terms::normalize_term;
 use crate::{Corpus, InputError, Parsed};
@@ -398,6 +398,22 @@ struct Scan {
     hits: Vec<Hit>,
     undefined: Vec<UHit>,
     ambiguous: Vec<AmbiguousKey>,
+    /// 008 FR-025: the occurrences of ambiguous keys with a candidate of a numbering with
+    /// `ambiguous = "finding"`.
+    strict_ambiguous: Vec<StrictAmbiguous>,
+}
+
+/// 008 FR-025 (contracts/schema-toml.md `citation.ambiguous`): an ambiguous key occurrence
+/// with a candidate of a numbering with `ambiguous = "finding"`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct StrictAmbiguous {
+    pub path: RelPath,
+    pub line: u32,
+    pub column: u32,
+    /// The key as written.
+    pub text: String,
+    /// The innermost addressable items containing the definitions, sorted.
+    pub definitions: Vec<Address>,
 }
 
 /// 006 FR-033: what a key candidate resolves to.
@@ -407,7 +423,9 @@ enum Cited {
     Item(Address),
     /// Undefined in each of these numberings (indices into `MentionIndex::numberings`).
     Undefined(Vec<usize>),
-    Ambiguous(AmbiguousKey),
+    /// The key, and (008 FR-025) whether a numbering with `ambiguous = "finding"` has one of
+    /// the definitions.
+    Ambiguous(AmbiguousKey, bool),
     /// Defined only in documents without a usable ID (no item to name): consumed.
     Nothing,
 }
@@ -541,6 +559,8 @@ pub struct MentionIndex<'a> {
     ordered_keys: Vec<Vec<(String, String)>>,
     /// No names and no terms: only addresses and keys are candidates (the scanner's fast path).
     addresses_only: bool,
+    /// 008 US3: the regions of every numbering's `binds` (empty without the key).
+    bindings: crate::bindings::Bindings,
 }
 
 fn is_token_char(c: char) -> bool {
@@ -1072,6 +1092,7 @@ impl<'a> MentionIndex<'a> {
             membership,
             ambiguous_names,
         } = name_tables(parsed, config, &ids, &keys);
+        let bindings = crate::bindings::Bindings::new(&numberings, parsed);
         let addresses_only = names.is_empty()
             && punct_names.is_empty()
             && folded_first.is_empty()
@@ -1099,14 +1120,17 @@ impl<'a> MentionIndex<'a> {
             keys,
             ordered_keys,
             addresses_only,
+            bindings,
         }
     }
 
     /// 006 FR-033: whether numbering `k` is considered in document `di`: `di` is in its scope
-    /// or is one of its registers (which cites its own keys).
+    /// or is one of its registers (which cites its own keys), or (008 FR-022) a region it
+    /// binds touches `di`.
     fn numbering_applies(&self, di: usize, k: usize) -> bool {
         self.num_membership.contains(di, k)
             || self.numberings[k].is_register(&self.parsed.documents[di])
+            || self.bindings.binds_doc(k, di)
     }
 
     /// 006 FR-032: the key candidates of a text block of document `di`: (start, end,
@@ -1146,14 +1170,60 @@ impl<'a> MentionIndex<'a> {
     }
 
     /// 006 FR-033: the resolution of the key candidates `cands` (numbering, end) at one start
-    /// in document `di`: (end, what it names). A register's own definition wins; otherwise the
-    /// longest candidates of numberings with `di` in scope, their definitions pooled.
+    /// `p` of text block `block` of document `di`: (end, what it names). A register's own
+    /// definition wins; otherwise the longest candidates of numberings with `di` in scope,
+    /// their definitions pooled. 008 FR-022: where a matching numbering binds a region
+    /// containing the token, the same resolution restricted to the innermost binders (also
+    /// outside their scope); a counting definition is never a citation (FR-023).
     fn resolve_key(
+        &self,
+        di: usize,
+        block: &crate::parse::markdown::TextBlock,
+        p: usize,
+        cands: &[(usize, usize)],
+    ) -> Option<(usize, Cited)> {
+        let text = block.text.as_str();
+        if !self.bindings.is_empty() {
+            let mut matching: Vec<usize> = cands.iter().map(|(k, _)| *k).collect();
+            matching.sort_unstable();
+            matching.dedup();
+            let at = block.source_offset(p);
+            if let Some(read) = self.bindings.read_at(di, at, &matching) {
+                // FR-023: the token that defines a key (of any numbering) stays a definition.
+                let defining = cands
+                    .iter()
+                    .filter(|&&(k, end)| {
+                        let n = self.numberings[k].numbering;
+                        self.keys
+                            .get(&n.name, &fold_key(&text[p..end], n.case))
+                            .iter()
+                            .any(|d| d.doc == di && d.at == at)
+                    })
+                    .map(|(_, end)| *end)
+                    .max();
+                if let Some(end) = defining {
+                    return Some((end, Cited::Nothing));
+                }
+                let bound: Vec<(usize, usize)> = cands
+                    .iter()
+                    .copied()
+                    .filter(|(k, _)| read.binary_search(k).is_ok())
+                    .collect();
+                return self.resolve_among(di, text, p, &bound, |_| true);
+            }
+        }
+        self.resolve_among(di, text, p, cands, |k| self.num_membership.contains(di, k))
+    }
+
+    /// [`Self::resolve_key`] over `cands`: step 1 a register's own definition, step 2 the
+    /// numberings `pooled` admits, at the longest end.
+    fn resolve_among(
         &self,
         di: usize,
         text: &str,
         p: usize,
         cands: &[(usize, usize)],
+        pooled: impl Fn(usize) -> bool,
     ) -> Option<(usize, Cited)> {
         let doc = &self.parsed.documents[di];
         let folded =
@@ -1183,22 +1253,26 @@ impl<'a> MentionIndex<'a> {
         // Step 2: numberings with `di` in scope, at the longest end.
         let end = cands
             .iter()
-            .filter(|(k, _)| self.num_membership.contains(di, *k))
+            .filter(|(k, _)| pooled(*k))
             .map(|(_, e)| *e)
             .max()?;
         let pool: Vec<usize> = cands
             .iter()
-            .filter(|(k, e)| *e == end && self.num_membership.contains(di, *k))
+            .filter(|(k, e)| *e == end && pooled(*k))
             .map(|(k, _)| *k)
             .collect();
         let mut items: BTreeSet<Address> = BTreeSet::new();
         let mut first: Option<(usize, &str)> = None;
         let mut any = false;
+        // 008 FR-025: a numbering with `ambiguous = "finding"` has one of the definitions.
+        let mut strict = false;
         for &k in &pool {
             crate::work::lookup(self.keys.defs.len());
             let defs = self
                 .keys
                 .get(&self.numberings[k].numbering.name, &folded(k, end));
+            strict |= !defs.is_empty()
+                && self.numberings[k].numbering.ambiguous == AmbiguousRule::Finding;
             for d in defs {
                 crate::work::step(1);
                 any = true;
@@ -1212,11 +1286,14 @@ impl<'a> MentionIndex<'a> {
             1 => Cited::Item(items.into_iter().next().expect("one item")),
             _ => {
                 let (k, key) = first.expect("a definition");
-                Cited::Ambiguous(AmbiguousKey {
-                    numbering: self.numberings[k].numbering.name.clone(),
-                    key: key.to_string(),
-                    definitions: items.into_iter().collect(),
-                })
+                Cited::Ambiguous(
+                    AmbiguousKey {
+                        numbering: self.numberings[k].numbering.name.clone(),
+                        key: key.to_string(),
+                        definitions: items.into_iter().collect(),
+                    },
+                    strict,
+                )
             }
         };
         Some((end, cited))
@@ -1381,7 +1458,7 @@ impl<'a> MentionIndex<'a> {
                 let after_token = before.is_some_and(is_token_char);
                 let Some((end, kind, cited)) = self.best_at(
                     di,
-                    text,
+                    block,
                     p,
                     (token_start, word_start, punct, after_token),
                     &here,
@@ -1399,7 +1476,18 @@ impl<'a> MentionIndex<'a> {
                 let target = match cited {
                     Cited::Item(t) => t,
                     Cited::Nothing => continue,
-                    Cited::Ambiguous(a) => {
+                    Cited::Ambiguous(a, strict) => {
+                        if strict {
+                            let (line, column) =
+                                position(&mut lines, content, block.source_offset(p));
+                            out.strict_ambiguous.push(StrictAmbiguous {
+                                path: doc.path.clone(),
+                                line,
+                                column,
+                                text: text[p..end].to_string(),
+                                definitions: a.definitions.clone(),
+                            });
+                        }
                         out.ambiguous.push(a);
                         continue;
                     }
@@ -1473,9 +1561,16 @@ impl<'a> MentionIndex<'a> {
         let token_start = is_token_char(c);
         let punct = !token_start && self.punct_names.contains_key(&c);
         let (mut word, mut matched) = (String::new(), Vec::new());
+        // The span's content as a one-run block (US3 reads bindings at its source offsets).
+        let block = crate::parse::markdown::TextBlock {
+            owner: span.owner,
+            text: span.text.clone(),
+            offsets: vec![(0, span.at as u32)],
+            ..Default::default()
+        };
         let (end, kind, cited) = self.best_at(
             di,
-            text,
+            &block,
             0,
             (token_start, c.is_alphanumeric(), punct, false),
             &keys,
@@ -1516,7 +1611,18 @@ impl<'a> MentionIndex<'a> {
                     });
                 }
                 Cited::Nothing => {}
-                Cited::Ambiguous(a) => out.ambiguous.push(a),
+                Cited::Ambiguous(a, strict) => {
+                    if strict {
+                        out.strict_ambiguous.push(StrictAmbiguous {
+                            path: doc.path.clone(),
+                            line: span.line,
+                            column: span.column,
+                            text: span.text.clone(),
+                            definitions: a.definitions.clone(),
+                        });
+                    }
+                    out.ambiguous.push(a);
+                }
                 Cited::Undefined(ks) => {
                     for k in ks {
                         out.undefined.push(UHit {
@@ -1591,19 +1697,20 @@ impl<'a> MentionIndex<'a> {
         }
     }
 
-    /// The best candidate starting at `p`: (end, kind, what it names).
+    /// The best candidate starting at `p` of text block `block`: (end, kind, what it names).
     /// `at`: (token start, word start, an exact name starts with this non-token character,
     /// the previous character is a token character); `keys` the key candidates (numbering,
     /// end) at `p`.
     fn best_at<'s>(
         &'s self,
         di: usize,
-        text: &str,
+        block: &crate::parse::markdown::TextBlock,
         p: usize,
         at: (bool, bool, bool, bool),
         keys: &[(usize, usize)],
         (word, matched): (&mut String, &mut Vec<(usize, &'s NameCand<'a>)>),
     ) -> Option<Best> {
+        let text = block.text.as_str();
         let (token_start, word_start, punct, after_token) = at;
         let mut best: Option<Best> = None;
         let mut offer_cited = |end: usize, kind: MentionKind, cited: Cited| {
@@ -1616,7 +1723,7 @@ impl<'a> MentionIndex<'a> {
         };
         // 006 FR-033: the fourth candidate source (Address > Key > Name > Term at a tie).
         if !keys.is_empty()
-            && let Some((end, cited)) = self.resolve_key(di, text, p, keys)
+            && let Some((end, cited)) = self.resolve_key(di, block, p, keys)
         {
             offer_cited(end, MentionKind::Key, cited);
         }
@@ -2181,7 +2288,10 @@ impl<'a> MentionIndex<'a> {
         let mut out = Vec::new();
         for di in 0..self.parsed.documents.len() {
             crate::work::step(1);
-            if !strict.iter().any(|&k| self.num_membership.contains(di, k)) {
+            if !strict
+                .iter()
+                .any(|&k| self.num_membership.contains(di, k) || self.bindings.binds_doc(k, di))
+            {
                 continue;
             }
             out.extend(
@@ -2193,6 +2303,24 @@ impl<'a> MentionIndex<'a> {
             );
         }
         out.sort_by(|a, b| undefined_key(a).cmp(&undefined_key(b)));
+        out
+    }
+
+    /// 008 FR-025: the ambiguous key occurrences with a candidate of a numbering with
+    /// `ambiguous = "finding"`, sorted; only documents where such a numbering is read are
+    /// scanned.
+    fn strict_ambiguous(&self) -> Vec<StrictAmbiguous> {
+        let strict: Vec<usize> = (0..self.numberings.len())
+            .filter(|&k| self.numberings[k].numbering.ambiguous == AmbiguousRule::Finding)
+            .collect();
+        let mut out = Vec::new();
+        for di in 0..self.parsed.documents.len() {
+            crate::work::step(1);
+            if strict.iter().any(|&k| self.numbering_applies(di, k)) {
+                out.extend(self.scan_doc(di).strict_ambiguous);
+            }
+        }
+        out.sort();
         out
     }
 }
@@ -2295,6 +2423,19 @@ pub fn strict_undefined(corpus: &Corpus, parsed: &Parsed) -> Vec<UndefinedCitati
     let mut index = MentionIndex::new(corpus, parsed);
     index.dismissals.clear();
     index.strict_undefined()
+}
+
+/// 008 FR-025: the occurrences that are `citation.ambiguous` findings of validation, sorted.
+pub fn strict_ambiguous(corpus: &Corpus, parsed: &Parsed) -> Vec<StrictAmbiguous> {
+    if !corpus
+        .schema
+        .numberings
+        .values()
+        .any(|n| n.ambiguous == AmbiguousRule::Finding)
+    {
+        return Vec::new();
+    }
+    MentionIndex::new(corpus, parsed).strict_ambiguous()
 }
 
 /// 006 FR-023: the keys of the records of `plumb.notlinks` that dismiss a current mention

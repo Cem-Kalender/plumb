@@ -818,6 +818,13 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
             code(&n.pattern),
             registers.join(", "),
         );
+        // 008 FR-027 (contracts/cli.md "Guide text"): only with `ambiguous = "finding"`.
+        if n.ambiguous == crate::schema::AmbiguousRule::Finding {
+            s.push_str(
+                "- A citation that matches several definitions is a validation error; write the \
+                 entry or section address.\n",
+            );
+        }
         if n.entries {
             let register = n
                 .registers
@@ -888,6 +895,18 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
                 s,
                 "- Definitions only in: {}. A key elsewhere in those registers is a citation.",
                 sections.join(", ")
+            );
+        }
+        // 008 FR-027: the numbering's last line, only with `binds`.
+        if !n.binds.is_empty() {
+            let mut binds: Vec<String> = n.binds.iter().map(|e| e.as_written()).collect();
+            binds.sort();
+            let binds: Vec<String> = binds.iter().map(|e| code(e)).collect();
+            let _ = writeln!(
+                s,
+                "- Binds: {}. In these regions this numbering's keys are the ones meant; the \
+                 nearest binding wins.",
+                binds.join(", ")
             );
         }
     }

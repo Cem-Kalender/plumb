@@ -256,6 +256,47 @@ pub struct Numbering {
     /// 007 `Numbering.sections`: section addresses `<doc-id>#<anchor>`; for a register named
     /// by one of them, only blocks inside a named section define keys. Empty: no restriction.
     pub sections: BTreeSet<crate::model::Address>,
+    /// 008 `Numbering.binds` (FR-020): the regions where this numbering's keys are the ones
+    /// meant, in the order written; empty when the key is absent.
+    pub binds: Vec<BindEntry>,
+    /// 008 `Numbering.ambiguous` (FR-025).
+    pub ambiguous: AmbiguousRule,
+}
+
+/// 008 data-model.md `BindEntry`: one entry of `binds`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BindEntry {
+    /// A corpus path glob (`[corpus]` glob syntax).
+    Glob(String),
+    /// `type:<doc_type>`: the documents of a declared type.
+    Type(String),
+    /// `doc:<doc-id>`: one document.
+    Doc(String),
+    /// `doc:<doc-id>#<anchor>`: one section.
+    Section(crate::model::Address),
+}
+
+impl BindEntry {
+    /// The entry as written in `plumb.toml`.
+    pub fn as_written(&self) -> String {
+        match self {
+            BindEntry::Glob(g) => g.clone(),
+            BindEntry::Type(t) => format!("type:{t}"),
+            BindEntry::Doc(id) => format!("doc:{id}"),
+            BindEntry::Section(a) => format!("doc:{a}"),
+        }
+    }
+}
+
+/// 008 `Numbering.ambiguous` (FR-025).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AmbiguousRule {
+    /// Ambiguous citations are listed only (006).
+    #[default]
+    Advisory,
+    /// Ambiguous citations with a candidate of this numbering are `citation.ambiguous`
+    /// findings.
+    Finding,
 }
 
 /// 007 data-model.md `DefiningForm`: a block form that can define a key in a register. The
