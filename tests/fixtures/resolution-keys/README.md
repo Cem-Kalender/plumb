@@ -2,7 +2,9 @@
 
 Synthetic corpus for spec 008 User Story 3 (`binds` and `ambiguous` on numberings). Every name
 and sentence is invented. `README.md`, `variants/`, `errors/` and `expected/` are not corpus files
-(`README.md` is excluded; the other three hold no Markdown). Tests copy the corpus to a temporary
+(`README.md` is excluded; the other three hold no Markdown). The schemas are the example
+schema extended by the types `exceptions`, `billing`, `ops`, `workflow` (prefix `procedure`) and
+`policy` and the keys below. Tests copy the corpus to a temporary
 directory and put the chosen schema in place as `plumb.toml`.
 
 ## Schemas

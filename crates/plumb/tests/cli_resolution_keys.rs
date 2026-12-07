@@ -333,15 +333,16 @@ fn numbered_items(root: &Path) -> String {
     rest[..end].to_string()
 }
 
-/// The part of the numbered-items section for numbering `name` (up to the next numbering).
-fn numbering_part<'s>(section: &'s str, name: &str) -> &'s str {
+/// The part of the numbered-items section for numbering `name` (up to the next numbering),
+/// ending in one newline.
+fn numbering_part(section: &str, name: &str) -> String {
     let head = format!("### `{name}`\n");
     let start = section.find(&head).unwrap_or_else(|| panic!("{name}"));
     let rest = &section[start..];
     let end = rest[head.len()..]
         .find("\n### ")
         .map_or(rest.len(), |e| e + head.len() + 1);
-    &rest[..end]
+    format!("{}\n", rest[..end].trim_end())
 }
 
 const BINDS_TAIL: &str =

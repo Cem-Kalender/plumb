@@ -6,12 +6,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 use toml::{Table, Value};
 
+use super::{AmbiguousRule, BindEntry, CaseRule, Numbering, Scope, UndefinedRule};
 use super::{
     AnchorFormat, Constraint, ConstraintKind, CorpusDef, DocType, FieldDef, FieldKind, GroupKey,
     IdFormat, MentionsConfig, NameSource, RefClass, RefType, Schema, Selector, TermsDef,
     ViewConfig,
 };
-use super::{CaseRule, Numbering, Scope, UndefinedRule};
 use crate::coverage::{Condition, Op};
 use crate::model::is_slug;
 
@@ -930,6 +930,8 @@ impl Cx {
                     "entries",
                     "forms",
                     "sections",
+                    "binds",
+                    "ambiguous",
                 ],
             );
             let description = self.string(&key, t, "description", true);
@@ -955,6 +957,19 @@ impl Cx {
                         "must be \"advisory\" or \"finding\"",
                     );
                     UndefinedRule::Advisory
+                }
+            };
+            // 008 FR-025.
+            let ambiguous = match self.string(&key, t, "ambiguous", false).as_deref() {
+                None | Some("advisory") => AmbiguousRule::Advisory,
+                Some("finding") => AmbiguousRule::Finding,
+                Some(_) => {
+                    self.err(
+                        join(&key, "ambiguous"),
+                        "invalid-value",
+                        "must be \"advisory\" or \"finding\"",
+                    );
+                    AmbiguousRule::Advisory
                 }
             };
             let entries = self.bool(&key, t, "entries", false);
@@ -990,6 +1005,7 @@ impl Cx {
             let scope = self.numbering_scope(&key, t, doc_types);
             let forms = self.forms(&key, t);
             let sections = self.sections(&key, t);
+            let binds = self.binds(&key, t, doc_types);
             if let (Some(description), Some(pattern)) = (description, pattern) {
                 out.insert(
                     name.clone(),
@@ -1005,6 +1021,8 @@ impl Cx {
                         entries,
                         forms,
                         sections,
+                        binds,
+                        ambiguous,
                     },
                 );
             }
@@ -1129,6 +1147,93 @@ impl Cx {
                     ),
                 ),
             }
+        }
+        out
+    }
+
+    /// 008 `[numberings.<name>] binds` (spec FR-020, contracts/schema-toml.md): a non-empty list
+    /// of distinct entries, each a corpus path glob, `type:<doc_type>`, `doc:<doc-id>` or
+    /// `doc:<doc-id>#<anchor>`; empty when absent. Whether an entry names part of the corpus is
+    /// checked against the corpus (`numbering.unknown-bind`), not here.
+    fn binds(
+        &mut self,
+        key: &str,
+        t: &Table,
+        doc_types: &BTreeMap<String, DocType>,
+    ) -> Vec<BindEntry> {
+        const SHAPE: &str = "must be a list of path globs, `type:<doc_type>`, `doc:<doc-id>` and `doc:<doc-id>#<anchor>` entries";
+        let key = join(key, "binds");
+        let mut out: Vec<BindEntry> = Vec::new();
+        let Some(value) = t.get("binds") else {
+            return out;
+        };
+        let Value::Array(items) = value else {
+            self.err(key, "invalid-value", SHAPE);
+            return out;
+        };
+        if items.is_empty() {
+            self.err(
+                &key,
+                "invalid-value",
+                "must not be empty: list the regions where this numbering's keys are meant, or remove the key",
+            );
+            return out;
+        }
+        for item in items {
+            let Value::String(text) = item else {
+                self.err(&key, "invalid-value", SHAPE);
+                continue;
+            };
+            let entry = if let Some(ty) = text.strip_prefix("type:") {
+                if !doc_types.contains_key(ty) {
+                    let hint = crate::hints::closest(ty, doc_types.keys().map(String::as_str))
+                        .map(|s| format!(" (did you mean `type:{s}`?)"))
+                        .unwrap_or_default();
+                    self.err(
+                        &key,
+                        "unknown-doc-type",
+                        format!("unknown document type `{ty}`{hint}"),
+                    );
+                    continue;
+                }
+                BindEntry::Type(ty.to_string())
+            } else if let Some(addr) = text.strip_prefix("doc:") {
+                match crate::model::Address::parse(addr) {
+                    Some(a) if a.is_file() => BindEntry::Doc(a.as_str().to_string()),
+                    Some(a) if a.anchor().is_some() => BindEntry::Section(a),
+                    _ => {
+                        self.err(
+                            &key,
+                            "invalid-value",
+                            format!(
+                                "`{text}` is not `doc:<doc-id>` or `doc:<doc-id>#<anchor>` (lowercase letters, digits and single hyphens on both sides)"
+                            ),
+                        );
+                        continue;
+                    }
+                }
+            } else if let Err(e) = globset::GlobBuilder::new(text)
+                .literal_separator(true)
+                .build()
+            {
+                self.err(
+                    &key,
+                    "invalid-value",
+                    format!("invalid glob `{text}`: {}", e.kind()),
+                );
+                continue;
+            } else {
+                BindEntry::Glob(text.clone())
+            };
+            if out.contains(&entry) {
+                self.err(
+                    &key,
+                    "invalid-value",
+                    format!("entry `{text}` is listed more than once"),
+                );
+                continue;
+            }
+            out.push(entry);
         }
         out
     }

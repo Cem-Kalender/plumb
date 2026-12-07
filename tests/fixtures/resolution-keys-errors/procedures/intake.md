@@ -1,6 +1,6 @@
 ---
 id: procedure-intake
-type: procedure
+type: workflow
 ---
 # Intake procedure
 

@@ -519,7 +519,9 @@
         "citation.undefined",
         "numbering.unknown-section",
         "path-root.unknown",
-        "schema.draft"
+        "schema.draft",
+        "numbering.unknown-bind",
+        "citation.ambiguous"
       ]
     },
     "UnusedNotlink": {
