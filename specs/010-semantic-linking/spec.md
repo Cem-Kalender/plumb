@@ -57,7 +57,12 @@ schema authors, human reviewers, CI.
 
 ## Clarifications
 
-### Open decisions for the owner (defaults in force until answered)
+### Session 2026-12-07 (owner)
+
+- D1–D4 decided by the owner: the recommended option of each, as stated below. D5: 0.1.8;
+  the timing of every release is the owner's call (0.1.7 is on hold).
+
+### Decisions
 
 - **D1 Anchor names for non-ASCII headings.** Default: the derived name keeps ASCII letters and
   digits only; a heading with a non-ASCII letter or digit is refused (`anchor.name-required`)
@@ -505,7 +510,7 @@ recorded.
 
 ## Assumptions
 
-- Defaults D1–D5 above hold until the owner answers.
+- D1–D4 are the owner's decisions of 2026-12-07; D5 (0.1.8) stands, release timing is the owner's.
 - Segments include unanchored headings so the agent sees every section; only anchored ones have
   addresses (001), and US1 is the one way to give one.
 - The stop-word rule (document frequency over half the segments), the boilerplate rule (identical
