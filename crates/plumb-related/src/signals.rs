@@ -21,9 +21,10 @@
 //!   that reference both (co-citation, weight ln(N / the source's number of distinct targets));
 //!   a candidate's score is the sum over the shared addresses, in address order.
 //! - **schema**: a `min` constraint (001) from the subject document's type to the candidate
-//!   document's type or back; per constraint 2 when the constrained side (the `from` document)
-//!   has fewer references matching the selector to documents of the other type than `min`,
-//!   else 1; given to the candidate document's head segment.
+//!   document's type or back that is unmet (the constrained side, the `from` document, has
+//!   fewer references matching the selector to documents of the other type than `min`): 2 per
+//!   such constraint; a met constraint is no evidence (it names no missing document). Given to
+//!   the candidate document's head segment.
 //!
 //! Every family sums its per-item weights in a fixed order (sorted items) with
 //! [`crate::detln::ln`], so scores are the same bits on every platform.
@@ -504,7 +505,11 @@ impl Signals {
                     // The constrained side: the `from` document.
                     let constrained = if k == 0 { subject.doc } else { d };
                     let found = c.counts.get(&constrained).copied().unwrap_or(0);
-                    let w = if found < c.min { 2.0 } else { 1.0 };
+                    // FR-033: only an unmet constraint (a coverage gap) is evidence.
+                    if found >= c.min {
+                        continue;
+                    }
+                    let w = 2.0;
                     let reason = format!(
                         "{} → {} min {} {}: {} has {found}",
                         c.from,

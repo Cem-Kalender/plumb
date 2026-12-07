@@ -210,7 +210,7 @@ fn all_text_golden() {
         + "   mention #1: key \"E4\" at notes/dunning.md:7   vocabulary #1: E4\n"
         + "3  0.032522  notes/invoices.md (note-invoices) → policies/exceptions.md  policy-exceptions\n"
         + "   mention #1: key \"E4\" at notes/invoices.md:7   vocabulary #2: E4\n"
-        + "excluded: 4 linked, 2 not related   omitted: 17\n"
+        + "excluded: 4 linked, 2 not related   omitted: 18\n"
         + LINK
         + "reject:  plumb notlink <subject> <candidate> --related --reason <why>\n";
     assert_eq!(o.stdout, want);
@@ -222,8 +222,8 @@ fn all_json_shape_and_default_limit() {
     let v = json_of(&plumb(&kb, true, &["related", "--all"]));
     let r = &v["result"];
     assert_eq!(r["all"], true);
-    // 20 pairs (expected/related-all.json).
-    assert_eq!(r["pairs"].as_array().unwrap().len(), 20);
+    // 21 pairs (expected/related-all.json).
+    assert_eq!(r["pairs"].as_array().unwrap().len(), 21);
     assert_eq!(r["omitted"], 0);
     assert!(r.get("subject").is_none() && r.get("entries").is_none());
     assert_eq!(
@@ -339,7 +339,7 @@ fn mcp_related_all_limit_truncates_pairs() {
         json!(full["result"]["pairs"].as_array().unwrap()[..2])
     );
     assert_eq!(sc["truncation"]["truncated"], true);
-    assert_eq!(sc["truncation"]["omitted"], 18);
+    assert_eq!(sc["truncation"]["omitted"], 19);
     assert_eq!(sc["truncation"]["full_command"], "plumb related --all");
     let r = mcp_related(&kb, json!({"subject": "proc-archive", "limit": 1}));
     let sc = &r["structuredContent"];

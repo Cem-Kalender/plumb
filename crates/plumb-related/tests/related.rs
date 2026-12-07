@@ -737,7 +737,7 @@ fn limit_cuts_and_counts_omitted() {
     assert_eq!(r.omitted, 3);
     assert_eq!(r.entries[0], full.entries[0]);
     let all = related_all(&c, Some(5)).result;
-    // 20 pairs (expected/related-all.json).
-    assert_eq!((all.pairs.len(), all.omitted), (5, 15));
+    // 21 pairs (expected/related-all.json).
+    assert_eq!((all.pairs.len(), all.omitted), (5, 16));
     assert!(all.all);
 }
