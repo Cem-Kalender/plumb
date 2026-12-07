@@ -73,6 +73,8 @@ reject:  plumb notlink proc-tapes <candidate> --related --reason <why>
 ## `plumb related --all [--limit <n>]`
 
 - Ranks unordered document pairs across the corpus (FR-037, research R12); `--limit` default 50.
+  A pair with a reference or `related` record between any node of one document and any node of
+  the other is never listed, even when other sections of the two have evidence.
 - `--all` with a subject argument, or neither a subject nor `--all`: `related.usage`, exit 2
   (`plumb: --all takes no subject` / `plumb: related needs a subject or --all`).
 - With `--all`, `excluded` counts excluded (subject, segment) entries summed over all subjects,

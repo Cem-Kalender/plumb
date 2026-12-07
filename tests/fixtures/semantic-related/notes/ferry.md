@@ -4,4 +4,4 @@ type: note
 title: Ferry
 ---
 
-Ferry dredging pending D3.
+Silt survey awaits D3.

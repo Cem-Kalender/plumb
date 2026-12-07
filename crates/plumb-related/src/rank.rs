@@ -287,6 +287,27 @@ pub struct Context<'c> {
     pub doc_nodes: BTreeMap<String, Vec<Address>>,
     /// Node → the nodes connected with it by a reference, in either direction.
     pub adjacent: BTreeMap<Address, BTreeSet<Address>>,
+    /// Document ID → document index (documents with segments).
+    pub doc_by_id: BTreeMap<String, usize>,
+}
+
+/// FR-031: the one exclusion predicate for a subject s and one kind of pair X–Y (references or
+/// `related` records), all as segment nodes. `ends` holds every Y paired with an X in a
+/// containment relation with s; `near` holds those and every node enclosing one of them. A
+/// node n (with `chain`: n and the nodes enclosing it) is excluded when some Y is in a
+/// containment relation with n: Y = n or Y encloses n (Y in `chain`), or n encloses Y (n in
+/// `near`).
+pub struct Exclusion {
+    ends: BTreeSet<Address>,
+    near: BTreeSet<Address>,
+}
+
+impl Exclusion {
+    /// `chain`: a node first, then the nodes enclosing it.
+    pub fn excludes(&self, chain: &[Address]) -> bool {
+        chain.first().is_some_and(|n| self.near.contains(n))
+            || chain.iter().any(|a| self.ends.contains(a))
+    }
 }
 
 impl<'c> Context<'c> {
@@ -332,11 +353,15 @@ impl<'c> Context<'c> {
         for (from, to) in signals
             .out_refs
             .iter()
-            .flat_map(|(f, ts)| ts.iter().map(move |t| (f, t)))
+            .flat_map(|(f, ts)| ts.keys().map(move |t| (f, t)))
         {
             adjacent.entry(from.clone()).or_default().insert(to.clone());
             adjacent.entry(to.clone()).or_default().insert(from.clone());
         }
+        let doc_by_id = head
+            .keys()
+            .filter_map(|&d| parsed.documents[d].id.as_ref().map(|i| (i.to_string(), d)))
+            .collect();
         Context {
             parsed,
             segs,
@@ -348,7 +373,53 @@ impl<'c> Context<'c> {
             chains,
             doc_nodes,
             adjacent,
+            doc_by_id,
         }
+    }
+
+    /// `a` and the nodes enclosing it.
+    fn chain(&self, a: &Address) -> Vec<Address> {
+        let mut v = vec![a.clone()];
+        if let Some(&d) = self.doc_by_id.get(a.doc_id()) {
+            v.extend(self.parsed.documents[d].containers(a));
+        }
+        v
+    }
+
+    /// FR-031: the subject's two exclusions (references, then `related` records). `around`:
+    /// the nodes in a containment relation with the subject.
+    fn exclusions(&self, around: &BTreeSet<Address>) -> [Exclusion; 2] {
+        [&self.adjacent, &self.signals.notlinked].map(|pairs| {
+            let ends: BTreeSet<Address> = around
+                .iter()
+                .flat_map(|x| pairs.get(x).into_iter().flatten())
+                .cloned()
+                .collect();
+            let near = ends.iter().flat_map(|y| self.chain(y)).collect();
+            Exclusion { ends, near }
+        })
+    }
+
+    /// The nodes in a containment relation with `subject`: itself, the nodes enclosing it and
+    /// the nodes inside it.
+    fn around(&self, subject: &SubjectSpec) -> (BTreeSet<Address>, BTreeSet<Address>) {
+        let doc = &self.parsed.documents[subject.doc];
+        let nodes = self
+            .doc_nodes
+            .get(subject.address.doc_id())
+            .into_iter()
+            .flatten();
+        // The subject and the nodes inside it.
+        let inside: BTreeSet<Address> = match subject.address.anchor() {
+            None => nodes.cloned().collect(),
+            Some(_) => nodes
+                .filter(|a| **a == subject.address || doc.containers(a).contains(&subject.address))
+                .cloned()
+                .collect(),
+        };
+        let mut around = inside.clone();
+        around.extend(doc.containers(&subject.address));
+        (inside, around)
     }
 
     /// FR-030: resolve a subject argument (document ID, section address or corpus file path
@@ -427,32 +498,8 @@ impl<'c> Context<'c> {
                 (inside, around)
             }
         };
-        // The subject and the nodes inside it; and those plus the nodes enclosing it.
-        let inside: BTreeSet<Address> = match subject.address.anchor() {
-            None => self
-                .doc_nodes
-                .get(id)
-                .into_iter()
-                .flatten()
-                .cloned()
-                .collect(),
-            Some(_) => self
-                .doc_nodes
-                .get(id)
-                .into_iter()
-                .flatten()
-                .filter(|a| **a == subject.address || doc.containers(a).contains(&subject.address))
-                .cloned()
-                .collect(),
-        };
-        let mut around = inside.clone();
-        around.extend(doc.containers(&subject.address));
-        let mut linked: BTreeSet<&Address> = BTreeSet::new();
-        let mut notlinked: BTreeSet<&Address> = BTreeSet::new();
-        for x in &around {
-            linked.extend(self.adjacent.get(x).into_iter().flatten());
-            notlinked.extend(self.signals.notlinked.get(x).into_iter().flatten());
-        }
+        let (inside, around) = self.around(subject);
+        let [linked, notlinked] = self.exclusions(&around);
         let is_candidate = |c: u32| {
             let s = &self.segs[c as usize];
             if s.doc != subject.doc {
@@ -480,10 +527,9 @@ impl<'c> Context<'c> {
             .collect();
         let families: [Evidence; 5] = [
             lex,
-            self.signals.mention(&view, &self.node_seg, &is_candidate),
+            self.signals.mention(&view, &is_candidate),
             self.signals.vocabulary(&view, n, &is_candidate),
-            self.signals
-                .neighbourhood(&view, n, &self.node_seg, &is_candidate),
+            self.signals.neighbourhood(&view, n, &is_candidate),
             self.signals
                 .schema(&view, &self.parsed.documents, &self.head, &is_candidate),
         ];
@@ -494,10 +540,10 @@ impl<'c> Context<'c> {
         let mut out_of_list: BTreeSet<u32> = BTreeSet::new();
         for &c in &with_evidence {
             let chain = &self.chains[c as usize];
-            if chain.iter().any(|a| linked.contains(a)) {
+            if linked.excludes(chain) {
                 excluded.linked += 1;
                 out_of_list.insert(c);
-            } else if chain.iter().any(|a| notlinked.contains(a)) {
+            } else if notlinked.excludes(chain) {
                 excluded.notlinked += 1;
                 out_of_list.insert(c);
             }
@@ -704,10 +750,17 @@ pub fn related_all(corpus: &Corpus, limit: Option<usize>) -> Run<RelatedAllResul
         .par_iter()
         .map(|s| {
             let (list, ex) = ctx.rank(s);
+            // FR-037: a document pair linked anywhere is never listed (FR-031 with the two
+            // files: every node of a document is inside its file).
+            let [linked, notlinked] = ctx.exclusions(&ctx.around(s).1);
             let mut seen: BTreeSet<usize> = BTreeSet::new();
             let best: Vec<Ranked> = list
                 .into_iter()
                 .filter(|r| seen.insert(ctx.segs[r.seg as usize].doc))
+                .filter(|r| {
+                    let file = [ctx.chains[r.seg as usize].last().expect("a file").clone()];
+                    !linked.excludes(&file) && !notlinked.excludes(&file)
+                })
                 .collect();
             (best, ex)
         })

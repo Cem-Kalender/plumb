@@ -51,6 +51,8 @@ pub struct Occurrence {
     pub seg: u32,
     /// The mentioned item.
     pub target: Address,
+    /// The smallest segment holding the mentioned item (FR-033), if any.
+    pub target_seg: Option<u32>,
     /// The reason text: `<kind> "<text>" at <path>:<line>`.
     pub reason: String,
 }
@@ -82,23 +84,25 @@ pub struct Signals {
     pub item_segs: Vec<Vec<u32>>,
     /// Segment → its items, ascending.
     pub seg_items: Vec<Vec<u32>>,
-    /// Reference source → its distinct targets (graph reference edges).
-    pub out_refs: BTreeMap<Address, BTreeSet<Address>>,
-    /// Reference target → its distinct sources.
-    pub in_refs: BTreeMap<Address, BTreeSet<Address>>,
+    /// Reference source node → its distinct target nodes (graph reference edges, each end as
+    /// its segment node, FR-031), each with the smallest segments holding the raw targets.
+    pub out_refs: BTreeMap<Address, BTreeMap<Address, BTreeSet<u32>>>,
+    /// Reference target node → its distinct source nodes, each with the smallest segments
+    /// holding the raw sources.
+    pub in_refs: BTreeMap<Address, BTreeMap<Address, BTreeSet<u32>>>,
     /// The `min` constraints of the schema, in schema order.
     pub constraints: Vec<MinConstraint>,
     /// Declared document type → its usable documents (indices), ascending.
     pub docs_by_type: BTreeMap<String, Vec<usize>>,
-    /// 010 D2: each address of a `related` not-a-link record → the other addresses it is
-    /// recorded as not related to.
+    /// 010 D2: each address of a `related` not-a-link record (as its segment node, FR-031) →
+    /// the other addresses it is recorded as not related to.
     pub notlinked: BTreeMap<Address, BTreeSet<Address>>,
 }
 
-/// 010 FR-031, FR-033: the one mapping from a graph node to the node of the segment that holds
-/// it, used for every family's evidence and for exclusion alike. A segment's address is its
-/// own node; an entry counts as its owning section or document; any other node (a section
-/// nested inside a segment) as the node of the segment containing it.
+/// 010 FR-031, FR-033: the one mapping from a graph node to the smallest segment holding it: a
+/// segment's address is that segment; any other node (an entry, a section nested inside a
+/// segment) is held by the last segment starting at or before it. Evidence lands on that
+/// segment; exclusion uses its node ([`SegmentNodes::node`]).
 pub struct SegmentNodes<'a> {
     parsed: &'a Parsed,
     segs: &'a [Segment],
@@ -141,13 +145,7 @@ impl<'a> SegmentNodes<'a> {
         let &d = self.doc_of.get(a.doc_id())?;
         let doc = &self.parsed.documents[d];
         let at = match (a.entry_key(), a.anchor()) {
-            (Some(k), _) => {
-                let owner = doc.entry_owner(doc.entry(k)?)?;
-                if let Some(&i) = self.by_address.get(&owner) {
-                    return Some(i);
-                }
-                doc.entry(k)?.range.start
-            }
+            (Some(k), _) => doc.entry(k)?.range.start,
             (None, Some(anchor)) => {
                 doc.sections
                     .iter()
@@ -226,7 +224,8 @@ impl Signals {
             let i = s.occurrences.len();
             s.occurrences.push(Occurrence {
                 seg,
-                target: nodes.node(&m.target),
+                target: m.target.clone(),
+                target_seg: nodes.segment(&m.target),
                 reason: format!(
                     "{} \"{}\" at {}:{}",
                     m.kind.as_str(),
@@ -280,15 +279,20 @@ impl Signals {
         }
 
         // References (graph edges of reference kind, ambiguous identities left out), each end
-        // as its segment node (an entry counts as its owning section or document).
+        // as its segment node, with the smallest segment holding the other raw end.
         for (from, to, kind) in parsed.graph.edges() {
             if matches!(kind, EdgeKind::Ref { .. }) {
+                let (from_seg, to_seg) = (nodes.segment(from), nodes.segment(to));
                 let (from, to) = (nodes.node(from), nodes.node(to));
-                s.out_refs
+                let out = s
+                    .out_refs
                     .entry(from.clone())
                     .or_default()
-                    .insert(to.clone());
-                s.in_refs.entry(to).or_default().insert(from);
+                    .entry(to.clone())
+                    .or_default();
+                out.extend(to_seg);
+                let inn = s.in_refs.entry(to).or_default().entry(from).or_default();
+                inn.extend(from_seg);
             }
         }
 
@@ -349,6 +353,7 @@ impl Signals {
         // 010 D2: `related` not-a-link records, both directions.
         for (a, b) in related_pairs {
             if let (Some(a), Some(b)) = (Address::parse(a), Address::parse(b)) {
+                let (a, b) = (nodes.node(&a), nodes.node(&b));
                 s.notlinked.entry(a.clone()).or_default().insert(b.clone());
                 s.notlinked.entry(b).or_default().insert(a);
             }
@@ -427,16 +432,11 @@ pub struct SubjectView<'a> {
 
 impl Signals {
     /// The mention family.
-    pub fn mention(
-        &self,
-        subject: &SubjectView<'_>,
-        node_seg: &BTreeMap<Address, u32>,
-        candidate: &dyn Fn(u32) -> bool,
-    ) -> Evidence {
+    pub fn mention(&self, subject: &SubjectView<'_>, candidate: &dyn Fn(u32) -> bool) -> Evidence {
         let mut hits: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
         for &s in subject.segs {
             for &o in &self.occ_by_seg[s as usize] {
-                if let Some(&c) = node_seg.get(&self.occurrences[o].target)
+                if let Some(c) = self.occurrences[o].target_seg
                     && candidate(c)
                 {
                     hits.entry(c).or_default().push(o);
@@ -493,45 +493,36 @@ impl Signals {
         parts.into_iter().map(|(c, p)| (c, summed(p))).collect()
     }
 
-    /// The neighbourhood family (`n` segments).
+    /// The neighbourhood family (`n` segments): shared nodes, the evidence on the smallest
+    /// segments holding the candidate's raw reference ends.
     pub fn neighbourhood(
         &self,
         subject: &SubjectView<'_>,
         n: usize,
-        node_seg: &BTreeMap<Address, u32>,
         candidate: &dyn Fn(u32) -> bool,
     ) -> Evidence {
-        let empty = BTreeSet::new();
+        let empty = BTreeMap::new();
         let mut targets: BTreeSet<&Address> = BTreeSet::new();
         let mut sources: BTreeSet<&Address> = BTreeSet::new();
         for x in subject.inside {
-            targets.extend(self.out_refs.get(x).unwrap_or(&empty));
-            sources.extend(self.in_refs.get(x).unwrap_or(&empty));
+            targets.extend(self.out_refs.get(x).unwrap_or(&empty).keys());
+            sources.extend(self.in_refs.get(x).unwrap_or(&empty).keys());
         }
         let mut parts: BTreeMap<u32, Vec<(String, f64)>> = BTreeMap::new();
+        let mut add = |shared: &Address, ends: &BTreeMap<Address, BTreeSet<u32>>| {
+            let w = ln(n as f64 / ends.len() as f64);
+            let segs: BTreeSet<u32> = ends.values().flatten().copied().collect();
+            for c in segs.into_iter().filter(|&c| candidate(c)) {
+                parts.entry(c).or_default().push((shared.to_string(), w));
+            }
+        };
         // Coupling: the candidate references a target the subject range references.
         for t in targets {
-            let from = self.in_refs.get(t).unwrap_or(&empty);
-            let w = ln(n as f64 / from.len() as f64);
-            for src in from {
-                if let Some(&c) = node_seg.get(src)
-                    && candidate(c)
-                {
-                    parts.entry(c).or_default().push((t.to_string(), w));
-                }
-            }
+            add(t, self.in_refs.get(t).unwrap_or(&empty));
         }
         // Co-citation: a source references the candidate and the subject range.
         for x in sources {
-            let to = self.out_refs.get(x).unwrap_or(&empty);
-            let w = ln(n as f64 / to.len() as f64);
-            for tgt in to {
-                if let Some(&c) = node_seg.get(tgt)
-                    && candidate(c)
-                {
-                    parts.entry(c).or_default().push((x.to_string(), w));
-                }
-            }
+            add(x, self.out_refs.get(x).unwrap_or(&empty));
         }
         parts.into_iter().map(|(c, p)| (c, summed(p))).collect()
     }
