@@ -53,7 +53,9 @@ does not repeat them.
 ## R5 Ranking by reciprocal-rank fusion
 
 - **Decision**: each family ranks candidates with evidence; score = Σ 1/(60 + rank) (the
-  standard RRF constant). Families: lexical, mention, vocabulary, neighbourhood, schema.
+  standard RRF constant). Families: lexical, mention, vocabulary, neighbourhood, schema (an
+  unmet `min` constraint only: a met one says nothing about which document is missing and would
+  list every document of the other type for every subject).
 - **Rationale**: families have incomparable scales; fusion by rank needs no per-family weights,
   which would be tuned constants per corpus.
 - **Alternatives**: a weighted sum (hand-tuned weights); lexical first with structure as

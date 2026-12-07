@@ -20,7 +20,8 @@ Fields are JSON members (contracts/json.md); Rust types mirror them.
 | `heading`, `heading_path` | string?, [string] | `null` for a head segment |
 | `lines` | [int, int] | first and last line |
 | `address` | string? | anchored section or document ID; `null` otherwise |
-| `within`, `anchor_command` | string? | only when `address` is `null` |
+| `within`, `anchor_command` | string? | only when `address` is `null`; `anchor_command` is `null` when the heading has no derived name (D1 or empty) |
+| `anchor_name_required` | bool | only when `address` is `null` and the heading has no derived name (`true`; absent otherwise): run `plumb anchor --anchor <name>` with a chosen name |
 | `prose` | string | spec Terms (US4 only; US3 keeps words) |
 | `signals` | Signals | refs out/in (address, type), mentions (kind, target, text), keys, terms |
 
@@ -28,7 +29,7 @@ Invariants: segments of one document partition its text blocks; order (path, lin
 
 ## RelatedEntry (US3)
 
-Segment fields without `prose`/`signals`, plus `score` (6 decimals) and `families`: map
+Segment fields (including `heading_path`) without `prose`/`signals`, plus `score` (6 decimals) and `families`: map
 `lexical | mention | vocabulary | neighbourhood | schema` → `{score, rank, reasons[]}`, only
 families with evidence.
 

@@ -137,7 +137,7 @@ check` is T013 in Polish, once US1 and US3 exist.
 
 **Goal**: spec FR-030–FR-037. **Independent test**: spec US3.
 
-- [ ] T014 [P] [US3] Fixture `tests/fixtures/semantic-related/` planting rows R1–R24, R26, R27 (a links-only
+- [ ] T014 [P] [US3] Fixture `tests/fixtures/semantic-related/` planting rows R1–R24, R26, R27, R29, R30 (a links-only
   file, shared anchor names, linked and notlinked pairs, boilerplate in most and in two
   documents, a German file, a CJK file, unanchored and duplicate headings, a `min` constraint)
   with `expected/related.json` per subject and `expected/related-all.json` (`--all`), reviewed by

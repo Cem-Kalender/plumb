@@ -20,7 +20,8 @@ optionals are omitted.
     {
       "path": "policies/retention.md", "id": "policy-retention", "type": "policy",
       "address": "policy-retention#retention-periods", "level": 2,
-      "heading": "Retention periods", "lines": [12, 30], "score": "0.032266",
+      "heading": "Retention periods", "heading_path": ["Retention periods"],
+      "lines": [12, 30], "score": "0.032266",
       "families": {
         "lexical": {"score": "4.118200", "rank": 1, "reasons": ["tape", "cold", "storage"]},
         "neighbourhood": {"score": "2.302585", "rank": 3, "reasons": ["reg-storage-act"]}
@@ -34,8 +35,12 @@ optionals are omitted.
 }
 ```
 
-Scores are strings with exactly 6 decimals (byte-stable formatting). An unanchored entry has
-`"address": null`, `within`, `anchor_command`.
+Scores are strings with exactly 6 decimals (byte-stable formatting). Every entry has
+`heading_path` (the heading texts from the document down; `[]` for a head segment). An
+unanchored entry has `"address": null`, `within`, `anchor_command`; when its heading has no
+derived name (D1 or empty) `anchor_command` is `null` and `"anchor_name_required": true`. A
+refused subject (`related.no-subject`, exit 1) has no `subject`, empty `entries` and
+`refused` {rule, value, hint}.
 
 ## `related --all`
 
@@ -49,7 +54,8 @@ Scores are strings with exactly 6 decimals (byte-stable formatting). An unanchor
                   "address": "proc-archive", "lines": [1, 40]},
       "candidate": {"path": "policies/retention.md", "id": "policy-retention", "type": "policy",
                     "address": "policy-retention#retention-periods", "level": 2,
-                    "heading": "Retention periods", "lines": [12, 30]},
+                    "heading": "Retention periods", "heading_path": ["Retention periods"],
+                    "lines": [12, 30]},
       "families": {"lexical": {"score": "4.118200", "rank": 1, "reasons": ["tape", "cold", "storage"]}}
     }
   ],

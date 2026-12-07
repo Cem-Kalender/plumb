@@ -379,9 +379,11 @@ with fixed tie-breaks.
   by Σ ln(N / segments citing or defining it). **neighbourhood**: targets both reference
   (coupling) and sources referencing both (co-citation), at node level, scored by Σ ln(N /
   in-degree resp. out-degree). **schema**: a `min` constraint (001) from the subject's type to
-  the candidate's type or back; score 2 when the constrained side has fewer references matching
+  the candidate's type or back that is unmet: the constrained side has fewer references matching
   the constraint's selector (reference type or class) to documents of the other type than
-  `min`, else 1. Anchor names, IDs and link destinations are never words; they enter only through
+  `min` (a coverage gap); score 2. A met constraint gives no schema evidence: it says nothing
+  about which document is missing, and it would list every document of the other type for
+  every subject. Anchor names, IDs and link destinations are never words; they enter only through
   these families.
 - **FR-034**: Each family MUST rank the candidates with evidence by its score (descending, then
   path, then line); a candidate's **score** is Σ over families of 1 / (60 + rank). The list is
@@ -390,7 +392,11 @@ with fixed tie-breaks.
   ranks use exact values.
 - **FR-035**: Each entry MUST carry: path, document ID, type, segment address or `null` with
   `within`, `heading`, `line` and `anchor_command` (the US1 command, with `--line` when the
-  heading text is not unique in `within`), `score`, and per family with evidence its score, rank
+  heading text is not unique in `within`; never a command `plumb anchor` refuses: when the
+  heading has no derived name (a non-ASCII letter or digit, D1, or an empty name),
+  `anchor_command` is `null` and `anchor_name_required` is `true`, and the text output prints
+  `anchor: plumb anchor --anchor <name> -- <scope> <heading>  (choose a name: the heading has no
+  ASCII name)`, the name derived by US1's own rule), `heading_path`, `score`, and per family with evidence its score, rank
   and reasons (`lexical`: shared words; `mention`: kind, text, line; `vocabulary`: key or term;
   `neighbourhood`: shared addresses; `schema`: constraint and counts). Output also has
   `subject`, `excluded`, `omitted`, and `link_hint`: the `plumb link` and `plumb notlink
@@ -438,6 +444,8 @@ with fixed tie-breaks.
 | R26 | `--all`: A lists a segment of B and B lists a segment of A | one entry for {A, B}, the higher score |
 | R27 | `--all`: an already-linked or rejected pair | not listed (counted in `excluded`) |
 | R28 | `--all` with a subject argument | `related.usage`, exit 2 |
+| R29 | `min = 1` constraint subject type → candidate type, met | no `schema` evidence (not listed by it) |
+| R30 | unanchored candidate whose heading has a non-ASCII letter (`## Übersicht`) | `anchor_command: null`, `anchor_name_required: true`; `plumb anchor --anchor x -- <within> Übersicht` succeeds |
 
 ### US4: section export
 
@@ -542,7 +550,8 @@ recorded.
   `validate`, `graph`, `lock`, `stale`, `impact` byte-identical before and after `related` and
   `sections` runs, and equal to 0.1.7's on every pre-010 fixture.
 - **SC-004** (US4): 100% of X-rows give their outcome; every listed `anchor_command` succeeds when
-  run on a copy of the fixture.
+  run on a copy of the fixture; an entry with `anchor_name_required` succeeds once a valid
+  `--anchor <name>` is added.
 - **SC-005** (US5): on the gold corpus, L1 recall@10 ≥ 90% for E1 and ≥ 80% for E2; L1
   precision@5 ≥ 60% over the E1 and E2 subjects (a listed E4 decoy counts as a miss); E5 decoys
   never in a `lexical` top-10; L0, L1 (and L2 when run) numbers recorded per class.

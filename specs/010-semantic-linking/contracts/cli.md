@@ -54,10 +54,21 @@ Every command takes `--format text|json` (default text) and the global `--root`.
 2  0.016129  policies/backup.md  (unanchored "Offsite copies" in policy-backup, line 22)
    anchor: plumb anchor -- policy-backup 'Offsite copies'
    lexical #2: offsite, tape
+3  0.015873  notes/archiv.md  (unanchored "Übersicht" in note-archiv, line 9)
+   anchor: plumb anchor --anchor <name> -- note-archiv Übersicht  (choose a name: the heading has no ASCII name)
+   lexical #3: kranich, schleuse
 excluded: 3 linked, 1 not related   omitted: 0
 link:    plumb link <source> <reference type> <target>
-reject:  plumb notlink <subject> <candidate> --related --reason <why>
+reject:  plumb notlink proc-tapes <candidate> --related --reason <why>
 ```
+
+- The `reject:` line names the subject as given resolved (its address); with `--all` it keeps
+  `<subject>`.
+- An empty list prints `plumb related: no candidates for <subject address>`, then the three
+  footer lines (`--all`: `plumb related: no candidate pairs`).
+- An unanchored heading without a derived name (D1 or empty) prints the `anchor:` line with
+  `--anchor <name>` and the note in parentheses; its JSON has `anchor_command: null` and
+  `anchor_name_required: true`.
 
 ## `plumb related --all [--limit <n>]`
 
