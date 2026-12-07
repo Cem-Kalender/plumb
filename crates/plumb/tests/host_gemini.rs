@@ -440,7 +440,13 @@ fn truncation_cap() {
     let g = run_hook_stdin(&pg, &hook(&[], "gemini", "post-edit"), &stdin(&pg));
     let agent = host_text("gemini", &g.stdout).agent.unwrap();
     assert!(agent.chars().count() <= 9_000, "{}", agent.chars().count());
-    let last = agent.lines().last().unwrap();
+    // 010 FR-027: the pointer line follows the truncation line.
+    let lines: Vec<&str> = agent.lines().collect();
+    assert_eq!(
+        lines[lines.len() - 1],
+        "Semantic candidates: `plumb related rule-fees` (skill `discover`)."
+    );
+    let last = lines[lines.len() - 2];
     assert!(
         last.starts_with("plumb: list truncated, ")
             && last

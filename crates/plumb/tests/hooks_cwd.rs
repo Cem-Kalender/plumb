@@ -142,6 +142,8 @@ const POST_EDIT: &str = concat!(
     "\nCovers declared references only; text that names an item without a reference: plumb mentions.",
     "\nplumb: what changed has 1 direct requirement (current text); if the edit contradicts one, ask the user:\ndirect 1 ",
     r"reg-record-retention#article-2 (hard) via rules/retention.md:11 (rule-retention#period requires) — text: ## Article 2 — Retention period for invoices\n<!-- plumb:anchor article-2 -->\n\nEvery business shall keep copies of the invoices it issues and receives for 7 years from the end\nof the financial year in which they were issued.\n\n",
+    // 010 FR-027: the pointer line for the edited document.
+    "\nSemantic candidates: `plumb related rule-retention` (skill `discover`).",
 );
 
 const STOP_BLOCK: &str = concat!(

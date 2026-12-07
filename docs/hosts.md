@@ -17,6 +17,21 @@ a run in the real host. No host has been run end to end yet: every script in `te
 is "not yet run" ([STATUS.md](../tests/e2e/hosts/STATUS.md)). "Unverified" counts as a gap until
 such a run passes.
 
+## Post-edit text
+
+Every post-edit hook plumb generates (Claude Code, Codex CLI, Gemini CLI; GitHub Copilot and
+Cursor run Claude Code's, if present) gives the agent the text of [hooks.md](hooks.md), in the
+host's own output field; for a Codex patch that edits several files, the texts of the files follow
+each other in patch order under one cap. The text ends, per edited document with a usable ID in
+input order, with one static pointer line:
+
+```text
+Semantic candidates: `plumb related policy-retention` (skill `discover`).
+```
+
+([hooks.md](hooks.md#semantic-candidates-pointer)). A file without a usable ID gets no line; the
+hook's exit code and decision are unchanged.
+
 ## Setup
 
 Install the plumb binary first ([claude-code.md](claude-code.md#install-the-plumb-binary-first)),
@@ -132,8 +147,8 @@ unverified).
 
 ## User-level skills
 
-`plumb skill --install` writes plumb's four workflow skills (`plumb-onboard`, `plumb-relate`,
-`plumb-edit`, `plumb-maintain`) as `<home>/<folder>/plumb-<name>/SKILL.md` into every distinct
+`plumb skill --install` writes plumb's five workflow skills (`plumb-onboard`, `plumb-relate`,
+`plumb-discover`, `plumb-edit`, `plumb-maintain`) as `<home>/<folder>/plumb-<name>/SKILL.md` into every distinct
 user-level skill folder of the host registry: `~/.claude/skills` (Claude Code) and
 `~/.agents/skills` (the four hosts below). The home is `--home <dir>`, else `HOME`
 (`USERPROFILE` on Windows). Unlike `plumb plugin`, it writes below the home directory, never in
