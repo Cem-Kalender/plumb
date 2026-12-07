@@ -9,6 +9,7 @@ use plumb_core::lockfile::read_lock;
 use plumb_core::model::RelPath;
 use plumb_core::output::OutputError;
 use plumb_core::schema::{Schema, parse_schema};
+use plumb_core::scope::CorpusPatterns;
 use plumb_core::{Corpus, InputError, InputErrorKind};
 use rayon::prelude::*;
 
@@ -229,21 +230,15 @@ fn schema_error(key: Option<String>, code: &str, message: String) -> OutputError
     }
 }
 
-fn globset(patterns: &[String], key: &str, errors: &mut Vec<OutputError>) -> GlobSet {
-    let mut b = GlobSetBuilder::new();
-    for p in patterns {
-        match GlobBuilder::new(p).literal_separator(true).build() {
-            Ok(g) => {
-                b.add(g);
-            }
-            Err(e) => errors.push(schema_error(
-                Some(key.to_string()),
-                "invalid-glob",
-                format!("invalid glob `{p}`: {e}"),
-            )),
-        }
-    }
-    b.build().unwrap_or_else(|_| GlobSet::empty())
+/// 008 FR-010: `[corpus]` compiled once ([`CorpusPatterns`], shared with the corpus-domain
+/// test of unresolved paths); invalid globs as schema errors (`invalid-glob`).
+fn corpus_patterns(schema: &Schema) -> Result<CorpusPatterns, Vec<OutputError>> {
+    CorpusPatterns::compile(&schema.corpus).map_err(|errors| {
+        errors
+            .into_iter()
+            .map(|e| schema_error(Some(e.key.to_string()), "invalid-glob", e.message))
+            .collect()
+    })
 }
 
 /// `/`-joined path string; `None` if any component is not UTF-8.
@@ -279,12 +274,7 @@ pub fn load_schema(root: &Path) -> Result<Schema, LoadError> {
                 .collect(),
         )
     })?;
-    let mut glob_errors = Vec::new();
-    globset(&schema.corpus.include, "corpus.include", &mut glob_errors);
-    globset(&schema.corpus.exclude, "corpus.exclude", &mut glob_errors);
-    if !glob_errors.is_empty() {
-        return Err(LoadError::Schema(glob_errors));
-    }
+    corpus_patterns(&schema).map_err(LoadError::Schema)?;
     Ok(schema)
 }
 
@@ -292,12 +282,9 @@ pub fn load_schema(root: &Path) -> Result<Schema, LoadError> {
 /// file: included by `corpus.include`, not excluded by `corpus.exclude` nor inside a pruned
 /// directory (004: `plumb view` never writes onto a corpus file, contracts/cli.md).
 pub fn is_corpus_path(schema: &plumb_core::schema::Schema, rel: &str) -> bool {
-    let mut errors = Vec::new();
-    let include = globset(&schema.corpus.include, "corpus.include", &mut errors);
-    let exclude = globset(&schema.corpus.exclude, "corpus.exclude", &mut errors);
     let pruner = Pruner::new(&schema.corpus.exclude);
     let parent = Path::new(rel).parent().unwrap_or(Path::new(""));
-    include.is_match(rel) && !exclude.is_match(rel) && !pruner.prunes(parent)
+    corpus_patterns(schema).is_ok_and(|p| p.contains(rel)) && !pruner.prunes(parent)
 }
 
 /// Load the corpus under `root`: schema, matching files (sorted by `RelPath`), lock, acks and
@@ -313,12 +300,7 @@ pub fn load_corpus(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError
 /// which never reads them (004 contracts/cli.md).
 pub fn load_corpus_files(root: &Path, lister: &dyn Lister) -> Result<Corpus, LoadError> {
     let schema = load_schema(root)?;
-    let mut glob_errors = Vec::new();
-    let include = globset(&schema.corpus.include, "corpus.include", &mut glob_errors);
-    let exclude = globset(&schema.corpus.exclude, "corpus.exclude", &mut glob_errors);
-    if !glob_errors.is_empty() {
-        return Err(LoadError::Schema(glob_errors));
-    }
+    let patterns = corpus_patterns(&schema).map_err(LoadError::Schema)?;
 
     let pruner = Pruner::new(&schema.corpus.exclude);
     let mut corpus = Corpus::new(schema);
@@ -331,9 +313,7 @@ pub fn load_corpus_files(root: &Path, lister: &dyn Lister) -> Result<Corpus, Loa
             // itself is included and not excluded.
             Listed::Error(path, _) if !path.as_os_str().is_empty() && pruner.prunes(&path) => {}
             Listed::NotDirError(path, _)
-                if pruner.prunes(&path)
-                    || !include.is_match(lossy(&path))
-                    || exclude.is_match(lossy(&path)) => {}
+                if pruner.prunes(&path) || !patterns.contains(&lossy(&path)) => {}
             Listed::Error(path, message) | Listed::NotDirError(path, message) => {
                 corpus.input_errors.push(InputError {
                     path: if path.as_os_str().is_empty() {
@@ -348,7 +328,7 @@ pub fn load_corpus_files(root: &Path, lister: &dyn Lister) -> Result<Corpus, Loa
             }
             Listed::File(rel) => {
                 let name = lossy(&rel);
-                if !include.is_match(&name) || exclude.is_match(&name) {
+                if !patterns.contains(&name) {
                     continue;
                 }
                 match slash_path(&rel) {
@@ -906,9 +886,13 @@ pub(crate) fn read_optional(path: &Path) -> Result<Option<String>, String> {
 mod tests {
     use super::*;
 
-    fn exclude_set(patterns: &[&str]) -> GlobSet {
-        let pats: Vec<String> = patterns.iter().map(|s| s.to_string()).collect();
-        globset(&pats, "corpus.exclude", &mut Vec::new())
+    /// The exclude patterns as the corpus patterns' exclude set (everything is included).
+    fn exclude_set(patterns: &[&str]) -> CorpusPatterns {
+        CorpusPatterns::compile(&plumb_core::schema::CorpusDef {
+            include: vec!["**".into()],
+            exclude: patterns.iter().map(|s| s.to_string()).collect(),
+        })
+        .unwrap()
     }
 
     const DESCENDANTS: [&str; 7] = [
@@ -955,7 +939,7 @@ mod tests {
                 for d in DESCENDANTS {
                     let p = format!("{dir}/{d}");
                     assert!(
-                        exclude.is_match(&p),
+                        exclude.excludes(&p),
                         "{patterns:?}: pruned {dir} but {p:?} is not excluded"
                     );
                 }

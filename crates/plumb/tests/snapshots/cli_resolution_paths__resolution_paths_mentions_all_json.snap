@@ -268,6 +268,13 @@ expression: json.stdout
     ],
     "unused_markers": [
       {
+        "path": "docs/missing.md",
+        "line": 19,
+        "target": "doc-policies",
+        "scope": "block",
+        "reason": "covers-nothing"
+      },
+      {
         "path": "services/billing/docs/guide/invoicing.md",
         "line": 21,
         "target": "doc-policies",
@@ -290,7 +297,8 @@ expression: json.stdout
       "dismissed": 0,
       "undefined": 0,
       "undefined_dismissed": 0,
-      "ambiguous_paths": 3
+      "ambiguous_paths": 3,
+      "unresolved_paths": 7
     },
     "config": {
       "addresses": "see-also",
@@ -360,6 +368,78 @@ expression: json.stdout
             "link_command": null
           }
         ]
+      }
+    ],
+    "unresolved_paths": [
+      {
+        "path": "docs/missing.md",
+        "line": 11,
+        "column": 18,
+        "source": "doc-missing#retired",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#retired path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 15,
+        "column": 17,
+        "source": "doc-missing#retired",
+        "text": "Docs/Decisions.md",
+        "status": "open",
+        "hint": "docs/decisions.md",
+        "notlink_command": "plumb notlink doc-missing#retired path: --text Docs/Decisions.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 16,
+        "column": 13,
+        "source": "doc-missing#retired",
+        "text": "100%25.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#retired path: --text '100%25.md' --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 19,
+        "column": 12,
+        "source": "doc-missing#retired",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#retired path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 24,
+        "column": 8,
+        "source": "doc-missing#twice",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#twice path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 24,
+        "column": 32,
+        "source": "doc-missing#twice",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#twice path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 44,
+        "column": 29,
+        "source": "doc-billing-invoicing#missing",
+        "text": "./docs/policies.md",
+        "status": "open",
+        "hint": "docs/policies.md",
+        "notlink_command": "plumb notlink doc-billing-invoicing#missing path: --text ./docs/policies.md --reason '<why>'"
       }
     ]
   },

@@ -276,6 +276,10 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
             ambiguous_path_candidates(a)
         ));
     }
+    // 008 FR-012: unresolved paths, one line each (a dismissed one, with `--all`, says so).
+    for u in &r.unresolved_paths {
+        lines.push(unresolved_path_line(u));
+    }
     // 006 FR-023: records that dismiss nothing (`--all`).
     for u in &r.unused_notlinks {
         lines.push(format!(
@@ -288,6 +292,27 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
     }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines
+}
+
+/// 008 contracts/cli.md: `Unresolved path <path>:<line>:<column> <text> (<source>)[; closest:
+/// <hint>]`, a dismissed one ending in `, not a link`.
+pub fn unresolved_path_line(u: &plumb_core::mentions::UnresolvedPath) -> String {
+    let mut line = format!(
+        "Unresolved path {}:{}:{} {} ({})",
+        esc(u.path.as_str()),
+        u.line,
+        u.column,
+        esc(&u.text),
+        u.source
+    );
+    if let Some(h) = &u.hint {
+        line.push_str("; closest: ");
+        line.push_str(&esc(h));
+    }
+    if u.status == plumb_core::mentions::CitationStatus::Dismissed {
+        line.push_str(", not a link");
+    }
+    line
 }
 
 /// 008 contracts/cli.md: the candidate paths of an ambiguous path, comma-separated.
@@ -1103,13 +1128,12 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
             u.corpus
         ));
     }
-    // 008 contracts/cli.md: its own advisory line, only when non-zero; never a next step. US2
-    // fills the unresolved counts.
-    let a = &r.mentions.ambiguous_paths;
-    if !a.is_zero() {
+    // 008 contracts/cli.md: its own advisory line, only when non-zero; never a next step.
+    let (u, a) = (&r.mentions.unresolved_paths, &r.mentions.ambiguous_paths);
+    if !u.is_zero() || !a.is_zero() {
         lines.push(format!(
             "Paths: {} unresolved and {} ambiguous in touched files, {} and {} in the corpus",
-            0, a.touched, 0, a.corpus
+            u.touched, a.touched, u.corpus, a.corpus
         ));
     }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));

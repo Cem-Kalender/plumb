@@ -86,9 +86,13 @@ pub struct StatusMentions {
     /// the next step); omitted when both are zero.
     #[serde(skip_serializing_if = "StatusPathCounts::is_zero")]
     pub ambiguous_paths: StatusPathCounts,
+    /// 008 FR-012: open unresolved paths in touched files and in the corpus (advisory; never
+    /// selects the next step); omitted when both are zero.
+    #[serde(skip_serializing_if = "StatusPathCounts::is_zero")]
+    pub unresolved_paths: StatusPathCounts,
 }
 
-/// 008 contracts/cli.md `status.mentions.ambiguous_paths` (US2 adds `unresolved_paths`).
+/// 008 contracts/cli.md `status.mentions.ambiguous_paths` and `.unresolved_paths`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct StatusPathCounts {
@@ -190,6 +194,10 @@ pub fn status(corpus: &Corpus) -> StatusRun {
         ambiguous_paths: StatusPathCounts {
             touched: counts.ambiguous_paths_touched,
             corpus: counts.ambiguous_paths_corpus,
+        },
+        unresolved_paths: StatusPathCounts {
+            touched: counts.unresolved_paths_touched,
+            corpus: counts.unresolved_paths_corpus,
         },
     };
     let next_step = next_step(

@@ -508,7 +508,9 @@ fn outcomes_json_is_the_whole_truth_set() {
                         .collect(),
                 )
             }
-            "self" | "nothing" => Outcome::Nothing,
+            // US2 rows: an unresolved path is neither a mention nor an ambiguous path
+            // (resolution_unresolved.rs checks them).
+            "self" | "nothing" | "unresolved" => Outcome::Nothing,
             other => panic!("unknown outcome {other}"),
         };
         assert_eq!(at(&place.0, place.1, place.2), outcome, "{}", row["row"]);

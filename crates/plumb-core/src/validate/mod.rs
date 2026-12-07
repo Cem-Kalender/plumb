@@ -10,6 +10,7 @@ pub mod finding;
 pub mod markers;
 pub mod numbering;
 pub mod path_roots;
+pub mod paths;
 pub mod refs;
 pub mod suggest;
 pub mod terms;
@@ -160,6 +161,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     terms::check(docs, &mut pending);
     numbering::check(corpus, parsed, &mut pending);
     path_roots::check(corpus, &mut pending);
+    paths::check(corpus, parsed, &mut pending);
     // 009 FR-007: every open draft entry of plumb.toml (path `plumb.toml`, always touched).
     if let Ok(path) = RelPath::new(crate::SCHEMA_FILE) {
         for d in &schema.drafts {

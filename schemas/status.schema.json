@@ -508,7 +508,9 @@
         "citation.undefined",
         "numbering.unknown-section",
         "path-root.unknown",
-        "schema.draft"
+        "schema.draft",
+        "path.unresolved",
+        "path.ambiguous"
       ]
     },
     "Location": {
@@ -731,13 +733,18 @@
         "ambiguous_paths": {
           "description": "008 FR-005: ambiguous paths in touched files and in the corpus (advisory; never selects\nthe next step); omitted when both are zero.",
           "$ref": "#/$defs/StatusPathCounts"
+        },
+        "unresolved_paths": {
+          "description": "008 FR-012: open unresolved paths in touched files and in the corpus (advisory; never\nselects the next step); omitted when both are zero.",
+          "$ref": "#/$defs/StatusPathCounts"
         }
       },
       "required": [
         "touched",
         "corpus",
         "undefined",
-        "ambiguous_paths"
+        "ambiguous_paths",
+        "unresolved_paths"
       ]
     },
     "StatusUndefined": {
@@ -761,7 +768,7 @@
       ]
     },
     "StatusPathCounts": {
-      "description": "008 contracts/cli.md `status.mentions.ambiguous_paths` (US2 adds `unresolved_paths`).",
+      "description": "008 contracts/cli.md `status.mentions.ambiguous_paths` and `.unresolved_paths`.",
       "type": "object",
       "properties": {
         "touched": {

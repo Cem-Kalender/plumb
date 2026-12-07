@@ -543,7 +543,31 @@ fn path_mentions_fixture() {
     assert_eq!(got, want);
     assert_eq!(
         v["result"]["counts"],
-        json!({"unlinked": 14, "linked": 1, "marked": 1, "dismissed": 0, "undefined": 0, "undefined_dismissed": 0})
+        json!({"unlinked": 14, "linked": 1, "marked": 1, "dismissed": 0, "undefined": 0, "undefined_dismissed": 0, "unresolved_paths": 2})
+    );
+    // 008 C4 (research R1): `Docs/Decisions.md` and `missing.md` name no file.
+    let paths: Vec<(&str, &str, &Value)> = v["result"]["unresolved_paths"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| {
+            (
+                u["path"].as_str().unwrap(),
+                u["text"].as_str().unwrap(),
+                &u["hint"],
+            )
+        })
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            (
+                "CLAUDE.md",
+                "Docs/Decisions.md",
+                &json!("docs/decisions.md")
+            ),
+            ("docs/overview.md", "missing.md", &Value::Null),
+        ]
     );
     // FR-014: advisory; validate is clean and no path creates an edge.
     let validate = plumb(&["--format", "json", "validate"], &dir);

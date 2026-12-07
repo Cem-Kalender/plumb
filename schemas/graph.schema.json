@@ -368,7 +368,9 @@
         "citation.undefined",
         "numbering.unknown-section",
         "path-root.unknown",
-        "schema.draft"
+        "schema.draft",
+        "path.unresolved",
+        "path.ambiguous"
       ]
     },
     "Location": {

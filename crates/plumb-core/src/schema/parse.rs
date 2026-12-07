@@ -713,7 +713,13 @@ impl Cx {
         self.unknown_keys(
             "mentions",
             t,
-            &["addresses", "terms", "names", "path_roots"],
+            &[
+                "addresses",
+                "terms",
+                "names",
+                "path_roots",
+                "unresolved_paths",
+            ],
         );
         let ref_type = |cx: &mut Cx, key: &str| -> Option<String> {
             let value = cx.string("mentions", t, key, false)?;
@@ -782,6 +788,27 @@ impl Cx {
             terms: terms_type,
             names,
             path_roots: self.path_roots(t),
+            unresolved_paths: self.unresolved_paths(t),
+        }
+    }
+
+    /// 008 `[mentions] unresolved_paths` (contracts/schema-toml.md): `"advisory"` (default) or
+    /// `"finding"`; any other value or type is `invalid-value`.
+    fn unresolved_paths(&mut self, t: &Table) -> super::PathRule {
+        match self
+            .string("mentions", t, "unresolved_paths", false)
+            .as_deref()
+        {
+            None | Some("advisory") => super::PathRule::Advisory,
+            Some("finding") => super::PathRule::Finding,
+            Some(_) => {
+                self.err(
+                    "mentions.unresolved_paths",
+                    "invalid-value",
+                    "must be \"advisory\" or \"finding\"",
+                );
+                super::PathRule::Advisory
+            }
         }
     }
 

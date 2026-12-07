@@ -36,3 +36,9 @@ title: Billing invoicing guide
 <!-- plumb:see-also doc-decisions -->
 
 - Log under a reference to the root log: `docs/decisions.md`
+
+## Missing
+<!-- plumb:anchor missing -->
+
+- Outside the corpus: `../../../../../x.md`
+- Root policies from here: `./docs/policies.md`

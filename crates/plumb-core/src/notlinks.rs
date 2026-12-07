@@ -56,13 +56,17 @@ impl ProblemCode {
 pub struct Notlink {
     /// The mentioning item's address.
     pub from: String,
-    /// The mentioned item's address, or `<numbering>:<key>` for an undefined citation.
+    /// The mentioned item's address, `<numbering>:<key>` for an undefined citation, or `path:`
+    /// for an unresolved path (008 FR-013).
     pub to: String,
     /// The matched text as written (the `text` of the mention).
     pub text: String,
     /// Why the text is not a link; non-empty.
     pub reason: String,
 }
+
+/// 008 FR-013: the `to` of a record for an unresolved path (its `text` is the path as written).
+pub const PATH_TARGET: &str = "path:";
 
 /// The key of a record: (from, to, text).
 pub type NotlinkKey<'a> = (&'a str, &'a str, &'a str);
@@ -134,9 +138,9 @@ impl Record for Notlink {
         if Address::parse(&from).is_none() {
             return Err(format!("`from` is not an address: `{from}`"));
         }
-        if Address::parse(&to).is_none() && !is_citation_target(&to) {
+        if Address::parse(&to).is_none() && !is_citation_target(&to) && to != PATH_TARGET {
             return Err(format!(
-                "`to` is neither an address nor `<numbering>:<key>`: `{to}`"
+                "`to` is neither an address nor `<numbering>:<key>` nor `path:`: `{to}`"
             ));
         }
         if text.is_empty() {
@@ -444,11 +448,22 @@ pub fn notlink(corpus: &Corpus, req: &NotlinkRequest<'_>) -> NotlinkRun {
         );
     }
     let citation = is_citation_target(req.to);
-    if Address::parse(req.from).is_none() || (Address::parse(req.to).is_none() && !citation) {
+    let path = req.to == PATH_TARGET;
+    if Address::parse(req.from).is_none()
+        || (Address::parse(req.to).is_none() && !citation && !path)
+    {
         return refuse(
             corpus,
             "notlink.address",
-            "the mentioning and the mentioned item must be addresses `<id>[#<anchor>]` (the mentioned item may also be `<numbering>:<key>` for an undefined citation)".into(),
+            "the mentioning and the mentioned item must be addresses `<id>[#<anchor>]` (the mentioned item may also be `<numbering>:<key>` for an undefined citation, or `path:` for an unresolved path)".into(),
+        );
+    }
+    // 008 FR-014: under `unresolved_paths = "finding"` no path can be recorded as not a link.
+    if path && corpus.schema.mentions.unresolved_paths == crate::schema::PathRule::Finding {
+        return refuse(
+            corpus,
+            "notlink.strict-paths",
+            "plumb.toml sets [mentions] unresolved_paths = \"finding\": a path that names no file cannot be recorded as not a link; correct the path or create the file".into(),
         );
     }
     if let Err(r) = writable(corpus) {
@@ -478,6 +493,12 @@ pub fn notlink(corpus: &Corpus, req: &NotlinkRequest<'_>) -> NotlinkRun {
             Some(CitationState::Dismissed) => Some(MentionStatus::Dismissed),
             None => None,
         }
+    } else if path {
+        // 008 FR-013: an unresolved path (`to = path:`, `text` the path as written).
+        crate::mentions::unresolved_state(corpus, &parsed, &key).map(|s| match s {
+            crate::mentions::CitationStatus::Open => MentionStatus::Unlinked,
+            crate::mentions::CitationStatus::Dismissed => MentionStatus::Dismissed,
+        })
     } else {
         crate::mentions::status_of(corpus, &parsed, &key)
     };

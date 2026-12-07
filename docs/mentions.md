@@ -59,8 +59,9 @@ escapes and entities such as `&amp;` are decoded first.) A last segment of `.` o
 
 Which file a path names is decided by [Path resolution](#path-resolution) below. Matching is
 byte-exact, also on case-insensitive file systems (`Docs/X.md` does not name `docs/x.md`). A path
-that names no file, an excluded or non-corpus file, or a file without a usable, unambiguous ID is
-no mention and no finding. A fragment equal to an anchor of that file names that section; any
+that names an excluded or non-corpus file, or only a file without a usable, unambiguous ID, is no
+mention; a path that names no file at all is listed as an unresolved path (see
+[Missing files](#missing-files)). A fragment equal to an anchor of that file names that section; any
 other fragment (a heading slug) is ignored and the file is meant.
 
 `text` is the path as written (for a link, without its `#fragment`, not decoded). Not sources:
@@ -120,6 +121,50 @@ Examples, with path roots `services` and `services/billing`, written in
 
 To resolve an ambiguous path, write it from the corpus root with `/`, relative to the file with
 `./`, or put a mention marker naming the meant document in the same block.
+
+### Missing files
+
+A path whose readings name no candidate is an **unresolved path** (0.1.7, spec 008 US2) when no
+reading names a corpus file at all (with or without an ID) and every reading lies in the
+**corpus domain**: inside the corpus root, matched by `[corpus] include` and by no `exclude`
+(the paths discovery would load if a file existed there). Otherwise it is silent: plumb never
+reports a path to an excluded or non-corpus file, or one leaving the corpus root, since it
+cannot know whether that file exists. A path that names nothing by the decoding rule above is
+silent too, a mention marker never makes a path resolve, and a file without a usable ID reports
+nothing.
+
+| Written (in `docs/missing.md`, `include = ["**/*.md"]`, `README.md` excluded) | Outcome |
+|------|---------|
+| `` `docs/retired.md` ``, no such file under any reading | unresolved |
+| `` `Docs/Decisions.md` `` (the corpus has `docs/decisions.md`) | unresolved, hint `docs/decisions.md` |
+| `` `100%25.md` `` | unresolved (decoded `100%.md`) |
+| `` `./docs/policies.md` ``, only the root has it | unresolved (`./` reads the file's directory only) |
+| `` `README.md` ``, `` `src/main.rs` ``, `` `../../../x.md` `` | nothing (excluded, not `*.md`, outside the root) |
+| a path naming only a corpus file without an ID | nothing (the file exists) |
+
+`plumb mentions` lists them in `unresolved_paths` (open ones; `--all` adds dismissed ones),
+sorted by path, line and column, each with its mentioning item, `text` (the path as written),
+`status`, an advisory `hint` (the closest corpus path to the decoded path, or `null`) and the
+`notlink_command`; `counts.unresolved_paths` (open) and `counts.unresolved_dismissed`. Narrowing
+applies by mentioning item; `impact` and `requirements` never list them. Text:
+`Unresolved path <path>:<line>:<column> <text> (<source>); closest: <hint>`. `plumb status`
+counts them in `mentions.unresolved_paths` and its `Paths:` line (never the next step), and the
+post-edit hook lists those of the edited file.
+
+Fix one by correcting the path (or creating the file). When the path is meant as written (an
+example, a file outside the knowledge base), record it as not a link:
+`plumb notlink <from> path: --text <path as written> --reason <why>`; one record dismisses every
+occurrence with that key. `--review` writes one line per open key (`"kind": "unresolved"`, `to`
+is `path:`), which can only be rejected (an accept is `review.accept-unresolved`).
+
+**Strict paths.** With `[mentions] unresolved_paths = "finding"` every unresolved path is the
+validation error `path.unresolved` and every ambiguous path (self tie) the error
+`path.ambiguous`, at the occurrence with the path as written as value; `plumb lock` refuses
+them. Such paths cannot be recorded as not a link: `plumb notlink … path:` is refused with
+`notlink.strict-paths`, `--review` writes no line for them and `--apply` refuses one with
+`review.strict-paths`; `notlink_command` is `null`, and an existing record is unused (validation
+never reads `plumb.notlinks`). The guide then has a `## File paths` section. The default is
+`"advisory"`.
 
 ### Path roots (sub-projects)
 
@@ -213,7 +258,9 @@ one JSON line per record after a header line, sorted by key and deduplicated:
 ```
 
 The key is (`from`, `to`, `text`): the mentioning item, the mentioned item and the mention's
-text exactly as `plumb mentions` shows it (for a path mention the path as written). A record
+text exactly as `plumb mentions` shows it (for a path mention the path as written). For an
+undefined citation `to` is `<numbering>:<key>`, for an unresolved path `path:` (0.1.7; 0.1.6
+reports such a record as malformed). A record
 applies while an unlinked mention with its key exists, whatever else changes in the mentioning
 item; the mention is then **dismissed**: not listed without `--all`, not shown by the hooks,
 `impact`, `requirements` or MCP, and not counted as unlinked by `status`. A record whose mention
@@ -429,6 +476,9 @@ Open undefined citations of advisory numberings get lines too (`"kind": "undefin
 `<numbering>:<key>`, no `suggested_type`); they can only be rejected (an accept is
 `review.accept-undefined`), which records them as intentional. Undefined citations of a numbering
 with `undefined = "finding"` get no line, and a line naming one is `review.strict-numbering`.
+Open unresolved paths likewise (0.1.7): `"kind": "unresolved"`, `to` is `path:`, reject-only (an
+accept is `review.accept-unresolved`); under `unresolved_paths = "finding"` they get no line, and
+a line naming one is `review.strict-paths`.
 
 `--apply` reads the edited file (`-` is stdin). A line decides with `"decision": "accept"` and a
 `"type"` (a reference type of `plumb.toml`; `suggested_type` is never taken implicitly), or
@@ -439,9 +489,10 @@ exactly as `plumb notlink`; nothing is linked without an accept.
 
 Every line is checked first; when any line is bad, nothing is written (exit 1) and
 `result.refused.lines` lists every bad line once, sorted, with one code: `review.header`,
-`review.malformed`, `review.strict-numbering`, `review.unknown-key` (the text changed since the
-review), `review.undecided` (`"decision": null`), `review.conflict` (one key decided twice
-differently), `review.accept-undefined`, `review.missing-type`, `review.missing-reason`,
+`review.malformed`, `review.strict-numbering`, `review.strict-paths`, `review.unknown-key` (the
+text changed since the review), `review.undecided` (`"decision": null`), `review.conflict` (one
+key decided twice differently), `review.accept-undefined`, `review.accept-unresolved`,
+`review.missing-type`, `review.missing-reason`,
 `review.link-refused` (what `plumb link` would refuse, with its rule: an unknown type, a self
 reference, a `forbid` constraint, …; a `max` constraint exceeded by several accepts together
 refuses each of them), and `notlinks.conflict` when `plumb.notlinks` has conflicting records and
@@ -460,12 +511,15 @@ names = ["code"]           # frontmatter fields whose values name their document
 path_roots = [             # sub-project directories for path resolution (optional; 0.1.3)
   { dir = "services/billing", description = "Billing service sub-project." },
 ]
+unresolved_paths = "finding"  # unresolved and ambiguous paths are errors (optional; 0.1.7;
+                              # default "advisory")
 ```
 
 Without the table only address mentions are reported, with no suggested type. An unknown
 reference type or field, `terms` without `[terms]`, a duplicate or the terms field in `names`,
 or an unknown key is a schema error (exit 3). `path_roots` is described under
-[Path roots](#path-roots-sub-projects).
+[Path roots](#path-roots-sub-projects), `unresolved_paths` (any value other than `"advisory"` or
+`"finding"` is `invalid-value`) under [Missing files](#missing-files).
 
 An entry of `names` may also be a table (006) that limits where its values are matched and how:
 
@@ -491,9 +545,9 @@ used by two documents with disjoint scopes is matched in each scope and is not a
 
 | Where | What |
 |-------|------|
-| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked, marked and dismissed ones, unused markers and unused not-a-link records. Open undefined citations in `undefined` (with `--all` also dismissed ones). Counts per status (`undefined`, `undefined_dismissed` among them), ambiguous names and keys, `notlinks_problems`; ambiguous paths in `ambiguous_paths` and `counts.ambiguous_paths` (0.1.7; omitted when there are none). Exit 0; 1 for a refused target; 5 for a malformed `plumb.notlinks` line (result still printed). |
-| Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items; then the open undefined citations and the ambiguous paths in the edited file only (never ones in other files). Cut first under the output cap. |
+| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked, marked and dismissed ones, unused markers and unused not-a-link records. Open undefined citations in `undefined` (with `--all` also dismissed ones). Counts per status (`undefined`, `undefined_dismissed` among them), ambiguous names and keys, `notlinks_problems`; ambiguous paths in `ambiguous_paths` and `counts.ambiguous_paths`, unresolved paths in `unresolved_paths`, `counts.unresolved_paths` and `counts.unresolved_dismissed` (0.1.7; omitted when there are none). Exit 0; 1 for a refused target; 5 for a malformed `plumb.notlinks` line (result still printed). |
+| Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items; then the open undefined citations, the open unresolved paths and the ambiguous paths in the edited file only (never ones in other files). Cut first under the output cap. |
 | `plumb impact` | `mentions`: unlinked mentions, in other documents, of the queried items and of every listed dependent (a what-if question about a regulation reaches the rule text that names its dependent). |
 | `plumb requirements` | `mentions`: unlinked mentions in the queried item's own text. |
-| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. Open undefined citations: `mentions.undefined` counts and, when there are any, their own advisory line; they never select the next step. Ambiguous paths (0.1.7): `mentions.ambiguous_paths` counts and the line `Paths: <u> unresolved and <a> ambiguous in touched files, <U> and <A> in the corpus`, only when there are any; never the next step. |
+| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. Open undefined citations: `mentions.undefined` counts and, when there are any, their own advisory line; they never select the next step. Unresolved and ambiguous paths (0.1.7): `mentions.unresolved_paths` and `mentions.ambiguous_paths` counts and the line `Paths: <u> unresolved and <a> ambiguous in touched files, <U> and <A> in the corpus`, only when there are any; never the next step. |
 | MCP | the `mentions` and `notlink` tools; `mentions` in the `impact`, `requirements` and `status` results. |

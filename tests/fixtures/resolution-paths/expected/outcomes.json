@@ -311,6 +311,131 @@
       "source": "doc-billing-invoicing#decisions",
       "target": "doc-billing-decisions",
       "status": "marked"
+    },
+    {
+      "row": "U1",
+      "file": "docs/missing.md",
+      "line": 11,
+      "column": 18,
+      "text": "docs/retired.md",
+      "outcome": "unresolved",
+      "source": "doc-missing#retired",
+      "hint": null
+    },
+    {
+      "row": "U2",
+      "file": "docs/missing.md",
+      "line": 13,
+      "column": 16,
+      "text": "README.md",
+      "outcome": "nothing",
+      "note": "one reading (README.md) is excluded"
+    },
+    {
+      "row": "U3",
+      "file": "docs/missing.md",
+      "line": 14,
+      "column": 21,
+      "text": "src/main.rs",
+      "outcome": "nothing",
+      "note": "not matched by include"
+    },
+    {
+      "row": "U4",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 43,
+      "column": 24,
+      "text": "../../../../../x.md",
+      "outcome": "nothing",
+      "note": "leaves the corpus root"
+    },
+    {
+      "row": "U5",
+      "file": "docs/missing.md",
+      "line": 15,
+      "column": 17,
+      "text": "Docs/Decisions.md",
+      "outcome": "unresolved",
+      "source": "doc-missing#retired",
+      "hint": "docs/decisions.md"
+    },
+    {
+      "row": "U6",
+      "file": "docs/missing.md",
+      "line": 16,
+      "column": 13,
+      "text": "100%25.md",
+      "outcome": "unresolved",
+      "source": "doc-missing#retired",
+      "hint": null,
+      "note": "decoded 100%.md"
+    },
+    {
+      "row": "U7",
+      "file": "docs/missing.md",
+      "line": 17,
+      "column": 19,
+      "text": "a%2Fb.md",
+      "outcome": "nothing",
+      "note": "a decoded /"
+    },
+    {
+      "row": "U8",
+      "file": "services/billing/docs/guide/invoicing.md",
+      "line": 44,
+      "column": 29,
+      "text": "./docs/policies.md",
+      "outcome": "unresolved",
+      "source": "doc-billing-invoicing#missing",
+      "hint": "docs/policies.md"
+    },
+    {
+      "row": "U9",
+      "file": "docs/missing.md",
+      "line": 24,
+      "column": 8,
+      "text": "docs/retired.md",
+      "outcome": "unresolved",
+      "source": "doc-missing#twice",
+      "hint": null
+    },
+    {
+      "row": "U9",
+      "file": "docs/missing.md",
+      "line": 24,
+      "column": 32,
+      "text": "docs/retired.md",
+      "outcome": "unresolved",
+      "source": "doc-missing#twice",
+      "hint": null
+    },
+    {
+      "row": "U10",
+      "file": "docs/missing.md",
+      "line": 19,
+      "column": 12,
+      "text": "docs/retired.md",
+      "outcome": "unresolved",
+      "source": "doc-missing#retired",
+      "hint": null
+    },
+    {
+      "row": "U11",
+      "file": "docs/missing.md",
+      "line": 18,
+      "column": 19,
+      "text": "services/billing/docs/notes.md",
+      "outcome": "nothing",
+      "note": "names the ID-less corpus file"
+    },
+    {
+      "row": "U12",
+      "file": "services/billing/docs/notes.md",
+      "line": 5,
+      "column": 18,
+      "text": "docs/retired.md",
+      "outcome": "nothing",
+      "note": "file without a usable ID"
     }
   ],
   "unused_markers": [
@@ -329,6 +454,14 @@
       "scope": "block",
       "reason": "covers-nothing",
       "row": "P25"
+    },
+    {
+      "path": "docs/missing.md",
+      "line": 19,
+      "target": "doc-policies",
+      "scope": "block",
+      "reason": "covers-nothing",
+      "row": "U10"
     }
   ]
 }

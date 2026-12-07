@@ -14,8 +14,9 @@
 //! Percent-escapes are decoded per segment before the classification (FR-001). The occurrence
 //! marker test needs the graph and lives in `mentions.rs`; everything here is pure.
 //!
-//! US2 (missing files) builds on [`readings`]: a path whose readings name no corpus file at all
-//! (with or without an ID) is classified there; `NoCandidate` is where it starts.
+//! US2 (missing files) builds on [`readings`]: a path without a candidate is an unresolved path
+//! when no reading names a corpus file (with or without an ID) and every reading lies in the
+//! corpus domain (`mentions.rs`, `MentionIndex::is_unresolved`); otherwise it is silent.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -86,6 +87,13 @@ pub fn decode_segment(s: &str) -> Option<Cow<'_, str>> {
 /// prefilter: a path can name a file only when this equals the file's name.
 pub fn file_name(c: &str) -> Option<Cow<'_, str>> {
     decode_segment(last_segment(c))
+}
+
+/// 008 FR-012: the path as written with each segment decoded (the leading `/` kept), the value
+/// an unresolved path's hint is computed for; `None` when a segment decodes badly.
+pub fn decoded(c: &str) -> Option<String> {
+    let segs: Vec<Cow<'_, str>> = c.split('/').map(decode_segment).collect::<Option<_>>()?;
+    Some(segs.join("/"))
 }
 
 /// Lexical `.`/`..` normalization of path segments; `None` when they leave the root.

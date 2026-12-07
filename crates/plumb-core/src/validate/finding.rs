@@ -62,10 +62,15 @@ pub enum RuleCode {
     PathRootUnknown,
     /// 009 FR-007: a `draft` entry of `plumb.toml` that is not decided yet.
     SchemaDraft,
+    /// 008 FR-014: a path naming no corpus file, with `unresolved_paths = "finding"`.
+    PathUnresolved,
+    /// 008 FR-014: a path whose nearest file is the mentioning file while a farther reading
+    /// names another (a self tie), with `unresolved_paths = "finding"`.
+    PathAmbiguous,
 }
 
 impl RuleCode {
-    pub const ALL: [RuleCode; 46] = [
+    pub const ALL: [RuleCode; 48] = [
         RuleCode::FileEncoding,
         RuleCode::FrontmatterMissing,
         RuleCode::FrontmatterMalformed,
@@ -112,6 +117,8 @@ impl RuleCode {
         RuleCode::NumberingUnknownSection,
         RuleCode::PathRootUnknown,
         RuleCode::SchemaDraft,
+        RuleCode::PathUnresolved,
+        RuleCode::PathAmbiguous,
     ];
 
     /// The code as written in output, e.g. `ref.unknown-target`.
@@ -163,6 +170,8 @@ impl RuleCode {
             RuleCode::NumberingUnknownSection => "numbering.unknown-section",
             RuleCode::PathRootUnknown => "path-root.unknown",
             RuleCode::SchemaDraft => "schema.draft",
+            RuleCode::PathUnresolved => "path.unresolved",
+            RuleCode::PathAmbiguous => "path.ambiguous",
         }
     }
 

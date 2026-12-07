@@ -85,7 +85,7 @@
           "type": "string"
         },
         "kind": {
-          "description": "`address`, `name`, `term`, `path`, `key` or `undefined`.",
+          "description": "`address`, `name`, `term`, `path`, `key`, `undefined` or (008) `unresolved`.",
           "type": "string"
         },
         "suggested_type": {
@@ -224,7 +224,9 @@
         "citation.undefined",
         "numbering.unknown-section",
         "path-root.unknown",
-        "schema.draft"
+        "schema.draft",
+        "path.unresolved",
+        "path.ambiguous"
       ]
     },
     "NotlinksProblem": {

@@ -87,7 +87,7 @@
           "type": "string"
         },
         "to": {
-          "description": "The mentioned item's address, or `<numbering>:<key>` for an undefined citation.",
+          "description": "The mentioned item's address, `<numbering>:<key>` for an undefined citation, or `path:`\nfor an unresolved path (008 FR-013).",
           "type": "string"
         },
         "text": {

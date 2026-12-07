@@ -234,7 +234,6 @@ fn status_counts_ambiguous_paths() {
         v["result"]["mentions"]["ambiguous_paths"],
         json!({"touched": 3, "corpus": 3})
     );
-    assert_ne!(v["result"]["next_step"]["kind"], "link-mentions");
     let out = plumb(&["status"], &dir);
     let lines: Vec<&str> = out
         .stdout
@@ -243,7 +242,24 @@ fn status_counts_ambiguous_paths() {
         .collect();
     assert_eq!(
         lines,
-        ["Paths: 0 unresolved and 3 ambiguous in touched files, 0 and 3 in the corpus"]
+        // 008 US2: the fixture's seven unresolved paths (rows U1, U5, U6, U8, U9, U10).
+        ["Paths: 7 unresolved and 3 ambiguous in touched files, 7 and 3 in the corpus"]
+    );
+    // Never the next step: on a locked copy (without the ID-less file, whose finding blocks
+    // the lock) nothing is touched, nothing else is open, and the ambiguous paths stay counted.
+    let copy = corpus();
+    std::fs::remove_file(copy.path().join("services/billing/docs/notes.md")).unwrap();
+    assert_eq!(plumb(&["lock"], copy.path()).code, 0);
+    let v = json_of(&plumb(&["--format", "json", "status"], copy.path()));
+    assert_eq!(
+        v["result"]["mentions"]["ambiguous_paths"],
+        json!({"touched": 0, "corpus": 3})
+    );
+    let kind = v["result"]["next_step"]["kind"].as_str().unwrap_or("none");
+    assert!(
+        !["link-mentions", "fix-findings"].contains(&kind),
+        "{}",
+        v["result"]["next_step"]
     );
 }
 

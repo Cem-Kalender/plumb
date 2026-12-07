@@ -556,6 +556,7 @@ fn file_text(
         inbound,
         undefined,
         ambiguous_paths,
+        unresolved_paths,
     } = plumb_core::mentions::post_edit_block(corpus, parsed, &rel_path, &items);
     // 006 FR-025 (b): a malformed `plumb.notlinks` line: one notice line in the mention block,
     // and the output is incomplete (dismissed mentions may be listed).
@@ -631,14 +632,56 @@ fn file_text(
             command: "plumb mentions".into(),
         });
     }
+    // 008 FR-012: the open unresolved paths in the edited file only, after its undefined
+    // citations and before its ambiguous paths, under the same cap.
+    if !unresolved_paths.is_empty() {
+        let strict =
+            corpus.schema.mentions.unresolved_paths == plumb_core::schema::PathRule::Finding;
+        blocks.push(Block {
+            head: Some(
+                if strict {
+                    "Paths that name no file of the knowledge base (validation errors; correct the path or create the file):"
+                } else {
+                    "Paths that name no file of the knowledge base (advisory; correct the path, create the file, or record that it is not a link):"
+                }
+                .to_string(),
+            ),
+            entries: unresolved_paths
+                .iter()
+                .map(|u| {
+                    let mut e = format!(
+                        "- {}:{} unresolved path {} ({})",
+                        render::esc(u.path.as_str()),
+                        u.line,
+                        render::esc(&u.text),
+                        u.source
+                    );
+                    if let Some(h) = &u.hint {
+                        e.push_str(&format!("; closest: {}", render::esc(h)));
+                    }
+                    if let Some(c) = &u.notlink_command {
+                        e.push_str(&format!("\n  or not a link: {}", render::esc(c)));
+                    }
+                    e
+                })
+                .collect(),
+            command: "plumb mentions".into(),
+        });
+    }
     // 008 FR-005: the ambiguous paths in the edited file only (never those of other files that
     // name it as a candidate), after its undefined citations, under the same cap.
     if !ambiguous_paths.is_empty() {
         blocks.push(Block {
-            head: Some(
-                "Paths that name this file first and other files further out (advisory; write the path from the corpus root with `/` or relative to this file with `./`, or name the meant document with a mention marker in the same block):"
-                    .to_string(),
-            ),
+            head: Some(format!(
+                "Paths that name this file first and other files further out ({}; write the path from the corpus root with `/` or relative to this file with `./`, or name the meant document with a mention marker in the same block):",
+                if corpus.schema.mentions.unresolved_paths
+                    == plumb_core::schema::PathRule::Finding
+                {
+                    "validation errors"
+                } else {
+                    "advisory"
+                }
+            )),
             entries: ambiguous_paths
                 .iter()
                 .map(|a| {

@@ -546,3 +546,39 @@ fn register_precision_schemas_parse() {
         ["services", "services/billing"]
     );
 }
+
+// ---- 008 T011: `[mentions] unresolved_paths` (contracts/schema-toml.md "US2") ----
+
+/// `"advisory"` (the default) and `"finding"` are accepted; any other value or type is
+/// `invalid-value` at `mentions.unresolved_paths`. (The `errors/` schemas of
+/// `resolution-paths` are checked in `resolution_unresolved.rs`.)
+#[test]
+fn unresolved_paths_values() {
+    use plumb_core::schema::PathRule;
+    let base = fs::read_to_string(register_precision("resolution-paths/plumb.toml")).unwrap();
+    let with = |v: &str| {
+        base.replace(
+            "addresses = \"see-also\"",
+            &format!("addresses = \"see-also\"\nunresolved_paths = {v}"),
+        )
+    };
+    let default = parse_schema(&base).unwrap();
+    assert_eq!(default.mentions.unresolved_paths, PathRule::Advisory);
+    assert_eq!(parse_schema(&with("\"advisory\"")).unwrap(), default);
+    assert_eq!(
+        parse_schema(&with("\"finding\""))
+            .unwrap()
+            .mentions
+            .unresolved_paths,
+        PathRule::Finding
+    );
+    for bad in ["\"strict\"", "\"Finding\"", "true", "1", "[\"finding\"]"] {
+        let errors = parse_schema(&with(bad)).unwrap_err();
+        let pairs: Vec<(String, &str)> = errors.iter().map(|e| (e.key.clone(), e.code)).collect();
+        assert_eq!(
+            pairs,
+            [("mentions.unresolved_paths".to_string(), "invalid-value")],
+            "{bad}"
+        );
+    }
+}

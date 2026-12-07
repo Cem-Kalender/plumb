@@ -154,6 +154,19 @@ pub struct MentionsConfig {
     /// below them resolve against (contracts/schema-toml.md); sorted by `dir`, empty by
     /// default.
     pub path_roots: Vec<PathRoot>,
+    /// 008 FR-014 `MentionsConfig.unresolved_paths`: whether unresolved and ambiguous paths are
+    /// validation findings (`"finding"`) or listed only (`"advisory"`, the default).
+    pub unresolved_paths: PathRule,
+}
+
+/// 008 data-model.md `PathRule` (`[mentions] unresolved_paths`, spec FR-014).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PathRule {
+    /// Unresolved and ambiguous paths are advisory mention output only.
+    #[default]
+    Advisory,
+    /// They are also the findings `path.unresolved` and `path.ambiguous`.
+    Finding,
 }
 
 /// 007 data-model.md `PathRoot` (`[mentions] path_roots`): a directory of the corpus whose

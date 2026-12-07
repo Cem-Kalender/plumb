@@ -155,8 +155,8 @@ markers-in-code	status	0	3dda4321e4808dbc
 markers-in-code	lock	0	2ac05e59f1a843c7
 mentions-basic	validate	1	e91004ebb597a5f9
 mentions-basic	graph	1	eaee2556b86fd13e
-mentions-basic	mentions --all	0	575db822b9d8d64b
-mentions-basic	status	0	ddf998fa6e21da69
+mentions-basic	mentions --all	0	178d8c418400848d
+mentions-basic	status	0	0a50d51dfeeb1027
 mentions-basic	lock	1	e4febd830dcfaa79
 mentions-markers	validate	1	342ded8194bc9f4f
 mentions-markers	graph	1	705b17b9a0679345
