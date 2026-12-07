@@ -127,21 +127,21 @@ FR-006 and rows P1–P25). US2 implementation may start.
 
 **Goal**: spec FR-020–FR-027. **Independent test**: spec US3.
 
-- [ ] T018 [P] [US3] Fixture `tests/fixtures/resolution-keys/` per research R8 (rows K1–K8, K12,
+- [x] T018 [P] [US3] Fixture `tests/fixtures/resolution-keys/` per research R8 (rows K1–K8, K12,
   K15 (K12: `intake-steps` also binds `policies/escalation.md`); `variants/none.toml`, `variants/strict.toml`; `errors/` with every US3 schema error of
   contracts/schema-toml.md) and the sibling `tests/fixtures/resolution-keys-errors/` (K13, K14,
   `citation.ambiguous`, `expected/findings.json`); reviewed by hand.
-- [ ] T019 [P] [US3] `crates/plumb-core/tests/resolution_keys.rs`: one test per row K1–K15 and
+- [x] T019 [P] [US3] `crates/plumb-core/tests/resolution_keys.rs`: one test per row K1–K15 and
   schema-error tests, failing first.
-- [ ] T020 [P] [US3] `crates/plumb/tests/cli_resolution_keys.rs`: `mentions`, `validate`
+- [x] T020 [P] [US3] `crates/plumb/tests/cli_resolution_keys.rs`: `mentions`, `validate`
   (`numbering.unknown-bind`, `citation.ambiguous`), `rename-id` refusal, guide lines.
-- [ ] T021 [US3] `Numbering.binds`, `BindEntry`, `Numbering.ambiguous`: types and parsing (FR-020).
-- [ ] T022 [US3] `bindings.rs` regions and `read_at`; `key_candidates` adds numberings binding a
+- [x] T021 [US3] `Numbering.binds`, `BindEntry`, `Numbering.ambiguous`: types and parsing (FR-020).
+- [x] T022 [US3] `bindings.rs` regions and `read_at`; `key_candidates` adds numberings binding a
   region containing the token; `resolve_key` consults `read_at` first (FR-021–FR-023).
-- [ ] T023 [US3] Findings `numbering.unknown-bind`, `citation.ambiguous` in
+- [x] T023 [US3] Findings `numbering.unknown-bind`, `citation.ambiguous` in
   `validate/numbering.rs`; `rename-id` guard in `edit/rename.rs` (FR-024–FR-026); regenerated
   `schemas/`.
-- [ ] T024 [US3] Guide lines (FR-027); `docs/mentions.md` "Key bindings".
+- [x] T024 [US3] Guide lines (FR-027); `docs/mentions.md` "Key bindings".
 
 **Checkpoint**: T019–T020 green; T001 green. Build-review checkpoint (FR-020–FR-027, rows K1–K15).
 
