@@ -143,6 +143,12 @@ pub struct Block {
 /// of every block with omitted entries. Every line is clipped to [`MAX_LINE`] characters, so
 /// the kept part is bounded; a final guard makes exceeding the cap impossible.
 pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
+    cap_within(head, blocks, CAP)
+}
+
+/// [`cap`] with `budget` characters instead of [`CAP`] (010 research R11: the post-edit hook
+/// keeps room for its fixed tail of pointer lines).
+fn cap_within(head: &[String], blocks: &[Block], budget: usize) -> (String, usize) {
     let len = |s: &str| s.chars().count();
     let head: Vec<String> = head.iter().map(|h| clip(h)).collect();
     let blocks: Vec<(Option<String>, Vec<String>, String)> = blocks
@@ -165,7 +171,7 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
     };
     let all: Vec<usize> = blocks.iter().map(|b| b.1.len()).collect();
     let whole = render(&all);
-    if len(&whole) <= CAP {
+    if len(&whole) <= budget {
         return (whole, 0);
     }
     let total: usize = all.iter().sum();
@@ -183,7 +189,7 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
     let mut kept = none;
     'fill: for (bi, b) in blocks.iter().enumerate() {
         for e in &b.1 {
-            if used + 1 + len(e) + reserve > CAP {
+            if used + 1 + len(e) + reserve > budget {
                 break 'fill;
             }
             used += 1 + len(e);
@@ -204,9 +210,9 @@ pub fn cap(head: &[String], blocks: &[Block]) -> (String, usize) {
         text.push('\n');
     }
     text.push_str(&notice(omitted, &commands));
-    if len(&text) > CAP {
+    if len(&text) > budget {
         // Unreachable with short fixed heads; kept so the cap holds by construction.
-        text = text.chars().take(CAP).collect();
+        text = text.chars().take(budget).collect();
     }
     (text, omitted)
 }
@@ -407,7 +413,21 @@ pub fn post_edit(
         blocks.extend(b);
         complete &= c;
     }
-    let (text, omitted) = cap(&head, &blocks);
+    // 010 FR-027 (research R11): one static pointer line per edited document with a usable ID,
+    // in input order, as a fixed tail after the capped text; the cap leaves room for it.
+    let ids: Vec<String> = rels
+        .iter()
+        .filter_map(|rel| usable_id(&parsed, rel))
+        .collect();
+    let pointers = pointer_lines(&ids);
+    let tail: usize = pointers.iter().map(|l| l.chars().count() + 1).sum();
+    let (mut text, omitted) = cap_within(&head, &blocks, CAP.saturating_sub(tail));
+    for line in &pointers {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(line);
+    }
     HookOutput {
         agent_text: Some(text),
         truncated: omitted > 0,
@@ -415,6 +435,39 @@ pub fn post_edit(
         complete,
         ..HookOutput::default()
     }
+}
+
+/// 010 FR-027: the advisory line naming the command that ranks semantic candidates for `id`.
+/// Static text: nothing is computed for it.
+pub fn pointer_line(id: &str) -> String {
+    format!("Semantic candidates: `plumb related {id}` (skill `discover`).")
+}
+
+/// 010 FR-027 (research R11): the most characters the pointer lines (each with its line break)
+/// may take, a quarter of [`CAP`]; beyond it one summary line replaces them.
+pub const POINTER_SHARE: usize = CAP / 4;
+
+/// The pointer lines for the edited documents `ids`, in input order: one line each, or, when
+/// those would take more than [`POINTER_SHARE`], one line naming the command for all of them.
+fn pointer_lines(ids: &[String]) -> Vec<String> {
+    let lines: Vec<String> = ids.iter().map(|id| pointer_line(id)).collect();
+    let len: usize = lines.iter().map(|l| l.chars().count() + 1).sum();
+    if len <= POINTER_SHARE {
+        return lines;
+    }
+    vec![format!(
+        "Semantic candidates: `plumb related <id>` for each of the {} edited documents (skill `discover`).",
+        ids.len()
+    )]
+}
+
+/// The ID of the document at `rel` when it is usable: declared once, so it names a graph node.
+fn usable_id(parsed: &plumb_core::Parsed, rel: &str) -> Option<String> {
+    let path = plumb_core::model::RelPath::new(rel).ok()?;
+    let doc = parsed.documents.iter().find(|d| d.path == path)?;
+    let address = doc.file_address()?;
+    let g = &parsed.graph;
+    (g.node(&address).is_some() && !g.is_ambiguous(&address)).then(|| address.to_string())
 }
 
 /// One edited corpus file's post-edit text, uncapped: its fixed head lines, its blocks, and
@@ -1116,5 +1169,27 @@ mod tests {
             "{clipped}"
         );
         assert_eq!(visible_len(&clipped), MAX_LINE);
+    }
+
+    /// 010 FR-027: the pointer lines while they fit in a quarter of the cap; one more and a
+    /// single summary line replaces them.
+    #[test]
+    fn pointer_lines_fall_back_to_one_line_past_the_share() {
+        let id = |i: usize| format!("doc-{i:04}");
+        let line_len = pointer_line(&id(0)).chars().count() + 1;
+        let fit = POINTER_SHARE / line_len;
+        let ids: Vec<String> = (0..fit).map(id).collect();
+        let lines = pointer_lines(&ids);
+        assert_eq!(lines.len(), fit);
+        assert_eq!(lines[0], pointer_line("doc-0000"));
+        let ids: Vec<String> = (0..=fit).map(id).collect();
+        assert_eq!(
+            pointer_lines(&ids),
+            [format!(
+                "Semantic candidates: `plumb related <id>` for each of the {} edited documents (skill `discover`).",
+                fit + 1
+            )]
+        );
+        assert!(pointer_lines(&[]).is_empty());
     }
 }

@@ -64,9 +64,9 @@ archive per platform, named `plumb-<version>-<target>`, and a `SHA256SUMS` file:
    it under System Settings → Privacy & Security → Open Anyway.
 6. Check: `plumb --version`.
 7. Install plumb's workflow skills for your agents: `plumb skill --install`. It writes
-   `plumb-onboard`, `plumb-relate`, `plumb-edit` and `plumb-maintain` into `~/.claude/skills`
-   and `~/.agents/skills` (only plumb's own `plumb-*` folders; a `SKILL.md` plumb did not write is
-   never overwritten). Run it again after every upgrade; `plumb skill --install --check` exits 1
+   `plumb-onboard`, `plumb-relate`, `plumb-discover`, `plumb-edit` and `plumb-maintain` into
+   `~/.claude/skills` and `~/.agents/skills` (only plumb's own `plumb-*` folders; a `SKILL.md`
+   plumb did not write is never overwritten). Run it again after every upgrade; `plumb skill --install --check` exits 1
    while the installed skills differ from the binary.
 
 ### From source

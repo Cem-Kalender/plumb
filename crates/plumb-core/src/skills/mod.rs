@@ -18,8 +18,9 @@ pub struct Skill {
     pub source: &'static str,
 }
 
-/// The registry, in registry order (contracts/skills.md "Order").
-pub const SKILLS: [Skill; 4] = [
+/// The registry, in registry order (contracts/skills.md "Order"; 010 adds `discover` after
+/// `relate`, contracts/cli.md "Shipped skill").
+pub const SKILLS: [Skill; 5] = [
     Skill {
         name: "onboard",
         description: "Set up plumb in a repository: draft plumb.toml, decide the draft, give files IDs, link the documents, lock, and connect the agent. Use when a repository has markdown documentation and no plumb.toml, when plumb reports no-corpus, or when asked to set up plumb.",
@@ -29,6 +30,11 @@ pub const SKILLS: [Skill; 4] = [
         name: "relate",
         description: "Connect the documents of a plumb knowledge base: declare hard or soft references, decide unlinked mentions, record what is not a link, and find gaps with coverage and the reference profile. Use when a document is new, when text names another document without a reference, after importing material, or when asked how documents relate.",
         source: include_str!("relate.md"),
+    },
+    Skill {
+        name: "discover",
+        description: "Find the references the text does not state: rank candidate sections with plumb related, read both ends, judge each pair with a rubric, have an independent check confirm it, then anchor and link it or record that it is not related. Use after a document is new or changed, when asked which documents should be linked, or to find missing references across a knowledge base.",
+        source: include_str!("discover.md"),
     },
     Skill {
         name: "edit",
@@ -404,7 +410,7 @@ mod tests {
     #[test]
     fn registry_order_and_lookup() {
         let names: Vec<&str> = list().iter().map(|s| s.name).collect();
-        assert_eq!(names, ["onboard", "relate", "edit", "maintain"]);
+        assert_eq!(names, ["onboard", "relate", "discover", "edit", "maintain"]);
         assert!(body("nothing").is_none());
         let onboard = body("onboard").unwrap();
         assert!(onboard.starts_with(&format!("# plumb: onboarding\n\n{PREAMBLE}\n")));

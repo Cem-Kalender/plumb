@@ -2,6 +2,6 @@
 source: crates/plumb/tests/hooks.rs
 expression: "ctx.lines().rev().take(3).collect::<Vec<_>>().join(\"\\n\")"
 ---
-plumb: list truncated, 28 more entries omitted. Full list: plumb impact --changed rules/fees.md
+plumb: list truncated, 29 more entries omitted. Full list: plumb impact --changed rules/fees.md
 Covers declared references only; text that names an item without a reference: plumb mentions.
-direct 1 proc-fee-check-122 (hard) via procedures/bulk/fee-122.md:7
+direct 1 proc-fee-check-121 (hard) via procedures/bulk/fee-121.md:7

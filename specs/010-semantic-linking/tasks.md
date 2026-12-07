@@ -94,32 +94,32 @@ FR-001–FR-008 and rows A1–A23; merge into the feature branch only after it p
 
 **Goal**: spec FR-020–FR-027. **Independent test**: spec US2.
 
-- [ ] T010 [P] [US2] Tests first: `crates/plumb/tests/mcp_skill.rs` (`every_skill_is_served`
+- [X] T010 [P] [US2] Tests first: `crates/plumb/tests/mcp_skill.rs` (`every_skill_is_served`
   names `discover`; `shipped_bodies_stay_under_the_text_cap` unchanged and covering it),
   `crates/plumb/tests/cli_skill.rs` (list order `onboard, relate, discover, edit, maintain`;
   `--install` writes `plumb-discover/SKILL.md`), `crates/plumb/tests/skills_docs.rs` (the
   `discover` body contains each FR-020–FR-025 step by a fixed phrase per step, including the
   FR-021 direction (link from the dependent side to the side it depends on); `relate` and
   `onboard` contain the pointer; `docs/onboarding.md` equals `onboard`).
-- [ ] T011 [US2] `crates/plumb-core/src/skills/discover.md` and its registry entry in
+- [X] T011 [US2] `crates/plumb-core/src/skills/discover.md` and its registry entry in
   `skills/mod.rs` (description per contracts/cli.md "Shipped skill"): the loop, rubric, verifier
   with self-check fallback, anchor step, `notlink --related`, priority order (FR-020–FR-025);
   the rubric's `plumb link` goes from the dependent side (source) to the side it depends on
   (target), whichever is the subject (FR-021).
-- [ ] T012 [US2] `crates/plumb-core/src/skills/relate.md`, `onboard.md`, `docs/onboarding.md`: the
+- [X] T012 [US2] `crates/plumb-core/src/skills/relate.md`, `onboard.md`, `docs/onboarding.md`: the
   one-sentence pointer, tightening existing wording to stay under the cap with every rule kept;
   the reviewer compares old and new sentence by sentence (FR-026).
-- [ ] T033 [P] [US2] Tests first: `crates/plumb/tests/hooks_pointer_010.rs` (spec US2 scenario 4,
+- [X] T033 [P] [US2] Tests first: `crates/plumb/tests/hooks_pointer_010.rs` (spec US2 scenario 4,
   FR-027, SC-002): for every host's post-edit hook, an edited `policies/retention.md` (ID
   `policy-retention`) ends with ``Semantic candidates: `plumb related policy-retention` (skill
   `discover`).`` and the exit code equals the run with the line stripped; an ID-less corpus file
   gets no line (and an edit of only such files stays silent); a two-file Codex patch gets one line
   per document in input order at the end; a truncated output keeps the notice before the lines
   and its total stays ≤ `CAP`; failing first.
-- [ ] T034 [US2] `crates/plumb/src/hook/mod.rs` `post_edit`: the pointer lines as a fixed tail after
+- [X] T034 [US2] `crates/plumb/src/hook/mod.rs` `post_edit`: the pointer lines as a fixed tail after
   the capped text, `cap` budget reduced by their length (research R11); static text only, no
   `plumb_related` use (T003 stays green); `docs/hooks.md` and `docs/hosts.md` show the line.
-- [ ] T035 [US2] With T034, update every post-edit golden, each diff only the added pointer
+- [X] T035 [US2] With T034, update every post-edit golden, each diff only the added pointer
   line(s), checked by the reviewer and by T002 staying green: `crates/plumb/tests/snapshots/
   claude_guard__post_*.snap`, `snapshots/hooks__post_edit_*.snap`,
   `crates/plumb/tests/hosts/{codex,copilot,cursor,gemini}/expected/post_edit_*.out` and

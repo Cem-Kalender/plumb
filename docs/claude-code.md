@@ -94,10 +94,10 @@ plumb --root kb plugin --project --check
 
 ## User-level skills
 
-`plumb skill --install` writes plumb's four workflow skills to
+`plumb skill --install` writes plumb's five workflow skills to
 `~/.claude/skills/plumb-<name>/SKILL.md` (and to `~/.agents/skills` for the other hosts,
-[hosts.md](hosts.md#user-level-skills)): `plumb-onboard`, `plumb-relate`, `plumb-edit` and
-`plumb-maintain`. Claude Code documents `~/.claude/skills` as the folder of personal skills,
+[hosts.md](hosts.md#user-level-skills)): `plumb-onboard`, `plumb-relate`, `plumb-discover`,
+`plumb-edit` and `plumb-maintain`. Claude Code documents `~/.claude/skills` as the folder of personal skills,
 available in every project; plumb's tests check the files, not that Claude Code loads them. The
 skills hold the workflow only and defer to the repository's own skill, the one `plumb plugin`
 generates from `plumb.toml`. Each installed file carries `metadata.generator: plumb` and the
@@ -141,8 +141,8 @@ reference type, with suggested constraints; never writes). `impact`, `requiremen
 cover declared references only (hard ones for `stale`): their results say so in `covers`, in the
 text and in `guidance`, and `initialize.instructions` says it too.
 
-The `skill` tool returns plumb's workflow skills (`onboard`, `relate`, `edit`, `maintain`): the
-same text as `plumb skill <name>`. It needs no corpus.
+The `skill` tool returns plumb's workflow skills (`onboard`, `relate`, `discover`, `edit`,
+`maintain`): the same text as `plumb skill <name>`. It needs no corpus.
 
 `initialize.instructions` depends on whether the root resolves to a corpus when the client
 connects ([009 contracts/mcp.md](../specs/009-agent-ready/contracts/mcp.md)):

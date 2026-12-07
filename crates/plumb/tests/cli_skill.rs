@@ -20,6 +20,9 @@ const ONBOARD_DESCRIPTION: &str = "Set up plumb in a repository: draft plumb.tom
 
 const RELATE_DESCRIPTION: &str = "Connect the documents of a plumb knowledge base: declare hard or soft references, decide unlinked mentions, record what is not a link, and find gaps with coverage and the reference profile. Use when a document is new, when text names another document without a reference, after importing material, or when asked how documents relate.";
 
+/// 010 FR-020 (contracts/cli.md "Shipped skill"): the fifth skill, after `relate`.
+const DISCOVER_DESCRIPTION: &str = "Find the references the text does not state: rank candidate sections with plumb related, read both ends, judge each pair with a rubric, have an independent check confirm it, then anchor and link it or record that it is not related. Use after a document is new or changed, when asked which documents should be linked, or to find missing references across a knowledge base.";
+
 const EDIT_DESCRIPTION: &str = "Edit the documents of a plumb knowledge base consistently: requirements before an edit, impact after it, every stale dependent updated, acknowledged or escalated, and the completion check before finishing. Use whenever you create, change, move or delete a document in a repository with plumb.toml.";
 
 const MAINTAIN_DESCRIPTION: &str = "Maintain a plumb knowledge base: catch staleness from changes made elsewhere, change plumb.toml, rename IDs, keep the lock and record files in order, upgrade plumb, run it in CI, and show the knowledge base to people. Use for work on the knowledge base as a whole rather than on one document.";
@@ -36,7 +39,7 @@ fn lists_the_skills() {
     assert_eq!(
         out.stdout,
         format!(
-            "onboard  {ONBOARD_DESCRIPTION}\nrelate  {RELATE_DESCRIPTION}\nedit  {EDIT_DESCRIPTION}\nmaintain  {MAINTAIN_DESCRIPTION}\n"
+            "onboard  {ONBOARD_DESCRIPTION}\nrelate  {RELATE_DESCRIPTION}\ndiscover  {DISCOVER_DESCRIPTION}\nedit  {EDIT_DESCRIPTION}\nmaintain  {MAINTAIN_DESCRIPTION}\n"
         )
     );
     let out = plumb(&["skill", "--format", "json"]);
@@ -52,6 +55,7 @@ fn lists_the_skills() {
                 "skills": [
                     {"name": "onboard", "description": ONBOARD_DESCRIPTION},
                     {"name": "relate", "description": RELATE_DESCRIPTION},
+                    {"name": "discover", "description": DISCOVER_DESCRIPTION},
                     {"name": "edit", "description": EDIT_DESCRIPTION},
                     {"name": "maintain", "description": MAINTAIN_DESCRIPTION}
                 ],
@@ -294,17 +298,17 @@ fn bodies_name_no_repository_specific_names() {
 /// Steps 8 to 10 of `onboard` (US3: `--project`, FR-022, CI, the install), as printed.
 const CONNECT_STEPS: &str = r#"## 8. Connect the agent
 
-Restart an MCP server for plumb that was started before `plumb init`: its instructions are fixed
-when it starts. Then run `plumb plugin --project`. For Claude Code it writes a plugin (hooks
-after each edit and at the end of a turn, the MCP server, and the repository's own skill,
-generated from `plumb.toml`) and the repository settings that enable it for everyone; plain
-`plumb plugin` writes only the plugin folder, which Claude Code does not load by itself. Run
+Restart a plumb MCP server started before `plumb init`: its instructions are fixed at startup.
+Then run `plumb plugin --project`. For Claude Code it writes a plugin (hooks after each edit and
+at the end of a turn, the MCP server, and the repository's own skill, generated from
+`plumb.toml`) and the repository settings that enable it for everyone; plain `plumb plugin`
+writes only the plugin folder, which Claude Code does not load by itself. Run
 `plumb plugin --project --host all` instead to connect every host plumb knows.
 
 For an agent host that `plumb plugin --host` does not know (an unknown value lists the known
-ones), copy the output of `plumb skill edit` into the instruction file that host reads at the
-start of every session. Without hooks nothing stops that agent from finishing with open items,
-so CI (step 9) is the backstop.
+ones), copy the output of `plumb skill edit` into the instruction file that host reads at every
+session start. Without hooks nothing stops that agent from finishing with open items, so CI
+(step 9) is the backstop.
 
 ## 9. CI
 
@@ -316,10 +320,10 @@ knowledge base inconsistent or the lock out of date fails the build.
 ## 10. Skills for every session
 
 Run `plumb skill --install`. It writes plumb's skills (`plumb-onboard`, `plumb-relate`,
-`plumb-edit`, `plumb-maintain`) into the user-level skill folders of the agent hosts plumb knows,
-so every session in every repository has them. From now on, follow `plumb-edit` for every change
-to a document and `plumb-maintain` for schema changes, upgrades and CI (without the installed
-skills: `plumb skill edit`, `plumb skill maintain`).
+`plumb-discover`, `plumb-edit`, `plumb-maintain`) into the user-level skill folders of the agent
+hosts plumb knows, so every session in every repository has them. From now on, follow
+`plumb-edit` for every change to a document and `plumb-maintain` for schema changes, upgrades
+and CI (without the installed skills: `plumb skill edit`, `plumb skill maintain`).
 "#;
 
 /// The print ends with steps 8 to 10, in text and JSON.
@@ -387,11 +391,13 @@ fn files_below(dir: &Path) -> Vec<String> {
 }
 
 /// The installed paths, in output order (folders in byte order, then paths).
-const INSTALLED: [&str; 8] = [
+const INSTALLED: [&str; 10] = [
+    ".agents/skills/plumb-discover/SKILL.md",
     ".agents/skills/plumb-edit/SKILL.md",
     ".agents/skills/plumb-maintain/SKILL.md",
     ".agents/skills/plumb-onboard/SKILL.md",
     ".agents/skills/plumb-relate/SKILL.md",
+    ".claude/skills/plumb-discover/SKILL.md",
     ".claude/skills/plumb-edit/SKILL.md",
     ".claude/skills/plumb-maintain/SKILL.md",
     ".claude/skills/plumb-onboard/SKILL.md",
@@ -413,7 +419,7 @@ fn install_writes_both_folders_and_nothing_else() {
     assert_eq!(out.code, 0, "{}", out.stdout);
     assert_eq!(
         out.stdout,
-        format!("{}installed 4 skills in 2 folders\n", lines("written"))
+        format!("{}installed 5 skills in 2 folders\n", lines("written"))
     );
     assert_eq!(files_below(home.path()), INSTALLED);
     // Again: every file unchanged.
@@ -421,7 +427,7 @@ fn install_writes_both_folders_and_nothing_else() {
     assert_eq!(out.code, 0);
     assert_eq!(
         out.stdout,
-        format!("{}installed 4 skills in 2 folders\n", lines("unchanged"))
+        format!("{}installed 5 skills in 2 folders\n", lines("unchanged"))
     );
 }
 
@@ -434,6 +440,7 @@ fn installed_body_equals_the_print() {
     for (name, description) in [
         ("onboard", ONBOARD_DESCRIPTION),
         ("relate", RELATE_DESCRIPTION),
+        ("discover", DISCOVER_DESCRIPTION),
         ("edit", EDIT_DESCRIPTION),
         ("maintain", MAINTAIN_DESCRIPTION),
     ] {
@@ -478,14 +485,14 @@ fn install_and_check_json() {
             "errors": []
         })
     );
-    std::fs::remove_file(home.path().join(INSTALLED[1])).unwrap();
+    std::fs::remove_file(home.path().join(INSTALLED[2])).unwrap();
     let out = install(home.path(), &["--check", "--format", "json"]);
     assert_eq!(out.code, 1);
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     let files: Vec<serde_json::Value> = INSTALLED
         .iter()
         .enumerate()
-        .map(|(i, p)| json!({"path": p, "action": if i == 1 { "missing" } else { "unchanged" }}))
+        .map(|(i, p)| json!({"path": p, "action": if i == 2 { "missing" } else { "unchanged" }}))
         .collect();
     assert_eq!(
         v,
@@ -547,10 +554,12 @@ fn check_finds_changed_missing_and_other_versions() {
     assert_eq!(out.code, 1);
     assert_eq!(
         out.stdout,
-        "unchanged .agents/skills/plumb-edit/SKILL.md
+        "unchanged .agents/skills/plumb-discover/SKILL.md
+unchanged .agents/skills/plumb-edit/SKILL.md
 unchanged .agents/skills/plumb-maintain/SKILL.md
 differs .agents/skills/plumb-onboard/SKILL.md
 missing .agents/skills/plumb-relate/SKILL.md
+unchanged .claude/skills/plumb-discover/SKILL.md
 differs .claude/skills/plumb-edit/SKILL.md
 unchanged .claude/skills/plumb-maintain/SKILL.md
 unchanged .claude/skills/plumb-onboard/SKILL.md
@@ -563,15 +572,17 @@ the installed skills differ from this plumb: run `plumb skill --install`
     let out = install(h, &[]);
     assert_eq!(
         out.stdout,
-        "unchanged .agents/skills/plumb-edit/SKILL.md
+        "unchanged .agents/skills/plumb-discover/SKILL.md
+unchanged .agents/skills/plumb-edit/SKILL.md
 unchanged .agents/skills/plumb-maintain/SKILL.md
 written .agents/skills/plumb-onboard/SKILL.md
 written .agents/skills/plumb-relate/SKILL.md
+unchanged .claude/skills/plumb-discover/SKILL.md
 written .claude/skills/plumb-edit/SKILL.md
 unchanged .claude/skills/plumb-maintain/SKILL.md
 unchanged .claude/skills/plumb-onboard/SKILL.md
 unchanged .claude/skills/plumb-relate/SKILL.md
-installed 4 skills in 2 folders
+installed 5 skills in 2 folders
 "
     );
     assert_eq!(install(h, &["--check"]).code, 0);
@@ -607,11 +618,13 @@ fn removes_skills_no_longer_shipped() {
     assert_eq!(
         out.stdout,
         "remove .agents/skills/plumb-alpha/SKILL.md
+missing .agents/skills/plumb-discover/SKILL.md
 missing .agents/skills/plumb-edit/SKILL.md
 missing .agents/skills/plumb-maintain/SKILL.md
 missing .agents/skills/plumb-onboard/SKILL.md
 missing .agents/skills/plumb-relate/SKILL.md
 remove .agents/skills/plumb-zeta/SKILL.md
+missing .claude/skills/plumb-discover/SKILL.md
 missing .claude/skills/plumb-edit/SKILL.md
 missing .claude/skills/plumb-maintain/SKILL.md
 missing .claude/skills/plumb-onboard/SKILL.md
@@ -624,16 +637,18 @@ the installed skills differ from this plumb: run `plumb skill --install`
     assert_eq!(
         out.stdout,
         "removed .agents/skills/plumb-alpha/SKILL.md
+written .agents/skills/plumb-discover/SKILL.md
 written .agents/skills/plumb-edit/SKILL.md
 written .agents/skills/plumb-maintain/SKILL.md
 written .agents/skills/plumb-onboard/SKILL.md
 written .agents/skills/plumb-relate/SKILL.md
 removed .agents/skills/plumb-zeta/SKILL.md
+written .claude/skills/plumb-discover/SKILL.md
 written .claude/skills/plumb-edit/SKILL.md
 written .claude/skills/plumb-maintain/SKILL.md
 written .claude/skills/plumb-onboard/SKILL.md
 written .claude/skills/plumb-relate/SKILL.md
-installed 4 skills in 2 folders
+installed 5 skills in 2 folders
 "
     );
     let mut want: Vec<String> = INSTALLED.iter().map(|s| s.to_string()).collect();

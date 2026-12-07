@@ -106,8 +106,11 @@ Every host's post-edit output ends, per edited document with a usable ID in inpu
 Semantic candidates: `plumb related policy-retention` (skill `discover`).
 ```
 
-after any truncation notice; exit code, decision, `truncated` and `omitted` unchanged; no line
-for a file without a usable ID.
+after any truncation notice; the cap keeps room for the lines, so near the cap the capped part
+keeps fewer entries (counted by its notice); exit code and decision unchanged; no line for a file
+without a usable ID. When the lines would take more than a quarter of the cap, one line replaces
+them: ``Semantic candidates: `plumb related <id>` for each of the N edited documents (skill
+`discover`).``
 
 ## Shipped skill
 

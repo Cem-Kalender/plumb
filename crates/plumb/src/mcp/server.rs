@@ -24,7 +24,7 @@ pub const PROTOCOL_VERSION: &str = "2025-11-25";
 /// The fixed sentences of `initialize.instructions` when the root resolves to a corpus (002
 /// contracts/mcp.md, plus 003 contracts/mcp.md: coverage, and what impact, requirements and
 /// stale cover; plus 009 FR-041: the `skill` tool).
-pub const INSTRUCTIONS: &str = "Before changing an item of the knowledge base, call `requirements` to see what it must stay consistent with. Before you finish, call `check` and resolve what it reports. For 'which X have no path to any Y' questions call coverage; impact, requirements and stale cover declared references only. The `skill` tool returns plumb's workflow skills (onboard, relate, edit, maintain).";
+pub const INSTRUCTIONS: &str = "Before changing an item of the knowledge base, call `requirements` to see what it must stay consistent with. Before you finish, call `check` and resolve what it reports. For 'which X have no path to any Y' questions call coverage; impact, requirements and stale cover declared references only. The `skill` tool returns plumb's workflow skills (onboard, relate, discover, edit, maintain).";
 
 /// `initialize.instructions` when the root resolves to no corpus (009 FR-041,
 /// contracts/mcp.md).
