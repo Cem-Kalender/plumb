@@ -402,3 +402,138 @@ fn no_heading_hint_names_the_closest_heading() {
     assert_eq!(r.rule, "anchor.no-heading");
     assert!(r.hint.contains("\"Retention periods\""), "{}", r.hint);
 }
+
+/// The fixture with `toml` appended to its schema and `files` written over it (review
+/// 010-us1-1 item 2: inputs for the refusals that are not rows of the spec table).
+fn variant(toml: &str, files: &[(&str, &str)]) -> Corpus {
+    let base = load_fixture(FIXTURE);
+    let text = std::fs::read_to_string(fixture_dir(FIXTURE).join("plumb.toml")).unwrap();
+    let schema = plumb_core::schema::parse_schema(&format!("{text}{toml}")).unwrap();
+    let mut c = Corpus::new(schema);
+    for (p, t) in base.files() {
+        c.insert_file(p.clone(), t);
+    }
+    for (p, t) in files {
+        c.insert_file(RelPath::new(p).unwrap(), t);
+    }
+    c
+}
+
+/// The refusal of a run as (rule, path, line, value), checked to write nothing.
+fn refused(run: &AnchorRun) -> (String, Option<String>, Option<u32>, String) {
+    assert!(run.plan.is_empty(), "a refusal writes nothing");
+    let r = run.result.refused.as_ref().expect("refused");
+    assert!(!r.hint.is_empty());
+    (
+        r.rule.to_string(),
+        r.path.as_ref().map(|p| p.to_string()),
+        r.line,
+        r.value.clone(),
+    )
+}
+
+/// An existing anchor marker under the heading whose anchor is not valid (`Bad_X`): refused as
+/// `anchor.format` at the marker's line with the anchor as written; nothing is added beside it.
+#[test]
+fn invalid_existing_marker_is_refused_as_anchor_format() {
+    let c = variant(
+        "",
+        &[(
+            "policies/bad.md",
+            "---\nid: policy-bad\ntype: policy\ntitle: Bad\n---\n\n# Bad\n\n## Broken\n\
+             <!-- plumb:anchor Bad_X -->\n\nText.\n",
+        )],
+    );
+    for name in [None, Some("broken")] {
+        let req = AnchorRequest {
+            scope: "policy-bad",
+            heading: "Broken",
+            anchor: name,
+            ..AnchorRequest::default()
+        };
+        assert_eq!(
+            refused(&anchor(&c, &req)),
+            (
+                "anchor.format".to_string(),
+                Some("policies/bad.md".to_string()),
+                Some(10),
+                "Bad_X".to_string()
+            ),
+            "{name:?}"
+        );
+    }
+}
+
+/// A finding the anchor would introduce refuses under its own rule, located on disk: the new
+/// anchor activates a hard reference from a regulation to the section, which a `forbid`
+/// constraint rejects (`constraint.forbid` at the reference in the frontmatter, line 7).
+#[test]
+fn activated_reference_breaking_a_forbid_constraint_is_refused_under_its_rule() {
+    let c = variant(
+        "\n[[constraints]]\ndescription = \"Regulations never depend on policies.\"\n\
+         from = \"regulation\"\nto = \"policy\"\nselector = \"class:hard\"\nforbid = true\n",
+        &[(
+            "regulations/storage-act.md",
+            "---\nid: reg-storage-act\ntype: regulation\ntitle: Storage act\nrefs:\n  \
+             implements:\n    - policy-retention#retention-periods\n---\n\n# Storage act\n\n\
+             Records are kept for at least five years.\n",
+        )],
+    );
+    let req = AnchorRequest {
+        scope: "policy-retention",
+        heading: "Retention periods",
+        ..AnchorRequest::default()
+    };
+    let run = anchor(&c, &req);
+    assert_eq!(
+        refused(&run),
+        (
+            "constraint.forbid".to_string(),
+            Some("regulations/storage-act.md".to_string()),
+            Some(7),
+            "policy-retention#retention-periods".to_string()
+        )
+    );
+    assert!(
+        run.result
+            .refused
+            .unwrap()
+            .hint
+            .contains("nothing was changed")
+    );
+}
+
+/// The same in the edited file: the activated reference is declared below the new marker, so
+/// after the insert it would be one line later; the refusal names its line on disk (17).
+#[test]
+fn introduced_finding_in_the_edited_file_names_its_line_on_disk() {
+    let base = load_fixture(FIXTURE);
+    let path = RelPath::new("policies/retention.md").unwrap();
+    let text = base.files()[&path].replace(
+        "<!-- plumb:anchor retention -->\n",
+        "<!-- plumb:anchor retention -->\n<!-- plumb:implements policy-retention#retention-periods -->\n",
+    );
+    assert_eq!(
+        text.lines().nth(16),
+        Some("<!-- plumb:implements policy-retention#retention-periods -->")
+    );
+    let c = variant(
+        "\n[[constraints]]\ndescription = \"Policies never depend on policies.\"\n\
+         from = \"policy\"\nto = \"policy\"\nselector = \"class:hard\"\nforbid = true\n",
+        &[("policies/retention.md", &text)],
+    );
+    let req = AnchorRequest {
+        scope: "policy-retention",
+        heading: "Retention periods",
+        ..AnchorRequest::default()
+    };
+    assert_eq!(
+        refused(&anchor(&c, &req)),
+        (
+            "constraint.forbid".to_string(),
+            Some("policies/retention.md".to_string()),
+            Some(17),
+            "policy-retention#retention-periods".to_string()
+        )
+    );
+}

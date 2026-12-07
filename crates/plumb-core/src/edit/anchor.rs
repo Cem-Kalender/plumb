@@ -55,7 +55,8 @@ pub struct AnchorRequest<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct AnchorResult {
-    /// `<id>#<anchor>`; `null` on refusal.
+    /// `<id>#<anchor>`; `null` on refusal; always present.
+    #[cfg_attr(feature = "json-schema", schemars(required, extend("type" = ["string", "null"])))]
     pub address: Option<String>,
     /// The file of the heading (absent on refusal).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -109,16 +110,6 @@ pub struct AnchorRun {
 
 /// FR-004: the most bytes a derived name has before the schema's own limit.
 pub const NAME_MAX: usize = 48;
-
-/// The refusal codes of `plumb anchor` that are not validation rules (010 FR-061).
-pub const REFUSAL_CODES: [&str; 6] = [
-    "anchor.no-document",
-    "anchor.no-heading",
-    "anchor.ambiguous-heading",
-    "anchor.not-a-section",
-    "anchor.name-required",
-    "anchor.exists",
-];
 
 const NO_DOCUMENT: &str = "anchor.no-document";
 const NO_HEADING: &str = "anchor.no-heading";
@@ -244,10 +235,11 @@ fn headings(text: &str, managed: Option<&Range<usize>>) -> Vec<Head> {
     out
 }
 
-/// A word of a shell command line, single-quoted when it contains anything but
-/// `[A-Za-z0-9#/._:=@+-]` (the quoting of the commands plumb prints, as `mentions`').
+/// A word of a shell command line: plain when every byte is in `[A-Za-z0-9#/._:=@+-]` and the
+/// first is not `#` or `-` (a comment or an option), single-quoted otherwise.
 fn shell_word(s: &str) -> String {
     let plain = !s.is_empty()
+        && !s.starts_with(['#', '-'])
         && s.bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"#/._:=@+-".contains(&c));
     if plain {
@@ -257,17 +249,34 @@ fn shell_word(s: &str) -> String {
     }
 }
 
-/// `plumb anchor <scope> <heading> --line <n> [--anchor <name>]`.
-fn command(req: &AnchorRequest<'_>, line: u32) -> String {
-    let mut c = format!(
-        "plumb anchor {} {} --line {line}",
-        shell_word(req.scope),
-        shell_word(req.heading)
-    );
-    if let Some(a) = req.anchor {
+/// Every `plumb anchor` command plumb prints (candidates, hints, `plumb related`): the options
+/// first, then `--`, then the scope and the heading, each a [`shell_word`], so any heading text
+/// (one starting with `-` or `#` included) runs as printed:
+/// `plumb anchor [--line <n>] [--anchor <name>] -- <scope> <heading>`.
+pub fn anchor_command(
+    scope: &str,
+    heading: &str,
+    line: Option<u32>,
+    anchor: Option<&str>,
+) -> String {
+    let mut c = String::from("plumb anchor");
+    if let Some(n) = line {
+        c.push_str(&format!(" --line {n}"));
+    }
+    if let Some(a) = anchor {
         c.push_str(&format!(" --anchor {}", shell_word(a)));
     }
+    c.push_str(&format!(
+        " -- {} {}",
+        shell_word(scope),
+        shell_word(heading)
+    ));
     c
+}
+
+/// The candidate command of an ambiguous heading: the request with `--line <n>`.
+fn command(req: &AnchorRequest<'_>, line: u32) -> String {
+    anchor_command(req.scope, req.heading, Some(line), req.anchor)
 }
 
 fn refusal(
@@ -574,10 +583,17 @@ fn plan(
     let applied_parsed = applied.parse();
     let after = validate_parsed(&applied, &applied_parsed).result.findings;
     if let Some(f) = introduced(&before, &after).first() {
+        // Located on disk: a line of the edited file after the marker is one line earlier
+        // there; a finding on the marker itself names the heading it would anchor.
+        let line = match f.line {
+            n if f.path != *path || n < marker_line => n,
+            n if n == marker_line => h.line,
+            n => n - 1,
+        };
         return Err(refusal(
             f.rule.as_str(),
             Some(&f.path),
-            Some(f.line),
+            Some(line),
             &f.value,
             format!(
                 "the anchor would make validation report: {} (fix: {}); nothing was changed",
@@ -585,15 +601,12 @@ fn plan(
             ),
         ));
     }
-    let read_back = applied_parsed
-        .documents
-        .iter()
-        .filter(|x| x.path == *path)
-        .flat_map(|x| x.sections.iter())
-        .any(|s| {
-            s.anchor.as_str() == name && s.heading_line == h.line && s.anchor_line == marker_line
-        });
-    if !read_back {
+    // Internal check, unreachable from any input: the marker is a whole line directly after
+    // the heading's last line (its underline for setext), and that heading is never nested
+    // (FR-002), so the line starts an HTML comment block at the top level that the parser reads
+    // as the heading's anchor. Kept so that a future parser change refuses rather than writes a
+    // marker that anchors nothing (unit test `read_back_*`).
+    if !read_back(&applied_parsed, path, &name, h.line, marker_line) {
         return Err(refusal(
             "marker.misplaced",
             Some(path),
@@ -613,6 +626,27 @@ fn plan(
         },
         plan,
     ))
+}
+
+/// The anchor `name` reads back from `parsed` as the section of the heading on `heading_line`
+/// in `path`, its marker on `marker_line`.
+fn read_back(
+    parsed: &Parsed,
+    path: &RelPath,
+    name: &str,
+    heading_line: u32,
+    marker_line: u32,
+) -> bool {
+    parsed
+        .documents
+        .iter()
+        .filter(|x| x.path == *path)
+        .flat_map(|x| x.sections.iter())
+        .any(|s| {
+            s.anchor.as_str() == name
+                && s.heading_line == heading_line
+                && s.anchor_line == marker_line
+        })
 }
 
 /// FR-002 without a candidate: a heading with the text inside a container, else at level 1,
@@ -674,13 +708,9 @@ fn no_candidate(
     refusal(NO_HEADING, Some(path), req.line, req.heading, hint)
 }
 
-/// `plumb anchor <scope> <heading>` for another heading text.
+/// `plumb anchor -- <scope> <heading>` for another heading text.
 fn command_plain(req: &AnchorRequest<'_>, heading: &str) -> String {
-    format!(
-        "plumb anchor {} {}",
-        shell_word(req.scope),
-        shell_word(heading)
-    )
+    anchor_command(req.scope, heading, None, None)
 }
 
 #[cfg(test)]
@@ -746,5 +776,39 @@ mod tests {
                 (2, 14, 14, Some("c d"), false),
             ]
         );
+    }
+
+    /// The internal read-back check of the write (no input reaches its refusal): it accepts
+    /// only the written name, under the heading, on the written line.
+    #[test]
+    fn read_back_accepts_only_the_written_anchor() {
+        let schema = crate::schema::parse_schema(
+            "schema_version = 1\n[doc_types.note]\ndescription = \"N.\"\nid_prefix = \"note\"\n\
+             dir = \".\"\n[ref_types.see-also]\ndescription = \"R.\"\nclass = \"soft\"\n",
+        )
+        .unwrap();
+        let mut c = Corpus::new(schema);
+        let p = RelPath::new("a.md").unwrap();
+        let q = RelPath::new("b.md").unwrap();
+        c.insert_file(
+            p.clone(),
+            "---\nid: note-a\ntype: note\n---\n# A\n\n## S\n<!-- plumb:anchor s -->\n",
+        );
+        c.insert_file(
+            q.clone(),
+            "---\nid: note-b\ntype: note\n---\n# B\n\n## S\n\n<!-- plumb:anchor s -->\n",
+        );
+        let parsed = c.parse();
+        assert!(read_back(&parsed, &p, "s", 7, 8));
+        assert!(!read_back(&parsed, &p, "s", 7, 9), "another line");
+        assert!(!read_back(&parsed, &p, "t", 7, 8), "another name");
+        // The parser reads a marker after a blank line as the heading's too; it is still not
+        // the marker written on the line after the heading.
+        assert!(read_back(&parsed, &q, "s", 7, 9));
+        assert!(
+            !read_back(&parsed, &q, "s", 7, 8),
+            "not on the written line"
+        );
+        assert!(!read_back(&parsed, &q, "s", 5, 9), "another heading");
     }
 }

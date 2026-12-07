@@ -38,7 +38,7 @@
       "type": "object",
       "properties": {
         "address": {
-          "description": "`<id>#<anchor>`; `null` on refusal.",
+          "description": "`<id>#<anchor>`; `null` on refusal; always present.",
           "type": [
             "string",
             "null"
@@ -81,6 +81,7 @@
         }
       },
       "required": [
+        "address",
         "created"
       ]
     },

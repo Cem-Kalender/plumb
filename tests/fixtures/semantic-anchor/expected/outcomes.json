@@ -30,8 +30,8 @@
     "A6": {
       "steps": [{"scope": "policy-retention", "heading": "Exceptions"}],
       "refused": {"rule": "anchor.ambiguous-heading", "path": "policies/retention.md", "line": 25, "value": "Exceptions", "candidates": [
-        {"line": 25, "command": "plumb anchor policy-retention Exceptions --line 25"},
-        {"line": 29, "command": "plumb anchor policy-retention Exceptions --line 29"}
+        {"line": 25, "command": "plumb anchor --line 25 -- policy-retention Exceptions"},
+        {"line": 29, "command": "plumb anchor --line 29 -- policy-retention Exceptions"}
       ]}
     },
     "A7": {

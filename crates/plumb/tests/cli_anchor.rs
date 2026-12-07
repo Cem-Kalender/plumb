@@ -144,8 +144,8 @@ fn a06_text_and_json() {
     assert_eq!(
         o.stdout,
         "refused: anchor.ambiguous-heading policies/retention.md:25 \"Exceptions\"\n\
-         \x20 plumb anchor policy-retention Exceptions --line 25\n\
-         \x20 plumb anchor policy-retention Exceptions --line 29\n"
+         \x20 plumb anchor --line 25 -- policy-retention Exceptions\n\
+         \x20 plumb anchor --line 29 -- policy-retention Exceptions\n"
     );
     let o = plumb(&kb, true, &["anchor", "policy-retention", "Exceptions"]);
     assert_eq!(o.code, 1);
@@ -157,8 +157,8 @@ fn a06_text_and_json() {
         envelope(json!({"address": null, "created": false, "refused": {
             "rule": "anchor.ambiguous-heading", "path": "policies/retention.md", "line": 25,
             "value": "Exceptions", "hint": hint, "candidates": [
-                {"line": 25, "command": "plumb anchor policy-retention Exceptions --line 25"},
-                {"line": 29, "command": "plumb anchor policy-retention Exceptions --line 29"}]}}))
+                {"line": 25, "command": "plumb anchor --line 25 -- policy-retention Exceptions"},
+                {"line": 29, "command": "plumb anchor --line 29 -- policy-retention Exceptions"}]}}))
     );
     assert_eq!(read(&kb, RETENTION), original, "nothing written");
 }
@@ -374,4 +374,133 @@ fn mcp_anchor_equals_the_cli() {
         );
         drop((ta, tb));
     }
+}
+
+/// `sh -c <command>` in `kb` with the built `plumb` first on `PATH`.
+fn sh(kb: &Path, command: &str) -> std::process::Output {
+    let bin = Path::new(env!("CARGO_BIN_EXE_plumb")).parent().unwrap();
+    let path = std::env::join_paths(std::iter::once(bin.to_path_buf()).chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .unwrap();
+    std::process::Command::new("sh")
+        .arg("-c")
+        .arg(command)
+        .current_dir(kb)
+        .env("PATH", path)
+        .output()
+        .unwrap()
+}
+
+/// Review 010-us1-1 item 1: every printed `plumb anchor` command runs as printed, whatever the
+/// heading text: options, then `--`, then scope and heading, a word starting with `-` or `#`
+/// quoted. Two headings `-v`, two `#tags` and two with a quote and a space give candidate
+/// commands (text and JSON); each runs through `sh -c` and anchors its heading.
+#[test]
+fn printed_commands_run_as_printed() {
+    for (heading, first) in [
+        ("-v", "plumb anchor --line 9 -- policy-odd '-v'"),
+        ("#tags", "plumb anchor --line 9 -- policy-odd '#tags'"),
+        (
+            "it's -x",
+            "plumb anchor --line 9 -- policy-odd 'it'\\''s -x'",
+        ),
+    ] {
+        let (_t, kb) = project();
+        let odd = format!(
+            "---\nid: policy-odd\ntype: policy\ntitle: Odd headings\n---\n\n# Odd headings\n\n\
+             ## {heading}\n\nFirst.\n\n## {heading}\n\nSecond.\n"
+        );
+        std::fs::write(kb.join("policies/odd.md"), &odd).unwrap();
+        let o = plumb(&kb, false, &["anchor", "--", "policy-odd", heading]);
+        assert_eq!(o.code, 1, "{heading}: {}{}", o.stdout, o.stderr);
+        let text: Vec<&str> = o.stdout.lines().skip(1).map(str::trim).collect();
+        let v = json_of(&plumb(&kb, true, &["anchor", "--", "policy-odd", heading]));
+        let json: Vec<&str> = v["result"]["refused"]["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["command"].as_str().unwrap())
+            .collect();
+        assert_eq!(text, json, "{heading}");
+        assert_eq!(text[0], first, "{heading}");
+        assert_eq!(text.len(), 2, "{heading}");
+        for (c, line) in text.iter().zip([10, 14]) {
+            // Each candidate as printed, on the file as it was printed for.
+            std::fs::write(kb.join("policies/odd.md"), &odd).unwrap();
+            let out = sh(&kb, c);
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                out.status.success(),
+                "{c}: {stdout}{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            assert!(stdout.starts_with("anchored policy-odd#"), "{c}: {stdout}");
+            assert!(
+                stdout.contains(&format!("(policies/odd.md:{line})")),
+                "{c}: {stdout}"
+            );
+        }
+    }
+}
+
+/// The closest-heading hint of `anchor.no-heading` names a command that runs as printed.
+#[test]
+fn no_heading_hint_runs_as_printed() {
+    let (_t, kb) = project();
+    std::fs::write(
+        kb.join("policies/odd.md"),
+        "---\nid: policy-odd\ntype: policy\ntitle: Odd headings\n---\n\n# Odd headings\n\n\
+         ## -verbose mode\n\nText.\n",
+    )
+    .unwrap();
+    let v = json_of(&plumb(
+        &kb,
+        true,
+        &["anchor", "--", "policy-odd", "-verbose mod"],
+    ));
+    assert_eq!(v["result"]["refused"]["rule"], "anchor.no-heading");
+    let hint = v["result"]["refused"]["hint"].as_str().unwrap();
+    let c = &hint[hint
+        .find("plumb anchor")
+        .unwrap_or_else(|| panic!("no command in {hint}"))..];
+    assert_eq!(c, "plumb anchor -- policy-odd '-verbose mode'");
+    let out = sh(&kb, c);
+    assert!(
+        out.status.success(),
+        "{c}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// Row A15 with `[anchor] max_len = 10` (below FR-004's 48): the long heading's name is cut to
+/// 10 bytes at a hyphen (`retention`), which is taken, and the suffixed name is cut again so
+/// that it fits (`retentio-2`); `validate` reports no new finding.
+#[test]
+fn a15_small_max_len_cuts_the_name_and_its_suffix() {
+    let (_t, kb) = project();
+    let toml = std::fs::read_to_string(kb.join("plumb.toml")).unwrap();
+    assert!(toml.contains("max_len = 60\n"));
+    std::fs::write(
+        kb.join("plumb.toml"),
+        toml.replace("max_len = 60\n", "max_len = 10\n"),
+    )
+    .unwrap();
+    let before = findings(&kb);
+    let heading =
+        "Retention schedule for scanned paper records held offsite by the storage vendors";
+    let o = plumb(&kb, false, &["anchor", "policy-retention", heading]);
+    assert_eq!(o.code, 0, "{}{}", o.stdout, o.stderr);
+    assert_eq!(
+        o.stdout,
+        "anchored policy-retention#retentio-2 (policies/retention.md:51)\n"
+    );
+    assert_eq!(
+        String::from_utf8(read(&kb, RETENTION))
+            .unwrap()
+            .lines()
+            .nth(50),
+        Some("<!-- plumb:anchor retentio-2 -->")
+    );
+    no_new_finding(&before, &findings(&kb));
 }
