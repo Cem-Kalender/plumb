@@ -25,6 +25,15 @@ ID and produce nothing. 009's fixtures (refresh 2026-12-02): `draft-schema/*` wr
 repeats the survey on parsed corpora and records derived differences (counts, `next_step`,
 `impact`/`requirements` lists).
 
+T002 (2026-12-07, on 0.1.6 code, parsed corpora): the table is confirmed, 13 occurrences, no
+other; the list with sources, hints and derived counts is `crates/plumb/tests/guard_008.expected`
+(`mentions-basic`'s hint is `rules/alpha.md`, every `Docs/Decisions.md` hint `docs/decisions.md`,
+`missing.md`'s none; no `next_step` changes). `agent-ready`, surveyed at every `mentions` and
+`status` call of `agent_ready_e2e.rs`, has one C4 occurrence: `services/billing/docs/api.md`
+`` `docs/runbook.md` `` in the relate scenario before it adds `path_roots` (the `before`
+listing, whose assertion checks only the absence of four mentions and still holds). Every
+asserted mention summary and `judgments/review.jsonl` are unchanged.
+
 **Alternatives**: unranked readings (undo 007's declared roots; rejected); literal `%` matching (a
 link that works in every renderer would be unresolved); link destinations read file-relative only
 (root-relative destinations in instruction files would become unresolved).
