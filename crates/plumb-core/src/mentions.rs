@@ -536,6 +536,17 @@ struct PathHit {
     text: String,
 }
 
+impl PathHit {
+    /// 008 FR-013: its not-a-link key (source, `path:`, text), as [`path_key`].
+    fn key(&self) -> crate::notlinks::OwnedKey {
+        (
+            self.source.as_str().to_string(),
+            crate::notlinks::PATH_TARGET.to_string(),
+            self.text.clone(),
+        )
+    }
+}
+
 /// 008 FR-025 (contracts/schema-toml.md `citation.ambiguous`): an ambiguous key occurrence
 /// with a candidate of a numbering with `ambiguous = "finding"`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -765,6 +776,41 @@ pub struct MentionIndex<'a> {
     strict_paths: bool,
     /// 008 US3: the regions of every numbering's `binds` (empty without the key).
     bindings: crate::bindings::Bindings,
+    /// The keys of [`Self::punct_names`], [`Self::folded_first`] and [`Self::folded_inner`],
+    /// for the scanner's test at every character.
+    punct_keys: CharKeys,
+    folded_first_keys: CharKeys,
+    folded_inner_keys: CharKeys,
+}
+
+/// A set of characters, ASCII ones in a bitmap: the scanner tests every character of the text
+/// against the first characters of the names.
+#[derive(Clone, Debug, Default)]
+struct CharKeys {
+    ascii: u128,
+    other: BTreeSet<char>,
+}
+
+impl CharKeys {
+    fn new(keys: impl Iterator<Item = char>) -> CharKeys {
+        let mut out = CharKeys::default();
+        for c in keys {
+            if c.is_ascii() {
+                out.ascii |= 1 << u32::from(c);
+            } else {
+                out.other.insert(c);
+            }
+        }
+        out
+    }
+
+    fn contains(&self, c: char) -> bool {
+        if c.is_ascii() {
+            self.ascii >> u32::from(c) & 1 == 1
+        } else {
+            self.other.contains(&c)
+        }
+    }
 }
 
 fn is_token_char(c: char) -> bool {
@@ -1487,6 +1533,9 @@ impl<'a> MentionIndex<'a> {
             && folded_first.is_empty()
             && terms.is_empty();
         MentionIndex {
+            punct_keys: CharKeys::new(punct_names.keys().copied()),
+            folded_first_keys: CharKeys::new(folded_first.keys().copied()),
+            folded_inner_keys: CharKeys::new(folded_inner.keys().copied()),
             corpus,
             parsed,
             ids,
@@ -1571,17 +1620,23 @@ impl<'a> MentionIndex<'a> {
     fn path_status(&self, u: &PathHit) -> CitationStatus {
         let dismissed = !self.strict_paths && !self.dismissals.is_empty() && {
             crate::work::lookup(self.dismissals.len());
-            self.dismissals.contains(&(
-                u.source.as_str().to_string(),
-                crate::notlinks::PATH_TARGET.to_string(),
-                u.text.clone(),
-            ))
+            self.dismissals.contains(&u.key())
         };
         if dismissed {
             CitationStatus::Dismissed
         } else {
             CitationStatus::Open
         }
+    }
+
+    /// 008 FR-012: the output form of the unresolved paths `hits`, sorted.
+    fn unresolved_listing<'h>(
+        &self,
+        hits: impl Iterator<Item = &'h PathHit>,
+    ) -> Vec<UnresolvedPath> {
+        let mut out: Vec<UnresolvedPath> = hits.map(|u| self.unresolved_path(u)).collect();
+        out.sort();
+        out
     }
 
     /// 008 FR-012, FR-013: the output form of an unresolved path, with its status (a
@@ -1955,21 +2010,28 @@ impl<'a> MentionIndex<'a> {
                         next_key += 1;
                     }
                 }
-                let token_start = is_token_char(c) && !before.is_some_and(is_token_char);
-                let word_start = c.is_alphanumeric() && !before.is_some_and(char::is_alphanumeric);
-                let punct = has_punct && !is_token_char(c) && self.punct_names.contains_key(&c);
+                let c_token = is_token_char(c);
                 let after_token = before.is_some_and(is_token_char);
+                let token_start = c_token && !after_token;
+                let word_start = c.is_alphanumeric() && !before.is_some_and(char::is_alphanumeric);
+                let punct = has_punct && !c_token && self.punct_keys.contains(c);
                 // Right after a token character only the bucket's values that start with
                 // another character can match ([`MentionIndex::folded_inner`]).
-                let folded = has_folded
-                    && c.to_lowercase().next().is_some_and(|l| {
-                        let l = final_sigma(l);
-                        if after_token {
-                            self.folded_inner.contains_key(&l)
-                        } else {
-                            self.folded_first.contains_key(&l)
-                        }
-                    });
+                let folded = has_folded && {
+                    let keys = if after_token {
+                        &self.folded_inner_keys
+                    } else {
+                        &self.folded_first_keys
+                    };
+                    // An ASCII character lowercases to one ASCII character (never `ς`).
+                    if c.is_ascii() {
+                        keys.contains(c.to_ascii_lowercase())
+                    } else {
+                        c.to_lowercase()
+                            .next()
+                            .is_some_and(|l| keys.contains(final_sigma(l)))
+                    }
+                };
                 if !token_start && !word_start && !punct && !folded && here.is_empty() {
                     continue;
                 }
@@ -2931,12 +2993,8 @@ impl<'a> MentionIndex<'a> {
         let mut ambiguous_paths = Vec::new();
         let mut unresolved_paths = Vec::new();
         for di in 0..self.parsed.documents.len() {
-            let scan = self.scan_doc(di);
-            unresolved_paths.extend(
-                scan.unresolved
-                    .iter()
-                    .map(|u| (self.unresolved_path(u), di)),
-            );
+            let mut scan = self.scan_doc(di);
+            unresolved_paths.extend(std::mem::take(&mut scan.unresolved));
             let (ms, mut used) = self.classify_doc(di, &scan.hits);
             for &(bi, j) in &scan.self_selected {
                 used[self.marker_index(di, bi, j)] = Some(true);
@@ -2957,7 +3015,6 @@ impl<'a> MentionIndex<'a> {
         ambiguous.sort();
         ambiguous.dedup();
         ambiguous_paths.sort();
-        unresolved_paths.sort();
         Everything {
             mentions,
             unused,
@@ -3036,8 +3093,10 @@ struct Everything {
     ambiguous: Vec<AmbiguousKey>,
     /// 008: every ambiguous path with its document index, sorted.
     ambiguous_paths: Vec<(AmbiguousPath, usize)>,
-    /// 008: every unresolved path with its document index, sorted.
-    unresolved_paths: Vec<(UnresolvedPath, usize)>,
+    /// 008: every unresolved path as found (its document in [`PathHit::doc`]), unsorted; the
+    /// output form, with its hint, is built only where it is listed
+    /// ([`MentionIndex::unresolved_listing`]).
+    unresolved_paths: Vec<PathHit>,
 }
 
 fn undefined_key(u: &UndefinedCitation) -> (&RelPath, u32, u32, &str) {
@@ -3045,7 +3104,7 @@ fn undefined_key(u: &UndefinedCitation) -> (&RelPath, u32, u32, &str) {
 }
 
 /// The keys of the dismissed mentions and undefined citations (the records in use).
-fn dismissed(e: &Everything) -> BTreeSet<crate::notlinks::OwnedKey> {
+fn dismissed(index: &MentionIndex<'_>, e: &Everything) -> BTreeSet<crate::notlinks::OwnedKey> {
     e.mentions
         .iter()
         .filter(|(m, _)| m.status == MentionStatus::Dismissed)
@@ -3065,8 +3124,8 @@ fn dismissed(e: &Everything) -> BTreeSet<crate::notlinks::OwnedKey> {
         .chain(
             e.unresolved_paths
                 .iter()
-                .filter(|(u, _)| u.status == CitationStatus::Dismissed)
-                .map(|(u, _)| path_key(u)),
+                .filter(|u| index.path_status(u) == CitationStatus::Dismissed)
+                .map(PathHit::key),
         )
         .collect()
 }
@@ -3188,7 +3247,8 @@ pub fn strict_findings(corpus: &Corpus, parsed: &Parsed) -> StrictFindings {
 /// 006 FR-023: the keys of the records of `plumb.notlinks` that dismiss a current mention
 /// (`notlink --prune` keeps exactly these).
 pub fn dismissed_keys(corpus: &Corpus, parsed: &Parsed) -> BTreeSet<crate::notlinks::OwnedKey> {
-    dismissed(&MentionIndex::new(corpus, parsed).everything())
+    let index = MentionIndex::new(corpus, parsed);
+    dismissed(&index, &index.everything())
 }
 
 /// 006 FR-024: the status of the mention with key `(from, to, text)` (the best one when the
@@ -3372,11 +3432,12 @@ pub fn all_suggestions(
     corpus: &Corpus,
     parsed: &Parsed,
 ) -> (Vec<Mention>, Vec<UndefinedCitation>, Vec<UnresolvedPath>) {
-    let e = MentionIndex::new(corpus, parsed).everything();
+    let index = MentionIndex::new(corpus, parsed);
+    let e = index.everything();
     (
         e.mentions.into_iter().map(|(m, _)| m).collect(),
         e.undefined.into_iter().map(|(u, _)| u).collect(),
-        e.unresolved_paths.into_iter().map(|(u, _)| u).collect(),
+        index.unresolved_listing(e.unresolved_paths.iter()),
     )
 }
 
@@ -3456,7 +3517,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
     let everything = index.everything();
     // 006 FR-023: the records that dismiss no current mention (whole corpus), narrowed below.
     let unused_notlinks = if req.all {
-        crate::notlinks::unused(corpus, &dismissed(&everything))
+        crate::notlinks::unused(corpus, &dismissed(&index, &everything))
     } else {
         Vec::new()
     };
@@ -3497,18 +3558,21 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
     }
     // 008 FR-012: unresolved paths in the scope (by mentioning item), counted independently of
     // `all`; the dismissed ones listed only with `all`.
-    for (u, di) in everything.unresolved_paths {
-        if !in_scope(di, &u.source) {
+    let mut listed = Vec::new();
+    for u in &everything.unresolved_paths {
+        if !in_scope(u.doc, &u.source) {
             continue;
         }
-        match u.status {
+        let status = index.path_status(u);
+        match status {
             CitationStatus::Open => result.counts.unresolved_paths += 1,
             CitationStatus::Dismissed => result.counts.unresolved_dismissed += 1,
         }
-        if req.all || u.status == CitationStatus::Open {
-            result.unresolved_paths.push(u);
+        if req.all || status == CitationStatus::Open {
+            listed.push(u);
         }
     }
+    result.unresolved_paths = index.unresolved_listing(listed.into_iter());
     if req.all {
         let by_path: BTreeMap<&RelPath, usize> = parsed
             .documents
