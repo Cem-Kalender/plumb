@@ -170,7 +170,10 @@ fn no_subject_is_refused_with_exit_1() {
         o.stdout,
         "refused: related.no-subject \"proc-archiv\"\n  `proc-archiv` names no document or section with a usable ID; did you mean `proc-archive`? Pass a document ID, a section address `<id>#<anchor>` or a corpus file path\n"
     );
-    let v = json_of(&plumb(&kb, true, &["related", "notes/scratch.md"]));
+    // R24: a file without a usable ID is no subject, exit 1.
+    let o = plumb(&kb, true, &["related", "notes/scratch.md"]);
+    assert_eq!(o.code, 1);
+    let v = json_of(&o);
     assert_eq!(v["result"]["refused"]["rule"], "related.no-subject");
     assert_eq!(v["result"]["refused"]["value"], "notes/scratch.md");
     assert_eq!(v["result"]["entries"], json!([]));
@@ -577,4 +580,19 @@ fn shell_words(s: &str) -> Vec<String> {
         out.push(cur);
     }
     out
+}
+
+/// R22 through the CLI: a subject with no prose and no structure: an empty list, exit 0.
+#[test]
+fn r22_empty_list_exits_0() {
+    let (_t, kb) = project();
+    let o = plumb(&kb, false, &["related", "note-empty"]);
+    assert_eq!(o.code, 0);
+    assert_eq!(
+        o.stdout,
+        String::from("plumb related: no candidates for note-empty\n")
+            + "excluded: 0 linked, 0 not related   omitted: 0\n"
+            + LINK
+            + "reject:  plumb notlink note-empty <candidate> --related --reason <why>\n"
+    );
 }
