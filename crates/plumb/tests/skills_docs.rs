@@ -258,3 +258,133 @@ fn relate_inline_008_keys_parse() {
     assert!(parsed.mentions.headings.is_some());
     assert!(parsed.mentions.code_spans);
 }
+
+// --- 010 US2: the `discover` skill (spec FR-020–FR-026, SC-002) --------------------------------
+
+/// The one sentence `relate` and `onboard` point to `discover` with (FR-026).
+const DISCOVER_POINTER: &str =
+    "For relations the text does not state, follow `plumb skill discover`.";
+
+/// `text` with every run of whitespace (line breaks and list indentation) as one space.
+fn flat(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `needles` occur in `body` in this order (whitespace runs read as one space).
+fn in_order(name: &str, body: &str, needles: &[&str]) {
+    let body = &flat(body);
+    let mut at = 0;
+    for needle in needles {
+        match body[at..].find(needle) {
+            Some(i) => at += i + needle.len(),
+            None => panic!("{name}: {needle:?} missing or out of order after byte {at}:\n{body}"),
+        }
+    }
+}
+
+/// FR-020: the loop for a subject: stated connections first (`relate`), then the ranked
+/// candidates and the retriever recipe, then reading both ends.
+#[test]
+fn discover_states_the_loop() {
+    in_order(
+        "discover",
+        &skill("discover"),
+        &[
+            "a new or changed document",
+            "`plumb mentions <file or id>`",
+            "the `relate` skill",
+            "`plumb related <subject>`",
+            "retriever",
+            "`plumb sections`",
+            "Read both ends of each candidate",
+            "never decide from the score or the reasons alone",
+        ],
+    );
+}
+
+/// FR-021: the rubric's three classes; a link goes from the dependent side (source) to the side
+/// it depends on (target), whichever of the two is the subject; the reference type comes from
+/// the repository skill's descriptions, hard when a change in the target could make the source
+/// wrong.
+#[test]
+fn discover_states_the_rubric_and_the_direction() {
+    in_order(
+        "discover",
+        &skill("discover"),
+        &[
+            "**Reference**: one side's correctness depends on, implements, constrains or derives from the other",
+            "`plumb link <source> <reference type> <target>`",
+            "from the dependent side (source) to the side it depends on (target), whichever of the two is the subject",
+            "from the descriptions in the repository's own skill",
+            "a hard type when a change in the target could make the source wrong",
+            "**Plain mention**: the text names the other without depending on it",
+            "mention marker",
+            "**Topic only**: a similar subject without a dependency",
+            "reject",
+        ],
+    );
+}
+
+/// FR-022: the independent check: a verifier without the proposer's reasoning where the host
+/// supports subagents, else a separate self-check; a disagreement is never a link.
+#[test]
+fn discover_states_the_independent_check() {
+    in_order(
+        "discover",
+        &skill("discover"),
+        &[
+            "Where the host supports subagents",
+            "only the two addresses, both texts, the proposed reference type and the rubric",
+            "not your reasoning",
+            "confirms or rejects",
+            "Otherwise, re-read both ends against the rubric as a separate step",
+            "A disagreement is a rejection or a question for the user, never a link.",
+        ],
+    );
+}
+
+/// FR-023, FR-024: a section without an address is anchored with the printed command first; a
+/// rejection is recorded as a `related` not-a-link record.
+#[test]
+fn discover_states_anchor_and_rejection() {
+    in_order(
+        "discover",
+        &skill("discover"),
+        &[
+            "`address: null`",
+            "`anchor:` command",
+            "section addresses",
+            "so no agent proposes it again",
+            "`plumb notlink <subject> <candidate> --related --reason <why>`",
+            "`notlink.unknown`",
+            "need not be listed",
+        ],
+    );
+}
+
+/// FR-025: the reading budget, in priority order, and when to stop.
+#[test]
+fn discover_states_the_priority_order() {
+    in_order(
+        "discover",
+        &skill("discover"),
+        &[
+            "1. the subject's own candidates",
+            "2. documents `plumb coverage` reports as gaps",
+            "3. hubs: the documents with the most incoming references in `plumb graph`",
+            "Stop when the user's budget or the candidate list is exhausted, and report what you did not read.",
+        ],
+    );
+}
+
+/// FR-026: `relate` and `onboard` point to `discover` in one sentence, once; `discover` points
+/// back to `relate` for stated connections.
+#[test]
+fn relate_and_onboard_point_to_discover() {
+    for name in ["relate", "onboard"] {
+        let body = flat(&skill(name));
+        assert_eq!(body.matches(DISCOVER_POINTER).count(), 1, "{name}");
+        assert_eq!(body.matches("`plumb skill discover`").count(), 1, "{name}");
+    }
+    assert!(skill("discover").contains("the `relate` skill"));
+}

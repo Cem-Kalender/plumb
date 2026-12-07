@@ -61,7 +61,7 @@ fn skill_is_listed_with_and_without_a_corpus() {
             last["inputSchema"],
             json!({
                 "type": "object",
-                "properties": {"name": {"type": "string", "enum": ["onboard", "relate", "edit", "maintain"], "description": "The skill to return (plumb skill <name>)."}},
+                "properties": {"name": {"type": "string", "enum": ["onboard", "relate", "discover", "edit", "maintain"], "description": "The skill to return (plumb skill <name>)."}},
                 "required": ["name"],
                 "additionalProperties": false
             })
@@ -160,7 +160,7 @@ fn version_mismatch_line_precedes_the_body() {
 }
 
 /// The exemption from 002's caps never matters in practice: every shipped body stays under
-/// 9,000 characters.
+/// 9,000 characters (010 FR-026: `discover` and the tightened `relate` and `onboard` too).
 #[test]
 fn shipped_bodies_stay_under_the_text_cap() {
     for s in plumb_core::skills::list() {
@@ -169,11 +169,14 @@ fn shipped_bodies_stay_under_the_text_cap() {
     }
 }
 
-/// US3: every shipped skill, by name, is the text of `plumb skill <name>`.
+/// US3: every shipped skill, by name, is the text of `plumb skill <name>` (010: `discover`
+/// included, after `relate`).
 #[test]
 fn every_skill_is_served() {
     let d = dir(false);
-    let names = ["onboard", "relate", "edit", "maintain"];
+    let names = ["onboard", "relate", "discover", "edit", "maintain"];
+    let registered: Vec<&str> = plumb_core::skills::list().iter().map(|s| s.name).collect();
+    assert_eq!(registered, names);
     let calls: Vec<Value> = names
         .iter()
         .enumerate()

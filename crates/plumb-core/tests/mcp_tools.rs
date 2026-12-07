@@ -346,7 +346,7 @@ fn expected_inputs() -> Value {
                 "properties": {
                     "name": {
                         "type": "string",
-                        "enum": ["onboard", "relate", "edit", "maintain"],
+                        "enum": ["onboard", "relate", "discover", "edit", "maintain"],
                         "description": "The skill to return (plumb skill <name>)."
                     }
                 },
