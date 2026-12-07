@@ -216,7 +216,9 @@
         "path-root.unknown",
         "schema.draft",
         "numbering.unknown-bind",
-        "citation.ambiguous"
+        "citation.ambiguous",
+        "path.unresolved",
+        "path.ambiguous"
       ]
     },
     "Location": {

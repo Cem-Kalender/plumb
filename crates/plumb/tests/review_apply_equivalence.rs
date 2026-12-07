@@ -326,10 +326,11 @@ fn onboarding_path_and_name_decisions_equal_individual_calls() {
     );
     let review = review.join("\n") + "\n";
     let a = assert_equivalent("onboarding", &review, |_| {});
-    // What stays open is exactly the citations (US5): the `key` and `undefined` lines.
+    // What stays open is exactly the citations (US5): the `key` and `undefined` lines, and
+    // (008 C4) the `unresolved` path lines.
     let citations: BTreeSet<(String, String, String)> = decisions(&all)
         .iter()
-        .filter(|d| d["kind"] == "key" || d["kind"] == "undefined")
+        .filter(|d| d["kind"] == "key" || d["kind"] == "undefined" || d["kind"] == "unresolved")
         .map(|d| (s(d, "from").into(), s(d, "to").into(), s(d, "text").into()))
         .collect();
     assert_eq!(open_keys(a.path()), citations);

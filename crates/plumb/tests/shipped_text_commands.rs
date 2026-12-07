@@ -378,3 +378,72 @@ fn us3_texts() {
     assert_eq!(plumb_core::skills::list().len(), 4);
     assert_clean(failures);
 }
+
+/// The `link_command` of every candidate in `ambiguous_paths` and the `notlink_command` of every
+/// entry in `unresolved_paths` that `plumb mentions --all` prints for a corpus.
+fn path_commands(dir: &Path) -> Vec<String> {
+    let (code, v) = run_json(&["mentions", "--all"], dir);
+    assert_eq!(code, 0, "{v}");
+    let r = &v["result"];
+    let mut out = Vec::new();
+    for a in r["ambiguous_paths"].as_array().unwrap() {
+        for c in a["candidates"].as_array().unwrap() {
+            out.extend(c["link_command"].as_str().map(str::to_string));
+        }
+    }
+    if let Some(us) = r["unresolved_paths"].as_array() {
+        for u in us {
+            out.extend(u["notlink_command"].as_str().map(str::to_string));
+        }
+    }
+    out
+}
+
+/// 008 FR-046 (tasks.md T037): every `link_command` in `ambiguous_paths` and every
+/// `notlink_command` in `unresolved_paths` of the resolution-paths fixture (advisory and the
+/// strict variant) matches the CLI, and the commands the 008 skill text adds are found and
+/// checked (all skill bodies are checked by `shipped_skills`).
+#[test]
+fn resolution_paths_texts() {
+    let mut failures = Vec::new();
+    let fixture = repo_root().join("tests/fixtures/resolution-paths");
+    let advisory = path_commands(&fixture);
+    assert_eq!(
+        advisory
+            .iter()
+            .filter(|c| c.starts_with("plumb link "))
+            .count(),
+        3,
+        "{advisory:?}"
+    );
+    assert_eq!(
+        advisory
+            .iter()
+            .filter(|c| c.starts_with("plumb notlink "))
+            .count(),
+        7,
+        "{advisory:?}"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(&fixture, dir.path());
+    std::fs::copy(
+        fixture.join("variants/strict.toml"),
+        dir.path().join("plumb.toml"),
+    )
+    .unwrap();
+    // Under "finding" a path cannot be recorded as not a link: no notlink command.
+    let strict = path_commands(dir.path());
+    assert!(strict.len() == 3 && strict.iter().all(|c| c.starts_with("plumb link ")));
+    for c in advisory.iter().chain(&strict) {
+        match command(c) {
+            Some(m) => failures.extend(check(&m).err()),
+            None => failures.push(format!("`{c}` is not one command")),
+        }
+    }
+    let relate = plumb_core::skills::body("relate").unwrap();
+    let added = "plumb notlink <from> path: --text <text> --reason <why>";
+    let m = mentions(&relate);
+    let found = m.iter().find(|m| m.text == added).expect(added);
+    failures.extend(check(found).err());
+    assert_clean(failures);
+}

@@ -29,7 +29,7 @@ the lead's confidentiality grep before every commit.
 
 ## Phase 1: Setup
 
-- [ ] T001 `crates/plumb/tests/guard_008.rs` and `guard_008.golden`, blessed on unchanged code
+- [x] T001 `crates/plumb/tests/guard_008.rs` and `guard_008.golden`, blessed on unchanged code
   (`PLUMB_GUARD_008_BLESS=1`, as `guard_007`): for every pre-008 fixture corpus (`tests/fixtures/**`
   with a `plumb.toml`, `resolution-*` excluded) the JSON output and exit code of `validate`,
   `graph`, `mentions --all`, `status`, `guide` and `lock` (temporary copy) as FNV-1a hashes with
@@ -40,7 +40,7 @@ the lead's confidentiality grep before every commit.
   or listed 0.1.7 form (spec FR-040, SC-005). Blessed on 0.1.6 code, so the corpora include
   009's `draft-schema/*` and the `guide/*` goldens with the onboard pointer. Green through every
   later phase without re-blessing; T030 makes it strict.
-- [ ] T002 Before T001: confirm research R1 on parsed corpora; write the hand-reviewed list (fixture,
+- [x] T002 Before T001: confirm research R1 on parsed corpora; write the hand-reviewed list (fixture,
   file, line, column, 0.1.4 (= 0.1.6) and 0.1.7 outcome, class C1–C6, derived fields) to
   `crates/plumb/tests/guard_008.expected`; update research R1 if it differs. Also survey the
   `agent-ready` corpus as `crates/plumb/tests/agent_ready_e2e.rs` builds it (`plumb init` plus
@@ -57,29 +57,29 @@ the lead's confidentiality grep before every commit.
 
 **Goal**: spec FR-001–FR-006. **Independent test**: spec US1.
 
-- [ ] T003 [P] [US1] Fixture `tests/fixtures/resolution-paths/` per research R8 with `plumb.toml`
+- [x] T003 [P] [US1] Fixture `tests/fixtures/resolution-paths/` per research R8 with `plumb.toml`
   (roots `services`, `services/billing`; `include = ["**/*.md"]`, `README.md` excluded),
   `README.md` locating every row, the `resolution-` prefix in the `impact.rs`/`requirements.rs`
   skip lists (research R8), and `expected/outcomes.json` for rows
   P1–P25 (U rows added by T010); reviewed by hand.
-- [ ] T004 [P] [US1] `crates/plumb-core/tests/resolution_paths.rs`: one test per row P1–P25 (on
+- [x] T004 [P] [US1] `crates/plumb-core/tests/resolution_paths.rs`: one test per row P1–P25 (on
   T003 or a minimal inline corpus), failing first.
-- [ ] T005 [P] [US1] `crates/plumb/tests/cli_resolution_paths.rs`: `mentions --all` JSON and text
+- [x] T005 [P] [US1] `crates/plumb/tests/cli_resolution_paths.rs`: `mentions --all` JSON and text
   golden on T003; `status` count and line; post-edit hook list for the edited file only; MCP
   `mentions` equal to the CLI; no `--review` lines for ambiguous paths; narrowing by mentioning
   item.
-- [ ] T006 [US1] `crates/plumb-core/src/path_resolution.rs` (data-model US1): readings with
+- [x] T006 [US1] `crates/plumb-core/src/path_resolution.rs` (data-model US1): readings with
   decoding and ranking; candidates; occurrence-marker selection; nearest rank with the self tie;
   `resolve_path` moves here; `mentions.rs` path scan calls it; `inbound_hits` compares the decoded
   last segment, with a P20 assertion that `impact` of the target lists the mention (FR-001–FR-004,
   FR-006).
-- [ ] T007 [US1] Output: `ambiguous_paths`, counts, `status` (`status.rs`), hook block,
+- [x] T007 [US1] Output: `ambiguous_paths`, counts, `status` (`status.rs`), hook block,
   `plumb/src/render.rs` text, regenerated `schemas/` (FR-005, contracts/cli.md US1).
-- [ ] T008 [US1] Update the US1 rows of research R6 (`path_mentions.rs`, `cli_mentions.rs`,
+- [x] T008 [US1] Update the US1 rows of research R6 (`path_mentions.rs`, `cli_mentions.rs`,
   `onboarding/expected/path-negatives.txt`); re-bless `guard_006`/`guard_007` goldens for the C1
   and C3 occurrences only, naming them in the commit; confirm `guide` unchanged for
   `register-precision` (FR-042).
-- [ ] T009 [US1] `docs/mentions.md` section "Path resolution" (rule, table examples, `/`, `./`,
+- [x] T009 [US1] `docs/mentions.md` section "Path resolution" (rule, table examples, `/`, `./`,
   occurrence markers), replacing the statements of "## Paths" and "### Path roots" that US1 makes
   false: `my%20file.md` "is not decoded", "the first step that names a corpus file wins", "the
   file's own path is a self mention and not reported", "with nested roots only the nearest is
@@ -94,28 +94,28 @@ FR-006 and rows P1–P25). US2 implementation may start.
 
 **Goal**: spec FR-010–FR-014. **Independent test**: spec US2. Tests may be written during Phase 2.
 
-- [ ] T010 [US2] After T003: add rows U1–U14 to `tests/fixtures/resolution-paths/` (U15 is a core
+- [x] T010 [US2] After T003: add rows U1–U14 to `tests/fixtures/resolution-paths/` (U15 is a core
   test), `variants/strict.toml` (`unresolved_paths = "finding"`), `expected/findings-strict.json`
   and `errors/` schemas for the `unresolved_paths` schema errors; reviewed by hand.
-- [ ] T011 [P] [US2] `crates/plumb-core/tests/resolution_unresolved.rs`: one test per row U1–U15,
+- [x] T011 [P] [US2] `crates/plumb-core/tests/resolution_unresolved.rs`: one test per row U1–U15,
   failing first; schema tests for `unresolved_paths` values in `crates/plumb-core/tests/schema.rs`.
-- [ ] T012 [P] [US2] `crates/plumb/tests/cli_resolution_unresolved.rs`: `mentions` list and text,
+- [x] T012 [P] [US2] `crates/plumb/tests/cli_resolution_unresolved.rs`: `mentions` list and text,
   MCP equal to the CLI, narrowing by mentioning item, absence from `impact`/`requirements`, guide
   `## File paths` text and position (CLI and MCP) under `"finding"`,
   `notlink path:` dismiss and refusals, `--review`/`--apply` lines and refusal codes, strict
   `validate`/`lock`, `status`, hook.
-- [ ] T013 [US2] `MentionsConfig.unresolved_paths` type and parsing; `scope::CorpusPatterns` with
+- [x] T013 [US2] `MentionsConfig.unresolved_paths` type and parsing; `scope::CorpusPatterns` with
   `plumb/src/fs.rs` `load_corpus_files` and `is_corpus_path` delegating; 009's `list_tree`,
   `walk_tree` and `plumb init`'s walk unchanged (unit test: agrees with discovery on every
   pre-008 fixture) (FR-010).
-- [ ] T014 [US2] Unresolved classification in `path_resolution.rs` and the `unresolved_paths`
+- [x] T014 [US2] Unresolved classification in `path_resolution.rs` and the `unresolved_paths`
   list with hint, counts, status, hook, `plumb/src/render.rs` text (FR-011, FR-012).
-- [ ] T015 [US2] `notlinks.rs` `path:` target, `review.rs` `unresolved` lines and the three
+- [x] T015 [US2] `notlinks.rs` `path:` target, `review.rs` `unresolved` lines and the three
   refusal codes (FR-013, FR-014).
-- [ ] T016 [US2] `validate/paths.rs` and rule codes `path.unresolved`, `path.ambiguous` (appended
+- [x] T016 [US2] `validate/paths.rs` and rule codes `path.unresolved`, `path.ambiguous` (appended
   to `RuleCode::ALL` after 009's `SchemaDraft`; T023 likewise); `lock`
   refusal; guide `## File paths` (FR-014, contracts/cli.md); regenerated `schemas/`.
-- [ ] T017 [US2] Update the US2 rows of research R6 (`guard_006.rs` `ADDED_KEYS`, `cli_mentions.rs` counts,
+- [x] T017 [US2] Update the US2 rows of research R6 (`guard_006.rs` `ADDED_KEYS`, `cli_mentions.rs` counts,
   `review_apply_equivalence.rs`, `onboarding/expected/decisions.jsonl`); re-bless the guard
   goldens for the C4 occurrences only; `docs/mentions.md` "Missing files".
 
@@ -179,7 +179,7 @@ S1–S10).
 - [ ] T031 [P] Benchmarks `resolution_paths`, `resolution_binds`, `resolution_titles_spans` in
   `crates/plumb-core/benches/instructions.rs` (research R7); `bench-gate` passes (FR-044); a
   "Resolution fixes (008)" section in `docs/benchmarks.md`, as 009's.
-- [ ] T032 [P] `README.md` (the `mentions` and `notlink` rows of the command table: the new keys
+- [x] T032 [P] `README.md` (the `mentions` and `notlink` rows of the command table: the new keys
   and `path:`), `CHANGELOG.md` `## 0.1.7 — spec 008: resolution fixes` in 0.1.6's layout: keys,
   rule codes, a **Compatibility** block ("output and exit codes are 0.1.6's apart from the version
   string and": classes C1–C6 with the upgrade step; `plumb skill --install --check` reports a
@@ -187,11 +187,11 @@ S1–S10).
   new keys (`unknown-key`, exit 3) and reports `path:` records as malformed, and the
   `--expect-version 0.1.7` line with `plumb plugin` and `plumb skill --install` again (FR-040,
   FR-045). New keys in `docs/mentions.md`'s `[mentions]` block are annotated `0.1.7`.
-- [ ] T033 Version 0.1.7 in `Cargo.toml`, `Cargo.lock` and every pinned version string (what
+- [x] T033 Version 0.1.7 in `Cargo.toml`, `Cargo.lock` and every pinned version string (what
   `git grep -l 0.1.6 -- . ':!specs' ':!CHANGELOG.md'` lists: `examples/`, host
   `expected/version_mismatch_*.out`, `claude_guard__version_*.snap`, `tests/fixtures/mcp/session-*.jsonl`,
   `cli_version.rs`, `parity_doc.rs`, …; as 009's 852c0f4), one commit.
-- [ ] T036 [P] (spec FR-046, SC-008) Shipped skill text for the delivered stories (`crates/plumb-core/src/skills/`),
+- [x] T036 [P] (spec FR-046, SC-008) Shipped skill text for the delivered stories (`crates/plumb-core/src/skills/`),
   never in the passages shared with `guide.rs` (plan.md "Rebase on 0.1.6"):
   `relate.md` "Unlinked mentions": one sentence that `plumb mentions` also lists ambiguous paths
   (write `/`, `./` or a mention marker in the same block) and unresolved paths (correct the path,
@@ -202,7 +202,7 @@ S1–S10).
   `mentions --touched` bullet also names paths that name no file or several, and the moving-file
   bullet says `plumb mentions` lists the old path as unresolved. Regenerate `docs/onboarding.md`
   from `plumb skill onboard` when `onboard.md` changes.
-- [ ] T037 (spec FR-046, SC-008) Tests pinning shipped text: `crates/plumb/tests/skills_docs.rs` stays green
+- [x] T037 (spec FR-046, SC-008) Tests pinning shipped text: `crates/plumb/tests/skills_docs.rs` stays green
   (`onboarding_doc_is_the_onboard_skill`, `repository_skill_gained_only_the_pointer`,
   `toml_snippets_parse_as_schema`, whose `relate` counts change only if T036 extends the TOML
   example, then parsing every new key); `crates/plumb/tests/shipped_text_commands.rs` gains a

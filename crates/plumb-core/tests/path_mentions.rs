@@ -1,4 +1,6 @@
 //! 006 T027 (US2; FR-010–FR-014; contracts/syntax.md "Path mentions"): path mentions in the core.
+//! Updated by 008 US1 (research R6): percent-decoding (C1), `./`/`../` paths read from the
+//! file's directory only (C2), every containing path root a reading (C6).
 //! Every expectation is written by hand from the corpus text below: resolution order (the
 //! mentioning file's directory, then the corpus root; a leading `/` the root only), byte-exact
 //! matching, fragments, the linked/marked/self rules of 003, the inbound scan (impact, post-edit)
@@ -107,9 +109,9 @@ fn resolver_order_and_rules() {
     assert_eq!(r("docs/a.md", "../../x.md"), None);
     assert_eq!(r("a.md", "../x.md"), None);
     assert_eq!(r("a.md", "/../x.md"), None);
-    // Byte-exact: no case folding, no percent-decoding.
+    // Byte-exact: no case folding. 008 FR-001 (C1): percent-escapes are decoded.
     assert_eq!(r("a.md", "Docs/X.md"), None);
-    assert_eq!(r("a.md", "my%20file.md"), None);
+    assert_eq!(r("a.md", "my%20file.md"), Some(4));
     // Not candidates.
     for c in [
         "my file.md",
@@ -354,7 +356,7 @@ fn dot_segments_and_the_inbound_scan() {
             doc(
                 "note-x",
                 "",
-                "- `docs/decisions.md/.` no\n- `docs/decisions.md/x/..` no\n- [no](../docs/decisions.md/.)\n- `docs/sub/../decisions.md` yes\n- `./docs/./decisions.md` yes\n- [yes](../docs/decisions.md)\n",
+                "- `docs/decisions.md/.` no\n- `docs/decisions.md/x/..` no\n- [no](../docs/decisions.md/.)\n- `docs/sub/../decisions.md` yes\n- `./docs/./decisions.md` no (008: `./` reads `rules/` only)\n- [yes](../docs/decisions.md)\n",
             ),
         ),
         ("docs/decisions.md", doc("note-decisions", "", "")),
@@ -369,15 +371,6 @@ fn dot_segments_and_the_inbound_scan() {
                 "note-x",
                 "note-decisions",
                 "docs/sub/../decisions.md",
-                Unlinked
-            ),
-            row(
-                "rules/x.md",
-                12,
-                4,
-                "note-x",
-                "note-decisions",
-                "./docs/./decisions.md",
                 Unlinked
             ),
             row(
@@ -399,9 +392,9 @@ fn dot_segments_and_the_inbound_scan() {
         .filter(|m| target.contains(&m.target))
         .map(|m| (m.path, m.line, m.column, m.target))
         .collect();
-    assert_eq!(full.len(), 3);
+    assert_eq!(full.len(), 2);
     assert_eq!(inbound_positions(&c, &parsed, &target), full);
-    assert_eq!(unlinked_of(&c, &parsed, &target).len(), 3);
+    assert_eq!(unlinked_of(&c, &parsed, &target).len(), 2);
 }
 
 // ---- 007 T024 (US3; FR-020, FR-021; contracts/syntax.md "Path resolution") ----
@@ -446,23 +439,23 @@ fn resolver_with_path_roots() {
         r(&billing, "services/billing/docs/x.md", "decisions.md"),
         Some(3)
     );
-    // `..` may leave the root (step 2 base) but not the corpus.
-    assert_eq!(r(&billing, guide, "../shared.md"), Some(9)); // step 2: services/shared.md
+    // 008 FR-001 (C2): a `..`-leading path reads only the file's directory (no root reading).
+    assert_eq!(r(&billing, guide, "../shared.md"), None);
     assert_eq!(
         r(&billing, "services/billing/docs/x.md", "../../shared.md"),
         Some(9)
     ); // step 1
     assert_eq!(
         r(&billing, "services/billing/docs/guide/x.md", "../shared.md"),
-        Some(9)
-    ); // step 2
+        None
+    );
     assert_eq!(
         r(
             &billing,
             "services/billing/docs/guide/x.md",
             "../../docs/policies.md"
         ),
-        Some(2) // step 2: services/billing/../.. is the corpus root; step 3 would leave it
+        None // the file's directory only: services/billing/docs/policies.md
     );
     assert_eq!(
         r(
@@ -472,19 +465,22 @@ fn resolver_with_path_roots() {
         ),
         None
     );
-    // Nested roots: only the nearest containing one is used.
+    // Nested roots (008 FR-001, C6): every containing root is a reading, nearest first.
     let nested = roots(&["services", "services/billing"]);
     assert_eq!(r(&nested, guide, "docs/decisions.md"), Some(3));
     assert_eq!(
         r(&roots(&["services"]), guide, "docs/decisions.md"),
         Some(4)
     );
-    // `billing/notes.md` exists below `services`, but the nearest root is `services/billing`.
-    assert_eq!(r(&nested, guide, "billing/notes.md"), None);
+    // `billing/notes.md` exists below `services`: the outer root's reading names it.
+    assert_eq!(r(&nested, guide, "billing/notes.md"), Some(8));
     assert_eq!(r(&roots(&["services"]), guide, "billing/notes.md"), Some(8));
-    // The nearest root of a file directly in the inner root's directory is that root itself:
-    // step 2 is skipped, never taken against the outer root (US3 scenario 5).
-    assert_eq!(r(&nested, "services/billing/CLAUDE.md", "shared.md"), None);
+    // A file directly in the inner root's directory: the inner root is the directory's own
+    // reading, the outer root still a reading.
+    assert_eq!(
+        r(&nested, "services/billing/CLAUDE.md", "shared.md"),
+        Some(9)
+    );
     assert_eq!(
         r(
             &roots(&["services"]),
@@ -493,8 +489,11 @@ fn resolver_with_path_roots() {
         ),
         Some(9)
     );
-    // A deeper file uses the inner root, not the outer one.
-    assert_eq!(r(&nested, "services/billing/docs/x.md", "shared.md"), None);
+    // A deeper file reads the inner root, then the outer one.
+    assert_eq!(
+        r(&nested, "services/billing/docs/x.md", "shared.md"),
+        Some(9)
+    );
     assert_eq!(
         r(&nested, "services/billing/docs/x.md", "notes.md"),
         Some(8)

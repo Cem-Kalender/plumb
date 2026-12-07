@@ -1,0 +1,14 @@
+{
+  "unresolved-paths-type.toml": [
+    {
+      "key": "mentions.unresolved_paths",
+      "code": "invalid-value"
+    }
+  ],
+  "unresolved-paths-value.toml": [
+    {
+      "key": "mentions.unresolved_paths",
+      "code": "invalid-value"
+    }
+  ]
+}

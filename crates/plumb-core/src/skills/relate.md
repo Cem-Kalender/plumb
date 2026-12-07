@@ -39,20 +39,29 @@ one:
 - not a link: `plumb notlink <from> <to> --text <text> --reason <why>`, with `from`, `to` and
   `text` as `plumb mentions` shows them, when the match is not a relation at all.
 
+`plumb mentions` also lists ambiguous paths, which name the mentioning file first and another
+file further out (write the path from the root with `/` or from the file with `./`, or put a
+mention marker in the same block), and unresolved paths, which name no file (correct the path,
+or `plumb notlink <from> path: --text <text> --reason <why>`).
+
 Never mark or reject a mention to silence a real dependency. Mentions are advisory: they never
-block. For many mentions at once (onboarding, after an import), decide them in one file:
+block, unless `unresolved_paths = "finding"` (below). For many mentions at once (onboarding,
+after an import), decide them in one file:
 
 {{mention-review}}
+
+A line of kind `unresolved` or `undefined` can only be rejected; correct a wrong path or key in
+the document instead.
 
 Delete `review.jsonl` once it is applied; it is not part of the knowledge base.
 
 ## Make plumb find more relations
 
 Without configuration, plumb finds IDs, section addresses and the paths of corpus files in code
-spans and links. Where documents cite each other by name, by a defined term or by a numbered key,
-add what applies to `plumb.toml` (one `[mentions]` table holds all its keys), then run
-`plumb validate` (exit 3 names a wrong key), `plumb mentions` to decide the new mentions, and
-`plumb plugin` or `plumb guide` again, so the repository's own skill describes them.
+spans and links. Where documents cite each other by name, by a section title, by a defined term
+or by a numbered key, add what applies to `plumb.toml` (one `[mentions]` table holds all its
+keys), then run `plumb validate` (exit 3 names a wrong key), `plumb mentions` to decide the new
+mentions, and `plumb plugin` or `plumb guide` again, so the repository's own skill describes them.
 
 ```toml
 [mentions]
@@ -81,8 +90,20 @@ registers = ["docs-rules"]
 - `[numberings.<name>]`: a register defines numbered keys that other files cite. `pattern` is
   the key, `registers` the IDs of the documents that define keys: a table row, list item or
   heading that starts with the key. A cited key no register defines is listed as undefined.
+- `binds` in `[numberings.<name>]`: where several numberings match a key, the regions (globs,
+  `type:<doc_type>`, `doc:<id>`, `doc:<id>#<anchor>`) in which this numbering's keys are meant
+  (`binds = ["doc:procedure-intake"]`); the nearest binding wins. `ambiguous = "finding"` makes
+  a citation with several definitions a validation error.
+- `{ headings = true }` as an entry of `names`: an anchored section's heading title names that
+  section, the mentioning document's own sections first. A section number is a key of a
+  numbering whose `forms` include `heading`.
+- `code_spans = true`: a code span that holds exactly an ID, a key, a name or a term is a
+  mention of it.
 - `path_roots`: files below `dir` write paths relative to it (`docs/api.md` for
   `services/payments/docs/api.md`).
+- `unresolved_paths = "finding"`: unresolved and ambiguous paths are validation errors
+  (`path.unresolved`, `path.ambiguous`), never recorded as not a link; the default is
+  `"advisory"`.
 
 ## Finding gaps
 

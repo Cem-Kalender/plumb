@@ -198,13 +198,16 @@ const PATH_FIXTURES: [&str; 2] = ["ordinary-links", "validate-clean"];
 /// Keys 006 adds to the JSON results (contracts/cli.md, additive within format 1): removed
 /// wherever they occur before the comparison. `undefined` and `dismissed` are removed only in
 /// `counts` and in `status`'s `mentions`, where 0.1.1 has neither.
-const ADDED_KEYS: [&str; 6] = [
+const ADDED_KEYS: [&str; 8] = [
     "plumb_owned_files",
     "notlinks_problems",
     "unused_notlinks",
     "notlink_command",
     "ambiguous_keys",
     "undefined_dismissed",
+    // 008 US2 (research R6): unresolved paths, their counts and status counts (C4).
+    "unresolved_paths",
+    "unresolved_dismissed",
 ];
 
 fn sc010_golden_path() -> PathBuf {

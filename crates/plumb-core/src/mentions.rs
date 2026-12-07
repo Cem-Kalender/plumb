@@ -25,12 +25,15 @@
 //!   declared in exactly one file, compared under 001's normalization (lowercase, whitespace runs
 //!   as one space), ending at a word boundary; only when `[mentions].terms` is set.
 //!
-//! - **path** (006 FR-010–FR-013): an inline code span holding only a path, or a link or image
-//!   destination, that resolves byte-exactly to a corpus file (relative to the mentioning file,
-//!   then to the nearest declared path root containing it (007), then to the corpus root;
-//!   [`resolve_path`]). Code spans and destinations are not part of the
-//!   scanned text, so path mentions never overlap the others. 008 US4: with `code_spans =
-//!   true`, a code span that is no path is also matched as a whole (`MentionIndex::span_match`).
+//! - **path** (006 FR-010–FR-013, 008 US1): an inline code span holding only a path, or a link
+//!   or image destination, whose ranked readings name a corpus file with a usable ID
+//!   ([`crate::path_resolution`]: the file's directory, every declared path root containing it,
+//!   the corpus root; percent-decoded). An occurrence marker in the path's block may select a
+//!   farther candidate; a self tie is listed in `ambiguous_paths`, never a mention. Code spans
+//!   and destinations are not part of the scanned text, so path mentions never overlap the
+//!   others. 008 US4: with `code_spans = true`, a code span that does not resolve as a path is
+//!   also matched as a whole (`MentionIndex::span_match`) and, when so matched, is never an
+//!   unresolved path.
 //!
 //! - **key** (006 FR-030–FR-033): a citation of a numbering's key (`numbering::Matcher`, with
 //!   its unanchored prefilter) that resolves to exactly one definition: the register's own
@@ -257,6 +260,78 @@ pub struct MentionCounts {
     pub undefined: usize,
     /// 006 FR-035: undefined citations of advisory numberings with a not-a-link record.
     pub undefined_dismissed: usize,
+    /// 008 FR-005: ambiguous paths (omitted when zero).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub ambiguous_paths: usize,
+    /// 008 FR-012: open unresolved paths (omitted when zero).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub unresolved_paths: usize,
+    /// 008 FR-013: unresolved paths with a not-a-link record (omitted when zero).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub unresolved_dismissed: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+/// 008 data-model.md `PathCandidate`: one file an ambiguous path names.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct PathCandidate {
+    /// The candidate's corpus path.
+    pub path: RelPath,
+    /// The item the path names in it: the file, or its section for a destination whose
+    /// fragment is one of its anchors.
+    pub address: Address,
+    /// The `plumb link` command declaring the reference to it, shell-quoted; `null` for the
+    /// mentioning file itself.
+    pub link_command: Option<String>,
+}
+
+/// 008 data-model.md `AmbiguousPath` (FR-004, FR-005): a path whose nearest-ranked file is the
+/// mentioning file while a farther reading names another candidate (a self tie). Never a
+/// mention; sorted by (`path`, `line`, `column`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct AmbiguousPath {
+    /// File of the occurrence.
+    pub path: RelPath,
+    pub line: u32,
+    /// 1-based column, in Unicode scalar values.
+    pub column: u32,
+    /// The mentioning item.
+    pub source: Address,
+    /// The path as written (a link destination without its `#fragment`).
+    pub text: String,
+    /// Every candidate, sorted by path.
+    pub candidates: Vec<PathCandidate>,
+}
+
+/// 008 data-model.md `UnresolvedPath` (FR-011, FR-012; contracts/cli.md "US2: unresolved
+/// paths"): a path that names no corpus file under any reading while every reading lies in the
+/// corpus domain. Never a mention; sorted by (`path`, `line`, `column`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct UnresolvedPath {
+    /// File of the occurrence.
+    pub path: RelPath,
+    pub line: u32,
+    /// 1-based column, in Unicode scalar values.
+    pub column: u32,
+    /// The mentioning item.
+    pub source: Address,
+    /// The path as written (a link destination without its `#fragment`); the not-a-link
+    /// record's `text` (its `to` is `path:`).
+    pub text: String,
+    /// `dismissed` when a not-a-link record applies (advisory only, FR-013).
+    pub status: CitationStatus,
+    /// Advisory: the closest corpus path to the decoded path as written (`hints::closest`), or
+    /// `null`.
+    pub hint: Option<String>,
+    /// The `plumb notlink` command that records the path as intentional, with a placeholder for
+    /// the reason; `null` under `unresolved_paths = "finding"` (FR-014).
+    pub notlink_command: Option<String>,
 }
 
 /// 006 data-model.md `UndefinedCitation.status`.
@@ -350,6 +425,14 @@ pub struct MentionsResult {
     /// 006 FR-033: keys defined in several registers in scope of the citing file (never
     /// matched), sorted.
     pub ambiguous_keys: Vec<AmbiguousKey>,
+    /// 008 FR-005: the ambiguous paths in the scope (every listing mode), sorted; omitted when
+    /// empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ambiguous_paths: Vec<AmbiguousPath>,
+    /// 008 FR-012: the open unresolved paths in the scope (with `all`: the dismissed ones too),
+    /// sorted; omitted when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unresolved_paths: Vec<UnresolvedPath>,
 }
 
 /// What `plumb mentions` lists.
@@ -383,6 +466,9 @@ struct Hit {
     target: Address,
     kind: MentionKind,
     text: String,
+    /// 008 FR-003: the inline markers of the block (indices into its `inline_markers`) that
+    /// selected this path's candidate; they count as used whatever the status.
+    selectors: Vec<usize>,
 }
 
 /// 006 FR-034: an undefined citation found by the scanner, before its status is decided.
@@ -403,9 +489,27 @@ struct Scan {
     hits: Vec<Hit>,
     undefined: Vec<UHit>,
     ambiguous: Vec<AmbiguousKey>,
+    /// 008 FR-004: the ambiguous paths (self ties).
+    ambiguous_paths: Vec<AmbiguousPath>,
+    /// 008 FR-011: the unresolved paths, before their status and hint are decided.
+    unresolved: Vec<PathHit>,
+    /// 008 FR-003: inline markers (block, index in its `inline_markers`) that selected the
+    /// mentioning file itself (a self mention, not a hit): they count as used.
+    self_selected: Vec<(usize, usize)>,
     /// 008 FR-025: the occurrences of ambiguous keys with a candidate of a numbering with
     /// `ambiguous = "finding"`.
     strict_ambiguous: Vec<StrictAmbiguous>,
+}
+
+/// 008 FR-011: an unresolved path found by the scanner.
+#[derive(Clone, Debug)]
+struct PathHit {
+    doc: usize,
+    line: u32,
+    column: u32,
+    source: Address,
+    /// The path as written.
+    text: String,
 }
 
 /// 008 FR-025 (contracts/schema-toml.md `citation.ambiguous`): an ambiguous key occurrence
@@ -574,6 +678,16 @@ pub struct MentionIndex<'a> {
     ordered_keys: Vec<Vec<(String, String)>>,
     /// No names and no terms: only addresses and keys are candidates (the scanner's fast path).
     addresses_only: bool,
+    /// 008 FR-011: every corpus file (with or without a usable ID, unreadable ones included):
+    /// a path naming one is never unresolved.
+    corpus_files: BTreeSet<&'a str>,
+    /// 008 FR-010: the corpus domain, compiled at the first path without a candidate (`None`
+    /// when `[corpus]` does not compile: then no reading lies in it).
+    domain: std::sync::OnceLock<Option<crate::scope::CorpusPatterns>>,
+    /// 008 FR-012: the corpus paths for the unresolved paths' hints, built at the first hint.
+    path_hints: std::sync::OnceLock<crate::hints::NearIndex>,
+    /// 008 FR-014: `unresolved_paths = "finding"` (records never apply; no notlink command).
+    strict_paths: bool,
     /// 008 US3: the regions of every numbering's `binds` (empty without the key).
     bindings: crate::bindings::Bindings,
 }
@@ -1278,7 +1392,98 @@ impl<'a> MentionIndex<'a> {
             keys,
             ordered_keys,
             addresses_only,
+            corpus_files: corpus
+                .files()
+                .keys()
+                .map(RelPath::as_str)
+                .chain(
+                    corpus
+                        .input_errors
+                        .iter()
+                        .filter(|e| {
+                            matches!(
+                                e.kind,
+                                crate::InputErrorKind::Encoding | crate::InputErrorKind::Unreadable
+                            )
+                        })
+                        .map(|e| e.path.as_str()),
+                )
+                .collect(),
+            domain: std::sync::OnceLock::new(),
+            path_hints: std::sync::OnceLock::new(),
+            strict_paths: config.unresolved_paths == crate::schema::PathRule::Finding,
             bindings,
+        }
+    }
+
+    /// 008 FR-010, FR-011: a path whose readings name no candidate is unresolved when no
+    /// reading names a corpus file (with or without a usable ID) and every reading lies in the
+    /// corpus domain (a reading leaving the corpus root lies outside it).
+    fn is_unresolved(&self, readings: &[crate::path_resolution::Reading]) -> bool {
+        let domain = self
+            .domain
+            .get_or_init(|| crate::scope::CorpusPatterns::compile(&self.corpus.schema.corpus).ok());
+        let Some(domain) = domain else {
+            return false;
+        };
+        readings.iter().all(|r| {
+            crate::work::lookup(self.corpus_files.len());
+            r.path
+                .as_deref()
+                .is_some_and(|p| !self.corpus_files.contains(p) && domain.contains(p))
+        })
+    }
+
+    /// 008 FR-013, FR-014: `dismissed` when a not-a-link record `(source, path:, text)` applies
+    /// (never under `unresolved_paths = "finding"`).
+    fn path_status(&self, u: &PathHit) -> CitationStatus {
+        let dismissed = !self.strict_paths && !self.dismissals.is_empty() && {
+            crate::work::lookup(self.dismissals.len());
+            self.dismissals.contains(&(
+                u.source.as_str().to_string(),
+                crate::notlinks::PATH_TARGET.to_string(),
+                u.text.clone(),
+            ))
+        };
+        if dismissed {
+            CitationStatus::Dismissed
+        } else {
+            CitationStatus::Open
+        }
+    }
+
+    /// 008 FR-012, FR-013: the output form of an unresolved path, with its status (a
+    /// not-a-link record `(source, path:, text)` applies, advisory only) and its hint.
+    fn unresolved_path(&self, u: &PathHit) -> UnresolvedPath {
+        let hint = crate::path_resolution::decoded(&u.text).and_then(|d| {
+            self.path_hints
+                .get_or_init(|| crate::hints::NearIndex::new(self.corpus_files.iter().copied()))
+                .near(&d)
+                .first()
+                .map(|h| h.to_string())
+        });
+        UnresolvedPath {
+            path: self.parsed.documents[u.doc].path.clone(),
+            line: u.line,
+            column: u.column,
+            source: u.source.clone(),
+            text: u.text.clone(),
+            status: self.path_status(u),
+            hint,
+            notlink_command: (!self.strict_paths).then(|| {
+                command(
+                    "plumb notlink",
+                    &[
+                        u.source.as_str(),
+                        crate::notlinks::PATH_TARGET,
+                        "--text",
+                        &u.text,
+                        "--reason",
+                        "<why>",
+                    ],
+                    "",
+                )
+            }),
         }
     }
 
@@ -1679,10 +1884,11 @@ impl<'a> MentionIndex<'a> {
                     target,
                     kind,
                     text: collapse_ws(&text[p..end]),
+                    selectors: Vec::new(),
                 });
             }
         }
-        self.scan_paths(di, &mut out.hits);
+        self.scan_paths(di, out);
         if self.corpus.schema.mentions.code_spans {
             self.scan_code_spans(di, out);
         }
@@ -1774,6 +1980,7 @@ impl<'a> MentionIndex<'a> {
                         target,
                         kind,
                         text: collapse_ws(&span.text),
+                        selectors: Vec::new(),
                     });
                 }
                 Cited::Nothing => {}
@@ -1805,9 +2012,10 @@ impl<'a> MentionIndex<'a> {
         }
     }
 
-    /// 006 FR-010–FR-013: the path mentions of document `di` (code spans and link or image
-    /// destinations), appended to `out`. A mention of the document itself is not reported.
-    fn scan_paths(&self, di: usize, out: &mut Vec<Hit>) {
+    /// 006 FR-010–FR-013, 008 FR-001–FR-004: the path mentions of document `di` (code spans and
+    /// link or image destinations), appended to `out.hits`; self ties to `out.ambiguous_paths`.
+    /// A mention of the document itself is not reported.
+    fn scan_paths(&self, di: usize, out: &mut Scan) {
         let doc = &self.parsed.documents[di];
         let sources = doc
             .code_spans
@@ -1826,16 +2034,105 @@ impl<'a> MentionIndex<'a> {
             }));
         for (owner, block, at, line, column, text, fragment) in sources {
             crate::work::step(1);
-            let Some(target) = self.path_target(&doc.path, text, fragment) else {
+            let Some(readings) =
+                crate::path_resolution::readings(&self.path_roots, doc.path.as_str(), text)
+            else {
                 continue;
             };
-            if self.doc_of(&target) == Some(di) {
-                continue; // own file (FR-004)
+            let cands = crate::path_resolution::candidates(&self.paths, &readings);
+            if cands.is_empty() {
+                // 008 FR-011: no candidate; unresolved when nothing exists under any reading
+                // and every reading lies in the corpus domain, else silent. A marker never
+                // makes it resolve.
+                if self.is_unresolved(&readings)
+                    && let Some(source) = self.mentioning_item(doc, at, owner)
+                {
+                    out.unresolved.push(PathHit {
+                        doc: di,
+                        line,
+                        column,
+                        source,
+                        text: text.clone(),
+                    });
+                }
+                continue;
             }
+            let targets: Vec<Address> =
+                cands.iter().map(|&c| self.path_item(c, fragment)).collect();
+            // FR-003: the occurrence markers (inline in the path's block) and the candidates
+            // they select (a marker naming a candidate's target or a node enclosing it).
+            let mut selectors: Vec<(usize, usize)> = Vec::new();
+            if let Some(b) = doc.text_blocks.get(block) {
+                for (j, m) in b.inline_markers.iter().enumerate() {
+                    crate::work::step(1);
+                    let Ok(node) = self.resolve_marker(m) else {
+                        continue;
+                    };
+                    for (ci, t) in targets.iter().enumerate() {
+                        if within(&self.parsed.documents[cands[ci]], t, &node) {
+                            selectors.push((j, ci));
+                        }
+                    }
+                }
+            }
+            let chosen: BTreeSet<usize> = selectors.iter().map(|s| s.1).collect();
+            let selected = match chosen.len() {
+                1 => chosen.first().copied(),
+                _ => None,
+            };
+            let markers = || selectors.iter().map(|s| s.0).collect::<Vec<usize>>();
+            let outcome = crate::path_resolution::decide(&cands, &di, selected);
+            let target = match outcome {
+                crate::path_resolution::PathOutcome::NoCandidate => continue,
+                crate::path_resolution::PathOutcome::SelfMention => {
+                    // FR-003: a marker that selected the file itself counts as used.
+                    if selected.is_some() {
+                        out.self_selected
+                            .extend(markers().into_iter().map(|j| (block, j)));
+                    }
+                    continue;
+                }
+                crate::path_resolution::PathOutcome::Mention(i) => targets[i].clone(),
+                crate::path_resolution::PathOutcome::Ambiguous => {
+                    let Some(source) = self.mentioning_item(doc, at, owner) else {
+                        continue;
+                    };
+                    let addresses = self.corpus.schema.mentions.addresses.as_deref();
+                    let mut candidates: Vec<PathCandidate> = cands
+                        .iter()
+                        .zip(&targets)
+                        .map(|(&c, t)| PathCandidate {
+                            path: self.parsed.documents[c].path.clone(),
+                            address: t.clone(),
+                            link_command: (c != di).then(|| {
+                                command(
+                                    "plumb link",
+                                    &[
+                                        source.as_str(),
+                                        addresses.unwrap_or(&self.placeholder),
+                                        t.as_str(),
+                                    ],
+                                    "",
+                                )
+                            }),
+                        })
+                        .collect();
+                    candidates.sort();
+                    out.ambiguous_paths.push(AmbiguousPath {
+                        path: doc.path.clone(),
+                        line,
+                        column,
+                        source,
+                        text: text.clone(),
+                        candidates,
+                    });
+                    continue;
+                }
+            };
             let Some(source) = self.mentioning_item(doc, at, owner) else {
                 continue;
             };
-            out.push(Hit {
+            out.hits.push(Hit {
                 doc: di,
                 block,
                 at,
@@ -1845,21 +2142,30 @@ impl<'a> MentionIndex<'a> {
                 target,
                 kind: MentionKind::Path,
                 text: text.clone(),
+                selectors: if selected.is_some() {
+                    markers()
+                } else {
+                    Vec::new()
+                },
             });
         }
     }
 
-    /// FR-012, FR-013: the item a candidate path written in the file at `from` names: the
-    /// resolved document's section when `fragment` is one of its unambiguous anchors, else the
-    /// file.
-    fn path_target(&self, from: &RelPath, path: &str, fragment: Option<&str>) -> Option<Address> {
-        crate::work::lookup(self.paths.len());
-        let di = resolve_path(&self.paths, &self.path_roots, from.as_str(), path)?;
-        let id = self.parsed.documents[di].id.as_ref()?;
-        let entry = self.ids.get(id.as_str())?;
-        match fragment.filter(|f| entry.anchors.contains(f)) {
-            Some(a) => Address::parse(&format!("{id}#{a}")),
-            None => Some(Address::file(id)),
+    /// FR-012, FR-013: the item a path names in candidate document `di` (a document with a
+    /// usable, unambiguous ID): its section when `fragment` is one of its unambiguous anchors,
+    /// else the file.
+    fn path_item(&self, di: usize, fragment: Option<&str>) -> Address {
+        let id = self.parsed.documents[di]
+            .id
+            .as_ref()
+            .expect("a path candidate has a usable ID");
+        match fragment.filter(|f| {
+            self.ids
+                .get(id.as_str())
+                .is_some_and(|e| e.anchors.contains(f))
+        }) {
+            Some(a) => Address::parse(&format!("{id}#{a}")).unwrap_or_else(|| Address::file(id)),
+            None => Address::file(id),
         }
     }
 
@@ -2122,15 +2428,16 @@ impl<'a> MentionIndex<'a> {
                 lower_needles.insert(fold_lower(first));
             }
         }
-        // 006: a path source can resolve to a target only when its last segment is the
-        // target's file name (resolution is byte-exact).
+        // 006, 008 FR-001: a path source can resolve to a target only when its decoded last
+        // segment is the target's file name (readings change directories only).
         let mut file_names: BTreeSet<&str> = BTreeSet::new();
         for d in &target_docs {
             let doc = &self.parsed.documents[*d];
             if let Some(id) = &doc.id {
                 needles.insert(id.as_str());
             }
-            file_names.insert(last_segment(doc.path.as_str()));
+            let p = doc.path.as_str();
+            file_names.insert(p.rsplit('/').next().unwrap_or(p));
         }
         // 006: a `key` mention of a target needs a definition in a target document; the
         // numbering's unanchored pattern must then match the block text of a document it
@@ -2150,7 +2457,8 @@ impl<'a> MentionIndex<'a> {
             crate::work::step(1);
             let named = |p: &str| {
                 crate::work::lookup(file_names.len());
-                file_names.contains(last_segment(p))
+                crate::path_resolution::file_name(p)
+                    .is_some_and(|n| file_names.contains(n.as_ref()))
             };
             let names_in = |text: &str| {
                 needles.iter().any(|n| text.contains(n))
@@ -2253,6 +2561,15 @@ impl<'a> MentionIndex<'a> {
             .collect()
     }
 
+    /// The index in [`Self::markers`] of the `j`th inline marker of block `bi` of document `di`.
+    fn marker_index(&self, di: usize, bi: usize, j: usize) -> usize {
+        self.parsed.documents[di].text_blocks[..bi]
+            .iter()
+            .map(|b| b.inline_markers.len())
+            .sum::<usize>()
+            + j
+    }
+
     /// Decide the status of every occurrence of document `di` and render the suggestions.
     /// Returns the mentions (in `hits` order) and, per marker of the document (in
     /// [`Self::markers`] order), `None` when it covers no occurrence, else whether it covers
@@ -2281,6 +2598,10 @@ impl<'a> MentionIndex<'a> {
         let mut out = Vec::with_capacity(hits.len());
         for h in hits {
             let linked = self.linked(doc, &h.source, &h.target);
+            // 008 FR-003: a marker that selected this path's candidate is used.
+            for &j in &h.selectors {
+                used[self.marker_index(di, h.block, j)] = Some(true);
+            }
             let mut marked = false;
             if let Some(td) = self.doc_of(&h.target).map(|d| &self.parsed.documents[d]) {
                 for (i, ((m, block), node)) in markers.iter().zip(&resolved).enumerate() {
@@ -2419,9 +2740,20 @@ impl<'a> MentionIndex<'a> {
         let mut unused = Vec::new();
         let mut undefined = Vec::new();
         let mut ambiguous = Vec::new();
+        let mut ambiguous_paths = Vec::new();
+        let mut unresolved_paths = Vec::new();
         for di in 0..self.parsed.documents.len() {
             let scan = self.scan_doc(di);
-            let (ms, used) = self.classify_doc(di, &scan.hits);
+            unresolved_paths.extend(
+                scan.unresolved
+                    .iter()
+                    .map(|u| (self.unresolved_path(u), di)),
+            );
+            let (ms, mut used) = self.classify_doc(di, &scan.hits);
+            for &(bi, j) in &scan.self_selected {
+                used[self.marker_index(di, bi, j)] = Some(true);
+            }
+            ambiguous_paths.extend(scan.ambiguous_paths.into_iter().map(|a| (a, di)));
             mentions.extend(ms.into_iter().map(|m| (m, di)));
             unused.extend(self.unused(di, &used));
             undefined.extend(
@@ -2436,11 +2768,15 @@ impl<'a> MentionIndex<'a> {
         undefined.sort_by(|(a, _), (b, _)| undefined_key(a).cmp(&undefined_key(b)));
         ambiguous.sort();
         ambiguous.dedup();
+        ambiguous_paths.sort();
+        unresolved_paths.sort();
         Everything {
             mentions,
             unused,
             undefined,
             ambiguous,
+            ambiguous_paths,
+            unresolved_paths,
         }
     }
 
@@ -2501,6 +2837,10 @@ struct Everything {
     undefined: Vec<(UndefinedCitation, usize)>,
     /// 006: every ambiguous key, sorted, each once.
     ambiguous: Vec<AmbiguousKey>,
+    /// 008: every ambiguous path with its document index, sorted.
+    ambiguous_paths: Vec<(AmbiguousPath, usize)>,
+    /// 008: every unresolved path with its document index, sorted.
+    unresolved_paths: Vec<(UnresolvedPath, usize)>,
 }
 
 fn undefined_key(u: &UndefinedCitation) -> (&RelPath, u32, u32, &str) {
@@ -2525,6 +2865,12 @@ fn dismissed(e: &Everything) -> BTreeSet<crate::notlinks::OwnedKey> {
                 .filter(|(u, _)| u.status == CitationStatus::Dismissed)
                 .map(|(u, _)| citation_key(u)),
         )
+        .chain(
+            e.unresolved_paths
+                .iter()
+                .filter(|(u, _)| u.status == CitationStatus::Dismissed)
+                .map(|(u, _)| path_key(u)),
+        )
         .collect()
 }
 
@@ -2536,6 +2882,54 @@ pub fn citation_key(u: &UndefinedCitation) -> crate::notlinks::OwnedKey {
         format!("{}:{}", u.numbering, u.key),
         u.text.clone(),
     )
+}
+
+/// 008 FR-013: the not-a-link key of an unresolved path: (source, `path:`, text).
+pub fn path_key(u: &UnresolvedPath) -> crate::notlinks::OwnedKey {
+    (
+        u.source.as_str().to_string(),
+        crate::notlinks::PATH_TARGET.to_string(),
+        u.text.clone(),
+    )
+}
+
+/// 008 FR-013: the state of the unresolved path with key `(from, path:, text)` (open when one
+/// of its occurrences is open), `None` when no current unresolved path has the key. Scans only
+/// the mentioning item's document.
+pub fn unresolved_state(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    key: &crate::notlinks::OwnedKey,
+) -> Option<CitationStatus> {
+    let index = MentionIndex::new(corpus, parsed);
+    let from = Address::parse(&key.0)?;
+    let di = index.doc_of(&from)?;
+    index
+        .scan_doc(di)
+        .unresolved
+        .iter()
+        .filter(|u| u.source.as_str() == key.0 && u.text == key.2)
+        .map(|u| index.path_status(u))
+        .min()
+}
+
+/// 008 FR-014 (validation): with `unresolved_paths = "finding"`, every unresolved path and every
+/// ambiguous path of the corpus, each sorted (empty otherwise). Never reads `plumb.notlinks`.
+pub fn strict_paths(corpus: &Corpus, parsed: &Parsed) -> (Vec<UnresolvedPath>, Vec<AmbiguousPath>) {
+    if corpus.schema.mentions.unresolved_paths != crate::schema::PathRule::Finding {
+        return (Vec::new(), Vec::new());
+    }
+    let mut index = MentionIndex::new(corpus, parsed);
+    index.dismissals.clear();
+    let (mut unresolved, mut ambiguous) = (Vec::new(), Vec::new());
+    for di in 0..parsed.documents.len() {
+        let scan = index.scan_doc(di);
+        unresolved.extend(scan.unresolved.iter().map(|u| index.unresolved_path(u)));
+        ambiguous.extend(scan.ambiguous_paths);
+    }
+    unresolved.sort();
+    ambiguous.sort();
+    (unresolved, ambiguous)
 }
 
 /// 006 FR-024/FR-035: the state of the undefined citation with key `(from, to, text)` (`to`
@@ -2708,83 +3102,8 @@ fn fold_lower(s: &str) -> String {
     }
 }
 
-/// The last `/`-separated segment of `p`.
-fn last_segment(p: &str) -> &str {
-    p.rsplit('/').next().unwrap_or(p)
-}
-
-/// 006 contracts/syntax.md: a candidate path is `["/"] segment *("/" segment)`, each segment
-/// one or more characters other than `/`, `\`, whitespace, `*`, `?`, `[`, `]`, `:` and `#`, the
-/// last one containing a `.` and not being `.` or `..` (FR-011: it ends in a file name).
-fn valid_path(c: &str) -> bool {
-    let body = c.strip_prefix('/').unwrap_or(c);
-    !body.is_empty()
-        && body.split('/').all(|s| {
-            !s.is_empty()
-                && !s.chars().any(|ch| {
-                    ch.is_whitespace() || matches!(ch, '\\' | '*' | '?' | '[' | ']' | ':' | '#')
-                })
-        })
-        && last_segment(body).contains('.')
-        // The last segment is the file name: `.` or `..` there would normalize to another
-        // name (`docs/x.md/.` → `docs/x.md`), and the inbound prefilter relies on the raw last
-        // segment being the resolved file's name (every other `.`/`..` is a directory step).
-        && !matches!(last_segment(body), "." | "..")
-}
-
-/// Lexical `.`/`..` normalization of path segments; `None` when they leave the root.
-fn normalize_segments<'s>(parts: impl Iterator<Item = &'s str>) -> Option<String> {
-    let mut out: Vec<&str> = Vec::new();
-    for p in parts {
-        match p {
-            "" | "." => {}
-            ".." => {
-                out.pop()?;
-            }
-            p => out.push(p),
-        }
-    }
-    Some(out.join("/"))
-}
-
-/// 006 FR-011, FR-012 (research R5) with 007 FR-021 (research R6; contracts/syntax.md "Path
-/// resolution"): the document (by `index`, corpus path → document) that the candidate path `c`,
-/// written in the file at corpus path `from`, names: (1) relative to `from`'s directory, (2)
-/// relative to the nearest path root of `roots` that contains that directory (skipped when
-/// that root is the directory itself), (3) relative to the corpus root; a leading `/`: the root only. `.` and `..` normalized
-/// lexically from each base, a path leaving the corpus root resolves to nothing in that step;
-/// byte-exact, no percent-decoding. `roots` must be sorted by descending length (the first
-/// containing root is the nearest); without roots the work is 006's.
-pub fn resolve_path<T: Copy>(
-    index: &BTreeMap<&str, T>,
-    roots: &[String],
-    from: &str,
-    c: &str,
-) -> Option<T> {
-    if !valid_path(c) {
-        return None;
-    }
-    let lookup = |p: Option<String>| p.and_then(|p| index.get(p.as_str()).copied());
-    if let Some(rest) = c.strip_prefix('/') {
-        return lookup(normalize_segments(rest.split('/')));
-    }
-    let dir = from.rsplit_once('/').map_or("", |(d, _)| d);
-    lookup(normalize_segments(dir.split('/').chain(c.split('/'))))
-        .or_else(|| {
-            // The nearest root containing `dir` (whole segments: `dir` is the root or below
-            // it); when that root is `dir` itself, step 1 already looked there and step 2 is
-            // skipped, never taken against an outer root.
-            let root = roots.iter().find(|r| {
-                dir.starts_with(r.as_str())
-                    && (dir.len() == r.len() || dir.as_bytes()[r.len()] == b'/')
-            })?;
-            if root.len() == dir.len() {
-                return None;
-            }
-            lookup(normalize_segments(root.split('/').chain(c.split('/'))))
-        })
-        .or_else(|| lookup(normalize_segments(c.split('/'))))
-}
+/// 008 US1: [`crate::path_resolution::resolve_path`] (moved there; the nearest-ranked candidate).
+pub use crate::path_resolution::resolve_path;
 
 /// The 1-based line and column (in Unicode scalar values) of source offset `at` in `content`.
 fn position(lines: &mut Option<LineIndex>, content: &str, at: usize) -> (u32, u32) {
@@ -2844,6 +3163,20 @@ pub fn all_with_undefined(
     )
 }
 
+/// [`all_with_undefined`] plus every unresolved path (one scan; the review's suggestion states,
+/// 006 FR-043, 008 FR-013).
+pub fn all_suggestions(
+    corpus: &Corpus,
+    parsed: &Parsed,
+) -> (Vec<Mention>, Vec<UndefinedCitation>, Vec<UnresolvedPath>) {
+    let e = MentionIndex::new(corpus, parsed).everything();
+    (
+        e.mentions.into_iter().map(|(m, _)| m).collect(),
+        e.undefined.into_iter().map(|(u, _)| u).collect(),
+        e.unresolved_paths.into_iter().map(|(u, _)| u).collect(),
+    )
+}
+
 /// The ambiguous names of the corpus (data-model.md `AmbiguousName`), sorted.
 pub fn ambiguous_names(corpus: &Corpus, parsed: &Parsed) -> Vec<AmbiguousName> {
     MentionIndex::new(corpus, parsed).ambiguous_names
@@ -2877,6 +3210,8 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         notlinks_problems: crate::notlinks::corpus_problems(corpus),
         undefined: Vec::new(),
         ambiguous_keys: Vec::new(),
+        ambiguous_paths: Vec::new(),
+        unresolved_paths: Vec::new(),
     };
     let mut narrow: Vec<Address> = Vec::new();
     for t in req.targets {
@@ -2950,6 +3285,27 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         }
     }
     result.ambiguous_keys = everything.ambiguous;
+    // 008 FR-005: ambiguous paths in the scope (by mentioning item), in every listing mode.
+    for (a, di) in everything.ambiguous_paths {
+        if in_scope(di, &a.source) {
+            result.counts.ambiguous_paths += 1;
+            result.ambiguous_paths.push(a);
+        }
+    }
+    // 008 FR-012: unresolved paths in the scope (by mentioning item), counted independently of
+    // `all`; the dismissed ones listed only with `all`.
+    for (u, di) in everything.unresolved_paths {
+        if !in_scope(di, &u.source) {
+            continue;
+        }
+        match u.status {
+            CitationStatus::Open => result.counts.unresolved_paths += 1,
+            CitationStatus::Dismissed => result.counts.unresolved_dismissed += 1,
+        }
+        if req.all || u.status == CitationStatus::Open {
+            result.unresolved_paths.push(u);
+        }
+    }
     if req.all {
         let by_path: BTreeMap<&RelPath, usize> = parsed
             .documents
@@ -3038,6 +3394,10 @@ pub struct PostEditMentions {
     /// 006 FR-036: the open undefined citations in the edited file itself (never inbound
     /// ones), sorted.
     pub undefined: Vec<UndefinedCitation>,
+    /// 008 FR-005: the ambiguous paths in the edited file itself, sorted.
+    pub ambiguous_paths: Vec<AmbiguousPath>,
+    /// 008 FR-012: the open unresolved paths in the edited file itself, sorted.
+    pub unresolved_paths: Vec<UnresolvedPath>,
 }
 
 /// [`post_edit`] plus the open undefined citations of the edited file (FR-036).
@@ -3048,20 +3408,35 @@ pub fn post_edit_block(
     items: &BTreeSet<Address>,
 ) -> PostEditMentions {
     let index = MentionIndex::new(corpus, parsed);
-    let (outbound, mut undefined) = match parsed.documents.iter().position(|d| &d.path == path) {
-        Some(di) => {
-            let scan = index.scan_doc(di);
-            let undefined: Vec<UndefinedCitation> = scan
-                .undefined
-                .iter()
-                .map(|u| index.undefined_citation(u))
-                .filter(|u| u.status == CitationStatus::Open)
-                .collect();
-            (index.unlinked(scan.hits), undefined)
-        }
-        None => (Vec::new(), Vec::new()),
-    };
+    let (outbound, mut undefined, mut ambiguous_paths, mut unresolved_paths) =
+        match parsed.documents.iter().position(|d| &d.path == path) {
+            Some(di) => {
+                let mut scan = index.scan_doc(di);
+                let ambiguous_paths = std::mem::take(&mut scan.ambiguous_paths);
+                let undefined: Vec<UndefinedCitation> = scan
+                    .undefined
+                    .iter()
+                    .map(|u| index.undefined_citation(u))
+                    .filter(|u| u.status == CitationStatus::Open)
+                    .collect();
+                let unresolved: Vec<UnresolvedPath> = scan
+                    .unresolved
+                    .iter()
+                    .map(|u| index.unresolved_path(u))
+                    .filter(|u| u.status == CitationStatus::Open)
+                    .collect();
+                (
+                    index.unlinked(scan.hits),
+                    undefined,
+                    ambiguous_paths,
+                    unresolved,
+                )
+            }
+            None => (Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+        };
     undefined.sort_by(|a, b| undefined_key(a).cmp(&undefined_key(b)));
+    ambiguous_paths.sort();
+    unresolved_paths.sort();
     let mut inbound = if items.is_empty() {
         Vec::new()
     } else {
@@ -3072,6 +3447,8 @@ pub fn post_edit_block(
         outbound,
         inbound,
         undefined,
+        ambiguous_paths,
+        unresolved_paths,
     }
 }
 
@@ -3089,6 +3466,12 @@ pub struct StatusCounts {
     /// Open undefined citations in touched files and in the corpus.
     pub undefined_touched: usize,
     pub undefined_corpus: usize,
+    /// 008 FR-005: ambiguous paths in touched files and in the corpus.
+    pub ambiguous_paths_touched: usize,
+    pub ambiguous_paths_corpus: usize,
+    /// 008 FR-012: open unresolved paths in touched files and in the corpus.
+    pub unresolved_paths_touched: usize,
+    pub unresolved_paths_corpus: usize,
 }
 
 /// The unlinked mentions and open undefined citations in touched files and in the corpus.
@@ -3118,10 +3501,20 @@ pub fn status_counts(corpus: &Corpus, parsed: &Parsed) -> StatusCounts {
                 index.undefined_status(u, &format!("{}:{}", n.name, u.text)) == CitationStatus::Open
             })
             .count();
-        if unlinked + open == 0 {
+        let ambiguous = scan.ambiguous_paths.len();
+        let unresolved = scan
+            .unresolved
+            .iter()
+            .filter(|u| index.path_status(u) == CitationStatus::Open)
+            .count();
+        if unlinked + open + ambiguous + unresolved == 0 {
             continue;
         }
         let t = usize::from(touched(path));
+        c.unresolved_paths_corpus += unresolved;
+        c.unresolved_paths_touched += t * unresolved;
+        c.ambiguous_paths_corpus += ambiguous;
+        c.ambiguous_paths_touched += t * ambiguous;
         c.unlinked_corpus += unlinked;
         c.unlinked_touched += t * unlinked;
         c.undefined_corpus += open;

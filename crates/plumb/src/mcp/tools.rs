@@ -317,6 +317,10 @@ const SPECS: [Spec; 17] = [
             list("ambiguous_names", TextMap::Always),
             list("undefined", TextMap::Always),
             list("ambiguous_keys", TextMap::Always),
+            // 008 FR-005: one text line per ambiguous path.
+            list("ambiguous_paths", TextMap::Always),
+            // 008 FR-012: one text line per unresolved path.
+            list("unresolved_paths", TextMap::Always),
             list("unused_notlinks", TextMap::Always),
             // 006: `review: true` (the review file: its header, then one line per entry).
             list("lines", TextMap::AfterHeader),
@@ -1310,7 +1314,8 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
             ),
             "mentions"
                 if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0
-                    || open_advisory_undefined(r) =>
+                    || open_advisory_undefined(r)
+                    || r["counts"]["unresolved_paths"].as_u64().unwrap_or(0) > 0 =>
             {
                 let mut message = String::new();
                 if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0 {
@@ -1319,6 +1324,10 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 // 006 FR-034, FR-035: open undefined citations of advisory numberings.
                 if open_advisory_undefined(r) {
                     message.push_str("For each undefined citation (`undefined`): define the key in a register or correct the citation, or record an intentional one (a reserved number) as not a link (`notlink_command`, or the notlink tool); it is advisory. ");
+                }
+                // 008 FR-012, FR-013: open unresolved paths.
+                if r["counts"]["unresolved_paths"].as_u64().unwrap_or(0) > 0 {
+                    message.push_str("For each unresolved path (`unresolved_paths`): correct the path (`hint` is the closest corpus path) or create the file; record one meant as written as not a link (`notlink_command`, or the notlink tool) unless it is `null` (unresolved paths are then validation errors). ");
                 }
                 message.push_str("To decide many at once: call mentions with `review: true`, then mentions_apply with your decisions.");
                 ("link-mentions", message, Some("plumb mentions".into()))
@@ -1332,6 +1341,13 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                     } else {
                         ""
                     }
+                    .to_string()
+                        // 008 FR-013.
+                        + if r["lines"].as_array().is_some_and(|l| l.iter().any(|x| x["kind"] == "unresolved")) {
+                            " Lines of kind `unresolved` (a path that names no file) can only be rejected, with a reason, when the path is meant as written; otherwise correct the path."
+                        } else {
+                            ""
+                        }
                 ),
                 Some("plumb mentions --review".into()),
             ),

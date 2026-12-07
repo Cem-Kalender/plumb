@@ -49,7 +49,7 @@ pub struct ReviewLine {
     pub to: String,
     /// The matched text, as `plumb mentions` shows it.
     pub text: String,
-    /// `address`, `name`, `term`, `path`, `key` or `undefined`.
+    /// `address`, `name`, `term`, `path`, `key`, `undefined` or (008) `unresolved`.
     pub kind: &'static str,
     /// The suggested reference type (003 FR-006), or `null`. Never applied implicitly: an
     /// accept names its `type`.
@@ -159,6 +159,28 @@ pub fn review(corpus: &Corpus, targets: &[String], touched: bool) -> ReviewRun {
             column: u.column,
         });
     }
+    // 008 FR-013: open unresolved paths (reject-only; under `unresolved_paths = "finding"` they
+    // have no `notlink_command` and get no line).
+    for u in &m.result.unresolved_paths {
+        if u.status != CitationStatus::Open || u.notlink_command.is_none() {
+            continue;
+        }
+        let key = crate::mentions::path_key(u);
+        let line = by_key.entry(key.clone()).or_insert_with(|| ReviewLine {
+            from: key.0.clone(),
+            to: key.1.clone(),
+            text: key.2.clone(),
+            kind: "unresolved",
+            suggested_type: None,
+            locations: Vec::new(),
+            decision: (),
+        });
+        line.locations.push(ReviewLocation {
+            path: u.path.clone(),
+            line: u.line,
+            column: u.column,
+        });
+    }
     let lines = by_key
         .into_values()
         .map(|mut l| {
@@ -185,10 +207,14 @@ pub enum Code {
     Header,
     Malformed,
     StrictNumbering,
+    /// 008 FR-014: a `path:` line under `unresolved_paths = "finding"`.
+    StrictPaths,
     UnknownKey,
     Undecided,
     Conflict,
     AcceptUndefined,
+    /// 008 FR-013: an accept of an unresolved path.
+    AcceptUnresolved,
     MissingType,
     MissingReason,
     LinkRefused,
@@ -203,10 +229,12 @@ impl Code {
             Code::Header => "review.header",
             Code::Malformed => "review.malformed",
             Code::StrictNumbering => "review.strict-numbering",
+            Code::StrictPaths => "review.strict-paths",
             Code::UnknownKey => "review.unknown-key",
             Code::Undecided => "review.undecided",
             Code::Conflict => "review.conflict",
             Code::AcceptUndefined => "review.accept-undefined",
+            Code::AcceptUnresolved => "review.accept-unresolved",
             Code::MissingType => "review.missing-type",
             Code::MissingReason => "review.missing-reason",
             Code::LinkRefused => "review.link-refused",
@@ -290,6 +318,8 @@ struct Suggestion {
     state: State,
     /// An undefined citation (`to` is `<numbering>:<key>`): reject only.
     undefined: bool,
+    /// 008: an unresolved path (`to` is `path:`): reject only.
+    unresolved: bool,
 }
 
 /// Every current suggestion key with its state: the mentions of the corpus (any status; the
@@ -302,7 +332,7 @@ fn suggestions(corpus: &Corpus, parsed: &Parsed) -> BTreeMap<OwnedKey, Suggestio
         MentionStatus::Linked => 3,
     };
     let mut best: BTreeMap<OwnedKey, MentionStatus> = BTreeMap::new();
-    let (mentions, undefined) = crate::mentions::all_with_undefined(corpus, parsed);
+    let (mentions, undefined, unresolved) = crate::mentions::all_suggestions(corpus, parsed);
     // 006 FR-035: undefined citations of advisory numberings are suggestions too (open or
     // dismissed); a strict numbering's are not (its lines are `review.strict-numbering`).
     let citations = undefined
@@ -310,6 +340,18 @@ fn suggestions(corpus: &Corpus, parsed: &Parsed) -> BTreeMap<OwnedKey, Suggestio
         .filter(|u| u.notlink_command.is_some())
         .map(|u| {
             let (k0, k1, k2) = crate::mentions::citation_key(u);
+            let status = match u.status {
+                CitationStatus::Open => MentionStatus::Unlinked,
+                CitationStatus::Dismissed => MentionStatus::Dismissed,
+            };
+            (k0, k1, k2, status)
+        });
+    // 008 FR-013: unresolved paths are suggestions too (open or dismissed), advisory only.
+    let paths = unresolved
+        .iter()
+        .filter(|u| u.notlink_command.is_some())
+        .map(|u| {
+            let (k0, k1, k2) = crate::mentions::path_key(u);
             let status = match u.status {
                 CitationStatus::Open => MentionStatus::Unlinked,
                 CitationStatus::Dismissed => MentionStatus::Dismissed,
@@ -326,7 +368,8 @@ fn suggestions(corpus: &Corpus, parsed: &Parsed) -> BTreeMap<OwnedKey, Suggestio
                 m.status,
             )
         })
-        .chain(citations);
+        .chain(citations)
+        .chain(paths);
     for (from, to, text, status) in all {
         best.entry((from, to, text))
             .and_modify(|s| {
@@ -343,8 +386,16 @@ fn suggestions(corpus: &Corpus, parsed: &Parsed) -> BTreeMap<OwnedKey, Suggestio
                 MentionStatus::Linked => State::Linked,
                 MentionStatus::Marked | MentionStatus::Dismissed => State::Dismissed,
             };
-            let undefined = Address::parse(&k.1).is_none();
-            (k, Suggestion { state, undefined })
+            let unresolved = k.1 == crate::notlinks::PATH_TARGET;
+            let undefined = Address::parse(&k.1).is_none() && !unresolved;
+            (
+                k,
+                Suggestion {
+                    state,
+                    undefined,
+                    unresolved,
+                },
+            )
         })
         .collect()
 }
@@ -531,6 +582,22 @@ pub fn apply(corpus: &Corpus, text: &str) -> ApplyRun {
             );
             continue;
         }
+        if key.1 == crate::notlinks::PATH_TARGET
+            && corpus.schema.mentions.unresolved_paths == crate::schema::PathRule::Finding
+        {
+            bad.insert(
+                n,
+                refusal(
+                    n,
+                    Code::StrictPaths,
+                    format!(
+                        "{} is an unresolved path, and plumb.toml sets [mentions] unresolved_paths = \"finding\": it cannot be dismissed; correct the path or create the file",
+                        show(&key)
+                    ),
+                ),
+            );
+            continue;
+        }
         if !states.contains_key(&key) {
             bad.insert(
                 n,
@@ -606,6 +673,17 @@ pub fn apply(corpus: &Corpus, text: &str) -> ApplyRun {
             );
             for &n in ls {
                 bad.insert(n, refusal(n, Code::AcceptUndefined, message.clone()));
+            }
+            continue;
+        }
+        // 008: `review.accept-unresolved` directly after `review.accept-undefined`.
+        if s.unresolved && matches!(choice, Choice::Accept(_)) {
+            let message = format!(
+                "{} is a path that names no file: it can only be rejected (with a reason), or the path corrected",
+                show(key)
+            );
+            for &n in ls {
+                bad.insert(n, refusal(n, Code::AcceptUnresolved, message.clone()));
             }
             continue;
         }
@@ -945,10 +1023,12 @@ mod tests {
             Code::Header,
             Code::Malformed,
             Code::StrictNumbering,
+            Code::StrictPaths,
             Code::UnknownKey,
             Code::Undecided,
             Code::Conflict,
             Code::AcceptUndefined,
+            Code::AcceptUnresolved,
             Code::MissingType,
             Code::MissingReason,
             Code::LinkRefused,

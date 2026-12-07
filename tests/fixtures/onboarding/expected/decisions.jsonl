@@ -6,6 +6,7 @@
 {"from":"agent-agents#layout","to":"proc-incident-travel-0205#step-1","text":"procedures/incident-travel-0205.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-agents#layout","to":"proc-training-risk-0123","text":"procedures/training-risk-0123.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-agents#layout","to":"register-decisions","text":"docs/decisions.md","kind":"path","decision":"accept","type":"see-also"}
+{"from":"agent-agents#workflow","to":"path:","text":"Docs/Decisions.md","kind":"unresolved","decision":"reject","reason":"a planted case difference; kept as written on purpose"}
 {"from":"agent-claude#layout","to":"def-invoice-release-0220","text":"definitions/invoice-release-0220.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-claude#layout","to":"def-review-tax-0261","text":"definitions/review-tax-0261.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-claude#layout","to":"policies-incident-release-0017","text":"policies/incident-release-0017.md","kind":"path","decision":"accept","type":"see-also"}
@@ -16,6 +17,7 @@
 {"from":"agent-claude#layout","to":"rule-expense-quality-0032","text":"/rules/expense-quality-0032.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-claude#layout","to":"rule-invoice-expense-0051","text":"rules/invoice-expense-0051.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-claude#layout","to":"rule-supplier-supplier-0092","text":"/rules/supplier-supplier-0092.md","kind":"path","decision":"accept","type":"see-also"}
+{"from":"agent-claude#workflow","to":"path:","text":"Docs/Decisions.md","kind":"unresolved","decision":"reject","reason":"a planted case difference; kept as written on purpose"}
 {"from":"agent-gemini#layout","to":"def-invoice-asset-0265","text":"/definitions/invoice-asset-0265.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-gemini#layout","to":"def-vendor-leave-0223","text":"definitions/vendor-leave-0223.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-gemini#layout","to":"proc-approval-export-0129","text":"procedures/approval-export-0129.md","kind":"path","decision":"accept","type":"see-also"}
@@ -24,6 +26,7 @@
 {"from":"agent-gemini#layout","to":"register-decisions","text":"docs/decisions.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-gemini#layout","to":"rule-access-asset-0096","text":"rules/access-asset-0096.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-gemini#layout","to":"rule-incident-access-0107#s-1","text":"rules/incident-access-0107.md","kind":"path","decision":"accept","type":"see-also"}
+{"from":"agent-gemini#workflow","to":"path:","text":"Docs/Decisions.md","kind":"unresolved","decision":"reject","reason":"a planted case difference; kept as written on purpose"}
 {"from":"agent-policies-gemini#layout","to":"def-vendor-leave-0223","text":"definitions/vendor-leave-0223.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-policies-gemini#layout","to":"proc-incident-supplier-0156","text":"procedures/incident-supplier-0156.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-policies-gemini#layout","to":"proc-safety-training-0133","text":"/procedures/safety-training-0133.md","kind":"path","decision":"accept","type":"see-also"}
@@ -33,6 +36,7 @@
 {"from":"agent-policies-gemini#layout","to":"rule-incident-conduct-0033","text":"rules/incident-conduct-0033.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-policies-gemini#layout","to":"rule-payroll-incident-0072","text":"rules/payroll-incident-0072.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-policies-gemini#layout","to":"rule-review-incident-0059#s-1","text":"rules/review-incident-0059.md","kind":"path","decision":"accept","type":"see-also"}
+{"from":"agent-policies-gemini#workflow","to":"path:","text":"Docs/Decisions.md","kind":"unresolved","decision":"reject","reason":"a planted case difference; kept as written on purpose"}
 {"from":"agent-procedures-agents#layout","to":"def-access-budget-0241","text":"/definitions/access-budget-0241.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-procedures-agents#layout","to":"def-access-privacy-0260","text":"definitions/access-privacy-0260.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-procedures-agents#layout","to":"def-payment-supplier-0234","text":"/definitions/payment-supplier-0234.md","kind":"path","decision":"accept","type":"see-also"}
@@ -41,6 +45,7 @@
 {"from":"agent-procedures-agents#layout","to":"proc-supplier-leave-0163","text":"supplier-leave-0163.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-procedures-agents#layout","to":"register-decisions","text":"docs/decisions.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-procedures-agents#layout","to":"rule-release-expense-0035#s-1","text":"rules/release-expense-0035.md","kind":"path","decision":"accept","type":"see-also"}
+{"from":"agent-procedures-agents#workflow","to":"path:","text":"Docs/Decisions.md","kind":"unresolved","decision":"reject","reason":"a planted case difference; kept as written on purpose"}
 {"from":"agent-rules-claude#layout","to":"def-change-conduct-0238","text":"definitions/change-conduct-0238.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-rules-claude#layout","to":"def-contract-asset-0255","text":"definitions/contract-asset-0255.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-rules-claude#layout","to":"proc-change-safety-0121","text":"/procedures/change-safety-0121.md","kind":"path","decision":"accept","type":"see-also"}
@@ -48,6 +53,7 @@
 {"from":"agent-rules-claude#layout","to":"proc-training-reporting-0144#step-1","text":"procedures/training-reporting-0144.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-rules-claude#layout","to":"proc-training-risk-0123","text":"procedures/training-risk-0123.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"agent-rules-claude#layout","to":"register-decisions","text":"docs/decisions.md","kind":"path","decision":"accept","type":"see-also"}
+{"from":"agent-rules-claude#workflow","to":"path:","text":"Docs/Decisions.md","kind":"unresolved","decision":"reject","reason":"a planted case difference; kept as written on purpose"}
 {"from":"def-access-budget-0241#definition","to":"rule-risk-change-0065","text":"rules/risk-change-0065.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"def-access-privacy-0260#definition","to":"rule-backup-reporting-0029","text":"rules/backup-reporting-0029.md","kind":"path","decision":"accept","type":"see-also"}
 {"from":"def-audit-conduct-0254#definition","to":"rule-expense-customer-0047","text":"rules/expense-customer-0047.md","kind":"path","decision":"accept","type":"see-also"}

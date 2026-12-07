@@ -280,6 +280,22 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
             defs.join(", ")
         ));
     }
+    // 008 FR-005: ambiguous paths (self ties), one line each.
+    for a in &r.ambiguous_paths {
+        lines.push(format!(
+            "Ambiguous path {}:{}:{} {} ({}): {}",
+            esc(a.path.as_str()),
+            a.line,
+            a.column,
+            esc(&a.text),
+            a.source,
+            ambiguous_path_candidates(a)
+        ));
+    }
+    // 008 FR-012: unresolved paths, one line each (a dismissed one, with `--all`, says so).
+    for u in &r.unresolved_paths {
+        lines.push(unresolved_path_line(u));
+    }
     // 006 FR-023: records that dismiss nothing (`--all`).
     for u in &r.unused_notlinks {
         lines.push(format!(
@@ -292,6 +308,36 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
     }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines
+}
+
+/// 008 contracts/cli.md: `Unresolved path <path>:<line>:<column> <text> (<source>)[; closest:
+/// <hint>]`, a dismissed one ending in `, not a link`.
+pub fn unresolved_path_line(u: &plumb_core::mentions::UnresolvedPath) -> String {
+    let mut line = format!(
+        "Unresolved path {}:{}:{} {} ({})",
+        esc(u.path.as_str()),
+        u.line,
+        u.column,
+        esc(&u.text),
+        u.source
+    );
+    if let Some(h) = &u.hint {
+        line.push_str("; closest: ");
+        line.push_str(&esc(h));
+    }
+    if u.status == plumb_core::mentions::CitationStatus::Dismissed {
+        line.push_str(", not a link");
+    }
+    line
+}
+
+/// 008 contracts/cli.md: the candidate paths of an ambiguous path, comma-separated.
+pub fn ambiguous_path_candidates(a: &plumb_core::mentions::AmbiguousPath) -> String {
+    a.candidates
+        .iter()
+        .map(|c| esc(c.path.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// One undefined citation (006 FR-034): `<path>:<line>:<column>  <source> cites <key>
@@ -331,7 +377,10 @@ pub fn undefined_lines(u: &plumb_core::mentions::UndefinedCitation) -> Vec<Strin
 
 /// The closing lines of `plumb mentions`: the 002 warning when declarations are missing from
 /// the graph, then the counts and the advisory sentence.
-pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
+/// `strict_paths`: the schema sets `[mentions] unresolved_paths = "finding"` (008 FR-014), so
+/// unresolved and ambiguous paths are validation errors and the advisory sentence names them as
+/// the exception.
+pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun, strict_paths: bool) -> Vec<String> {
     let r = &m.result;
     if r.refused.is_some() {
         return vec![format!(
@@ -361,10 +410,15 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
         String::new()
     };
     let mut s = format!(
-        "{} ({} linked, {} marked{dismissed}). Mentions are advisory: they never fail validate, check, lock or CI.",
+        "{} ({} linked, {} marked{dismissed}). Mentions are advisory: they never fail validate, check, lock or CI{}",
         plural(r.counts.unlinked, "unlinked mention", "unlinked mentions"),
         r.counts.linked,
-        r.counts.marked
+        r.counts.marked,
+        if strict_paths {
+            ", except unresolved and ambiguous paths, which are validation errors under this schema (`unresolved_paths = \"finding\"`: `path.unresolved`, `path.ambiguous`)."
+        } else {
+            "."
+        }
     );
     if !m.complete && r.graph_findings == 0 {
         s.push_str(" (incomplete: some input could not be processed)");
@@ -1096,6 +1150,14 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
                 "citations of undefined keys"
             ),
             u.corpus
+        ));
+    }
+    // 008 contracts/cli.md: its own advisory line, only when non-zero; never a next step.
+    let (u, a) = (&r.mentions.unresolved_paths, &r.mentions.ambiguous_paths);
+    if !u.is_zero() || !a.is_zero() {
+        lines.push(format!(
+            "Paths: {} unresolved and {} ambiguous in touched files, {} and {} in the corpus",
+            u.touched, a.touched, u.corpus, a.corpus
         ));
     }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));

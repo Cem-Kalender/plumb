@@ -576,6 +576,23 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
     );
 }
 
+/// 008 FR-014 (contracts/cli.md "Guide text"): only with `[mentions] unresolved_paths =
+/// "finding"`, directly after "Unlinked mentions": unresolved and ambiguous paths are
+/// validation errors, and how to fix them.
+fn file_paths(s: &mut String, schema: &Schema) {
+    if schema.mentions.unresolved_paths != crate::schema::PathRule::Finding {
+        return;
+    }
+    s.push_str(
+        "## File paths\n\n\
+         A file path that names no file of the knowledge base (`path.unresolved`), or that names \
+         this file itself first and another file further out (`path.ambiguous`), is a \
+         validation error. Correct the path, write it from the root with `/` or relative to the \
+         file with `./`, or name the meant document with a mention marker in the same block: \
+         `<!-- plumb:mention <id> -->`.\n\n",
+    );
+}
+
 /// 007 FR-032 (research R8; contracts/cli.md "Guide text"): only when `[mentions] path_roots`
 /// is declared, how a path in a sub-project resolves and the roots (sorted by `dir`, the
 /// description as written).
@@ -639,6 +656,7 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
     s.push_str(WORKFLOW);
     rules(&mut s, schema);
     scope_and_mentions(&mut s, schema, access);
+    file_paths(&mut s, schema);
     paths_in_sub_projects(&mut s, schema);
     s.push_str(IMPORT);
     onboarding(&mut s, access);

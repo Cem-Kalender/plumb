@@ -47,9 +47,11 @@ At any point, run `plumb status`: it names the next step and the command for it.
   first (for example a `type` key from another tool that differs from the folder's type).
 
 Optional parts let plumb find more relations; `plumb skill relate` ("Make plumb find more
-relations") has their syntax: names and codes documents are cited by (`[mentions] names`),
-registers whose numbered keys documents cite (`[numberings]`), sub-projects whose files write
-paths relative to their own folder (`[mentions] path_roots`), and defined terms (`[terms]`).
+relations") has their syntax: names and codes documents are cited by (`[mentions] names`,
+`{ headings = true }` for section titles, `code_spans`), registers whose numbered keys documents
+cite (`[numberings]`, `binds`, `ambiguous`), sub-projects whose files write paths relative to
+their own folder (`[mentions] path_roots`), defined terms (`[terms]`), and strict paths
+(`unresolved_paths`).
 
 Keep `.claude/**` and `.agents/**` out of the corpus (in `exclude`): `plumb plugin` writes there
 and refuses with `plugin-in-corpus` when those files are part of the knowledge base.
@@ -95,6 +97,9 @@ document, section or path:
 - Run `plumb mentions --review > review.jsonl` (MCP: `mentions` with `review: true`): one line per suggestion, with `"decision": null`.
 - Decide every line: `"decision": "accept"` with a `"type"` (a reference type) when the text depends on or refers to the named item, hard or soft by decision rule 5; otherwise `"decision": "reject"` with a `"reason"`. Never reject to silence a real dependency. A line you leave out stays undecided.
 - Run `plumb mentions --apply review.jsonl` (MCP: `mentions_apply` with the decisions). When any line is refused nothing is written: fix the listed lines and apply again. Applying the same file again changes nothing. A `plumb.notlinks` record left unused by a reject and a later accept of the same mention is removed by `plumb notlink --prune`.
+
+A line of kind `unresolved` or `undefined` can only be rejected. Resolve an ambiguous path with
+`/`, `./` or a mention marker in the same block.
 
 Delete `review.jsonl` once it is applied; it is not part of the knowledge base.
 
