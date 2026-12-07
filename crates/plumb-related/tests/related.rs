@@ -447,7 +447,9 @@ fn r31_entry_reference_excludes_the_pair_from_both_sides() {
         paths(&r)
     );
     assert!(!paths(&r).contains("notes/decisions.md"), "{:?}", paths(&r));
-    assert_eq!((r.excluded.linked, r.excluded.notlinked), (1, 0));
+    // R32, the reviewer's case: sluice shares "decision register" with the decisions head,
+    // which encloses the entry; the head and #log are excluded.
+    assert_eq!((r.excluded.linked, r.excluded.notlinked), (2, 0));
     for subject in ["note-decisions", "note-decisions#log"] {
         let r = list(&c, subject);
         assert!(
@@ -470,7 +472,7 @@ fn r31_entry_reference_excludes_the_pair_from_both_sides() {
 
 /// FR-032: the lexical family's own score is BM25 as specified (k1 = 1.2, b = 0.75, IDF
 /// `ln(1 + (N − df + 0.5)/(df + 0.5))`). Values computed independently from the fixture's
-/// words (N = 66 segments, avgdl = 336/66) by a separate script, not by this code.
+/// words (N = 72 segments, avgdl = 363/72) by a separate script, not by this code.
 #[test]
 fn lexical_scores_are_bm25_by_the_formula() {
     let c = corpus();
@@ -481,27 +483,27 @@ fn lexical_scores_are_bm25_by_the_formula() {
     let hold = list(&c, "note-hold");
     assert_eq!(
         score("hold", unanchored(&hold, "policies/retention.md", 18)),
-        "6.625202"
+        "6.771230"
     );
     let a = list(&c, "proc-archive");
     assert_eq!(
         score("brief", unanchored(&a, "notes/brief.md", 9)),
-        "7.500574"
+        "7.685000"
     );
     assert_eq!(
         score(
             "periods",
             by_address(&a, "policy-retention#retention-periods")
         ),
-        "7.171754"
+        "7.376256"
     );
     assert_eq!(
         score("head", by_address(&a, "policy-retention")),
-        "5.107945"
+        "5.275385"
     );
     assert_eq!(
         score("offsite", unanchored(&a, "policies/retention.md", 14)),
-        "2.816097"
+        "2.908778"
     );
 }
 
@@ -524,6 +526,89 @@ fn same_type_constraint_counts_once() {
     let f = e.families.schema.as_ref().expect("schema evidence");
     assert_eq!(f.score, "2.000000");
     assert_eq!(f.reasons, ["rule → rule min 1 requires: rule-a has 0"]);
+}
+
+/// R32 (FR-031): a link B#x → A excludes, for subject A, B#x and B's head (B contains B#x),
+/// but not B's sibling section B#y, which may need its own link; subject B excludes every
+/// segment of A; subject B#y lists A.
+#[test]
+fn r32_section_link_excludes_by_containment_on_both_sides() {
+    let c = corpus();
+    let r = list(&c, "note-barge");
+    assert!(
+        by_address(&r, "note-canal").is_none(),
+        "head: {:?}",
+        paths(&r)
+    );
+    assert!(by_address(&r, "note-canal#locks").is_none());
+    let e = by_address(&r, "note-canal#moorings").expect("the sibling is listed");
+    assert_eq!(reasons(e, "lexical").map(<[String]>::len), Some(2));
+    assert_eq!((r.excluded.linked, r.excluded.notlinked), (2, 0));
+    let r = list(&c, "note-canal");
+    assert!(!paths(&r).contains("notes/barge.md"), "{:?}", paths(&r));
+    assert_eq!((r.excluded.linked, r.excluded.notlinked), (1, 0));
+    let r = list(&c, "note-canal#locks");
+    assert!(by_address(&r, "note-barge").is_none());
+    let r = list(&c, "note-canal#moorings");
+    assert!(by_address(&r, "note-barge").is_some(), "{:?}", paths(&r));
+}
+
+/// R33 (FR-037): `--all` leaves out a document pair with any link between their nodes, even
+/// when other sections of the two share words (canal#moorings and barge).
+#[test]
+fn r33_all_omits_a_pair_linked_at_section_level() {
+    let all = related_all(&corpus(), Some(1000)).result;
+    assert!(!all.pairs.iter().any(|p| {
+        let k = [p.subject.path.as_str(), p.candidate.path.as_str()];
+        k.contains(&"notes/barge.md") && k.contains(&"notes/canal.md")
+    }));
+}
+
+/// R33 on the 006 entries fixture: `rule-logging#scope` references `register-standards#std-1`
+/// and `register-decisions@ADR-3` references `rule-logging`; `--all` lists neither pair.
+#[test]
+fn r33_entries_fixture_all_omits_linked_pairs() {
+    let root = fixture().join("../entries");
+    let schema = parse_schema(&std::fs::read_to_string(root.join("plumb.toml")).unwrap()).unwrap();
+    let mut c = Corpus::new(schema);
+    let mut files = Vec::new();
+    walk(&root, &root, &mut files);
+    files.sort();
+    for rel in files {
+        if rel.ends_with(".md") && rel != "README.md" && !rel.starts_with("expected/") {
+            let text = std::fs::read_to_string(root.join(&rel)).unwrap();
+            c.insert_file(RelPath::new(&rel).unwrap(), &text);
+        }
+    }
+    let all = related_all(&c, Some(1000)).result;
+    for (a, b) in [
+        ("rules/logging.md", "docs/decisions.md"),
+        ("rules/logging.md", "docs/standards.md"),
+    ] {
+        assert!(
+            !all.pairs.iter().any(|p| {
+                let k = [p.subject.path.as_str(), p.candidate.path.as_str()];
+                k.contains(&a) && k.contains(&b)
+            }),
+            "{a} {b}"
+        );
+    }
+}
+
+/// FR-033: evidence lands on the smallest segment holding the node: `D3`, an entry of
+/// note-decisions#log, lies in the unanchored `### Pending` (line 17), so note-ferry's mention
+/// and vocabulary evidence goes to that segment, not to the Log segment.
+#[test]
+fn evidence_lands_on_the_smallest_segment() {
+    let r = list(&corpus(), "note-ferry");
+    let e = unanchored(&r, "notes/decisions.md", 17).expect("the Pending segment");
+    assert_eq!(e.candidate.within.as_deref(), Some("note-decisions#log"));
+    assert_eq!(family_names(e), ["mention", "vocabulary"]);
+    assert!(
+        by_address(&r, "note-decisions#log").is_none(),
+        "{:?}",
+        paths(&r)
+    );
 }
 
 #[test]
@@ -696,8 +781,9 @@ fn r27_all_omits_linked_and_rejected_pairs() {
             "{a} {b}"
         );
     }
-    // R27 pairs (4 linked, 2 not related) and R31 (sluice and decisions, each side once).
-    assert_eq!((all.excluded.linked, all.excluded.notlinked), (6, 2));
+    // R27 pairs (4 linked, 2 not related), R31 (sluice: decisions' head and #log;
+    // decisions: sluice), R32 (barge: canal's head and #locks; canal: barge).
+    assert_eq!((all.excluded.linked, all.excluded.notlinked), (10, 2));
 }
 
 /// The families of an entry as `expected/related.json` writes them (lexical reasons sorted).
@@ -836,7 +922,7 @@ fn limit_cuts_and_counts_omitted() {
     assert_eq!(r.omitted, 3);
     assert_eq!(r.entries[0], full.entries[0]);
     let all = related_all(&c, Some(5)).result;
-    // 21 pairs (expected/related-all.json).
-    assert_eq!((all.pairs.len(), all.omitted), (5, 16));
+    // 22 pairs (expected/related-all.json).
+    assert_eq!((all.pairs.len(), all.omitted), (5, 17));
     assert!(all.all);
 }

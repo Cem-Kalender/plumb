@@ -56,7 +56,28 @@
     "excluded": {"linked": 0, "notlinked": 0}
   },
   "note-code": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
-  "note-decisions": {"entries": [], "excluded": {"linked": 1, "notlinked": 0}},
+  "note-barge": {
+    "entries": [
+      {"path": "notes/canal.md", "address": "note-canal#moorings",
+       "families": {"lexical": ["mooring", "towpath"]}}
+    ],
+    "excluded": {"linked": 2, "notlinked": 0}
+  },
+  "note-canal": {"entries": [], "excluded": {"linked": 1, "notlinked": 0}},
+  "note-decisions": {
+    "entries": [
+      {"path": "notes/ferry.md", "address": "note-ferry",
+       "families": {"mention": ["key \"D3\" at notes/ferry.md:7"], "vocabulary": ["D3"]}}
+    ],
+    "excluded": {"linked": 1, "notlinked": 0}
+  },
+  "note-ferry": {
+    "entries": [
+      {"path": "notes/decisions.md", "within": "note-decisions#log", "heading": "Pending", "line": 17,
+       "families": {"mention": ["key \"D3\" at notes/ferry.md:7"], "vocabulary": ["D3"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
   "note-delta": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
   "note-gamma": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
   "note-dunning": {
@@ -116,7 +137,7 @@
     ],
     "excluded": {"linked": 0, "notlinked": 0}
   },
-  "note-sluice": {"entries": [], "excluded": {"linked": 1, "notlinked": 0}},
+  "note-sluice": {"entries": [], "excluded": {"linked": 2, "notlinked": 0}},
   "note-walrus": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
   "policy-backup": {
     "entries": [

@@ -8,3 +8,4 @@ refs:
 ---
 
 Lamprey weir gates inspected.
+Decision register checked.

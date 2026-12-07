@@ -13,3 +13,9 @@ Decision register.
 |---|---|
 | D1 | Lamprey weir gates closed nightly |
 | D2 | Ferry timetable posted |
+
+### Pending
+
+| Key | Decision |
+|---|---|
+| D3 | Dredge schedule pending |

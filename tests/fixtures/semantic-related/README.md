@@ -2,7 +2,7 @@
 
 010 US3 (`plumb related`, spec rows R1–R28). Synthetic content only. `expected/related.json`
 (per subject) and `expected/related-all.json` (`--all`) are written by hand from these files.
-`## Document history` / `Reviewed yearly by records office.` is the same segment in 17 of the 35
+`## Document history` / `Reviewed yearly by records office.` is the same segment in 17 of the 38
 documents with an ID (boilerplate).
 
 | Row | Where |
@@ -38,3 +38,6 @@ documents with an ID (boilerplate).
 | R29 | `checklists/access.md` (chk-access) implements `standards/crypto.md`: its `min = 1` is met, so `standards/security.md` gets no schema evidence from it |
 | R30 | `notes/archiv.md` `## Übersicht` (unanchored, line 9, no ASCII name) shares `kranich`, `schleuse` with `notes/kranich.md` |
 | R31 | `notes/sluice.md` cites the entry `note-decisions@D1` (numbering `dec`, `entries = true`), a row of the anchored `## Log` of `notes/decisions.md`; both share `lamprey`, `weir`, `gates` |
+| R32 | `notes/sluice.md` also shares `decision register` with the head of `notes/decisions.md`; `notes/canal.md#locks` refers to `note-barge` (`see-also`); the head of `notes/canal.md`, `#locks` and `#moorings` all share `towpath`, `mooring` with `notes/barge.md` |
+| R33 | `--all`: the pair `notes/barge.md` / `notes/canal.md` (a section-level link, words shared by `#moorings` too) |
+| (FR-033 evidence) | `notes/ferry.md` cites `D3`, an entry of `note-decisions#log` in its unanchored `### Pending` (line 17) |

@@ -364,22 +364,31 @@ with fixed tie-breaks.
   range** is the document or section range; **candidates** are the segments of documents with a
   usable ID outside the subject range, excluding segments of the subject's own document when
   the subject is a document, and segments enclosing the subject.
-- **FR-031**: A candidate MUST be **excluded** (counted in `excluded`, never listed) when a
-  declared reference in the graph connects the subject, a node enclosing it or a node inside it
-  with the candidate's node or a node enclosing it, in either direction (003's linked rule
-  applied both ways; a candidate's node is its anchored section, else its `within`), or a
-  `related` not-a-link record names such a pair in either order. Every node counts as the node
-  of the segment holding it, for exclusion and for every family's evidence alike (one mapping):
-  an entry counts as its owning section or document.
+- **FR-031**: A candidate MUST be **excluded** (counted in `excluded`, never listed) by one
+  rule. Every node first counts as the node of the smallest segment holding it (a segment's node
+  is its address, else its `within`; so an entry or a nested section counts as the anchored
+  section or document enclosing it). Two nodes are in a **containment relation** when they are
+  equal or one encloses the other. Each declared reference X–Y of the graph, and each `related`
+  not-a-link record X–Y, excludes the pair (subject s, candidate segment c, c's node n) when, in
+  either orientation, X and s are in a containment relation and Y and n are in a containment
+  relation (a reference excludes first: `excluded.linked`, else `excluded.notlinked`). For a
+  link B#x–A (B#y a sibling of B#x): subject A excludes B's head (B encloses B#x) and B#x, and
+  still lists B#y, which may need its own link; subject B excludes every segment of A; subject
+  B#x excludes A; subject B#y lists A's segments.
 - **FR-032**: **lexical**: an inverted index over the words of every segment's prose. A word whose
   document frequency (segments containing it) exceeds half the segments is a stop word and is
   not indexed. A segment whose folded word sequence equals that of a segment in another document
   is boilerplate: its words count nowhere. The query is the set of distinct non-stop words of the
   subject range; a candidate's score is BM25 (k1 = 1.2, b = 0.75, IDF `ln(1 + (N − df + 0.5) /
   (df + 0.5))`) summed over shared words; a candidate with fewer than two distinct shared words
-  has no lexical evidence. Reasons list the shared words by contribution (at most 5).
-- **FR-033**: **mention**: the subject range mentions the candidate's node (or the candidate the
-  subject) by any 003–008 mention that FR-031 does not exclude (a linked mention's pair is excluded);
+  has no lexical evidence. N counts every segment; a segment's length dl counts all its words,
+  heading words included and stop words included, also when the segment is boilerplate; avgdl
+  is the sum of all segments' dl over N. Reasons list the shared words by contribution (at most 5).
+- **FR-033**: Evidence lands on the smallest segment holding the occurrence, definition or
+  reference end (an entry in an unanchored subsection gives evidence to that unanchored
+  segment); exclusion stays by node (FR-031). **mention**: the subject range mentions the
+  candidate's node (or the candidate the subject) by any 003–008 mention that FR-031 does not
+  exclude (a linked mention's pair is excluded);
   score = number of such occurrences. **vocabulary**: keys (006) and terms (001) that both sides cite or define, scored
   by Σ ln(N / segments citing or defining it). **neighbourhood**: targets both reference
   (coupling) and sources referencing both (co-citation), at node level, scored by Σ ln(N /
@@ -408,7 +417,10 @@ with fixed tie-breaks.
   `subject`, `excluded`, `omitted`, and `link_hint`: the `plumb link` and `plumb notlink
   --related` command forms. MCP tool `related` equals the CLI.
 - **FR-037**: `plumb related --all [--limit <n>]` MUST rank candidate **pairs** across the corpus:
-  every document with a usable ID is a subject (FR-030–FR-034 unchanged); each unordered pair of
+  every document with a usable ID is a subject (FR-030–FR-034 unchanged); a pair of documents
+  {A, B} with any reference or `related` record between any node of A and any node of B is never
+  listed (FR-031 with s = A and n = B: every node of a document is in a containment relation
+  with it); `excluded` sums the single-subject counts as before. Each other unordered pair of
   documents {A, B} is listed at most once, as its highest-scoring entry among A's candidates in B
   and B's candidates in A (ties: the entry whose subject path sorts first). Pairs are sorted by score
   descending, then the lower end's (path, line), then the higher end's (path, line), the subject
@@ -453,6 +465,8 @@ with fixed tie-breaks.
 | R29 | `min = 1` constraint subject type → candidate type, met | no `schema` evidence (not listed by it) |
 | R30 | unanchored candidate whose heading has a non-ASCII letter (`## Übersicht`) | `anchor_command: null`, `anchor_name_required: true`; `plumb anchor --anchor x -- <within> Übersicht` succeeds |
 | R31 | candidate's document references an entry (`note-decisions@D1`) of the subject's anchored section | excluded from both sides, counted in `excluded.linked`, absent from `--all` |
+| R32 | link B#x → A; B's head, B#x and sibling B#y all share words with A | subject A: B's head and B#x excluded, B#y listed; subject B and B#x: A excluded; subject B#y: A listed |
+| R33 | `--all`: a section-level link between A and B, other sections of the two sharing words | the pair {A, B} absent |
 
 ### US4: section export
 
@@ -524,7 +538,8 @@ recorded.
   schemas in `schemas/`; the new refusal codes (`anchor.no-heading`, `anchor.ambiguous-heading`,
   `anchor.not-a-section`, `anchor.name-required`, `anchor.exists`, `anchor.no-document`,
   `related.no-subject`, `related.usage`, `sections.unknown`, `notlink.unknown` for a `--related` address that
-  does not resolve) are not validation rules; `anchor.format`,
+  does not resolve, `notlink.never-listed` for a `--related` pair `related` never lists: the same
+  address twice or one address enclosing the other) are not validation rules; `anchor.format`,
   `anchor.duplicate` and `marker.level1` keep their 001 meaning.
 - **FR-062**: All output MUST be deterministic: byte-identical across runs, file orders and 1/8
   threads; no LLM, embeddings, network, clock or randomness.

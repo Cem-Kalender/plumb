@@ -1,11 +1,12 @@
 {
-  "_comment": "010 T014, written by hand: `plumb related --all` lists exactly these unordered document pairs (each once), with the excluded entries summed over all subjects (proc-archive: policy-backup and policy-disposal#shredding linked, policy-media not related; policy-backup and policy-disposal: proc-archive linked; policy-media: proc-archive not related; note-sluice and note-decisions: each other, linked through the entry note-decisions@D1, R31). `winners` are pairs whose two directions tie, so the subject path sorting first wins (R26).",
+  "_comment": "010 T014, written by hand: `plumb related --all` lists exactly these unordered document pairs (each once), with the excluded entries summed over all subjects (proc-archive: policy-backup and policy-disposal#shredding linked, policy-media not related; policy-backup and policy-disposal: proc-archive linked; policy-media: proc-archive not related; note-sluice and note-decisions: each other, linked through the entry note-decisions@D1, R31; note-sluice: also the decisions head, R32; note-barge: note-canal's head and #locks, note-canal: note-barge, R32; the pair note-barge/note-canal is absent although #moorings shares words, R33). `winners` are pairs whose two directions tie, so the subject path sorting first wins (R26).",
   "pairs": [
     ["checklists/onboarding.md", "standards/crypto.md"],
     ["checklists/onboarding.md", "standards/security.md"],
     ["notes/archiv.md", "notes/kranich.md"],
     ["notes/brief.md", "procedures/archive.md"],
     ["notes/cjk-a.md", "notes/cjk-b.md"],
+    ["notes/decisions.md", "notes/ferry.md"],
     ["notes/dunning.md", "notes/invoices.md"],
     ["notes/dunning.md", "policies/exceptions.md"],
     ["notes/hold.md", "policies/retention.md"],
@@ -23,7 +24,7 @@
     ["policies/retention.md", "procedures/archive.md"],
     ["regulations/vault-act.md", "rules/payment-terms.md"]
   ],
-  "excluded": {"linked": 6, "notlinked": 2},
+  "excluded": {"linked": 10, "notlinked": 2},
   "winners": [
     {"subject": "notes/cjk-a.md", "candidate": "note-cjk-b"},
     {"subject": "notes/dunning.md", "candidate": "note-invoices"},
