@@ -215,6 +215,90 @@ fn x05_unanchored_subheading_below_an_anchored_section() {
     );
 }
 
+/// FR-033: a reference's `refs_out` end lands on the smallest segment holding its declaration
+/// line (a marker's line; frontmatter: the head segment), and `plumb related`'s neighbourhood
+/// evidence places the same raw source end on the same segment. Checked for every reference of
+/// the fixture against the declaration lines of the graph, by (path, line) alone.
+#[test]
+fn reference_ends_land_on_the_segment_holding_the_declaration_line() {
+    use plumb_core::graph::EdgeKind;
+    let c = corpus();
+    let r = export(&c, &[]);
+    let parsed = c.parse();
+    let ctx = Context::build(&c, &parsed);
+    let holding = |path: &str, line: u32| -> usize {
+        r.segments
+            .iter()
+            .rposition(|s| s.segment.path.as_str() == path && s.segment.lines[0] <= line)
+            .unwrap_or_else(|| panic!("{path}:{line}"))
+    };
+    let mut n = 0;
+    for (from, to, kind) in parsed.graph.edges() {
+        let EdgeKind::Ref { ref_type, loc, .. } = kind else {
+            continue;
+        };
+        n += 1;
+        let i = holding(loc.path.as_str(), loc.line);
+        assert!(
+            r.segments[i]
+                .signals
+                .refs_out
+                .contains(&reference(to.as_str(), ref_type)),
+            "{from} → {to} at {}:{}",
+            loc.path,
+            loc.line
+        );
+        let ends = &ctx.signals.in_refs[&ctx_node(&ctx, to)][&ctx_node(&ctx, from)];
+        assert!(ends.contains(&(i as u32)), "{from} → {to}: {ends:?}");
+    }
+    assert!(n >= 8, "{n}");
+}
+
+/// X5's situation with a marker under the unanchored `### Old berths`: 001 ignores it (a
+/// heading that declares references needs an anchor), so it is no reference and appears in no
+/// `refs_out`; the same marker in the anchored `## Archive`'s marker block is `## Archive`'s.
+#[test]
+fn marker_under_an_unanchored_heading_is_no_reference() {
+    let quay = std::fs::read_to_string(fixture().join("notes/quay.md")).unwrap();
+    let marker = "<!-- plumb:see-also note-wharf#crane -->";
+    for (text, archive, berths) in [
+        (
+            quay.replace("### Old berths\n\n", &format!("### Old berths\n{marker}\n")),
+            vec![],
+            vec![],
+        ),
+        (
+            quay.replace(
+                "<!-- plumb:anchor archive -->\n",
+                &format!("<!-- plumb:anchor archive -->\n{marker}\n"),
+            ),
+            vec![reference("note-wharf#crane", "see-also")],
+            vec![],
+        ),
+    ] {
+        assert_ne!(text, quay);
+        let mut c = corpus();
+        c.insert_file(RelPath::new("notes/quay.md").unwrap(), &text);
+        let r = export(&c, &[]);
+        let at_line = |line: u32| {
+            r.segments
+                .iter()
+                .find(|s| s.segment.path.as_str() == "notes/quay.md" && s.segment.lines[0] == line)
+                .map(|s| s.signals.refs_out.clone())
+                .unwrap_or_else(|| panic!("{line}"))
+        };
+        assert_eq!(at_line(9), archive);
+        // The berths heading moves one line down when the marker is in `## Archive`.
+        let berths_line = if archive.is_empty() { 14 } else { 15 };
+        assert_eq!(at_line(berths_line), berths);
+    }
+}
+
+/// The segment node of graph node `a` (the exclusion and evidence key of US3).
+fn ctx_node(ctx: &Context<'_>, a: &plumb_core::model::Address) -> plumb_core::model::Address {
+    plumb_related::signals::SegmentNodes::new(ctx.parsed, &ctx.segs).node(a)
+}
+
 #[test]
 fn x06_file_without_a_usable_id_is_skipped() {
     let c = corpus();
