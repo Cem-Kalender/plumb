@@ -1,0 +1,52 @@
+[
+  {
+    "rule": "numbering.unknown-bind",
+    "path": "plumb.toml",
+    "line": 1,
+    "value": "archive/**",
+    "message": "`binds` entry `archive/**` of numbering `intake-steps` names no part of the corpus: no corpus file matches it",
+    "fix": "set `binds` of [numberings.intake-steps] to a document, section, glob or type of the corpus, or remove the entry",
+    "related": [],
+    "suggestion": null
+  },
+  {
+    "rule": "numbering.unknown-bind",
+    "path": "plumb.toml",
+    "line": 1,
+    "value": "doc:procedure-intak",
+    "message": "`binds` entry `doc:procedure-intak` of numbering `exc` names no part of the corpus: no document has the ID `procedure-intak`",
+    "fix": "set `binds` of [numberings.exc] to a document, section, glob or type of the corpus, or remove the entry",
+    "related": [],
+    "suggestion": "procedure-intake"
+  },
+  {
+    "rule": "numbering.unknown-bind",
+    "path": "plumb.toml",
+    "line": 1,
+    "value": "doc:procedure-intake#external-reference",
+    "message": "`binds` entry `doc:procedure-intake#external-reference` of numbering `exc` names no part of the corpus: `procedure-intake` declares no anchor `external-reference` (or declares it twice)",
+    "fix": "set `binds` of [numberings.exc] to a document, section, glob or type of the corpus, or remove the entry",
+    "related": [],
+    "suggestion": "external-references"
+  },
+  {
+    "rule": "numbering.unknown-bind",
+    "path": "plumb.toml",
+    "line": 1,
+    "value": "type:archive",
+    "message": "`binds` entry `type:archive` of numbering `intake-steps` names no part of the corpus: no corpus file matches it",
+    "fix": "set `binds` of [numberings.intake-steps] to a document, section, glob or type of the corpus, or remove the entry",
+    "related": [],
+    "suggestion": null
+  },
+  {
+    "rule": "citation.ambiguous",
+    "path": "policies/billing.md",
+    "line": 7,
+    "value": "B7",
+    "message": "`B7` has several definitions for this file: billing-b-log, ops-b-log",
+    "fix": "write the entry or section address, or bind the region to one numbering with `binds`",
+    "related": [],
+    "suggestion": null
+  }
+]

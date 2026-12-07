@@ -2,6 +2,7 @@
 //! returns results; it never touches the filesystem, git or a terminal.
 
 pub mod acks;
+pub mod bindings;
 pub mod canon;
 pub mod completion;
 pub mod coverage;

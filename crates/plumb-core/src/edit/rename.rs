@@ -90,6 +90,9 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
         if let Some(r) = named_by_sections(schema, &old_a, old) {
             return Edit::refused(r);
         }
+        if let Some(r) = named_by_binds(schema, &old_a, old) {
+            return Edit::refused(r);
+        }
         if g.node(&new_a).is_none() {
             let mut r = unknown_address(&parsed, schema, &new_a, new);
             r.message = format!(
@@ -134,6 +137,9 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
             ));
         }
         if let Some(r) = named_by_sections(schema, &old_a, old) {
+            return Edit::refused(r);
+        }
+        if let Some(r) = named_by_binds(schema, &old_a, old) {
             return Edit::refused(r);
         }
         if let Some(dt) = d.doc_type.as_deref().and_then(|t| schema.doc_types.get(t))
@@ -241,6 +247,9 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
             ));
         }
         if let Some(r) = named_by_sections(schema, &old_a, old) {
+            return Edit::refused(r);
+        }
+        if let Some(r) = named_by_binds(schema, &old_a, old) {
             return Edit::refused(r);
         }
     }
@@ -681,6 +690,44 @@ fn named_by_sections(
         ),
         &format!(
             "change the {part} in the document and in `sections` of plumb.toml by hand, then run plumb rename-id <old> <new> to rewrite the references"
+        ),
+    ))
+}
+
+/// 008 FR-026 (contracts/schema-toml.md "rename-id"): rename-id never edits plumb.toml, so an
+/// ID named by a `doc:` entry of `binds` (as the document or the document of a section), or a
+/// section address a `doc:<id>#<anchor>` entry names, would leave the binding naming nothing.
+/// The refusal for the first such numbering (name order), after the `registers` and `sections`
+/// guards, in their wording.
+fn named_by_binds(schema: &crate::schema::Schema, old_a: &Address, old: &str) -> Option<Refusal> {
+    use crate::schema::BindEntry;
+    let n = schema.numberings.values().find(|n| {
+        n.binds.iter().any(|e| match e {
+            BindEntry::Doc(id) => old_a.is_file() && id == old_a.doc_id(),
+            BindEntry::Section(a) => {
+                if old_a.is_file() {
+                    a.doc_id() == old_a.doc_id()
+                } else {
+                    a == old_a
+                }
+            }
+            BindEntry::Glob(_) | BindEntry::Type(_) => false,
+        })
+    })?;
+    let (what, part) = if old_a.is_file() {
+        ("its ID is the document of a `doc:` entry", "ID")
+    } else {
+        ("it is a `doc:` entry", "anchor")
+    };
+    Some(Refusal::arg(
+        RuleCode::NumberingUnknownBind,
+        old,
+        format!(
+            "`{old}` is named in `binds` of [numberings.{}] in plumb.toml ({what}); with a new {part} that entry would name no part of the corpus; nothing was changed",
+            n.name
+        ),
+        &format!(
+            "change the {part} in the document and in `binds` of plumb.toml by hand, then run plumb rename-id <old> <new> to rewrite the references"
         ),
     ))
 }

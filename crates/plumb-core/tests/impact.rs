@@ -292,7 +292,7 @@ fn default_filter_keeps_every_impact_result() {
             "entries",
             // 007: neither are its fixtures.
             "register-precision",
-            // 008: nor its fixtures (research R8).
+            // 008: nor are its fixtures.
             "resolution-",
         ]
         .iter()

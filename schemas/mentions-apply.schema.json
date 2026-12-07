@@ -242,6 +242,8 @@
         "numbering.unknown-section",
         "path-root.unknown",
         "schema.draft",
+        "numbering.unknown-bind",
+        "citation.ambiguous",
         "path.unresolved",
         "path.ambiguous"
       ]

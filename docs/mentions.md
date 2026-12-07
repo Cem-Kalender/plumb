@@ -296,6 +296,8 @@ registers = ["register-decisions"]   # document IDs; `register_types` for docume
 scope = ["policies/**", "type:procedure"]   # citing files (optional; default the whole corpus)
 case = "ignore"                 # ASCII letters only (optional; default "exact")
 undefined = "finding"           # optional; default "advisory"
+binds = ["doc:procedure-intake"]   # 0.1.7, optional: regions where these keys are meant
+ambiguous = "finding"           # 0.1.7, optional; default "advisory"
 ```
 
 **Definitions.** In a register, a key is defined by a top-level table row whose first cell starts
@@ -419,6 +421,75 @@ with `undefined = "finding"` cannot be dismissed: `plumb notlink` refuses them
 (`notlink.strict-numbering`, exit 1), their `notlink_command` is `null`, and an existing record
 for one is never applied and is listed as unused (validation never reads `plumb.notlinks`).
 `key` mentions of any numbering are linked, marked and recorded as not a link like any mention.
+
+### Key bindings
+
+(0.1.7, specification: `specs/008-resolution/spec.md` User Story 3 and
+`specs/008-resolution/contracts/schema-toml.md`.) Short keys such as `E4` or `B7` are often
+reused: several registers number their items the same way, and an ordinary document numbers its
+own steps `E1`, `E2`, … A numbering's `scope` says which files cite its keys, but not "in this
+document (or section), `E`-keys mean that numbering". `binds` says it:
+
+```toml
+[numberings.exc]
+description = "Exceptions, defined in the exceptions register. Cite one by its key, for example E4."
+pattern = "E[1-9][0-9]*"
+registers = ["exceptions-register"]
+binds = ["doc:procedure-intake#external-references"]
+
+[numberings.intake-steps]
+description = "The steps E1–E6 of the intake procedure; inside that procedure, E-keys mean its own steps."
+pattern = "E[1-9][0-9]*"
+registers = ["procedure-intake"]
+forms = ["list-item"]
+scope = ["procedures/intake.md"]
+binds = ["doc:procedure-intake", "policies/escalation.md"]
+```
+
+`binds` is a non-empty list of distinct entries, each naming a **region**: a corpus path glob
+(`[corpus]` syntax) or `type:<doc_type>` (the matching corpus files), `doc:<doc-id>` (that
+document) or `doc:<doc-id>#<anchor>` (that section: its heading up to the next heading of the
+same or higher level). One rule decides which numberings are read at a key token:
+
+- if a numbering whose pattern matches the token binds a region containing it, only the
+  numberings whose containing region is **innermost** are read there: a region is inner to
+  another when it is a strict part of it (a section inside its document, a document inside a
+  glob's files); two regions that overlap without one containing the other, or that are equal,
+  are a tie and both numberings are read;
+- those numberings resolve the key as above (a register's own definition first, then the
+  definitions of their registers: one is a `key` mention, several are ambiguous, none is an
+  undefined citation of the binding numbering), also in files outside their `scope`;
+- elsewhere nothing changes: a schema without `binds` resolves keys exactly as 0.1.6, and a key
+  of another pattern (`K1` in a region bound by an `E` numbering) is unaffected;
+- the token that defines a key in a register is a definition, never a citation, whatever the
+  bindings.
+
+With the schema above: `E4` in a policy is a `key` mention of `exceptions-register`; `E4` in
+`procedure-intake` is its own step (nothing reported) and `E9` there, which its list does not
+define, is an undefined citation of `intake-steps`, not a mention of the exceptions register's
+`E9`; `E4` inside `procedure-intake#external-references` is a mention of
+`exceptions-register` (the section is inner to the document); `E2` in `policies/escalation.md`,
+outside `intake-steps`' scope but bound by it, is a mention of the intake's step `E2`.
+
+A key with several definitions for the citing file stays listed in `ambiguous_keys` (no mention).
+With `ambiguous = "finding"` on a numbering, each such citation with a definition of that
+numbering is also the validation finding `citation.ambiguous` (error, at the citation, value the
+key as written), with the fix "write the entry or section address, or bind the region to one
+numbering with `binds`"; `undefined = "finding"` does not imply it.
+
+An empty list, a repeated entry, a value that is not a string, a malformed glob and a `doc:`
+value that is not `<doc-id>` or `<doc-id>#<anchor>` are schema errors (`invalid-value`, exit 3);
+an undeclared type is `unknown-doc-type`, and an `ambiguous` value other than `"advisory"` or
+`"finding"` is `invalid-value`. An entry whose region is empty is the validation finding
+`numbering.unknown-bind` (error, at `plumb.toml` line 1, value the entry) with the reason: no
+document has the ID (suggestion: the closest document ID), the ID is not a unique document ID,
+the document declares no such anchor or declares it twice (suggestion: its closest anchor), or no
+corpus file matches the glob or type. Because `plumb rename-id` never edits `plumb.toml`, it
+refuses (exit 1, nothing changed, rule `numbering.unknown-bind`) to rename an ID or section
+address a `doc:` entry names; change it in the document and in `binds` by hand, then run
+`plumb rename-id <old> <new>`. The guide adds a `- Binds:` line to each numbering that declares
+`binds`, and a line on strict ambiguity to each numbering with `ambiguous = "finding"`.
+plumb 0.1.6 rejects a schema with either key (`unknown-key`, exit 3).
 
 ### Entries
 
