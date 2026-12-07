@@ -73,7 +73,9 @@ pub fn run(
             for e in &sorted {
                 let _ = writeln!(out, "{}", render::error_line(e));
             }
-            for line in render::mentions_summary(&m) {
+            let strict_paths =
+                corpus.schema.mentions.unresolved_paths == plumb_core::schema::PathRule::Finding;
+            for line in render::mentions_summary(&m, strict_paths) {
                 let _ = writeln!(out, "{line}");
             }
         },

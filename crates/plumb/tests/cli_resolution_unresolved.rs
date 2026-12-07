@@ -728,3 +728,25 @@ fn corpus_patterns_agree_with_discovery() {
     }
     assert!(checked > 50, "{checked} fixtures");
 }
+
+/// FR-014: under `"finding"` the `mentions` text footer names unresolved and ambiguous paths as
+/// validation errors; under the default schema it keeps the advisory sentence unchanged.
+#[test]
+fn mentions_footer_names_strict_paths() {
+    const ADVISORY: &str = "Mentions are advisory: they never fail validate, check, lock or CI.";
+    let out = plumb(&["mentions"], &fixture_dir("resolution-paths"));
+    let last = out.stdout.lines().last().unwrap().to_string();
+    assert!(last.ends_with(ADVISORY), "{last}");
+    let dir = corpus(true);
+    let out = plumb(&["mentions"], dir.path());
+    let summary = out
+        .stdout
+        .lines()
+        .find(|l| l.contains("Mentions are advisory"))
+        .unwrap();
+    assert!(!summary.ends_with(ADVISORY), "{summary}");
+    assert!(
+        summary.ends_with("Mentions are advisory: they never fail validate, check, lock or CI, except unresolved and ambiguous paths, which are validation errors under this schema (`unresolved_paths = \"finding\"`: `path.unresolved`, `path.ambiguous`)."),
+        "{summary}"
+    );
+}

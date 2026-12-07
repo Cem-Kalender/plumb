@@ -361,7 +361,10 @@ pub fn undefined_lines(u: &plumb_core::mentions::UndefinedCitation) -> Vec<Strin
 
 /// The closing lines of `plumb mentions`: the 002 warning when declarations are missing from
 /// the graph, then the counts and the advisory sentence.
-pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
+/// `strict_paths`: the schema sets `[mentions] unresolved_paths = "finding"` (008 FR-014), so
+/// unresolved and ambiguous paths are validation errors and the advisory sentence names them as
+/// the exception.
+pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun, strict_paths: bool) -> Vec<String> {
     let r = &m.result;
     if r.refused.is_some() {
         return vec![format!(
@@ -391,10 +394,15 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
         String::new()
     };
     let mut s = format!(
-        "{} ({} linked, {} marked{dismissed}). Mentions are advisory: they never fail validate, check, lock or CI.",
+        "{} ({} linked, {} marked{dismissed}). Mentions are advisory: they never fail validate, check, lock or CI{}",
         plural(r.counts.unlinked, "unlinked mention", "unlinked mentions"),
         r.counts.linked,
-        r.counts.marked
+        r.counts.marked,
+        if strict_paths {
+            ", except unresolved and ambiguous paths, which are validation errors under this schema (`unresolved_paths = \"finding\"`: `path.unresolved`, `path.ambiguous`)."
+        } else {
+            "."
+        }
     );
     if !m.complete && r.graph_findings == 0 {
         s.push_str(" (incomplete: some input could not be processed)");

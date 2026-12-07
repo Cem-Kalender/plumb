@@ -163,7 +163,8 @@ validation error `path.unresolved` and every ambiguous path (self tie) the error
 them. Such paths cannot be recorded as not a link: `plumb notlink … path:` is refused with
 `notlink.strict-paths`, `--review` writes no line for them and `--apply` refuses one with
 `review.strict-paths`; `notlink_command` is `null`, and an existing record is unused (validation
-never reads `plumb.notlinks`). The guide then has a `## File paths` section. The default is
+never reads `plumb.notlinks`). The guide then has a `## File paths` section, and the closing
+line of `plumb mentions` names these paths as the exception to "Mentions are advisory". The default is
 `"advisory"`.
 
 ### Path roots (sub-projects)
