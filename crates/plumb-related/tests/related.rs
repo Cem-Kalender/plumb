@@ -1,0 +1,697 @@
+//! 010 T015, T036 (spec US3, FR-030–FR-037, rows R1–R27): `plumb related` on
+//! `tests/fixtures/semantic-related/` (README.md locates each row). One test per row, written by
+//! hand from the spec table and the planted files; `expected/related.json` and
+//! `expected/related-all.json` (hand-written) are checked as a whole by the last tests. Row R28
+//! (`related.usage`) is a CLI matter: `crates/plumb/tests/cli_related.rs`.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use plumb_core::Corpus;
+use plumb_core::model::RelPath;
+use plumb_core::schema::parse_schema;
+use plumb_related::rank::{Context, RelatedEntry};
+use plumb_related::{RelatedAllResult, RelatedResult, related, related_all};
+use serde_json::Value;
+
+fn fixture() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/semantic-related")
+}
+
+fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
+    for e in std::fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            walk(&p, root, out);
+        } else {
+            let rel = p
+                .strip_prefix(root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.push(rel);
+        }
+    }
+}
+
+/// The fixture as an in-memory corpus (its `.md` files but README.md and `expected/`, and
+/// `plumb.notlinks` read as the advisory reader does), files inserted in `order`.
+fn corpus_in(order: impl Fn(&mut Vec<String>)) -> Corpus {
+    let root = fixture();
+    let schema = parse_schema(&std::fs::read_to_string(root.join("plumb.toml")).unwrap()).unwrap();
+    let mut c = Corpus::new(schema);
+    let mut files = Vec::new();
+    walk(&root, &root, &mut files);
+    order(&mut files);
+    for rel in files {
+        if rel.ends_with(".md") && rel != "README.md" && !rel.starts_with("expected/") {
+            let text = std::fs::read_to_string(root.join(&rel)).unwrap();
+            c.insert_file(RelPath::new(&rel).unwrap(), &text);
+        }
+    }
+    c.set_notlinks(
+        &std::fs::read_to_string(root.join("plumb.notlinks")).unwrap(),
+        false,
+    );
+    c
+}
+
+fn corpus() -> Corpus {
+    corpus_in(|f| f.sort())
+}
+
+/// The whole list of `subject` (no cut).
+fn list(c: &Corpus, subject: &str) -> RelatedResult {
+    let r = related(c, subject, Some(10_000));
+    assert!(r.errors.is_empty(), "{:?}", r.errors);
+    assert!(
+        r.result.refused.is_none(),
+        "{subject}: {:?}",
+        r.result.refused
+    );
+    r.result
+}
+
+/// The entry of an addressed segment.
+fn by_address<'r>(r: &'r RelatedResult, address: &str) -> Option<&'r RelatedEntry> {
+    r.entries
+        .iter()
+        .find(|e| e.candidate.address.as_deref() == Some(address))
+}
+
+/// The entry of an unanchored segment.
+fn unanchored<'r>(r: &'r RelatedResult, path: &str, line: u32) -> Option<&'r RelatedEntry> {
+    r.entries.iter().find(|e| {
+        e.candidate.address.is_none()
+            && e.candidate.path.as_str() == path
+            && e.candidate.lines[0] == line
+    })
+}
+
+fn paths(r: &RelatedResult) -> BTreeSet<&str> {
+    r.entries
+        .iter()
+        .map(|e| e.candidate.path.as_str())
+        .collect()
+}
+
+fn reasons<'e>(e: &'e RelatedEntry, family: &str) -> Option<&'e [String]> {
+    e.families
+        .iter()
+        .find(|(n, _)| *n == family)
+        .map(|(_, f)| f.reasons.as_slice())
+}
+
+fn family_names(e: &RelatedEntry) -> Vec<&'static str> {
+    e.families.iter().map(|(n, _)| n).collect()
+}
+
+#[test]
+fn r01_two_shared_rare_words_listed_with_lexical_reasons() {
+    let r = list(&corpus(), "proc-archive");
+    let e = by_address(&r, "policy-retention#retention-periods").expect("listed");
+    // By contribution: `every` (2 segments) is rarer than `storage` (6), `cold` and `tape` (7
+    // each, then word order).
+    assert_eq!(
+        reasons(e, "lexical").unwrap(),
+        ["every", "storage", "cold", "tape"]
+    );
+}
+
+#[test]
+fn r02_one_shared_rare_word_is_no_lexical_evidence() {
+    let r = list(&corpus(), "proc-archive");
+    assert!(!paths(&r).contains("notes/ledger.md"), "{:?}", paths(&r));
+    let r = list(&corpus(), "note-ledger");
+    assert!(r.entries.is_empty(), "{:?}", paths(&r));
+}
+
+#[test]
+fn r03_links_only_file_listed_by_neighbourhood_only() {
+    let r = list(&corpus(), "proc-vault");
+    let e = by_address(&r, "note-links").expect("listed");
+    assert_eq!(family_names(e), ["neighbourhood"]);
+    assert_eq!(reasons(e, "neighbourhood").unwrap(), ["reg-vault-act"]);
+}
+
+#[test]
+fn r04_shared_anchor_name_only_is_not_listed() {
+    let c = corpus();
+    for (s, other) in [
+        ("note-alpha", "notes/beta.md"),
+        ("note-beta", "notes/alpha.md"),
+    ] {
+        let r = list(&c, s);
+        assert!(!paths(&r).contains(other), "{s}: {:?}", paths(&r));
+    }
+}
+
+#[test]
+fn r05_candidate_linked_from_the_subject_is_excluded() {
+    let r = list(&corpus(), "proc-archive");
+    assert!(!paths(&r).contains("policies/backup.md"));
+    assert!(r.excluded.linked >= 1);
+}
+
+#[test]
+fn r06_candidate_section_linking_to_the_subject_is_excluded() {
+    let r = list(&corpus(), "proc-archive");
+    assert!(by_address(&r, "policy-disposal#shredding").is_none());
+    // policy-backup's head segment and the shredding section: both kept out by references.
+    assert_eq!(r.excluded.linked, 2);
+    // Either direction: from the other side too.
+    let r = list(&corpus(), "policy-disposal");
+    assert!(by_address(&r, "proc-archive").is_none());
+    assert_eq!(r.excluded.linked, 1);
+}
+
+#[test]
+fn r07_related_record_in_reverse_order_excludes_the_pair() {
+    let r = list(&corpus(), "proc-archive");
+    assert!(!paths(&r).contains("policies/media.md"));
+    assert_eq!(r.excluded.notlinked, 1);
+    let r = list(&corpus(), "policy-media");
+    assert!(!paths(&r).contains("procedures/archive.md"));
+    assert_eq!(r.excluded.notlinked, 1);
+}
+
+#[test]
+fn r08_boilerplate_in_most_documents_lists_nothing() {
+    let c = corpus();
+    let parsed = c.parse();
+    let ctx = Context::build(&c, &parsed);
+    let history: Vec<usize> = (0..ctx.segs.len())
+        .filter(|&i| ctx.segs[i].heading.as_deref() == Some("Document history"))
+        .collect();
+    assert_eq!(history.len(), 17);
+    assert!(history.iter().all(|&i| ctx.index.boilerplate[i]));
+    for w in [
+        "reviewed", "yearly", "by", "records", "office", "document", "history",
+    ] {
+        assert!(!ctx.index.ids.contains_key(w), "{w} is indexed");
+    }
+    // No subject's list holds a history segment or names one of its words.
+    for s in ctx.segs.iter().filter(|s| s.level == 0) {
+        let r = list(&c, &s.id);
+        for e in &r.entries {
+            assert_ne!(e.candidate.heading.as_deref(), Some("Document history"));
+            for w in reasons(e, "lexical").unwrap_or_default() {
+                assert!(!["reviewed", "yearly", "records", "office"].contains(&w.as_str()));
+            }
+        }
+    }
+}
+
+#[test]
+fn r09_boilerplate_in_two_documents_is_no_lexical_evidence() {
+    let c = corpus();
+    let r = list(&c, "note-gamma");
+    assert!(!paths(&r).contains("notes/delta.md"), "{:?}", paths(&r));
+    let parsed = c.parse();
+    let ctx = Context::build(&c, &parsed);
+    let contact: Vec<usize> = (0..ctx.segs.len())
+        .filter(|&i| ctx.segs[i].heading.as_deref() == Some("Contact"))
+        .collect();
+    assert_eq!(contact.len(), 2);
+    assert!(contact.iter().all(|&i| ctx.index.boilerplate[i]));
+}
+
+#[test]
+fn r10_short_segment_with_two_shared_rare_words_is_listed() {
+    let r = list(&corpus(), "proc-archive");
+    let e = unanchored(&r, "notes/brief.md", 9).expect("the Pallet segment");
+    assert_eq!(e.candidate.heading.as_deref(), Some("Pallet"));
+    // `quarterly` (2 segments) before `barcode` (3).
+    assert_eq!(reasons(e, "lexical").unwrap(), ["quarterly", "barcode"]);
+}
+
+#[test]
+fn r11_non_ascii_words_fold() {
+    let r = list(&corpus(), "note-pruefung");
+    let e = by_address(&r, "note-revision").expect("listed");
+    assert_eq!(reasons(e, "lexical").unwrap(), ["bänder", "prüfung"]);
+}
+
+#[test]
+fn r12_cjk_letter_runs_are_one_word_each() {
+    let c = corpus();
+    let parsed = c.parse();
+    let ctx = Context::build(&c, &parsed);
+    let a = ctx.segs.iter().find(|s| s.id == "note-cjk-a").unwrap();
+    assert_eq!(a.words, ["数据保留政策", "适用于", "所有部门"]);
+    let r = list(&c, "note-cjk-a");
+    let e = by_address(&r, "note-cjk-b").expect("listed");
+    let mut got = reasons(e, "lexical").unwrap().to_vec();
+    got.sort();
+    assert_eq!(got, ["所有部门", "数据保留政策"]);
+}
+
+#[test]
+fn r13_unanchored_candidate_has_within_heading_line_and_command() {
+    let r = list(&corpus(), "proc-archive");
+    let e = unanchored(&r, "policies/retention.md", 14).expect("Offsite copies");
+    let c = &e.candidate;
+    assert_eq!(c.address, None);
+    assert_eq!(c.within.as_deref(), Some("policy-retention"));
+    assert_eq!(c.heading.as_deref(), Some("Offsite copies"));
+    assert_eq!(c.level, 2);
+    assert_eq!(c.lines, [14, 17]);
+    assert_eq!(
+        c.anchor_command.as_deref(),
+        Some("plumb anchor -- policy-retention 'Offsite copies'")
+    );
+}
+
+#[test]
+fn r14_repeated_heading_text_in_within_gives_line() {
+    let r = list(&corpus(), "note-hold");
+    let e = unanchored(&r, "policies/retention.md", 18).expect("the first Exceptions");
+    assert_eq!(
+        e.candidate.anchor_command.as_deref(),
+        Some("plumb anchor --line 18 -- policy-retention Exceptions")
+    );
+}
+
+#[test]
+fn r15_section_subject_lists_other_segments_of_its_document() {
+    let r = list(&corpus(), "policy-retention#retention-periods");
+    assert!(
+        unanchored(&r, "policies/retention.md", 14).is_some(),
+        "Offsite copies"
+    );
+    // Not its own segment, not the head segment that encloses it.
+    assert!(by_address(&r, "policy-retention#retention-periods").is_none());
+    assert!(by_address(&r, "policy-retention").is_none());
+    assert_eq!(
+        r.subject.as_ref().unwrap().address,
+        "policy-retention#retention-periods"
+    );
+}
+
+#[test]
+fn r16_an_id_in_prose_is_a_mention_not_words() {
+    let c = corpus();
+    let parsed = c.parse();
+    let ctx = Context::build(&c, &parsed);
+    let inv = ctx.segs.iter().find(|s| s.id == "note-invoices").unwrap();
+    for w in ["rule", "payment", "terms", "e4"] {
+        assert!(!inv.words.contains(&w.to_string()), "{w}: {:?}", inv.words);
+    }
+    let r = list(&c, "note-invoices");
+    let e = by_address(&r, "rule-payment-terms").expect("listed");
+    assert_eq!(family_names(e), ["mention"]);
+    assert_eq!(
+        reasons(e, "mention").unwrap(),
+        ["address \"rule-payment-terms\" at notes/invoices.md:7"]
+    );
+}
+
+#[test]
+fn r17_shared_key_is_vocabulary() {
+    let r = list(&corpus(), "note-invoices");
+    let e = by_address(&r, "note-dunning").expect("listed");
+    assert_eq!(reasons(e, "vocabulary").unwrap(), ["E4"]);
+}
+
+#[test]
+fn r18_hyphen_separates_words() {
+    let r = list(&corpus(), "note-invoices");
+    let e = by_address(&r, "note-dunning").expect("listed");
+    let got: BTreeSet<&str> = reasons(e, "lexical")
+        .unwrap()
+        .iter()
+        .map(String::as_str)
+        .collect();
+    assert!(got.contains("late") && got.contains("fee"), "{got:?}");
+}
+
+#[test]
+fn r19_code_frontmatter_and_markers_are_not_indexed() {
+    let c = corpus();
+    let parsed = c.parse();
+    let ctx = Context::build(&c, &parsed);
+    let words: BTreeSet<&str> = ctx
+        .segs
+        .iter()
+        .filter(|s| s.id == "note-code")
+        .flat_map(|s| s.words.iter().map(String::as_str))
+        .collect();
+    assert_eq!(
+        words,
+        BTreeSet::from(["plain", "words", "only", "tank", "glass"])
+    );
+    let r = list(&c, "note-walrus");
+    assert!(!paths(&r).contains("notes/code.md"));
+}
+
+#[test]
+fn r20_link_text_is_words_destination_is_not() {
+    let c = corpus();
+    let parsed = c.parse();
+    let ctx = Context::build(&c, &parsed);
+    let head = ctx
+        .segs
+        .iter()
+        .find(|s| s.id == "policy-retention" && s.level == 0)
+        .unwrap();
+    assert_eq!(
+        head.words,
+        [
+            "retention",
+            "rules",
+            "for",
+            "tape",
+            "media",
+            "see",
+            "cold",
+            "storage",
+            "guidance"
+        ]
+    );
+}
+
+#[test]
+fn r21_unmet_min_constraint_is_schema_score_two() {
+    let r = list(&corpus(), "chk-onboarding");
+    let e = by_address(&r, "std-security").expect("listed");
+    let (name, f) = e.families.iter().next().unwrap();
+    assert_eq!(name, "schema");
+    assert_eq!(f.score, "2.000000");
+    assert_eq!(
+        f.reasons,
+        ["checklist → standard min 1 implements: chk-onboarding has 0"]
+    );
+}
+
+#[test]
+fn r22_subject_without_prose_or_structure_has_an_empty_list() {
+    let r = list(&corpus(), "note-empty");
+    assert!(r.entries.is_empty());
+    assert_eq!(
+        (r.excluded.linked, r.excluded.notlinked, r.omitted),
+        (0, 0, 0)
+    );
+}
+
+#[test]
+fn r23_equal_scores_order_by_path_then_line() {
+    let r = list(&corpus(), "proc-vault");
+    let got: Vec<(&str, &str)> = r
+        .entries
+        .iter()
+        .map(|e| (e.candidate.path.as_str(), e.score.as_str()))
+        .collect();
+    // neighbourhood #1 and lexical #1: both 1/61.
+    assert_eq!(
+        got,
+        [
+            ("notes/links.md", "0.016393"),
+            ("notes/vault-log.md", "0.016393")
+        ]
+    );
+    // And everywhere: equal printed scores are in (path, line) order.
+    let c = corpus();
+    let parsed = c.parse();
+    let ctx = Context::build(&c, &parsed);
+    for s in ctx.segs.iter().filter(|s| s.level == 0) {
+        let r = list(&c, &s.id);
+        for w in r.entries.windows(2) {
+            if w[0].score == w[1].score {
+                let k = |e: &RelatedEntry| (e.candidate.path.clone(), e.candidate.lines[0]);
+                assert!(k(&w[0]) < k(&w[1]), "{}: {:?}", s.id, (k(&w[0]), k(&w[1])));
+            }
+        }
+    }
+}
+
+#[test]
+fn r24_file_without_usable_id_is_no_subject() {
+    let c = corpus();
+    for arg in [
+        "notes/scratch.md",
+        "note-nothing",
+        "policy-retention#nowhere",
+        "notes/missing.md",
+    ] {
+        let r = related(&c, arg, None);
+        let x = r.result.refused.as_ref().expect(arg);
+        assert_eq!(x.rule, "related.no-subject", "{arg}");
+        assert_eq!(x.value, arg);
+        assert!(r.result.entries.is_empty() && r.result.subject.is_none());
+    }
+}
+
+/// The JSON of every subject's list and of `--all`.
+fn everything(c: &Corpus) -> String {
+    let parsed = c.parse();
+    let ctx = Context::build(c, &parsed);
+    let mut out = String::new();
+    for s in ctx.segs.iter().filter(|s| s.address.is_some()) {
+        let a = s.address.as_ref().unwrap().to_string();
+        out.push_str(&serde_json::to_string(&related(c, &a, None).result).unwrap());
+        out.push('\n');
+    }
+    out.push_str(&serde_json::to_string(&related_all(c, Some(1000)).result).unwrap());
+    out
+}
+
+#[test]
+fn r25_byte_identical_across_threads_and_file_orders() {
+    let pool = |n: usize| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(n)
+            .build()
+            .unwrap()
+    };
+    let base = pool(1).install(|| everything(&corpus()));
+    let reversed = pool(8).install(|| {
+        everything(&corpus_in(|f| {
+            f.sort();
+            f.reverse();
+        }))
+    });
+    assert_eq!(base, reversed);
+    let shuffled = pool(8).install(|| {
+        everything(&corpus_in(|f| {
+            f.sort_by_key(|p| p.bytes().rev().collect::<Vec<u8>>());
+        }))
+    });
+    assert_eq!(base, shuffled);
+    let again = pool(1).install(|| everything(&corpus()));
+    assert_eq!(base, again);
+}
+
+#[test]
+fn r26_all_lists_each_document_pair_once_with_the_higher_score() {
+    let c = corpus();
+    let all = related_all(&c, Some(1000)).result;
+    let key = |p: &plumb_related::rank::RelatedPair| {
+        let mut k = [p.subject.path.to_string(), p.candidate.path.to_string()];
+        k.sort();
+        k
+    };
+    let keys: Vec<[String; 2]> = all.pairs.iter().map(key).collect();
+    let unique: BTreeSet<&[String; 2]> = keys.iter().collect();
+    assert_eq!(unique.len(), keys.len(), "a pair is listed twice");
+    // proc-archive lists policy-retention's sections, policy-retention lists proc-archive:
+    // one pair, the higher of the two sides' best entries.
+    let p = all
+        .pairs
+        .iter()
+        .find(|p| key(p) == ["policies/retention.md", "procedures/archive.md"])
+        .expect("the pair");
+    let best_of = |subject: &str, other: &str| {
+        list(&c, subject)
+            .entries
+            .iter()
+            .filter(|e| e.candidate.path.as_str() == other)
+            .map(|e| e.score.parse::<f64>().unwrap())
+            .fold(0.0, f64::max)
+    };
+    let a = best_of("proc-archive", "policies/retention.md");
+    let b = best_of("policy-retention", "procedures/archive.md");
+    assert!(a > 0.0 && b > 0.0);
+    assert_eq!(p.score.parse::<f64>().unwrap(), a.max(b));
+    let winner = if a >= b {
+        "procedures/archive.md"
+    } else {
+        "policies/retention.md"
+    };
+    assert_eq!(p.subject.path.as_str(), winner);
+    // The winning entry equals that entry in the single-subject list.
+    let single = list(&c, &p.subject.id);
+    let e = single
+        .entries
+        .iter()
+        .find(|e| e.candidate == p.candidate)
+        .expect("the same entry");
+    assert_eq!((&e.score, &e.families), (&p.score, &p.families));
+    // A tie: note-dunning and note-invoices list each other equally; the subject path sorting
+    // first wins.
+    let p = all
+        .pairs
+        .iter()
+        .find(|p| key(p) == ["notes/dunning.md", "notes/invoices.md"])
+        .expect("the pair");
+    assert_eq!(p.subject.path.as_str(), "notes/dunning.md");
+    assert_eq!(p.subject.lines[0], 1);
+}
+
+#[test]
+fn r27_all_omits_linked_and_rejected_pairs() {
+    let all = related_all(&corpus(), Some(1000)).result;
+    for (a, b) in [
+        ("policies/backup.md", "procedures/archive.md"),
+        ("policies/disposal.md", "procedures/archive.md"),
+        ("policies/media.md", "procedures/archive.md"),
+    ] {
+        assert!(
+            !all.pairs.iter().any(|p| {
+                let k = [p.subject.path.as_str(), p.candidate.path.as_str()];
+                k == [a, b] || k == [b, a]
+            }),
+            "{a} {b}"
+        );
+    }
+    assert_eq!((all.excluded.linked, all.excluded.notlinked), (4, 2));
+}
+
+/// The families of an entry as `expected/related.json` writes them (lexical reasons sorted).
+fn families_json(e: &RelatedEntry) -> Value {
+    let mut m = serde_json::Map::new();
+    for (name, f) in e.families.iter() {
+        let mut r = f.reasons.clone();
+        if name == "lexical" {
+            r.sort();
+        }
+        m.insert(name.to_string(), Value::from(r));
+    }
+    Value::Object(m)
+}
+
+#[test]
+fn expected_lists_match_the_hand_written_file() {
+    let c = corpus();
+    let want: Value = serde_json::from_str(
+        &std::fs::read_to_string(fixture().join("expected/related.json")).unwrap(),
+    )
+    .unwrap();
+    let subjects: Vec<&String> = want
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|k| !k.starts_with('_'))
+        .collect();
+    // Every document with an ID is a subject of the file.
+    let parsed = c.parse();
+    let ctx = Context::build(&c, &parsed);
+    let docs: BTreeSet<&str> = ctx
+        .segs
+        .iter()
+        .filter(|s| s.level == 0)
+        .map(|s| s.id.as_str())
+        .collect();
+    for d in &docs {
+        assert!(
+            want.get(*d).is_some(),
+            "{d} missing from expected/related.json"
+        );
+    }
+    for s in subjects {
+        let r = list(&c, s);
+        let mut got: Vec<Value> = r
+            .entries
+            .iter()
+            .map(|e| {
+                let mut o = serde_json::Map::new();
+                o.insert("path".into(), Value::from(e.candidate.path.as_str()));
+                match &e.candidate.address {
+                    Some(a) => {
+                        o.insert("address".into(), Value::from(a.as_str()));
+                    }
+                    None => {
+                        o.insert("within".into(), Value::from(e.candidate.within.clone()));
+                        o.insert("heading".into(), Value::from(e.candidate.heading.clone()));
+                        o.insert("line".into(), Value::from(e.candidate.lines[0]));
+                    }
+                }
+                o.insert("families".into(), families_json(e));
+                Value::Object(o)
+            })
+            .collect();
+        let mut expected = want[s.as_str()]["entries"].as_array().unwrap().clone();
+        let k = |v: &Value| v.to_string();
+        got.sort_by_key(k);
+        expected.sort_by_key(k);
+        assert_eq!(got, expected, "{s}");
+        assert_eq!(
+            serde_json::to_value(r.excluded).unwrap(),
+            want[s.as_str()]["excluded"],
+            "{s}"
+        );
+    }
+}
+
+#[test]
+fn expected_pairs_match_the_hand_written_file() {
+    let all: RelatedAllResult = related_all(&corpus(), Some(1000)).result;
+    let want: Value = serde_json::from_str(
+        &std::fs::read_to_string(fixture().join("expected/related-all.json")).unwrap(),
+    )
+    .unwrap();
+    let mut got: Vec<Value> = all
+        .pairs
+        .iter()
+        .map(|p| {
+            let mut k = [p.subject.path.to_string(), p.candidate.path.to_string()];
+            k.sort();
+            Value::from(k.to_vec())
+        })
+        .collect();
+    got.sort_by_key(|v| v.to_string());
+    assert_eq!(Value::from(got), want["pairs"]);
+    assert_eq!(
+        serde_json::to_value(all.excluded).unwrap(),
+        want["excluded"]
+    );
+    for w in want["winners"].as_array().unwrap() {
+        let s = w["subject"].as_str().unwrap();
+        let cand = w["candidate"].as_str().unwrap();
+        assert!(
+            all.pairs
+                .iter()
+                .any(|p| p.subject.path.as_str() == s
+                    && p.candidate.address.as_deref() == Some(cand)),
+            "{w}"
+        );
+    }
+    // Sorted by score, then the lower end's (path, line), then the higher end's.
+    for w in all.pairs.windows(2) {
+        let (a, b) = (&w[0], &w[1]);
+        let sa: f64 = a.score.parse().unwrap();
+        let sb: f64 = b.score.parse().unwrap();
+        assert!(sa >= sb);
+        if a.score == b.score {
+            let ends = |p: &plumb_related::rank::RelatedPair| {
+                let s = (p.subject.path.to_string(), 1u32);
+                let c = (p.candidate.path.to_string(), p.candidate.lines[0]);
+                (s.clone().min(c.clone()), s.max(c))
+            };
+            assert!(ends(a) <= ends(b), "{:?} {:?}", ends(a), ends(b));
+        }
+    }
+}
+
+#[test]
+fn limit_cuts_and_counts_omitted() {
+    let c = corpus();
+    let full = list(&c, "proc-archive");
+    assert_eq!(full.entries.len(), 4);
+    let r = related(&c, "proc-archive", Some(1)).result;
+    assert_eq!(r.entries.len(), 1);
+    assert_eq!(r.omitted, 3);
+    assert_eq!(r.entries[0], full.entries[0]);
+    let all = related_all(&c, Some(5)).result;
+    assert_eq!((all.pairs.len(), all.omitted), (5, 14));
+    assert!(all.all);
+}

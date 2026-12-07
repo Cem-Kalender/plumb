@@ -193,11 +193,13 @@ pub enum Command {
         #[arg(long)]
         normalize: bool,
     },
-    /// Record that a mention is not a link (plumb.notlinks); prune or normalize the records.
+    /// Record that a mention is not a link, or (--related) that two items are not related
+    /// (plumb.notlinks); prune or normalize the records.
     Notlink {
-        /// The mentioning item (`<id>` or `<id>#<anchor>`).
+        /// The mentioning item (`<id>` or `<id>#<anchor>`); with --related, one item of the pair.
         from: Option<String>,
-        /// The mentioned item; `path:` for an unresolved path (a path that names no file).
+        /// The mentioned item; `path:` for an unresolved path (a path that names no file); with
+        /// --related, the other item.
         to: Option<String>,
         /// The mention's text, exactly as `plumb mentions` shows it.
         #[arg(long)]
@@ -210,6 +212,10 @@ pub enum Command {
         /// Rewrite plumb.notlinks in canonical form (after a union merge).
         #[arg(long)]
         normalize: bool,
+        /// Record that the two items are not related, so `plumb related` never lists the pair
+        /// (no --text).
+        #[arg(long)]
+        related: bool,
     },
     /// Escalate a stale pair or a finding to the user; prune or normalize plumb.escalations.
     Escalate {
@@ -267,6 +273,20 @@ pub enum Command {
         /// ASCII, or none at all).
         #[arg(long)]
         anchor: Option<String>,
+    },
+    /// Rank where to read (010): the sections of other documents most related to a subject
+    /// (shared rare words, mentions, keys and terms, shared references, schema constraints),
+    /// excluding pairs already linked or recorded as not related. Advisory: a reading list,
+    /// never a link. --all ranks the strongest unlinked document pairs of the corpus.
+    Related {
+        /// A document ID, a section address `<id>#<anchor>` or a corpus file path.
+        subject: Option<String>,
+        /// Rank pairs across the whole corpus instead of one subject's candidates.
+        #[arg(long)]
+        all: bool,
+        /// The most entries (default 20) or, with --all, pairs (default 50) to list.
+        #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
+        limit: Option<u32>,
     },
     /// Generate agent guidance from the schema.
     Guide {
@@ -409,6 +429,7 @@ impl Command {
             Command::Link { .. } => "link",
             Command::RenameId { .. } => "rename-id",
             Command::Anchor { .. } => "anchor",
+            Command::Related { .. } => "related",
             Command::Guide { .. } => "guide",
             Command::Graph => "graph",
             Command::View { .. } => "view",

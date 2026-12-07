@@ -50,19 +50,38 @@ impl ProblemCode {
 }
 
 /// data-model.md `Notlink`: one not-a-link record. Field order is the key order of the file
-/// and of JSON output; the derived order is the canonical sort (key first, then reason).
+/// and of JSON output; the derived order is the canonical sort (key first, then reason, then
+/// kind).
+///
+/// 010 D2 (research R9): a `related` record (`kind: "related"`) records that two items are not
+/// related (`plumb related` never lists the pair); it has no `text` (empty here, never written)
+/// and its key is (from, to, kind). A mention record's `text` is never empty, so the two kinds
+/// never share a key, and every mention-record reader skips related records.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct Notlink {
-    /// The mentioning item's address.
+    /// The mentioning item's address (a `related` record: one item of the pair).
     pub from: String,
     /// The mentioned item's address, `<numbering>:<key>` for an undefined citation, or `path:`
-    /// for an unresolved path (008 FR-013).
+    /// for an unresolved path (008 FR-013); a `related` record: the other item of the pair.
     pub to: String,
-    /// The matched text as written (the `text` of the mention).
+    /// The matched text as written (the `text` of the mention); absent in a `related` record.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub text: String,
-    /// Why the text is not a link; non-empty.
+    /// Why the text is not a link (a `related` record: why the pair is not related); non-empty.
     pub reason: String,
+    /// 010 D2: `related` for a record of `plumb notlink --related`; absent for a mention record.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<NotlinkKind>,
+}
+
+/// 010 D2: the kind of a record that is not a mention record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum NotlinkKind {
+    /// `plumb notlink <a> <b> --related`: `a` and `b` are not related.
+    Related,
 }
 
 /// 008 FR-013: the `to` of a record for an unresolved path (its `text` is the path as written).
@@ -75,6 +94,11 @@ pub type NotlinkKey<'a> = (&'a str, &'a str, &'a str);
 pub type OwnedKey = (String, String, String);
 
 impl Notlink {
+    /// 010 D2: a `related` record (not a mention record).
+    pub fn is_related(&self) -> bool {
+        self.kind == Some(NotlinkKind::Related)
+    }
+
     pub fn key(&self) -> NotlinkKey<'_> {
         (&self.from, &self.to, &self.text)
     }
@@ -109,6 +133,14 @@ impl Record for Notlink {
 
     fn line(&self) -> String {
         let s = |v: &str| serde_json::to_string(v).expect("strings serialize");
+        if self.is_related() {
+            return format!(
+                "{{\"from\":{},\"to\":{},\"kind\":\"related\",\"reason\":{}}}",
+                s(&self.from),
+                s(&self.to),
+                s(&self.reason)
+            );
+        }
         format!(
             "{{\"from\":{},\"to\":{},\"text\":{},\"reason\":{}}}",
             s(&self.from),
@@ -120,15 +152,41 @@ impl Record for Notlink {
 
     fn parse(obj: &Map<String, Value>) -> Result<Notlink, String> {
         const KEYS: [&str; 4] = ["from", "to", "text", "reason"];
-        if let Some(k) = obj.keys().find(|k| !KEYS.contains(&k.as_str())) {
-            return Err(format!("unknown key `{k}`"));
-        }
         let field = |k: &str| {
             obj.get(k)
                 .and_then(Value::as_str)
                 .map(str::to_string)
                 .ok_or(format!("`{k}` must be a string"))
         };
+        // 010 D2: `{"from","to","kind":"related","reason"}`, both items addresses.
+        if obj.contains_key("kind") {
+            const RELATED: [&str; 4] = ["from", "to", "kind", "reason"];
+            if let Some(k) = obj.keys().find(|k| !RELATED.contains(&k.as_str())) {
+                return Err(format!("unknown key `{k}` in a `related` record"));
+            }
+            if obj.get("kind").and_then(Value::as_str) != Some("related") {
+                return Err("`kind` must be \"related\"".into());
+            }
+            let (from, to, reason) = (field("from")?, field("to")?, field("reason")?);
+            for (k, v) in [("from", &from), ("to", &to)] {
+                if Address::parse(v).is_none_or(|a| a.is_entry()) {
+                    return Err(format!("`{k}` is not a document or section address: `{v}`"));
+                }
+            }
+            if reason.trim().is_empty() {
+                return Err("`reason` must be non-empty text".into());
+            }
+            return Ok(Notlink {
+                from,
+                to,
+                text: String::new(),
+                reason,
+                kind: Some(NotlinkKind::Related),
+            });
+        }
+        if let Some(k) = obj.keys().find(|k| !KEYS.contains(&k.as_str())) {
+            return Err(format!("unknown key `{k}`"));
+        }
         let (from, to, text, reason) = (
             field("from")?,
             field("to")?,
@@ -154,6 +212,7 @@ impl Record for Notlink {
             to,
             text,
             reason,
+            kind: None,
         })
     }
 }
@@ -281,7 +340,22 @@ pub fn keys(corpus: &Corpus) -> BTreeSet<OwnedKey> {
         .map(read)
         .unwrap_or_default()
         .iter()
+        .filter(|r| !r.is_related())
         .map(Notlink::owned_key)
+        .collect()
+}
+
+/// 010 D2 (research R9): the `related` records of the corpus as (from, to) pairs, in file
+/// order (empty when the file is absent or not loaded). Read by `plumb related` only.
+pub fn related_pairs(corpus: &Corpus) -> Vec<(String, String)> {
+    corpus
+        .notlinks
+        .as_deref()
+        .map(read)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(Notlink::is_related)
+        .map(|r| (r.from, r.to))
         .collect()
 }
 
@@ -306,7 +380,8 @@ pub fn unused(corpus: &Corpus, used: &BTreeSet<OwnedKey>) -> Vec<UnusedNotlink> 
     let mut out: Vec<UnusedNotlink> = record_file::read::<Notlink>(text)
         .0
         .into_iter()
-        .filter(|(_, r)| !used.contains(&r.owned_key()))
+        // 010 FR-060: a `related` record is never an unused mention record.
+        .filter(|(_, r)| !r.is_related() && !used.contains(&r.owned_key()))
         .map(|(line, r)| UnusedNotlink {
             from: r.from,
             to: r.to,
@@ -535,6 +610,7 @@ pub fn notlink(corpus: &Corpus, req: &NotlinkRequest<'_>) -> NotlinkRun {
                 to: key.1,
                 text: key.2,
                 reason: req.reason.to_string(),
+                kind: None,
             };
             let existing = corpus.notlinks.as_deref().map(read).unwrap_or_default();
             let text = render(existing.iter().chain(std::iter::once(&new)));
@@ -550,9 +626,61 @@ pub fn notlink(corpus: &Corpus, req: &NotlinkRequest<'_>) -> NotlinkRun {
     }
 }
 
+/// 010 D2 (spec FR-024, research R9): `plumb notlink <a> <b> --related --reason <why>`: record
+/// that `a` and `b` are not related, so `plumb related` never lists the pair (in either
+/// order). Both must be document or section addresses that resolve (`notlink.unknown`); the
+/// pair need not be currently listed. Never touches a knowledge file.
+pub fn notlink_related(corpus: &Corpus, from: &str, to: &str, reason: &str) -> NotlinkRun {
+    if reason.trim().is_empty() {
+        return refuse(
+            corpus,
+            "notlink.reason",
+            "a non-empty --reason is required: say why the two are not related".into(),
+        );
+    }
+    if let Err(r) = writable(corpus) {
+        return *r;
+    }
+    let parsed = corpus.parse();
+    for a in [from, to] {
+        if !resolves(&parsed, a) {
+            return refuse(
+                corpus,
+                "notlink.unknown",
+                format!(
+                    "`{a}` names no document or section of the corpus; give two addresses `<id>` or `<id>#<anchor>` that `plumb related` lists"
+                ),
+            );
+        }
+    }
+    let new = Notlink {
+        from: from.to_string(),
+        to: to.to_string(),
+        text: String::new(),
+        reason: reason.to_string(),
+        kind: Some(NotlinkKind::Related),
+    };
+    let existing = corpus.notlinks.as_deref().map(read).unwrap_or_default();
+    let text = render(existing.iter().chain(std::iter::once(&new)));
+    run(
+        corpus,
+        NotlinkResult {
+            added: vec![new],
+            ..NotlinkResult::default()
+        },
+        Some(text),
+    )
+}
+
+/// 010 research R9: `addr` is a document or section address that names a graph node.
+fn resolves(parsed: &crate::Parsed, addr: &str) -> bool {
+    Address::parse(addr).is_some_and(|a| !a.is_entry() && parsed.graph.node(&a).is_some())
+}
+
 /// `plumb notlink --prune` (FR-023): remove exactly the unused records (no current unlinked or
-/// dismissed mention has their key). Refused, as `ack --prune`, on a malformed line (it would
-/// be dropped) and on conflicting lines (`notlink.conflict`, exit 1).
+/// dismissed mention has their key); 010 research R9: a `related` record is removed only when
+/// one of its addresses no longer resolves. Refused, as `ack --prune`, on a malformed line (it
+/// would be dropped) and on conflicting lines (`notlink.conflict`, exit 1).
 pub fn prune(corpus: &Corpus) -> NotlinkRun {
     if let Err(r) = writable(corpus) {
         return *r;
@@ -562,9 +690,13 @@ pub fn prune(corpus: &Corpus) -> NotlinkRun {
     };
     let parsed = corpus.parse();
     let used = crate::mentions::dismissed_keys(corpus, &parsed);
-    let (kept, mut pruned): (Vec<Notlink>, Vec<Notlink>) = read(text)
-        .into_iter()
-        .partition(|r| used.contains(&r.owned_key()));
+    let (kept, mut pruned): (Vec<Notlink>, Vec<Notlink>) = read(text).into_iter().partition(|r| {
+        if r.is_related() {
+            resolves(&parsed, &r.from) && resolves(&parsed, &r.to)
+        } else {
+            used.contains(&r.owned_key())
+        }
+    });
     pruned.sort();
     pruned.dedup();
     let out = (!pruned.is_empty()).then(|| render(&kept));
@@ -649,6 +781,7 @@ mod tests {
             to: "b".into(),
             text: "B \"x\"".into(),
             reason: "r".into(),
+            kind: None,
         };
         assert_eq!(
             r.line(),
@@ -687,5 +820,46 @@ mod tests {
         assert_eq!(kept.len(), 1);
         assert_eq!(kept[0].line, Some(3));
         assert_eq!(rename(&text, &|_| None).0, None);
+    }
+
+    /// 010 T018 (research R9): the `related` form: exactly from, to, kind `related`, reason;
+    /// two non-entry addresses; no `text`. Mention readers skip it; rename-id renames it.
+    #[test]
+    fn related_records_parse_and_rename() {
+        let r = Notlink {
+            from: "b".into(),
+            to: "a#s".into(),
+            text: String::new(),
+            reason: "r".into(),
+            kind: Some(NotlinkKind::Related),
+        };
+        assert_eq!(
+            r.line(),
+            "{\"from\":\"b\",\"to\":\"a#s\",\"kind\":\"related\",\"reason\":\"r\"}"
+        );
+        let text = format!(
+            "{H}\n{}\n{{\"from\":\"a\",\"to\":\"b\",\"kind\":\"other\",\"reason\":\"r\"}}\n{{\"from\":\"a\",\"to\":\"b\",\"kind\":\"related\",\"text\":\"t\",\"reason\":\"r\"}}\n{{\"from\":\"a\",\"to\":\"b\",\"kind\":\"related\",\"reason\":\"\"}}\n{{\"from\":\"a\",\"to\":\"reg@E1\",\"kind\":\"related\",\"reason\":\"r\"}}\n{{\"from\":\"a\",\"to\":\"adr:ADR-1\",\"kind\":\"related\",\"reason\":\"r\"}}\n",
+            r.line()
+        );
+        let p = problems(&text);
+        let malformed: Vec<u32> = p
+            .iter()
+            .filter(|p| p.is_malformed())
+            .filter_map(|p| p.line)
+            .collect();
+        assert_eq!(malformed, [3, 4, 5, 6, 7]);
+        let records = read(&text);
+        assert_eq!(records.len(), 1);
+        assert!(records[0].is_related());
+        let map = |a: &Address| {
+            (a.doc_id() == "a").then(|| Address::parse(&a.as_str().replacen('a', "z", 1)).unwrap())
+        };
+        let one = format!("{H}\n{}\n", r.line());
+        assert_eq!(
+            rename(&one, &map).0.unwrap(),
+            format!(
+                "{H}\n{{\"from\":\"b\",\"to\":\"z#s\",\"kind\":\"related\",\"reason\":\"r\"}}\n"
+            )
+        );
     }
 }

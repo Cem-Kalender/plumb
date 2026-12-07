@@ -9,7 +9,4 @@ pub mod sections;
 pub mod segments;
 pub mod signals;
 
-// The skeleton (010 T001) declares the dependencies US3 and US4 build on.
-use plumb_core as _;
-use rayon as _;
-use serde as _;
+pub use rank::{RelatedAllResult, RelatedOutput, RelatedResult, Run, related, related_all};

@@ -1,0 +1,217 @@
+{
+  "_comment": "010 T014, written by hand from the files (README.md): per subject, every listed entry (an addressed segment by `address`, an unanchored one by `within`, `heading` and `line`) with its families and their reasons (lexical: the shared words as a set, sorted; the order by contribution is asserted by the row tests), and the excluded counts. Scores and ranks are not listed here.",
+  "chk-onboarding": {
+    "entries": [
+      {"path": "standards/security.md", "address": "std-security",
+       "families": {"schema": ["checklist → standard min 1 implements: chk-onboarding has 0"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "std-security": {
+    "entries": [
+      {"path": "checklists/onboarding.md", "address": "chk-onboarding",
+       "families": {"schema": ["checklist → standard min 1 implements: chk-onboarding has 0"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-alpha": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-beta": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-brief": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-cjk-a": {
+    "entries": [
+      {"path": "notes/cjk-b.md", "address": "note-cjk-b",
+       "families": {"lexical": ["所有部门", "数据保留政策"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-cjk-b": {
+    "entries": [
+      {"path": "notes/cjk-a.md", "address": "note-cjk-a",
+       "families": {"lexical": ["所有部门", "数据保留政策"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-code": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-delta": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-gamma": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-dunning": {
+    "entries": [
+      {"path": "notes/invoices.md", "address": "note-invoices",
+       "families": {"lexical": ["a", "fee", "late"], "vocabulary": ["E4"]}},
+      {"path": "policies/exceptions.md", "address": "policy-exceptions",
+       "families": {"mention": ["key \"E4\" at notes/dunning.md:7"], "vocabulary": ["E4"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-empty": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-hold": {
+    "entries": [
+      {"path": "policies/retention.md", "within": "policy-retention", "heading": "Exceptions", "line": 18,
+       "families": {"lexical": ["hold", "litigation"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-invoices": {
+    "entries": [
+      {"path": "notes/dunning.md", "address": "note-dunning",
+       "families": {"lexical": ["a", "fee", "late"], "vocabulary": ["E4"]}},
+      {"path": "policies/exceptions.md", "address": "policy-exceptions",
+       "families": {"mention": ["key \"E4\" at notes/invoices.md:7"], "vocabulary": ["E4"]}},
+      {"path": "rules/payment-terms.md", "address": "rule-payment-terms",
+       "families": {"mention": ["address \"rule-payment-terms\" at notes/invoices.md:7"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-ledger": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-links": {
+    "entries": [
+      {"path": "procedures/vault.md", "address": "proc-vault",
+       "families": {"neighbourhood": ["reg-vault-act"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-pruefung": {
+    "entries": [
+      {"path": "notes/revision.md", "address": "note-revision",
+       "families": {"lexical": ["bänder", "prüfung"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-revision": {
+    "entries": [
+      {"path": "notes/pruefung.md", "address": "note-pruefung",
+       "families": {"lexical": ["bänder", "prüfung"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-vault-log": {
+    "entries": [
+      {"path": "procedures/vault.md", "address": "proc-vault",
+       "families": {"lexical": ["hinge", "vault"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "note-walrus": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "policy-backup": {
+    "entries": [
+      {"path": "policies/disposal.md", "address": "policy-disposal#shredding",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/media.md", "address": "policy-media",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/retention.md", "address": "policy-retention",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/retention.md", "address": "policy-retention#retention-periods",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/retention.md", "within": "policy-retention", "heading": "Offsite copies", "line": 14,
+       "families": {"lexical": ["cold", "tape"]}}
+    ],
+    "excluded": {"linked": 1, "notlinked": 0}
+  },
+  "policy-disposal": {
+    "entries": [
+      {"path": "policies/backup.md", "address": "policy-backup",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/media.md", "address": "policy-media",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/retention.md", "address": "policy-retention",
+       "families": {"lexical": ["cold", "for", "storage", "tape"]}},
+      {"path": "policies/retention.md", "address": "policy-retention#retention-periods",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/retention.md", "within": "policy-retention", "heading": "Offsite copies", "line": 14,
+       "families": {"lexical": ["cold", "tape"]}}
+    ],
+    "excluded": {"linked": 1, "notlinked": 0}
+  },
+  "policy-exceptions": {
+    "entries": [
+      {"path": "notes/dunning.md", "address": "note-dunning",
+       "families": {"mention": ["key \"E4\" at notes/dunning.md:7"], "vocabulary": ["E4"]}},
+      {"path": "notes/invoices.md", "address": "note-invoices",
+       "families": {"mention": ["key \"E4\" at notes/invoices.md:7"], "vocabulary": ["E4"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "policy-media": {
+    "entries": [
+      {"path": "policies/backup.md", "address": "policy-backup",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/disposal.md", "address": "policy-disposal#shredding",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/retention.md", "address": "policy-retention",
+       "families": {"lexical": ["cold", "media", "storage", "tape"]}},
+      {"path": "policies/retention.md", "address": "policy-retention#retention-periods",
+       "families": {"lexical": ["cold", "in", "storage", "tape"]}},
+      {"path": "policies/retention.md", "within": "policy-retention", "heading": "Offsite copies", "line": 14,
+       "families": {"lexical": ["cold", "tape"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 1}
+  },
+  "policy-retention": {
+    "entries": [
+      {"path": "notes/hold.md", "address": "note-hold",
+       "families": {"lexical": ["hold", "litigation"]}},
+      {"path": "policies/backup.md", "address": "policy-backup",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/disposal.md", "address": "policy-disposal#shredding",
+       "families": {"lexical": ["cold", "for", "storage", "tape"]}},
+      {"path": "policies/media.md", "address": "policy-media",
+       "families": {"lexical": ["cold", "in", "media", "storage", "tape"]}},
+      {"path": "procedures/archive.md", "address": "proc-archive",
+       "families": {"lexical": ["cold", "every", "storage", "tape"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "proc-archive": {
+    "entries": [
+      {"path": "notes/brief.md", "within": "note-brief", "heading": "Pallet", "line": 9,
+       "families": {"lexical": ["barcode", "quarterly"]}},
+      {"path": "policies/retention.md", "address": "policy-retention",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/retention.md", "address": "policy-retention#retention-periods",
+       "families": {"lexical": ["cold", "every", "storage", "tape"]}},
+      {"path": "policies/retention.md", "within": "policy-retention", "heading": "Offsite copies", "line": 14,
+       "families": {"lexical": ["cold", "tape"]}}
+    ],
+    "excluded": {"linked": 2, "notlinked": 1}
+  },
+  "proc-vault": {
+    "entries": [
+      {"path": "notes/links.md", "address": "note-links",
+       "families": {"neighbourhood": ["reg-vault-act"]}},
+      {"path": "notes/vault-log.md", "address": "note-vault-log",
+       "families": {"lexical": ["hinge", "vault"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "reg-vault-act": {
+    "entries": [
+      {"path": "rules/payment-terms.md", "address": "rule-payment-terms",
+       "families": {"neighbourhood": ["note-links"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "rule-payment-terms": {
+    "entries": [
+      {"path": "notes/invoices.md", "address": "note-invoices",
+       "families": {"mention": ["address \"rule-payment-terms\" at notes/invoices.md:7"]}},
+      {"path": "regulations/vault-act.md", "address": "reg-vault-act",
+       "families": {"neighbourhood": ["note-links"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  },
+  "policy-retention#retention-periods": {
+    "entries": [
+      {"path": "policies/backup.md", "address": "policy-backup",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/disposal.md", "address": "policy-disposal#shredding",
+       "families": {"lexical": ["cold", "storage", "tape"]}},
+      {"path": "policies/media.md", "address": "policy-media",
+       "families": {"lexical": ["cold", "in", "storage", "tape"]}},
+      {"path": "policies/retention.md", "within": "policy-retention", "heading": "Offsite copies", "line": 14,
+       "families": {"lexical": ["cold", "tape"]}},
+      {"path": "procedures/archive.md", "address": "proc-archive",
+       "families": {"lexical": ["cold", "every", "storage", "tape"]}}
+    ],
+    "excluded": {"linked": 0, "notlinked": 0}
+  }
+}

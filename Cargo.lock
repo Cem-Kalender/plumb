@@ -743,6 +743,7 @@ dependencies = [
  "insta",
  "plumb-core",
  "plumb-fixtures",
+ "plumb-related",
  "rayon",
  "serde",
  "serde_json",
@@ -790,7 +791,9 @@ version = "0.1.7"
 dependencies = [
  "plumb-core",
  "rayon",
+ "schemars",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

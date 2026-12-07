@@ -1,0 +1,602 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/RelatedOutput"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "RelatedOutput": {
+      "description": "The `result` of `plumb related`: one subject's list, or `--all`'s pairs (one schema,\n`schemas/related.schema.json`, two shapes).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RelatedResult"
+        },
+        {
+          "$ref": "#/$defs/RelatedAllResult"
+        }
+      ]
+    },
+    "RelatedResult": {
+      "description": "data-model.md `RelatedResult` (contracts/json.md `related`).",
+      "type": "object",
+      "properties": {
+        "subject": {
+          "description": "The subject: its address and file (absent on refusal).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelatedSubject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "entries": {
+          "description": "The reading list, best first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RelatedEntry"
+          }
+        },
+        "excluded": {
+          "description": "Candidates with evidence kept out of the list (FR-031).",
+          "$ref": "#/$defs/Excluded"
+        },
+        "omitted": {
+          "description": "Entries beyond `--limit`.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "link_hint": {
+          "description": "The command forms that act on an entry.",
+          "$ref": "#/$defs/LinkHint"
+        },
+        "refused": {
+          "description": "Why there is no list (`related.no-subject`); absent otherwise.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelatedRefusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "entries",
+        "excluded",
+        "omitted",
+        "link_hint"
+      ]
+    },
+    "RelatedSubject": {
+      "description": "data-model.md `RelatedResult.subject`.",
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        }
+      },
+      "required": [
+        "address",
+        "path"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "RelatedEntry": {
+      "description": "data-model.md `RelatedEntry`.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "id": {
+          "description": "The document ID.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The document type as written (`null` when absent).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "address": {
+          "description": "The segment's address; `null` for an unanchored heading (then `within` and\n`anchor_command` are given).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "within": {
+          "description": "The innermost anchored section or document containing an unanchored heading.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level": {
+          "description": "0 for a head segment, else the heading level.",
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "heading": {
+          "description": "The heading text; `null` for a head segment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "heading_path": {
+          "description": "The heading texts from the document down.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lines": {
+          "description": "First and last line.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "anchor_command": {
+          "description": "The `plumb anchor` command that gives an unanchored heading its address.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "score": {
+          "description": "Σ 1/(60 + rank) over the families with evidence, 6 decimals.",
+          "type": "string"
+        },
+        "families": {
+          "$ref": "#/$defs/Families"
+        }
+      },
+      "required": [
+        "path",
+        "id",
+        "type",
+        "address",
+        "level",
+        "heading",
+        "heading_path",
+        "lines",
+        "score",
+        "families"
+      ]
+    },
+    "Families": {
+      "description": "The families with evidence, each with its score, rank and reasons.",
+      "type": "object",
+      "properties": {
+        "lexical": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Family"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mention": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Family"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vocabulary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Family"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "neighbourhood": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Family"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Family"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Family": {
+      "description": "One family's evidence for an entry.",
+      "type": "object",
+      "properties": {
+        "score": {
+          "description": "The family's own score, 6 decimals.",
+          "type": "string"
+        },
+        "rank": {
+          "description": "The entry's rank in this family (1 = strongest).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "reasons": {
+          "description": "`lexical`: shared words (at most 5); `mention`: kind, text and place of each\noccurrence; `vocabulary`: keys and terms; `neighbourhood`: shared addresses; `schema`:\nthe constraint and the count.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "score",
+        "rank",
+        "reasons"
+      ]
+    },
+    "Excluded": {
+      "description": "data-model.md `RelatedResult.excluded`.",
+      "type": "object",
+      "properties": {
+        "linked": {
+          "description": "Connected by a declared reference.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "notlinked": {
+          "description": "Named by a `related` not-a-link record.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "linked",
+        "notlinked"
+      ]
+    },
+    "LinkHint": {
+      "description": "data-model.md `RelatedResult.link_hint`.",
+      "type": "object",
+      "properties": {
+        "link": {
+          "type": "string"
+        },
+        "notlink": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "link",
+        "notlink"
+      ]
+    },
+    "RelatedRefusal": {
+      "description": "The `related.no-subject` refusal: the rule, the argument as given and what to do.",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "value",
+        "hint"
+      ]
+    },
+    "RelatedAllResult": {
+      "description": "data-model.md `RelatedAllResult` (`plumb related --all`).",
+      "type": "object",
+      "properties": {
+        "all": {
+          "description": "Always `true`.",
+          "type": "boolean"
+        },
+        "pairs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RelatedPair"
+          }
+        },
+        "excluded": {
+          "description": "Excluded (subject, segment) entries summed over all subjects.",
+          "$ref": "#/$defs/Excluded"
+        },
+        "omitted": {
+          "description": "Pairs beyond `--limit`.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "link_hint": {
+          "$ref": "#/$defs/LinkHint"
+        }
+      },
+      "required": [
+        "all",
+        "pairs",
+        "excluded",
+        "omitted",
+        "link_hint"
+      ]
+    },
+    "RelatedPair": {
+      "description": "data-model.md `RelatedPair`.",
+      "type": "object",
+      "properties": {
+        "score": {
+          "description": "The winning entry's score, 6 decimals.",
+          "type": "string"
+        },
+        "subject": {
+          "description": "The document that was the subject of the winning entry.",
+          "$ref": "#/$defs/PairSubject"
+        },
+        "candidate": {
+          "description": "The other end: a segment.",
+          "$ref": "#/$defs/Candidate"
+        },
+        "families": {
+          "description": "The winning entry's families.",
+          "$ref": "#/$defs/Families"
+        }
+      },
+      "required": [
+        "score",
+        "subject",
+        "candidate",
+        "families"
+      ]
+    },
+    "PairSubject": {
+      "description": "data-model.md `RelatedPair.subject`.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "address": {
+          "description": "The document ID.",
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "path",
+        "id",
+        "type",
+        "address",
+        "lines"
+      ]
+    },
+    "Candidate": {
+      "description": "The segment fields of an entry (data-model.md `Segment` without `prose` and `signals`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "id": {
+          "description": "The document ID.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The document type as written (`null` when absent).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "address": {
+          "description": "The segment's address; `null` for an unanchored heading (then `within` and\n`anchor_command` are given).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "within": {
+          "description": "The innermost anchored section or document containing an unanchored heading.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level": {
+          "description": "0 for a head segment, else the heading level.",
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "heading": {
+          "description": "The heading text; `null` for a head segment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "heading_path": {
+          "description": "The heading texts from the document down.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lines": {
+          "description": "First and last line.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "anchor_command": {
+          "description": "The `plumb anchor` command that gives an unanchored heading its address.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "id",
+        "type",
+        "address",
+        "level",
+        "heading",
+        "heading_path",
+        "lines"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

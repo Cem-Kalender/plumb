@@ -79,31 +79,51 @@
       ]
     },
     "Notlink": {
-      "description": "data-model.md `Notlink`: one not-a-link record. Field order is the key order of the file\nand of JSON output; the derived order is the canonical sort (key first, then reason).",
+      "description": "data-model.md `Notlink`: one not-a-link record. Field order is the key order of the file\nand of JSON output; the derived order is the canonical sort (key first, then reason, then\nkind).\n\n010 D2 (research R9): a `related` record (`kind: \"related\"`) records that two items are not\nrelated (`plumb related` never lists the pair); it has no `text` (empty here, never written)\nand its key is (from, to, kind). A mention record's `text` is never empty, so the two kinds\nnever share a key, and every mention-record reader skips related records.",
       "type": "object",
       "properties": {
         "from": {
-          "description": "The mentioning item's address.",
+          "description": "The mentioning item's address (a `related` record: one item of the pair).",
           "type": "string"
         },
         "to": {
-          "description": "The mentioned item's address, `<numbering>:<key>` for an undefined citation, or `path:`\nfor an unresolved path (008 FR-013).",
+          "description": "The mentioned item's address, `<numbering>:<key>` for an undefined citation, or `path:`\nfor an unresolved path (008 FR-013); a `related` record: the other item of the pair.",
           "type": "string"
         },
         "text": {
-          "description": "The matched text as written (the `text` of the mention).",
+          "description": "The matched text as written (the `text` of the mention); absent in a `related` record.",
           "type": "string"
         },
         "reason": {
-          "description": "Why the text is not a link; non-empty.",
+          "description": "Why the text is not a link (a `related` record: why the pair is not related); non-empty.",
           "type": "string"
+        },
+        "kind": {
+          "description": "010 D2: `related` for a record of `plumb notlink --related`; absent for a mention record.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NotlinkKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "from",
         "to",
-        "text",
         "reason"
+      ]
+    },
+    "NotlinkKind": {
+      "description": "010 D2: the kind of a record that is not a mention record.",
+      "oneOf": [
+        {
+          "description": "`plumb notlink <a> <b> --related`: `a` and `b` are not related.",
+          "type": "string",
+          "const": "related"
+        }
       ]
     },
     "NotlinkRefusal": {

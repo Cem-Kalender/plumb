@@ -1,0 +1,37 @@
+# semantic-related
+
+010 US3 (`plumb related`, spec rows R1–R28). Synthetic content only. `expected/related.json`
+(per subject) and `expected/related-all.json` (`--all`) are written by hand from these files.
+`## Document history` / `Reviewed yearly by records office.` is the same segment in 17 of the 29
+documents with an ID (boilerplate).
+
+| Row | Where |
+|---|---|
+| R1 | `procedures/archive.md` (proc-archive) and `policies/retention.md#retention-periods`: tape, cold, storage, every |
+| R2 | `notes/ledger.md` shares only `barcode` with proc-archive |
+| R3 | `notes/links.md`: frontmatter references only; it and `procedures/vault.md` both cite `reg-vault-act` |
+| R4 | `notes/alpha.md` and `notes/beta.md`: both anchor a heading `retention`, nothing else in common |
+| R5 | proc-archive `implements` policy-backup (`policies/backup.md`) |
+| R6 | `policies/disposal.md#shredding` refers to proc-archive (`see-also`) |
+| R7 | `plumb.notlinks`: `policy-media` / `proc-archive`, `related`, written in that (reverse) order |
+| R8 | the `## Document history` segment of 17 documents |
+| R9 | `notes/gamma.md` and `notes/delta.md`: the same `## Contact` segment, nothing else in common |
+| R10 | `notes/brief.md` `## Pallet`: three words, two shared with proc-archive |
+| R11 | `notes/pruefung.md` and `notes/revision.md`: `Prüfung`/`PRÜFUNG`, `Bänder`/`BÄNDER` |
+| R12 | `notes/cjk-a.md` and `notes/cjk-b.md`: CJK runs without spaces |
+| R13 | `policies/retention.md` `## Offsite copies` (unanchored, line 14) |
+| R14 | `policies/retention.md` two `## Exceptions` (lines 18, 22); `notes/hold.md` lists the first |
+| R15 | subject `policy-retention#retention-periods` |
+| R16 | `notes/invoices.md` names `rule-payment-terms` |
+| R17 | `notes/invoices.md` and `notes/dunning.md` cite key `E4` (defined in `policies/exceptions.md`) |
+| R18 | `late-fee` in `notes/invoices.md`, `late fee` in `notes/dunning.md` |
+| R19 | `notes/code.md`: `zebrafish walrus` in a code span, fenced code, frontmatter and a marker only; `notes/walrus.md` has them as prose |
+| R20 | `policies/retention.md` line 7: `[cold storage](archive.md)` |
+| R21 | `checklists/onboarding.md` (no `implements`) and `standards/security.md`; the `min = 1` constraint |
+| R22 | `notes/empty.md`: frontmatter only |
+| R23 | proc-vault lists `notes/links.md` (neighbourhood #1) and `notes/vault-log.md` (lexical #1) with equal scores |
+| R24 | `notes/scratch.md`: no frontmatter, no ID |
+| R25 | the whole fixture, 1 and 8 threads, shuffled listing |
+| R26 | proc-archive ↔ policy-retention; note-invoices ↔ note-dunning (equal both ways) |
+| R27 | proc-archive with policy-backup, policy-disposal (linked) and policy-media (not related) |
+| R28 | CLI only (`related <subject> --all`, `related`) |

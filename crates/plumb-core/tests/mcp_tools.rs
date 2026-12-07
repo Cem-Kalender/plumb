@@ -290,7 +290,7 @@ fn expected_inputs() -> Value {
         },
         {
             "name": "notlink",
-            "description": "Records that one mention is not a link, with a reason, so it is no longer suggested. Give `from`, `to` and `text` exactly as `mentions` lists the mention (`source`, `target`, `text`) and the `reason`; or `prune: true` to remove the records that no longer apply after edits; or `normalize: true` to sort plumb.notlinks after a merge. Never to silence a real dependency: link it instead.",
+            "description": "Records that one mention is not a link, with a reason, so it is no longer suggested. Give `from`, `to` and `text` exactly as `mentions` lists the mention (`source`, `target`, `text`) and the `reason`; or `from`, `to`, `reason` and `related: true` to reject a `related` candidate; or `prune: true` to remove the records that no longer apply after edits; or `normalize: true` to sort plumb.notlinks after a merge. Never to silence a real dependency: link it instead.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -299,7 +299,8 @@ fn expected_inputs() -> Value {
                     "text": {"type": "string", "description": "The mention's text, exactly as `text` in mentions."},
                     "reason": {"type": "string", "description": "Why the text is not a link."},
                     "prune": {"type": "boolean", "description": "Remove the records that no longer apply to a mention."},
-                    "normalize": {"type": "boolean", "description": "Rewrite plumb.notlinks in canonical form (after a merge)."}
+                    "normalize": {"type": "boolean", "description": "Rewrite plumb.notlinks in canonical form (after a merge)."},
+                    "related": {"type": "boolean", "description": "Record that `from` and `to` (two addresses that resolve) are not related, with `reason` and without `text`, so `related` no longer lists the pair (either order)."}
                 },
                 "additionalProperties": false
             }
@@ -335,6 +336,19 @@ fn expected_inputs() -> Value {
                     "anchor": {"type": "string", "description": "The anchor to use as given (needed when the heading has a letter or digit outside ASCII, or none at all)."}
                 },
                 "required": ["scope", "heading"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "related",
+            "description": "Lists where to read: the sections of other documents most related to `subject` (shared rare words, mentions, keys and terms, shared references, unmet schema constraints), each with its reasons, best first; pairs already linked or rejected with `notlink` `related: true` are left out (counted in `excluded`). Advisory: a reading list, never a link. Judge each entry by the skill `discover`, then link it with `link` (run its `anchor_command` first when `address` is null) or reject it with `notlink` (`related: true`). `all: true` instead of `subject` ranks the strongest unlinked document pairs of the corpus. Never writes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "subject": {"type": "string", "description": "A document ID, a section address `<id>#<anchor>` or a corpus file path."},
+                    "all": {"type": "boolean", "description": "Rank document pairs across the whole corpus instead (no `subject`)."},
+                    "limit": {"type": "integer", "minimum": 1, "description": "At most this many entries per list; the entries left out are counted in `omitted`, and `truncation` says so."}
+                },
                 "additionalProperties": false
             }
         },
@@ -491,6 +505,7 @@ fn tools_list_on_the_example_schema() {
             "notlink",
             "ref_profile",
             "anchor",
+            "related",
             "skill"
         ]
     );

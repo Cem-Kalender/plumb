@@ -19,6 +19,9 @@ fault-injection = []
 
 [dependencies]
 plumb-core.workspace = true
+# 010 research R1: the advisory candidates of `plumb related` and `plumb sections` only
+# (commands/related.rs, commands/sections.rs; boundary_010.rs).
+plumb-related.workspace = true
 clap.workspace = true
 walkdir.workspace = true
 globset.workspace = true

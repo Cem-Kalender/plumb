@@ -5,8 +5,9 @@ the post-edit and stop hooks ([hooks.md](hooks.md)), the schema guide as a skill
 `plumb` MCP server with one tool per command (`status`, `check`, `validate`, `impact`,
 `requirements`, `stale`, `ack`, `escalate`, `new`, `link`, `rename_id`, `lock`, from 003
 `coverage`, `mentions`, `ref_profile`, from 009 `skill`, which returns plumb's workflow
-skills and works without a corpus, and from 010 `anchor`, which gives a section an anchor). The
-files are
+skills and works without a corpus, and from 010 `anchor`, which gives a section an anchor, and
+`related`, which lists the sections of other documents most related to a subject (advisory,
+never writes)). The files are
 generated from `plumb.toml`, the corpus root and the plumb version only, committed with the
 repository, and checked in CI with `--check` (spec FR-045–FR-047, contracts/plugin.md).
 

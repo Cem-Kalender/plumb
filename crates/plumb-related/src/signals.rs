@@ -1,1 +1,539 @@
-//! 010 US3: the mention, vocabulary, neighbourhood and schema signal families.
+//! 010 US3 (spec FR-031, FR-033): the exclusion rule and the mention, vocabulary,
+//! neighbourhood and schema signal families, built once per call ([`Signals::build`]) and
+//! evaluated per subject.
+//!
+//! **Node-level evidence names a segment by its address.** A family whose evidence is a node
+//! (a mention's target, a reference's source or target, a document's type) gives it to the
+//! segment whose address is that node: the anchored section's segment, the head segment for a
+//! document, and for an entry (006 US6) the segment of the section or document that owns it.
+//! An unanchored heading's segment has no node of its own, so only evidence located in its
+//! text (its words, the mentions and the keys and terms it cites) reaches it.
+//!
+//! - **mention**: an occurrence (any 003–008 mention, any status) located in the subject range
+//!   whose target names a candidate segment, or located in a candidate segment whose target is
+//!   the subject or a node inside it; score = the number of occurrences.
+//! - **vocabulary**: keys (006: the numbering and the folded key) and terms (001: the normalized
+//!   term) that a segment cites (a key or term mention located in it) or defines (a key's
+//!   defining block in it; a document's declared terms in its head segment); a candidate's
+//!   score is Σ ln(N / segments citing or defining it) over the items both sides have.
+//! - **neighbourhood**: at node level, targets that both the subject range and the candidate
+//!   reference (coupling, weight ln(N / the target's number of distinct sources)) and sources
+//!   that reference both (co-citation, weight ln(N / the source's number of distinct targets));
+//!   a candidate's score is the sum over the shared addresses, in address order.
+//! - **schema**: a `min` constraint (001) from the subject document's type to the candidate
+//!   document's type or back; per constraint 2 when the constrained side (the `from` document)
+//!   has fewer references matching the selector to documents of the other type than `min`,
+//!   else 1; given to the candidate document's head segment.
+//!
+//! Every family sums its per-item weights in a fixed order (sorted items) with
+//! [`crate::detln::ln`], so scores are the same bits on every platform.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use plumb_core::graph::EdgeKind;
+use plumb_core::mentions::{Mention, MentionKind};
+use plumb_core::model::Address;
+use plumb_core::numbering::{KeyIndex, compile, fold_key};
+use plumb_core::schema::{ConstraintKind, Selector};
+use plumb_core::validate::constraints::counted_references;
+use plumb_core::validate::terms::normalize_term;
+use plumb_core::{Corpus, Parsed};
+
+use crate::detln::ln;
+use crate::segments::Segment;
+
+/// A mention occurrence located in a segment.
+#[derive(Clone, Debug)]
+pub struct Occurrence {
+    /// The segment the occurrence is in.
+    pub seg: u32,
+    /// The mentioned item.
+    pub target: Address,
+    /// The reason text: `<kind> "<text>" at <path>:<line>`.
+    pub reason: String,
+}
+
+/// A `min` constraint between two document types.
+#[derive(Clone, Debug)]
+pub struct MinConstraint {
+    pub from: String,
+    pub to: String,
+    pub min: u32,
+    /// The selector as written (`implements`, `class:hard`).
+    pub selector: String,
+    /// Per document of type `from` (by index into `Parsed.documents`): its matching references.
+    pub counts: BTreeMap<usize, u32>,
+}
+
+/// Everything the families need, built once per call.
+#[derive(Debug, Default)]
+pub struct Signals {
+    /// Every mention occurrence in a segment, in (path, line, column) order.
+    pub occurrences: Vec<Occurrence>,
+    /// Segment → its occurrences (indices into `occurrences`).
+    pub occ_by_seg: Vec<Vec<usize>>,
+    /// Document ID of the mentioned item → its occurrences.
+    pub occ_by_target_doc: BTreeMap<String, Vec<usize>>,
+    /// Vocabulary item → its display text (the key as defined, the term as declared).
+    pub item_names: Vec<String>,
+    /// Item → the segments citing or defining it, ascending.
+    pub item_segs: Vec<Vec<u32>>,
+    /// Segment → its items, ascending.
+    pub seg_items: Vec<Vec<u32>>,
+    /// Reference source → its distinct targets (graph reference edges).
+    pub out_refs: BTreeMap<Address, BTreeSet<Address>>,
+    /// Reference target → its distinct sources.
+    pub in_refs: BTreeMap<Address, BTreeSet<Address>>,
+    /// The `min` constraints of the schema, in schema order.
+    pub constraints: Vec<MinConstraint>,
+    /// Declared document type → its usable documents (indices), ascending.
+    pub docs_by_type: BTreeMap<String, Vec<usize>>,
+    /// 010 D2: each address of a `related` not-a-link record → the other addresses it is
+    /// recorded as not related to.
+    pub notlinked: BTreeMap<Address, BTreeSet<Address>>,
+}
+
+/// The node-to-segment map: every addressed segment by its address, and every entry by the
+/// segment of the section or document owning it.
+pub fn node_segments(parsed: &Parsed, segs: &[Segment]) -> BTreeMap<Address, u32> {
+    let mut out: BTreeMap<Address, u32> = BTreeMap::new();
+    for (i, s) in segs.iter().enumerate() {
+        if let Some(a) = &s.address {
+            out.insert(a.clone(), i as u32);
+        }
+    }
+    let mut entries = Vec::new();
+    for s in segs.iter().filter(|s| s.level == 0) {
+        let doc = &parsed.documents[s.doc];
+        for e in &doc.entries {
+            if let (Some(addr), Some(owner)) = (doc.entry_address(e), doc.entry_owner(e))
+                && let Some(&si) = out.get(&owner)
+            {
+                entries.push((addr, si));
+            }
+        }
+    }
+    out.extend(entries);
+    out
+}
+
+impl Signals {
+    /// `mentions`: every mention of the corpus ([`plumb_core::mentions::all`]), computed by the
+    /// caller (alongside the segments).
+    pub fn build(
+        corpus: &Corpus,
+        parsed: &Parsed,
+        segs: &[Segment],
+        mentions: &[Mention],
+        related_pairs: &[(String, String)],
+    ) -> Signals {
+        let mut s = Signals {
+            occ_by_seg: vec![Vec::new(); segs.len()],
+            seg_items: vec![Vec::new(); segs.len()],
+            ..Signals::default()
+        };
+        // Segments of each document (by path), for locating a line.
+        let mut by_path: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+        for (i, seg) in segs.iter().enumerate() {
+            let e = by_path.entry(seg.path.as_str()).or_insert((i, i));
+            e.1 = i + 1;
+        }
+        let locate = |path: &str, line: u32| -> Option<u32> {
+            let &(a, b) = by_path.get(path)?;
+            let k = segs[a..b].partition_point(|x| x.lines.0 <= line);
+            Some((a + k.max(1) - 1) as u32)
+        };
+
+        // Mentions (every status), and the key and term citations among them.
+        let mut items: BTreeMap<String, (String, BTreeSet<u32>)> = BTreeMap::new();
+        let numberings = compile(&corpus.schema);
+        let keys = KeyIndex::build(&numberings, &parsed.documents, |di| {
+            corpus
+                .files()
+                .get(&parsed.documents[di].path)
+                .map(String::as_str)
+        });
+        for m in mentions {
+            let Some(seg) = locate(m.path.as_str(), m.line) else {
+                continue;
+            };
+            let i = s.occurrences.len();
+            s.occurrences.push(Occurrence {
+                seg,
+                target: m.target.clone(),
+                reason: format!(
+                    "{} \"{}\" at {}:{}",
+                    m.kind.as_str(),
+                    m.text,
+                    m.path,
+                    m.line
+                ),
+            });
+            s.occ_by_seg[seg as usize].push(i);
+            s.occ_by_target_doc
+                .entry(m.target.doc_id().to_string())
+                .or_default()
+                .push(i);
+            for item in cited_items(m, &numberings, &keys) {
+                items
+                    .entry(item.0)
+                    .or_insert_with(|| (item.1, BTreeSet::new()))
+                    .1
+                    .insert(seg);
+            }
+        }
+        // Key definitions in their blocks' segments; declared terms in the head segment.
+        for ((numbering, folded), defs) in &keys.defs {
+            for d in defs {
+                let doc = &parsed.documents[d.doc];
+                let Some(seg) = locate(doc.path.as_str(), d.line) else {
+                    continue;
+                };
+                items
+                    .entry(key_item(numbering, folded))
+                    .or_insert_with(|| (defs[0].key.clone(), BTreeSet::new()))
+                    .1
+                    .insert(seg);
+            }
+        }
+        for seg in segs.iter().enumerate().filter(|(_, x)| x.level == 0) {
+            for t in &parsed.documents[seg.1.doc].terms {
+                items
+                    .entry(term_item(&t.term))
+                    .or_insert_with(|| (t.term.clone(), BTreeSet::new()))
+                    .1
+                    .insert(seg.0 as u32);
+            }
+        }
+        for (i, (_, (name, at))) in items.into_iter().enumerate() {
+            s.item_names.push(name);
+            for &seg in &at {
+                s.seg_items[seg as usize].push(i as u32);
+            }
+            s.item_segs.push(at.into_iter().collect());
+        }
+
+        // References (graph edges of reference kind, ambiguous identities left out).
+        for (from, to, kind) in parsed.graph.edges() {
+            if matches!(kind, EdgeKind::Ref { .. }) {
+                s.out_refs
+                    .entry(from.clone())
+                    .or_default()
+                    .insert(to.clone());
+                s.in_refs
+                    .entry(to.clone())
+                    .or_default()
+                    .insert(from.clone());
+            }
+        }
+
+        // Schema: `min` constraints and the counts of the constrained documents.
+        let counted = counted_references(&parsed.documents, &corpus.schema, &parsed.graph);
+        let index_of: BTreeMap<&plumb_core::model::RelPath, usize> = parsed
+            .documents
+            .iter()
+            .enumerate()
+            .map(|(i, d)| (&d.path, i))
+            .collect();
+        for c in &corpus.schema.constraints {
+            let ConstraintKind::Min(min) = c.kind else {
+                continue;
+            };
+            let mut counts = BTreeMap::new();
+            for cr in &counted {
+                if cr.doc_type != Some(c.from.as_str()) {
+                    continue;
+                }
+                let n = cr
+                    .refs
+                    .iter()
+                    .filter(|(r, tt)| {
+                        *tt == Some(c.to.as_str())
+                            && match &c.selector {
+                                Selector::RefType(name) => &r.ref_type == name,
+                                Selector::Class(class) => r.class(&corpus.schema) == Some(*class),
+                            }
+                    })
+                    .count();
+                counts.insert(index_of[&cr.doc.path], n as u32);
+            }
+            s.constraints.push(MinConstraint {
+                from: c.from.clone(),
+                to: c.to.clone(),
+                min,
+                selector: match &c.selector {
+                    Selector::RefType(name) => name.clone(),
+                    Selector::Class(class) => format!("class:{}", class.as_str()),
+                },
+                counts,
+            });
+        }
+        for seg in segs.iter().filter(|x| x.level == 0) {
+            if let Some(t) = seg
+                .doc_type
+                .as_deref()
+                .filter(|t| corpus.schema.doc_types.contains_key(*t))
+            {
+                s.docs_by_type
+                    .entry(t.to_string())
+                    .or_default()
+                    .push(seg.doc);
+            }
+        }
+
+        // 010 D2: `related` not-a-link records, both directions.
+        for (a, b) in related_pairs {
+            if let (Some(a), Some(b)) = (Address::parse(a), Address::parse(b)) {
+                s.notlinked.entry(a.clone()).or_default().insert(b.clone());
+                s.notlinked.entry(b).or_default().insert(a);
+            }
+        }
+        s
+    }
+}
+
+fn key_item(numbering: &str, folded: &str) -> String {
+    format!("k\u{0}{numbering}\u{0}{folded}")
+}
+
+fn term_item(term: &str) -> String {
+    format!("t\u{0}{}", normalize_term(term))
+}
+
+/// The vocabulary items a mention cites: for a key mention, each numbering (in name order)
+/// that defines the folded text; for a term mention, the normalized term. (item, display).
+fn cited_items(
+    m: &Mention,
+    numberings: &[plumb_core::numbering::CompiledNumbering<'_>],
+    keys: &KeyIndex,
+) -> Vec<(String, String)> {
+    match m.kind {
+        MentionKind::Key => {
+            let mut v = Vec::new();
+            for n in numberings {
+                let folded = fold_key(&m.text, n.numbering.case);
+                let defs = keys.get(&n.numbering.name, &folded);
+                if let Some(d) = defs.first() {
+                    v.push((key_item(&n.numbering.name, &folded), d.key.clone()));
+                }
+            }
+            v
+        }
+        MentionKind::Term => vec![(term_item(&m.text), normalize_term(&m.text))],
+        _ => Vec::new(),
+    }
+}
+
+/// One family's evidence for one candidate segment: its score and reasons.
+pub type Evidence = BTreeMap<u32, (f64, Vec<String>)>;
+
+/// Sum per-item weights in item order: `parts` (item, weight) → (score, reasons by weight
+/// descending, then item).
+pub fn summed(mut parts: Vec<(String, f64)>) -> (f64, Vec<String>) {
+    parts.sort_by(|a, b| a.0.cmp(&b.0));
+    // Merge the same item (an address shared by coupling and co-citation).
+    let mut merged: Vec<(String, f64)> = Vec::with_capacity(parts.len());
+    for (k, w) in parts {
+        match merged.last_mut() {
+            Some(last) if last.0 == k => last.1 += w,
+            _ => merged.push((k, w)),
+        }
+    }
+    let mut score = 0.0;
+    for (_, w) in &merged {
+        score += w;
+    }
+    merged.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    (score, merged.into_iter().map(|(k, _)| k).collect())
+}
+
+/// What the families know about one subject.
+pub struct SubjectView<'a> {
+    /// The subject range's segments.
+    pub segs: &'a [u32],
+    /// The subject and every node inside it.
+    pub inside: &'a BTreeSet<Address>,
+    /// The subject's document (index into `Parsed.documents`) and its ID.
+    pub doc: usize,
+    pub doc_id: &'a str,
+    /// The subject document's declared type.
+    pub doc_type: Option<&'a str>,
+}
+
+impl Signals {
+    /// The mention family.
+    pub fn mention(
+        &self,
+        subject: &SubjectView<'_>,
+        node_seg: &BTreeMap<Address, u32>,
+        candidate: &dyn Fn(u32) -> bool,
+    ) -> Evidence {
+        let mut hits: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+        for &s in subject.segs {
+            for &o in &self.occ_by_seg[s as usize] {
+                if let Some(&c) = node_seg.get(&self.occurrences[o].target)
+                    && candidate(c)
+                {
+                    hits.entry(c).or_default().push(o);
+                }
+            }
+        }
+        for &o in self
+            .occ_by_target_doc
+            .get(subject.doc_id)
+            .map_or(&[][..], Vec::as_slice)
+        {
+            let occ = &self.occurrences[o];
+            if subject.inside.contains(&occ.target) && candidate(occ.seg) {
+                hits.entry(occ.seg).or_default().push(o);
+            }
+        }
+        hits.into_iter()
+            .map(|(c, mut os)| {
+                os.sort_unstable();
+                os.dedup();
+                let reasons = os
+                    .iter()
+                    .map(|&o| self.occurrences[o].reason.clone())
+                    .collect();
+                (c, (os.len() as f64, reasons))
+            })
+            .collect()
+    }
+
+    /// The vocabulary family (`n` segments).
+    pub fn vocabulary(
+        &self,
+        subject: &SubjectView<'_>,
+        n: usize,
+        candidate: &dyn Fn(u32) -> bool,
+    ) -> Evidence {
+        let mut items: BTreeSet<u32> = BTreeSet::new();
+        for &s in subject.segs {
+            items.extend(self.seg_items[s as usize].iter().copied());
+        }
+        let mut parts: BTreeMap<u32, Vec<(String, f64)>> = BTreeMap::new();
+        for i in items {
+            let at = &self.item_segs[i as usize];
+            let w = ln(n as f64 / at.len() as f64);
+            for &c in at {
+                if candidate(c) {
+                    parts
+                        .entry(c)
+                        .or_default()
+                        .push((self.item_names[i as usize].clone(), w));
+                }
+            }
+        }
+        parts.into_iter().map(|(c, p)| (c, summed(p))).collect()
+    }
+
+    /// The neighbourhood family (`n` segments).
+    pub fn neighbourhood(
+        &self,
+        subject: &SubjectView<'_>,
+        n: usize,
+        node_seg: &BTreeMap<Address, u32>,
+        candidate: &dyn Fn(u32) -> bool,
+    ) -> Evidence {
+        let empty = BTreeSet::new();
+        let mut targets: BTreeSet<&Address> = BTreeSet::new();
+        let mut sources: BTreeSet<&Address> = BTreeSet::new();
+        for x in subject.inside {
+            targets.extend(self.out_refs.get(x).unwrap_or(&empty));
+            sources.extend(self.in_refs.get(x).unwrap_or(&empty));
+        }
+        let mut parts: BTreeMap<u32, Vec<(String, f64)>> = BTreeMap::new();
+        // Coupling: the candidate references a target the subject range references.
+        for t in targets {
+            let from = self.in_refs.get(t).unwrap_or(&empty);
+            let w = ln(n as f64 / from.len() as f64);
+            for src in from {
+                if let Some(&c) = node_seg.get(src)
+                    && candidate(c)
+                {
+                    parts.entry(c).or_default().push((t.to_string(), w));
+                }
+            }
+        }
+        // Co-citation: a source references the candidate and the subject range.
+        for x in sources {
+            let to = self.out_refs.get(x).unwrap_or(&empty);
+            let w = ln(n as f64 / to.len() as f64);
+            for tgt in to {
+                if let Some(&c) = node_seg.get(tgt)
+                    && candidate(c)
+                {
+                    parts.entry(c).or_default().push((x.to_string(), w));
+                }
+            }
+        }
+        parts.into_iter().map(|(c, p)| (c, summed(p))).collect()
+    }
+
+    /// The schema family: to the head segment (`head[doc]`) of each other document of a type a
+    /// `min` constraint relates to the subject's type.
+    pub fn schema(
+        &self,
+        subject: &SubjectView<'_>,
+        docs: &[plumb_core::parse::Document],
+        head: &BTreeMap<usize, u32>,
+        candidate: &dyn Fn(u32) -> bool,
+    ) -> Evidence {
+        let Some(ts) = subject.doc_type else {
+            return Evidence::new();
+        };
+        let id = |d: usize| {
+            docs[d]
+                .id
+                .as_ref()
+                .map_or(String::new(), ToString::to_string)
+        };
+        let mut parts: BTreeMap<u32, Vec<(String, f64)>> = BTreeMap::new();
+        for (ci, c) in self.constraints.iter().enumerate() {
+            let sides: [(bool, &str); 2] = [(c.from == ts, &c.to), (c.to == ts, &c.from)];
+            for (k, (applies, other)) in sides.into_iter().enumerate() {
+                if !applies {
+                    continue;
+                }
+                for &d in self.docs_by_type.get(other).map_or(&[][..], Vec::as_slice) {
+                    let Some(&h) = head.get(&d) else { continue };
+                    if d == subject.doc || !candidate(h) {
+                        continue;
+                    }
+                    // The constrained side: the `from` document.
+                    let constrained = if k == 0 { subject.doc } else { d };
+                    let found = c.counts.get(&constrained).copied().unwrap_or(0);
+                    let w = if found < c.min { 2.0 } else { 1.0 };
+                    let reason = format!(
+                        "{} → {} min {} {}: {} has {found}",
+                        c.from,
+                        c.to,
+                        c.min,
+                        c.selector,
+                        id(constrained)
+                    );
+                    // The constraint's index keeps two equal reasons apart in the sum.
+                    parts
+                        .entry(h)
+                        .or_default()
+                        .push((format!("{ci:08}\u{0}{reason}"), w));
+                }
+            }
+        }
+        parts
+            .into_iter()
+            .map(|(c, p)| {
+                let (score, reasons) = summed(p);
+                let reasons = reasons
+                    .into_iter()
+                    .map(|r| {
+                        r.split_once('\u{0}')
+                            .map_or(r.clone(), |(_, x)| x.to_string())
+                    })
+                    .collect();
+                (c, (score, reasons))
+            })
+            .collect()
+    }
+}
