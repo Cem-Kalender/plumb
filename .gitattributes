@@ -4,5 +4,7 @@
 plumb.acks merge=union
 # Fixture corpora are byte-exact: line numbers and hashes in expectations depend on it.
 tests/fixtures/** text eol=lf
+# 010 US1 row A19: a corpus file with CRLF line endings, kept byte for byte.
+tests/fixtures/semantic-anchor/policies/crlf.md -text
 # Web fonts are binary (embedded in the plumb view page; crates/plumb/assets/fonts/README.md).
 *.woff2 binary

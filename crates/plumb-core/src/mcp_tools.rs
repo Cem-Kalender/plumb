@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::schema::{RefClass, Schema};
 
 /// Every tool, in the contract's order (contracts/mcp.md "Tools").
-pub const TOOL_NAMES: [&str; 18] = [
+pub const TOOL_NAMES: [&str; 19] = [
     "status",
     "check",
     "validate",
@@ -29,6 +29,8 @@ pub const TOOL_NAMES: [&str; 18] = [
     "mentions_apply",
     "notlink",
     "ref_profile",
+    // 010 US1 (FR-007).
+    "anchor",
     // 009 FR-040: last, with or without a schema.
     "skill",
 ];
@@ -218,6 +220,7 @@ fn committed(command: &str) -> &'static str {
         "notlink" => include_str!("../../../schemas/notlink.schema.json"),
         "ref-profile" => include_str!("../../../schemas/ref-profile.schema.json"),
         "skill" => include_str!("../../../schemas/skill.schema.json"),
+        "anchor" => include_str!("../../../schemas/anchor.schema.json"),
         other => unreachable!("no committed schema for `{other}`"),
     }
 }
@@ -717,6 +720,40 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
                 &[],
             ),
             "ref-profile",
+        ),
+        // 010 US1 (FR-007): the CLI's `plumb anchor`.
+        "anchor" => (
+            "Gives a section an address: the heading with this text in the scope gets an anchor marker, its name derived from the heading text (or `anchor`). Call before linking to or from a section that has no anchor, instead of writing the marker by hand. An existing anchor is reported, never changed; when several headings in the scope have the text, the call is refused with one command per heading (`line`).",
+            object(
+                vec![
+                    (
+                        "scope",
+                        string(
+                            "A corpus file path, a document ID or a section address `<id>#<anchor>` that contains the heading.",
+                        ),
+                    ),
+                    (
+                        "heading",
+                        string("The heading text, byte for byte (a code span as its content)."),
+                    ),
+                    (
+                        "line",
+                        json!({
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "The line the heading starts on, when several headings in the scope have the text."
+                        }),
+                    ),
+                    (
+                        "anchor",
+                        string(
+                            "The anchor to use as given (needed when the heading has a letter or digit outside ASCII, or none at all).",
+                        ),
+                    ),
+                ],
+                &["scope", "heading"],
+            ),
+            "anchor",
         ),
         "skill" => (
             SKILL_DESCRIPTION,

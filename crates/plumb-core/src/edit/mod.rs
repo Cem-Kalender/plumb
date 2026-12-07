@@ -12,6 +12,8 @@
 
 pub mod acks;
 pub mod adopt;
+// 010 US1: `plumb anchor`.
+pub mod anchor;
 pub mod escalate;
 pub(crate) mod link;
 mod new;

@@ -137,7 +137,7 @@ fn example_schema_matches_contract() {
 /// Fixture schemas (relative to `tests/fixtures`) that deliberately do not extend the example
 /// schema, with the reason. Each must exist and must really deviate (checked below), so this
 /// list cannot hide drift or go stale.
-const DELIBERATE_DEVIATIONS: [(&str, &str); 10] = [
+const DELIBERATE_DEVIATIONS: [(&str, &str); 11] = [
     (
         "view-nist/plumb.toml",
         "a copy of nist-slice's schema plus `[view]` (004 T009)",
@@ -182,6 +182,11 @@ const DELIBERATE_DEVIATIONS: [(&str, &str); 10] = [
         "guide/decision-rules/no-hard/plumb.toml",
         "a schema without hard reference types, for the guide's decision rules naming no type \
          (002 US7 scenario 2)",
+    ),
+    (
+        "semantic-anchor/plumb.toml",
+        "a small schema (policy, regulation, note; `[anchor] max_len = 60`) whose files' line \
+         numbers are the hand-written rows A1-A23 of `plumb anchor` (010 T005)",
     ),
 ];
 

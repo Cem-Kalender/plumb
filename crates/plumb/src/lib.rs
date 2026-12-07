@@ -311,6 +311,22 @@ pub(crate) fn dispatch(
             target,
         } => commands::edit::run_link(cli, env, source, ref_type, target, out),
         Command::RenameId { old, new } => commands::edit::run_rename(cli, env, old, new, out),
+        Command::Anchor {
+            scope,
+            heading,
+            line,
+            anchor,
+        } => commands::anchor::run(
+            cli,
+            env,
+            &plumb_core::edit::anchor::AnchorRequest {
+                scope,
+                heading,
+                line: *line,
+                anchor: anchor.as_deref(),
+            },
+            out,
+        ),
         Command::Guide {
             out: out_arg,
             check,

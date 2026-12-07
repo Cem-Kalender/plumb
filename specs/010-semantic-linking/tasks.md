@@ -28,10 +28,10 @@ cold storage); run the lead's confidentiality grep before every commit.
 
 ## Phase 1: Setup
 
-- [ ] T001 Create `crates/plumb-related/` (Cargo.toml with `plumb-core`, `serde`, `rayon`;
+- [X] T001 Create `crates/plumb-related/` (Cargo.toml with `plumb-core`, `serde`, `rayon`;
   `src/lib.rs` empty modules per plan.md) and add it to the workspace `Cargo.toml` members
   (research R1, R6).
-- [ ] T002 [P] `crates/plumb/tests/guard_010.rs` and `guard_010.golden`, blessed on unchanged code
+- [X] T002 [P] `crates/plumb/tests/guard_010.rs` and `guard_010.golden`, blessed on unchanged code
   (`PLUMB_GUARD_010_BLESS=1`, as `guard_008`): for every fixture corpus with a `plumb.toml`
   (`semantic-*` excluded) the JSON output and exit code of `validate`, `check`, `graph`, `lock`
   (temporary copy), `stale`, `status`, `coverage`, `mentions --all`, `guide`, and the post-edit
@@ -39,7 +39,7 @@ cold storage); run the lead's confidentiality grep before every commit.
   document per fixture with any line starting ``Semantic candidates: `plumb related `` removed
   (FR-027 is the only allowed change), as FNV-1a hashes with the version normalized (spec FR-060,
   SC-007). Green through every phase without re-blessing.
-- [ ] T003 [P] `crates/plumb/tests/boundary_010.rs`: asserts `plumb-core`'s `Cargo.toml` has no
+- [X] T003 [P] `crates/plumb/tests/boundary_010.rs`: asserts `plumb-core`'s `Cargo.toml` has no
   `plumb-related` dependency and that `crates/plumb/src/commands/` and `crates/plumb/src/mcp/`
   name `plumb_related` only in `related.rs`, `sections.rs` and the MCP dispatch of those two tools
   (spec FR-036, research R1).
@@ -50,7 +50,7 @@ cold storage); run the lead's confidentiality grep before every commit.
 
 ## Phase 2: Foundational
 
-- [ ] T004 `crates/plumb-core/src/mentions.rs`: `pub fn matched_ranges` (research R3) returning,
+- [X] T004 `crates/plumb-core/src/mentions.rs`: `pub fn matched_ranges` (research R3) returning,
   per file and text block, the ranges consumed as address, key or path occurrences in every
   status; unit tests in the same file for an address, a key, a code-span ID (008 `code_spans`)
   and a self mention. No change to any existing output (T002 stays green).
@@ -63,30 +63,30 @@ cold storage); run the lead's confidentiality grep before every commit.
 
 **Goal**: spec FR-001–FR-008. **Independent test**: spec US1.
 
-- [ ] T005 [P] [US1] Fixture `tests/fixtures/semantic-anchor/` (`plumb.toml`, `policies/retention.md`
+- [X] T005 [P] [US1] Fixture `tests/fixtures/semantic-anchor/` (`plumb.toml`, `policies/retention.md`
   with duplicate `## Exceptions`, a blockquote heading, a level-1 heading, a setext heading, an
   80-character heading, a non-ASCII heading, a heading with reference markers and no anchor, a
-  CRLF file, an ID-less file) with `expected/outcomes.json` for rows A1–A22, reviewed by hand.
-- [ ] T006 [P] [US1] `crates/plumb-core/tests/anchor.rs`: one test per row A1–A22 (on T005,
+  CRLF file, an ID-less file) with `expected/outcomes.json` for rows A1–A23, reviewed by hand.
+- [X] T006 [P] [US1] `crates/plumb-core/tests/anchor.rs`: one test per row A1–A23 (on T005,
   each on a temporary copy), asserting the written bytes, data-model.md `AnchorResult.address`,
   `AnchorResult.created`, `AnchorResult.refused` (rule, value, hint, candidates), and for A22 the
   unchanged lock fingerprints and `stale` output; failing first.
-- [ ] T007 [P] [US1] `crates/plumb/tests/cli_anchor.rs`: text and JSON goldens for A1, A2, A6,
+- [X] T007 [P] [US1] `crates/plumb/tests/cli_anchor.rs`: text and JSON goldens for A1, A2, A6,
   A12; exit codes 0/1; MCP `anchor` equal to the CLI; `plumb validate` after each success reports
   no new finding (SC-001); `rename-id` of an anchor created by the command (FR-008).
-- [ ] T008 [US1] `crates/plumb-core/src/edit/anchor.rs` (research R8; data-model.md
+- [X] T008 [US1] `crates/plumb-core/src/edit/anchor.rs` (research R8; data-model.md
   `AnchorResult.address`, `AnchorResult.path`, `AnchorResult.line`, `AnchorResult.created`,
   `AnchorResult.refused`): scope resolution, heading
   candidates by text and `--line`, name derivation and free suffix (FR-004), `--anchor`
   (FR-005), insertion through `EditPlan` (FR-006), refusals (FR-002, FR-003); register in
   `edit/mod.rs`.
-- [ ] T009 [US1] `crates/plumb/src/cli.rs`, `commands/anchor.rs`, `render.rs`: the command and
+- [X] T009 [US1] `crates/plumb/src/cli.rs`, `commands/anchor.rs`, `render.rs`: the command and
   text output (contracts/cli.md); `crates/plumb-core/src/mcp_tools.rs` and
   `crates/plumb/src/mcp/tools.rs`: tool `anchor`; `schemas/anchor.schema.json` regenerated
   (FR-007, FR-061 `anchor.*` refusal codes, contracts/json.md).
 
 **Checkpoint (build-review)**: T006/T007 green; independent review of the US1 diff against
-FR-001–FR-008 and rows A1–A22; merge into the feature branch only after it passes.
+FR-001–FR-008 and rows A1–A23; merge into the feature branch only after it passes.
 
 ---
 

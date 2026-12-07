@@ -256,11 +256,15 @@ reported, never changed; anything not exactly one anchorable heading is refused.
   `hints::closest`). Refusals exit 1 and write nothing (as `plumb link`).
 - **FR-003**: An already anchored candidate MUST be reported with its address and `created:
   false`, exit 0, nothing written; `--anchor` naming another value is then
-  `anchor.exists`, exit 1.
+  `anchor.exists`, exit 1. When another marker of the file declares the same anchor, the
+  address is ambiguous: `anchor.duplicate` at the heading's marker line, value the anchor, with
+  a hint to rename one of the two markers, exit 1.
 - **FR-004**: The derived name MUST be: the heading text lowercased (ASCII), each maximal run of
   characters other than `a-z0-9` replaced by one `-`, leading and trailing `-` removed, cut to at
-  most 48 bytes at the last `-` boundary (or at 48 when none); if it is already an anchor in the
-  file, the first free of `<name>-2`, `<name>-3`, …. A heading with a non-ASCII letter or digit
+  most L bytes at the last `-` boundary (or at L when none), where L is 48 or the schema's
+  `[anchor] max_len` when smaller, so a derived name is always a valid anchor (SC-001); if it is
+  already an anchor in the file, the first free of `<name>-2`, `<name>-3`, …, the base cut
+  further so the suffixed name stays within L. A heading with a non-ASCII letter or digit
   (D1) or an empty derived name is `anchor.name-required` (hint: rerun with `--anchor`).
 - **FR-005**: `--anchor <name>` MUST be used as given: not a valid anchor is `anchor.format`,
   already an anchor in the file is `anchor.duplicate`; never suffixed.
@@ -290,7 +294,7 @@ reported, never changed; anything not exactly one anchorable heading is refused.
 | A12 | `## Überprüfung` (D1) | `anchor.name-required`; with `--anchor ueberpruefung` anchored |
 | A13 | `--anchor Bad_Name` | `anchor.format` |
 | A14 | `--anchor retention` already in the file | `anchor.duplicate` |
-| A15 | heading text 80 characters | name cut to ≤ 48 bytes at a `-` |
+| A15 | heading text 80 characters | name cut to ≤ L bytes (48, or `max_len` when smaller) at a `-` |
 | A16 | ``## The `ttl` field`` | name `the-ttl-field` (heading text includes the code span's content) |
 | A17 | setext heading (`Title` / `---`) | marker after the underline |
 | A18 | heading with reference markers but no anchor (`anchor.required`) | anchor inserted first; the finding disappears |
@@ -298,6 +302,7 @@ reported, never changed; anything not exactly one anchorable heading is refused.
 | A20 | `## Notes` inside a fenced code block only | `anchor.no-heading` |
 | A21 | file without a usable ID | `anchor.no-document` |
 | A22 | after A1: `plumb stale`, lock fingerprints | unchanged; `status` names the unlocked node |
+| A23 | heading anchored `same`, another heading of the file also anchored `same` | `anchor.duplicate` at the marker line |
 
 ### US2: skill loop
 

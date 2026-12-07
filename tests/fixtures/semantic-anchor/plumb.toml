@@ -1,0 +1,46 @@
+schema_version = 1
+
+# 010 US1 (spec rows A1–A23): `plumb anchor`. Synthetic content only.
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "expected/**"]
+
+[anchor]
+# Above FR-004's 48-byte cut, so A15 shows the cut itself.
+max_len = 60
+
+[doc_types.policy]
+description = "An internal policy."
+id_prefix = "policy"
+dir = "policies"
+[doc_types.policy.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[doc_types.regulation]
+description = "External regulation, summarized."
+id_prefix = "reg"
+dir = "regulations"
+[doc_types.regulation.fields.title]
+description = "Official short title."
+required = true
+kind = "string"
+
+[doc_types.note]
+description = "Working notes."
+id_prefix = "note"
+dir = "notes"
+[doc_types.note.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[ref_types.implements]
+description = "The source carries out what the target requires."
+class = "hard"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"

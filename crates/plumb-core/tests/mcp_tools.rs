@@ -324,6 +324,21 @@ fn expected_inputs() -> Value {
             }
         },
         {
+            "name": "anchor",
+            "description": "Gives a section an address: the heading with this text in the scope gets an anchor marker, its name derived from the heading text (or `anchor`). Call before linking to or from a section that has no anchor, instead of writing the marker by hand. An existing anchor is reported, never changed; when several headings in the scope have the text, the call is refused with one command per heading (`line`).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scope": {"type": "string", "description": "A corpus file path, a document ID or a section address `<id>#<anchor>` that contains the heading."},
+                    "heading": {"type": "string", "description": "The heading text, byte for byte (a code span as its content)."},
+                    "line": {"type": "integer", "minimum": 1, "description": "The line the heading starts on, when several headings in the scope have the text."},
+                    "anchor": {"type": "string", "description": "The anchor to use as given (needed when the heading has a letter or digit outside ASCII, or none at all)."}
+                },
+                "required": ["scope", "heading"],
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "skill",
             "description": "Returns one of plumb's workflow skills, the same text as `plumb skill <name>`. Call it with `onboard` when there is no plumb.toml or a tool reports no-corpus: it sets plumb up in the repository. `edit` covers changing documents consistently, `relate` linking them, and `maintain` schema changes, upgrades and CI. Needs no corpus and reads no file.",
             "inputSchema": {
@@ -475,6 +490,7 @@ fn tools_list_on_the_example_schema() {
             "mentions_apply",
             "notlink",
             "ref_profile",
+            "anchor",
             "skill"
         ]
     );

@@ -1,0 +1,120 @@
+{
+  "about": "010 US1 rows A1-A23 (spec.md), written by hand from the spec and the fixture's line numbers. Each row runs its steps in order on one temporary copy; the expectation is the last step's result. `marker` is the one line the last step inserts (before `line`, which is the marker's own line); a refusal writes nothing. `hint_contains` is a substring of the refusal's hint.",
+  "rows": {
+    "A1": {
+      "steps": [{"scope": "policy-retention", "heading": "Retention periods"}],
+      "result": {"address": "policy-retention#retention-periods", "path": "policies/retention.md", "line": 12, "created": true},
+      "marker": "<!-- plumb:anchor retention-periods -->"
+    },
+    "A2": {
+      "steps": [{"scope": "policy-retention", "heading": "Retention"}],
+      "result": {"address": "policy-retention#retention", "path": "policies/retention.md", "line": 16, "created": false}
+    },
+    "A3": {
+      "steps": [{"scope": "policy-retention", "heading": "Retention", "anchor": "keep"}],
+      "refused": {"rule": "anchor.exists", "path": "policies/retention.md", "line": 16, "value": "keep", "candidates": [], "hint_contains": "policy-retention#retention"}
+    },
+    "A4": {
+      "steps": [{"scope": "policy-retention", "heading": "Exceptions", "line": 25}],
+      "result": {"address": "policy-retention#exceptions-2", "path": "policies/retention.md", "line": 26, "created": true},
+      "marker": "<!-- plumb:anchor exceptions-2 -->"
+    },
+    "A5": {
+      "steps": [
+        {"scope": "policy-retention", "heading": "Exceptions", "line": 25},
+        {"scope": "policy-retention", "heading": "Exceptions", "line": 30}
+      ],
+      "result": {"address": "policy-retention#exceptions-3", "path": "policies/retention.md", "line": 31, "created": true},
+      "marker": "<!-- plumb:anchor exceptions-3 -->"
+    },
+    "A6": {
+      "steps": [{"scope": "policy-retention", "heading": "Exceptions"}],
+      "refused": {"rule": "anchor.ambiguous-heading", "path": "policies/retention.md", "line": 25, "value": "Exceptions", "candidates": [
+        {"line": 25, "command": "plumb anchor --line 25 -- policy-retention Exceptions"},
+        {"line": 29, "command": "plumb anchor --line 29 -- policy-retention Exceptions"}
+      ]}
+    },
+    "A7": {
+      "steps": [{"scope": "policy-retention", "heading": "Exceptions", "line": 29}],
+      "result": {"address": "policy-retention#exceptions-2", "path": "policies/retention.md", "line": 30, "created": true},
+      "marker": "<!-- plumb:anchor exceptions-2 -->"
+    },
+    "A8": {
+      "steps": [{"scope": "policy-retention#archive", "heading": "Exceptions"}],
+      "result": {"address": "policy-retention#exceptions-2", "path": "policies/retention.md", "line": 26, "created": true},
+      "marker": "<!-- plumb:anchor exceptions-2 -->"
+    },
+    "A9": {
+      "steps": [{"scope": "policy-retention", "heading": "Quoted"}],
+      "refused": {"rule": "anchor.not-a-section", "path": "policies/retention.md", "line": 38, "value": "Quoted", "candidates": []}
+    },
+    "A10": {
+      "steps": [{"scope": "policy-retention", "heading": "Retention policy"}],
+      "refused": {"rule": "marker.level1", "path": "policies/retention.md", "line": 7, "value": "Retention policy", "candidates": []}
+    },
+    "A11": {
+      "steps": [{"scope": "policy-retention", "heading": "!!!"}],
+      "refused": {"rule": "anchor.name-required", "path": "policies/retention.md", "line": 42, "value": "!!!", "candidates": [], "hint_contains": "--anchor"}
+    },
+    "A12": {
+      "steps": [{"scope": "policy-retention", "heading": "Überprüfung"}],
+      "refused": {"rule": "anchor.name-required", "path": "policies/retention.md", "line": 46, "value": "Überprüfung", "candidates": [], "hint_contains": "--anchor"}
+    },
+    "A12-anchor": {
+      "steps": [{"scope": "policy-retention", "heading": "Überprüfung", "anchor": "ueberpruefung"}],
+      "result": {"address": "policy-retention#ueberpruefung", "path": "policies/retention.md", "line": 47, "created": true},
+      "marker": "<!-- plumb:anchor ueberpruefung -->"
+    },
+    "A13": {
+      "steps": [{"scope": "policy-retention", "heading": "Retention periods", "anchor": "Bad_Name"}],
+      "refused": {"rule": "anchor.format", "path": "policies/retention.md", "line": 11, "value": "Bad_Name", "candidates": []}
+    },
+    "A14": {
+      "steps": [{"scope": "policy-retention", "heading": "Retention periods", "anchor": "retention"}],
+      "refused": {"rule": "anchor.duplicate", "path": "policies/retention.md", "line": 16, "value": "retention", "candidates": []}
+    },
+    "A15": {
+      "steps": [{"scope": "policy-retention", "heading": "Retention schedule for scanned paper records held offsite by the storage vendors"}],
+      "result": {"address": "policy-retention#retention-schedule-for-scanned-paper-records", "path": "policies/retention.md", "line": 51, "created": true},
+      "marker": "<!-- plumb:anchor retention-schedule-for-scanned-paper-records -->"
+    },
+    "A16": {
+      "steps": [{"scope": "policy-retention", "heading": "The ttl field"}],
+      "result": {"address": "policy-retention#the-ttl-field", "path": "policies/retention.md", "line": 55, "created": true},
+      "marker": "<!-- plumb:anchor the-ttl-field -->"
+    },
+    "A17": {
+      "steps": [{"scope": "policy-retention", "heading": "Storage tiers"}],
+      "result": {"address": "policy-retention#storage-tiers", "path": "policies/retention.md", "line": 60, "created": true},
+      "marker": "<!-- plumb:anchor storage-tiers -->"
+    },
+    "A18": {
+      "steps": [{"scope": "policy-retention", "heading": "Legal basis"}],
+      "result": {"address": "policy-retention#legal-basis", "path": "policies/retention.md", "line": 64, "created": true},
+      "marker": "<!-- plumb:anchor legal-basis -->"
+    },
+    "A19": {
+      "steps": [{"scope": "policies/crlf.md", "heading": "Scope"}],
+      "result": {"address": "policy-crlf#scope", "path": "policies/crlf.md", "line": 10, "created": true},
+      "marker": "<!-- plumb:anchor scope -->"
+    },
+    "A20": {
+      "steps": [{"scope": "policy-retention", "heading": "Notes"}],
+      "refused": {"rule": "anchor.no-heading", "path": "policies/retention.md", "line": null, "value": "Notes", "candidates": []}
+    },
+    "A21": {
+      "steps": [{"scope": "notes/scratch.md", "heading": "Ideas"}],
+      "refused": {"rule": "anchor.no-document", "path": null, "line": null, "value": "notes/scratch.md", "candidates": []}
+    },
+    "A22": {
+      "steps": [{"scope": "policy-retention", "heading": "Retention periods"}],
+      "result": {"address": "policy-retention#retention-periods", "path": "policies/retention.md", "line": 12, "created": true},
+      "marker": "<!-- plumb:anchor retention-periods -->",
+      "status_changed": [{"address": "policy-retention#retention-periods", "deleted": false}]
+    },
+    "A23": {
+      "steps": [{"scope": "policy-dup", "heading": "Same"}],
+      "refused": {"rule": "anchor.duplicate", "path": "policies/dup.md", "line": 10, "value": "same", "candidates": [], "hint_contains": "rename one of the two markers"}
+    }
+  }
+}

@@ -2,6 +2,7 @@
 
 pub mod ack;
 pub mod adopt;
+pub mod anchor;
 pub mod check;
 pub mod coverage;
 pub mod edit;

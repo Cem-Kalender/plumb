@@ -251,6 +251,23 @@ pub enum Command {
     },
     /// Rename an ID or section address everywhere.
     RenameId { old: String, new: String },
+    /// Give a section an address (010): the heading with this text in the scope gets an anchor
+    /// marker, its name derived from the heading text (or --anchor). An existing anchor is
+    /// reported, never changed; several headings with the text are refused with one command per
+    /// heading (--line)
+    Anchor {
+        /// A corpus file path, a document ID or a section address `<id>#<anchor>`.
+        scope: String,
+        /// The heading text, byte for byte (a code span as its content).
+        heading: String,
+        /// The line the heading starts on (when several headings in the scope have the text).
+        #[arg(long)]
+        line: Option<u32>,
+        /// The anchor to use as given (needed when the heading has a letter or digit outside
+        /// ASCII, or none at all).
+        #[arg(long)]
+        anchor: Option<String>,
+    },
     /// Generate agent guidance from the schema.
     Guide {
         #[arg(long)]
@@ -391,6 +408,7 @@ impl Command {
             Command::New { .. } => "new",
             Command::Link { .. } => "link",
             Command::RenameId { .. } => "rename-id",
+            Command::Anchor { .. } => "anchor",
             Command::Guide { .. } => "guide",
             Command::Graph => "graph",
             Command::View { .. } => "view",
