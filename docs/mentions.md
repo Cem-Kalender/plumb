@@ -52,27 +52,74 @@ A path mention is read from exactly two places:
 A path is `/`-separated segments ending in a file name with a `.` (`docs/decisions.md`,
 `../rules/x.md`, `/rules/x.md`); a link destination may add `#<fragment>`. Not a path: anything
 with a URL scheme or a `:` (`https://…`, `docs/x.md:12`), a query `?`, whitespace (a sentence in a
-code span), glob characters (`*`, `?`, `[`, `]`), a trailing `/`, or a backslash. Destinations are
-taken as written: `my%20file.md` is not decoded, so it names only a file literally called
-`my%20file.md`. (A link destination is read as Markdown reads it: backslash escapes and
-entities such as `&amp;` are decoded first; percent-encoding never is.) A last segment of `.` or
-`..` (`docs/x.md/.`) is not a file name and not a path.
+code span), glob characters (`*`, `?`, `[`, `]`), a trailing `/`, or a backslash; this grammar
+is checked on the path as written. (A link destination is read as Markdown reads it: backslash
+escapes and entities such as `&amp;` are decoded first.) A last segment of `.` or `..`
+(`docs/x.md/.`) is not a file name and not a path.
 
-Resolution, in this order: (1) relative to the mentioning file's directory (as markdown
-renderers do), (2) relative to the nearest declared path root that contains the file (see
-below), (3) relative to the corpus root (as instruction files usually write paths); the first
-step that names a corpus file wins. A leading `/` means the corpus root only. `.` and `..` are
-normalized from each step's base; a path that leaves the corpus root names nothing in that step.
-Matching is byte-exact, also on case-insensitive file systems (`Docs/X.md` does not name
-`docs/x.md`). A path that names no file, an excluded or non-corpus file, or a file without a
-usable, unambiguous ID is no mention and no finding. A fragment equal to an anchor of that file
-names that section; any other fragment (a heading slug) is ignored and the file is meant.
+Which file a path names is decided by [Path resolution](#path-resolution) below. Matching is
+byte-exact, also on case-insensitive file systems (`Docs/X.md` does not name `docs/x.md`). A path
+that names no file, an excluded or non-corpus file, or a file without a usable, unambiguous ID is
+no mention and no finding. A fragment equal to an anchor of that file names that section; any
+other fragment (a heading slug) is ignored and the file is meant.
 
-`text` is the path as written (for a link, without its `#fragment`). Not sources: fenced and
-indented code blocks, autolinks, raw HTML, HTML comments, frontmatter, and plumb's managed block
-in instruction files. A `plumb:` comment inside a code span is code, never a marker. The file's
-own path is a self mention and not reported. A markdown link still never declares a reference:
-path mentions are advisory like every mention.
+`text` is the path as written (for a link, without its `#fragment`, not decoded). Not sources:
+fenced and indented code blocks, autolinks, raw HTML, HTML comments, frontmatter, and plumb's
+managed block in instruction files. A `plumb:` comment inside a code span is code, never a marker.
+A markdown link still never declares a reference: path mentions are advisory like every mention.
+
+### Path resolution
+
+A path is read by its own syntax, the same way in a code span and in a link or image destination
+(0.1.7, spec 008 US1). Each segment is first percent-decoded (`%` and two hex digits become that
+byte, any other `%` stays: `my%20notes.md` names `my notes.md`); a segment that decodes to
+invalid UTF-8 or contains `/`, or a decoded last segment `.` or `..`, makes the path name nothing.
+The path then has **readings**, one per base, nearest first:
+
+| The decoded path | Readings, nearest first |
+|------------------|-------------------------|
+| starts with `/` | the corpus root only |
+| first segment `.` or `..` (`./x.md`, `../x.md`) | the mentioning file's directory only |
+| anything else | the file's directory, then every declared [path root](#path-roots-sub-projects) containing the file, longest first, then the corpus root |
+
+`.` and `..` are normalized from each base; a reading that leaves the corpus root names nothing.
+Two readings with the same path are one. The **candidates** are the corpus files with a usable,
+unambiguous ID that the readings name, each at its nearest reading's rank. Then:
+
+1. An **occurrence marker** selects: a mention marker inline in the path's own block (the same
+   paragraph, heading, list item or table row) that names one candidate's target (the file, or
+   its section for a destination with a fragment) or a node enclosing it selects that candidate,
+   whatever its rank. The mention is then marked (or linked, when a reference also covers it),
+   and the marker counts as used, also when it selects the mentioning file itself (a self
+   mention). Markers in one block that select different candidates select none. A marker naming
+   no candidate selects nothing and keeps its usual meaning. Declared references never select.
+2. Otherwise the **nearest-ranked candidate** wins.
+3. **Self tie**: when that nearest candidate is the mentioning file and a farther reading names
+   another candidate, the path is an **ambiguous path**: not a mention, not dropped, listed in
+   `ambiguous_paths` of `plumb mentions` (every listing mode, never as `--review` lines) with its
+   candidates (each with a `link_command`, `null` for the mentioning file), counted in `plumb
+   status` (`Paths: … ambiguous …`, never the next step) and shown by the post-edit hook for the
+   edited file. A mentioning file that is the only candidate, or that a marker selects, is a self
+   mention and not reported.
+
+Examples, with path roots `services` and `services/billing`, written in
+`services/billing/docs/guide/invoicing.md` unless stated:
+
+| Written | Names |
+|---------|-------|
+| `` `docs/decisions.md` `` or `[log](docs/decisions.md)` | `services/billing/docs/decisions.md` (nearest), though the root has `docs/decisions.md` too |
+| the same with `<!-- plumb:mention decisions-log -->` (the root file's ID) in the same list item | the root `docs/decisions.md`, marked |
+| `` `/docs/decisions.md` `` | the root `docs/decisions.md` |
+| `` `../decisions.md` `` | `services/billing/docs/decisions.md` (the file's directory only) |
+| `` `docs/shared.md` ``, which exists in `services/docs/` and at the root | `services/docs/shared.md` (the outer root) |
+| `` `my%20notes.md` `` | `services/billing/docs/guide/my notes.md` |
+| `` `CLAUDE.md` `` in `services/billing/CLAUDE.md`, the root has `CLAUDE.md` too | an ambiguous path (a remark such as "(repo root)" after it changes nothing) |
+| `` `./CLAUDE.md` `` there | a self mention |
+| `` `/CLAUDE.md` `` there | the root `CLAUDE.md` |
+| `` `CLAUDE.md` `` in the root `CLAUDE.md` | a self mention |
+
+To resolve an ambiguous path, write it from the corpus root with `/`, relative to the file with
+`./`, or put a mention marker naming the meant document in the same block.
 
 ### Path roots (sub-projects)
 
@@ -91,11 +138,11 @@ path_roots = [
 - `dir`: a directory relative to the corpus root, `/`-separated segments (not empty, `.` or
   `..`; no whitespace, `\`, `*`, `?`, `[`, `]`, `:` or `#`; no leading or trailing `/`); the same
   `dir` twice is a schema error. `description` is required.
-- A file is below a root when its directory is the root's `dir` followed by `/` and more
-  (whole segments: `services/billingx/` is not below `services/billing`). With nested roots
-  (`services` and `services/billing`) only the nearest is used. For a file directly in a
-  root's directory step 2 is the same as step 1 and is skipped, even when an outer root
-  contains that directory.
+- A root contains a file when the file's directory is the root's `dir` or below it (whole
+  segments: `services/billingx/` is not below `services/billing`). Every containing root is a
+  reading, longest first: with nested roots (`services` and `services/billing`) a file below
+  `services/billing/` reads the billing root, then `services`. A root equal to the file's
+  directory is the same reading as the directory's.
 - Matching is byte-exact, as for every path.
 - A root that contains no corpus file is the finding `path-root.unknown` (error, at
   `plumb.toml` line 1, value the `dir`, with the closest directory that contains corpus files
@@ -103,8 +150,9 @@ path_roots = [
   resolving nothing differently.
 - plumb never detects sub-projects itself: only the roots written in `path_roots` count, not
   instruction files, build files or the repository layout.
-- Path roots change only which document a path mention names; like every path mention the
-  result is advisory. The guide gets a "Paths in sub-projects" section listing the roots.
+- Path roots decide which document a path mention names and whether a path is ambiguous (a
+  self tie, above); like every path mention the result is advisory. The guide gets a "Paths in
+  sub-projects" section listing the roots.
 
 ## Linked, marked, unlinked
 
@@ -443,9 +491,9 @@ used by two documents with disjoint scopes is matched in each scope and is not a
 
 | Where | What |
 |-------|------|
-| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked, marked and dismissed ones, unused markers and unused not-a-link records. Open undefined citations in `undefined` (with `--all` also dismissed ones). Counts per status (`undefined`, `undefined_dismissed` among them), ambiguous names and keys, `notlinks_problems`. Exit 0; 1 for a refused target; 5 for a malformed `plumb.notlinks` line (result still printed). |
-| Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items; then the open undefined citations in the edited file only (never ones in other files). Cut first under the output cap. |
+| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked, marked and dismissed ones, unused markers and unused not-a-link records. Open undefined citations in `undefined` (with `--all` also dismissed ones). Counts per status (`undefined`, `undefined_dismissed` among them), ambiguous names and keys, `notlinks_problems`; ambiguous paths in `ambiguous_paths` and `counts.ambiguous_paths` (0.1.7; omitted when there are none). Exit 0; 1 for a refused target; 5 for a malformed `plumb.notlinks` line (result still printed). |
+| Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items; then the open undefined citations and the ambiguous paths in the edited file only (never ones in other files). Cut first under the output cap. |
 | `plumb impact` | `mentions`: unlinked mentions, in other documents, of the queried items and of every listed dependent (a what-if question about a regulation reaches the rule text that names its dependent). |
 | `plumb requirements` | `mentions`: unlinked mentions in the queried item's own text. |
-| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. Open undefined citations: `mentions.undefined` counts and, when there are any, their own advisory line; they never select the next step. |
+| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. Open undefined citations: `mentions.undefined` counts and, when there are any, their own advisory line; they never select the next step. Ambiguous paths (0.1.7): `mentions.ambiguous_paths` counts and the line `Paths: <u> unresolved and <a> ambiguous in touched files, <U> and <A> in the corpus`, only when there are any; never the next step. |
 | MCP | the `mentions` and `notlink` tools; `mentions` in the `impact`, `requirements` and `status` results. |
