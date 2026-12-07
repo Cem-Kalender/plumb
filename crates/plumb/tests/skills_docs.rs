@@ -240,15 +240,21 @@ fn skills_state_the_008_mention_rules() {
 }
 
 /// 008 FR-046: the inline TOML of the 008 bullets in `relate` parses with the real schema
-/// parser. (US4's `names = [{ headings = true }]` and `code_spans = true` are added with US4.)
+/// parser, US4's `names = [{ headings = true }]` and `code_spans = true` included.
 #[test]
 fn relate_inline_008_keys_parse() {
     let relate = skill("relate");
     let binds = "binds = [\"doc:procedure-intake\"]";
     assert!(relate.contains(&format!("`{binds}`")));
+    let headings = "{ headings = true }";
+    let code_spans = "code_spans = true";
+    assert!(relate.contains(&format!("`{headings}`")));
+    assert!(relate.contains(&format!("`{code_spans}`")));
     let schema = format!(
-        "{MINIMAL_SCHEMA}\n[mentions]\nunresolved_paths = \"finding\"\n\n[numberings.step]\ndescription = \"Steps.\"\npattern = \"E[1-9][0-9]*\"\nregisters = [\"procedure-intake\"]\n{binds}\nambiguous = \"finding\"\n"
+        "{MINIMAL_SCHEMA}\n[mentions]\nunresolved_paths = \"finding\"\nnames = [{headings}]\n{code_spans}\n\n[numberings.step]\ndescription = \"Steps.\"\npattern = \"E[1-9][0-9]*\"\nregisters = [\"procedure-intake\"]\n{binds}\nambiguous = \"finding\"\n"
     );
     let parsed = plumb_core::schema::parse_schema(&schema).unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(parsed.numberings.len(), 1);
+    assert!(parsed.mentions.headings.is_some());
+    assert!(parsed.mentions.code_spans);
 }

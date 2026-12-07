@@ -41,8 +41,9 @@
   `scope` and `case`) makes the title of every anchored section a name of that section, the
   mentioning document's own sections first; `ambiguous_names` entries for it have `field`
   `#heading` and `sections`. `[mentions] code_spans = true` makes a code span that holds exactly
-  an ID, a key, a name or a term a mention of it. Section numbers are keys of a numbering whose
-  `forms` include `heading`.
+  an ID, a key, a name or a term a mention of it; a span naming a corpus file stays a path (also
+  a self tie or a file without an ID), and a span matched this way is never an unresolved path.
+  Section numbers are keys of a numbering whose `forms` include `heading`.
 - **New rule codes** `path.unresolved`, `path.ambiguous`, `citation.ambiguous`,
   `numbering.unknown-bind` (errors); refusal codes `notlink.strict-paths`,
   `review.accept-unresolved`, `review.strict-paths`. **JSON Schemas** (format 1, additive): every

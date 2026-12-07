@@ -132,7 +132,9 @@ reading names a corpus file at all (with or without an ID) and every reading lie
 reports a path to an excluded or non-corpus file, or one leaving the corpus root, since it
 cannot know whether that file exists. A path that names nothing by the decoding rule above is
 silent too, a mention marker never makes a path resolve, and a file without a usable ID reports
-nothing.
+nothing. With `[mentions] code_spans = true`, a code span matched as a whole as an address, key,
+name or term (see [Code spans](#section-titles-and-code-spans)) is that mention and never an
+unresolved path.
 
 | Written (in `docs/missing.md`, `include = ["**/*.md"]`, `README.md` excluded) | Outcome |
 |------|---------|
@@ -580,19 +582,23 @@ input schema never allows a missing or null decision.
 [mentions]
 addresses = "see-also"     # suggested type for address, name, key and path mentions (optional)
 terms = "uses-term"        # enables term mentions; suggested type (optional; needs [terms])
-names = ["code"]           # frontmatter fields whose values name their document (optional)
+names = ["code", { headings = true }]  # frontmatter fields whose values name their document
+                           # (optional); `{ headings = true }`: section titles too (optional; 0.1.7)
 path_roots = [             # sub-project directories for path resolution (optional; 0.1.3)
   { dir = "services/billing", description = "Billing service sub-project." },
 ]
 unresolved_paths = "finding"  # unresolved and ambiguous paths are errors (optional; 0.1.7;
                               # default "advisory")
+code_spans = true          # a code span holding exactly an ID, key, name or term is a mention
+                           # (optional; 0.1.7)
 ```
 
 Without the table only address mentions are reported, with no suggested type. An unknown
 reference type or field, `terms` without `[terms]`, a duplicate or the terms field in `names`,
 or an unknown key is a schema error (exit 3). `path_roots` is described under
 [Path roots](#path-roots-sub-projects), `unresolved_paths` (any value other than `"advisory"` or
-`"finding"` is `invalid-value`) under [Missing files](#missing-files).
+`"finding"` is `invalid-value`) under [Missing files](#missing-files), `{ headings = true }` and
+`code_spans` under [Section titles and code spans](#section-titles-and-code-spans).
 
 An entry of `names` may also be a table (006) that limits where its values are matched and how:
 
@@ -669,16 +675,20 @@ edge.
 is an ambiguous key (see [Numberings](#numberings); 008's `binds` narrows where a numbering's
 keys are meant).
 
-**Code spans.** With `[mentions] code_spans = true`, a code span whose content (spaces around
-it removed) does not name a corpus file as a path (a path mention, the file itself, or a corpus
-file without a usable ID such as `CHANGES.md`) is matched for addresses, keys, names, section titles and terms as one text; a match counts only
-when it covers the whole content, positioned at the content's start, with the usual tie order
-(address, key, name, term). So `` `rule-payment-terms` ``, `` ` ADR-12 ` `` and `` `Billing
-API` `` are mentions; `` `see ADR-12` `` and `` `ADR-12a` `` are not; `` `docs/decisions.md` ``
-stays a path mention; a mention marker written inside a code span is content, not a marker. A
-key in a code span is a citation in every sense: undefined, it is listed in `undefined` and,
-with `undefined = "finding"`, it is the finding `citation.undefined` and `plumb lock` refuses;
-`` `8.2` `` that names no file is a key citation, never a missing path.
+**Code spans.** With `[mentions] code_spans = true`, a code span whose content (spaces around it
+removed) does not name a corpus file as a path (a path mention, the file itself, an ambiguous
+path, or a corpus file without a usable ID such as `CHANGES.md`) is matched for addresses, keys,
+names, section titles and terms as one text; a match counts only when it covers the whole
+content, positioned at the content's start, with the usual tie order (address, key, name, term).
+So `` `rule-payment-terms` ``, `` ` ADR-12 ` `` and `` `Billing API` `` are mentions;
+`` `see ADR-12` `` and `` `ADR-12a` `` are not; `` `docs/decisions.md` `` stays a path mention; a
+mention marker written inside a code span is content, not a marker. A key in a code span is a
+citation in every sense: undefined, it is listed in `undefined` and, with
+`undefined = "finding"`, it is the finding `citation.undefined` and `plumb lock` refuses;
+`` `8.2` `` that names no file is a key citation, never a missing path. A code span that names
+no file and is matched this way is never listed in `unresolved_paths` (nor, with
+`unresolved_paths = "finding"`, the error `path.unresolved`); one that is not matched stays an
+unresolved path.
 
 A schema that sets `headings` to anything but `true`, combines it with `field`, lists it twice,
 or sets `code_spans` to a non-boolean is a schema error (`invalid-value`, exit 3); an unknown key
