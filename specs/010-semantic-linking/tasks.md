@@ -63,7 +63,7 @@ cold storage); run the lead's confidentiality grep before every commit.
 
 **Goal**: spec FR-001–FR-008. **Independent test**: spec US1.
 
-- [ ] T005 [P] [US1] Fixture `tests/fixtures/semantic-anchor/` (`plumb.toml`, `policies/retention.md`
+- [X] T005 [P] [US1] Fixture `tests/fixtures/semantic-anchor/` (`plumb.toml`, `policies/retention.md`
   with duplicate `## Exceptions`, a blockquote heading, a level-1 heading, a setext heading, an
   80-character heading, a non-ASCII heading, a heading with reference markers and no anchor, a
   CRLF file, an ID-less file) with `expected/outcomes.json` for rows A1–A22, reviewed by hand.
