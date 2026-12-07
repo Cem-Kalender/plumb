@@ -1,5 +1,5 @@
 {
-  "_comment": "010 T014, written by hand from the files (README.md): per subject, every listed entry (an addressed segment by `address`, an unanchored one by `within`, `heading` and `line`) with its families and their reasons (lexical: the shared words as a set, sorted; the order by contribution is asserted by the row tests), and the excluded counts. Scores and ranks are not listed here.",
+  "_comment": "010 T014, written by hand from the files (README.md): per subject, every listed entry (an addressed segment by `address`, an unanchored one by `within`, `heading` and `line`) with its families and their reasons (lexical: the shared words as a set, sorted; the order by contribution is asserted by the row tests), and the excluded counts. Scores and ranks are not listed here. 010 US4 added note-quay and note-wharf (rows X5, X7, X8): note-quay#sources declares `see-also` to note-wharf and note-wharf#crane and links both by path, so each side excludes the other (note-quay: the head and #crane of note-wharf; note-wharf: note-quay#sources).",
   "chk-access": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
   "chk-onboarding": {
     "entries": [
@@ -139,6 +139,8 @@
   },
   "note-sluice": {"entries": [], "excluded": {"linked": 2, "notlinked": 0}},
   "note-walrus": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-quay": {"entries": [], "excluded": {"linked": 2, "notlinked": 0}},
+  "note-wharf": {"entries": [], "excluded": {"linked": 1, "notlinked": 0}},
   "policy-backup": {
     "entries": [
       {"path": "policies/disposal.md", "address": "policy-disposal#shredding",
