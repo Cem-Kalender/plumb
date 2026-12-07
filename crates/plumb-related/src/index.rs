@@ -79,37 +79,58 @@ impl Index {
             .collect();
         let mut all: Vec<&str> = tfs.iter().flatten().map(|(w, _)| *w).collect();
         all.par_sort_unstable();
-        let mut df: BTreeMap<&str, u32> = BTreeMap::new();
+        // Document frequencies: the runs of the sorted words (one entry per segment).
+        let mut df: Vec<(&str, u32)> = Vec::new();
         for w in all {
-            *df.entry(w).or_default() += 1;
+            match df.last_mut() {
+                Some((y, c)) if *y == w => *c += 1,
+                _ => df.push((w, 1)),
+            }
         }
         let stop = |d: u32| 2 * d as usize > n;
         let stop_words: BTreeSet<String> = df
             .iter()
-            .filter(|(_, d)| stop(**d))
+            .filter(|(_, d)| stop(*d))
             .map(|(w, _)| (*w).to_string())
             .collect();
-        let mut ids = BTreeMap::new();
+        // Word ids in word order; `id_of[i]` is the id of `df[i]` (none for a stop word).
         let mut words = Vec::new();
         let mut idf = Vec::new();
+        let mut id_of: Vec<Option<u32>> = Vec::with_capacity(df.len());
         for (w, d) in &df {
             if stop(*d) {
+                id_of.push(None);
                 continue;
             }
-            ids.insert((*w).to_string(), words.len() as u32);
+            id_of.push(Some(words.len() as u32));
             words.push((*w).to_string());
             let d = f64::from(*d);
             idf.push(ln(1.0 + (n as f64 - d + 0.5) / (d + 0.5)));
         }
+        let ids: BTreeMap<String, u32> = words
+            .iter()
+            .enumerate()
+            .map(|(i, w)| (w.clone(), i as u32))
+            .collect();
+        // Each segment's (id, tf), ascending (its words are sorted), in parallel.
+        let seg_tf: Vec<Vec<(u32, u32)>> = tfs
+            .par_iter()
+            .map(|tf| {
+                tf.iter()
+                    .filter_map(|(w, f)| {
+                        let i = df.binary_search_by(|(x, _)| x.cmp(w)).ok()?;
+                        id_of[i].map(|id| (id, *f))
+                    })
+                    .collect()
+            })
+            .collect();
         let mut postings: Vec<Vec<(u32, u32)>> = vec![Vec::new(); words.len()];
         let mut seg_words = Vec::with_capacity(n);
-        for (si, tf) in tfs.iter().enumerate() {
-            let mut own = Vec::new();
-            for (w, f) in tf {
-                if let Some(&id) = ids.get(*w) {
-                    postings[id as usize].push((si as u32, *f));
-                    own.push(id);
-                }
+        for (si, tf) in seg_tf.into_iter().enumerate() {
+            let mut own = Vec::with_capacity(tf.len());
+            for (id, f) in tf {
+                postings[id as usize].push((si as u32, f));
+                own.push(id);
             }
             seg_words.push(own);
         }
