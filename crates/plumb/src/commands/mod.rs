@@ -17,6 +17,7 @@ pub mod mentions;
 pub mod notlink;
 pub mod plugin;
 pub mod ref_profile;
+pub mod related;
 pub mod requirements;
 pub mod skill;
 pub mod stale;

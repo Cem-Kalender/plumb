@@ -203,6 +203,7 @@ pub(crate) fn dispatch(
             reason,
             prune,
             normalize,
+            related,
         } => commands::notlink::run(
             cli,
             env,
@@ -213,6 +214,7 @@ pub(crate) fn dispatch(
                 reason: reason.as_deref(),
                 prune: *prune,
                 normalize: *normalize,
+                related: *related,
             },
             out,
             err,
@@ -326,6 +328,19 @@ pub(crate) fn dispatch(
                 anchor: anchor.as_deref(),
             },
             out,
+        ),
+        Command::Related {
+            subject,
+            all,
+            limit,
+        } => commands::related::run(
+            cli,
+            env,
+            subject.as_deref(),
+            *all,
+            limit.map(|n| n as usize),
+            out,
+            err,
         ),
         Command::Guide {
             out: out_arg,

@@ -53,7 +53,9 @@ does not repeat them.
 ## R5 Ranking by reciprocal-rank fusion
 
 - **Decision**: each family ranks candidates with evidence; score = Σ 1/(60 + rank) (the
-  standard RRF constant). Families: lexical, mention, vocabulary, neighbourhood, schema.
+  standard RRF constant). Families: lexical, mention, vocabulary, neighbourhood, schema (an
+  unmet `min` constraint only: a met one says nothing about which document is missing and would
+  list every document of the other type for every subject).
 - **Rationale**: families have incomparable scales; fusion by rank needs no per-family weights,
   which would be tuned constants per corpus.
 - **Alternatives**: a weighted sum (hand-tuned weights); lexical first with structure as
@@ -127,7 +129,10 @@ does not repeat them.
 
 - **Decision**: build the index and signal tables once; run the single-subject ranking for every
   document with a usable ID (rayon over subjects, results collected in subject path order);
-  `--limit` does not apply per subject. Each entry (subject document A, candidate segment in B)
+  `--limit` does not apply per subject. A document pair {A, B} linked anywhere (a reference or
+  `related` record between any node of A and any node of B) is never listed: FR-031's predicate
+  with the two documents' file nodes, since every node of a document is enclosed by its file.
+  Each entry (subject document A, candidate segment in B)
   is keyed by the unordered document pair {A, B}; per pair keep the entry with the higher exact
   score, ties to the entry whose subject path sorts first. Pairs are sorted by score descending,
   then the lower end's (path, line), then the higher end's (path, line), where the subject end's

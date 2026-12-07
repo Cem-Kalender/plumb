@@ -1,5 +1,6 @@
 //! `plumb notlink <from> <to> --text <text> --reason <reason>`, `notlink --prune` and `notlink
-//! --normalize` (006 FR-020–FR-025; contracts/cli.md): not-a-link records in `plumb.notlinks`,
+//! --normalize` (006 FR-020–FR-025; contracts/cli.md), and (010 D2) `notlink <a> <b> --related
+//! --reason <why>`: not-a-link records in `plumb.notlinks`,
 //! written atomically, as `ack` writes `plumb.acks`. A mention-state reader (FR-025 (a)): a
 //! malformed line is the input error `notlinks` (exit 5) and nothing is written.
 
@@ -19,15 +20,28 @@ pub struct Args<'a> {
     pub reason: Option<&'a str>,
     pub prune: bool,
     pub normalize: bool,
+    /// 010 D2: `--related`.
+    pub related: bool,
 }
 
 enum Op<'a> {
     Add(NotlinkRequest<'a>),
+    /// 010 D2: (a, b, reason).
+    Related(&'a str, &'a str, &'a str),
     Prune,
     Normalize,
 }
 
 fn op<'a>(a: &Args<'a>) -> Result<Op<'a>, &'static str> {
+    if a.related {
+        return match (a.from, a.to, a.text, a.reason, a.prune, a.normalize) {
+            (Some(from), Some(to), None, Some(reason), false, false) => {
+                Ok(Op::Related(from, to, reason))
+            }
+            (_, _, Some(_), _, _, _) => Err("--text does not apply with --related"),
+            _ => Err("notlink --related needs <a>, <b> and --reason <text>"),
+        };
+    }
     match (a.from, a.to, a.text, a.reason, a.prune, a.normalize) {
         (Some(from), Some(to), Some(text), Some(reason), false, false) => {
             Ok(Op::Add(NotlinkRequest {
@@ -71,6 +85,9 @@ pub fn run(
     };
     let mut run = match &op {
         Op::Add(req) => plumb_core::notlinks::notlink(&corpus, req),
+        Op::Related(from, to, reason) => {
+            plumb_core::notlinks::notlink_related(&corpus, from, to, reason)
+        }
         Op::Prune => plumb_core::notlinks::prune(&corpus),
         Op::Normalize => plumb_core::notlinks::normalize(&corpus),
     };

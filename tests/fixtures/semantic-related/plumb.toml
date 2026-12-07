@@ -1,0 +1,106 @@
+schema_version = 1
+
+# 010 US3 (spec rows R1–R27): `plumb related`. Synthetic content only. README.md locates each
+# row in the files.
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "expected/**"]
+
+[doc_types.policy]
+description = "An internal policy."
+id_prefix = "policy"
+dir = "policies"
+[doc_types.policy.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[doc_types.procedure]
+description = "Steps that carry out a policy."
+id_prefix = "proc"
+dir = "procedures"
+[doc_types.procedure.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[doc_types.regulation]
+description = "External regulation, summarized."
+id_prefix = "reg"
+dir = "regulations"
+[doc_types.regulation.fields.title]
+description = "Official short title."
+required = true
+kind = "string"
+
+[doc_types.rule]
+description = "A business rule."
+id_prefix = "rule"
+dir = "rules"
+[doc_types.rule.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[doc_types.note]
+description = "Working notes."
+id_prefix = "note"
+dir = "notes"
+[doc_types.note.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[doc_types.checklist]
+description = "A checklist that carries out a standard."
+id_prefix = "chk"
+dir = "checklists"
+[doc_types.checklist.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[doc_types.standard]
+description = "A standard."
+id_prefix = "std"
+dir = "standards"
+[doc_types.standard.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[ref_types.implements]
+description = "The source carries out what the target requires."
+class = "hard"
+
+[ref_types.cites]
+description = "The source relies on the target as a source of facts."
+class = "soft"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"
+
+# R21: the only `min` constraint (no other type pair has schema evidence).
+[[constraints]]
+description = "Every checklist implements at least one standard."
+from = "checklist"
+to = "standard"
+selector = "implements"
+min = 1
+
+[mentions]
+addresses = "see-also"
+
+# R17: the key E4 is defined in policy-exceptions and cited by two notes.
+[numberings.exc]
+description = "Exceptions, defined in the exceptions policy. Cite one by its key, for example E4."
+pattern = "E[1-9][0-9]*"
+registers = ["policy-exceptions"]
+
+[numberings.dec]
+description = "Decisions, one table row each. Address one decision as note-decisions@D1."
+pattern = "D[1-9][0-9]*"
+registers = ["note-decisions"]
+entries = true

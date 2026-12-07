@@ -907,11 +907,22 @@ pub fn notlink_lines(r: &plumb_core::notlinks::NotlinkResult) -> Vec<String> {
             esc(&n.reason)
         )
     };
+    // 010 D2: a `related` record names a pair, not a mention.
+    let related =
+        |n: &plumb_core::notlinks::Notlink| format!("{} and {} — {}", n.from, n.to, esc(&n.reason));
     for n in &r.added {
-        lines.push(format!("not a link: {}", entry(n)));
+        lines.push(if n.is_related() {
+            format!("not related: {}", related(n))
+        } else {
+            format!("not a link: {}", entry(n))
+        });
     }
     for n in &r.pruned {
-        lines.push(format!("pruned: {}", entry(n)));
+        lines.push(if n.is_related() {
+            format!("pruned: not related: {}", related(n))
+        } else {
+            format!("pruned: {}", entry(n))
+        });
     }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines.push(format!(

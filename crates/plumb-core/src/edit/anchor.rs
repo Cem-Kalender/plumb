@@ -150,22 +150,24 @@ pub fn anchor(corpus: &Corpus, req: &AnchorRequest<'_>) -> AnchorRun {
 
 /// One heading of the file, top-level or inside a container.
 #[derive(Clone, Debug)]
-struct Head {
-    level: u8,
+pub struct Head {
+    pub level: u8,
     /// Source offset of the heading's start.
-    start: usize,
+    pub start: usize,
     /// First and last line (a setext heading ends on its underline).
-    line: u32,
-    end_line: u32,
+    pub line: u32,
+    pub end_line: u32,
     /// 008/FR-030's heading text (`None` when nothing is left).
-    text: Option<String>,
-    nested: bool,
+    pub text: Option<String>,
+    pub nested: bool,
 }
 
 /// Every heading of the normalized file `text`, in source order, as the parser reads them
 /// (frontmatter and plumb's managed block left out; a heading inside a blockquote, list item,
-/// footnote or definition list is `nested`).
-fn headings(text: &str, managed: Option<&Range<usize>>) -> Vec<Head> {
+/// footnote or definition list is `nested`). Public for 010 US3/US4 (`plumb-related`): a
+/// segment's heading text and its `anchor_command` are this text, so the printed command
+/// names exactly the heading `plumb anchor` finds.
+pub fn headings(text: &str, managed: Option<&Range<usize>>) -> Vec<Head> {
     let lines = LineIndex::new(text);
     let mut out = Vec::new();
     let mut containers: usize = 0;

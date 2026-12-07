@@ -54,14 +54,27 @@ Every command takes `--format text|json` (default text) and the global `--root`.
 2  0.016129  policies/backup.md  (unanchored "Offsite copies" in policy-backup, line 22)
    anchor: plumb anchor -- policy-backup 'Offsite copies'
    lexical #2: offsite, tape
+3  0.015873  notes/archiv.md  (unanchored "Übersicht" in note-archiv, line 9)
+   anchor: plumb anchor --anchor <name> -- note-archiv 'Übersicht'  (choose a name: the heading has no ASCII name)
+   lexical #3: kranich, schleuse
 excluded: 3 linked, 1 not related   omitted: 0
 link:    plumb link <source> <reference type> <target>
-reject:  plumb notlink <subject> <candidate> --related --reason <why>
+reject:  plumb notlink proc-tapes <candidate> --related --reason <why>
 ```
+
+- The `reject:` line names the subject as given resolved (its address); with `--all` it keeps
+  `<subject>`.
+- An empty list prints `plumb related: no candidates for <subject address>`, then the three
+  footer lines (`--all`: `plumb related: no candidate pairs`).
+- An unanchored heading without a derived name (D1 or empty) prints the `anchor:` line with
+  `--anchor <name>` and the note in parentheses; its JSON has `anchor_command: null` and
+  `anchor_name_required: true`.
 
 ## `plumb related --all [--limit <n>]`
 
 - Ranks unordered document pairs across the corpus (FR-037, research R12); `--limit` default 50.
+  A pair with a reference or `related` record between any node of one document and any node of
+  the other is never listed, even when other sections of the two have evidence.
 - `--all` with a subject argument, or neither a subject nor `--all`: `related.usage`, exit 2
   (`plumb: --all takes no subject` / `plumb: related needs a subject or --all`).
 - With `--all`, `excluded` counts excluded (subject, segment) entries summed over all subjects,
@@ -88,8 +101,11 @@ reject:  plumb notlink <subject> <candidate> --related --reason <why>
 ## `plumb notlink <a> <b> --related --reason <why>`
 
 - Records that `a` and `b` are not related (either order excludes the pair in `related`).
-- Refused: `notlink.unknown` when an address does not resolve; `--text` with `--related` is a
-  usage error (exit 2).
+- Refused (exit 1, nothing written): `notlink.unknown` when an address does not resolve;
+  `notlink.already-dismissed` when the pair is already recorded, in either order, whatever the
+  reason; `notlink.never-listed` when the two are the same item or one contains the other (a
+  document and its section, a section and a section inside it): `plumb related` never lists
+  such a pair. `--text` with `--related` is a usage error (exit 2).
 
 ## MCP tools
 

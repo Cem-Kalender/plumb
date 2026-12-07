@@ -3876,17 +3876,24 @@ pub struct MatchedRange {
 /// (they have no mentioning item). Sorted by (path, block, range start). Read-only: no other
 /// output reads it.
 pub fn matched_ranges(corpus: &Corpus, parsed: &Parsed) -> Vec<MatchedRange> {
+    use rayon::prelude::*;
     let index = MentionIndex::new(corpus, parsed);
-    let mut out = Vec::new();
-    for (di, doc) in parsed.documents.iter().enumerate() {
-        let usable = doc
-            .file_address()
-            .is_some_and(|a| parsed.graph.node(&a).is_some());
-        if usable {
-            index.matched_text(di, &mut out);
-            index.matched_spans(di, &mut out);
-        }
-    }
+    // Each document on its own (read-only walks of the shared index), in parallel; the sort
+    // below fixes the order whatever the thread count.
+    let mut out: Vec<MatchedRange> = (0..parsed.documents.len())
+        .into_par_iter()
+        .flat_map_iter(|di| {
+            let mut v = Vec::new();
+            let usable = parsed.documents[di]
+                .file_address()
+                .is_some_and(|a| parsed.graph.node(&a).is_some());
+            if usable {
+                index.matched_text(di, &mut v);
+                index.matched_spans(di, &mut v);
+            }
+            v
+        })
+        .collect();
     out.sort_by(|a, b| {
         (&a.path, a.block, a.range.start, a.range.end).cmp(&(
             &b.path,
