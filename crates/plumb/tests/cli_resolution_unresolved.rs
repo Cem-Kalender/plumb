@@ -178,7 +178,9 @@ fn mcp_mentions_equals_the_cli() {
         let mut sc = r["structuredContent"].clone();
         // The guidance names the unresolved paths and how to resolve them.
         assert!(
-            sc["guidance"].to_string().contains("For each unresolved path"),
+            sc["guidance"]
+                .to_string()
+                .contains("For each unresolved path"),
             "{}",
             sc["guidance"]
         );
