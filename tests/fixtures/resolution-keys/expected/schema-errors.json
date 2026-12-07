@@ -1,0 +1,69 @@
+{
+  "ambiguous-invalid.toml": [
+    {
+      "code": "invalid-value",
+      "key": "numberings.ops-b.ambiguous"
+    }
+  ],
+  "ambiguous-not-string.toml": [
+    {
+      "code": "invalid-value",
+      "key": "numberings.ops-b.ambiguous"
+    }
+  ],
+  "binds-doc-without-id.toml": [
+    {
+      "code": "invalid-value",
+      "key": "numberings.intake-steps.binds"
+    }
+  ],
+  "binds-empty.toml": [
+    {
+      "code": "invalid-value",
+      "key": "numberings.intake-steps.binds"
+    }
+  ],
+  "binds-entry-address.toml": [
+    {
+      "code": "invalid-value",
+      "key": "numberings.intake-steps.binds"
+    }
+  ],
+  "binds-malformed-glob.toml": [
+    {
+      "code": "invalid-value",
+      "key": "numberings.intake-steps.binds"
+    }
+  ],
+  "binds-malformed-id.toml": [
+    {
+      "code": "invalid-value",
+      "key": "numberings.intake-steps.binds"
+    }
+  ],
+  "binds-not-list.toml": [
+    {
+      "code": "invalid-value",
+      "key": "numberings.intake-steps.binds"
+    }
+  ],
+  "binds-not-string.toml": [
+    {
+      "code": "invalid-value",
+      "key": "numberings.intake-steps.binds"
+    }
+  ],
+  "binds-repeated.toml": [
+    {
+      "code": "invalid-value",
+      "key": "numberings.intake-steps.binds"
+    }
+  ],
+  "binds-unknown-type.toml": [
+    {
+      "code": "unknown-doc-type",
+      "key": "numberings.intake-steps.binds",
+      "suggestion": "type:procedure"
+    }
+  ]
+}

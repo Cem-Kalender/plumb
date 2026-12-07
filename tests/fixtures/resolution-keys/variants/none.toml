@@ -1,0 +1,65 @@
+schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md"]
+
+[id]
+slug_max_len = 60
+
+[anchor]
+max_len = 40
+
+[doc_types.exceptions]
+description = "The register of approved exceptions; one table row per exception key."
+id_prefix = "exceptions"
+dir = "registers"
+
+[doc_types.billing]
+description = "The billing team's log of B-keyed billing checks."
+id_prefix = "billing"
+dir = "registers"
+
+[doc_types.ops]
+description = "The operations team's log of B-keyed operations checks."
+id_prefix = "ops"
+dir = "registers"
+
+[doc_types.procedure]
+description = "Step-by-step instructions; a procedure may number its own steps."
+id_prefix = "procedure"
+dir = "procedures"
+
+[doc_types.policy]
+description = "A policy. Cites exceptions and checks by their keys."
+id_prefix = "policy"
+dir = "policies"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"
+
+[mentions]
+addresses = "see-also"
+
+[numberings.billing-b]
+description = "Billing checks, defined in the billing log. Cite one by its key, for example B3."
+pattern = "B[1-9][0-9]*"
+registers = ["billing-b-log"]
+
+[numberings.exc]
+description = "Exceptions, defined in the exceptions register. Cite one by its key, for example E4."
+pattern = "E[1-9][0-9]*"
+registers = ["exceptions-register"]
+
+[numberings.intake-steps]
+description = "The steps E1–E6 of the intake procedure; inside that procedure, E-keys mean its own steps."
+pattern = "E[1-9][0-9]*"
+registers = ["procedure-intake"]
+forms = ["list-item"]
+scope = ["procedures/intake.md"]
+
+[numberings.ops-b]
+description = "Operations checks, defined in the operations log. Cite one by its key, for example B8."
+pattern = "B[1-9][0-9]*"
+registers = ["ops-b-log"]

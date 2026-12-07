@@ -1,0 +1,74 @@
+[
+  {
+    "row": "K1",
+    "path": "policies/access.md",
+    "line": 7,
+    "column": 52,
+    "text": "E4",
+    "plumb": { "outcome": "mention", "source": "policy-access", "target": "exceptions-register" },
+    "none": { "outcome": "mention", "source": "policy-access", "target": "exceptions-register" }
+  },
+  {
+    "row": "K2",
+    "path": "procedures/intake.md",
+    "line": 15,
+    "column": 7,
+    "text": "E4",
+    "plumb": { "outcome": "nothing" },
+    "none": { "outcome": "nothing" }
+  },
+  {
+    "row": "K3",
+    "path": "procedures/intake.md",
+    "line": 15,
+    "column": 62,
+    "text": "E9",
+    "plumb": { "outcome": "undefined", "source": "procedure-intake", "numbering": "intake-steps", "hint": ["E5", "E6"] },
+    "none": { "outcome": "mention", "source": "procedure-intake", "target": "exceptions-register" }
+  },
+  {
+    "row": "K4",
+    "path": "procedures/intake.md",
+    "line": 20,
+    "column": 54,
+    "text": "E4",
+    "plumb": { "outcome": "mention", "source": "procedure-intake#external-references", "target": "exceptions-register" },
+    "none": { "outcome": "nothing" }
+  },
+  {
+    "row": "K5",
+    "path": "procedures/intake.md",
+    "line": 22,
+    "column": 3,
+    "text": "E6",
+    "plumb": { "outcome": "nothing" },
+    "none": { "outcome": "nothing" }
+  },
+  {
+    "row": "K6",
+    "path": "policies/billing.md",
+    "line": 7,
+    "column": 25,
+    "text": "B7",
+    "plumb": { "outcome": "ambiguous", "numbering": "billing-b", "definitions": ["billing-b-log", "ops-b-log"] },
+    "none": { "outcome": "ambiguous", "numbering": "billing-b", "definitions": ["billing-b-log", "ops-b-log"] }
+  },
+  {
+    "row": "K8",
+    "path": "policies/billing.md",
+    "line": 8,
+    "column": 30,
+    "text": "B8",
+    "plumb": { "outcome": "mention", "source": "policy-billing", "target": "ops-b-log" },
+    "none": { "outcome": "mention", "source": "policy-billing", "target": "ops-b-log" }
+  },
+  {
+    "row": "K12",
+    "path": "policies/escalation.md",
+    "line": 7,
+    "column": 25,
+    "text": "E2",
+    "plumb": { "outcome": "mention", "source": "policy-escalation", "target": "procedure-intake" },
+    "none": { "outcome": "mention", "source": "policy-escalation", "target": "exceptions-register" }
+  }
+]
