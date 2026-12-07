@@ -42,6 +42,16 @@ of pre-008 fixtures, a determinism sweep and gungraun cases.
 every result stays byte-identical and `guard_008` pins both. Post-design re-check: passes;
 Complexity Tracking empty.
 
+**Constitution review (T034, lead, 2026-12-07, on `git diff main...HEAD` at fbc2cb5)**: passes.
+- I: new modules (`path_resolution.rs`, `bindings.rs`, `heading_names.rs`, `scope.rs`, `validate/paths.rs`) use no hash-order iteration, clock, environment or randomness; output sorted; `sweep_008` pins shuffled inputs at 1 and 8 threads. The unresolved-path hint (`hints::NearIndex`, edit distance) is advisory output added after the result, as Principle I allows.
+- II: every new behaviour is opt-in or derived from `plumb.toml` (`binds`, `ambiguous`, `unresolved_paths`, `{ headings = true }`, `code_spans`); the corpus domain is `[corpus]` itself (one `CorpusPatterns` shared by discovery and the domain test).
+- III: two silent outcomes removed (dropped self tie, unreported missing file); `unresolved_paths = "finding"` makes both errors with file, line, value and rule.
+- IV: additive JSON members only, omitted when empty; format 1; new rule codes appended to `RuleCode::ALL`; schemas regenerated.
+- V: no edges created; title and code-span mentions are advisory evidence only.
+- VI: US4's first build broke the budget (O(N³) per common title, 120 s at 2,000 files); rejected in review and reworked to near-linear (0.59 s at 4,000 files); case-ignore names reworked to be tried only where a match can start (status 997 → 270 ms on the 2,000-file onboarding corpus, output identical on 198 corpora); both pinned by counted-work tests and the three new instruction-count benches. Pre-existing: `plumb check` measured 0.36 s at 2,000 files on the reviewer's synthetic corpus, before and after 008 (not a 008 regression; noted for follow-up).
+- VII: synthetic per-story fixtures with broken variants (`resolution-keys-errors`, `errors/`, strict variants) and exact expected findings; JSON goldens.
+- VIII: no new dependency.
+
 ## Project Structure
 
 ```text

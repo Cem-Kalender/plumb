@@ -209,7 +209,7 @@ S1–S10).
   test (as `us2_texts`) that every `link_command` and `notlink_command` in `ambiguous_paths` and
   `unresolved_paths` of the T003/T010 fixtures, and every command T036 adds, passes `check`;
   `crates/plumb/tests/agent_ready_e2e.rs` and `cli_skill.rs` green.
-- [ ] T034 [LEAD] Constitution review of `git diff main...HEAD` (FR-043), recorded in plan.md.
+- [x] T034 [LEAD] Constitution review of `git diff main...HEAD` (FR-043), recorded in plan.md.
 - [x] T035 Quickstart run; record the outcome in quickstart.md.
 
 ---
