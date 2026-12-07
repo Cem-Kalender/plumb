@@ -62,7 +62,7 @@ Each JSON segment (`schemas/sections.schema.json`):
 | `anchor_command` | with `address: null`: the `plumb anchor` command that gives the heading its address (`--line <n>` when `within` has two such headings with the same text) |
 | `anchor_name_required` | `true` instead of `anchor_command` when the heading has no ASCII name (a letter or digit outside ASCII): run `plumb anchor --anchor <name> -- <within> <heading>` with a name you choose |
 | `prose` | exactly the text `plumb related` indexes: the segment's text blocks joined by a line break; link text is kept; frontmatter, markers, code, code spans, HTML, link destinations and every ID, key or path the mention scanner matches are left out (each excluded inline element as one space) |
-| `signals` | `refs_out` and `refs_in` (address and type of each declared reference from or to a node the segment holds: frontmatter references on the head segment, a marker on the anchored section it is written in), `mentions` (kind, target, text; any status), `keys` and `terms` cited or defined in the segment |
+| `signals` | `refs_out` and `refs_in` (address and type of each declared reference: out on the segment holding its declaration, so frontmatter references on the head segment and a marker on the anchored section whose marker block holds it; in on the segment holding the target), `mentions` (kind, target, text; any status), `keys` and `terms` cited or defined in the segment |
 
 ```json
 {"path": "notes/quay.md", "id": "note-quay", "type": "note", "address": "note-quay#sources",

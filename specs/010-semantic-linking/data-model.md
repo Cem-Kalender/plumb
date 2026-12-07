@@ -23,7 +23,7 @@ Fields are JSON members (contracts/json.md); Rust types mirror them.
 | `within`, `anchor_command` | string? | only when `address` is `null`; `anchor_command` is `null` when the heading has no derived name (D1 or empty) |
 | `anchor_name_required` | bool | only when `address` is `null` and the heading has no derived name (`true`; absent otherwise): run `plumb anchor --anchor <name>` with a chosen name |
 | `prose` | string | spec Terms (US4 only; US3 keeps words) |
-| `signals` | Signals | refs out/in (address, type; each end on the smallest segment holding its node, as US3's evidence), mentions (kind, target, text), keys (as defined), terms (as declared) |
+| `signals` | Signals | refs out/in (address, type; out on the smallest segment holding the declaration line, in on the one holding the target node, as US3's evidence, FR-033), mentions (kind, target, text), keys (as defined), terms (as declared) |
 
 Invariants: segments of one document partition its text blocks; order (path, line).
 

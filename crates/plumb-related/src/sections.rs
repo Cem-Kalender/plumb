@@ -3,10 +3,10 @@
 //! Every segment of the selected documents with a usable ID, with US3's definitions and no
 //! second reading of the text: the segments, their prose and their words are
 //! [`crate::segments::segments`]'s (so `prose` is exactly what `plumb related` indexes), the
-//! mentions and keys and terms are [`Signals`]'s, and a reference end lands on the smallest
-//! segment holding its node ([`SegmentNodes`], FR-033's rule): a frontmatter reference on the
-//! head segment, a marker on the anchored section it is written in, an entry's reference on
-//! the segment holding the entry.
+//! mentions and keys and terms are [`Signals`]'s, and reference ends follow FR-033's rule as
+//! US3's evidence does ([`SegmentNodes`]): the source end on the smallest segment holding the
+//! declaration line (a marker's line; frontmatter: the head segment), the target end on the
+//! smallest segment holding the target node.
 //!
 //! - **Selection**: no argument selects every document; an argument is a corpus file path (the
 //!   file) or a document ID (every document declaring it). An argument naming neither is
@@ -14,8 +14,7 @@
 //!   (no frontmatter, no or a malformed ID, an ID declared twice) has no segments and is listed
 //!   in `skipped`.
 //! - **Signals** of a segment: `refs_out` (the target and type of each declared reference
-//!   whose source the segment holds), `refs_in` (the source and type of each whose target it
-//!   holds), each sorted and once; `mentions` (any status) located in it, each distinct (kind,
+//!   declared in it), `refs_in` (the source and type of each whose target it holds), each sorted and once; `mentions` (any status) located in it, each distinct (kind,
 //!   target, text) once in source order; `keys` and `terms` it cites or defines (a key's
 //!   defining block, a document's declared terms on its head segment), each named as defined
 //!   or declared, in item order.
@@ -142,15 +141,16 @@ pub fn sections(corpus: &Corpus, targets: &[&str]) -> Run<SectionsResult> {
         || plumb_core::mentions::all(corpus, &parsed),
     );
     let signals = Signals::build(corpus, &parsed, &segs, &mentions, &[]);
-    // Declared references, each end on the smallest segment holding its node.
+    // Declared references: the source end on the segment holding the declaration line, the
+    // target end on the segment holding the target node (FR-033; as US3's evidence).
     let nodes = SegmentNodes::new(&parsed, &segs);
     let mut refs_out: Vec<Vec<RefSignal>> = vec![Vec::new(); segs.len()];
     let mut refs_in: Vec<Vec<RefSignal>> = vec![Vec::new(); segs.len()];
     for (from, to, kind) in parsed.graph.edges() {
-        let EdgeKind::Ref { ref_type, .. } = kind else {
+        let EdgeKind::Ref { ref_type, loc, .. } = kind else {
             continue;
         };
-        if let Some(i) = nodes.segment(from) {
+        if let Some(i) = nodes.at(loc.path.as_str(), loc.line) {
             refs_out[i as usize].push(RefSignal {
                 address: to.to_string(),
                 ref_type: ref_type.clone(),
