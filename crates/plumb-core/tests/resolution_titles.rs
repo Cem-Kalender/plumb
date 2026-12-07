@@ -586,7 +586,11 @@ fn schema_errors_of_headings_and_code_spans() {
         ("headings-false", "mentions.names", "invalid-value"),
         ("headings-with-field", "mentions.names", "invalid-value"),
         ("headings-twice", "mentions.names", "invalid-value"),
-        ("headings-unknown-key", "mentions.names", "unknown-key"),
+        (
+            "headings-unknown-key",
+            "mentions.names.cases",
+            "unknown-key",
+        ),
         ("headings-bad-case", "mentions.names.case", "invalid-value"),
         ("code-spans-string", "mentions.code_spans", "invalid-value"),
     ];

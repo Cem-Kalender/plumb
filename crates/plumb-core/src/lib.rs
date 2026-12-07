@@ -11,6 +11,7 @@ pub mod escalations;
 pub mod export;
 pub mod graph;
 pub mod guide;
+pub mod heading_names;
 pub mod hints;
 pub mod impact;
 mod json_text;

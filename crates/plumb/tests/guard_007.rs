@@ -72,7 +72,8 @@ fn corpora(dir: &Path, out: &mut Vec<String>) {
             .unwrap()
             .to_string_lossy()
             .replace('\\', "/");
-        if rel.starts_with("register-precision") {
+        // 008: `resolution-*` fixtures are not pre-007 corpora either.
+        if rel.starts_with("register-precision") || rel.starts_with("resolution-") {
             continue;
         }
         if p.join("plumb.toml").is_file() {

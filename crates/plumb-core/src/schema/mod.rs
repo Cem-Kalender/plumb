@@ -154,6 +154,21 @@ pub struct MentionsConfig {
     /// below them resolve against (contracts/schema-toml.md); sorted by `dir`, empty by
     /// default.
     pub path_roots: Vec<PathRoot>,
+    /// 008 US4 (FR-030): the `{ headings = true, scope?, case? }` entry of `names`: anchored
+    /// sections carry their heading title as a name. `None` without such an entry. Kept apart
+    /// from the field sources of `names`, which it never changes.
+    pub headings: Option<HeadingNames>,
+    /// 008 US4 (FR-033): `code_spans = true`: a code span holding exactly an ID, key, name or
+    /// term is a mention.
+    pub code_spans: bool,
+}
+
+/// 008 US4 data-model.md `NameSource::Headings`: where heading titles are matched and how case
+/// is compared (006's `scope` and `case`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HeadingNames {
+    pub scope: Scope,
+    pub case: CaseRule,
 }
 
 /// 007 data-model.md `PathRoot` (`[mentions] path_roots`): a directory of the corpus whose

@@ -217,6 +217,8 @@ fn names_on_mentions_names() {
                 Address::parse("ctl-dup-a").unwrap(),
                 Address::parse("ctl-dup-b").unwrap()
             ],
+            // 008: only the heading source's entries carry sections.
+            sections: vec![],
         }]
     );
 }

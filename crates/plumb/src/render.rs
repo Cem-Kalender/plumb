@@ -243,7 +243,13 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
         ));
     }
     for a in &r.ambiguous_names {
-        let docs: Vec<&str> = a.documents.iter().map(|d| d.as_str()).collect();
+        // 008 FR-031: the heading source's entry is carried by sections.
+        let docs: Vec<&str> = a
+            .documents
+            .iter()
+            .chain(&a.sections)
+            .map(|d| d.as_str())
+            .collect();
         lines.push(format!(
             "ambiguous name `{}` (field {}): carried by {}; never matched",
             esc(&a.name),

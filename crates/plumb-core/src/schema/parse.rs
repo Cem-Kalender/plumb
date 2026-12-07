@@ -713,7 +713,7 @@ impl Cx {
         self.unknown_keys(
             "mentions",
             t,
-            &["addresses", "terms", "names", "path_roots"],
+            &["addresses", "terms", "names", "path_roots", "code_spans"],
         );
         let ref_type = |cx: &mut Cx, key: &str| -> Option<String> {
             let value = cx.string("mentions", t, key, false)?;
@@ -745,7 +745,8 @@ impl Cx {
             .flat_map(|d| d.fields.keys().map(String::as_str))
             .collect();
         let mut names: Vec<NameSource> = Vec::new();
-        for (name, scope, case) in self.name_entries(t, doc_types) {
+        let mut headings = None;
+        for (name, scope, case) in self.name_entries(t, doc_types, &mut headings) {
             if terms.is_some_and(|tt| tt.field == name) {
                 self.err(
                     "mentions.names",
@@ -782,6 +783,8 @@ impl Cx {
             terms: terms_type,
             names,
             path_roots: self.path_roots(t),
+            headings,
+            code_spans: self.bool("mentions", t, "code_spans", false),
         }
     }
 
@@ -850,10 +853,15 @@ impl Cx {
     /// 006 FR-027 (contracts/schema-toml.md): the entries of `[mentions] names`, each a field
     /// name (003 string form: whole corpus, exact) or a table `{ field, scope?, case? }`. An
     /// entry with an error is left out (the error is recorded).
+    ///
+    /// 008 US4 (contracts/schema-toml.md "US4"): at most one entry `{ headings = true, scope?,
+    /// case? }` sets `headings`; `headings` not `true`, with `field`, or a second one is
+    /// `invalid-value`.
     fn name_entries(
         &mut self,
         t: &Table,
         doc_types: &BTreeMap<String, DocType>,
+        headings: &mut Option<super::HeadingNames>,
     ) -> Vec<(String, super::Scope, super::CaseRule)> {
         const KEY: &str = "mentions.names";
         let Some(value) = t.get("names") else {
@@ -868,10 +876,53 @@ impl Cx {
             return Vec::new();
         };
         let mut out = Vec::new();
+        let mut seen_headings = false;
         for item in items {
             match item {
                 Value::String(f) => {
                     out.push((f.clone(), super::Scope::All, super::CaseRule::Exact))
+                }
+                Value::Table(e) if e.contains_key("headings") => {
+                    self.unknown_keys_hinted(KEY, e, &["headings", "field", "scope", "case"]);
+                    let mut ok = true;
+                    if e.get("headings") != Some(&Value::Boolean(true)) {
+                        self.err(
+                            KEY,
+                            "invalid-value",
+                            "`headings` must be `true` (remove the entry to switch heading titles off)",
+                        );
+                        ok = false;
+                    }
+                    if e.contains_key("field") {
+                        self.err(
+                            KEY,
+                            "invalid-value",
+                            "an entry is either `{ field, scope, case }` or `{ headings = true, scope, case }`, not both",
+                        );
+                        ok = false;
+                    }
+                    if seen_headings {
+                        self.err(
+                            KEY,
+                            "invalid-value",
+                            "`{ headings = true }` is listed more than once",
+                        );
+                        ok = false;
+                    }
+                    seen_headings = true;
+                    let scope = match e.get("scope") {
+                        None => Some(super::Scope::All),
+                        Some(v) => self.scope_list(&join(KEY, "scope"), v, doc_types),
+                    };
+                    let case = match e.get("case") {
+                        None => Some(super::CaseRule::Exact),
+                        Some(v) => self.case_rule(&join(KEY, "case"), v),
+                    };
+                    if let (true, Some(scope), Some(case)) = (ok, scope, case)
+                        && headings.is_none()
+                    {
+                        *headings = Some(super::HeadingNames { scope, case });
+                    }
                 }
                 Value::Table(e) => {
                     self.unknown_keys_hinted(KEY, e, &["field", "scope", "case"]);
