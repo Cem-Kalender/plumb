@@ -172,7 +172,7 @@ S1–S10).
 
 ## Phase 6: Polish
 
-- [ ] T030 Switch `guard_008` to strict mode (each listed occurrence in its 0.1.7 form); `sweep_008`
+- [x] T030 Switch `guard_008` to strict mode (each listed occurrence in its 0.1.7 form); `sweep_008`
   in `crates/plumb/tests/determinism.rs` (after `sweep_009`) over the three fixtures and their
   variants (shuffled listing and `path_roots`, `binds`, `names` order; 1 and 8 threads) (FR-043,
   SC-007).

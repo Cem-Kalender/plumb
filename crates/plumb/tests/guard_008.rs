@@ -38,10 +38,10 @@ use common::run_cli;
 use plumb::fs::WalkdirLister;
 use serde_json::Value;
 
-/// T030 sets this to `true`: then every occurrence listed in `guard_008.expected` must be in its
-/// 0.1.7 form (and `mentions --all` and `status` of every listed fixture differ from 0.1.6).
-/// While `false`, each listed occurrence may have its 0.1.6 or its listed 0.1.7 form.
-const STRICT: bool = false;
+/// Set to `true` by T030 (every story built): every occurrence listed in `guard_008.expected` must
+/// be in its 0.1.7 form (and `mentions --all` and `status` of every listed fixture differ from
+/// 0.1.6). While `false`, each listed occurrence could have its 0.1.6 or its listed 0.1.7 form.
+const STRICT: bool = true;
 
 /// The skill file `plumb guide` writes by default (relative to the corpus root).
 const GUIDE_FILE: &str = ".claude/skills/plumb/SKILL.md";

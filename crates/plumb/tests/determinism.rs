@@ -2851,3 +2851,167 @@ fn sweep_009() {
         assert_eq!(&adopt_runs[0], r, "adopt");
     }
 }
+
+/// 008 Polish (T030; spec FR-043, SC-007): on `resolution-paths` (`plumb.toml`,
+/// `variants/strict.toml`), `resolution-keys` (`plumb.toml`, `variants/none.toml`,
+/// `variants/strict.toml`), `resolution-keys-errors` and `resolution-titles` (`plumb.toml`,
+/// `variants/none.toml`, `variants/no-spans.toml`), the commands whose output 008 changes —
+/// validation, the stop hook, `lock --check`, `mentions` (all modes), `status`, `graph`, `impact`,
+/// `requirements` — in both formats, identical under shuffled listings and 1/8 threads; the same
+/// outputs with `path_roots`, `binds` and `names` written in reverse order; and the bytes `notlink
+/// <from> path:` writes, in any listing order.
+#[test]
+fn sweep_008() {
+    use plumb::fs::WalkdirLister;
+    // (name, fixture, variant schema or None, (schema line, the same line reordered))
+    type Case = (
+        &'static str,
+        &'static str,
+        Option<&'static str>,
+        Option<(&'static str, &'static str)>,
+    );
+    let roots_in_order = "path_roots = [\n  { dir = \"services\", description = \"Services area; its documents write paths relative to services.\" },\n  { dir = \"services/billing\", description = \"Billing service sub-project; its instruction file and docs write paths relative to services/billing.\" },\n]";
+    let roots_reversed = "path_roots = [\n  { dir = \"services/billing\", description = \"Billing service sub-project; its instruction file and docs write paths relative to services/billing.\" },\n  { dir = \"services\", description = \"Services area; its documents write paths relative to services.\" },\n]";
+    let binds = (
+        "binds = [\"doc:procedure-intake\", \"policies/escalation.md\"]",
+        "binds = [\"policies/escalation.md\", \"doc:procedure-intake\"]",
+    );
+    let names = (
+        "names = [\"code\", { headings = true, case = \"ignore\" }]",
+        "names = [{ headings = true, case = \"ignore\" }, \"code\"]",
+    );
+    let cases: [Case; 9] = [
+        (
+            "paths",
+            "resolution-paths",
+            None,
+            Some((roots_in_order, roots_reversed)),
+        ),
+        (
+            "paths-strict",
+            "resolution-paths",
+            Some("strict"),
+            Some((roots_in_order, roots_reversed)),
+        ),
+        ("keys", "resolution-keys", None, Some(binds)),
+        ("keys-none", "resolution-keys", Some("none"), None),
+        (
+            "keys-strict",
+            "resolution-keys",
+            Some("strict"),
+            Some(binds),
+        ),
+        ("keys-errors", "resolution-keys-errors", None, None),
+        ("titles", "resolution-titles", None, Some(names)),
+        ("titles-none", "resolution-titles", Some("none"), None),
+        (
+            "titles-no-spans",
+            "resolution-titles",
+            Some("no-spans"),
+            None,
+        ),
+    ];
+    let ids = |fixture: &str| -> [&'static str; 2] {
+        match fixture {
+            "resolution-paths" => ["doc-decisions", "doc-billing-notes"],
+            "resolution-titles" => ["policy-retention", "note-spans"],
+            _ => ["exceptions-register", "policy-escalation"],
+        }
+    };
+    let copies = tempfile::tempdir().unwrap();
+    for (name, fixture, variant, reorder) in cases {
+        let src = fixture_dir(fixture);
+        let base = copies.path().join(name);
+        copy_dir(&src, &base);
+        if let Some(v) = variant {
+            std::fs::copy(
+                src.join("variants").join(format!("{v}.toml")),
+                base.join("plumb.toml"),
+            )
+            .unwrap();
+        }
+        let mut roots = vec![base.clone()];
+        if let Some((from, to)) = reorder {
+            let schema = std::fs::read_to_string(base.join("plumb.toml")).unwrap();
+            assert_eq!(schema.matches(from).count(), 1, "{name}: {from}");
+            let other = copies.path().join(format!("{name}-reordered"));
+            copy_dir(&base, &other);
+            std::fs::write(other.join("plumb.toml"), schema.replace(from, to)).unwrap();
+            roots.push(other);
+        }
+        let [impact_id, requirements_id] = ids(fixture);
+        for fmt in ["json", "text"] {
+            for args in [
+                &["validate"][..],
+                &["check"][..],
+                &["hook", "claude", "stop"][..],
+                &["lock", "--check"][..],
+                &["mentions"][..],
+                &["mentions", "--all"][..],
+                &["mentions", "--review"][..],
+                &["status"][..],
+                &["graph"][..],
+                &["impact", impact_id][..],
+                &["requirements", requirements_id][..],
+            ] {
+                let mut full = vec!["--format", fmt];
+                full.extend_from_slice(args);
+                let outs: Vec<_> = roots
+                    .iter()
+                    .map(|r| assert_deterministic(&full, r))
+                    .collect();
+                for o in &outs[1..] {
+                    assert_eq!(
+                        (outs[0].code, &outs[0].stdout, &outs[0].stderr),
+                        (o.code, &o.stdout, &o.stderr),
+                        "{name} {full:?}: reordered schema"
+                    );
+                }
+            }
+        }
+    }
+    // `notlink <from> path:` on an unresolved path writes the same bytes in any listing order.
+    let written: Vec<std::collections::BTreeMap<String, String>> = [
+        (0usize, Some(1usize)),
+        (1, Some(8)),
+        (2, Some(1)),
+        (0, Some(8)),
+    ]
+    .iter()
+    .map(|&(l, threads)| {
+        let dir = tempfile::tempdir().unwrap();
+        copy_dir(&fixture_dir("resolution-paths"), dir.path());
+        let listers: [&dyn plumb::fs::Lister; 3] = [
+            &WalkdirLister,
+            &common::ShuffledLister { seed: 0x9e37_79b9 },
+            &common::ShuffledLister { seed: 42 },
+        ];
+        let out = common::run_cli(
+            &[
+                "notlink",
+                "doc-missing#retired",
+                "path:",
+                "--text",
+                "docs/retired.md",
+                "--reason",
+                "The retired guide was removed on purpose.",
+            ],
+            dir.path(),
+            listers[l],
+            threads,
+        );
+        assert_eq!(out.code, 0, "{}{}", out.stdout, out.stderr);
+        let mut t = tree(dir.path());
+        t.insert("stdout".into(), out.stdout);
+        t
+    })
+    .collect();
+    assert!(
+        written[0].values().any(|c| c.contains("docs/retired.md")
+            && c.contains("The retired guide was removed on purpose.")),
+        "notlink wrote nothing"
+    );
+    for w in &written[1..] {
+        assert_eq!(&written[0], w);
+    }
+}
