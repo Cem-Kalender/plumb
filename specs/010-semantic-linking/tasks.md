@@ -50,7 +50,7 @@ cold storage); run the lead's confidentiality grep before every commit.
 
 ## Phase 2: Foundational
 
-- [ ] T004 `crates/plumb-core/src/mentions.rs`: `pub fn matched_ranges` (research R3) returning,
+- [X] T004 `crates/plumb-core/src/mentions.rs`: `pub fn matched_ranges` (research R3) returning,
   per file and text block, the ranges consumed as address, key or path occurrences in every
   status; unit tests in the same file for an address, a key, a code-span ID (008 `code_spans`)
   and a self mention. No change to any existing output (T002 stays green).
