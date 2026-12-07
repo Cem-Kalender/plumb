@@ -1,0 +1,52 @@
+# JSON contract: semantic linking
+
+Envelope as every command (`format: 1`, `command`, `complete`, `result`). Schemas:
+`schemas/anchor.schema.json`, `related.schema.json`, `sections.schema.json` (generated, committed,
+compiled into MCP `outputSchema`). Members per data-model.md; empty lists are `[]`, absent
+optionals are omitted.
+
+## `anchor`
+
+```json
+{"address":"policy-retention#retention-periods","path":"policies/retention.md","line":13,"created":true}
+```
+
+## `related`
+
+```json
+{
+  "subject": {"address": "proc-archive", "path": "procedures/archive.md"},
+  "entries": [
+    {
+      "path": "policies/retention.md", "id": "policy-retention", "type": "policy",
+      "address": "policy-retention#retention-periods", "level": 2,
+      "heading": "Retention periods", "lines": [12, 30], "score": "0.032266",
+      "families": {
+        "lexical": {"score": "4.118200", "rank": 1, "reasons": ["tape", "cold", "storage"]},
+        "neighbourhood": {"score": "2.302585", "rank": 3, "reasons": ["reg-storage-act"]}
+      }
+    }
+  ],
+  "excluded": {"linked": 3, "notlinked": 1},
+  "omitted": 0,
+  "link_hint": {"link": "plumb link <source> <reference type> <target>",
+                "notlink": "plumb notlink proc-archive <candidate> --related --reason <why>"}
+}
+```
+
+Scores are strings with exactly 6 decimals (byte-stable formatting). An unanchored entry has
+`"address": null`, `within`, `anchor_command`.
+
+## `sections`
+
+```json
+{"segments":[{"path":"policies/retention.md","id":"policy-retention","type":"policy","level":0,
+ "heading":null,"heading_path":[],"lines":[1,11],"address":"policy-retention","prose":"…",
+ "signals":{"refs_out":[],"refs_in":[],"mentions":[],"keys":[],"terms":[]}}],"skipped":[]}
+```
+
+## `plumb.notlinks` related record
+
+```json
+{"from":"proc-archive","to":"policy-backup","kind":"related","reason":"same topic, no dependency"}
+```
