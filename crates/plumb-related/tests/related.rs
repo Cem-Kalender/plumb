@@ -150,7 +150,14 @@ fn r04_shared_anchor_name_only_is_not_listed() {
 fn r05_candidate_linked_from_the_subject_is_excluded() {
     let r = list(&corpus(), "proc-archive");
     assert!(!paths(&r).contains("policies/backup.md"));
-    assert!(r.excluded.linked >= 1);
+    // proc-archive's excluded entries with evidence: policy-backup (it implements it; shared
+    // words cold, storage, tape) and policy-disposal#shredding (R6); policy-media (R7) is
+    // counted as not related.
+    assert_eq!((r.excluded.linked, r.excluded.notlinked), (2, 1));
+    // From the other side the pair is excluded too, counted once.
+    let r = list(&corpus(), "policy-backup");
+    assert!(!paths(&r).contains("procedures/archive.md"));
+    assert_eq!((r.excluded.linked, r.excluded.notlinked), (1, 0));
 }
 
 #[test]
@@ -428,6 +435,97 @@ fn r30_heading_without_ascii_name_requires_a_name() {
     assert!(v.get("anchor_name_required").is_none(), "{v}");
 }
 
+/// R31: a reference to an entry counts as a reference to its owning section (FR-031): the pair
+/// is excluded from both sides, counted in `excluded.linked`, and absent from `--all`.
+#[test]
+fn r31_entry_reference_excludes_the_pair_from_both_sides() {
+    let c = corpus();
+    let r = list(&c, "note-sluice");
+    assert!(
+        by_address(&r, "note-decisions#log").is_none(),
+        "{:?}",
+        paths(&r)
+    );
+    assert!(!paths(&r).contains("notes/decisions.md"), "{:?}", paths(&r));
+    assert_eq!((r.excluded.linked, r.excluded.notlinked), (1, 0));
+    for subject in ["note-decisions", "note-decisions#log"] {
+        let r = list(&c, subject);
+        assert!(
+            !paths(&r).contains("notes/sluice.md"),
+            "{subject}: {:?}",
+            paths(&r)
+        );
+        assert_eq!(
+            (r.excluded.linked, r.excluded.notlinked),
+            (1, 0),
+            "{subject}"
+        );
+    }
+    let all = related_all(&c, Some(1000)).result;
+    assert!(!all.pairs.iter().any(|p| {
+        let k = [p.subject.path.as_str(), p.candidate.path.as_str()];
+        k.contains(&"notes/sluice.md") && k.contains(&"notes/decisions.md")
+    }));
+}
+
+/// FR-032: the lexical family's own score is BM25 as specified (k1 = 1.2, b = 0.75, IDF
+/// `ln(1 + (N − df + 0.5)/(df + 0.5))`). Values computed independently from the fixture's
+/// words (N = 66 segments, avgdl = 336/66) by a separate script, not by this code.
+#[test]
+fn lexical_scores_are_bm25_by_the_formula() {
+    let c = corpus();
+    let score = |subject: &str, e: Option<&RelatedEntry>| -> String {
+        let e = e.unwrap_or_else(|| panic!("{subject}"));
+        e.families.lexical.as_ref().unwrap().score.clone()
+    };
+    let hold = list(&c, "note-hold");
+    assert_eq!(
+        score("hold", unanchored(&hold, "policies/retention.md", 18)),
+        "6.625202"
+    );
+    let a = list(&c, "proc-archive");
+    assert_eq!(
+        score("brief", unanchored(&a, "notes/brief.md", 9)),
+        "7.500574"
+    );
+    assert_eq!(
+        score(
+            "periods",
+            by_address(&a, "policy-retention#retention-periods")
+        ),
+        "7.171754"
+    );
+    assert_eq!(
+        score("head", by_address(&a, "policy-retention")),
+        "5.107945"
+    );
+    assert_eq!(
+        score("offsite", unanchored(&a, "policies/retention.md", 14)),
+        "2.816097"
+    );
+}
+
+/// FR-033: a constraint gives its evidence once (2), also when both ends have the same type.
+#[test]
+fn same_type_constraint_counts_once() {
+    let schema = plumb_core::schema::parse_schema(
+        "schema_version = 1\n\n[doc_types.rule]\ndescription = \"A rule.\"\nid_prefix = \"rule\"\n[doc_types.rule.fields.title]\ndescription = \"Title.\"\nrequired = true\nkind = \"string\"\n\n[ref_types.requires]\ndescription = \"Needs.\"\nclass = \"hard\"\n\n[[constraints]]\ndescription = \"Every rule requires a rule.\"\nfrom = \"rule\"\nto = \"rule\"\nselector = \"requires\"\nmin = 1\n",
+    )
+    .unwrap();
+    let mut c = Corpus::new(schema);
+    for (path, id) in [("rules/a.md", "rule-a"), ("rules/b.md", "rule-b")] {
+        c.insert_file(
+            RelPath::new(path).unwrap(),
+            &format!("---\nid: {id}\ntype: rule\ntitle: T\n---\n\nText.\n"),
+        );
+    }
+    let r = list(&c, "rule-a");
+    let e = by_address(&r, "rule-b").expect("listed");
+    let f = e.families.schema.as_ref().expect("schema evidence");
+    assert_eq!(f.score, "2.000000");
+    assert_eq!(f.reasons, ["rule → rule min 1 requires: rule-a has 0"]);
+}
+
 #[test]
 fn r22_subject_without_prose_or_structure_has_an_empty_list() {
     let r = list(&corpus(), "note-empty");
@@ -598,7 +696,8 @@ fn r27_all_omits_linked_and_rejected_pairs() {
             "{a} {b}"
         );
     }
-    assert_eq!((all.excluded.linked, all.excluded.notlinked), (4, 2));
+    // R27 pairs (4 linked, 2 not related) and R31 (sluice and decisions, each side once).
+    assert_eq!((all.excluded.linked, all.excluded.notlinked), (6, 2));
 }
 
 /// The families of an entry as `expected/related.json` writes them (lexical reasons sorted).

@@ -330,7 +330,10 @@ shipped skill stays under the cap.
   `anchor_command` (US1), then `plumb link` with section addresses where only that part matters.
 - **FR-024**: A rejected candidate MUST be recorded with `plumb notlink <subject> <candidate>
   --related --reason <why>` (D2), so no agent proposes it again; both addresses must resolve
-  (else `notlink.unknown`), the pair need not be currently listed.
+  (else `notlink.unknown`), the pair need not be currently listed. A pair already recorded, in
+  either order and whatever the reason, is refused (`notlink.already-dismissed`, as the mention
+  form); so is a pair `related` can never list: an item with itself, or a document or section
+  with a node inside it (`notlink.never-listed`). Nothing is written on a refusal.
 - **FR-025**: Reading budget priority MUST be stated: the subject's own candidates first; then
   documents `plumb coverage` reports as gaps; then hubs (most incoming references in `plumb
   graph`); stop when the user's budget or the candidate list is exhausted, and report what was
@@ -365,7 +368,9 @@ with fixed tie-breaks.
   declared reference in the graph connects the subject, a node enclosing it or a node inside it
   with the candidate's node or a node enclosing it, in either direction (003's linked rule
   applied both ways; a candidate's node is its anchored section, else its `within`), or a
-  `related` not-a-link record names such a pair in either order.
+  `related` not-a-link record names such a pair in either order. Every node counts as the node
+  of the segment holding it, for exclusion and for every family's evidence alike (one mapping):
+  an entry counts as its owning section or document.
 - **FR-032**: **lexical**: an inverted index over the words of every segment's prose. A word whose
   document frequency (segments containing it) exceeds half the segments is a stop word and is
   not indexed. A segment whose folded word sequence equals that of a segment in another document
@@ -381,7 +386,8 @@ with fixed tie-breaks.
   in-degree resp. out-degree). **schema**: a `min` constraint (001) from the subject's type to
   the candidate's type or back that is unmet: the constrained side has fewer references matching
   the constraint's selector (reference type or class) to documents of the other type than
-  `min` (a coverage gap); score 2. A met constraint gives no schema evidence: it says nothing
+  `min` (a coverage gap); score 2 per such constraint, counted once whatever the direction
+  (also when both types are the same: the subject as the constrained side first). A met constraint gives no schema evidence: it says nothing
   about which document is missing, and it would list every document of the other type for
   every subject. Anchor names, IDs and link destinations are never words; they enter only through
   these families.
@@ -446,6 +452,7 @@ with fixed tie-breaks.
 | R28 | `--all` with a subject argument | `related.usage`, exit 2 |
 | R29 | `min = 1` constraint subject type → candidate type, met | no `schema` evidence (not listed by it) |
 | R30 | unanchored candidate whose heading has a non-ASCII letter (`## Übersicht`) | `anchor_command: null`, `anchor_name_required: true`; `plumb anchor --anchor x -- <within> Übersicht` succeeds |
+| R31 | candidate's document references an entry (`note-decisions@D1`) of the subject's anchored section | excluded from both sides, counted in `excluded.linked`, absent from `--all` |
 
 ### US4: section export
 

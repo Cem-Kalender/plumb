@@ -1041,3 +1041,65 @@ fn related_record_is_ignored_by_mention_readers_and_pruned_only_when_unresolved(
     );
     assert!(!read(dir.path(), "plumb.notlinks").contains("\"related\""));
 }
+
+/// 010 review 1 (FR-024): `notlink --related` refuses a pair already recorded, in either order
+/// and whatever the reason (`notlink.already-dismissed`, as the mention form), and a pair
+/// `plumb related` can never list: an item with itself, or a document or section with a section
+/// inside it (`notlink.never-listed`). Nothing is written. Two sections of one document are a
+/// pair (a section subject lists its document's other sections).
+#[test]
+fn related_record_refuses_recorded_self_and_contained_pairs() {
+    let dir = corpus("notlinks-basic");
+    let add = |a: &str, b: &str, reason: &str| {
+        plumb(
+            &[
+                "--format",
+                "json",
+                "notlink",
+                a,
+                b,
+                "--related",
+                "--reason",
+                reason,
+            ],
+            dir.path(),
+        )
+    };
+    let out = add("policies-access", "def-glossary", "same topic");
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let after_first = read(dir.path(), "plumb.notlinks");
+    for (a, b, reason) in [
+        ("policies-access", "def-glossary", "same topic"),
+        ("policies-access", "def-glossary", "another reason"),
+        ("def-glossary", "policies-access", "same topic"),
+        ("def-glossary", "policies-access", "another reason"),
+    ] {
+        let out = add(a, b, reason);
+        assert_eq!(out.code, 1, "{a} {b}: {}", out.stdout);
+        let v = json_of(&out);
+        assert_eq!(
+            v["result"]["refused"]["code"], "notlink.already-dismissed",
+            "{a} {b}"
+        );
+        let msg = v["result"]["refused"]["message"].as_str().unwrap();
+        assert!(msg.contains("already recorded as not related"), "{msg}");
+        assert_eq!(read(dir.path(), "plumb.notlinks"), after_first);
+    }
+    for (a, b) in [
+        ("policies-access", "policies-access"),
+        ("policies-access#scope", "policies-access#scope"),
+        ("policies-access", "policies-access#scope"),
+        ("policies-access#scope", "policies-access"),
+    ] {
+        let out = add(a, b, "x");
+        assert_eq!(out.code, 1, "{a} {b}: {}", out.stdout);
+        assert_eq!(
+            json_of(&out)["result"]["refused"]["code"],
+            "notlink.never-listed",
+            "{a} {b}"
+        );
+        assert_eq!(read(dir.path(), "plumb.notlinks"), after_first);
+    }
+    let out = add("policies-retention#scope", "policies-retention#terms", "x");
+    assert_eq!(out.code, 0, "{}", out.stdout);
+}

@@ -89,15 +89,10 @@ fn json_golden_of_an_unanchored_entry() {
     let (_t, kb) = project();
     let o = plumb(&kb, true, &["related", "note-hold"]);
     assert_eq!(o.code, 0);
-    let mut v = json_of(&o);
-    // The family's own score is BM25 (checked for format here, by value in the library tests).
-    let score = v["result"]["entries"][0]["families"]["lexical"]["score"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    let (int, frac) = score.split_once('.').unwrap();
-    assert!(!int.is_empty() && frac.len() == 6, "{score}");
-    v["result"]["entries"][0]["families"]["lexical"]["score"] = json!("<bm25>");
+    let v = json_of(&o);
+    // The family's own score: BM25 of `hold` and `litigation` (k1 = 1.2, b = 0.75; N = 66,
+    // avgdl = 336/66; computed independently of this code, see the library test
+    // `lexical_scores_are_bm25_by_the_formula`).
     let want = json!({
         "plumb_format": 1,
         "command": "related",
@@ -117,7 +112,7 @@ fn json_golden_of_an_unanchored_entry() {
                 "anchor_command": "plumb anchor --line 18 -- policy-retention Exceptions",
                 "score": "0.016393",
                 "families": {
-                    "lexical": {"score": "<bm25>", "rank": 1, "reasons": ["hold", "litigation"]}
+                    "lexical": {"score": "6.625202", "rank": 1, "reasons": ["hold", "litigation"]}
                 }
             }],
             "excluded": {"linked": 0, "notlinked": 0},
@@ -213,7 +208,7 @@ fn all_text_golden() {
         + "   mention #1: key \"E4\" at notes/dunning.md:7   vocabulary #1: E4\n"
         + "3  0.032522  notes/invoices.md (note-invoices) → policies/exceptions.md  policy-exceptions\n"
         + "   mention #1: key \"E4\" at notes/invoices.md:7   vocabulary #2: E4\n"
-        + "excluded: 4 linked, 2 not related   omitted: 18\n"
+        + "excluded: 6 linked, 2 not related   omitted: 18\n"
         + LINK
         + "reject:  plumb notlink <subject> <candidate> --related --reason <why>\n";
     assert_eq!(o.stdout, want);

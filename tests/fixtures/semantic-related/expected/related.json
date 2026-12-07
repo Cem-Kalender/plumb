@@ -56,6 +56,7 @@
     "excluded": {"linked": 0, "notlinked": 0}
   },
   "note-code": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
+  "note-decisions": {"entries": [], "excluded": {"linked": 1, "notlinked": 0}},
   "note-delta": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
   "note-gamma": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
   "note-dunning": {
@@ -115,6 +116,7 @@
     ],
     "excluded": {"linked": 0, "notlinked": 0}
   },
+  "note-sluice": {"entries": [], "excluded": {"linked": 1, "notlinked": 0}},
   "note-walrus": {"entries": [], "excluded": {"linked": 0, "notlinked": 0}},
   "policy-backup": {
     "entries": [

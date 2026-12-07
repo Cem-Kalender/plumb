@@ -1,5 +1,5 @@
 {
-  "_comment": "010 T014, written by hand: `plumb related --all` lists exactly these unordered document pairs (each once), with the excluded entries summed over all subjects (proc-archive: policy-backup and policy-disposal#shredding linked, policy-media not related; policy-backup and policy-disposal: proc-archive linked; policy-media: proc-archive not related). `winners` are pairs whose two directions tie, so the subject path sorting first wins (R26).",
+  "_comment": "010 T014, written by hand: `plumb related --all` lists exactly these unordered document pairs (each once), with the excluded entries summed over all subjects (proc-archive: policy-backup and policy-disposal#shredding linked, policy-media not related; policy-backup and policy-disposal: proc-archive linked; policy-media: proc-archive not related; note-sluice and note-decisions: each other, linked through the entry note-decisions@D1, R31). `winners` are pairs whose two directions tie, so the subject path sorting first wins (R26).",
   "pairs": [
     ["checklists/onboarding.md", "standards/crypto.md"],
     ["checklists/onboarding.md", "standards/security.md"],
@@ -23,7 +23,7 @@
     ["policies/retention.md", "procedures/archive.md"],
     ["regulations/vault-act.md", "rules/payment-terms.md"]
   ],
-  "excluded": {"linked": 4, "notlinked": 2},
+  "excluded": {"linked": 6, "notlinked": 2},
   "winners": [
     {"subject": "notes/cjk-a.md", "candidate": "note-cjk-b"},
     {"subject": "notes/dunning.md", "candidate": "note-invoices"},

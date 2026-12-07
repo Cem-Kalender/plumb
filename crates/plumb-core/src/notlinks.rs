@@ -862,4 +862,29 @@ mod tests {
             )
         );
     }
+
+    /// 010 review 1: a conflict of two related records names a pair, not a mention.
+    #[test]
+    fn related_conflict_names_the_pair() {
+        let text = format!(
+            "{H}\n{{\"from\":\"a\",\"to\":\"b\",\"kind\":\"related\",\"reason\":\"r1\"}}\n{{\"from\":\"a\",\"to\":\"b\",\"kind\":\"related\",\"reason\":\"r2\"}}\n{{\"from\":\"c\",\"to\":\"d\",\"text\":\"t\",\"reason\":\"r1\"}}\n{{\"from\":\"c\",\"to\":\"d\",\"text\":\"t\",\"reason\":\"r2\"}}\n"
+        );
+        let p: Vec<String> = problems(&text)
+            .into_iter()
+            .filter(|p| p.code == "notlinks.conflict")
+            .map(|p| p.message)
+            .collect();
+        assert_eq!(p.len(), 2, "{p:?}");
+        assert!(
+            p[0].contains("lines 2, 3 record the same related pair"),
+            "{}",
+            p[0]
+        );
+        assert!(!p[0].contains("mention"), "{}", p[0]);
+        assert!(
+            p[1].contains("lines 4, 5 record the same mention"),
+            "{}",
+            p[1]
+        );
+    }
 }

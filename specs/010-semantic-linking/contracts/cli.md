@@ -99,8 +99,11 @@ reject:  plumb notlink <subject> <candidate> --related --reason <why>
 ## `plumb notlink <a> <b> --related --reason <why>`
 
 - Records that `a` and `b` are not related (either order excludes the pair in `related`).
-- Refused: `notlink.unknown` when an address does not resolve; `--text` with `--related` is a
-  usage error (exit 2).
+- Refused (exit 1, nothing written): `notlink.unknown` when an address does not resolve;
+  `notlink.already-dismissed` when the pair is already recorded, in either order, whatever the
+  reason; `notlink.never-listed` when the two are the same item or one contains the other (a
+  document and its section, a section and a section inside it): `plumb related` never lists
+  such a pair. `--text` with `--related` is a usage error (exit 2).
 
 ## MCP tools
 

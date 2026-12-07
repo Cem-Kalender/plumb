@@ -98,3 +98,9 @@ addresses = "see-also"
 description = "Exceptions, defined in the exceptions policy. Cite one by its key, for example E4."
 pattern = "E[1-9][0-9]*"
 registers = ["policy-exceptions"]
+
+[numberings.dec]
+description = "Decisions, one table row each. Address one decision as note-decisions@D1."
+pattern = "D[1-9][0-9]*"
+registers = ["note-decisions"]
+entries = true
