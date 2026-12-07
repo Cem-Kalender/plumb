@@ -376,14 +376,31 @@ fn mcp_anchor_equals_the_cli() {
     }
 }
 
-/// `sh -c <command>` in `kb` with the built `plumb` first on `PATH`.
-fn sh(kb: &Path, command: &str) -> std::process::Output {
+/// The shells the printed commands are run in: `sh` always, `bash` and `zsh` when present
+/// (zsh is the macOS default and expands a word starting with `=`).
+fn shells() -> Vec<&'static str> {
+    let shells: Vec<&str> = ["sh", "bash", "zsh"]
+        .into_iter()
+        .filter(|s| {
+            std::process::Command::new(s)
+                .args(["-c", "true"])
+                .output()
+                .is_ok_and(|o| o.status.success())
+        })
+        .collect();
+    assert!(shells.contains(&"sh"));
+    eprintln!("printed commands run in: {}", shells.join(", "));
+    shells
+}
+
+/// `<shell> -c <command>` in `kb` with the built `plumb` first on `PATH`.
+fn run_in(shell: &str, kb: &Path, command: &str) -> std::process::Output {
     let bin = Path::new(env!("CARGO_BIN_EXE_plumb")).parent().unwrap();
     let path = std::env::join_paths(std::iter::once(bin.to_path_buf()).chain(
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
     ))
     .unwrap();
-    std::process::Command::new("sh")
+    std::process::Command::new(shell)
         .arg("-c")
         .arg(command)
         .current_dir(kb)
@@ -392,15 +409,21 @@ fn sh(kb: &Path, command: &str) -> std::process::Output {
         .unwrap()
 }
 
-/// Review 010-us1-1 item 1: every printed `plumb anchor` command runs as printed, whatever the
-/// heading text: options, then `--`, then scope and heading, a word starting with `-` or `#`
-/// quoted. Two headings `-v`, two `#tags` and two with a quote and a space give candidate
-/// commands (text and JSON); each runs through `sh -c` and anchors its heading.
+/// Review 010-us1-1 item 1 and 010-us1-2 item 1: every printed `plumb anchor` command runs as
+/// printed, whatever the heading text: options, then `--`, then scope and heading, a word
+/// plain only when it starts with an ASCII letter or digit, `.` or `/`. Two headings each of
+/// `-v`, `#tags`, `=x`, `~x`, `!x` and one with a quote and a space give candidate commands
+/// (text and JSON equal); each runs in every present shell (sh, bash, zsh) on the file as
+/// printed and anchors its heading.
 #[test]
 fn printed_commands_run_as_printed() {
+    let shells = shells();
     for (heading, first) in [
         ("-v", "plumb anchor --line 9 -- policy-odd '-v'"),
         ("#tags", "plumb anchor --line 9 -- policy-odd '#tags'"),
+        ("=x", "plumb anchor --line 9 -- policy-odd '=x'"),
+        ("~x", "plumb anchor --line 9 -- policy-odd '~x'"),
+        ("!x", "plumb anchor --line 9 -- policy-odd '!x'"),
         (
             "it's -x",
             "plumb anchor --line 9 -- policy-odd 'it'\\''s -x'",
@@ -425,21 +448,26 @@ fn printed_commands_run_as_printed() {
         assert_eq!(text, json, "{heading}");
         assert_eq!(text[0], first, "{heading}");
         assert_eq!(text.len(), 2, "{heading}");
-        for (c, line) in text.iter().zip([10, 14]) {
-            // Each candidate as printed, on the file as it was printed for.
-            std::fs::write(kb.join("policies/odd.md"), &odd).unwrap();
-            let out = sh(&kb, c);
-            let stdout = String::from_utf8_lossy(&out.stdout);
-            assert!(
-                out.status.success(),
-                "{c}: {stdout}{}",
-                String::from_utf8_lossy(&out.stderr)
-            );
-            assert!(stdout.starts_with("anchored policy-odd#"), "{c}: {stdout}");
-            assert!(
-                stdout.contains(&format!("(policies/odd.md:{line})")),
-                "{c}: {stdout}"
-            );
+        for shell in &shells {
+            for (c, line) in text.iter().zip([10, 14]) {
+                // Each candidate as printed, on the file as it was printed for.
+                std::fs::write(kb.join("policies/odd.md"), &odd).unwrap();
+                let out = run_in(shell, &kb, c);
+                let stdout = String::from_utf8_lossy(&out.stdout);
+                assert!(
+                    out.status.success(),
+                    "{shell}: {c}: {stdout}{}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
+                assert!(
+                    stdout.starts_with("anchored policy-odd#"),
+                    "{shell}: {c}: {stdout}"
+                );
+                assert!(
+                    stdout.contains(&format!("(policies/odd.md:{line})")),
+                    "{shell}: {c}: {stdout}"
+                );
+            }
         }
     }
 }
@@ -465,12 +493,20 @@ fn no_heading_hint_runs_as_printed() {
         .find("plumb anchor")
         .unwrap_or_else(|| panic!("no command in {hint}"))..];
     assert_eq!(c, "plumb anchor -- policy-odd '-verbose mode'");
-    let out = sh(&kb, c);
-    assert!(
-        out.status.success(),
-        "{c}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    for shell in shells() {
+        let out = run_in(shell, &kb, c);
+        assert!(
+            out.status.success(),
+            "{shell}: {c}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        std::fs::write(
+            kb.join("policies/odd.md"),
+            "---\nid: policy-odd\ntype: policy\ntitle: Odd headings\n---\n\n# Odd headings\n\n\
+             ## -verbose mode\n\nText.\n",
+        )
+        .unwrap();
+    }
 }
 
 /// Row A15 with `[anchor] max_len = 10` (below FR-004's 48): the long heading's name is cut to

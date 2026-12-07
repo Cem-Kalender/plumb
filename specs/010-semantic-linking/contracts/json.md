@@ -8,7 +8,7 @@ optionals are omitted.
 ## `anchor`
 
 ```json
-{"address":"policy-retention#retention-periods","path":"policies/retention.md","line":13,"created":true}
+{"address":"policy-retention#retention-periods","path":"policies/retention.md","line":12,"created":true}
 ```
 
 ## `related`

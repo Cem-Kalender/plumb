@@ -35,6 +35,7 @@ use crate::heading_names::title;
 use crate::model::{Address, RelPath, is_slug};
 use crate::parse::Document;
 use crate::parse::lines::LineIndex;
+use crate::parse::markdown::{container_end, container_start};
 use crate::validate::validate_parsed;
 use crate::{Corpus, InputError, Parsed};
 
@@ -113,6 +114,7 @@ pub const NAME_MAX: usize = 48;
 
 const NO_DOCUMENT: &str = "anchor.no-document";
 const NO_HEADING: &str = "anchor.no-heading";
+const DUPLICATE: &str = "anchor.duplicate";
 const AMBIGUOUS: &str = "anchor.ambiguous-heading";
 const NOT_A_SECTION: &str = "anchor.not-a-section";
 const NAME_REQUIRED: &str = "anchor.name-required";
@@ -211,35 +213,23 @@ fn headings(text: &str, managed: Option<&Range<usize>>) -> Vec<Head> {
                     String::new(),
                 ));
             }
-            Event::Start(
-                Tag::BlockQuote(_)
-                | Tag::List(_)
-                | Tag::Item
-                | Tag::FootnoteDefinition(_)
-                | Tag::DefinitionList
-                | Tag::DefinitionListTitle
-                | Tag::DefinitionListDefinition,
-            ) => containers += 1,
-            Event::End(
-                TagEnd::BlockQuote(_)
-                | TagEnd::List(_)
-                | TagEnd::Item
-                | TagEnd::FootnoteDefinition
-                | TagEnd::DefinitionList
-                | TagEnd::DefinitionListTitle
-                | TagEnd::DefinitionListDefinition,
-            ) => containers = containers.saturating_sub(1),
+            Event::Start(container_start!()) => containers += 1,
+            Event::End(container_end!()) => containers = containers.saturating_sub(1),
             _ => {}
         }
     }
     out
 }
 
-/// A word of a shell command line: plain when every byte is in `[A-Za-z0-9#/._:=@+-]` and the
-/// first is not `#` or `-` (a comment or an option), single-quoted otherwise.
+/// A word of a shell command line: plain only when its first byte is an ASCII letter or digit,
+/// `.` or `/` and every other byte is in `[A-Za-z0-9#/._:=@+-]`; single-quoted otherwise (`'`
+/// as `'\''`). No plain word can then start an option, a comment or any shell expansion (`~`,
+/// zsh's `=`, `!` history), in sh, bash or zsh.
 fn shell_word(s: &str) -> String {
-    let plain = !s.is_empty()
-        && !s.starts_with(['#', '-'])
+    let plain = s
+        .bytes()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'/')
         && s.bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"#/._:=@+-".contains(&c));
     if plain {
@@ -474,6 +464,23 @@ fn plan(
     // FR-003: an anchored heading is reported, never changed.
     if let Some(s) = d.sections.iter().find(|s| s.heading_line == h.line) {
         let address = Address::section(id, &s.anchor).to_string();
+        // FR-003: an anchor another marker of the file also declares names no one section.
+        let twice = d
+            .sections
+            .iter()
+            .any(|o| o.anchor == s.anchor && o.anchor_line != s.anchor_line);
+        if twice {
+            return Err(refusal(
+                DUPLICATE,
+                Some(path),
+                Some(s.anchor_line),
+                s.anchor.as_str(),
+                format!(
+                    "another marker of {path} also declares the anchor `{}`, so `{address}` names no one section; rename one of the two markers in the file, then rerun",
+                    s.anchor.as_str()
+                ),
+            ));
+        }
         if let Some(a) = req.anchor.filter(|a| *a != s.anchor.as_str()) {
             return Err(refusal(
                 EXISTS,
@@ -538,7 +545,7 @@ fn plan(
                             .map(|x| x.line)
                     });
                 return Err(refusal(
-                    "anchor.duplicate",
+                    DUPLICATE,
                     Some(path),
                     line,
                     a,

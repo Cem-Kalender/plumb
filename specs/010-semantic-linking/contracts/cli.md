@@ -6,7 +6,7 @@ Every command takes `--format text|json` (default text) and the global `--root`.
 ## `plumb anchor <scope> <heading> [--line <n>] [--anchor <name>]`
 
 - `scope`: corpus file path, document ID or section address.
-- Text output: `anchored policy-retention#retention-periods (policies/retention.md:13)` or
+- Text output: `anchored policy-retention#retention-periods (policies/retention.md:12)` or
   `already anchored: policy-retention#retention`; refusal: `refused: <rule> <path>:<line>
   "<value>"` plus the hint or the candidate commands.
 - Writes only the one marker line (spec FR-006).
@@ -14,8 +14,9 @@ Every command takes `--format text|json` (default text) and the global `--root`.
   closest-heading hint of `anchor.no-heading`, the `anchor:` line of `plumb related`, text and
   JSON alike) has one form: the options first, then `--`, then the scope and the heading:
   `plumb anchor [--line <n>] [--anchor <name>] -- <scope> <heading>`. A word is printed plain
-  when every byte is in `[A-Za-z0-9#/._:=@+-]` and it does not start with `#` or `-`, else
-  single-quoted (`'` as `'\''`), so the command runs as printed whatever the heading text. MCP
+  only when its first byte is an ASCII letter or digit, `.` or `/` and every other byte is in
+  `[A-Za-z0-9#/._:=@+-]`; every other word is single-quoted (`'` as `'\''`), so the command
+  runs as printed in sh, bash and zsh whatever the heading text. MCP
   `anchor` passes the same argv (`--line=<n>`, `--anchor=<name>`, `--`, scope, heading).
 
 | Refusal | When |
@@ -29,6 +30,7 @@ Every command takes `--format text|json` (default text) and the global `--root`.
 | `anchor.format` / `anchor.duplicate` | `--anchor` invalid / already in the file |
 | `anchor.format` | the heading already has a marker whose anchor is invalid (at that marker's line, the anchor as written) |
 | `anchor.exists` | already anchored and `--anchor` names another value |
+| `anchor.duplicate` | the heading's anchor is declared by another marker of the file too (at the heading's marker line; hint: rename one of the two markers) |
 | the finding's own rule | the anchor would introduce a validation finding (e.g. `constraint.forbid` when it activates a reference a constraint forbids) |
 
 - General rule: a validation finding that the edit would introduce (compared with `validate`
