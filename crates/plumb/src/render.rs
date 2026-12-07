@@ -243,18 +243,28 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
         ));
     }
     for a in &r.ambiguous_names {
-        // 008 FR-031: the heading source's entry is carried by sections.
+        // 008 FR-031: the heading source's entry is carried by sections; in a set mixing
+        // sections and documents each entry also names the items of the other sources.
         let docs: Vec<&str> = a
             .documents
             .iter()
             .chain(&a.sections)
             .map(|d| d.as_str())
             .collect();
+        let others: Vec<&str> = a.others.iter().map(|d| d.as_str()).collect();
         lines.push(format!(
-            "ambiguous name `{}` (field {}): carried by {}; never matched",
+            "ambiguous name `{}` (field {}): carried by {}{}; never matched",
             esc(&a.name),
             esc(&a.field),
-            docs.join(", ")
+            docs.join(", "),
+            if others.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " and, through another name source, by {}",
+                    others.join(", ")
+                )
+            }
         ));
     }
     // 006 FR-034, FR-036: undefined citations, then keys defined in several registers in scope.

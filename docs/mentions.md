@@ -530,7 +530,9 @@ markers removed), whitespace runs as one space, trimmed. When the heading define
 numbering with the `heading` form, the key and the characters after it that are not letters or
 digits are removed: `## 8.2 Storage limits` is titled "Storage limits", `## ADR-12: Use one
 database` "Use one database", and `## ADR-12` carries no name. A heading without an anchor, or
-whose anchor is declared twice, carries none.
+whose anchor is declared twice, carries none. A title is matched in text, where code spans are
+not read: a title holding inline code (``## The `retry` limit``) is matched only where it is
+written without backticks ("the retry limit").
 
 A title is matched like any name (same boundaries, the entry's `case`) and resolved among every
 item that carries the text in scope of the mentioning file, documents through name fields and
@@ -565,8 +567,8 @@ is an ambiguous key (see [Numberings](#numberings); 008's `binds` narrows where 
 keys are meant).
 
 **Code spans.** With `[mentions] code_spans = true`, a code span whose content (spaces around
-it removed) is not a path that resolves (a path mention, or a path naming the file itself) is
-matched for addresses, keys, names, section titles and terms as one text; a match counts only
+it removed) does not name a corpus file as a path (a path mention, the file itself, or a corpus
+file without a usable ID such as `CHANGES.md`) is matched for addresses, keys, names, section titles and terms as one text; a match counts only
 when it covers the whole content, positioned at the content's start, with the usual tie order
 (address, key, name, term). So `` `rule-payment-terms` ``, `` ` ADR-12 ` `` and `` `Billing
 API` `` are mentions; `` `see ADR-12` `` and `` `ADR-12a` `` are not; `` `docs/decisions.md` ``

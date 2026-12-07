@@ -157,7 +157,8 @@ FR-006 and rows P1–P25). US2 implementation may start.
   S1–S10 and the schema errors of the two keys, failing first; guide `mention_kinds` and
   code-span sentence (CLI and MCP); CLI golden in
   `crates/plumb/tests/cli_resolution_titles.rs`.
-- [x] T027 [US4] `NameSource::Headings`, `MentionsConfig.code_spans`: types and parsing.
+- [x] T027 [US4] `MentionsConfig.headings: Option<HeadingNames>`, `MentionsConfig.code_spans`:
+  types and parsing.
 - [x] T028 [US4] `heading_names.rs` titles; section carriers in `MentionIndex`; resolution with
   own-document sections first; `ambiguous_names` `#heading` and `sections` (FR-030–FR-032).
 - [x] T029 [US4] Whole-content code-span matching in the scan (FR-033); guide text for `headings`

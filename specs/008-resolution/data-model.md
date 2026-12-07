@@ -40,8 +40,9 @@ formats unchanged.
 
 | Item | Meaning |
 |------|---------|
-| `NameSource` | enum: `Field { field, scope, case }` (006) or `Headings { scope, case }` |
+| `MentionsConfig.headings: Option<HeadingNames { scope, case }>` | NEW; the `{ headings = true }` entry of `names` (`None` without one); the field sources stay `MentionsConfig.names: Vec<NameSource>` (006), unchanged |
 | `MentionsConfig.code_spans: bool` | NEW, default `false` |
 | `heading_names.rs` (NEW) `title(heading, defined_key) -> Option<String>` | contracts/syntax.md |
-| `MentionIndex` name carriers | `(doc, source, section: Option<u32>)` |
+| `MentionIndex` name carriers | `(doc, source, section: Option<usize>)`; the heading source's index is `names.len()` |
+| `ScopeGroups`, `NameRes` | mentioning documents grouped by name-source scope membership; a value's candidate set computed once per group, the own-document case derived from it (FR-031, research R7) |
 | `AmbiguousName.sections: Vec<Address>` | NEW, skipped when empty; the heading source's entry (`field` `#heading`) |

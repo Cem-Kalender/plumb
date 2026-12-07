@@ -45,7 +45,7 @@ notes/spans.md:12:15  note-spans names doc-decisions (path), no declared referen
   or record as not a link:  plumb notlink note-spans doc-decisions --text docs/decisions.md --reason '<why it is not a link>'
 ambiguous name `Archive rules` (field #heading): carried by policy-archive#rules, policy-ledger#rules; never matched
 ambiguous name `Exceptions` (field #heading): carried by policy-ledger#exceptions-close, policy-ledger#exceptions-intake; never matched
-ambiguous name `Month-end close` (field #heading): carried by policy-ledger#close; never matched
-ambiguous name `Month-end close` (field code): carried by rule-close; never matched
+ambiguous name `Month-end close` (field #heading): carried by policy-ledger#close and, through another name source, by rule-close; never matched
+ambiguous name `Month-end close` (field code): carried by rule-close and, through another name source, by policy-ledger#close; never matched
 ambiguous key `8.2` (numbering section): defined in spec-backup#schedule, spec-network#caps, spec-storage#limits; never matched
 10 unlinked mentions (0 linked, 0 marked). Mentions are advisory: they never fail validate, check, lock or CI.

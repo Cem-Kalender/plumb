@@ -671,3 +671,121 @@ fn guide_names_section_titles_and_code_spans() {
         assert!(!only.contains("for IDs and names"), "{access:?}");
     }
 }
+
+// --- Review follow-ups -----------------------------------------------------------------------
+
+/// FR-033 with US3: inside code spans, key citations follow the bindings and the strict rule
+/// like any citation (the `resolution-keys` fixture, `variants/strict.toml` plus `code_spans =
+/// true`, its citations of rows K2, K4, K6 and K12 written as code spans).
+#[test]
+fn us3_bindings_and_strict_ambiguity_apply_inside_code_spans() {
+    let mut f = layered_files("resolution-keys", None);
+    let strict = f["variants/strict.toml"].replace(
+        "[mentions]\naddresses = \"see-also\"\n",
+        "[mentions]\naddresses = \"see-also\"\ncode_spans = true\n",
+    );
+    assert!(strict.contains("code_spans = true"));
+    f.insert("plumb.toml".into(), strict);
+    let mut edit = |path: &str, from: &str, to: &str| {
+        let t = f[path].clone();
+        assert!(t.contains(from), "{path}: {from}");
+        f.insert(path.into(), t.replacen(from, to, 1));
+    };
+    edit(
+        "procedures/intake.md",
+        "After E4 the owner",
+        "After `E4` the owner",
+    );
+    edit("procedures/intake.md", "follows E4 of", "follows `E4` of");
+    edit(
+        "policies/escalation.md",
+        "starts at E2 of",
+        "starts at `E2` of",
+    );
+    edit(
+        "policies/billing.md",
+        "satisfies B7 before",
+        "satisfies `B7` before",
+    );
+    let c = corpus_from_files(&f);
+    let r = all_mentions(&c);
+    let one = |file: &str, line: u64, column: u64| {
+        let here = at(&r, "entries", file, line, column);
+        assert_eq!(here.len(), 1, "{file}:{line}:{column}: {}", r["entries"]);
+        (
+            here[0]["kind"].as_str().unwrap().to_string(),
+            here[0]["source"].as_str().unwrap().to_string(),
+            here[0]["target"].as_str().unwrap().to_string(),
+        )
+    };
+    // K4: `exc` binds the section, so `E4` there is the exceptions register's.
+    assert_eq!(
+        one("procedures/intake.md", 20, 55),
+        (
+            "key".into(),
+            "procedure-intake#external-references".into(),
+            "exceptions-register".into()
+        )
+    );
+    // K12: `intake-steps` binds `policies/escalation.md`.
+    assert_eq!(
+        one("policies/escalation.md", 7, 26),
+        (
+            "key".into(),
+            "policy-escalation".into(),
+            "procedure-intake".into()
+        )
+    );
+    // K2: the procedure's own step, not reported.
+    assert!(at(&r, "entries", "procedures/intake.md", 15, 8).is_empty());
+    assert!(at(&r, "undefined", "procedures/intake.md", 15, 8).is_empty());
+    // K6/K7: `B7` is ambiguous and, with `ambiguous = "finding"` on `ops-b`, a finding.
+    assert!(at(&r, "entries", "policies/billing.md", 7, 26).is_empty());
+    let found: Vec<(String, String, u32)> = validate(&c)
+        .result
+        .findings
+        .iter()
+        .map(|f| {
+            (
+                f.rule.as_str().to_string(),
+                f.path.as_str().to_string(),
+                f.line,
+            )
+        })
+        .collect();
+    assert!(
+        found.contains(&(
+            "citation.ambiguous".to_string(),
+            "policies/billing.md".to_string(),
+            7
+        )),
+        "{found:?}"
+    );
+}
+
+/// Lead decision on FR-033 and U11: a code span naming an existing corpus file is a path, also
+/// when the file has no usable ID; it is never matched as a name.
+#[test]
+fn code_span_naming_a_file_without_id_is_no_name_mention() {
+    let mut f = files("plumb");
+    f.insert("CHANGES.md".into(), "# Changes\n\nNothing yet.\n".into());
+    let api = f["docs/billing-api.md"].replace("code: Billing API", "code: CHANGES.md");
+    f.insert("docs/billing-api.md".into(), api);
+    let spans = f["notes/spans.md"].clone() + "The log is `CHANGES.md`.\n";
+    f.insert("notes/spans.md".into(), spans);
+    let r = all_mentions(&corpus_from_files(&f));
+    assert!(
+        at(&r, "entries", "notes/spans.md", 14, 13).is_empty(),
+        "{}",
+        r["entries"]
+    );
+    // The same name in plain text is a name mention (the span rule only).
+    let mut g = f.clone();
+    let spans = g["notes/spans.md"].replace("The log is `CHANGES.md`.", "The log is CHANGES.md.");
+    g.insert("notes/spans.md".into(), spans);
+    let r = all_mentions(&corpus_from_files(&g));
+    let here = at(&r, "entries", "notes/spans.md", 14, 12);
+    assert_eq!(here.len(), 1, "{}", r["entries"]);
+    assert_eq!(here[0]["kind"], "name");
+    assert_eq!(here[0]["target"], "doc-billing-api");
+}
