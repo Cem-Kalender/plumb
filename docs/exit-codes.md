@@ -53,6 +53,10 @@ read, and report which files were replaced if a rename fails partway.
 | `mentions --review` (006) | review lines written to stdout | a narrowing target refused | — | corpus input errors; a malformed `plumb.notlinks` line (also for `mentions` in every mode and `status`: the result is still printed, `complete: false`) |
 | `mentions --apply <file\|->` (006) | applied, or nothing to do | refused: a bad review line (`review.*`) or conflicting `plumb.notlinks` records (`notlinks.conflict`); nothing written | — | corpus input errors (a malformed `plumb.notlinks` line included); the review file cannot be read; write failures |
 | `notlink`, `notlink --prune`, `notlink --normalize` (006) | done | refused: no current mention or open undefined citation with the key, a strict numbering's citation (`notlink.strict-numbering`), a `path:` record under `unresolved_paths = "finding"` (`notlink.strict-paths`, 0.1.7), conflicting records (`notlink.conflict`) | — | corpus input errors (a malformed `plumb.notlinks` line included); write failures |
+| `notlink <a> <b> --related` (010) | recorded | refused, nothing written: an address that does not resolve (`notlink.unknown`), a pair already recorded in either order (`notlink.already-dismissed`), the same item twice or one item inside the other (`notlink.never-listed`) | — | corpus input errors (a malformed `plumb.notlinks` line included); write failures |
+| `anchor <scope> <heading>` (010) | anchored, or already anchored (nothing written) | refused, nothing written: `anchor.no-document`, `anchor.no-heading`, `anchor.ambiguous-heading` (with one command per heading), `anchor.not-a-section`, `anchor.name-required`, `anchor.exists`, or a finding the new anchor would introduce (`anchor.format`, `anchor.duplicate`, `marker.level1` in their 001 meaning) | — | corpus input errors (nothing written); write failures |
+| `related <subject>`, `related --all` (010) | a list, possibly empty (candidates are advisory, never a failure) | `related.no-subject`: the subject names no document or section with a usable ID | — | corpus input errors. A malformed `plumb.notlinks` line is not one: the list is printed with `complete: false` |
+| `sections [<file\|id>…]` (010) | the export | `sections.unknown`: an argument names no document ID or corpus file (a section address included; the hint names its document) | — | corpus input errors |
 | `impact --changed <file>` | computed | target refused | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
 | `stale` | no unresolved or escalated dependents | unresolved dependents (exit 6 instead when the only open pairs are escalated) | no lock and no `--baseline` | corpus input errors; `--baseline` missing, unreadable or malformed |
 | `lock` | written | refused (unresolved or escalated dependents, findings in touched files, escalated or not) | — | corpus input errors (a malformed or empty `plumb.lock` included: nothing is written); write failures |
@@ -76,7 +80,10 @@ read, and report which files were replaced if a rename fails partway.
 Exit 2 is a usage error (unknown flag, missing or conflicting arguments, e.g. `plugin --layout
 project --project`; spec 005: an unknown `--host` name, `--layout`, `--project` or `--out` without
 `claude-code` among the hosts, an event a host does not have such as `hook copilot post-edit`;
-spec 009: `init --depth 0`, `skill <name>` with a name that is not a shipped skill, `skill <name>` with `--install`, `--check` or `--home`, `--check` or `--home` without `--install`, `adopt <doc-type>` without a pattern or with a pattern that is not a glob) and exit 3 a schema error (no `plumb.toml` found, or one that is invalid) for
+spec 009: `init --depth 0`, `skill <name>` with a name that is not a shipped skill, `skill <name>` with `--install`, `--check` or `--home`, `--check` or `--home` without `--install`, `adopt <doc-type>` without a pattern or with a pattern that is not a glob; spec 010:
+`related` with both a subject and `--all` or with neither (`related.usage`: `plumb: --all takes
+no subject` / `plumb: related needs a subject or --all`), `notlink --related` with `--text` or
+without both items and `--reason`) and exit 3 a schema error (no `plumb.toml` found, or one that is invalid) for
 every command except the hooks, which always exit 0, and `init` and `skill`, which need no
 `plumb.toml`. A `schema.draft` finding (009: an open `draft` entry of `plumb.toml`) is a finding
 like any other (exit 1). Exit 6 is listed in the rows of `stale` and

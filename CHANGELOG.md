@@ -1,5 +1,81 @@
 # Changelog
 
+## 0.1.8 — spec 010: semantic linking
+
+plumb still never infers a reference: these commands rank where to read and give sections an
+address; every link stays the agent's judgment
+([docs/semantic-linking.md](docs/semantic-linking.md)).
+
+- **`plumb anchor <scope> <heading> [--line <n>] [--anchor <name>]`** gives a section an address:
+  it writes one anchor marker under the level-2 to level-6 heading with that text in a file,
+  document or section, its name derived from the heading (ASCII letters and digits, at most 48
+  bytes and the schema's `max_len`, `-2`, `-3`… when taken) or given with `--anchor`. An
+  existing anchor is reported, never changed. Refusals (exit 1, nothing written):
+  `anchor.no-document`, `anchor.no-heading` (with the closest heading's command),
+  `anchor.ambiguous-heading` (one command per heading, with `--line`), `anchor.not-a-section`,
+  `anchor.name-required` (a heading with a letter or digit outside ASCII, or none),
+  `anchor.exists`, and `anchor.format`, `anchor.duplicate`, `marker.level1` in their 001
+  meaning. Every printed `plumb anchor` command has one form, options first, then `--`, scope
+  and heading, each word quoted where the shell needs it.
+- **`plumb related <subject> [--limit <n>]`**: a reading list for a document, section or file path:
+  the sections of other documents (and, for a section subject, of its own document outside it)
+  ranked by fused evidence families — `lexical` (shared rare words; a word counts only when
+  distinctive, df² ≤ N, and boilerplate sections are left out), `mention`, `vocabulary` (shared keys
+  and terms), `neighbourhood` (shared reference targets and sources) and `schema` (an unmet `min`
+  constraint between the two documents' types) — each entry with its score, per-family rank and
+  reasons. Pairs already linked, or recorded as not related, are left out by one containment rule
+  (`excluded.linked`, `excluded.notlinked`); an unanchored section comes with the `plumb anchor`
+  command that gives it an address. `related.no-subject` (exit 1) for a subject without a usable ID.
+- **`plumb related --all [--limit <n>]`** ranks the strongest unlinked document pairs of the
+  corpus; a pair linked anywhere between the two documents is never listed. `related.usage`
+  (exit 2) for a subject with `--all`, or neither.
+- **`plumb sections [<file|id>…]`** exports every section with its address or anchor command,
+  heading path, lines, the exact prose `plumb related` indexes, and its signals (references in
+  and out, mentions, keys, terms), for an external retriever; files without a usable ID are
+  listed in `skipped`. `sections.unknown` (exit 1) for an argument naming no document ID or
+  corpus file (for an address inside a document the hint names that document). The embedding
+  recipe in docs/semantic-linking.md maps a retriever's hits back to addresses.
+- **`plumb notlink <a> <b> --related --reason <why>`** records that two items are not related
+  (`{"from","to","kind":"related","reason"}` in `plumb.notlinks`, no `text`), so `plumb related`
+  never lists the pair. Refusals: `notlink.unknown` (an address that does not resolve),
+  `notlink.already-dismissed`, `notlink.never-listed` (the same item twice, or one inside the
+  other). `--prune` removes a related record only when an address no longer resolves.
+- **Skill `discover`** (`plumb skill discover`, installed as `plumb-discover`): the loop for
+  references the text does not state — mentions first, `plumb related`, read both ends, classify
+  with a rubric, an independent check before every link, anchor, link or record as not related,
+  and a reading budget. `relate` and `onboard` point to it.
+- **Post-edit hook pointer**: for each edited document with a usable ID, every host's post-edit
+  text ends with `` Semantic candidates: `plumb related <id>` (skill `discover`). `` (one summary
+  line when the lines would take more than a quarter of the cap). Static text: the hook ranks
+  nothing; exit code and decision unchanged.
+- **MCP**: three new tools, `anchor`, `related` and `sections` (the same results; `related` and
+  `sections` cut long lists with `truncation`).
+- **JSON Schemas** (format 1): new `anchor`, `related` and `sections`; `notlink` gains the
+  record `kind` (`related`) and an optional `text`.
+- **Evaluation**: a synthetic gold corpus (`tests/fixtures/semantic-gold/`) with planted links and
+  decoys; `cargo test -p plumb --test semantic_eval` asserts recall, mean reciprocal rank and decoy
+  order floors and prints the measured table (docs/semantic-linking.md "Evaluation").
+- **Compatibility (FR-060)**: every existing command and MCP tool gives 0.1.7's output and exit
+  codes apart from the version string, except:
+  - `plumb skill` and `plumb skill --install` (the skill `discover`, `plumb-discover`);
+  - the post-edit hook of every host: the added pointer lines (a post-edit text near the cap
+    keeps fewer entries, and its truncation notice counts them);
+  - MCP `tools/list` (the three new tools; the `skill` tool's description and name list gain
+    `discover`) and the `initialize` instructions' skill list (gains `discover`);
+  - the `relate` and `onboard` skill bodies (and docs/onboarding.md): shortened wording and one
+    sentence pointing to `discover`;
+  - `plumb notlink` accepts `--related`;
+  - `plumb.notlinks` readers: a `related` record is never counted as an unused mention record,
+    so `mentions` counts stay as in 0.1.7.
+
+  plumb 0.1.7 and earlier do not know the `related` kind: they read such a record as a
+  malformed `plumb.notlinks` line (`notlinks.malformed`, exit 5 for `mentions`, `status` and
+  `notlink`). Upgrade every plumb that reads the repository, CI included, before recording one.
+  Lock, snapshot and every other record format are unchanged.
+- Generated hook and MCP commands carry `--expect-version 0.1.8`: after upgrading, run
+  `plumb plugin` (with your `--host` options) again and commit the result, and run
+  `plumb skill --install` again (`plumb skill --install --check` exits 1 until then).
+
 ## 0.1.7 — spec 008: resolution fixes
 
 - **Paths are read by declared structure** ([docs/mentions.md](docs/mentions.md#path-resolution)):

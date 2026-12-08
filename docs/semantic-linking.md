@@ -147,8 +147,7 @@ L0 together with the `related` list; and L2, L1 together with the embedding reci
 A planted target is met by a listed section whose address (or `within`) is the target, or by any
 section of a target document.
 
-Measured with plumb 0.1.7 (the 010 branch, which is to be released as 0.1.8) with the
-distinctive-word rule:
+Measured with plumb 0.1.8 (the 010 branch) with the distinctive-word rule:
 
 | Layer | Measure | E1 | E2 | E3 | E4 listed | E5 listed |
 |---|---|---|---|---|---|---|
