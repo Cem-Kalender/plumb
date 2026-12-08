@@ -33,6 +33,8 @@ Schemas regenerated: `anchor`, `mentions`, `validate`, `check`, `impact`, `requi
 }
 ```
 
+`changed` holds the pairs of one list at one place (spec FR-004) that differ in any member;
+`counts.moved` the changed pairs whose `target`, `kind`, `text` and `status` are equal.
 `dry_run` omitted when false; `mention_changes` absent on refusal; `title_name` absent unless
 `{ headings = true }` and a new anchor (created or dry run); `notlinks_problems` omitted when
 empty.
@@ -46,11 +48,15 @@ empty.
   `[{ text, candidates: [path] }]`, omitted when empty. Without `--all`, `unused_markers` holds the
   `not-a-candidate` markers only.
 - `entries[].generated`: `true`, omitted when false.
+- `entries[].other_candidates`: `[{ path, address }]`, sorted by `path`, omitted when empty: on a
+  path mention resolved by the ranking without a selecting marker, the other candidates its
+  readings name (spec FR-030). Advisory only.
 
 ## Review line
 
-`generated: true` (omitted when false). `--apply` refusal: `review.link-refused` with `rule`
-`generated.file`.
+`generated: true` (omitted when false); `other_candidates: [{ path, address }]` (the union over
+the line's locations, sorted by `path`, omitted when empty). `--apply` refusal:
+`review.link-refused` with `rule` `generated.file`.
 
 ## `validate`, `check`
 

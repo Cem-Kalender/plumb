@@ -40,11 +40,12 @@ A mention record `(from, to, text)` of `plumb.notlinks` **applies** to an occurr
 |---|---|---|
 | `added` | `[ChangedElement]` | in the state after, not before |
 | `removed` | `[ChangedElement]` | before, not after (positions mapped to after-write coordinates) |
-| `changed` | `[ChangedPair]` | same place, different source, target, text or status |
+| `changed` | `[ChangedPair]` | same list and place, any member different (source, target, text, status, `hint`, candidates, `other_candidates`, commands, …) |
 | `counts` | `MentionChangeCounts` | |
 
-`ChangedElement`: `list` (one of `entries`, `undefined`, `unresolved_paths`, `ambiguous_paths`,
-`ambiguous_names`, `unused_markers`, `unused_notlinks`, `local_keys`, `common_names`) and
+`ChangedElement`: `list` (one of `entries`, `undefined`, `ambiguous_keys`, `unresolved_paths`,
+`ambiguous_paths`, `ambiguous_names`, `common_terms`, `unused_markers`, `unused_notlinks`,
+`local_keys`, `common_names`) and
 `element` (the element exactly as `plumb mentions --all --format json` prints it in that list).
 Sorted by (`list`, the list's own order).
 
@@ -52,12 +53,13 @@ Sorted by (`list`, the list's own order).
 coordinates). Sorted by (`list`, `after`'s order).
 
 `MentionChangeCounts`: `added` (object: `unlinked`, `linked`, `marked`, `dismissed`, `other`:
-elements of the other lists), `removed`, `changed`, `moved` (changed pairs whose only difference
-is the mentioning item). Integers.
+elements of the other lists), `removed`, `changed`, `moved` (changed pairs whose `target`,
+`kind`, `text` and `status` are equal: only the mentioning item and the commands built from it
+differ). Integers.
 
 Place of an element: (`path`, `line`, `column`) for occurrences, (`path`, `line`) for markers,
-(`path`, `key`) for local keys, the whole element for ambiguous names, unused records and common
-names.
+(`path`, `key`) for local keys, the whole element for ambiguous keys and names, common terms and
+names, and unused records (so a change there is a removed and an added element).
 
 ## US2
 
@@ -138,11 +140,20 @@ Sorted by (`path`, `line`, `key`); narrowed by mentioning document; omitted when
 
 ## US4
 
-### Path outcome (FR-030)
+### `Mention.other_candidates` (FR-030)
 
-`RankedCandidate { doc, reading }`; `decide(cands, own, selected, link)`: selected → it;
-`link` and a candidate of reading 0 that is the file's directory (path not `/`-absolute) → it;
-one candidate → mention or self; ≥2 → ambiguous.
+Path outcome unchanged (`path_resolution::decide`, 008). On a path mention that `decide` resolved
+without a selecting marker: `[{ path: RelPath, address: Address }]`, every candidate other than
+the chosen one (the mentioning file included), sorted by `path`; omitted when empty (always empty
+for other kinds, marker-selected and self mentions, and ambiguous paths). The review line of the
+mention's key carries `other_candidates` too (union over its locations, sorted by `path`, each
+once; omitted when empty). Never read by status, findings, `--apply`, `related` or `lock`.
+
+### Marker selection (FR-031)
+
+A marker selects a candidate (008) or a suffix match: a corpus file with a usable, unambiguous ID
+whose path ends with the written path's normalised components (`hints::SuffixIndex`), when it
+names that file's target or a node enclosing it.
 
 ### `UnusedReason::NotACandidate` (`not-a-candidate`), `UnusedMarker.paths` (FR-033)
 
@@ -154,7 +165,8 @@ Listed in every listing mode; other reasons only with `--all` (unchanged).
 
 ### `CorpusDef.generated` (schema, FR-040)
 
-`Vec<String>` globs as written; `generated_line: u32`. Errors `invalid-value`. `Corpus::
+`Vec<String>` globs as written; `generated_line: u32`. Errors `invalid-value` (not a list of
+strings, empty entry, malformed glob), `duplicate-generated` (byte-equal entries). `Corpus::
 is_generated(&RelPath) -> bool` (compiled `GlobSet`, literal separator).
 
 ### Refusal `generated.file` (FR-042)

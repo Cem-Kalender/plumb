@@ -55,35 +55,46 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   -> MentionChanges` (new file `crates/plumb-core/src/mention_changes.rs`, which calls
   `MentionIndex` through `pub(crate)` entry points) computes the report:
   1. the **affected documents** A: the anchored file F; every document holding an occurrence
-     (any status) whose mentioned item is a node of F, before (inbound scan of the before index,
-     targets every node of F) or after (after index, targets every node of F including the new
-     section); every document holding, before the write, a name occurrence of an item that
-     carries the anchored heading's title as a name (that occurrence may become ambiguous);
+     (any status) whose mentioned item, or one of whose candidates or definitions (an ambiguous
+     path's candidates, a path mention's `other_candidates`, an ambiguous key's definitions), is
+     a node of F, before (inbound scan of the before index, targets every node of F; paths by
+     F's file name, as `inbound_hits` prefilters them) or after (after index, targets every node
+     of F including the new section); every document holding, before the write, a name
+     occurrence of an item that carries the anchored heading's title as a name (that occurrence
+     may become ambiguous);
      every document declaring a reference or a mention marker whose target is the new address
      (a broken reference that now resolves can link a mention, a marker can start covering one);
      and, when a numbering's `sections` or `binds` names the new address, every document (its
-     definitions or bound regions change, spec D22);
+     definitions or bound regions change, and every undefined citation's `hint` of that
+     numbering can change, spec D22): the whole-corpus case;
   2. for each document of A, the scan and classification of `MentionIndex::scan_doc` /
      `classify_doc` on both indexes, giving the mentions, undefined citations, unresolved and
-     ambiguous paths, unused markers and (US3) local keys of A; `ambiguous_names` and (US2)
-     `common_names` from both name tables; `unused_notlinks` for the records whose `from` is in
-     a document of A;
+     ambiguous paths, unused markers and (US3) local keys of A; `ambiguous_keys`,
+     `ambiguous_names`, `common_terms` and (US2) `common_names` from both indexes;
+     `unused_notlinks` for the records whose `from` is in a document of A;
   3. before-positions in F at or below the marker line move one line down; elements are matched
-     by (list, path, line, column) for occurrences, (path, line) for markers, the whole element
-     for names and records; equal elements drop out; the rest form `added`, `removed` and
-     `changed` (data-model.md `MentionChanges`).
+     within their list by place, (path, line, column) for occurrences, (path, line) for markers,
+     (path, key) for local keys, the whole element for ambiguous keys and names, common terms and
+     names, and records; pairs equal in every member drop out; a pair at one place that differs
+     in any member (source, target, text, status, `hint`, candidates, `other_candidates`,
+     commands) is `changed`; the rest form `added` and `removed` (data-model.md
+     `MentionChanges`).
 - **Exactness**: a document outside A has the same text, its hits resolve against IDs, anchors,
   names, keys and paths that the write did not change for it (no hit targets F before or after,
   no name hit can change ambiguity, no definitions or bindings it reads moved), its references
   and markers name nothing new, and the records that apply to its occurrences are the same; so
   its part of the mention state is unchanged. SC-002 is tested by comparing the report with a
-  full `mentions --all` diff (`everything()` before and after) on every `ab012-*` fixture and on
-  every heading of `semantic-anchor` and `ab012-titles` (property test `report_equals_full_diff`).
+  full `mentions --all` diff (`everything()` before and after, every member of every element
+  compared) on every `ab012-*` fixture and on every heading of `semantic-anchor` and
+  `ab012-titles` (property test `report_equals_full_diff`).
 - **Cost**: two `MentionIndex` builds and two inbound scans (`MentionIndex::inbound_hits`, the
   prefiltered pass that `post_edit` uses, 15 ms at 2,000 files in docs/benchmarks.md T003 (p2)),
   plus the scans of A. A full `everything()` twice (about 2 × 45 ms in memory) would push
   `anchor` (112–137 ms today) past 200 ms. Gate: `anchor_2000` wall clock under 200 ms, its `ir`
-  increase recorded (R12).
+  increase recorded (R12). In the whole-corpus case A is every document, so the report costs
+  those two full scans: that case is a corpus command, under 2 s (spec FR-009), measured by
+  `anchor_2000_whole` (R12). Restricting the report to fit 200 ms there would drop real changes
+  (definitions and hints of every citing document), which FR-004 forbids.
 - **Notlinks**: the CLI loads `plumb.notlinks` non-strict (`crate::fs::load_notlinks(&root,
   &mut corpus, false)`, as `rename-id`); the core reports problems with
   `notlinks::advisory_state` (FR-007).
@@ -122,9 +133,15 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   matched (exact spelling, or the smallest written spelling for a folded value).
 - **Quiet**: `MentionsConfig.quiet_names` (+ `quiet_names_line` from the spanned parse,
   `key_line` as 011); each `NameCand` gets a `quiet` flag when an entry equals its value under its
-  source's case; the scanner's name offer in `MentionIndex::best_at` competes as today and a
-  chosen quiet match is not added to the hits (011's quiet-term mechanism), so every consumer
-  agrees.
+  source's case. Today `MentionIndex::best_at` (`mentions.rs`, the per-length loop after
+  `matched` is sorted) offers a name only when `resolve_names` gives one item and otherwise tries
+  the next shorter length, so an ambiguous name consumes nothing. For a length group holding a
+  quiet value, the loop instead offers `Cited::Nothing` at that length (011's quiet-term
+  mechanism: it competes, consumes its text when it wins, adds no hit) when `resolve_names`
+  gives an item or at least one carrier of the group is in scope for the mentioning document
+  (the same scope test `resolve_names` applies to carriers), and stops; a group with no carrier in
+  scope is skipped as today. Non-quiet groups are unchanged. Every consumer reads the scan, so
+  all agree (spec FR-012, H21, H22).
 - **Unknown entry**: `quiet-name.unknown` in a new `crates/plumb-core/src/validate/names.rs`
   (called from `validate/mod.rs`), using `mentions::carried_values(corpus, parsed)` (every field
   value and every title that FR-010 lets carry a name, with its source's case); suggestion by
@@ -160,23 +177,30 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   it defines, not how other documents label); opt-in per numbering (rejected: the explicit
   override already exists, `binds`).
 
-## R6 Path outcome without a nearest guess (US4, FR-030)
+## R6 Other candidates of a path mention (US4, FR-030)
 
-- **Current code**: `path_resolution::readings` (ranked bases), `candidates` (files with a usable
-  ID, in rank order, deduplicated), `decide(cands, own, selected)` (marker, else the first, self
-  tie → `Ambiguous`); only `MentionIndex::scan_paths` calls `decide`.
-- **Decision**: `candidates` also returns, per candidate, the index of the nearest reading that
-  names it (`RankedCandidate { doc, reading }`); `decide(cands, own, selected, link: bool)`:
-  a selected candidate wins (self → `SelfMention`); else for a link or image destination
-  (`LinkDest`, not a code span) a candidate from reading 0 that is the file's directory (the path
-  is not `/`-absolute) wins; else one candidate → `Mention`/`SelfMention`, two or more →
-  `Ambiguous`. `resolve_path` (test helper) is unchanged. The 008 hand-written expectations in
-  `crates/plumb-core/tests/resolution_paths.rs`, `path_mentions.rs` and
-  `tests/fixtures/resolution-paths/` that FR-030 changes are updated, each listed in
-  `guard_012.expected` (R11).
-- **Rationale**: a code span has no defined base; the nearest reading was an inferred choice.
-  A Markdown link's directory reading is the link's actual target (GitHub and CommonMark
-  renderers resolve it so), so it stays decisive.
+- **Current code**: `path_resolution::readings` (ranked bases: a leading `/` the corpus root only,
+  `.`/`..` the file's directory only, else the directory, the containing path roots longest
+  first, the corpus root), `candidates` (files with a usable, unambiguous ID, in rank order,
+  deduplicated), `decide(cands, own, selected)` (marker, else the first, self tie →
+  `Ambiguous`); only `MentionIndex::scan_paths` calls `decide`. Observed with 0.1.9:
+  `` `CLAUDE.md` `` in `svc/guide.md` is a mention of `svc/CLAUDE.md`, `` `/CLAUDE.md` `` of the
+  root file, `[x](CLAUDE.md)` in `svc/CLAUDE.md` an ambiguous path (destinations are read like
+  code spans).
+- **Decision**: resolution is unchanged (`readings`, `candidates`, `decide` untouched). In
+  `scan_paths`, when `decide` returns `Mention(i)` and no marker selected (`selected` is
+  `None`), the other entries of `cands` become the hit's `other_candidates` (path from
+  `parsed.documents[c].path`, address from `targets[c]`, sorted by path); `Hit` carries them to
+  `Mention.other_candidates` and the review line (union over its locations). Render and hook add
+  one line per other candidate with the marker that selects it.
+- **Rationale**: the nearest reading is released, deliberate behaviour (006, 007, 008) and
+  changing it would make paths that resolve today ambiguous; the trial's error was a silent
+  choice, so the fix is to show the alternative where the agent decides (the mention line, the
+  review line, the hook) and to let an explicit marker choose. No new syntax: `/` and `./`
+  already exist (008 FR-001).
+- **Alternatives**: reporting every multi-candidate path as ambiguous (the first clarify answer;
+  rejected at analyze round 1: it changes released outcomes and forces a marker on every
+  correct nearest reading); a link destination's directory reading deciding (rejected with it).
 
 ## R7 Markers in table rows, suffix selection, stray markers (US4, FR-031–FR-033)
 
@@ -193,7 +217,11 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   written path's normalised components; `scan_paths` resolves each inline marker of the block
   (`resolve_marker`) and lets it select a candidate (008) or a suffix match with a usable ID
   (`within` the file). With no reading candidate, a selecting marker turns the would-be
-  unresolved path into a marked (or linked) mention; `is_unresolved` is checked after selection.
+  unresolved path into a marked (or linked) mention; `is_unresolved` is checked after selection
+  (today the `cands.is_empty()` branch of `scan_paths` runs before any marker is read, the
+  comment there citing 008 FR-011's "A marker never makes it resolve", which FR-031 replaces).
+  Observed with 0.1.9: `` `runbook.md` `` with a marker naming `deploy/runbook.md`'s ID is an
+  unresolved path (hint `deploy/runbook.md`) and the marker `covers-nothing`.
   The index is the existing lazy `MentionIndex.suffix_hints` (`OnceLock`), built only when a
   block with a path has a marker.
 - **Stray markers**: `Scan.block_paths: BTreeMap<block, Vec<BlockPath>>` (text and candidate
@@ -249,14 +277,19 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
 
 New validation rules (`RuleCode`, contracts/findings): `quiet-name.unknown`, `generated.marker`,
 `generated.unknown`, `ref.superseded`; refusal-only `generated.file`. New schema error codes:
-`quiet-names-without-names`, `duplicate-quiet-name`. New unused reason `not-a-candidate`.
+`quiet-names-without-names`, `duplicate-quiet-name`, `duplicate-generated` (repeated entries of a
+list key get their own code, as 011's `duplicate-quiet-term`; malformed values stay
+`invalid-value`). New unused reason `not-a-candidate`. New JSON member on mentions and review
+lines: `other_candidates`.
 `RuleCode::ALL` grows from 51 to 56.
 
 ## R11 Guards and the survey of existing fixtures
 
 - **guard_012** (`crates/plumb/tests/guard_012.rs`, harness as `guard_011`): every fixture corpus
   with a `plumb.toml` (`semantic-*`, `followups-*` and `ab012-*` excluded), the same commands and
-  host hooks, FNV-1a hashes, blessed on c1d5710 code in Setup. Unlike guard_011, 012 changes
+  host hooks, plus `related --all --format json` on the related fixtures (`semantic-anchor`,
+  `semantic-gold`, `semantic-related`, `followups-paths`, `followups-terms`), FNV-1a hashes,
+  blessed on c1d5710 code in Setup. Unlike guard_011, 012 changes
   existing outputs by design, so the guard reads `guard_012.expected`: per (fixture, command), the
   story allowed to change it, from the survey below. A listed hash may differ only after its
   story's checkpoint and is re-blessed there, the diff reviewed member by member; every unlisted
@@ -265,10 +298,17 @@ New validation rules (`RuleCode`, contracts/findings): `quiet-name.unknown`, `ge
   per class): (a) records that start to apply by containment (fixtures with `plumb.notlinks`);
   (b) titles carried by anchored sections that another heading shares (fixtures with
   `headings = true`: `resolution-titles`); (c) blocks of a defining shape starting with a key in
-  documents that are no register (every fixture with numberings); (d) path occurrences with two
-  or more candidates, and link destinations whose 008 self tie becomes a self mention; (e) plumb
+  documents that are no register (every fixture with numberings); (d) path mentions resolved by
+  the ranking with two or more candidates (they gain `other_candidates` in `mentions --all` and
+  the post-edit hook's mention lines; no outcome changes), and markers that become
+  `not-a-candidate` (e.g. `resolution-paths` row P17) or select a suffix match; (e) plumb
   comments after a table row's last cell; (f) `replaces`, `generated` and `quiet_names` are new
-  keys, so no existing fixture changes by US5, US6 or FR-012.
+  keys, so no existing fixture changes by US5, US6 or FR-012; (g) `related --all` on the related
+  fixtures where a pair moves in or out of `excluded.mentioned` (a record now dismissing by
+  containment, a title no longer a name, a local label, a marker selecting a suffix match: US1–US4,
+  spec FR-061); (h) `guide` text: the numbering sections of every fixture with numberings (US3,
+  FR-025), the mentions section where `headings = true` (US2, FR-014), the path sections where
+  `path_roots` or `unresolved_paths = "finding"` is set (US4, FR-034).
 - **Older guards** (006, 007, 008, 010, 011) skip `ab012-*` explicitly; where a story moves one
   of their hashes it is re-blessed in that story with the moved (fixture, command) pairs listed
   in the commit message, matching `guard_012.expected`.
@@ -276,13 +316,19 @@ New validation rules (`RuleCode`, contracts/findings): `quiet-name.unknown`, `ge
 ## R12 Benchmarks and budgets
 
 - Instruction benches (`crates/plumb-core/benches/instructions.rs`): `anchor_2000` grows by the
-  report (measured, recorded, wall clock under 200 ms); new `anchor_2000_titles` (anchoring a
+  report (measured, recorded, wall clock under 200 ms); new `anchor_2000_whole` (the same corpus
+  with a numbering whose `binds` names the address being anchored, so the affected documents
+  are the whole corpus; wall clock under 2 s, spec FR-009); new `anchor_2000_titles` (anchoring a
   heading whose title 200 documents mention), `mentions_full_local_keys` (2,000 files, 30% with
-  local labels), `paths_ambiguous` (the `resolution_paths` corpus with 25 shared file names),
+  local labels), `paths_other_candidates` (the `resolution_paths` corpus with 25 shared file
+  names, each path mention carrying `other_candidates`),
   `validate_superseded` (500 `replaces` references); `mentions_full`, the post-edit benches,
   `validate` and `plumb-related`'s within the 3% `ir` gate against main.
-- Wall clock at 2,000 files in docs/benchmarks.md: `anchor` and `--dry-run`, the post-edit hook,
-  `related <id>` under 200 ms; `mentions`, `validate`, `related --all` under 2 s.
+- Wall clock at 2,000 files in docs/benchmarks.md, per budget class (spec FR-062):
+  single-file, under 200 ms: `anchor` and `anchor --dry-run`, `notlink <from> <to>`,
+  `impact <id>` and `requirements <id>` (with `superseded_by`), `related <id>`, the post-edit
+  hook; corpus, under 2 s: the whole-corpus `anchor` (`anchor_2000_whole`'s case), `notlink
+  --prune`, `mentions`, `validate`, `graph`, `related --all`.
 
 ## R13 Determinism
 
@@ -294,7 +340,18 @@ sorted by stated keys; D·D > N in integers.
 
 ## R14 Shipped text
 
-`discover` (FR-008), `relate` (local keys, `not-a-candidate`, writing paths with `/`, `./` or a
-marker), `maintain` (`generated`, `replaces`, `quiet_names`), `onboard` (deciding `generated`
-in the draft), `edit` (never edit generated files; a hard reference to a superseded item); each
-under the 9,000-character cap (`shipped_bodies_stay_under_the_text_cap`).
+Skills live in `crates/plumb-core/src/skills/`. `discover` (FR-008), `relate` (check
+`local_keys` after a document is new, and bind a trace matrix's document in `binds`;
+`not-a-candidate` markers; a path mention's `other_candidates` and the marker that chooses;
+writing paths with `/`, `./` or a marker), `maintain` (`generated`, `replaces`, `quiet_names`),
+`onboard` (deciding `generated` in the draft), `edit` (never edit generated files; a hard
+reference to a superseded item); each under the 9,000-character body cap
+(`shipped_bodies_stay_under_the_text_cap`, characters). Sizes at c1d5710 and headroom:
+`discover` 3,943 (5,057 left), `edit` 2,479 (6,521), `maintain` 4,662 (4,338), `onboard` 7,727
+(1,273), `relate` 6,479 (2,521): `relate` takes the most new text, so its additions are budgeted
+at about 1,500 characters together, and `onboard`'s at about 400.
+
+The example schema (`examples/schema/plumb.toml`) gains, in its commented `[mentions]` block,
+`names` with `{ headings = true }` and a note on the title rule (a title names its section only
+when no other heading has it), `quiet_names`; in `[corpus]`, a commented `generated`; and a
+`[ref_types.supersedes]` with `replaces = true`.

@@ -48,6 +48,25 @@ Marker <!-- plumb:mention note-ferry --> at docs/ops.md:12 names no file its pat
 A mention in a generated file ends its line with ` (generated file: record it as not a link or
 declare the reference in its source)`.
 
+A path mention with `other_candidates` (spec FR-030) gets one line per other candidate, after its
+first line and before its resolution lines:
+
+```text
+svc/guide.md:8:6  svc-guide names agent-svc (path), no declared reference
+  another reading names CLAUDE.md (agent-root); if that file is meant: <!-- plumb:mention agent-root -->
+  link:  plumb link svc-guide see-also agent-svc
+  ...
+```
+
+The post-edit hook's mention entries carry the same `another reading names …` line.
+
+`plumb mentions --help` (the `Mentions` doc comment in `crates/plumb/src/cli.rs`) adds: a path
+mention lists the other files its readings name (`other_candidates`), and a mention marker in the
+same block naming one of them, or any file whose path ends with the written path, selects it
+(this also resolves an unresolved path). The guide's "Paths in sub-projects" section (with
+`path_roots`) and "File paths" section (with `unresolved_paths = "finding"`) add the same
+sentence; the guide's other sections are unchanged by US4.
+
 ## `plumb.toml`
 
 ```toml
@@ -91,5 +110,6 @@ and dependent lines of superseded items end with ` (superseded by <addresses>)`.
 
 ## Schema errors
 
-`quiet-names-without-names`, `duplicate-quiet-name` (`mentions.quiet_names`); `invalid-value` for
-`corpus.generated`, `mentions.quiet_names`, `ref_types.<name>.replaces`.
+`quiet-names-without-names`, `duplicate-quiet-name` (`mentions.quiet_names`); `duplicate-generated`
+(`corpus.generated`, two byte-equal entries); `invalid-value` for `corpus.generated`,
+`mentions.quiet_names`, `ref_types.<name>.replaces`.

@@ -34,9 +34,10 @@ plumb mentions                        # Local key `B1` in notes/plan.md:… ; no
 
 ```sh
 cd "$TMP/ab012-paths"
-plumb mentions svc/guide.md           # `CLAUDE.md`: ambiguous path with both candidates
+plumb mentions svc/guide.md           # `CLAUDE.md`: mention of agent-svc; another reading names CLAUDE.md (agent-root)
 plumb mentions docs/ops.md            # README.md row: marked mention of dep-readme
 plumb validate                        # marker after a row's last cell: marker.misplaced
+plumb mentions svc/guide.md --format json | jq '.result.entries[].other_candidates'
 ```
 
 ## US5: generated files
@@ -59,6 +60,6 @@ plumb graph --format json | jq '.result.nodes[] | select(.superseded_by)'
 ## Budgets
 
 ```sh
-cargo bench -p plumb-core --bench instructions -- anchor_2000
+cargo bench -p plumb-core --bench instructions -- anchor_2000   # also anchor_2000_whole
 cargo bench -p plumb-core --bench wallclock            # docs/benchmarks.md 012 section
 ```

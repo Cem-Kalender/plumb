@@ -42,8 +42,9 @@ Stories:
   state.
 - **US2** (P1) Heading titles cannot flood the corpus with name mentions.
 - **US3** (P1) A document's own key labels are not citations of a register.
-- **US4** (P2) A path with several candidate files is reported, not guessed; markers in table
-  rows work; a marker can name the meant file; a stray marker is reported.
+- **US4** (P2) A path whose readings name several files still names the one 006–008's ranking
+  chooses, and lists the others so the agent can choose with a marker; markers in table rows
+  work; a marker can name the meant file; a stray marker is reported.
 - **US5** (P2) Generated files are read but never written.
 - **US6** (P2) Superseded items are declared explicitly and every hard reference to one is
   reported with its replacement.
@@ -58,8 +59,9 @@ Stories:
   sections and entries, a section its subsections and the entries in it (001's containment,
   `Document::containers`).
 - **Mention state**: every list of `plumb mentions --all --format json` over the whole corpus:
-  `entries`, `undefined`, `unresolved_paths`, `ambiguous_paths`, `ambiguous_names`,
-  `unused_markers`, `unused_notlinks` (and, from 0.1.10, `local_keys`, `common_names`).
+  `entries`, `undefined`, `ambiguous_keys`, `unresolved_paths`, `ambiguous_paths`,
+  `ambiguous_names`, `common_terms`, `unused_markers`, `unused_notlinks` (and, from 0.1.10,
+  `local_keys`, `common_names`).
 - **Defining shape**: a top-level non-header table row, a top-level list item's first text, or a
   heading of level 2–6 (006's three default defining forms, `numbering::block_form`), whose
   rendered text starts with a key by 006's definition rule.
@@ -69,7 +71,7 @@ Stories:
 ### Session 2026-12-08
 
 - Q: When anchoring moves mentions from a document into a new section, should decisions survive because a document-level record covers its sections (containment), or should `plumb anchor` rewrite the affected records (migration)? → A: Containment: a record covers every occurrence whose mentioning item its `from` contains and whose mentioned item its `to` contains, as a declared reference links by containment; no writer of `plumb.notlinks` in `anchor`, and hand-written anchors, `rename-id` and merges keep decisions too (FR-001–FR-003) (recommended; chosen by the session under the owner's autonomous mandate)
-- Q: When two readings of a written path name different corpus files, should plumb keep the nearest, let a declared path root win over the corpus root, or report the path as ambiguous? → A: Report it as ambiguous with every candidate; a link or image destination is still read from the file's directory first, as Markdown resolves it; path roots keep adding readings but decide nothing alone (FR-030) (recommended; chosen by the session under the owner's autonomous mandate)
+- Q: When two readings of a written path name different corpus files, should plumb keep the nearest, let a declared path root win over the corpus root, or report the path as ambiguous? → A (revised at analyze round 1 by the session under the owner's autonomous mandate; the first answer, "report it as ambiguous", would have made released paths ambiguous): Keep the released resolution (006's directory-first rule, 007's `path_roots`, 008's ranking and self tie); a path mention resolved by that ranking lists every other file another reading names in a new advisory member `other_candidates`, and a mention marker naming one of them selects it, an explicit decision; a leading `/` already means the corpus root (008 FR-001) (FR-030, FR-031)
 - Q: How is an item declared superseded, and which references to it are reported? → A: A reference type role `replaces = true` only (no numbering status field: plumb reads no named table columns and infers nothing from words); a hard reference to a superseded node is the error finding `ref.superseded` naming the replacements, a soft one is never a finding but shows the status in `impact`, `requirements` and `graph` (FR-050–FR-054) (recommended; chosen by the session under the owner's autonomous mandate)
 - Q: Which rules stop anchoring from flooding the corpus with heading-name mentions: the common-name report (D² > N) with a `quiet_names` setting, the anchor's report, a structural title-uniqueness rule, or all three? → A: All three: a title names its section only when no other heading (anchored or not) has that title (FR-010), common names are reported with `quiet_names` as the explicit fix (FR-011, FR-012), and the anchor result reports the title's name status and every mention change (FR-004, FR-013) (recommended; chosen by the session under the owner's autonomous mandate)
 - Q: Where does a key written as a document's own label stop being a citation: in the enclosing section only, or in the whole document, and which shapes define such a label? → A: The whole document (plan steps and log entries are cited across sections); the shapes are 006's three default defining forms (table row, list item, heading), whatever the numbering's `forms`; only documents that are a register of no numbering; an explicit `binds` wins (FR-020–FR-022) (recommended; chosen by the session under the owner's autonomous mandate)
@@ -138,13 +140,15 @@ document are citations, and plumb says so.
    **When** `plumb mentions` runs, **Then** neither `B1` is a key mention, and `local_keys`
    lists `B1` in `notes/plan.md` with 2 occurrences and the numbering `dec`.
 
-### User Story 4 - Several candidate files are reported, not guessed (Priority: P2)
+### User Story 4 - Other files a path can name are shown, and a marker chooses (Priority: P2)
 
 As an agent, I see `` `CLAUDE.md` `` in `svc/guide.md` resolved to `svc/CLAUDE.md` although
-the text means the root one. A path that two files can be read as must be reported as
-ambiguous with both candidates; I write `/CLAUDE.md`, `./CLAUDE.md` or a marker. A marker at
-the end of a table row counts, a marker can name the meant file even when no reading reaches
-it, and a marker naming a file no path in its block can name is reported.
+the text means the root one, and nothing tells me another file was possible. The released
+resolution stays (no path that names a file today becomes ambiguous), but the mention lists the
+other files its readings name, so I see the alternative before I accept it, and I decide with a
+mention marker or by writing `/CLAUDE.md`. A marker at the end of a table row counts, a marker
+can name the meant file even when no reading reaches it, and a marker naming a file no path in
+its block can name is reported.
 
 **Why this priority**: wrong bulk accepts are silent errors in the graph; the fixes are
 explicit and cheap.
@@ -154,8 +158,9 @@ explicit and cheap.
 **Acceptance Scenarios**:
 
 1. **Given** `CLAUDE.md` and `svc/CLAUDE.md`, **When** `svc/guide.md` writes `` `CLAUDE.md` ``,
-   **Then** it is an ambiguous path with both candidates; `` `/CLAUDE.md` `` is a mention of
-   the root file.
+   **Then** it is a mention of `svc/CLAUDE.md`, as in 0.1.9, with `other_candidates` listing
+   `CLAUDE.md`; `` <!-- plumb:mention agent-root --> `` in the same block makes it a marked
+   mention of the root file, and `` `/CLAUDE.md` `` is a mention of the root file.
 2. **Given** a table row `` | `README.md` | deploy notes | <!-- plumb:mention dep-readme --> ``
    in `docs/ops.md`, **Then** the marker selects `deploy/README.md` and the path is a marked
    mention of `dep-readme`.
@@ -202,7 +207,9 @@ it (`d01_…`, `h01_…`, `k01_…`, `pa01_…`, `g01_…`, `s01_…`), written 
 ## Requirements *(mandatory)*
 
 "001/FR-0xx" … "011/FR-0xx" refer to earlier specs; every earlier requirement stays in force
-unless a requirement here replaces it by name.
+unless a requirement here replaces it by name. Each FR that changes an earlier requirement or an
+earlier table row names it in a **Replaces** line; an FR without that line changes none (it adds
+behaviour or members only).
 
 ### US1: decisions survive anchoring; anchor reports its mention changes
 
@@ -217,10 +224,15 @@ state.
   order unchanged: linked, marked, dismissed, unlinked).
   Containment, not migration: `plumb anchor` writes no record, and decisions also survive anchors
   written by hand, `rename-id` and merges.
+  Replaces: 006 FR-022's "a mention whose key has a record is dismissed" and 006 FR-023's "with
+  its key" (exact key match), and 008 FR-013's "every unresolved occurrence with that key" (now:
+  every unresolved occurrence the record's `from` contains, with that text).
 - **FR-002** A record is **used** when it applies to at least one current occurrence that is not
   linked or marked; `unused_notlinks` and `plumb notlink --prune` follow this. Two records that
   apply to one occurrence are both used. Related records (010 D2) are unchanged: they already
-  apply by containment, so anchoring never changes `plumb related`'s exclusions.
+  apply by containment, so anchoring never changes `plumb related`'s `excluded.notlinked`.
+  Replaces: 006 FR-023's definition of an unused record (a record matching no mention with its
+  exact key).
 - **FR-003** `plumb notlink <from> <to> --text <x>` (CLI and MCP) considers the current
   occurrences with text x whose mentioning item `from` contains and whose mentioned item `to`
   contains (FR-001). It writes the record when one of them is unlinked; otherwise it refuses
@@ -228,16 +240,23 @@ state.
   all of them are linked or marked, and `notlink.no-mention` when there are none (the 006 codes,
   their order unchanged). So `from` may be a document whose sections hold the occurrences.
   `--review` lines and `--apply` keep exact keys (a line is the key of the occurrences it lists).
+  Replaces: 006 FR-024's "refused unless that mention or undefined citation currently exists"
+  for the exact key (now: an occurrence the record would apply to).
 - **FR-004** `plumb anchor` (CLI and MCP) returns `mention_changes` whenever it plans a marker or
   reports an existing anchor (never on refusal): the difference between the mention state before
   and after the write, over the whole corpus, as three lists of the lists' elements in
   `plumb mentions --all --format json` form: `added` (in the state after, not before),
-  `removed` (before, not after) and `changed` (an element at the same place, path, line and
-  column, in after-write coordinates, whose mentioning item, mentioned item, text or status
-  differs), each element tagged with the list it belongs to; plus `counts` (added by status,
-  removed, changed, and of the changed how many only moved their mentioning item). Positions are
-  after the write: a line of the anchored file below the new marker line is one more than before.
-  An existing anchor gives empty lists.
+  `removed` (before, not after) and `changed` (an element of the same list at the same place,
+  in after-write coordinates, that differs in any member: mentioning item, mentioned item,
+  text, status, `hint`, candidates, `other_candidates`, commands or any other), each element
+  tagged with the list it belongs to; plus `counts` (added by status, removed, changed, and
+  `moved`: the changed pairs whose `target`, `kind`, `text` and `status` are equal, so only the
+  mentioning item and the commands built from it differ). The place of an element is (`path`,
+  `line`, `column`) for an occurrence, (`path`, `line`) for a marker, (`path`, `key`) for a local
+  key, and the whole element for the lists of ambiguous keys and names, common terms and names,
+  and unused records. Positions are after the write: a line of the anchored file below the new
+  marker line is one more than before. An existing anchor gives empty lists.
+  Replaces: none (010 FR-007's result gains members).
 - **FR-005** `--dry-run` (CLI) and `dry_run: true` (MCP): plan, validate and report exactly as
   the write would, write nothing; the result has `created: false`, `dry_run: true`, the address
   and marker line the write would give. Refusals are the same as without it.
@@ -249,18 +268,28 @@ state.
 - **FR-007** `plumb anchor` reads `plumb.notlinks` as an advisory reader (006 FR-025 (b)): a
   malformed line makes the result incomplete (`complete: false`, `notlinks_problems`), the exit
   code and the write unchanged.
+  Replaces: 006 FR-025's list of the file's readers (`anchor` joins the advisory readers (b)).
 - **FR-008** The `discover` skill says: anchoring keeps every decision; read
   `mention_changes`, or run `--dry-run` first; a rejection of a whole document pair is recorded
   with document addresses. Every shipped skill stays under the 9,000-character body cap.
-- **FR-009** `plumb anchor` stays under 200 ms at 2,000 files (`anchor_2000`), byte-identical
-  across runs and thread counts.
+- **FR-009** `plumb anchor` stays a single-file command, under 200 ms at 2,000 files
+  (`anchor_2000`), except when the affected documents are the whole corpus: a numbering's
+  `sections` or `binds` names the new address, so every document's definitions or bound regions
+  can change (D22). That case is a corpus command, under 2 s (`anchor_2000_whole`): the exact
+  report needs every document scanned before and after the write (two full mention scans, about
+  2 × 45 ms in memory, on top of today's 112–137 ms anchor), which a 200 ms budget cannot hold.
+  Byte-identical across runs and thread counts.
+  Replaces: 010 FR-063's 200 ms target for `anchor`, for the whole-corpus case only.
 
 Fixture `ab012-anchor`: `notes/ferry.md` (`note-ferry`: head text, unanchored `## Crossing`,
 anchored `## Fares` with unanchored `### Night fares`), `notes/quay.md` (`note-quay`),
 `notes/pier.md` (`note-pier`), `regs/decisions.md` (`reg-dec`, numbering `dec` pattern
 `B[1-9][0-9]*`, a decision table B1, B2 under unanchored `## Log`, `## Rules` anchored `rules`
-after it). Every record is written by `plumb notlink` on 0.1.10 before the anchor unless a row
-says it is an existing (0.1.9) record.
+after it). The fixture holds no `plumb.notlinks`: each row's test writes the row's records,
+with `plumb notlink` on 0.1.10 before the anchor unless the row says it is an existing (0.1.9)
+record, written as a file line. Rows D9–D11 run on a variant (in memory) in which the only text
+`note-quay` in `note-ferry` is under `## Fares`; row D22 on a variant (in memory) in which only
+`note-quay` cites `dec` keys outside `reg-dec`.
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -272,9 +301,9 @@ says it is an existing (0.1.9) record.
 | D6 | existing record (`note-ferry`, `note-quay`, `note-quay`); the text also under anchored `## Fares` (0.1.9: unlinked) | `dismissed` in 0.1.10 (the document contains the section) |
 | D7 | record (`note-ferry`, `dec:B9`, `B9`), undefined `B9` under `## Crossing`; anchor `Crossing` | the undefined citation stays `dismissed`; `changed` holds it in list `undefined` |
 | D8 | record (`note-ferry`, `path:`, `old.md`), unresolved `` `old.md` `` under `## Crossing`; anchor `Crossing` | the unresolved path stays `dismissed` |
-| D9 | `plumb notlink note-ferry note-quay --text note-quay --reason r`, the only occurrence under anchored `## Fares` | record written with `from` `note-ferry`; the occurrence `dismissed` |
+| D9 | D9–D11 variant: `plumb notlink note-ferry note-quay --text note-quay --reason r` | record written with `from` `note-ferry`; the occurrence (source `note-ferry#fares`) `dismissed` |
 | D10 | D9 again | `notlink.already-dismissed`, exit 1 |
-| D11 | `plumb notlink note-ferry#crossing note-quay --text note-quay --reason r` (after D1's anchor), the only occurrence under `## Fares` | `notlink.no-mention`, exit 1 |
+| D11 | D9–D11 variant with `## Crossing` anchored (D1's anchor): `plumb notlink note-ferry#crossing note-quay --text note-quay --reason r` | `notlink.no-mention` (no occurrence under `## Crossing`), exit 1 |
 | D12 | `dec` with `entries = true`; existing record (`note-quay`, `reg-dec`, `B1`); `note-quay` cites `B1` (target `reg-dec@B1`) | `dismissed` (the document contains its entry) |
 | D13 | related record (`note-ferry`, `note-quay`, `kind: related`); `note-quay` shares rare words with `## Crossing`; anchor `Crossing` | `plumb related note-ferry#crossing` lists no segment of `note-quay`; they are counted in `excluded.notlinked` (as for `note-ferry` before the anchor) |
 | D14 | D1's anchor, `[mentions]` without `headings` | `added` and `removed` empty; `changed` exactly the occurrences under `## Crossing`, each line one more than before; `counts.moved` equals their number |
@@ -285,9 +314,10 @@ says it is an existing (0.1.9) record.
 | D19 | D15 with `--dry-run` | file bytes unchanged; `created: false`, `dry_run: true`, address `note-ferry#crossing`, the line the marker would have; `mention_changes` equal to D15's |
 | D20 | `plumb anchor note-ferry Fares --dry-run` (already anchored) | `created: false`, `dry_run: true`, `mention_changes` with empty lists, exit 0 |
 | D21 | a scope with two `## Crossing` headings | `anchor.ambiguous-heading`, exit 1, no `mention_changes` member |
-| D22 | `dec` with `sections = ["reg-dec#log"]` (before: `numbering.unknown-section`, no definitions); `note-quay` cites `B1`, `B2`, and `B3`, which `## Pending` (outside `Log`) defines; anchor `Log` | `B1`, `B2`: `removed` from `undefined`, `added` as key mentions of `reg-dec#log`; `B3` stays undefined (no change listed) |
+| D22 | D22 variant; `dec` with `sections = ["reg-dec#log"]` (before: `numbering.unknown-section`, no definitions, so the register's own rows are undefined citations too); `reg-dec` has `B1`, `B2` rows under `## Log` and a `B3` row under `## Pending` after it; `note-quay` cites `B1`, `B2`, `B3`; anchor `Log` | `removed`: the 4 undefined citations `B1`, `B2` of `note-quay` and of `reg-dec`'s rows; `added`: 2 key mentions `note-quay` → `reg-dec#log`; `changed`: the 2 undefined `B3` (in `note-quay` and `reg-dec`'s `## Pending` row), `hint` [] → [`B1`, `B2`] |
 | D23 | D1 with a malformed line in `plumb.notlinks` | marker written, exit 0, `complete: false`, `notlinks_problems` lists the line, `mention_changes` present |
 | D24 | MCP `anchor` with `dry_run: true` for D19 | `result` equal to the CLI's JSON `result` |
+| D25 | D1 without D13's related record; `note-quay` shares rare words with `## Crossing`; after the anchor, `plumb related note-ferry#crossing` | the dismissed occurrence is no evidence (011 FR-002): `plumb_related::signals::Signals.mentioned` has no pair `note-ferry#crossing`–`note-quay`, and a segment of `note-quay` is listed (0.1.9: the reopened occurrence excluded it, counted in `excluded.mentioned`) |
 
 ### US2: heading titles that cannot flood
 
@@ -306,6 +336,11 @@ everywhere, and the anchor result (FR-004, FR-013) shows both at the moment of a
   `ignore`: folded as names are). A title that two or more headings have is no name: no mention,
   and no heading entry in `ambiguous_names`. Field names, 008's resolution rules 1–3 among the
   remaining carriers, and level-1 or nested headings (never counted) are otherwise unchanged.
+  Replaces: 008 FR-030's "each anchored section that is a graph node carries one name" (now only
+  when no other heading has its title) and 008 FR-031's rows H4 ("Archive rules", the title of
+  sections in two other documents: was an ambiguous name, now nothing) and H5 ("Exceptions", the
+  title of two sections of the mentioning document: was ambiguous, now nothing), with their two
+  `ambiguous_names` entries (`Archive rules` and `Exceptions`, field `#heading`).
 - **FR-011** A name (a field value of `[mentions] names` or a section title) is **common** when
   the documents holding an open (`unlinked`) name mention of it, D, satisfy D² > N, N the scanned
   documents (011 FR-020's rule, counted per mentioned item and carried value). `plumb mentions`
@@ -317,9 +352,14 @@ everywhere, and the anchor result (FR-004, FR-013) shows both at the moment of a
   names in list order), as 011 FR-021 for terms. Advisory only.
 - **FR-012** `[mentions] quiet_names = ["<value>", ...]` (optional, default empty): a name whose
   carried value equals an entry, under the carrying source's `case` (`exact`: byte-equal;
-  `ignore`: folded), produces no name mention in any status and is never common; the scanner
-  still matches it (it consumes its text, so a shorter name or term inside it is not reported)
-  and it stays a name for every other rule (ambiguity, 008's resolution). Schema errors (exit 3):
+  `ignore`: folded), produces no name mention in any status and is never common. It stays a name
+  for every other rule (ambiguity listing, 008's resolution), and the scanner still matches it:
+  where its value matches and at least one of its carriers is in scope for the mentioning
+  document, it competes as a name match of that length (leftmost-longest, 006 FR-033's tie
+  order) and, when it wins, consumes its text and is reported nowhere, whether its in-scope
+  carriers would make it a mention (one) or ambiguous (several). So no shorter name, term or key
+  inside it is reported (H21, H22); a non-quiet ambiguous name keeps 008's rule (a shorter match
+  inside it is tried). Schema errors (exit 3):
   not a list of strings or an entry empty after whitespace collapsing (`invalid-value`), the key
   without any `names` entry (`quiet-names-without-names`), two byte-equal entries
   (`duplicate-quiet-name`). An entry that no item carries under any source's case rule is the
@@ -333,8 +373,15 @@ everywhere, and the anchor result (FR-004, FR-013) shows both at the moment of a
 - **FR-014** `plumb guide` states FR-010 in the mentions section when headings are on and lists
   `quiet_names` when set; docs/mentions.md and the example schema describe both.
 
-Fixture `ab012-titles` (N = 9 documents with usable IDs unless a row says otherwise),
-`names = ["code", { headings = true }]`.
+Fixture `ab012-titles`: `names = ["code", { headings = true }]` (heading entry `case` default
+`exact`), numbering `dec` (`B[1-9][0-9]*`, `forms` including `heading`, register `reg-dec`); the
+N = 9 documents with usable IDs are `notes/a.md`…`notes/h.md` (`note-a`…`note-h`) and
+`regs/decisions.md` (`reg-dec`). The base fixture holds rows H1, H2, H4, H8, H10, H12 and an
+anchored `## Scope` in `note-a` only. Rows H3, H5, H6, H7, H9, H11, H13, H14, H17, H19, H21, H22
+run on in-memory variants of it built by their tests (the row states the change: a heading added
+to `note-b`, `drafts/x.md` added without frontmatter, one mentioning document's text removed, a
+`quiet_names` line, a `case`); N stays 9 in each. H15, H16, H18 are `ab012-titles-errors/`
+schemas.
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -349,7 +396,7 @@ Fixture `ab012-titles` (N = 9 documents with usable IDs unless a row says otherw
 | H9 | anchored `## Scope` in `note-a`; `drafts/x.md` without frontmatter has `## Scope` | name (a file without a usable ID is not counted) |
 | H10 | unique anchored `## Layout`; "Layout" open-mentioned in 4 documents (5 mentions) | `common_names` [`Layout`, `#heading`, `note-a#layout`, 4, 9, 5]; text lines and `quiet_names = ["Layout"]` |
 | H11 | as H10 in 3 documents | not common (9 = 9) |
-| H12 | `note-f` `code: Ferry`, "Ferry" open-mentioned in 4 documents | `common_names` entry with `field` `code`, `names` `note-f` |
+| H12 | `note-f` `code: Harbour`, "Harbour" open-mentioned in 4 documents | `common_names` entry with `field` `code`, `names` `note-f` |
 | H13 | H10 with `quiet_names = ["Layout"]` | no mention of `note-a#layout` in any status; no `common_names`; a mention marker covering only those occurrences is unused (`covers-nothing`) |
 | H14 | `quiet_names = ["layout"]`, heading entry `case = "ignore"` / `exact` | `ignore`: quiets `Layout`; `exact`: no carrier, finding `quiet-name.unknown`, suggestion `Layout`, exit 1 |
 | H15 | `quiet_names` with `names = []` or no `names` | schema error `quiet-names-without-names`, exit 3 |
@@ -359,6 +406,8 @@ Fixture `ab012-titles` (N = 9 documents with usable IDs unless a row says otherw
 | H19 | `plumb anchor note-a Layout --dry-run` in H10's corpus before `Layout` is anchored | `title_name` {`Layout`, `carries_name: true`, `headings: 1`, `documents: 4`, `scanned: 9`, `common: true`}; text has the `quiet_names` line |
 | H20 | `plumb mentions notes/c.md` where `note-c` holds no open mention of `Layout` / one | not listed / listed with corpus-wide D and N |
 | H21 | quiet name `Night fares` (title of `note-a#night-fares`) and title `Fares` of `note-b#fares`; text "Night fares" in `note-c` | no mention of either inside "Night fares" (the quiet match consumes it) |
+| H22 | quiet name `Night fares` carried by `code` of both `note-d` and `note-e` (ambiguous), title `Fares` of `note-b#fares`; text "Night fares" in `note-c` | no mention of `note-b#fares` inside "Night fares" (the ambiguous quiet match consumes it); `ambiguous_names` still lists `Night fares` with `note-d`, `note-e` |
+| H23 | H1; and H13 | `plumb related note-a#requirements`: `Signals.mentioned` pairs `note-a#requirements` with none of the 5 notes (0.1.9: their name mentions excluded them, `excluded.mentioned`); with H13's `quiet_names`, `plumb related note-a#layout`: no pair with H10's 4 documents |
 
 ### US3: a document's own key labels
 
@@ -366,12 +415,24 @@ Fixture `ab012-titles` (N = 9 documents with usable IDs unless a row says otherw
 the document's own label, and no occurrence of it in that document is a citation; an explicit
 binding (008 `binds`) wins.
 
+**Trade-off.** A structural rule cannot tell a list of the document's own labels from a trace
+matrix that cites the register row by row (`| B1 | done |` in a non-register document): both
+start blocks with the key. Under FR-020 the matrix's keys become local labels and stop being
+citations (K22). The rule accepts that miss because it is loud and cheap to fix: the document is
+listed in `local_keys` with the line saying how to cite the register there, and one `binds`
+entry restores every citation; the opposite error cost the trial over 130 rejections one by one.
+
 - **FR-020** In a document that is a register of no numbering, a key K of numbering n is a
   **local label** when one of the document's blocks of a defining shape (Terms) starts with K by
   006's definition rule (`numbering::defined_key`: the rendered text, trimmed, starts with a
   match of n's pattern followed by a token boundary; emphasis and a code span around the key are
   fine), K compared under n's case rule. The numbering's `forms` and `sections` do not apply (they
   restrict registers).
+  Replaces: 006 FR-033's resolution for an occurrence of a local label in its document (it was
+  a defined, ambiguous or undefined citation by the registers whose numbering has the document in
+  scope; FR-021 makes it none), with 006 FR-034/FR-036's listing of such undefined citations and
+  the `citation.undefined`/`citation.ambiguous` findings of numberings with `undefined` or
+  `ambiguous = "finding"` for them.
 - **FR-021** Every occurrence of a local label K of n in that document, the defining ones
   included, is no citation of n: not a key mention, undefined citation or ambiguous key; it
   consumes its text (leftmost-longest, as a key citation would). Keys that are no local label and
@@ -418,69 +479,95 @@ rows), `notes/plan.md` (`note-plan`, no register) unless a row says otherwise.
 | K19 | K1; `plumb mentions notes/other.md` | no `local_keys` (narrowed to `note-other`) |
 | K20 | K1 with `code_spans = true` and "`B1`" in `note-plan` | not a citation |
 | K21 | K1; `plumb status`, post-edit hook for `notes/plan.md` | no `B1` occurrence counted or listed |
+| K22 | `notes/trace.md` (`note-trace`, no register): a trace matrix with header `\| Decision \| Status \|` and rows `\| B1 \| done \|`, `\| B2 \| open \|`; then `binds = ["doc:note-trace"]` on `dec` | without `binds`: no key mention of `B1`, `B2` in `note-trace`; `local_keys` lists both (one occurrence each) and the text line says to bind the document in `binds`; with `binds`: both key mentions of `reg-dec`, no `local_keys` entry for `note-trace` |
+| K23 | K1 without K2's "see B2"; `plumb related note-plan` | `Signals.mentioned` has no pair `note-plan`–`reg-dec` (0.1.9: the `B1` key mentions paired them, `excluded.mentioned`); K18's vocabulary rule unchanged |
 
-### US4: paths with several candidates; markers in rows; naming the meant file
+### US4: other files a path can name; markers in rows; naming the meant file
 
-**Rule.** A path names a file only when exactly one candidate remains or a marker says which; a
-link or image destination is read from the file's directory first, as Markdown resolves it.
-Neither nearness nor a declared path root decides between two files: that would be an inferred
-choice.
+**Rule.** A path names the file the released ranking chooses (006's directory-first rule, 007's
+`path_roots`, 008's ranking and self tie, all unchanged); when other readings of the same written
+path name other corpus files, the mention lists them, and only an explicit mention marker
+changes the choice. No path that resolves in 0.1.9 becomes ambiguous or changes its target
+without a marker.
 
-- **FR-030** For a path occurrence with candidates (008 FR-001–FR-003: readings, files with a
-  usable, unambiguous ID, one per file) and no selecting marker: a link or image destination
-  whose file-directory reading names a candidate names that candidate; otherwise one candidate is
-  a mention (or a self mention) and two or more are an **ambiguous path** (listed with every
-  candidate and its `link_command`, `null` for the mentioning file; strict mode: `path.ambiguous`).
-  This replaces 008's nearest-candidate step and self tie; readings, path roots, decoding,
-  unresolved paths and hints are unchanged.
-- **FR-031** An occurrence marker (008 FR-003: a mention marker inline in the path's block) may
-  select a candidate or a **suffix match**: a corpus file with a usable, unambiguous ID whose
-  path ends with the written path's components (whole components), normalised as
-  011 FR-010 does (decoded; the leading `/` and `.` components dropped, `..` resolved or
-  dropped). A selected suffix match makes the occurrence a marked (or linked) mention of it,
-  also when no reading names any file (the path is then not unresolved). Markers selecting
-  different files select none (008).
+- **FR-030** A path occurrence that 008 FR-003/FR-004 resolve to a mention of candidate C
+  **without** a selecting marker (the nearest-ranked candidate), and whose other readings name
+  other candidates (008 FR-002: files with a usable, unambiguous ID, the mentioning file
+  included), is a mention of C as in 0.1.9 with the advisory member `other_candidates`: one
+  `{ path, address }` per other candidate (`address` by 006 FR-013's fragment rule, as
+  `ambiguous_paths` candidates), sorted by `path`; omitted when empty, so a mention a marker
+  selected, a self mention and an ambiguous path (self tie, unchanged) carry none. It is listed
+  in `plumb mentions` JSON (every listing mode, `--all` included, and MCP), in the `--review` line
+  of the mention's key (the union over its locations, sorted), and in text as one line per other
+  candidate under the mention, naming the file and the marker that selects it; the post-edit
+  hook's mention entries carry the same line. Status, counts, findings (strict mode included:
+  only the self tie is `path.ambiguous`), `--apply`, `lock` and exit codes are unchanged; the
+  member never selects, excludes or adds anything. A leading `/` already means the corpus root
+  only (008 FR-001, as 0.1.9) and `./` the file's directory only; 012 adds no path syntax.
+- **FR-031** An occurrence marker (008 FR-003: a mention marker inline in the path's block) that
+  names the target of a candidate or of a **suffix match**, or a node enclosing that target,
+  selects that file, an explicit decision: a candidate (008 FR-003, unchanged; the files of
+  `other_candidates` are candidates), or a suffix match: a corpus file with a usable,
+  unambiguous ID whose path ends with the written path's components (whole components),
+  normalised as 011 FR-010 does (decoded; the leading `/` and `.` components dropped, `..`
+  resolved or dropped). A selected suffix match
+  makes the occurrence a marked (or linked, 003) mention of it, also when no reading names any
+  file (the path is then not unresolved). Markers selecting different files select none and 008
+  FR-004 applies (008 row P25, unchanged).
+  Replaces: 008 FR-003's "a marker naming no candidate selects nothing and keeps 003's
+  behaviour" (a suffix match is selected) and 008 FR-011's "A marker never makes it resolve"
+  (a selected suffix match resolves a path no reading names).
 - **FR-032** A plumb marker after the last cell of a table row, on the row's own line, belongs to
   that row as if written at the end of its last cell: a mention marker is an inline marker of the
   row; a reference or anchor marker there is read as inside the row (an entry's marker in an
   entry row, else `marker.misplaced`). Nothing after a row's last cell is dropped silently.
+  (0.1.9 dropped such comments without a stated rule; no earlier requirement changes.)
 - **FR-033** A mention marker inline in a block that holds a path occurrence, whose named node is
   in no candidate and no suffix match of any path occurrence of that block, and which covers no
-  mention, is unused with the new reason `not-a-candidate` (advisory, never a finding); `plumb mentions` lists such markers
-  in every listing mode (not only `--all`), each with `paths` (each path occurrence of the block:
-  its text and its candidates' paths), and the post-edit hook lists those of the edited file.
-  Other unused markers keep 003's reasons and listing.
-- **FR-034** docs/mentions.md "Path resolution" states FR-030–FR-033 and how to write a path:
-  from the corpus root with `/`, from the file's directory with `./`, or with a marker; path roots
-  still add readings and decide nothing alone.
+  mention, is unused with the new reason `not-a-candidate` (advisory, never a finding);
+  `plumb mentions` lists such markers in every listing mode (not only `--all`), each with `paths`
+  (each path occurrence of the block: its text and its candidates' paths), and the post-edit hook
+  lists those of the edited file. Other unused markers keep 003's reasons and listing.
+  Replaces: 003 FR-009's "`--all` also lists … unused mention markers" for `not-a-candidate`
+  markers (listed in every mode), and 008 row P17 ("marker per 003": the marker `doc-policies`
+  of `tests/fixtures/resolution-paths` becomes `not-a-candidate` with `paths`, listed without
+  `--all`).
+- **FR-034** docs/mentions.md "Path resolution", the `mentions --help` text and the guide's path
+  sections state FR-030–FR-033 and how to write a path: from the corpus root with `/`, from the
+  file's directory with `./`, or with a mention marker naming the meant file (one of
+  `other_candidates`, or any file whose path ends with the written path).
 
 Fixture `ab012-paths`: `CLAUDE.md` (`agent-root`), `svc/CLAUDE.md` (`agent-svc`), `svc/guide.md`
 (`svc-guide`), `README.md` (`doc-root`), `deploy/README.md` (`dep-readme`, section `steps`),
 `deploy/runbook.md` (`dep-runbook`), `docs/ops.md` (`doc-ops`), `notes/ferry.md`
-(`note-ferry`); every file is in the corpus and has an ID.
+(`note-ferry`); every file is in the corpus and has an ID. Rows PA5, PA6 (`path_roots`), PA8
+(`svc/svc/guide.md` added), PA14 (`reg` register), PA17 (strict) and PA22 run on variants (in
+memory or `ab012-paths-<row>/`). Every "0.1.9" outcome below was observed with plumb 0.1.9.
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
-| PA1 | `` `CLAUDE.md` `` in `svc/guide.md` | 0.1.9: mention of `agent-svc`; 0.1.10: ambiguous path, candidates `CLAUDE.md`, `svc/CLAUDE.md` with link commands |
-| PA2 | `` `/CLAUDE.md` `` there | mention of `agent-root` |
-| PA3 | `` `./CLAUDE.md` `` there | mention of `agent-svc` |
-| PA4 | `[rules](CLAUDE.md)` there | mention of `agent-svc` (the link's directory reading) |
-| PA5 | `path_roots = [{ dir = "svc", … }]`; `[x](docs/x.md)` in `svc/a/guide.md`; `svc/docs/x.md` and `docs/x.md` exist, `svc/a/docs/x.md` does not | ambiguous path (0.1.9: `svc/docs/x.md`) |
-| PA6 | PA5's corpus without `docs/x.md`; `` `docs/x.md` `` in `svc/a/guide.md` | mention of `svc/docs/x.md` (one candidate) |
-| PA7 | `` `CLAUDE.md` `` in `svc/CLAUDE.md` | ambiguous path (as 0.1.9's self tie) |
-| PA8 | `[x](CLAUDE.md)` in `svc/CLAUDE.md` | self mention, nothing reported (0.1.9: ambiguous) |
-| PA9 | PA1 with `<!-- plumb:mention agent-root -->` in the same paragraph | `marked` mention of `agent-root` |
-| PA10 | `docs/ops.md`: `` \| `README.md` \| deploy notes \| <!-- plumb:mention dep-readme --> `` | `marked` mention of `dep-readme` (marker after the row read; suffix match selected) |
-| PA11 | PA10 with the marker inside the last cell | the same |
-| PA12 | PA10 with `<!-- plumb:mention note-ferry -->` | path: `unlinked` mention of `doc-root`; marker in `unused_markers` without `--all`, reason `not-a-candidate`, `paths` [`README.md`: [`README.md`]] |
-| PA13 | `\| x \| y \| <!-- plumb:see-also note-ferry -->` in `docs/ops.md` (no entries) | finding `marker.misplaced` at that line (0.1.9: silently ignored) |
+| PA1 | `` `CLAUDE.md` `` in `svc/guide.md` | `unlinked` mention of `agent-svc` (as 0.1.9) with `other_candidates` [{`CLAUDE.md`, `agent-root`}]; its text line names `CLAUDE.md` and `<!-- plumb:mention agent-root -->`; its `--review` line has the same `other_candidates` |
+| PA2 | `` `/CLAUDE.md` `` there | mention of `agent-root` (one reading, the corpus root; as 0.1.9); no `other_candidates` |
+| PA3 | `` `./CLAUDE.md` `` there | mention of `agent-svc` (as 0.1.9); no `other_candidates` |
+| PA4 | `[rules](CLAUDE.md)` there | mention of `agent-svc` (as 0.1.9: destinations read like code spans, 008 P18), `other_candidates` [`CLAUDE.md`] |
+| PA5 | `path_roots = [{ dir = "svc", … }]`; `[x](docs/x.md)` in `svc/a/guide.md`; `svc/docs/x.md` and `docs/x.md` exist, `svc/a/docs/x.md` does not | mention of `svc/docs/x.md` (007's root reading, as 0.1.9), `other_candidates` [`docs/x.md`] |
+| PA6 | PA5's corpus without `docs/x.md`; `` `docs/x.md` `` in `svc/a/guide.md` | mention of `svc/docs/x.md` (one candidate); no `other_candidates` |
+| PA7 | `` `CLAUDE.md` `` in `svc/CLAUDE.md` | ambiguous path (008's self tie, as 0.1.9); no mention |
+| PA8 | `svc/svc/guide.md` (`svc-svc-guide`) added; `` `svc/guide.md` `` in `svc/guide.md`; then a marker naming `svc-guide` in its paragraph | mention of `svc-svc-guide` (the directory reading, as 0.1.9), `other_candidates` [{`svc/guide.md`, `svc-guide`}] (the mentioning file is listed); with the marker: a self mention, nothing reported, the marker used (008 FR-003) |
+| PA9 | PA1 with `<!-- plumb:mention agent-root -->` in the same paragraph | `marked` mention of `agent-root` (as 0.1.9); no `other_candidates` (a marker chose) |
+| PA10 | `docs/ops.md`: `` \| `README.md` \| deploy notes \| <!-- plumb:mention dep-readme --> `` | `marked` mention of `dep-readme` (marker after the row read; suffix match selected); 0.1.9: `unlinked` mention of `doc-root`, marker not read |
+| PA11 | PA10 with the marker inside the last cell | the same (0.1.9: `unlinked` mention of `doc-root`, marker `covers-nothing`) |
+| PA12 | PA10 with `<!-- plumb:mention note-ferry -->` | path: `unlinked` mention of `doc-root`, no `other_candidates`; marker in `unused_markers` without `--all`, reason `not-a-candidate`, `paths` [{`README.md`, [`README.md`]}] |
+| PA13 | `\| x \| y \| <!-- plumb:see-also note-ferry -->` in `docs/ops.md` (no entries) | finding `marker.misplaced` at that line (0.1.9: silently ignored, no finding) |
 | PA14 | `reg` register with `entries = true`: `\| B1 \| text \| <!-- plumb:see-also note-ferry -->` | a reference of entry `reg@B1` (graph edge) |
-| PA15 | `` `runbook.md` `` in `docs/ops.md` (no reading names a file: unresolved in 0.1.9) with `<!-- plumb:mention dep-runbook -->` in its paragraph | `marked` mention of `dep-runbook`; not in `unresolved_paths` |
-| PA16 | PA1 with markers naming `agent-root` and `agent-svc` in one paragraph | none selects: ambiguous path |
-| PA17 | PA1 with `unresolved_paths = "finding"` | finding `path.ambiguous`, exit 1; `plumb lock` refuses |
-| PA18 | PA10 with `<!-- plumb:mention dep-readme#steps -->` | not selected (a node inside the file, 008); the path a mention of `doc-root`; the marker covers nothing, reason `covers-nothing`, listed only with `--all` |
+| PA15 | `` `runbook.md` `` in `docs/ops.md` with `<!-- plumb:mention dep-runbook -->` in its paragraph | `marked` mention of `dep-runbook`; not in `unresolved_paths` (0.1.9: unresolved, hint `deploy/runbook.md`, marker `covers-nothing`) |
+| PA16 | PA1 with markers naming `agent-root` and `agent-svc` in one paragraph | none selects (008 FR-003); `marked` mention of `agent-svc` by 003 marking, `other_candidates` [`CLAUDE.md`]; the `agent-root` marker `covers-nothing`, listed only with `--all` (as 0.1.9, 008 P25) |
+| PA17 | PA1 and PA7 with `unresolved_paths = "finding"` | PA1: no finding (`other_candidates` is advisory); PA7: finding `path.ambiguous`, exit 1, `plumb lock` refuses (as 0.1.9) |
+| PA18 | PA10 with `<!-- plumb:mention dep-readme#steps -->` | not selected (a node inside the file, 008 FR-003); the path an `unlinked` mention of `doc-root`; the marker `covers-nothing` (its node is in a suffix match), listed only with `--all` |
 | PA19 | a marker naming `note-ferry` in a paragraph with no path and no mention | `covers-nothing`, only with `--all` (unchanged) |
 | PA20 | post-edit hook after editing `docs/ops.md` of PA12 | lists the `not-a-candidate` marker |
+| PA21 | post-edit hook after editing `svc/guide.md` of PA1 | the mention entry of `` `CLAUDE.md` `` carries the `other_candidates` line naming `CLAUDE.md` and its marker |
+| PA22 | PA10's row as the only path of `docs/ops.md`; `plumb related doc-ops` | `Signals.mentioned` pairs `doc-ops` with `dep-readme` (the marked mention, 011 FR-001), not with `doc-root` (0.1.9: the unlinked mention of `doc-root`); `other_candidates` never adds or removes a pair |
 
 ### US5: generated files
 
@@ -489,8 +576,9 @@ writes into it and reports plumb markers in it.
 
 - **FR-040** `[corpus] generated = ["<glob>", ...]` (optional, default empty): corpus-relative
   globs in `[corpus]` syntax; a corpus file matching one is a **generated file**. Schema errors
-  (exit 3, `invalid-value`): not a list of strings, an empty entry, a malformed glob, a repeated
-  entry.
+  (exit 3): `invalid-value` (not a list of strings, an empty entry, a malformed glob) and
+  `duplicate-generated` (two byte-equal entries; the same pattern as 011's `duplicate-quiet-term`
+  and FR-012's `duplicate-quiet-name`).
 - **FR-041** A generated file is read as every corpus file: its frontmatter, ID, definitions,
   terms, references, markers and mentions (in it and of it) count.
 - **FR-042** plumb never writes into a generated file. Refusal `generated.file` (exit 1, nothing
@@ -519,7 +607,9 @@ writes into it and reports plumb markers in it.
 
 Fixture `ab012-generated`: `generated = ["api/**"]`; `api/orders.md` (`api-orders`, frontmatter
 by the generator, unanchored `## Fields`, text naming `note-ferry`); `notes/ferry.md`
-(`note-ferry`); doc type `api` with `dir = "api"`.
+(`note-ferry`); doc type `api` with `dir = "api"`. Rows G9–G12 run on `ab012-generated-errors/`
+variants (G9's anchored heading and G10's anchor marker are added there; the base keeps
+`## Fields` unanchored for G3 and G19).
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -534,7 +624,7 @@ by the generator, unanchored `## Fields`, text naming `note-ferry`); `notes/ferr
 | G9 | `<!-- plumb:see-also note-ferry -->` under an anchored heading of `api/orders.md` | finding `generated.marker` at that line, exit 1; the reference is a graph edge |
 | G10 | an anchor marker in `api/orders.md` | finding `generated.marker` |
 | G11 | `generated = ["apix/**"]` | finding `generated.unknown` at the `generated` line, exit 1 |
-| G12 | `generated = "api/**"`, `[""]`, `["api/["]`, `["api/**", "api/**"]` | schema error `invalid-value`, exit 3 |
+| G12 | `generated = "api/**"`, `[""]`, `["api/["]`; `["api/**", "api/**"]` | schema error `invalid-value` for the first three, `duplicate-generated` for the last; exit 3 |
 | G13 | `plumb mentions` | the mention `api-orders` → `note-ferry` has `generated: true`; its review line too; `plumb notlink api-orders note-ferry --text note-ferry --reason r` writes a record |
 | G14 | post-edit hook after editing `api/orders.md` | the block starts with the generated-file line |
 | G15 | a term declared in `api-orders`, written in `note-ferry` | term mention of `api-orders` (read as usual) |
@@ -592,25 +682,37 @@ unless a row says otherwise.
 | S13 | a schema without `replaces` | every output unchanged (no `superseded_by` member) |
 | S14 | `plumb graph --format json` | node `reg-dec@B1` has `superseded_by` [`reg-dec@B3`]; nodes not superseded have none |
 | S15 | `reg-dec@B3 supersedes reg-dec@B9` (`ref.unknown-target`) | no node superseded by it |
-| S16 | `reg-dec@B1 supersedes reg-dec@B3` too (`allow_cycles` false) | the existing `cycle` finding; no `ref.superseded` for the `supersedes` references |
+| S16 | `reg-dec@B1 supersedes reg-dec@B3` too (`supersedes` is soft) | no `cycle` finding (soft references do not propagate, so they form no cycle); both superseded: `reg-dec@B1` `superseded_by` [`reg-dec@B3`], `reg-dec@B3` `superseded_by` [`reg-dec@B1`]; no `ref.superseded` for the two `supersedes` references (FR-052: their type has `replaces = true`); S1's finding now names `reg-dec@B3`, itself superseded |
 | S17 | post-edit hook after editing `notes/ferry.md` of S1 | its requirements line for `reg-dec@B1` ends "(superseded by reg-dec@B3)" |
 
 ### Cross-cutting
 
 - **FR-060** Every new JSON member is additive (format 1): `mention_changes`, `dry_run`,
   `title_name` (anchor); `common_names`, `local_keys`, `config.quiet_names`,
-  `UnusedMarker.paths`, `Mention.generated` (mentions); `generated` (review lines, segments);
-  `superseded_by` (impact, requirements, graph). New rule codes: `quiet-name.unknown`,
-  `generated.marker`, `generated.unknown`, `ref.superseded`, and the refusal code
-  `generated.file`; new unused reason `not-a-candidate`; new schema error codes
-  `quiet-names-without-names`, `duplicate-quiet-name`. JSON schemas regenerated.
+  `UnusedMarker.paths`, `Mention.generated`, `Mention.other_candidates` (mentions); `generated`
+  and `other_candidates` (review lines), `generated` (segments); `superseded_by` (impact,
+  requirements, graph). New rule codes: `quiet-name.unknown`, `generated.marker`,
+  `generated.unknown`, `ref.superseded`, and the refusal code `generated.file`; new unused reason
+  `not-a-candidate`; new schema error codes `quiet-names-without-names`, `duplicate-quiet-name`,
+  `duplicate-generated`. JSON schemas regenerated.
 - **FR-061** Behaviour changes are listed in the CHANGELOG with their upgrade effect: records
   covering more occurrences (FR-001), titles shared by several headings no longer names
-  (FR-010), local labels (FR-020), paths with several candidates ambiguous (FR-030).
+  (FR-010), local labels (FR-020), `other_candidates` on path mentions (FR-030, advisory, no
+  outcome changes), suffix and table-row markers (FR-031, FR-032), `not-a-candidate` markers
+  listed by default (FR-033); and their effect on `plumb related` (011 FR-001/FR-002: unlinked
+  and marked mentions exclude a pair, dismissed ones are no evidence): a mention that a record
+  now dismisses by containment (US1, D25), that a shared title or `quiet_names` removes (US2,
+  H23) or that a local label removes (US3, K23) no longer excludes its pair, and a marker
+  selecting a suffix match moves the excluded pair to the selected file (US4, PA22).
+  `other_candidates` (US4), generated files (US5) and superseded items (US6) change no pair.
 - **FR-062** Byte-identical output across runs, thread counts and file enumeration order;
-  single-file commands (`anchor`, `related <id>`, the post-edit hook) under 200 ms and
-  whole-corpus commands under 2 s at 2,000 files; `bench-gate` 3% `ir`, with any intended
-  increase measured and recorded in docs/benchmarks.md.
+  `bench-gate` 3% `ir`, with any intended increase measured and recorded in docs/benchmarks.md.
+  Budget class of each command 012 changes, at 2,000 files: single-file, under 200 ms: `anchor`
+  (FR-009; its whole-corpus case is a corpus command), `notlink <from> <to>` (it scans the
+  document of `from` only), `impact <target>`, `requirements <target>`, `related <id>` and the
+  post-edit hook; corpus, under 2 s: `anchor` when a numbering's `sections` or `binds` names the
+  new address, `notlink --prune`, `mentions` (every mode), `validate`, `check`, `graph`,
+  `status`, `lock` and `related --all`.
 - **FR-063** Version 0.1.10; docs/mentions.md, docs/onboarding.md, docs/hooks.md,
   examples/schema/plumb.toml, the shipped skills (`discover`, `relate`, `edit`, `maintain`,
   `onboard` where they name the changed behaviour) and `plumb guide` updated.
@@ -621,7 +723,7 @@ unless a row says otherwise.
 - **MentionChanges** (US1): `added`, `removed`, `changed`, `counts`.
 - **CommonName**, **quiet_names** (US2).
 - **LocalKey** (US3).
-- **Suffix match**, **not-a-candidate marker** (US4).
+- **Other candidates**, **suffix match**, **not-a-candidate marker** (US4).
 - **Generated file** (US5).
 - **Superseded node**, **replacements** (US6).
 
@@ -632,12 +734,14 @@ unless a row says otherwise.
 - **SC-001** On `ab012-anchor`, anchoring every unanchored heading one by one leaves the number
   of dismissed occurrences and of records unchanged, and `plumb notlink --prune` prunes nothing.
 - **SC-002** Every change in mention state that an anchor causes on the 012 fixtures is in its
-  `mention_changes` (checked against a full before/after `mentions --all` diff).
+  `mention_changes`, a changed member of any kind included (checked against a full before/after
+  `mentions --all` diff that compares every member of every element).
 - **SC-003** On `ab012-titles`, anchoring a heading whose title another heading shares adds no
   mention.
 - **SC-004** On `ab012-keys`, no occurrence of a local label is reported anywhere.
-- **SC-005** No path with two candidate files is reported as a mention of either without a
-  marker or a link's directory reading.
+- **SC-005** Every path mention resolved by the ranking whose other readings name other files
+  lists them in `other_candidates`, and no path that resolves in 0.1.9 changes its outcome
+  without a marker (checked on every existing fixture by `guard_012`).
 - **SC-006** No command writes a byte into a generated file (checked on every writer).
 - **SC-007** Every hard reference to a superseded node is a finding naming its replacements.
 - **SC-008** Every row of every table has a passing hand-written test; the phase exit gate is
