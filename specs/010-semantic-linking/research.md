@@ -74,8 +74,24 @@ does not repeat them.
 
 - **Decision**: stop word = document frequency over half the segments (computed per call);
   boilerplate = a segment whose folded word sequence equals one in another document (hash of
-  the sequence, compared exactly on collision). Minimum evidence: two distinct shared words.
+  the sequence, compared exactly on collision). Minimum evidence: two distinct shared words, at
+  least one of them **distinctive** (df² ≤ N; added 2026-12-08, owner).
 - **Rationale**: general rules on corpus structure, language-independent (owner's demand).
+- **Distinctive words (2026-12-08)**: the first gold measurement (US5) showed that the half rule
+  removes only `the` from a corpus of short segments (69 segments: `and` in 24, `a` in 20, `of`
+  in 13), so any two documents sharing two function words were candidates and every subject's
+  list was full. The rule is stated from first principles, not fitted to the gold corpus: a word
+  in df segments joins df(df − 1)/2 pairs of segments. Evidence is useful when it is sparse,
+  that is when the pairs it proposes grow with the corpus (N) rather than with its square. A
+  word with df² ≤ N joins fewer than N/2 pairs, so the candidates made by distinctive words
+  stay linear in N at any corpus size; a word in a fixed share of the segments (a quarter, say)
+  joins a fixed share of all N² pairs and proposes noise at every size. The rule needs no word
+  list and no language; integer arithmetic (df · df ≤ N) keeps it exact. A non-distinctive
+  shared word still adds its BM25 term (its low IDF already weighs it), so scores of listed
+  candidates do not change; only candidacy does.
+- **Alternatives (distinctive words)**: a quarter of the segments (still a fixed share: N²/32
+  pairs); an IDF cut-off in nats (the same as a df cut-off, but its value has no derivation);
+  a per-language function-word list (rejected by the owner's rules).
 - **Alternatives**: per-language stop lists (hand lists); TF-IDF cut-offs tuned per corpus.
 
 ## R8 Anchor naming and insertion
@@ -98,9 +114,12 @@ does not repeat them.
 
 - **Decision**: `semantic_eval.rs` runs the library functions directly (no process per subject),
   computes per-class precision@k/recall@k, prints a markdown table, asserts SC-005 floors: L1
-  recall@10 per class, and L1 precision@5 pooled over the E1 and E2 subjects (hits in the top 5
-  that are planted targets of that subject ÷ entries listed in the top 5; a listed E4 decoy is a
-  miss, an unplanted non-decoy entry also counts against it). L2
+  recall@10 per class; over the E1 and E2 planted links, the mean reciprocal rank of the target
+  (1 / the position of its first listed segment in the subject's `related` list, 0 when absent)
+  ≥ 0.8, and every planted target listed above every listed E4 decoy of its subject (owner,
+  2026-12-08). Precision@k (hits in the top k ÷ entries listed in the top k) is printed, not
+  asserted: with one planted target per subject and a full list it cannot exceed 1/k, so a
+  precision floor measures the truth set's density rather than the ranking. L2
   reads an optional JSON file of recipe hits; the documented recipe (docs) is run by the owner
   with any local model. The agent run of the US2 loop is owner-run with Claude, outside CI; its
   links and rejections are scored by the same harness from a `judgments.json` file.

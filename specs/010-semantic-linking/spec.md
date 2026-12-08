@@ -67,7 +67,19 @@ schema authors, human reviewers, CI.
 - Q: Should the post-edit hook show `related` candidates for an edited file? → A: One advisory
   pointer line only, nothing computed (FR-027).
 - Q: Should the evaluation assert a minimum precision for `related`? → A: Yes: L1 precision@5 ≥
-  60% over E1 and E2 subjects, E4 decoys counting as misses (SC-005).
+  60% over E1 and E2 subjects, E4 decoys counting as misses (SC-005). **Changed by the owner on
+  2026-12-08** (see below).
+
+### Session 2026-12-08 (owner)
+
+- The first gold measurement gave L1 precision@5 = 20%: every E1/E2 subject has one planted
+  target and a full list, so precision@5 cannot exceed 1/5; and the half rule left function
+  words indexed in a corpus of short segments, so two shared function words made a candidate.
+  Owner decision, "fix the noise and replace the metric": (1) lexical evidence needs a shared
+  **distinctive** word (FR-032, row R34); (2) SC-005's precision@5 floor is replaced by two
+  assertions over the E1 and E2 subjects: every planted target ranks above every E4 decoy listed
+  for its subject, and the mean reciprocal rank of the planted targets is ≥ 0.8; the recall
+  floors stay; precision@5 and @10 are recorded, not asserted (FR-051, SC-005, US5 scenario 3).
 
 ### Decisions
 
@@ -227,8 +239,9 @@ asserts the SC-005 floors; `docs/semantic-linking.md` records the numbers.
    L2 (L1 + export recipe), per planted class.
 2. **Given** the gold truth file, **Then** every planted link class (E-rows) has at least three
    instances and every decoy class at least three.
-3. **Given** a change that drops L1 recall@10 on the rare-word or structure-only class, or L1
-   precision@5 over those subjects, below its floor, **Then** the harness test fails (must fail)
+3. **Given** a change that drops L1 recall@10 on the rare-word or structure-only class below its
+   floor, lowers the mean reciprocal rank of the E1 and E2 planted targets below 0.8, or ranks an
+   E4 decoy above a planted target of its subject, **Then** the harness test fails (must fail)
 
 ### Edge Cases
 
@@ -380,8 +393,13 @@ with fixed tie-breaks.
   not indexed. A segment whose folded word sequence equals that of a segment in another document
   is boilerplate: its words count nowhere. The query is the set of distinct non-stop words of the
   subject range; a candidate's score is BM25 (k1 = 1.2, b = 0.75, IDF `ln(1 + (N − df + 0.5) /
-  (df + 0.5))`) summed over shared words; a candidate with fewer than two distinct shared words
-  has no lexical evidence. N counts every segment; a segment's length dl counts all its words,
+  (df + 0.5))`) summed over shared words; a candidate with fewer than two distinct shared words,
+  or with no shared **distinctive** word, has no lexical evidence. A word is distinctive when
+  its document frequency df satisfies df² ≤ N; a shared word that is not distinctive still adds
+  its BM25 term to a candidate that has a distinctive one. (Rationale: one word joins
+  df(df − 1)/2 pairs of segments; for a distinctive word that is under N/2, so the candidates
+  such words make grow linearly with the corpus, while a word in a fixed share of the segments
+  joins a share of all N² pairs, which is noise at any size; research R7.) N counts every segment; a segment's length dl counts all its words,
   heading words included and stop words included, also when the segment is boilerplate; avgdl
   is the sum of all segments' dl over N. Reasons list the shared words by contribution (at most 5).
 - **FR-033**: Evidence lands on the smallest segment holding the occurrence, definition or
@@ -467,6 +485,7 @@ with fixed tie-breaks.
 | R31 | candidate's document references an entry (`note-decisions@D1`) of the subject's anchored section | excluded from both sides, counted in `excluded.linked`, absent from `--all` |
 | R32 | link B#x → A; B's head, B#x and sibling B#y all share words with A | subject A: B's head and B#x excluded, B#y listed; subject B and B#x: A excluded; subject B#y: A listed |
 | R33 | `--all`: a section-level link between A and B, other sections of the two sharing words | the pair {A, B} absent |
+| R34 | candidate shares two or more words with the subject, none distinctive (each df² > N, not a stop word) | no lexical evidence (not listed by it); with one distinctive shared word more, listed and the others add to its score |
 
 ### US4: section export
 
@@ -511,7 +530,9 @@ recorded.
 - **FR-051**: `crates/plumb/tests/semantic_eval.rs` MUST compute for each subject precision@k and
   recall@k (k = 5, 10) per class for L0 (unlinked mentions), L1 (L0 ∪ `related` top-k) and, when
   `PLUMB_EVAL_EMBEDDINGS=<file>` names a JSON list of (subject, address) hits from the recipe,
-  L2; it prints the table and asserts the SC-005 floors.
+  L2, and for L1 the reciprocal rank of each planted target (1 / its position in the subject's
+  `related` list, 0 when not listed) and whether it is listed above every E4 decoy of its
+  subject; it prints the table and asserts the SC-005 floors (precision@k recorded only).
 - **FR-052**: `docs/semantic-linking.md` MUST record the table, the plumb version and, for an
   agent run of the US2 loop on the gold corpus (owner-run, Claude only, outside CI), its links
   and rejections scored against the truth set.
@@ -574,9 +595,11 @@ recorded.
 - **SC-004** (US4): 100% of X-rows give their outcome; every listed `anchor_command` succeeds when
   run on a copy of the fixture; an entry with `anchor_name_required` succeeds once a valid
   `--anchor <name>` is added.
-- **SC-005** (US5): on the gold corpus, L1 recall@10 ≥ 90% for E1 and ≥ 80% for E2; L1
-  precision@5 ≥ 60% over the E1 and E2 subjects (a listed E4 decoy counts as a miss); E5 decoys
-  never in a `lexical` top-10; L0, L1 (and L2 when run) numbers recorded per class.
+- **SC-005** (US5): on the gold corpus, L1 recall@10 ≥ 90% for E1 and ≥ 80% for E2; over the E1
+  and E2 planted links, every planted target listed above every E4 decoy listed for its subject,
+  and mean reciprocal rank ≥ 0.8; E5 decoys never in a `lexical` top-10; L0, L1 (and L2 when
+  run) recall@k and precision@k recorded per class (precision is recorded, not asserted: owner,
+  2026-12-08).
 - **SC-006**: every row of the A, R, X and E tables is a test.
 - **SC-007**: outputs byte-identical across varied file order and 1/8 threads; FR-063 targets met;
   the instruction-count gate passes; every pre-010 golden passes apart from the FR-060 list.
@@ -587,7 +610,8 @@ recorded.
 - Segments include unanchored headings so the agent sees every section; only anchored ones have
   addresses (001), and US1 is the one way to give one.
 - The stop-word rule (document frequency over half the segments), the boilerplate rule (identical
-  folded word sequence in another document), the two-shared-words minimum, BM25 constants and
+  folded word sequence in another document), the two-shared-words minimum, the distinctive-word
+  rule (df² ≤ N; owner, 2026-12-08), BM25 constants and
   the fusion constant 60 are fixed, general rules, not per-language lists or tuned per corpus.
 - Fixed-point or otherwise platform-stable arithmetic is a plan decision; byte identity is
   required on every platform plumb ships.
