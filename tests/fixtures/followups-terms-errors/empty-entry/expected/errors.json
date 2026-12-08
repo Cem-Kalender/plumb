@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "mentions.quiet_terms",
+    "code": "invalid-value",
+    "message": "must not contain an entry that is empty after whitespace normalization: list declared terms only",
+    "cwd": null,
+    "resolved": null
+  }
+]

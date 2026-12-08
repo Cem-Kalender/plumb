@@ -199,7 +199,7 @@ diff against FR-010–FR-013 and P1–P17; merge into the feature branch only af
 
 **Goal**: spec FR-020–FR-024. **Independent test**: rows T1–T23.
 
-- [ ] T017 [P] [US3] Fixtures (data-model.md "Gold and fixtures"): `tests/fixtures/
+- [X] T017 [P] [US3] Fixtures (data-model.md "Gold and fixtures"): `tests/fixtures/
   followups-terms/` (N = 9 documents with usable IDs, `[terms]` and `[mentions] terms`; terms
   for T1, T2, T3, T5; one `uses-term` reference for T14; `expected/mentions.json` by hand) and
   `tests/fixtures/followups-terms-errors/{undeclared,without-terms,duplicate,empty-entry,
@@ -208,7 +208,7 @@ diff against FR-010–FR-013 and P1–P17; merge into the feature branch only af
   finding at that real line (FR-024).
   No fixture term contains `"` (escaping is T024's unit test); row T19's variant is made in
   T019 on a temporary copy of `followups-terms`.
-- [ ] T018 [P] [US3] `crates/plumb-core/tests/common_terms.rs`: one test per row T1–T17 and T20–T23,
+- [X] T018 [P] [US3] `crates/plumb-core/tests/common_terms.rs`: one test per row T1–T17 and T20–T23,
   named after it (`t01_four_of_nine_is_common`, `t02_three_of_nine_is_not`,
   `t03_linked_and_dismissed_do_not_count`, `t04_terms_off_no_common_terms`,
   `t05_equal_d_ordered_by_term`, `t06_narrowed_without_its_mention_not_listed`,
@@ -236,7 +236,7 @@ diff against FR-010–FR-013 and P1–P17; merge into the feature branch only af
   related` vocabulary holds the quiet term for its declaring segment and for no segment that only
   writes it, and `plumb_core::status::status` counts and `mentions::post_edit` (the hook's data)
   hold no quiet occurrence. Failing first.
-- [ ] T019 [US3] `crates/plumb/tests/cli_common_terms.rs` on T017 (written in parallel with
+- [X] T019 [US3] `crates/plumb/tests/cli_common_terms.rs` on T017 (written in parallel with
   T017 and T018, but runs only after T017's fixtures exist, so not [P]): text and JSON goldens of
   `plumb mentions` (common-term lines and the two setting lines, contracts/cli.md), plus
   `t19_setting_line_keeps_existing_entries_first` on a temporary copy of `followups-terms` with

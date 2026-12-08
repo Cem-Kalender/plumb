@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "mentions.quiet_terms",
+    "code": "duplicate-quiet-term",
+    "message": "term `ledger` is listed more than once (entries are compared as declared terms are: case and whitespace ignored)",
+    "cwd": null,
+    "resolved": null
+  }
+]

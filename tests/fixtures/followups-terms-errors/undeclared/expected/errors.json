@@ -1,0 +1,13 @@
+[
+  {
+    "rule": "quiet-term.unknown",
+    "path": "plumb.toml",
+    "line": 92,
+    "value": "Ledgr",
+    "message": "quiet term `Ledgr` is declared by no document",
+    "fix": "remove it from [mentions] quiet_terms in plumb.toml, or declare the term in a document's `defines`",
+    "suggestion": "Ledger",
+    "related": [],
+    "escalation_question": null
+  }
+]
