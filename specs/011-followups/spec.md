@@ -74,8 +74,8 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 
 ## US2: a hint for an unresolved path that names the end of one corpus file (P1)
 
-- **FR-010** For an unresolved path (008 FR-011), its written path with leading `./` and `../`
-  segments removed is compared by whole components with every corpus file path: when exactly one
+- **FR-010** For an unresolved path (008 FR-011), its written path with leading `/`, `./` and
+  `../` segments removed is compared by whole components with every corpus file path: when exactly one
   corpus file other than the mentioning file ends with those components, that file's path is the
   hint (`UnresolvedPath.hint`, existing field). When 2 or 3 such files exist, `hint` is null and
   they are listed, sorted by path, in a new additive field `UnresolvedPath.matches` (omitted when
@@ -104,6 +104,7 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 | P9 | `Eiss.md` | `docs/Eis.md` | edit-distance hint (unchanged) |
 | P10 | `Eis.md#sec` link destination | `docs/Eis.md` | `docs/Eis.md` (fragment already dropped) |
 | P11 | dismissed unresolved path | as P1 | hint still shown; status `dismissed` |
+| P12 | `/concepts/Eis.md` (written from the root) | `docs/concepts/Eis.md` | `docs/concepts/Eis.md` |
 
 ## US3: report the terms whose mentions are too common to review (P2)
 
@@ -126,9 +127,15 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
   `[mentions] terms`): a listed term, matched as declared terms are (001 normalisation: case and
   whitespace), produces no term mentions in any status and is never common; it stays a declared
   term for every other rule (duplicate definitions, `uses-term` references, `plumb related`
-  vocabulary). A listed term that no document declares, or a list without `[mentions] terms`, is
-  a schema error (fail loudly), with the closest declared term as hint. Listing a term twice is a
-  schema error. The setting appears in `plumb guide`, docs/mentions.md and the example schema.
+  vocabulary, which counts its declaration and, its occurrences being no mentions, no
+  citation). The scanner still matches a quiet term (longest match), so a shorter term inside
+  it is not reported either. A list without `[mentions] terms`, an empty entry or a term listed
+  twice is a schema error (exit 3). A listed term that no document declares is the validation
+  finding `quiet-term.unknown` (error, at `plumb.toml`, with the closest declared term as
+  hint): the schema is checked before documents are read, so a check against the documents is
+  a finding, as 006's `numbering.unknown-register` and 007's `path-root.unknown` are (fail
+  loudly; research R5). The setting appears in `plumb guide` (when set), docs/mentions.md and
+  the example schema.
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -142,11 +149,13 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 | T8 | N = 1 | never common (D ≤ 1) |
 | T9 | common term listed in `quiet_terms` | no mentions of it, not in `common_terms`; other terms unchanged |
 | T10 | quiet term written in other case/whitespace than declared | matched (normalised) |
-| T11 | `quiet_terms` names an undeclared term | schema error with closest declared term |
+| T11 | `quiet_terms` names an undeclared term | finding `quiet-term.unknown` with closest declared term (exit 1) |
 | T12 | `quiet_terms` without `[mentions] terms` | schema error |
 | T13 | quiet term still defined in two documents | duplicate-definition finding unchanged |
 | T14 | a document with `uses-term` reference to a quiet term | reference valid, unchanged |
 | T15 | term listed twice in `quiet_terms` | schema error |
+| T16 | quiet term `batch job` contains the declared term `batch` | no mention of `batch` inside `batch job`; `batch` elsewhere still mentioned |
+| T17 | a mention marker whose only covered occurrence is of a quiet term | listed as an unused marker (it covers nothing) |
 
 ## Polish
 
@@ -156,10 +165,4 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 
 ## Tasks
 
-- T001 US1 tests first (R1–R13, gold-corpus floors), then FR-001–FR-006, discover skill text,
-  contract json.md note in this spec folder.
-- T002 US2 tests first (P1–P11, P3b, P3c), then FR-010–FR-013.
-- T003 US3 tests first (T1–T15), then FR-020–FR-024.
-- T004 Polish: version, CHANGELOG, schemas, docs, timings.
-
-Checkpoints: one independent review per story (US1, US2, US3); Polish with the PR review.
+See [tasks.md](tasks.md).

@@ -1,0 +1,67 @@
+# CLI contract: 0.1.9 follow-ups
+
+Exit codes per `docs/exit-codes.md`, unchanged: 0 success, 1 findings or refusal, 2 usage,
+3 schema, 5 input. Every text form below is a rendering of contracts/json.md.
+
+## `plumb related` (US1, done)
+
+Footer: `excluded: <n> linked, <n> not related, <n> mentioned   omitted: <n>`. Entries never
+show a `mention` family.
+
+## `plumb mentions`: unresolved paths (US2, FR-012)
+
+The 008 line is unchanged; with `matches`, one more line follows it:
+
+```text
+Unresolved path notes/index.md:7:3 Eis.md (note-index)
+  matches: a/Eis.md, b/Eis.md
+Unresolved path notes/index.md:9:3 concepts/Glas.md (note-index); closest: docs/concepts/Glas.md
+```
+
+A dismissed path (with `--all`) keeps `, not a link` at the end of its first line.
+
+Post-edit hook (every host), unresolved-paths block of the edited file: the entry gains the
+same `  matches: …` line, before its `  or not a link: …` line:
+
+```text
+- notes/index.md:7 unresolved path Eis.md (note-index)
+  matches: a/Eis.md, b/Eis.md
+  or not a link: plumb notlink note-index path: --text Eis.md --reason '<why>'
+```
+
+## `plumb mentions`: common terms (US3, FR-021)
+
+After the counts lines (and the undefined-citations line, if any), one line per common term,
+then one setting line:
+
+```text
+Common term `Ledger` (defined in def-ledger): open mentions in 4 of 9 documents (11 mentions); too common to review one by one.
+Common term `Batch` (defined in def-batch): open mentions in 4 of 9 documents (6 mentions); too common to review one by one.
+To stop reporting their mentions, set in plumb.toml: [mentions] quiet_terms = ["Batch", "Ledger"]
+```
+
+The setting line lists the existing `quiet_terms` entries first (as written, in their order),
+then every listed common term (as declared, in list order); each a TOML basic string (`"` and
+`\` escaped, control characters as `\uXXXX`). Without common terms neither kind of line is
+printed. The lines appear in every listing mode (default, `--all`, targets, `--touched`); a
+refused target prints only its refusal, as before.
+
+## `[mentions] quiet_terms` (US3, FR-024)
+
+```toml
+[mentions]
+terms = "uses-term"
+quiet_terms = ["Ledger", "batch  job"]   # matched as declared terms are: case, whitespace
+```
+
+| Problem | Kind | Code / rule |
+|---|---|---|
+| not a list of strings, or an entry empty after whitespace normalization | schema error, exit 3 | `mentions.quiet_terms` `invalid-value` |
+| the key without `[mentions] terms` | schema error, exit 3 | `mentions.quiet_terms` `quiet-terms-without-terms` |
+| two entries equal after normalization | schema error, exit 3 | `mentions.quiet_terms` `duplicate-quiet-term` |
+| an entry no document declares | finding (error), exit 1 | `quiet-term.unknown` at `plumb.toml:1`, suggestion the closest declared term |
+
+Guide (`plumb guide`, MCP `guide`), only when the list is non-empty, in "What plumb's results
+cover": ``Mentions of the terms `Ledger` and `batch  job` are not reported (`[mentions]
+quiet_terms`); they remain defined terms.`` (entries as written, each in backticks, joined with
+`, ` and with ` and ` before the last; one entry: "Mentions of the term …").

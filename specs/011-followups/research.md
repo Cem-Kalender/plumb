@@ -1,0 +1,192 @@
+# Research: 0.1.9 follow-ups
+
+Decisions made at plan time. The owner's four answers are in spec.md (Clarifications); this file
+does not repeat them. Each concern gets one general rule; constants come from the owner's
+answers (at most 3 matches) or from a derivation (D² > N), never from tuning on a corpus.
+
+## R1 US1 as built, and its review follow-up
+
+- **Decision**: US1 is d5fb454 (FR-001–FR-005, the hand-written expected files and goldens) and
+  24a8b48 (rows R1–R13, `crates/plumb-related/tests/related_mentions.rs`). The independent
+  review passed it with one finding and three nits, handled in one open task (T007):
+  - **F1**: since FR-001 the test `evidence_lands_on_the_smallest_segment`
+    (`crates/plumb-related/tests/related.rs`) only asserts that note-ferry's pair with
+    note-decisions is excluded; it no longer tells "evidence on the smallest segment holding the
+    item" (FR-033 of 010) from "evidence on the segment of the item's node" (`#log`). The
+    review's suggestion, a third note citing `D3`, cannot restore it: any open citation of `D3`
+    is a mention of `note-decisions#log`, which excludes both the Pending segment (its node is
+    `#log`, R3/R5 containment) and `#log` itself, so neither can be listed for the citing
+    subject. The restored assertion uses evidence that is no mention: a reference declared on a
+    line inside `### Pending` (`<!-- plumb:see-also <target> -->`) and a third note that
+    references the same target. For the third note as subject, neighbourhood evidence must land
+    on the Pending segment (the smallest segment holding the declaration line) with `within` =
+    `note-decisions#log`, and `note-decisions#log` must not be listed. The defining side of
+    `D3` is asserted through `plumb sections` (`Segment.signals` keys: `D3` in the Pending
+    segment, not in Log). Both run on an in-memory copy of the fixture (`corpus()` plus the
+    inserted and changed files), so the hand-written `expected/*.json` and the CLI goldens do not
+    change.
+  - **Nits**: `discover.md` line 21 says `excluded.mentioned` "counts the candidates such a
+    mention kept out"; contracts/json.md counts only entries *with evidence*: add "with
+    evidence". Rewrap the lines over 100 columns that US1 added (the doc comment at
+    `crates/plumb-related/src/rank.rs:302`, the `PLUMB_EVAL_EMBEDDINGS` sentence at
+    `docs/semantic-linking.md:161`). Version 0.1.9 and the CHANGELOG belong in Polish (T029,
+    T030), not in a story commit.
+- **Rationale**: F1 is a test-strength loss, not a behaviour bug; the fix keeps the 010 rule
+  under test without moving the shared fixture's expectations.
+
+## R2 Suffix hint for an unresolved path (US2, FR-010, FR-011)
+
+- **Decision**: `hints::SuffixIndex`, built once at the first unresolved path (a `OnceLock`
+  next to `path_hints` in `MentionIndex`) from `corpus_files`: a `BTreeMap<&str, Vec<&str>>`
+  from file name (last `/` component) to the corpus paths with that name, each list sorted.
+  For a written path:
+  1. decode it as the existing hint does (`path_resolution::decoded`; `None` → no hint at all,
+     as in 0.1.8);
+  2. split on `/` into components, dropping empty components (a leading `/`, doubled `/`) and
+     `.` components, and dropping `..` components until the first other component (leading
+     `./` and `../` segments, spec FR-010; a leading `/` is the same case, row P12). An inner
+     `..` stays a component; no corpus path has one, so it matches nothing;
+  3. look up the last component; keep the paths whose last k components equal the k written
+     components byte for byte (whole components, case-sensitive) and that are not the
+     mentioning file's path;
+  4. one match: `hint` = that path, `matches` empty; 2 or 3: `hint` = `null`, `matches` = them
+     (already sorted); more than 3 or none: `matches` empty and `hint` = the 0.1.8
+     edit-distance hint (`NearIndex::near(decoded).first()`), or `null`.
+- **Rationale**: component comparison is the one rule that catches a bare file name and a
+  partial path alike (the 150 measured cases) without character-level guessing (`cepts/Eis.md`
+  is not `concepts/Eis.md`, row P4). The file-name index makes each lookup one map access plus
+  a scan of the few same-named files, so all hints stay near-linear. The limit 3 is the
+  owner's (Clarifications, Q2); above it a list is no help.
+- **Strict paths**: under `unresolved_paths = "finding"` the finding `path.unresolved` keeps
+  taking its suggestion from `UnresolvedPath.hint` (validate/paths.rs), so it gains the
+  suffix hint where there is exactly one match and has no suggestion when `matches` lists
+  several; the finding's rule, value, message, fix and exit code are unchanged (FR-011).
+- **Alternatives**: suffix by characters (matches `cepts/Eis.md`, wrong); a case-folded
+  comparison (contradicts 008's byte-exact paths, row P7); listing every match (unbounded,
+  rejected by the owner); a suffix trie over reversed components (same results, more code).
+
+## R3 Showing the matches (FR-012)
+
+- **Decision**: JSON: `UnresolvedPath.matches` (`Vec<String>`, `skip_serializing_if` empty).
+  Text (`render::unresolved_path_line`, used by `plumb mentions`): the 0.1.8 line unchanged,
+  then, when `matches` is non-empty, one more line `  matches: <path>, <path>[, <path>]`.
+  Post-edit hook (`hook/mod.rs`, unresolved-paths block): the same line inside the entry,
+  before its `or not a link:` line. `plumb status` shows counts only (unchanged); `--review`
+  lines carry no hint (unchanged).
+- **Rationale**: one line per path occurrence stays greppable; the matches line has a fixed
+  prefix that scripts and agents can find.
+
+## R4 Common terms (US3, FR-020, FR-021, FR-023)
+
+- **Decision**: in `mentions::mentions`, the loop over `everything.mentions` (whole corpus,
+  before narrowing) also counts, per declared term (normalized, 001), the set of mentioning
+  documents and the number of mentions with kind `term` and status `unlinked`. N = the number
+  of documents with a usable ID (the documents the scan reads). A term is common when D·D > N
+  (integers). `common_terms` lists each with the term as declared (the spelling of its one
+  declaration), `defined_in` (the declaring document's ID, the mention's target document),
+  `documents` = D and `mentions` = M, both corpus-wide; sorted by (D descending, term as
+  declared in byte order). A narrowed or `--touched` run lists a common term only when its scope
+  holds an open mention of it (one counted in `counts.unlinked`). No new scan: the counts come
+  from mentions the run already has.
+- **Derivation** (the same as 010 research R7 for distinctive words): a term open-mentioned in D
+  documents asks for D decisions, one per document; the review work grows with N only while
+  D² ≤ N. A term in a fixed share of the documents asks for a fixed share of N, at every corpus
+  size, and is the measured noise (10 terms, 13,959 of 14,018 mentions at N = 624). No hand
+  threshold.
+- **Text**: after the counts lines, one line per common term, then one setting line built
+  from `config.quiet_terms` (existing entries first, in their order) followed by every listed
+  common term in list order (contracts/cli.md). One combined line, not one per term: two
+  per-term `quiet_terms = […]` lines cannot both be pasted into one TOML table.
+- **Alternatives**: counting mentions instead of documents (one long document would make a
+  term common); a fixed share of N (rejected by the owner's rule); computing over the narrowed
+  scope only (a term would be common in one view and not in another; FR-023).
+
+## R5 `[mentions] quiet_terms` (FR-024)
+
+- **Decision (gap, spec FR-024 and row T11 amended)**: spec FR-024 asked for a schema error
+  when a listed term is declared by no document. Schema errors (exit 3) come from parsing
+  `plumb.toml` alone, before any document is read, so that check cannot be one. The project
+  rule for a `plumb.toml` value that names corpus content is a validation finding:
+  `numbering.unknown-register` (006) and `path-root.unknown` (007). So:
+  - schema errors (parse time, `mentions.quiet_terms`): not a list of strings, or an entry
+    empty after whitespace normalization (`invalid-value`); the key without `[mentions] terms`
+    (`quiet-terms-without-terms`, row T12, like 003's `terms-without-terms`); two entries equal
+    after normalization (`duplicate-quiet-term`, row T15);
+  - finding `quiet-term.unknown` (error, `plumb.toml` line 1, value the entry as written,
+    hint the closest declared term by `hints::closest` over the normalized declared terms):
+    an entry that no document declares (row T11). `validate` fails, `lock` refuses, as for
+    `path-root.unknown`.
+- **Decision (matching)**: entries are normalized with `validate::terms::normalize_term` (case
+  and whitespace, 001). `MentionIndex::new` keeps a quiet term in the term index with a quiet
+  flag; the scanner matches it as any term (longest first), so its occurrences consume their
+  text; the chosen match of a quiet term is then not added to the document's hit list (the
+  scanner's per-document output, before `statuses_doc` and `classify_doc`), which every path
+  that turns hits into mentions or statuses reads (`everything`, `post_edit`, narrowing,
+  `status_of`). So no consumer (`mentions`, `--review`, `status`, hooks, `view`, `related`)
+  sees a quiet occurrence; a shorter declared term inside a quiet one is not reported there
+  (new row T16: quieting one term never creates mentions of another); and a mention marker
+  that covered only quiet occurrences covers nothing and is listed as an unused marker, as any
+  such marker is (new row T17).
+- **Decision (other rules)**: a quiet term stays declared: `term.duplicate` (T13) and
+  `uses-term` references (T14) are unchanged. `plumb related` vocabulary counts its declaration
+  (the declaring document's head segment) and no citations, because citations are mentions and a
+  quiet term has none (FR-024's "`plumb related` vocabulary" made precise in the spec). A quiet
+  term is never common (it has no open mentions, T9).
+- **Rationale**: one filter point means one behaviour; keeping the match prevents a quieted term
+  from turning into mentions of a shorter term.
+- **Alternatives**: removing quiet terms from the index (T16 would report the shorter term
+  inside every quiet occurrence); dropping quiet mentions after their status is decided (a
+  marker would count as used by an occurrence nobody sees); a schema error after the corpus
+  scan (a new kind of exit-3 error that depends on documents, unlike every other schema
+  error); a `quiet` status on mentions (changes counts and every consumer; FR-024 says no
+  mentions).
+
+## R6 Guide, docs and example schema (FR-024)
+
+- **Decision**: `guide.rs` adds one sentence to "What plumb's results cover" only when
+  `quiet_terms` is non-empty: mentions of the listed terms are not reported (`[mentions]
+  quiet_terms`), and they remain defined terms. Without the key the guide is byte-identical
+  to 0.1.8 (guards stay green). `docs/mentions.md`: the setting in the `[mentions]` block and a
+  "Common terms" subsection (rule, output, fix), the hint rule in "Missing files".
+  `examples/schema/plumb.toml` gets a commented `[mentions]` example with `terms` and
+  `quiet_terms`: the example schema feeds the generated benchmark corpora
+  (`plumb_fixtures::EXAMPLE_SCHEMA`), so an active table would move every bench.
+- **Rationale**: the agent learns about the setting at the moment it matters, from the
+  `plumb mentions` text that names the common term and prints the line.
+
+## R7 Guards for advisory output changes
+
+- **Decision**: `crates/plumb/tests/guard_011.rs` (harness as `guard_010`, same fixture set and
+  commands, `semantic-*` and `followups-*` excluded), blessed at Setup on the US1 head with
+  `PLUMB_GUARD_011_BLESS=1`. Before hashing it removes exactly the advisory output 011 adds or
+  changes: in JSON, the members `matches` and `hint` of every unresolved path and the member
+  `common_terms`; in text, the `; closest: …` tail and the `matches:` line of unresolved paths
+  and the common-term and setting lines. It stays green without re-blessing through US2, US3
+  and Polish, which proves that nothing else changed. The older guards (`guard_006`–`guard_010`)
+  hash outputs that may now contain a suffix hint or common terms (any fixture with a term in
+  more than √N documents); a story commit that changes one re-blesses it and lists the moved
+  (fixture, command) hashes in its message; guard_011 green is the evidence. Each older guard
+  skips `followups-*` as it skips `semantic-*` (the new fixtures were never 0.1.8 inputs).
+- **Rationale**: the guards exist to prove "no other output changed"; a normalizing guard
+  states that claim exactly, and the re-bless of older guards stays reviewable.
+
+## R8 Performance
+
+- **Decision**: instruction benches (gate: 3% `ir` against main):
+  - US1: `crates/plumb-related/benches/instructions.rs` (`related` one subject, `related
+    --all`, `sections`), unchanged benches; FR-006 holds when they pass the gate.
+  - US2: `resolution_paths` (50 unresolved paths at 2,000 files, `mentions::all_suggestions`)
+    adds the suffix index build and 50 lookups: within 3%.
+  - US3: new `mentions_run_terms`: `mentions::mentions` (whole run, common terms counted) on
+    `plumb_fixtures::with_mentions(1, 2000)` (terms enabled); `mentions_full` and the post-edit
+    benches unchanged within 3% (an empty `quiet_terms` costs one flag test per term hit).
+  - Wall-clock in `docs/benchmarks.md` at 2,000 files: `related <id>` and the post-edit hook
+    under 200 ms; `related --all`, `mentions` and `validate` under 2 s.
+- **Rationale**: the two new computations ride on existing passes; the benches confirm it.
+
+## R9 Determinism
+
+- **Decision**: `sweep_011` in `crates/plumb/tests/determinism.rs`: `mentions --all` (text,
+  JSON) on `followups-paths` and `followups-terms`, `validate` on `followups-terms-errors`, and
+  `related` on `semantic-related`, each with shuffled file order at 1 and 8 threads, byte-equal.
+  Sorted structures only (`BTreeMap`, sorted vectors); no hash-map iteration reaches output.
