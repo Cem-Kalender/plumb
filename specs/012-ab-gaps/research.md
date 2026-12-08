@@ -27,8 +27,11 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   target (`Document::containers` of the target's document for an address; string equality for
   `<numbering>:<key>` and `path:`). The three status sites call it; an occurrence is dismissed
   when the list is non-empty (and it is neither linked nor marked). `dismissed()` becomes
-  `used_records()`: the owned keys of every record that applied to an occurrence it dismissed;
-  `notlinks::unused` and `prune` take that set unchanged (their API compares record keys).
+  `used_records()`: the owned keys of every record that applied to an occurrence it dismissed
+  (spec FR-002: dismissed by it); `notlinks::unused` and `prune` take that set unchanged (their
+  API compares record keys). Occurrences that are never dismissed stay so: undefined citations of
+  a numbering with `undefined = "finding"` (006 FR-035) and paths under
+  `unresolved_paths = "finding"` (008 FR-014), so records applying only to them stay unused.
 - **`plumb notlink`** (`notlinks::notlink`): `mentions::status_of` becomes
   `mentions::covered_statuses(corpus, parsed, key) -> Vec<MentionStatus>`: the statuses of every
   occurrence the key would apply to, scanning only the document of `from` (only it can hold such
@@ -84,17 +87,21 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   no name hit can change ambiguity, no definitions or bindings it reads moved), its references
   and markers name nothing new, and the records that apply to its occurrences are the same; so
   its part of the mention state is unchanged. SC-002 is tested by comparing the report with a
-  full `mentions --all` diff (`everything()` before and after, every member of every element
-  compared) on every `ab012-*` fixture and on every heading of `semantic-anchor` and
-  `ab012-titles` (property test `report_equals_full_diff`).
+  full `mentions --all` diff (the public `mentions::mentions` with `MentionsRequest { targets:
+  &[], touched: false, all: true }` before and after, every member of every element compared;
+  not the private `MentionIndex::everything()`) on every `ab012-*` fixture and on every heading
+  of `semantic-anchor` and `ab012-titles` (property test `report_equals_full_diff`).
 - **Cost**: two `MentionIndex` builds and two inbound scans (`MentionIndex::inbound_hits`, the
   prefiltered pass that `post_edit` uses, 15 ms at 2,000 files in docs/benchmarks.md T003 (p2)),
   plus the scans of A. A full `everything()` twice (about 2 × 45 ms in memory) would push
-  `anchor` (112–137 ms today) past 200 ms. Gate: `anchor_2000` wall clock under 200 ms, its `ir`
-  increase recorded (R12). In the whole-corpus case A is every document, so the report costs
-  those two full scans: that case is a corpus command, under 2 s (spec FR-009), measured by
-  `anchor_2000_whole` (R12). Restricting the report to fit 200 ms there would drop real changes
-  (definitions and hints of every citing document), which FR-004 forbids.
+  `anchor` (112–137 ms today) past 200 ms. The budget class follows A (spec FR-009): with a
+  local A, `anchor` is single-file, gate `anchor_2000` wall clock under 200 ms, its `ir`
+  increase recorded (R12). When A is every document the report costs those two full scans and
+  `anchor` is a corpus command, under 2 s, in two cases: (a) a numbering's `sections` or `binds`
+  names the new address (`anchor_2000_whole`), (b) the anchored document is a hub that every
+  document mentions (`anchor_2000_hub`). The cost is linear in A between the two bounds.
+  Restricting the report to fit 200 ms there would drop real changes (definitions, hints and
+  mentions of every citing document), which FR-004 forbids.
 - **Notlinks**: the CLI loads `plumb.notlinks` non-strict (`crate::fs::load_notlinks(&root,
   &mut corpus, false)`, as `rename-id`); the core reports problems with
   `notlinks::advisory_state` (FR-007).
@@ -147,7 +154,9 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   value and every title that FR-010 lets carry a name, with its source's case); suggestion by
   `hints::closest` over them.
 - **Anchor** (FR-013): `title_name` from the after index's count map and, when it carries a name,
-  D and N of the new section's name from the report's added mentions (all in A).
+  D and N of the new section's name computed from the after state: D the documents holding an
+  open name mention of it after the write (every such document is in A, so the after scans of A
+  give it exactly), N the scanned documents; never derived from the `added` list.
 
 ## R5 Local key labels (US3, FR-020–FR-024)
 
@@ -238,8 +247,14 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
 - **Writers**: one guard `edit::generated_refusal(corpus, plan: &EditPlan) -> Option<Refusal>`
   over `plan.files` (every `FileEdit` path), called by `edit::link::link`, `edit::rename::rename_id`
   (listing every generated file, `related`), `edit::new::new_doc` and
-  `edit::anchor::plan` (as an `AnchorRefusal` with rule `generated.file`); `review::apply` gets it
-  through `link`'s refusal (`review.link-refused`, rule `generated.file`); the corpus batch of
+  `edit::anchor::plan` (as an `AnchorRefusal` with rule `generated.file`). `review::apply` does
+  not call `edit::link::link`: it builds each line's edit from `syntax_checks`, `source_document`
+  and `text_edit` (`crates/plumb-core/src/review.rs`), so it gets its own explicit guard: a line
+  whose source document's file is generated is refused before `text_edit` with
+  `link_refusal(n, &refusal)` (`review.link-refused`, rule `generated.file`), as `link` would
+  refuse it. `plumb guide` (`crates/plumb/src/commands/guide.rs`, which reads `plumb.toml`
+  only) refuses a target that is a corpus file (`fs::is_corpus_path`) matching `generated`,
+  before `write_guide`; `view` already refuses every corpus file (004 FR-003). The corpus batch of
   `crates/plumb/src/commands/plugin.rs` (`batch.plan`, the managed-block `BlockEdit`s of
   `plumb_core::plugin`) refuses a generated instruction file; `edit::adopt` adds
   `Skipped { reason: "generated" }` before its other checks.
@@ -301,7 +316,7 @@ lines: `other_candidates`.
   documents that are no register (every fixture with numberings); (d) path mentions resolved by
   the ranking with two or more candidates (they gain `other_candidates` in `mentions --all` and
   the post-edit hook's mention lines; no outcome changes), and markers that become
-  `not-a-candidate` (e.g. `resolution-paths` row P17) or select a suffix match; (e) plumb
+  `not-a-candidate` (`resolution-paths` rows P17 and U10) or select a suffix match; (e) plumb
   comments after a table row's last cell; (f) `replaces`, `generated` and `quiet_names` are new
   keys, so no existing fixture changes by US5, US6 or FR-012; (g) `related --all` on the related
   fixtures where a pair moves in or out of `excluded.mentioned` (a record now dismissing by
@@ -309,6 +324,18 @@ lines: `other_candidates`.
   spec FR-061); (h) `guide` text: the numbering sections of every fixture with numberings (US3,
   FR-025), the mentions section where `headings = true` (US2, FR-014), the path sections where
   `path_roots` or `unresolved_paths = "finding"` is set (US4, FR-034).
+- **guard_012_paths** (`crates/plumb/tests/guard_012_paths.rs`, SC-005): for every fixture
+  corpus with a `plumb.toml` (`semantic-*` and `followups-*` included, `ab012-*` excluded),
+  `plumb mentions --all --format json`'s path elements: `entries` of kind `path`,
+  `ambiguous_paths` and `unresolved_paths`, each with `other_candidates` removed (the only 012
+  path addition) and compared whole with `guard_012_paths.golden.json` (readable JSON, not
+  hashes). The golden is blessed once in Setup on the unchanged tree at c1d5710
+  (`PLUMB_GUARD_012_PATHS_BLESS=1`), so it is the 0.1.9 output, before any story; it is never
+  re-blessed. The only differences allowed are listed by (fixture, path, line, column) in
+  `guard_012.expected`: a status that becomes `dismissed` because a record applies by
+  containment (US1, class (a)), and an outcome a marker changes (US4 FR-031 suffix selection,
+  FR-032 table-row markers; class (d)/(e)); every other path element stays equal through every
+  phase.
 - **Older guards** (006, 007, 008, 010, 011) skip `ab012-*` explicitly; where a story moves one
   of their hashes it is re-blessed in that story with the moved (fixture, command) pairs listed
   in the commit message, matching `guard_012.expected`.
@@ -318,17 +345,22 @@ lines: `other_candidates`.
 - Instruction benches (`crates/plumb-core/benches/instructions.rs`): `anchor_2000` grows by the
   report (measured, recorded, wall clock under 200 ms); new `anchor_2000_whole` (the same corpus
   with a numbering whose `binds` names the address being anchored, so the affected documents
-  are the whole corpus; wall clock under 2 s, spec FR-009); new `anchor_2000_titles` (anchoring a
-  heading whose title 200 documents mention), `mentions_full_local_keys` (2,000 files, 30% with
-  local labels), `paths_other_candidates` (the `resolution_paths` corpus with 25 shared file
+  are the whole corpus; wall clock under 2 s, spec FR-009 (a)); next to it, new
+  `anchor_2000_hub` (the same corpus, anchoring a heading of a document that every document
+  mentions, so A is the whole corpus through the inbound scan; wall clock under 2 s, spec FR-009
+  (b)); new `anchor_2000_titles` (anchoring a heading whose title 200 documents mention),
+  `mentions_full_local_keys` (2,000 files, 30% with local labels), `paths_other_candidates` (the `resolution_paths` corpus with 25 shared file
   names, each path mention carrying `other_candidates`),
   `validate_superseded` (500 `replaces` references); `mentions_full`, the post-edit benches,
   `validate` and `plumb-related`'s within the 3% `ir` gate against main.
-- Wall clock at 2,000 files in docs/benchmarks.md, per budget class (spec FR-062):
-  single-file, under 200 ms: `anchor` and `anchor --dry-run`, `notlink <from> <to>`,
-  `impact <id>` and `requirements <id>` (with `superseded_by`), `related <id>`, the post-edit
-  hook; corpus, under 2 s: the whole-corpus `anchor` (`anchor_2000_whole`'s case), `notlink
-  --prune`, `mentions`, `validate`, `graph`, `related --all`.
+- Wall clock at 2,000 files in docs/benchmarks.md, every command of spec FR-062 in its class:
+  single-file, under 200 ms: `anchor` and `anchor --dry-run` with a local affected set,
+  `notlink <from> <to>`, `link`, `new`, `impact <id>` and `requirements <id>` (with
+  `superseded_by`), `related <id>`, the post-edit hook; corpus, under 2 s: `anchor` with the
+  whole corpus affected (both `anchor_2000_whole`'s and `anchor_2000_hub`'s cases), `rename-id`,
+  `adopt`, `plugin`, `guide`, `init`, `notlink --prune`, `mentions` (listing, `--all`,
+  `--review`, `--apply` with the durable flush excluded as in 006), `validate`, `check`,
+  `status`, `lock`, `graph`, `sections`, `related --all`, the stop hook.
 
 ## R13 Determinism
 
@@ -340,16 +372,30 @@ sorted by stated keys; D·D > N in integers.
 
 ## R14 Shipped text
 
-Skills live in `crates/plumb-core/src/skills/`. `discover` (FR-008), `relate` (check
-`local_keys` after a document is new, and bind a trace matrix's document in `binds`;
-`not-a-candidate` markers; a path mention's `other_candidates` and the marker that chooses;
-writing paths with `/`, `./` or a marker), `maintain` (`generated`, `replaces`, `quiet_names`),
-`onboard` (deciding `generated` in the draft), `edit` (never edit generated files; a hard
-reference to a superseded item); each under the 9,000-character body cap
-(`shipped_bodies_stay_under_the_text_cap`, characters). Sizes at c1d5710 and headroom:
-`discover` 3,943 (5,057 left), `edit` 2,479 (6,521), `maintain` 4,662 (4,338), `onboard` 7,727
-(1,273), `relate` 6,479 (2,521): `relate` takes the most new text, so its additions are budgeted
-at about 1,500 characters together, and `onboard`'s at about 400.
+Skills live in `crates/plumb-core/src/skills/`. The cap applies to the **expanded** body
+(`skills::body()`: directive lines `{{preamble}}`, `{{workflow}}`, `{{rules}}` and
+`{{mention-review}}` replaced by `PREAMBLE`, `guide::WORKFLOW`, `guide::RULES` and
+`guide::Access::Mcp.mention_review_steps()`), which is what `plumb skill <name>` prints and what
+`shipped_bodies_stay_under_the_text_cap` (`crates/plumb/tests/mcp_skill.rs`) measures: fewer
+than 9,000 characters, so at most 8,999. The source files are much smaller and are not the
+measure. Measured with `plumb skill <name>` (0.1.9 build) at c1d5710:
+
+| Skill | body() | Headroom | 012 additions | Budget (body after) |
+|---|---|---|---|---|
+| `discover` | 4,454 | 4,545 | FR-008: anchoring keeps every decision; read `mention_changes` or run `--dry-run` first; a whole-document rejection uses document addresses; when the anchor's `title_name` says `common`, quiet it (`quiet_names`, see `maintain`) | at most 700 added (≤ 5,154) |
+| `edit` | 7,290 | 1,709 | never edit a generated file (the hook's generated line; change the source and regenerate); when writing a path, a path mention's `other_candidates` and how to choose (`/`, `./`, or a mention marker naming the file); a hard reference to a superseded item (`ref.superseded`: point it to a replacement) | at most 900 added (≤ 8,190) |
+| `maintain` | 5,173 | 3,826 | `quiet_names` as the fix for a `common_names` entry (`quiet-name.unknown`); `generated`: declare the globs, `generated.marker`/`generated.unknown`, a `generated.file` refusal means change the source and regenerate (rename-id after regenerating); `replaces` on a reference type and `ref.superseded`; a document listed in `local_keys` that cites the register row by row is bound in the numbering's `binds` | at most 1,800 added (≤ 6,973) |
+| `onboard` | 8,999 | 0 | net zero. Preferably unchanged: the `[corpus]` draft question names `generated` itself (FR-046). Any added sentence is paid for by cutting or tightening existing text of at least equal length without losing meaning | ≤ 8,999 |
+| `relate` | 8,995 | 4 | net zero, three accuracy edits only: the `{ headings = true }` bullet (FR-010: a title names its section only when no other heading has it; the clause "the mentioning document's own sections first" no longer applies to titles and goes), the path paragraph (a path mention's `other_candidates`; a marker naming the meant file), the numbering bullet (a key in a defining shape of a non-register document is its local label, `local_keys`; `binds` makes it a citation). Paid for by tightening, for example the opening sentence, the last sentence of the `coverage` bullet, the `path_roots` example's description and the "run `plumb validate` … again" sentence; a draft measured at analyze round 2 came to 19 characters net less | ≤ 8,995 |
+
+The shared fragments (`PREAMBLE` in all five, `guide::WORKFLOW` in `edit`, `guide::RULES` in
+`edit` and `relate`, the MCP mention-review steps in `onboard` and `relate`) stay byte-identical
+in 012: the guide's new sentences (FR-014, FR-025, FR-034, the generated globs, the replacing
+types) go in its corpus-specific sections, which no skill expands. Guidance that does not fit a
+skill's budget goes to `plumb guide` and docs/, which have no cap. Each skill task measures the
+body before and after (`plumb skill <name> | wc -m`, or the test) and records both numbers in its
+commit message; `skills_docs.rs` gains `relate_and_onboard_do_not_grow_in_012` asserting
+`relate` ≤ 8,995 and `onboard` ≤ 8,999 characters.
 
 The example schema (`examples/schema/plumb.toml`) gains, in its commented `[mentions]` block,
 `names` with `{ headings = true }` and a note on the title rule (a title names its section only

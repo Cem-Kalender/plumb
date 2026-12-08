@@ -14,8 +14,11 @@ A mention record `(from, to, text)` of `plumb.notlinks` **applies** to an occurr
 
 - `RecordIndex` (in `MentionIndex`): text → records (index into the file's valid records, parsed
   `from`, `to` as written). Replaces `MentionIndex.dismissals`.
-- `used_records() -> BTreeSet<OwnedKey>`: keys of records that applied to an occurrence they
-  dismissed (FR-002); replaces `dismissed()`.
+- `used_records() -> BTreeSet<OwnedKey>`: keys of records by which at least one current
+  occurrence is dismissed (the record applies and the occurrence's status is `dismissed`,
+  FR-002); replaces `dismissed()`. Never-dismissed occurrences (strict citations, 006 FR-035;
+  strict paths, 008 FR-014) make no record used, so a record applying only to them is unused.
+  Every other record is in `unused_notlinks` and pruned by `plumb notlink --prune`.
 
 ### `AnchorRequest` (changed)
 
@@ -87,7 +90,7 @@ documents with a usable, unambiguous ID. A section is a title carrier iff its co
 | `title` | String | the title |
 | `carries_name` | bool | count 1 |
 | `headings` | usize | the count |
-| `documents` | usize | with `carries_name`: D after the write; omitted otherwise |
+| `documents` | usize | with `carries_name`: D computed from the after state (documents with an open name mention of the title after the write), never from the `added` list; omitted otherwise |
 | `scanned` | usize | with `carries_name`: N; omitted otherwise |
 | `common` | bool | with `carries_name`: D·D > N; omitted otherwise |
 
@@ -171,10 +174,12 @@ is_generated(&RelPath) -> bool` (compiled `GlobSet`, literal separator).
 
 ### Refusal `generated.file` (FR-042)
 
-`RuleCode::GeneratedFile` in `Refusal.rule` (link, rename-id, new, review lines), in
-`AnchorRefusal.rule` (anchor) and in the plugin batch's refusal; `value` the file's path;
+`RuleCode::GeneratedFile` in `Refusal.rule` (link, rename-id, new), in the review line refusal
+`LineRefusal` (`review.link-refused`, its `rule` `generated.file`, from `review::apply`'s own
+guard), in `AnchorRefusal.rule` (anchor), in the plugin batch's refusal and in `plumb guide`'s
+refusal (exit 1, nothing written); `value` the file's path;
 `related` (rename-id) every generated file of the plan. `AdoptResult.skipped[].reason`
-`generated`.
+`generated`. `GuideResult.refused` (new, `edit::Refusal`, absent unless refused).
 
 ### Findings `generated.marker`, `generated.unknown` (FR-043, FR-044)
 

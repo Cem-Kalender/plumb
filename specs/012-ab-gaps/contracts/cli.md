@@ -11,16 +11,19 @@ Text output (created or dry run; `<verb>` is `anchored` or `would anchor`):
 
 ```text
 anchored note-ferry#crossing (notes/ferry.md:9)
-Mention changes: 2 added (2 unlinked), 0 removed, 3 changed (3 moved: decisions kept)
+Mention changes: 2 added (2 unlinked), 0 removed, 4 changed (3 moved: decisions kept)
   added: 2 unlinked name mentions of note-ferry#crossing in 1 document
   changed: notes/quay.md:7:5 B1 reg-dec → reg-dec#log, linked → unlinked
 Title `Crossing` is a name of note-ferry#crossing (1 heading): open mentions in 1 of 9 documents.
 ```
 
-- the count line always (zeros included);
-- one `added:` line per (mentioned item, kind, status) group, with its count and documents;
-- one `removed:` line per removed element and one `changed:` line per changed pair whose status,
-  mentioned item or text changed (moves only are counted, not listed);
+- the count line (always, zeros included, built from `mention_changes.counts`);
+- one `added:` line per (list, mentioned item, kind, status) group of added occurrences, with
+  its count and its number of documents, and one per added element of any other list;
+- one `removed:` line per removed element;
+- one `changed:` line per changed pair that is not a move (`counts.moved`: moves are counted,
+  not listed);
+- JSON carries every element (spec FR-006, same wording);
 - the title line only with `{ headings = true }`; for a shared title:
   ``Title `Requirements` is no name: 2 headings have it.``; when common, then the two
   `quiet_names` lines of `plumb mentions` (below).
@@ -86,6 +89,13 @@ replaces = true                 # 0.1.10
 
 ```text
 plumb link: refused: generated.file api/orders.md — api/orders.md is a generated file ([corpus] generated): plumb never writes into it, and a regeneration would drop the change — fix: declare the reference in the source the file is generated from, or record the mention as not a link (plumb notlink)
+```
+
+`plumb guide` (with `--out <path>` or the default path) refuses the same way, exit 1, when the
+file it would write is a generated file:
+
+```text
+plumb guide: refused: generated.file api/orders.md — api/orders.md is a generated file ([corpus] generated): plumb never writes into it — fix: choose another --out
 ```
 
 ## Post-edit hook

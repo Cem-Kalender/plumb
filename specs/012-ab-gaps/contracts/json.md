@@ -1,7 +1,7 @@
 # JSON contract: 0.1.10 additions (format 1, additive)
 
 Schemas regenerated: `anchor`, `mentions`, `validate`, `check`, `impact`, `requirements`,
-`graph`, `notlink`, `adopt`, `link`/`new`/`rename-id` (refusal rule enum), `related`,
+`graph`, `notlink`, `adopt`, `link`/`new`/`rename-id` (refusal rule enum), `guide`, `related`,
 `sections`, `review` lines (docs only; the review file is JSON lines).
 
 ## `anchor`
@@ -74,6 +74,12 @@ Rule codes `quiet-name.unknown`, `generated.marker`, `generated.unknown`, `ref.s
 ## `adopt`
 
 `skipped[].reason`: adds `generated`.
+
+## `guide`
+
+`refused`: the `edit::Refusal` shape (`rule` `generated.file`, `path` and `value` the target,
+`message`, `fix`), present only when the write is refused (exit 1, nothing written); `path` and
+`check` as before.
 
 ## `related`, `sections`
 

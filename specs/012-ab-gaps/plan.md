@@ -29,22 +29,25 @@ outputs each story may change (R11).
 **Storage**: none new; `plumb.toml` gains `[corpus] generated`, `[mentions] quiet_names`,
 `[ref_types.<name>] replaces`; `plumb.notlinks` format unchanged (its reading changes, R1).
 **Testing**: `cargo test`, insta goldens, `determinism.rs` (`sweep_012`), `guard_012.rs` with
-`guard_012.expected`, `json_schema.rs` (`--features json-schema`), gungraun instruction benches,
+`guard_012.expected`, `guard_012_paths.rs` (SC-005), `json_schema.rs` (`--features json-schema`), gungraun instruction benches,
 the property test `report_equals_full_diff` (SC-002).
 **Target Platform**: the shipped release targets (Linux, macOS, Windows).
 **Project Type**: CLI plus libraries (Cargo workspace).
-**Performance Goals** (budget class per command, spec FR-062): single-file, under 200 ms:
-`anchor` (and `--dry-run`), `notlink <from> <to>`, `impact <id>`, `requirements <id>`,
-`related <id>`, the post-edit hook; corpus, under 2 s: `anchor` when a numbering's `sections`
-or `binds` names the new address (FR-009, `anchor_2000_whole`), `notlink --prune`, `mentions`,
-`validate`, `graph`, `related --all`; all at 2,000 files; `bench-gate` 3% `ir` against main,
-with the intended `anchor_2000` increase measured and recorded (R12).
+**Performance Goals** (budget class of every command 012 changes, spec FR-062, all at 2,000
+files): single-file, under 200 ms: `anchor` (and `--dry-run`) with a local affected set,
+`notlink <from> <to>`, `link`, `new`, `impact <id>`, `requirements <id>`, `related <id>`, the
+post-edit hook; corpus, under 2 s: `anchor` when its affected set is the whole corpus (FR-009:
+a numbering's `sections` or `binds` names the new address, `anchor_2000_whole`; a hub every
+document mentions, `anchor_2000_hub`), `rename-id`, `adopt`, `plugin`, `guide`, `init`,
+`notlink --prune`, `mentions` (every mode, `--review` and `--apply` included), `validate`,
+`check`, `status`, `lock`, `graph`, `sections`, `related --all`, the stop hook; `bench-gate`
+3% `ir` against main, with the intended `anchor_2000` increase measured and recorded (R12).
 **Constraints**: byte-identical output across runs, thread counts and file enumeration order;
 format 1 additive only (contracts/json.md); no word lists, no inference from words (Principle
 V).
 **Scale/Scope**: FR-001–FR-009, FR-010–FR-014, FR-020–FR-025, FR-030–FR-034, FR-040–FR-046,
-FR-050–FR-055, FR-060–FR-063 (42 FRs); rows D1–D25, H1–H23, K1–K23, PA1–PA22, G1–G19,
-S1–S17 (129 rows); four validation rules, one refusal code, three schema error codes, one unused
+FR-050–FR-055, FR-060–FR-063 (42 FRs); rows D1–D25, H1–H23, K1–K23, PA1–PA22, G1–G20,
+S1–S17 (130 rows); four validation rules, one refusal code, three schema error codes, one unused
 reason.
 
 No NEEDS CLARIFICATION remains: the ten answers are in spec.md; plan-time decisions are research
@@ -72,8 +75,9 @@ R1–R14.
   reference; generated files only from the declared globs; another file a path could name is
   shown, never chosen: only a marker changes the choice.
 - [x] **VI. Performance**: R1 tests only occurrences whose text has a record; R2 scans the
-  affected documents, not the corpus (the whole-corpus case, a numbering naming the new address,
-  is stated as a corpus command under 2 s, FR-009); R3 one count map; R5 one `match_at` per top-level block;
+  affected documents, not the corpus (when they are the whole corpus, a numbering naming the
+  new address or a hub every document mentions, `anchor` is stated as a corpus command under
+  2 s, FR-009); R3 one count map; R5 one `match_at` per top-level block;
   R7 the suffix index only for blocks with a path and a marker; R9 one pass over edges. Benches
   per R12.
 - [x] **VII. Realistic corpora**: synthetic fixtures `ab012-anchor`, `ab012-titles`,
@@ -116,8 +120,9 @@ crates/plumb-core/src/
                         notlinks_problems}; US2: title_name; US5: generated.file refusal.
   edit/mod.rs           US5: generated_refusal(corpus, &EditPlan).
   edit/link.rs, edit/rename.rs, edit/new.rs, edit/adopt.rs   US5 guard / skip reason.
-  review.rs             US4: ReviewLine.other_candidates; US5: ReviewLine.generated; the link
-                        refusal's rule passes through.
+  review.rs             US4: ReviewLine.other_candidates; US5: ReviewLine.generated; apply's
+                        own generated.file guard per line (apply does not call link()), as
+                        review.link-refused with rule generated.file.
   parse/mod.rs          US2: Document.headings (from markdown::Heading); US4: excess-cell
                         reference markers through inline_refs (entry or marker.misplaced).
   parse/markdown.rs     US4: plumb comments after a table row's last cell (End(TableRow |
@@ -147,6 +152,8 @@ crates/plumb/src/
   cli.rs                Anchor { dry_run }; Mentions doc comment (US4, FR-034).
   commands/anchor.rs    load_notlinks (non-strict), skip apply_plan on dry run.
   commands/plugin.rs    generated instruction file refused in the corpus batch (US5).
+  commands/guide.rs     a generated target refused (generated.file, exit 1), GuideResult.refused
+                        (US5, FR-042).
   mcp/tools.rs          anchor param dry_run; next-step text for a dry run.
   render.rs             anchor_lines (counts, groups, changed lines, title line),
                         mentions_summary (common names, quiet_names lines, local keys,
@@ -161,8 +168,10 @@ crates/plumb-core/tests/  anchor_records.rs (D rows), heading_titles.rs (H rows)
 crates/plumb/tests/     cli_anchor_report.rs, cli_local_keys.rs, cli_paths_012.rs,
                         cli_generated.rs, cli_superseded.rs (text/JSON goldens, MCP parity),
                         guard_012.rs + guard_012.golden + guard_012.expected,
+                        guard_012_paths.rs + guard_012_paths.golden.json (SC-005),
                         determinism.rs (sweep_012)
 crates/plumb-related/tests/  related_012.rs (D13, D25, H23, K18, K23, PA22, G19)
+crates/plumb/tests/skills_docs.rs   relate_and_onboard_do_not_grow_in_012 (R14)
 crates/plumb-core/benches/instructions.rs   R12 benches
 tests/fixtures/ab012-{anchor,titles,keys,paths,generated,superseded}/ and -errors variants
 schemas/*.schema.json (regenerated, additive)
@@ -193,8 +202,8 @@ Strictly sequential, in the one worktree `/Users/cemkalender/repos/plumb-012` on
 after the review passes. `[P]` in tasks.md marks tasks inside one story that touch different
 files; it never means two stories at once.
 
-1. Setup: fixtures skeleton, `guard_012` blessed on c1d5710 code with the survey in
-   `guard_012.expected`; older guards skip `ab012-*`.
+1. Setup: fixtures skeleton, `guard_012` and `guard_012_paths` blessed on c1d5710 code with
+   the survey in `guard_012.expected`; older guards skip `ab012-*`.
 2. Foundational: `Document.headings` (US2, US4 use parse changes), the five `RuleCode`s and
    schema keys parsed with their errors (shared by US2, US5, US6), `Corpus::is_generated`.
 3. US1 → US2 → US3 → US4 → US5 → US6, in priority order. Each story ends at a build-review
