@@ -8,10 +8,10 @@ cp -r tests/fixtures/semantic-related /tmp/sr && cd /tmp/sr
 plumb related proc-archive                  # US3: reading list with reasons
 plumb related proc-archive --format json    # contracts/json.md "related"
 plumb related --all --limit 10              # US3: strongest unlinked pairs in the corpus
-plumb sections policy-backup --format json  # US4: segments with prose and signals
-plumb anchor policy-backup "Offsite copies" # US1: prints the new address
+plumb sections policy-retention --format json  # US4: segments with prose and signals
+plumb anchor policy-retention "Offsite copies" # US1: prints the new address
 plumb validate                              # no new finding
-plumb link proc-archive see-also policy-backup#offsite-copies
+plumb link proc-archive see-also policy-retention#offsite-copies
 plumb related proc-archive                  # the linked section is now excluded
 plumb notlink proc-archive policy-hr --related --reason "same words, unrelated"
 plumb related proc-archive                  # policy-hr excluded
