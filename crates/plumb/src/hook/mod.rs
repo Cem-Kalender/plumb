@@ -455,9 +455,12 @@ fn pointer_lines(ids: &[String]) -> Vec<String> {
     if len <= POINTER_SHARE {
         return lines;
     }
+    let which = match ids.len() {
+        1 => "the one edited document".to_string(),
+        n => format!("each of the {n} edited documents"),
+    };
     vec![format!(
-        "Semantic candidates: `plumb related <id>` for each of the {} edited documents (skill `discover`).",
-        ids.len()
+        "Semantic candidates: `plumb related <id>` for {which} (skill `discover`)."
     )]
 }
 
@@ -1191,5 +1194,18 @@ mod tests {
             )]
         );
         assert!(pointer_lines(&[]).is_empty());
+    }
+
+    /// 010 FR-027 (US2 review N3): one document whose line alone exceeds the share gets the
+    /// summary line in the singular.
+    #[test]
+    fn pointer_summary_of_one_document_is_singular() {
+        let id = "x".repeat(POINTER_SHARE);
+        assert_eq!(
+            pointer_lines(&[id]),
+            [
+                "Semantic candidates: `plumb related <id>` for the one edited document (skill `discover`)."
+            ]
+        );
     }
 }

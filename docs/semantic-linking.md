@@ -34,8 +34,8 @@ inside a list item, blockquote or footnote does not start a segment; its text be
 enclosing one. Every segment of every document with a usable ID is listed, sorted by path, then
 line; a selected file without a usable ID (no frontmatter, no or a malformed ID, an ID declared
 twice) has no segments and is listed in `skipped`. An argument that names no document ID and no
-corpus file is refused: `sections.unknown`, exit 1 (a section address is not an argument; export
-its document).
+corpus file is refused: `sections.unknown`, exit 1, with the closest document ID in the hint (a
+section or entry address is not an argument: the hint names its document; export that).
 
 Text output, one line per segment (`<path>:<line>  <address or (within › heading)>  <n> words`),
 then the skipped files:
@@ -62,7 +62,7 @@ Each JSON segment (`schemas/sections.schema.json`):
 | `anchor_command` | with `address: null`: the `plumb anchor` command that gives the heading its address (`--line <n>` when `within` has two such headings with the same text) |
 | `anchor_name_required` | `true` instead of `anchor_command` when the heading has no ASCII name (a letter or digit outside ASCII): run `plumb anchor --anchor <name> -- <within> <heading>` with a name you choose |
 | `prose` | exactly the text `plumb related` indexes: the segment's text blocks joined by a line break; link text is kept; frontmatter, markers, code, code spans, HTML, link destinations and every ID, key or path the mention scanner matches are left out (each excluded inline element as one space) |
-| `signals` | `refs_out` and `refs_in` (address and type of each declared reference: out on the segment holding its declaration, so frontmatter references on the head segment and a marker on the anchored section whose marker block holds it; in on the segment holding the target), `mentions` (kind, target, text; any status), `keys` and `terms` cited or defined in the segment |
+| `signals` | `refs_out` and `refs_in` (address and type of each declared reference: out on the smallest segment holding its declaration line, so frontmatter references on the head segment, a marker on the anchored section whose marker block holds it, and an inline entry reference (a marker in a register row or list item) on the segment of the heading above it, anchored or not; in on the segment holding the target), `mentions` (kind, target, text; any status), `keys` and `terms` cited or defined in the segment |
 
 ```json
 {"path": "notes/quay.md", "id": "note-quay", "type": "note", "address": "note-quay#sources",
@@ -106,10 +106,13 @@ common key between them.
    ```
 
 3. **Query by the subject's prose**: the subject's own segments (`plumb --format json sections
-   <id>`; for a section subject, its segment) joined, embedded the same way. Rank the other
-   documents' segments by cosine similarity and keep the top few; drop segments of the
-   subject's own document and pairs already linked (the subject's `refs_out`/`refs_in`, or
-   whatever `plumb related <subject>` reports as `excluded`).
+   <id>`; for a section subject, its segment and the segments inside it) joined, embedded the
+   same way. Rank the other segments by cosine similarity and keep the top few. Drop what
+   `plumb related` never lists: for a document subject, every segment of its document; for a
+   section subject, its own segments and the sections enclosing it (the other sections of its
+   document stay candidates); and pairs already linked or recorded as not related (the
+   subject's `refs_out`/`refs_in`, or whatever `plumb related <subject>` reports as
+   `excluded`).
 4. **Map hits back to plumb.** A hit with an `address` is linkable as it is. A hit with
    `address: null` gets one by its `anchor_command` (or, with `anchor_name_required`, by
    `plumb anchor --anchor <name> -- <within> <heading>`); the command prints the new address.
@@ -144,8 +147,7 @@ L0 together with the `related` list; and L2, L1 together with the embedding reci
 A planted target is met by a listed section whose address (or `within`) is the target, or by any
 section of a target document.
 
-Measured with plumb 0.1.7 (the 010 branch, which is to be released as 0.1.8) with the
-distinctive-word rule:
+Measured with plumb 0.1.8 (the 010 branch) with the distinctive-word rule:
 
 | Layer | Measure | E1 | E2 | E3 | E4 listed | E5 listed |
 |---|---|---|---|---|---|---|
@@ -173,13 +175,14 @@ distinctive-word rule:
   (11/54) and precision@10 at 11% (11/100), with identical recall and ranks.
 
 **Distinctive words.** Lexical evidence needs a shared word with df² ≤ N, where df is the number
-of sections containing the word and N the number of sections. One word joins df(df − 1)/2 pairs
+of sections containing the word (boilerplate sections, which the index leaves out, not counted)
+and N the number of sections. One word joins df(df − 1)/2 pairs
 of sections, so with this bound the candidates that words make grow linearly with the corpus.
 A shared word in more sections than that still adds to the score, but it cannot make a candidate
 on its own. In the gold corpus (N = 69) the bound is df ≤ 8, so function words such as `and`
-(24), `a` (20) and `of` (13) no longer make candidates. On the generated 2,000-file corpus
-(`plumb-fixtures generate --mentions`), one subject's list fell from 3,173 candidates to 29, and
-`related --all` from 959,828 pairs to 29,038.
+(22), `a` (20) and `of` (12) no longer make candidates. On the generated 2,000-file corpus
+(`plumb-fixtures generate --seed 7 --files 2000 --mentions`), one subject's list fell from 3,173
+candidates to 29, and `related --all` from 959,828 pairs to 29,038.
 
 ### Owner-run agent evaluation
 

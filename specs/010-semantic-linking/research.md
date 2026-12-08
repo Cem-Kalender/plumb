@@ -78,9 +78,9 @@ does not repeat them.
   least one of them **distinctive** (df² ≤ N; added 2026-12-08, owner).
 - **Rationale**: general rules on corpus structure, language-independent (owner's demand).
 - **Distinctive words (2026-12-08)**: the first gold measurement (US5) showed that the half rule
-  removes only `the` from a corpus of short segments (69 segments: `and` in 24, `a` in 20, `of`
-  in 13), so any two documents sharing two function words were candidates and every subject's
-  list was full. The rule is stated from first principles, not fitted to the gold corpus: a word
+  removes only `the` from a corpus of short segments (69 segments: `and` in 22, `a` in 20, `of`
+  in 12, boilerplate segments not counted), so any two documents sharing two function words
+  were candidates and every subject's list was full. The rule is stated from first principles, not fitted to the gold corpus: a word
   in df segments joins df(df − 1)/2 pairs of segments. Evidence is useful when it is sparse,
   that is when the pairs it proposes grow with the corpus (N) rather than with its square. A
   word with df² ≤ N joins fewer than N/2 pairs, so the candidates made by distinctive words
@@ -134,7 +134,8 @@ does not repeat them.
   entries than in 0.1.7, and its truncation notice counts them (`truncated`, `omitted` follow
   the capped part). The tail is bounded: when the lines (each with its newline) would take more
   than a quarter of `CAP` (`POINTER_SHARE`), one line replaces them: ``Semantic candidates:
-  `plumb related <id>` for each of the N edited documents (skill `discover`).`` A file without a
+  `plumb related <id>` for each of the N edited documents (skill `discover`).`` (N = 1: `for
+  the one edited document`). A file without a
   usable ID (or not in the corpus) gets no line; when only such files were edited the hook stays
   silent as in 0.1.7. Exit code, decision and `complete` are unchanged. Every host adapter
   renders the same text, so every post-edit golden gains these lines; a golden whose text was

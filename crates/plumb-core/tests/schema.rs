@@ -185,7 +185,8 @@ const DELIBERATE_DEVIATIONS: [(&str, &str); 13] = [
     ),
     (
         "semantic-anchor/plumb.toml",
-        "a small schema (policy, regulation, note; `[anchor] max_len = 60`) whose files' line \
+        "a small schema (policy, regulation, note) with `[anchor] max_len = 60` instead of the \
+         example's 40, above FR-004's 48-byte cut so row A15 shows the cut, whose files' line \
          numbers are the hand-written rows A1-A23 of `plumb anchor` (010 T005)",
     ),
     (

@@ -137,40 +137,40 @@ check` is T013 in Polish, once US1 and US3 exist.
 
 **Goal**: spec FR-030–FR-037. **Independent test**: spec US3.
 
-- [ ] T014 [P] [US3] Fixture `tests/fixtures/semantic-related/` planting rows R1–R24, R26, R27, R29, R30 (a links-only
+- [X] T014 [P] [US3] Fixture `tests/fixtures/semantic-related/` planting rows R1–R24, R26, R27, R29, R30 (a links-only
   file, shared anchor names, linked and notlinked pairs, boilerplate in most and in two
   documents, a German file, a CJK file, unanchored and duplicate headings, a `min` constraint)
   with `expected/related.json` per subject and `expected/related-all.json` (`--all`), reviewed by
   hand; a `README.md` locating each row.
-- [ ] T015 [P] [US3] `crates/plumb-related/tests/related.rs`: one test per row R1–R25, asserting
+- [X] T015 [P] [US3] `crates/plumb-related/tests/related.rs`: one test per row R1–R25, asserting
   data-model.md `RelatedEntry.families` reasons and ranks, `RelatedEntry.address`/`within`/
   `anchor_command`, `RelatedResult.excluded`; failing first.
-- [ ] T016 [P] [US3] `crates/plumb/tests/cli_related.rs`: text and JSON goldens for two subjects;
+- [X] T016 [P] [US3] `crates/plumb/tests/cli_related.rs`: text and JSON goldens for two subjects;
   `--limit` and `omitted`; `related.no-subject`; MCP `related` equal to the CLI; `validate`,
   `graph`, `lock --check` byte-identical before and after (US3 scenario 5).
-- [ ] T017 [P] [US3] `crates/plumb-related/src/detln.rs` with tests against a table of exact
+- [X] T017 [P] [US3] `crates/plumb-related/src/detln.rs` with tests against a table of exact
   values (research R4).
-- [ ] T018 [P] [US3] `crates/plumb-core/src/notlinks.rs` related records (research R9;
+- [X] T018 [P] [US3] `crates/plumb-core/src/notlinks.rs` related records (research R9;
   data-model.md `Notlink record.from`, `Notlink record.to`, `Notlink record.kind` = `"related"`,
   `Notlink record.reason`, key (from, to, kind)); `crates/plumb/src/commands/notlink.rs` `--related`; MCP
   `notlink.related`; `crates/plumb/tests/cli_notlink.rs` first: add, refuse unknown address,
   `--text` with `--related` is exit 2, `--prune` keeps a resolving record, mention readers ignore
   it (FR-024, FR-060).
-- [ ] T019 [US3] `crates/plumb-related/src/segments.rs`: segments, owners, prose from T004's
+- [X] T019 [US3] `crates/plumb-related/src/segments.rs`: segments, owners, prose from T004's
   ranges, words with the name folding (spec Terms; research R2, R3); data-model.md
   `Segment.address`, `Segment.within`, `Segment.anchor_command` (with `--line` when the heading
   text repeats in `within`), `Segment.level`, `Segment.lines`, `Segment.heading` (`null` for a
   head segment), `Segment.heading_path`.
-- [ ] T020 [US3] `crates/plumb-related/src/index.rs` (inverted index, stop words, boilerplate,
+- [X] T020 [US3] `crates/plumb-related/src/index.rs` (inverted index, stop words, boilerplate,
   BM25, two-word minimum; FR-032, research R6, R7) and `signals.rs` (mention, vocabulary,
   neighbourhood, schema; FR-033), exclusion (FR-031; related records from T018), filling
   data-model.md `RelatedEntry.families` and `RelatedResult.excluded`.
-- [ ] T021 [US3] `crates/plumb-related/src/rank.rs` (fusion, tie-breaks, `--limit`; FR-034,
+- [X] T021 [US3] `crates/plumb-related/src/rank.rs` (fusion, tie-breaks, `--limit`; FR-034,
   FR-035): data-model.md `RelatedEntry.score` (6-decimal string), `RelatedResult.omitted`,
   `RelatedResult.link_hint`; `crates/plumb/src/commands/related.rs`, `cli.rs`, `render.rs`; MCP
   tool `related`; `schemas/related.schema.json`.
 
-- [ ] T036 [P] [US3] Tests first for `--all`: in `crates/plumb-related/tests/related.rs` `r26_…`
+- [X] T036 [P] [US3] Tests first for `--all`: in `crates/plumb-related/tests/related.rs` `r26_…`
   (A lists a segment of B and B one of A: one pair, the higher score, equal to that entry in
   `plumb related <A>` / `<B>`; tie to the subject path sorting first) and `r27_…` (linked or
   rejected pair absent, counted in `excluded`); in `crates/plumb/tests/cli_related.rs` `r28_…`
@@ -178,7 +178,7 @@ check` is T013 in Polish, once US1 and US3 exist.
   neither, likewise), text and JSON goldens of `--all`, `--limit` default 50 and `omitted`, MCP
   `related {all: true}` equal to the CLI with `truncation` on `pairs`; data-model.md
   `RelatedPair`, `RelatedAllResult`; failing first.
-- [ ] T037 [US3] After T021: `crates/plumb-related/src/rank.rs` `rank_all` (research R12; FR-037,
+- [X] T037 [US3] After T021: `crates/plumb-related/src/rank.rs` `rank_all` (research R12; FR-037,
   FR-061 `related.usage`; data-model.md `RelatedPair.score` (6-decimal string),
   `RelatedPair.subject`, `RelatedPair.candidate`, `RelatedPair.families`,
   `RelatedAllResult.pairs`, `RelatedAllResult.excluded` (summed entries),
@@ -217,21 +217,21 @@ FR-030–FR-037 and rows R1–R28; merge only after it passes.
 
 **Goal**: spec FR-050–FR-052. **Independent test**: spec US5.
 
-- [ ] T026 [P] [US5] Fixture `tests/fixtures/semantic-gold/` (≥ 40 synthetic documents, invented
+- [X] T026 [P] [US5] Fixture `tests/fixtures/semantic-gold/` (≥ 40 synthetic documents, invented
   domain) and `expected/gold.json` (data-model.md `Gold truth.planted[].class` ∈ E1|E2|E3 and
   `Gold truth.decoys[].class` ∈ E4|E5), classes E1–E5 with ≥ 3 instances
   each, no planted link declared; reviewed by hand (FR-050).
-- [ ] T027 [US5] After T021: `crates/plumb/tests/semantic_eval.rs` (research R10): one test per
+- [X] T027 [US5] After T021: `crates/plumb/tests/semantic_eval.rs` (research R10): one test per
   row E1–E5 asserting the class expectation, the per-layer table printed, SC-005 floors asserted
   (L1 recall@10 for E1 and E2; over the E1 and E2 subjects every planted target above every
   listed E4 decoy and MRR ≥ 0.8, owner 2026-12-08; precision@5/@10 recorded; a must-fail check
   that a drop of any of them fails, US5 scenario 3),
   optional L2 from `PLUMB_EVAL_EMBEDDINGS`, agent judgments scored from `judgments.json` when
   present (FR-051).
-- [ ] T033 [US3] (owner 2026-12-08) FR-032 distinctive words: row R34 test first
+- [X] T033 [US3] (owner 2026-12-08) FR-032 distinctive words: row R34 test first
   (`crates/plumb-related/tests/related.rs`), then `index.rs`: lexical evidence needs a shared
   word with df² ≤ N; research R7.
-- [ ] T028 [US5] `docs/semantic-linking.md`: the measured L0/L1 table (recall@5/@10, precision@5/@10
+- [X] T028 [US5] `docs/semantic-linking.md`: the measured L0/L1 table (recall@5/@10, precision@5/@10
   recorded, MRR, decoy order)
   with plumb version; the
   owner-run agent evaluation procedure (FR-052).
@@ -242,14 +242,14 @@ FR-030–FR-037 and rows R1–R28; merge only after it passes.
 
 ## Phase 8: Polish & cross-cutting
 
-- [ ] T013 [US2] After T009, T018 and T021: `crates/plumb/tests/shipped_text_commands.rs` covers
+- [X] T013 [US2] After T009, T018 and T021: `crates/plumb/tests/shipped_text_commands.rs` covers
   every command in `discover` (FR-026, SC-002).
-- [ ] T029 [P] `crates/plumb-related/benches/instructions.rs` (and registration in the bench gate):
+- [X] T029 [P] `crates/plumb-related/benches/instructions.rs` (and registration in the bench gate):
   `related` one subject, `related --all` and `sections` at 2,000 files; `crates/plumb-core/benches/
   instructions.rs`: `anchor` at 2,000 files; wall-clock numbers in `docs/benchmarks.md` (FR-063).
-- [ ] T030 [P] `crates/plumb/tests/determinism.rs` `sweep_010`: `related`, `related --all`, `sections`, `anchor`
+- [X] T030 [P] `crates/plumb/tests/determinism.rs` `sweep_010`: `related`, `related --all`, `sections`, `anchor`
   on shuffled file order at 1 and 8 threads, byte-identical (FR-062, SC-007).
-- [ ] T031 [P] `README.md` command table (`related --all`), `docs/exit-codes.md` (new refusal codes,
+- [X] T031 [P] `README.md` command table (`related --all`), `docs/exit-codes.md` (new refusal codes,
   `related.usage` exit 2), `docs/mentions.md` (the `related` not-a-link record), CHANGELOG entry
   with the FR-060 list (the hook pointer line included) and
   the 0.1.7 malformed-record note (FR-064).

@@ -29,7 +29,7 @@ folder (`"<folder>/**"`) to the `exclude` list of the parent's `[corpus]`, so th
 - On exit 5: a file could not be read or is not UTF-8. Fix or exclude it (the error names it),
   then edit the draft, or delete `plumb.toml` and run `plumb init` again.
 
-At any point, `plumb status` names the next step and its command.
+At any point, run `plumb status`: it names the next step and its command.
 
 ## 3. Decide the draft
 

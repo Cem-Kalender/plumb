@@ -406,6 +406,21 @@ fn x09_argument_naming_nothing_is_refused() {
         assert!(refused.hint.contains("document ID"), "{}", refused.hint);
         assert!(r.result.segments.is_empty() && r.result.skipped.is_empty());
     }
+    // A section address (or an entry address) inside a document names that document (US4
+    // review): `sections` exports whole documents.
+    for (arg, doc) in [
+        ("policy-retention#retention-periods", "policy-retention"),
+        ("policy-retention#no-such-anchor", "policy-retention"),
+        ("policy-retention@KEY-1", "policy-retention"),
+    ] {
+        let hint = sections(&c, &[arg]).result.refused.unwrap().hint;
+        assert_eq!(
+            hint,
+            format!(
+                "`{arg}` is an address inside the document `{doc}`; `plumb sections` exports whole documents: pass its document ID `{doc}`"
+            )
+        );
+    }
     // The closest document ID is suggested.
     let r = sections(&c, &["policy-retentoin"]);
     assert!(
@@ -581,4 +596,51 @@ fn file_order_does_not_change_the_export() {
     let a = export(&corpus(), &[]);
     let b = export(&corpus_in(|f| f.sort_by(|x, y| y.cmp(x))), &[]);
     assert_eq!(a, b);
+}
+
+/// US4 review: an inline entry reference (a marker in a register row, 006 entries) under an
+/// unanchored heading is a reference whose source is the entry (`<id>@<key>`); its `refs_out`
+/// lands on the unanchored heading's segment, the smallest segment holding the declaration
+/// line, not on the document's head segment. On the 006 entries fixture with `## Log` of
+/// `docs/decisions.md` unanchored.
+#[test]
+fn inline_entry_reference_under_an_unanchored_heading_lands_on_that_segment() {
+    let root = fixture().join("../entries");
+    let schema = parse_schema(&std::fs::read_to_string(root.join("plumb.toml")).unwrap()).unwrap();
+    let mut c = Corpus::new(schema);
+    let mut files = Vec::new();
+    walk(&root, &root, &mut files);
+    files.sort();
+    for rel in files {
+        if rel.ends_with(".md") && rel != "README.md" && !rel.starts_with("expected/") {
+            let mut text = std::fs::read_to_string(root.join(&rel)).unwrap();
+            if rel == "docs/decisions.md" {
+                let anchored = "## Log\n<!-- plumb:anchor log -->\n";
+                assert!(text.contains(anchored));
+                text = text.replace(anchored, "## Log\n");
+            }
+            c.insert_file(RelPath::new(&rel).unwrap(), &text);
+        }
+    }
+    let parsed = c.parse();
+    assert!(
+        parsed.graph.edges().iter().any(|(from, to, _)| {
+            from.as_str() == "register-decisions@ADR-3" && to.as_str() == "rule-logging"
+        }),
+        "the inline entry reference is a reference"
+    );
+    let r = export(&c, &["register-decisions"]);
+    let log = at(&r, "docs/decisions.md", 10);
+    assert_eq!(log.segment.address, None);
+    assert_eq!(log.segment.heading.as_deref(), Some("Log"));
+    assert_eq!(
+        log.signals.refs_out,
+        [reference("rule-logging", "requires")]
+    );
+    let head = at(&r, "docs/decisions.md", 1);
+    assert!(
+        head.signals.refs_out.is_empty(),
+        "{:?}",
+        head.signals.refs_out
+    );
 }

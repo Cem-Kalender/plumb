@@ -550,8 +550,12 @@ fn r32_section_link_excludes_by_containment_on_both_sides() {
     assert_eq!((r.excluded.linked, r.excluded.notlinked), (1, 0));
     let r = list(&c, "note-canal#locks");
     assert!(by_address(&r, "note-barge").is_none());
+    // Barge's one segment shares "towpath" and "mooring" with Locks.
+    assert_eq!((r.excluded.linked, r.excluded.notlinked), (1, 0));
     let r = list(&c, "note-canal#moorings");
     assert!(by_address(&r, "note-barge").is_some(), "{:?}", paths(&r));
+    // Moorings is in no containment relation with Locks, the link's end: nothing excluded.
+    assert_eq!((r.excluded.linked, r.excluded.notlinked), (0, 0));
 }
 
 /// R33 (FR-037): `--all` leaves out a document pair with any link between their nodes, even

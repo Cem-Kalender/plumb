@@ -449,16 +449,3 @@ impl Recorder {
         self.runs.lock().unwrap().clone()
     }
 }
-
-/// 010 US2 (tasks.md T010–T013): the commands the `discover` skill names that arrive with US3
-/// and US4 (`plumb related`, `plumb sections`, `plumb notlink --related`). Until then they are
-/// the only mentions exempt from the command checks, and only in `discover`; T013 removes this
-/// exemption once the commands exist.
-pub fn pending_010(skill: &str, m: &Mention) -> bool {
-    let word =
-        |w: &str| m.text == format!("plumb {w}") || m.text.starts_with(&format!("plumb {w} "));
-    skill == "discover"
-        && (word("related")
-            || word("sections")
-            || (word("notlink") && m.flags.iter().any(|f| f == "related")))
-}

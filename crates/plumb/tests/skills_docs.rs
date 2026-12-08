@@ -351,9 +351,12 @@ fn discover_states_anchor_and_rejection() {
         "discover",
         &skill("discover"),
         &[
+            "an `anchor:` line",
             "`address: null`",
-            "`anchor:` command",
+            "`anchor_command`",
+            "Run that command first",
             "section addresses",
+            "in the target document",
             "so no agent proposes it again",
             "`plumb notlink <subject> <candidate> --related --reason <why>`",
             "`notlink.unknown`",
