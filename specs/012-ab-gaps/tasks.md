@@ -141,9 +141,9 @@ phase exit gate green.
   (applying each plan) and assert after each that the number of dismissed occurrences and of
   records is unchanged and `plumb notlink --prune` would prune nothing; failing first.
 - [ ] T010 [P] [US1] `crates/plumb-core/tests/mention_changes_property.rs` (SC-002, research R2
-  "Exactness"): for every unanchored heading of every `ab012-*` fixture present (skipping headings the anchor
-  refuses, e.g. `generated.file` in `ab012-generated`) and every unanchored heading of
-  `semantic-anchor` and `ab012-titles` (once US2's fixture exists; skipped until then), the
+  "Exactness"): for every unanchored heading of every `ab012-*` fixture present and of `semantic-anchor`,
+  skipping headings the anchor refuses (e.g. `generated.file`, `anchor.ambiguous-heading`, a file
+  without an ID) (once US2's fixture exists; skipped until then), the
   report of a dry-run anchor equals the diff of the public `mentions::mentions` with
   `MentionsRequest { targets: &[], touched: false, all: true }` (every list of `mentions --all`
   except the corpus-wide aggregates `common_terms` and `common_names`, which the report leaves
@@ -459,7 +459,7 @@ checkpoint.
   and G19 lists it with no `anchor_command` member (`None`) and no anchor hint, text naming
   `note-ferry`
   with no reference, so
-  G4 and G13 have an unlinked mention), `notes/ferry.md` (`note-ferry`, text "order line"), the G19 variant named in T038,
+  G4 and G13 have an unlinked mention), `notes/ferry.md` (`note-ferry`, text "order line"); the G19 variant (`notes/quay.md`) is in memory, in T038, not on disk;
   `README.md` (excluded); the base validates with exit 0. In-memory variants built by the
   tests: G5 (`refs` with `see-also: [note-ferry]` in `api-orders`), G8 (`api/new.md` without
   frontmatter), G16 (`AGENTS.md` with an ID in the corpus, `generated = ["api/**", "AGENTS.md"]`,

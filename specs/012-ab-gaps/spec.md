@@ -628,7 +628,7 @@ memory or `ab012-paths-<row>/`). Every "0.1.9" outcome below was observed with p
 | PA11 | PA10 with the marker inside the last cell | the same (0.1.9: `unlinked` mention of `doc-root`, marker `covers-nothing`) |
 | PA12 | PA10 with `<!-- plumb:mention note-ferry -->` | path: `unlinked` mention of `doc-root`, no `other_candidates`; marker in `unused_markers` without `--all`, reason `not-a-candidate`, `paths` [{`README.md`, [`README.md`]}] |
 | PA13 | `\| x \| y \| <!-- plumb:see-also note-ferry -->` in `docs/ops.md` (no entries) | finding `marker.misplaced` at that line (0.1.9: silently ignored, no finding) |
-| PA14 | register document with ID `reg`, with `entries = true`: `\| B1 \| text \| <!-- plumb:see-also note-ferry -->` | a reference of entry `reg@B1` (graph edge) |
+| PA14 | register document `reg-log` (doc type with `id_prefix = "reg"`; a numbering whose `registers` names it, with the `table-row` form and `entries = true`), with `entries = true`: `\| B1 \| text \| <!-- plumb:see-also note-ferry -->` | a reference of entry `reg-log@B1` (graph edge) |
 | PA15 | `` `runbook.md` `` in `docs/ops.md` with `<!-- plumb:mention dep-runbook -->` in its paragraph | `marked` mention of `dep-runbook`; not in `unresolved_paths` (0.1.9: unresolved, hint `deploy/runbook.md`, marker `covers-nothing`) |
 | PA16 | PA1 with markers naming `agent-root` and `agent-svc` in one paragraph | none selects (008 FR-003); `marked` mention of `agent-svc` by 003 marking, `other_candidates` [`CLAUDE.md`]; the `agent-root` marker `covers-nothing`, listed only with `--all` (as 0.1.9, 008 P25) |
 | PA17 | PA1 and PA7 with `unresolved_paths = "finding"` | PA1: no finding (`other_candidates` is advisory); PA7: finding `path.ambiguous`, exit 1, `plumb lock` refuses (as 0.1.9) |
