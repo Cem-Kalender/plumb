@@ -46,8 +46,14 @@ plumb mentions svc/guide.md --format json | jq '.result.entries[].other_candidat
 cd "$TMP/ab012-generated"
 plumb link api-orders see-also note-ferry; echo $?   # generated.file, 1
 plumb guide --out api/orders.md; echo $?             # generated.file, 1
-cd "$TMP/ab012-generated-errors"
-plumb validate                                        # generated.marker, generated.unknown cases
+cd "$TMP/ab012-generated-errors/markers"
+plumb validate; echo $?                               # G9, G10: generated.marker, 1
+cd "$TMP/ab012-generated-errors/unknown-glob"
+plumb validate; echo $?                               # G11: generated.unknown, 1
+for c in not-a-list empty-entry bad-glob duplicate; do
+  cd "$TMP/ab012-generated-errors/$c"
+  plumb validate; echo $?                             # G12: invalid-value (3 cases) / duplicate-generated, 3
+done
 ```
 
 ## US6: superseded items

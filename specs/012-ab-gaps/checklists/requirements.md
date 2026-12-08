@@ -35,7 +35,7 @@
   `/speckit-clarify` (two passes, ten questions, answered by the session under the owner's
   autonomous mandate; spec.md Clarifications). The US4 answer was revised at analyze round 1
   (the released path resolution stays; `other_candidates` shows the alternatives), and the spec
-  was corrected at analyze rounds 1 and 2 without new questions.
+  was corrected at analyze rounds 1, 2 and 3 without new questions.
 - "Written for non-technical stakeholders" and "No implementation details": as in specs
   001–011, the stakeholders are the owner, agents and schema authors; command names, JSON
   members and rule codes are the product's user interface, not implementation details. Where a

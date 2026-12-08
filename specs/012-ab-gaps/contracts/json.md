@@ -6,35 +6,45 @@ Schemas regenerated: `anchor`, `mentions`, `validate`, `check`, `impact`, `requi
 
 ## `anchor`
 
+Row D19 (D15 with `--dry-run`), the run of contracts/cli.md's text example; elements shortened
+with `"..."`, line numbers as pinned by T008's fixture.
+
 ```json
 {
   "address": "note-ferry#crossing",
   "path": "notes/ferry.md",
-  "line": 9,
+  "line": 11,
   "created": false,
   "dry_run": true,
   "mention_changes": {
     "added": [
       { "list": "entries", "element": { "path": "notes/quay.md", "line": 7, "column": 12,
         "source": "note-quay", "target": "note-ferry#crossing", "kind": "name",
+        "text": "Crossing", "status": "unlinked", "...": "as plumb mentions" } },
+      { "list": "entries", "element": { "path": "notes/quay.md", "line": 8, "column": 5,
+        "source": "note-quay", "target": "note-ferry#crossing", "kind": "name",
         "text": "Crossing", "status": "unlinked", "...": "as plumb mentions" } }
     ],
     "removed": [],
     "changed": [
       { "list": "entries",
-        "before": { "path": "notes/ferry.md", "line": 12, "source": "note-ferry", "...": "" },
-        "after":  { "path": "notes/ferry.md", "line": 12, "source": "note-ferry#crossing", "...": "" } }
+        "before": { "path": "notes/ferry.md", "line": 13, "source": "note-ferry", "...": "" },
+        "after":  { "path": "notes/ferry.md", "line": 13, "source": "note-ferry#crossing", "...": "" } },
+      "... three more pairs: B2 (entries), B9 (undefined), old.md (unresolved_paths)"
     ],
-    "counts": { "added": { "unlinked": 1, "linked": 0, "marked": 0, "dismissed": 0, "other": 0 },
-                "removed": 0, "changed": 1, "moved": 1 }
+    "counts": { "added": { "unlinked": 2, "linked": 0, "marked": 0, "dismissed": 0, "other": 0 },
+                "removed": 0, "changed": 4, "moved": 4 }
   },
   "title_name": { "title": "Crossing", "carries_name": true, "headings": 1,
-                  "documents": 1, "scanned": 9, "common": false }
+                  "documents": 1, "scanned": 4, "common": false }
 }
 ```
 
 `changed` holds the pairs of one list at one place (spec FR-004) that differ in any member;
-`counts.moved` the changed pairs whose `target`, `kind`, `text` and `status` are equal.
+`counts.moved` the changed pairs whose `target`, `kind`, `text` and `status` are equal (a member
+absent from both counts as equal). `list` is never `common_terms` or `common_names`: the report
+leaves out those corpus-wide aggregates (spec FR-004). A malformed `plumb.notlinks` line:
+`notlinks_problems` lists it and the envelope's `complete` is `false`, exit unchanged.
 `dry_run` omitted when false; `mention_changes` absent on refusal; `title_name` absent unless
 `{ headings = true }` and a new anchor (created or dry run); `notlinks_problems` omitted when
 empty.

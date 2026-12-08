@@ -7,17 +7,27 @@ Exit codes unchanged: 0 success, 1 refused or findings, 3 schema errors, 5 input
 `--dry-run`: plan, validate and report; write nothing. MCP `anchor` gains `dry_run` (boolean,
 optional).
 
-Text output (created or dry run; `<verb>` is `anchored` or `would anchor`):
+Text output (created or dry run; `<verb>` is `anchored` or `would anchor`). The example is one
+run: row D15 on `ab012-anchor` (`names = [{ headings = true }]`; the four occurrences under
+`## Crossing` move to the new section; `note-quay` writes "Crossing" twice; N = 4 documents).
+Line numbers depend on T008's fixture; its golden pins them.
 
 ```text
-anchored note-ferry#crossing (notes/ferry.md:9)
-Mention changes: 2 added (2 unlinked), 0 removed, 4 changed (3 moved: decisions kept)
+anchored note-ferry#crossing (notes/ferry.md:11)
+Mention changes: 2 added (2 unlinked), 0 removed, 4 changed (4 moved: decisions kept)
   added: 2 unlinked name mentions of note-ferry#crossing in 1 document
-  changed: notes/quay.md:7:5 B1 reg-dec → reg-dec#log, linked → unlinked
-Title `Crossing` is a name of note-ferry#crossing (1 heading): open mentions in 1 of 9 documents.
+Title `Crossing` is a name of note-ferry#crossing (1 heading): open mentions in 1 of 4 documents.
 ```
 
-- the count line (always, zeros included, built from `mention_changes.counts`);
+A changed pair that is not a move gets its own line; in row D18 (anchoring `reg-dec`'s `Log`):
+
+```text
+  changed: notes/quay.md:9:12 B1 reg-dec → reg-dec#log, linked → unlinked
+```
+
+- the count line (always, zeros included, built from `mention_changes.counts`); the
+  parenthesis after `added` lists the non-zero statuses and is omitted when nothing is added,
+  the one after `changed` gives `counts.moved` and is omitted when it is 0;
 - one `added:` line per (list, mentioned item, kind, status) group of added occurrences, with
   its count and its number of documents, and one per added element of any other list;
 - one `removed:` line per removed element;
@@ -28,7 +38,8 @@ Title `Crossing` is a name of note-ferry#crossing (1 heading): open mentions in 
   ``Title `Requirements` is no name: 2 headings have it.``; when common, then the two
   `quiet_names` lines of `plumb mentions` (below).
 
-An already anchored heading prints its 0.1.9 line and `Mention changes: none`. A refusal prints
+An already anchored heading prints its 0.1.9 line, then the count line with zeros:
+`Mention changes: 0 added, 0 removed, 0 changed` (spec FR-006, same wording). A refusal prints
 the 0.1.9 refusal lines only.
 
 ## `plumb notlink <from> <to> --text <text> --reason <why>`

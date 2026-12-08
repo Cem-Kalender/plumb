@@ -33,7 +33,7 @@ A mention record `(from, to, text)` of `plumb.notlinks` **applies** to an occurr
 | `dry_run` | bool | `true` with `--dry-run`; omitted when false |
 | `mention_changes` | `MentionChanges` | present whenever not refused (FR-004) |
 | `title_name` | `TitleName` | US2 FR-013: with `{ headings = true }`, a created or dry-run new anchor only |
-| `notlinks_problems` | `[NotlinksProblem]` | FR-007; omitted when empty |
+| `notlinks_problems` | `[NotlinksProblem]` | FR-007: a malformed `plumb.notlinks` line is listed and sets the envelope's `complete: false`, exit unchanged (plan.md Complexity Tracking); omitted when empty |
 
 `created` stays `false` for a dry run.
 
@@ -47,10 +47,11 @@ A mention record `(from, to, text)` of `plumb.notlinks` **applies** to an occurr
 | `counts` | `MentionChangeCounts` | |
 
 `ChangedElement`: `list` (one of `entries`, `undefined`, `ambiguous_keys`, `unresolved_paths`,
-`ambiguous_paths`, `ambiguous_names`, `common_terms`, `unused_markers`, `unused_notlinks`,
-`local_keys`, `common_names`) and
-`element` (the element exactly as `plumb mentions --all --format json` prints it in that list).
-Sorted by (`list`, the list's own order).
+`ambiguous_paths`, `ambiguous_names`, `unused_markers`, `unused_notlinks`, `local_keys`; never
+the corpus-wide aggregates `common_terms` and `common_names`, whose counts need every document,
+spec FR-004) and `element` (the element exactly as `plumb mentions --all --format json` prints
+it in that list). Sorted by (`list`, the list's own order). The report is exact over the
+affected documents A (research R2) for every listed list.
 
 `ChangedPair`: `list`, `before`, `after` (elements as above; `before` with after-write
 coordinates). Sorted by (`list`, `after`'s order).
@@ -58,11 +59,11 @@ coordinates). Sorted by (`list`, `after`'s order).
 `MentionChangeCounts`: `added` (object: `unlinked`, `linked`, `marked`, `dismissed`, `other`:
 elements of the other lists), `removed`, `changed`, `moved` (changed pairs whose `target`,
 `kind`, `text` and `status` are equal: only the mentioning item and the commands built from it
-differ). Integers.
+differ; a member absent from both counts as equal). Integers.
 
 Place of an element: (`path`, `line`, `column`) for occurrences, (`path`, `line`) for markers,
-(`path`, `key`) for local keys, the whole element for ambiguous keys and names, common terms and
-names, and unused records (so a change there is a removed and an added element).
+(`path`, `key`) for local keys, the whole element for ambiguous keys and names and unused
+records (so a change there is a removed and an added element).
 
 ## US2
 
@@ -90,7 +91,7 @@ documents with a usable, unambiguous ID. A section is a title carrier iff its co
 | `title` | String | the title |
 | `carries_name` | bool | count 1 |
 | `headings` | usize | the count |
-| `documents` | usize | with `carries_name`: D computed from the after state (documents with an open name mention of the title after the write), never from the `added` list; omitted otherwise |
+| `documents` | usize | with `carries_name`: D computed from the after state (documents with an open name mention of the title after the write), never from the `added` list; exact over A, since each such mention names the new section, a node of the anchored file (research R4); omitted otherwise |
 | `scanned` | usize | with `carries_name`: N; omitted otherwise |
 | `common` | bool | with `carries_name`: D·D > N; omitted otherwise |
 

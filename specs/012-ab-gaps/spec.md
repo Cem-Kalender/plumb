@@ -249,18 +249,27 @@ state.
   for the exact key (now: an occurrence the record would apply to).
 - **FR-004** `plumb anchor` (CLI and MCP) returns `mention_changes` whenever it plans a marker or
   reports an existing anchor (never on refusal): the difference between the mention state before
-  and after the write, over the whole corpus, as three lists of the lists' elements in
+  and after the write, over the whole corpus, exact for every list of the mention state except
+  the two corpus-wide aggregates `common_terms` and `common_names`: `entries`, `undefined`,
+  `ambiguous_keys`, `unresolved_paths`, `ambiguous_paths`, `ambiguous_names`, `unused_markers`,
+  `unused_notlinks` and `local_keys`. `common_terms` and `common_names` are not in the report:
+  each of their elements carries corpus-wide counts (D, N, mentions) whose before and after
+  values need every document's mentions, two full scans (FR-009); `plumb mentions` remains
+  their source, and the anchored title's own common status is FR-013's `title_name`. The
+  report is three lists of the elements of those lists in
   `plumb mentions --all --format json` form: `added` (in the state after, not before),
   `removed` (before, not after) and `changed` (an element of the same list at the same place,
   in after-write coordinates, that differs in any member: mentioning item, mentioned item,
   text, status, `hint`, candidates, `other_candidates`, commands or any other), each element
   tagged with the list it belongs to; plus `counts` (added by status, removed, changed, and
   `moved`: the changed pairs whose `target`, `kind`, `text` and `status` are equal, so only the
-  mentioning item and the commands built from it differ). The place of an element is (`path`,
-  `line`, `column`) for an occurrence, (`path`, `line`) for a marker, (`path`, `key`) for a local
-  key, and the whole element for the lists of ambiguous keys and names, common terms and names,
-  and unused records. Positions are after the write: a line of the anchored file below the new
-  marker line is one more than before. An existing anchor gives empty lists.
+  mentioning item and the commands built from it differ; a member absent from both elements
+  counts as equal, so an undefined citation or unresolved path whose source alone changed is a
+  move). The place of an element is (`path`, `line`, `column`) for an occurrence, (`path`,
+  `line`) for a marker, (`path`, `key`) for a local key, and the whole element for the lists of
+  ambiguous keys and names and unused records. Positions are after the write: a line of the
+  anchored file below the new marker line is one more than before. An existing anchor gives
+  empty lists.
   Replaces: none (010 FR-007's result gains members).
 - **FR-005** `--dry-run` (CLI) and `dry_run: true` (MCP): plan, validate and report exactly as
   the write would, write nothing; the result has `created: false`, `dry_run: true`, the address
@@ -270,10 +279,16 @@ state.
   mentioned item, kind, status) group of added occurrences, with its count and its number of
   documents, and one per added element of any other list; one `removed:` line per removed
   element; one `changed:` line per changed pair that is not a move (`counts.moved`: moves are
-  counted, not listed). JSON carries every element (contracts/cli.md uses the same wording).
+  counted, not listed). An already anchored heading prints its 0.1.9 line, then the count line
+  with zeros: `Mention changes: 0 added, 0 removed, 0 changed`. JSON carries every element
+  (contracts/cli.md uses the same wording).
 - **FR-007** `plumb anchor` reads `plumb.notlinks` as an advisory reader (006 FR-025 (b)): a
-  malformed line makes the result incomplete (`complete: false`, `notlinks_problems`), the exit
-  code and the write unchanged.
+  malformed line makes the result incomplete (`complete: false`, a `notlinks_problems` entry),
+  the exit code and the write unchanged (exit 0 when the marker is written or the heading is
+  already anchored). This extends 006's recorded deviation from Principle III (006 plan.md,
+  Complexity Tracking) to `anchor`, with the same rationale: the primary result, the marker
+  write, does not depend on `plumb.notlinks`; only the advisory `mention_changes` does
+  (plan.md, Complexity Tracking).
   Replaces: 006 FR-025's list of the file's readers (`anchor` joins the advisory readers (b)).
 - **FR-008** The `discover` skill says: anchoring keeps every decision; read
   `mention_changes`, or run `--dry-run` first; a rejection of a whole document pair is recorded
@@ -282,28 +297,39 @@ state.
 - **FR-009** The budget class of `plumb anchor` follows the size of the report's affected set A
   (research R2: the anchored file, the documents with an occurrence that names, or could name, a
   node of it before or after the write, and the documents whose references or markers name the
-  new address). When A is local, `anchor` (and `--dry-run`) is a single-file command, under
-  200 ms at 2,000 files (`anchor_2000`). When A is the whole corpus it is a corpus command,
-  under 2 s: (a) a numbering's `sections` or `binds` names the new address, so every document's
-  definitions or bound regions can change (D22; `anchor_2000_whole`), or (b) the anchored
-  document is mentioned by every document, a hub (`anchor_2000_hub`). The exact report then
-  needs every document scanned before and after the write (two full mention scans, about
-  2 × 45 ms in memory, on top of today's 112–137 ms anchor), which a 200 ms budget cannot hold;
-  the cost grows linearly with A between the two bounds. Byte-identical across runs and thread
-  counts.
-  Replaces: 010 FR-063's 200 ms target for `anchor`, for the cases (a) and (b) only (A the whole
-  corpus).
+  new address). A suffices because the report holds the per-occurrence lists only (FR-004: no
+  corpus-wide aggregate). The boundary is numeric: when A holds at most 10% of the corpus's
+  documents (10·|A| ≤ the number of documents; 200 at 2,000), `anchor` (and `--dry-run`) is a
+  single-file command, under 200 ms at 2,000 files (`anchor_2000`, a small A;
+  `anchor_2000_titles`, A = 200, the bound). Otherwise it is a corpus command, under 2 s; the two
+  whole-corpus cases are named: (a) a numbering's `sections` or `binds` names the new address,
+  so every document's definitions or bound regions can change (D22; `anchor_2000_whole`), and
+  (b) the anchored document is mentioned by every document, a hub (`anchor_2000_hub`). The
+  bound fits the budget: the report adds two mention-index builds (2 × 1.7 ms), two prefiltered
+  inbound scans (about 2 × 15 ms) and two scans of A (2 × 200 × about 22 µs ≈ 9 ms at the
+  bound, from the 45 ms full scan of 2,000 documents), about 43 ms on top of today's 112–137 ms
+  `anchor`, so about 180 ms at the bound; the whole corpus (two full scans, about 2 × 45 ms
+  more) does not fit 200 ms. |A| is measurable: each bench states and checks it (research R12).
+  Byte-identical across runs and thread counts.
+  Replaces: 010 FR-063's 200 ms target for `anchor`, when A holds more than 10% of the
+  documents only.
 
 Fixture `ab012-anchor`: `notes/ferry.md` (`note-ferry`: head text, unanchored `## Crossing`,
 anchored `## Fares` with unanchored `### Night fares`), `notes/quay.md` (`note-quay`),
 `notes/pier.md` (`note-pier`), `regs/decisions.md` (`reg-dec`, numbering `dec` pattern
 `B[1-9][0-9]*`, a decision table B1, B2 under unanchored `## Log`, `## Rules` anchored `rules`
-after it). The fixture holds no `plumb.notlinks`: each row's test writes the row's records,
+after it). `## Crossing` holds exactly four occurrences: the text `note-quay` (D1), the key
+`B2` (D3), the undefined key `B9` (D7) and the path `` `old.md` `` (D8); `note-quay` cites `B1`
+and `B2` (D2, D12, D17) and has no reference. Every key citation of the fixture and its variants
+outside `reg-dec` is written in prose, never in a defining shape (Terms), which US3 would make
+a local label. The fixture holds no `plumb.notlinks`: each row's test writes the row's records,
 with `plumb notlink` on 0.1.10 before the anchor unless the row says it is an existing (0.1.9)
-record, written as a file line. Rows D9–D11 run on a variant (in memory) in which the only text
-`note-quay` in `note-ferry` is under `## Fares`; row D21 on a variant (in memory) in which
-`notes/ferry.md` has a second unanchored `## Crossing` after the first; row D22 on a variant (in
-memory) in which only `note-quay` cites `dec` keys outside `reg-dec`.
+record, written as a file line. Variants, each built in memory by the row's test: D9–D11 (the
+only text `note-quay` in `note-ferry` is under `## Fares`); D12 (`dec` with `entries = true`);
+D15, D16, D19, D24 (`names = [{ headings = true }]`, D16 also `code`; `note-quay` writes
+"Crossing" twice; no other text of the corpus equals a heading title); D18 (`note-quay` declares `see-also reg-dec#rules`); D21
+(`notes/ferry.md` has a second unanchored `## Crossing` after the first); D22 (only
+`note-quay` cites `dec` keys outside `reg-dec`); D26 (a reference marker under `## Crossing`).
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -323,8 +349,8 @@ memory) in which only `note-quay` cites `dec` keys outside `reg-dec`.
 | D14 | D1's anchor, `[mentions]` without `headings` | `added` and `removed` empty; `changed` exactly the occurrences under `## Crossing`, each line one more than before; `counts.moved` equals their number |
 | D15 | `names = [{ headings = true }]`; title `Crossing` unique; `note-quay` writes "Crossing" twice; anchor `Crossing` | `added`: 2 `name` mentions `note-quay` → `note-ferry#crossing`, `unlinked`; `counts.added.unlinked` 2 |
 | D16 | D15 plus `note-pier` with frontmatter `code: Crossing` (`names` includes `code`); `note-quay`'s "Crossing" before the anchor are name mentions of `note-pier` | after: `removed` holds both `note-pier` mentions; `ambiguous_names` gains the value `Crossing` (as `mentions --all` lists it after the write), in `added` |
-| D17 | `note-quay` cites `B1` (no records); `plumb anchor reg-dec Log` | `changed`: target `reg-dec` → `reg-dec#log`, status unchanged |
-| D18 | `note-quay` declares `see-also reg-dec#rules` and cites `B1` (`linked`: the reference names a node inside the target `reg-dec`); anchor `Log` | `changed`: target `reg-dec#log`, status `linked` → `unlinked` |
+| D17 | the base (no records): `note-quay` cites `B1` and `B2`, `note-ferry` cites `B2` under `## Crossing`; `plumb anchor reg-dec Log` | `changed`: exactly those 3 key mentions, each target `reg-dec` → `reg-dec#log`, status `unlinked` both; none is a move (the target differs), so each has a `changed:` line; `added`, `removed` empty |
+| D18 | D18 variant: `note-quay` declares `see-also reg-dec#rules` and cites `B1`, `B2` (`linked`: the reference names a node inside the target `reg-dec`); anchor `Log` | `changed`: `note-quay`'s `B1` and `B2`, target `reg-dec` → `reg-dec#log`, status `linked` → `unlinked` (`reg-dec#rules` is not inside `reg-dec#log`); `note-ferry`'s `B2` as in D17 |
 | D19 | D15 with `--dry-run` | file bytes unchanged; `created: false`, `dry_run: true`, address `note-ferry#crossing`, the line the marker would have; `mention_changes` equal to D15's |
 | D20 | `plumb anchor note-ferry Fares --dry-run` (already anchored) | `created: false`, `dry_run: true`, `mention_changes` with empty lists, exit 0 |
 | D21 | D21 variant (two `## Crossing` in `note-ferry`); `plumb anchor note-ferry Crossing` | `anchor.ambiguous-heading`, exit 1, no `mention_changes` member |
@@ -332,6 +358,7 @@ memory) in which only `note-quay` cites `dec` keys outside `reg-dec`.
 | D23 | D1 with a malformed line in `plumb.notlinks` | marker written, exit 0, `complete: false`, `notlinks_problems` lists the line, `mention_changes` present |
 | D24 | MCP `anchor` with `dry_run: true` for D19 | `result` equal to the CLI's JSON `result` |
 | D25 | D1 without D13's related record; `note-quay` shares rare words with `## Crossing`; after the anchor, `plumb related note-ferry#crossing` | the dismissed occurrence is no evidence (011 FR-002): `plumb_related::signals::Signals.mentioned` has no pair `note-ferry#crossing`–`note-quay`, and a segment of `note-quay` is listed (0.1.9: the reopened occurrence excluded it, counted in `excluded.mentioned`) |
+| D26 | D26 variant: `<!-- plumb:see-also note-quay -->` as the line directly under the unanchored `## Crossing` (before: finding `anchor.required`, the reference ignored, the text `note-quay` there an `unlinked` mention from `note-ferry`; observed with 0.1.9); `plumb anchor note-ferry Crossing` | marker written above the reference marker, exit 0; the reference now counts (`validate` exit 0); `changed` holds the occurrence: source `note-ferry` → `note-ferry#crossing`, status `unlinked` → `linked`, not a move (`counts.moved` counts only the other 3 occurrences under `## Crossing`) |
 
 ### US2: heading titles that cannot flood
 
@@ -340,7 +367,8 @@ title; a name whose open mentions reach more than √N documents is reported wit
 setting that quiets it.
 All three parts hold together: uniqueness (FR-010) removes the titles shared by several
 headings, the common-name report (FR-011, FR-012) the remaining ones the corpus writes
-everywhere, and the anchor result (FR-004, FR-013) shows both at the moment of anchoring.
+everywhere, and the anchor result shows both at the moment of anchoring: the title's name and
+common status in `title_name` (FR-013), its added mentions in `mention_changes` (FR-004).
 
 - **FR-010** With `{ headings = true }`, an anchored section carries its title (008 FR-030) as a
   name only when no other heading has the same title: every top-level heading of level 2–6
@@ -357,9 +385,9 @@ everywhere, and the anchor result (FR-004, FR-013) shows both at the moment of a
   `ambiguous_names` entries (`Archive rules` and `Exceptions`, field `#heading`).
 - **FR-011** A name (a field value of `[mentions] names` or a section title) is **common** when
   the documents holding an open (`unlinked`) name mention of it, D, satisfy D² > N, N the scanned
-  documents (011 FR-020's rule, counted per mentioned item and carried value). `plumb mentions`
-  (every listing mode, narrowed as 011 FR-023) lists them in `common_names` (omitted when empty)
-  with `name` (the value as carried), `field` (the field name, or `#heading`), `names` (the
+  documents (011 FR-020's rule, counted per (mentioned item, carried value, source)).
+  `plumb mentions` (every listing mode, narrowed as 011 FR-023) lists them in `common_names`
+  (omitted when empty) with `name` (the value as carried), `field` (the field name, or `#heading`), `names` (the
   mentioned item's address), `documents` (D), `scanned` (N), `mentions` (open mentions), sorted
   by D descending, then `name`, then `names`; text: one line per name, then the line naming the
   `[mentions]` table and the line `quiet_names = [...]` (existing entries first, then the common
@@ -383,7 +411,9 @@ everywhere, and the anchor result (FR-004, FR-013) shows both at the moment of a
   result: `title` (the title), `carries_name` (FR-010), `headings` (the number of headings with
   that title, this one included), and when it carries a name, `documents`, `scanned` and
   `common` (FR-011 after the write); the text adds one line, and the `quiet_names` line when
-  `common`.
+  `common`. `documents` is exact over the affected set A (FR-009): every open name mention of
+  the new title after the write names the new section, a node of the anchored file, so the
+  after inbound scan puts its document in A (research R4); N needs no scan.
 - **FR-014** `plumb guide` states FR-010 in the mentions section when headings are on and lists
   `quiet_names` when set; docs/mentions.md and the example schema describe both.
 
@@ -397,7 +427,8 @@ to `note-b`, `drafts/x.md` added without frontmatter, one mentioning document's 
 `quiet_names` line, a `case`); N stays 9 in each. H15, H16, H18 are `ab012-titles-errors/`
 schemas. In the base, H10's four documents with an open "Layout" are `note-d`, `note-e`, `note-g`
 and `note-h` (`note-c` holds none); H20's second case runs on a variant (in memory) adding one
-"Layout" to `note-c`.
+"Layout" to `note-c`. Every key citation outside `reg-dec` is written in prose, never in a
+defining shape (Terms), which US3 would make a local label.
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -470,7 +501,13 @@ entry restores every citation; the opposite error cost the trial over 130 reject
   "Numberings" describes it.
 
 Fixture `ab012-keys`: numbering `dec` (`B[1-9][0-9]*`, register `reg-dec` defining B1–B3 in table
-rows), `notes/plan.md` (`note-plan`, no register) unless a row says otherwise.
+rows), numbering `opt` (`O[1-9]`) with register `notes/opts.md` (`note-opts`, K10),
+`notes/plan.md` (`note-plan`, no register, K1, K2), `notes/log.md` (K3), `notes/options.md`
+(K4), `notes/other.md` (K15, K19), `notes/trace.md` (K22) unless a row says otherwise. Rows K5,
+K6, K8 and K17 test a block in a document without K1's label, so they run on variants (in
+memory) whose `notes/plan.md` lacks K1's "- B1." item and holds the row's block; K14's variant
+replaces that item by "- b1. …"; K11, K12, K13, K16, K20, K22 (`binds`) and K23 also run on
+in-memory variants stating their change.
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -641,8 +678,10 @@ Variants: G5 (in memory) adds to `api-orders`' frontmatter a `refs` map whose `s
 `note-ferry`;
 G8 (in memory) adds `api/new.md` without frontmatter (it would be `frontmatter.missing` in the
 base); G16 (in memory) adds `AGENTS.md` to the corpus with `generated = ["api/**", "AGENTS.md"]`;
-G9–G12 run on `ab012-generated-errors/` variants (G9's anchored heading and G10's anchor marker
-are added there; the base keeps `## Fields` unanchored for G3 and G19).
+G9–G12 run on `ab012-generated-errors/`, one subdirectory per case: `markers/` (G9's anchored
+heading with its reference marker and G10's anchor marker are added there; the base keeps
+`## Fields` unanchored for G3 and G19), `unknown-glob/` (G11), and for G12 `not-a-list/`,
+`empty-entry/`, `bad-glob/`, `duplicate/`.
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -746,17 +785,20 @@ S10, S11 and S16 run on in-memory variants adding the row's references (S7: `sup
 - **FR-062** Byte-identical output across runs, thread counts and file enumeration order;
   `bench-gate` 3% `ir`, with any intended increase measured and recorded in docs/benchmarks.md.
   Budget class of every command 012 changes, each measured at 2,000 files (T048):
-  - single-file, under 200 ms: `anchor` and `anchor --dry-run` with a local affected set
-    (FR-009), `notlink <from> <to>` (it scans the document of `from` only), `link` and `new`
+  - single-file, under 200 ms: `anchor` and `anchor --dry-run` when the affected set A holds at
+    most 10% of the documents (FR-009; benches `anchor_2000` and `anchor_2000_titles`, A = 200),
+    `notlink <from> <to>` (it scans the document of `from` only), `link` and `new`
     (one file written), `impact <target>`, `requirements <target>`, `related <id>` and the
     post-edit hook;
-  - corpus, under 2 s: `anchor` when its affected set is the whole corpus (FR-009 (a) a
-    numbering's `sections` or `binds` names the new address, (b) a hub), `rename-id` (it
+  - corpus, under 2 s: `anchor` when A holds more than 10% of the documents, among them the two
+    whole-corpus cases (FR-009 (a) a numbering's `sections` or `binds` names the new address,
+    bench `anchor_2000_whole`; (b) a hub, bench `anchor_2000_hub`), `rename-id` (it
     rewrites every file that references the ID), `adopt`, `plugin`, `guide`, `init`,
     `notlink --prune`, `mentions` in every mode (listing, `--all`, `--review`, `--apply`; for
     `--apply` the per-file durable flush stays outside the budget, as 006 FR-063 decided),
-    `validate`, `check`, `status`, `lock`, `graph`, `sections`, `related --all` and the stop
-    hook.
+    `validate`, `check`, `status`, `lock`, `graph`, `sections`, `related --all`, the stop
+    hook, and `view` (US3's local labels reach its matched ranges, FR-024; its class and
+    target unchanged from 004 FR-035).
 - **FR-063** Version 0.1.10; docs/mentions.md, docs/onboarding.md, docs/hooks.md,
   examples/schema/plumb.toml, the shipped skills (`discover`, `relate`, `edit`, `maintain`,
   `onboard` where they name the changed behaviour) and `plumb guide` updated.
@@ -778,8 +820,9 @@ S10, S11 and S16 run on in-memory variants adding the row's references (S7: `sup
 - **SC-001** On `ab012-anchor`, anchoring every unanchored heading one by one leaves the number
   of dismissed occurrences and of records unchanged, and `plumb notlink --prune` prunes nothing.
 - **SC-002** Every change in mention state that an anchor causes on the 012 fixtures is in its
-  `mention_changes`, a changed member of any kind included (checked against a full before/after
-  `mentions --all` diff that compares every member of every element).
+  `mention_changes`, a changed member of any kind included, for every list FR-004 reports (all
+  but the corpus-wide aggregates `common_terms` and `common_names`); checked against a full
+  before/after `mentions --all` diff of those lists that compares every member of every element.
 - **SC-003** On `ab012-titles`, anchoring a heading whose title another heading shares adds no
   mention.
 - **SC-004** On `ab012-keys`, no occurrence of a local label is reported anywhere.
@@ -800,8 +843,9 @@ S10, S11 and S16 run on in-memory variants adding the row's references (S7: `sup
 - `generated` takes globs only (no `type:` entries): generation is a property of files.
 - A generator that writes plumb markers itself is not listed in `generated` (its markers would be
   `generated.marker` findings); 012 does not support that case.
-- The anchor's mention report covers what `plumb mentions --all` lists; staleness, findings and
-  the graph are reported by the commands that own them.
+- The anchor's mention report covers what `plumb mentions --all` lists except the corpus-wide
+  aggregates `common_terms` and `common_names` (FR-004); those, staleness, findings and the graph
+  are reported by the commands that own them.
 
 ### Out of scope
 

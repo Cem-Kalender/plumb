@@ -71,37 +71,62 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
      definitions or bound regions change, and every undefined citation's `hint` of that
      numbering can change, spec D22): the whole-corpus case;
   2. for each document of A, the scan and classification of `MentionIndex::scan_doc` /
-     `classify_doc` on both indexes, giving the mentions, undefined citations, unresolved and
-     ambiguous paths, unused markers and (US3) local keys of A; `ambiguous_keys`,
-     `ambiguous_names`, `common_terms` and (US2) `common_names` from both indexes;
-     `unused_notlinks` for the records whose `from` is in a document of A;
+     `classify_doc` on both indexes, giving the mentions, undefined citations, ambiguous keys,
+     unresolved and ambiguous paths, unused markers and (US3) local keys of A;
+     `ambiguous_names` from both indexes (the list is built from the name tables, no scan);
+     `unused_notlinks` for the records whose `from` is in a document of A (a record applies only
+     to occurrences of the document holding its `from`). An `ambiguous_keys` element is one per
+     (numbering, key, definitions) however many documents cite it, so when one appears in the
+     scans of A on one side only, the report also checks the documents outside A whose text
+     contains the key (a byte search for the key as written, or folded under a case-`ignore`
+     numbering, then their scans on the unchanged side) before listing it as added or removed;
+     this is rare (a title name that starts or stops consuming the key's text) and bounded by the
+     documents holding that text;
   3. before-positions in F at or below the marker line move one line down; elements are matched
      within their list by place, (path, line, column) for occurrences, (path, line) for markers,
-     (path, key) for local keys, the whole element for ambiguous keys and names, common terms and
-     names, and records; pairs equal in every member drop out; a pair at one place that differs
-     in any member (source, target, text, status, `hint`, candidates, `other_candidates`,
-     commands) is `changed`; the rest form `added` and `removed` (data-model.md
-     `MentionChanges`).
-- **Exactness**: a document outside A has the same text, its hits resolve against IDs, anchors,
-  names, keys and paths that the write did not change for it (no hit targets F before or after,
-  no name hit can change ambiguity, no definitions or bindings it reads moved), its references
-  and markers name nothing new, and the records that apply to its occurrences are the same; so
-  its part of the mention state is unchanged. SC-002 is tested by comparing the report with a
-  full `mentions --all` diff (the public `mentions::mentions` with `MentionsRequest { targets:
-  &[], touched: false, all: true }` before and after, every member of every element compared;
-  not the private `MentionIndex::everything()`) on every `ab012-*` fixture and on every heading
-  of `semantic-anchor` and `ab012-titles` (property test `report_equals_full_diff`).
+     (path, key) for local keys, the whole element for ambiguous keys and names and for records;
+     pairs equal in every member drop out; a pair at one place that differs in any member
+     (source, target, text, status, `hint`, candidates, `other_candidates`, commands) is
+     `changed`; the rest form `added` and `removed` (data-model.md `MentionChanges`).
+- **Not in the report**: `common_terms` and `common_names` (spec FR-004). Each element carries
+  corpus-wide counts (D, N, mentions) of one item. A change inside A moves them (an occurrence
+  of a term in A that a new title name consumes changes the term's D), but their before value
+  needs the item's mentions in every document, a full scan, and the after value too; restricting
+  them to A would report wrong counts. `plumb mentions` remains their source. The anchored
+  title's own D is different: see R4 (Anchor).
+- **Exactness** (every reported list): a document outside A has the same text, its hits resolve
+  against IDs, anchors, names, keys and paths that the write did not change for it (no hit
+  targets F before or after, no name hit can change ambiguity, no definitions or bindings it
+  reads moved), its references and markers name nothing new, and the records that apply to its
+  occurrences are the same; so its part of the mention state is unchanged. A reference that
+  counts only after the write (a reference marker under the heading being anchored, ignored
+  before with `anchor.required`, spec D26) has its source in F, so the mentions it links are in
+  F, which is in A. The per-occurrence lists are unions of per-document parts, so A's parts give
+  their difference exactly; `ambiguous_keys` is deduplicated across documents, hence step 2's
+  check outside A; `ambiguous_names` comes from the indexes whole. SC-002 is tested by comparing
+  the report with a full `mentions --all` diff of the reported lists (the public
+  `mentions::mentions` with `MentionsRequest { targets: &[], touched: false, all: true }` before
+  and after, every member of every element compared, `common_terms` and `common_names` left
+  out; not the private `MentionIndex::everything()`) on every `ab012-*` fixture and on every
+  heading of `semantic-anchor` and `ab012-titles` (property test `report_equals_full_diff`).
 - **Cost**: two `MentionIndex` builds and two inbound scans (`MentionIndex::inbound_hits`, the
   prefiltered pass that `post_edit` uses, 15 ms at 2,000 files in docs/benchmarks.md T003 (p2)),
   plus the scans of A. A full `everything()` twice (about 2 × 45 ms in memory) would push
-  `anchor` (112–137 ms today) past 200 ms. The budget class follows A (spec FR-009): with a
-  local A, `anchor` is single-file, gate `anchor_2000` wall clock under 200 ms, its `ir`
-  increase recorded (R12). When A is every document the report costs those two full scans and
-  `anchor` is a corpus command, under 2 s, in two cases: (a) a numbering's `sections` or `binds`
-  names the new address (`anchor_2000_whole`), (b) the anchored document is a hub that every
-  document mentions (`anchor_2000_hub`). The cost is linear in A between the two bounds.
-  Restricting the report to fit 200 ms there would drop real changes (definitions, hints and
-  mentions of every citing document), which FR-004 forbids.
+  `anchor` (112–137 ms today) past 200 ms. The budget class follows |A| (spec FR-009), with a
+  numeric boundary: single-file while 10·|A| ≤ the number of documents (A ≤ 200 at 2,000).
+  At the bound the report adds two index builds (2 × 1.71 ms, docs/benchmarks.md (n)), two
+  prefiltered inbound scans (2 × 9.7–15 ms, (p2)) and the scans of A on both sides
+  (2 × 200 documents × about 22 µs, the 45 ms full scan per document, ≈ 9 ms): about 43 ms on
+  top of 112–137 ms, about 180 ms, under 200 ms (gate: `anchor_2000` with a small A and
+  `anchor_2000_titles` with A = 200, wall clock under 200 ms, their `ir` increase recorded,
+  R12). The bound is chosen to leave that margin; a larger fraction would let the scans of A
+  approach the full-scan cost. Above it `anchor` is a corpus command, under 2 s, among them the
+  two cases where A is every document: (a) a numbering's `sections` or `binds` names the new
+  address (`anchor_2000_whole`), (b) the anchored document is a hub that every document
+  mentions (`anchor_2000_hub`). Restricting the report to fit 200 ms there would drop real
+  changes (definitions, hints and mentions of every citing document), which FR-004 forbids.
+  |A| is computed by the report itself (the affected-document set), so each bench states its
+  |A| in its header comment and asserts it once in its setup.
 - **Notlinks**: the CLI loads `plumb.notlinks` non-strict (`crate::fs::load_notlinks(&root,
   &mut corpus, false)`, as `rename-id`); the core reports problems with
   `notlinks::advisory_state` (FR-007).
@@ -155,8 +180,13 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   `hints::closest` over them.
 - **Anchor** (FR-013): `title_name` from the after index's count map and, when it carries a name,
   D and N of the new section's name computed from the after state: D the documents holding an
-  open name mention of it after the write (every such document is in A, so the after scans of A
-  give it exactly), N the scanned documents; never derived from the `added` list.
+  open name mention of it after the write, N the scanned documents (documents with a usable ID,
+  known without a scan); never derived from the `added` list. D is exact over A: every open
+  name mention of the new title after the write has the new section as its mentioned item (the
+  title is a name of that section only, FR-010), a node of F, so the after inbound scan (which
+  targets every node of F) puts its document in A, and the after scans of A see every such
+  mention. Unlike `common_names` (R2, not in the report), no before value is needed: the name
+  did not exist before the write.
 
 ## R5 Local key labels (US3, FR-020–FR-024)
 
@@ -342,25 +372,31 @@ lines: `other_candidates`.
 
 ## R12 Benchmarks and budgets
 
-- Instruction benches (`crates/plumb-core/benches/instructions.rs`): `anchor_2000` grows by the
-  report (measured, recorded, wall clock under 200 ms); new `anchor_2000_whole` (the same corpus
-  with a numbering whose `binds` names the address being anchored, so the affected documents
-  are the whole corpus; wall clock under 2 s, spec FR-009 (a)); next to it, new
-  `anchor_2000_hub` (the same corpus, anchoring a heading of a document that every document
-  mentions, so A is the whole corpus through the inbound scan; wall clock under 2 s, spec FR-009
-  (b)); new `anchor_2000_titles` (anchoring a heading whose title 200 documents mention),
-  `mentions_full_local_keys` (2,000 files, 30% with local labels), `paths_other_candidates` (the `resolution_paths` corpus with 25 shared file
-  names, each path mention carrying `other_candidates`),
-  `validate_superseded` (500 `replaces` references); `mentions_full`, the post-edit benches,
-  `validate` and `plumb-related`'s within the 3% `ir` gate against main.
+- Instruction benches (`crates/plumb-core/benches/instructions.rs`), each with its class and,
+  for `anchor`, its |A| in the header comment (asserted once in setup):
+  - single-file class (wall clock under 200 ms): `anchor_2000` (the existing case, a small A),
+    grown by the report, its `ir` increase measured and recorded; new `anchor_2000_titles`
+    (`{ headings = true }`, anchoring a heading whose title 199 other documents mention, so A
+    holds 200 documents with the anchored file: the FR-009 bound);
+  - corpus class (wall clock under 2 s): new `anchor_2000_whole` (the same corpus with a
+    numbering whose `binds` names the address being anchored, so A is the whole corpus, spec
+    FR-009 (a)); next to it, new `anchor_2000_hub` (the same corpus, anchoring a heading of a
+    document that every document mentions, so A is the whole corpus through the inbound scan,
+    FR-009 (b)); new `mentions_full_local_keys` (2,000 files, 30% with local labels),
+    `paths_other_candidates` (the `resolution_paths` corpus with 25 shared file names, each
+    path mention carrying `other_candidates`; `mentions`, corpus class), `validate_superseded`
+    (500 `replaces` references);
+  - `mentions_full`, the post-edit benches, `validate` and `plumb-related`'s within the 3% `ir`
+    gate against main.
 - Wall clock at 2,000 files in docs/benchmarks.md, every command of spec FR-062 in its class:
-  single-file, under 200 ms: `anchor` and `anchor --dry-run` with a local affected set,
-  `notlink <from> <to>`, `link`, `new`, `impact <id>` and `requirements <id>` (with
-  `superseded_by`), `related <id>`, the post-edit hook; corpus, under 2 s: `anchor` with the
-  whole corpus affected (both `anchor_2000_whole`'s and `anchor_2000_hub`'s cases), `rename-id`,
-  `adopt`, `plugin`, `guide`, `init`, `notlink --prune`, `mentions` (listing, `--all`,
-  `--review`, `--apply` with the durable flush excluded as in 006), `validate`, `check`,
-  `status`, `lock`, `graph`, `sections`, `related --all`, the stop hook.
+  single-file, under 200 ms: `anchor` and `anchor --dry-run` when A holds at most 10% of the
+  documents (`anchor_2000`'s and `anchor_2000_titles`'s cases), `notlink <from> <to>`, `link`,
+  `new`, `impact <id>` and `requirements <id>` (with `superseded_by`), `related <id>`, the
+  post-edit hook; corpus, under 2 s: `anchor` when A holds more than 10% (both
+  `anchor_2000_whole`'s and `anchor_2000_hub`'s cases), `rename-id`, `adopt`, `plugin`,
+  `guide`, `init`, `notlink --prune`, `mentions` (listing, `--all`, `--review`, `--apply` with
+  the durable flush excluded as in 006), `validate`, `check`, `status`, `lock`, `graph`,
+  `sections`, `related --all`, the stop hook, `view` (unchanged from 004 FR-035).
 
 ## R13 Determinism
 

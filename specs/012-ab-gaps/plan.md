@@ -8,7 +8,8 @@
 Six stories, each one general rule with a hand-written test per edge-case row (D, H, K, PA, G, S
 tables). US1: not-a-link records apply by containment (`MentionIndex`'s record index replaces
 the exact-key set) and `plumb anchor` reports the difference its marker makes to the mention
-state, computed exactly over the affected documents, with `--dry-run` (research R1, R2). US2:
+state, computed exactly over the affected documents for every list but the corpus-wide
+aggregates `common_terms` and `common_names`, with `--dry-run` (research R1, R2). US2:
 a heading title names its section only when no other heading has it (`Document.headings`,
 `name_tables`), common names (D² > N) and `[mentions] quiet_names` (R3, R4). US3: in a document
 that is no register, a key in a defining shape is the document's own label; the scanner's key
@@ -34,20 +35,23 @@ the property test `report_equals_full_diff` (SC-002).
 **Target Platform**: the shipped release targets (Linux, macOS, Windows).
 **Project Type**: CLI plus libraries (Cargo workspace).
 **Performance Goals** (budget class of every command 012 changes, spec FR-062, all at 2,000
-files): single-file, under 200 ms: `anchor` (and `--dry-run`) with a local affected set,
-`notlink <from> <to>`, `link`, `new`, `impact <id>`, `requirements <id>`, `related <id>`, the
-post-edit hook; corpus, under 2 s: `anchor` when its affected set is the whole corpus (FR-009:
-a numbering's `sections` or `binds` names the new address, `anchor_2000_whole`; a hub every
-document mentions, `anchor_2000_hub`), `rename-id`, `adopt`, `plugin`, `guide`, `init`,
-`notlink --prune`, `mentions` (every mode, `--review` and `--apply` included), `validate`,
-`check`, `status`, `lock`, `graph`, `sections`, `related --all`, the stop hook; `bench-gate`
-3% `ir` against main, with the intended `anchor_2000` increase measured and recorded (R12).
+files): single-file, under 200 ms: `anchor` (and `--dry-run`) when its affected set A holds
+at most 10% of the documents (200 at 2,000; FR-009; benches `anchor_2000` and
+`anchor_2000_titles`, A = 200), `notlink <from> <to>`, `link`, `new`, `impact <id>`,
+`requirements <id>`, `related <id>`, the post-edit hook; corpus, under 2 s: `anchor` when A
+holds more than 10%, among them the two whole-corpus cases (FR-009: a numbering's `sections` or
+`binds` names the new address, `anchor_2000_whole`; a hub every document mentions,
+`anchor_2000_hub`), `rename-id`, `adopt`, `plugin`, `guide`, `init`, `notlink --prune`,
+`mentions` (every mode, `--review` and `--apply` included), `validate`, `check`, `status`,
+`lock`, `graph`, `sections`, `related --all`, the stop hook, `view` (unchanged from 004);
+`bench-gate` 3% `ir` against main, with the intended `anchor_2000` increase measured and
+recorded (R12).
 **Constraints**: byte-identical output across runs, thread counts and file enumeration order;
 format 1 additive only (contracts/json.md); no word lists, no inference from words (Principle
 V).
 **Scale/Scope**: FR-001–FR-009, FR-010–FR-014, FR-020–FR-025, FR-030–FR-034, FR-040–FR-046,
-FR-050–FR-055, FR-060–FR-063 (42 FRs); rows D1–D25, H1–H23, K1–K23, PA1–PA22, G1–G20,
-S1–S17 (130 rows); four validation rules, one refusal code, three schema error codes, one unused
+FR-050–FR-055, FR-060–FR-063 (42 FRs); rows D1–D26, H1–H23, K1–K23, PA1–PA22, G1–G20,
+S1–S17 (131 rows); four validation rules, one refusal code, three schema error codes, one unused
 reason.
 
 No NEEDS CLARIFICATION remains: the ten answers are in spec.md; plan-time decisions are research
@@ -61,11 +65,15 @@ R1–R14.
 - [x] **II. Schema single source**: `generated`, `quiet_names` and `replaces` are schema keys with
   their rules in `schema/parse.rs`; the guide sentences are generated from them; no word, folder
   name or header text is hardcoded.
-- [x] **III. Fail loudly**: an unknown quiet name, a glob matching nothing and a marker in a
-  generated file are findings; a malformed key is a schema error; a write into a generated file
-  is refused; a marker after a table row is read (and may be `marker.misplaced`) instead of
-  dropped; a marker naming no candidate is listed by default; a path whose readings name
-  several files shows the others instead of hiding them.
+- [x] **III. Fail loudly** (passes with one recorded deviation): an unknown quiet name, a glob
+  matching nothing and a marker in a generated file are findings; a malformed key is a schema
+  error; a write into a generated file is refused; a marker after a table row is read (and may
+  be `marker.misplaced`) instead of dropped; a marker naming no candidate is listed by default;
+  a path whose readings name several files shows the others instead of hiding them. **One
+  deviation**, extending 006's (006 plan.md, Complexity Tracking): `anchor` reads
+  `plumb.notlinks` as an advisory reader, so a malformed line sets `complete: false` and is
+  listed in `notlinks_problems`, but the exit code stays 0 when the marker is written (spec
+  FR-007, D23); recorded in Complexity Tracking.
 - [x] **IV. Machine-first**: every text line is built from JSON members (`mention_changes`,
   `title_name`, `common_names`, `local_keys`, `UnusedMarker.paths`, `generated`,
   `superseded_by`); schemas regenerated.
@@ -75,17 +83,19 @@ R1–R14.
   reference; generated files only from the declared globs; another file a path could name is
   shown, never chosen: only a marker changes the choice.
 - [x] **VI. Performance**: R1 tests only occurrences whose text has a record; R2 scans the
-  affected documents, not the corpus (when they are the whole corpus, a numbering naming the
-  new address or a hub every document mentions, `anchor` is stated as a corpus command under
-  2 s, FR-009); R3 one count map; R5 one `match_at` per top-level block;
-  R7 the suffix index only for blocks with a path and a marker; R9 one pass over edges. Benches
-  per R12.
+  affected documents A, not the corpus, and `anchor` is single-file while A holds at most 10%
+  of the documents (about 180 ms at the bound, R2 Cost), a corpus command under 2 s above it,
+  the two whole-corpus cases (a numbering naming the new address, a hub every document
+  mentions) included (FR-009); R3 one count map; R5 one `match_at` per top-level block; R7 the
+  suffix index only for blocks with a path and a marker; R9 one pass over edges. Benches per
+  R12, each with its class.
 - [x] **VII. Realistic corpora**: synthetic fixtures `ab012-anchor`, `ab012-titles`,
   `ab012-keys`, `ab012-paths`, `ab012-generated`, `ab012-superseded` (and `-errors` variants for
   schema errors), JSON goldens, the survey of every existing fixture (R11).
 - [x] **VIII. Minimal footprint**: no dependency, no service.
 
-Post-design re-check: passes. Complexity Tracking empty.
+Post-design re-check: passes, with the one Principle III deviation recorded in Complexity
+Tracking.
 
 ## Project Structure
 
@@ -190,8 +200,9 @@ examples/schema/plumb.toml, CHANGELOG.md, Cargo.toml (0.1.10)
   (`mention`); `render.rs` and `schemas/mentions.schema.json` by every story but US6. The build
   is strictly sequential in one worktree, so each story builds on the previous one's merged
   state and regenerates the schemas it changes; there is no rebase between stories.
-- US2's `title_name` and the common-name part of the anchor report build on US1's
-  `mention_changes`, which the sequential order provides.
+- US2's `title_name` builds on US1's `mention_changes` (its affected set A and after scans),
+  which the sequential order provides; the anchor report itself never holds `common_names`
+  (spec FR-004).
 - `guard_012.expected` (R11) assigns every surveyed change to one story; each story re-blesses
   only its own lines.
 
@@ -214,4 +225,10 @@ files; it never means two stories at once.
 
 ## Complexity Tracking
 
-None.
+One constitution deviation (Principle III), extending the one 006 recorded
+(specs/006-corpus-onboarding/plan.md, Constitution Check III and Complexity Tracking, first row)
+to one more command:
+
+| Deviation | Why Needed | Simpler Alternative Rejected Because |
+|-----------|------------|-------------------------------------|
+| **Principle III**: `plumb anchor` (CLI and MCP, `--dry-run` included) keeps its exit code when `plumb.notlinks` has a malformed line: it writes the marker (exit 0, or 1 when refused for another reason), sets `complete: false` and lists the line in `notlinks_problems` (spec FR-007, D23) | The same rationale as 006's row for `impact`, `requirements` and the post-edit hook: the primary result, the marker write, does not depend on `plumb.notlinks`; the file only decides statuses in the advisory `mention_changes` (FR-004), and `complete: false` says that report may be incomplete. `anchor` joins 006 FR-025 (b)'s advisory readers. | Exit 5, as 006 FR-025 (a)'s mention-state readers: a bad advisory record would block the discover loop's most frequent write, which never reads the file to decide what to write; or not reading the file: the report would show every dismissed occurrence as unlinked, a wrong state. |
