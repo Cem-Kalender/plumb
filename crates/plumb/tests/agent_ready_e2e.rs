@@ -4,7 +4,7 @@
 //!
 //! - Onboarding goes from no `plumb.toml` to a lock and `plumb plugin --check` exit 0, with the
 //!   scripted judgments of `judgments/` as the only input from outside plumb.
-//! - Relate, edit and maintain each run on a copy of the onboarded repository.
+//! - Relate, discover (010), edit and maintain each run on a copy of the onboarded repository.
 //! - The last assertion compares every command mention of every skill body with the commands
 //!   the scenarios ran (same subcommand and at least the flags the mention names).
 //!
@@ -740,6 +740,140 @@ fn relate(rec: &Recorder, onboarded: &Path) {
     }
 }
 
+/// The `discover` skill (010): the subject's mentions, its ranked candidates, a section without
+/// an address anchored by the printed command, a link judged and made with section addresses,
+/// a rejected candidate recorded as not related, the export for a retriever, the corpus-wide
+/// pairs, then validate, check and lock.
+fn discover(rec: &Recorder, onboarded: &Path) {
+    let dir = tempfile::tempdir().unwrap();
+    copy_dir(onboarded, dir.path());
+    let a = Agent {
+        dir: dir.path().to_path_buf(),
+        rec,
+    };
+    // A dependency the text does not state (no ID, path or name): the runbook's purge step
+    // follows the cache's eviction rule; the overview only shares the words.
+    a.append(
+        "docs/decisions/0003-report-cache.md",
+        "\n## Eviction\n\nA stale report is evicted at the nightly purge watermark.\n",
+    );
+    a.append(
+        "services/billing/docs/runbook.md",
+        "\n## Nightly purge\n<!-- plumb:anchor nightly-purge -->\n\nCheck that the nightly purge \
+         watermark evicted every stale report.\n",
+    );
+    a.append(
+        "docs/overview.md",
+        "\nThe purge watermark of the old exporter evicted stale reports nightly.\n",
+    );
+    let subject = "billing-runbook#nightly-purge";
+
+    // 1. The subject's mentions first.
+    a.run(&["mentions", "services/billing/docs/runbook.md"], 0);
+    // 2. The ranked candidates.
+    let v = a.json(&["related", subject], 0);
+    let entries = v["result"]["entries"].as_array().unwrap().clone();
+    let at = |entries: &[Value], heading: &str| {
+        entries
+            .iter()
+            .position(|e| e["heading"] == heading)
+            .unwrap_or_else(|| panic!("no {heading}: {entries:?}"))
+    };
+    let eviction = &entries[at(&entries, "Eviction")];
+    assert_eq!(eviction["address"], Value::Null, "{eviction}");
+    assert_eq!(eviction["within"], "decisions-0003-report-cache");
+    let text = a.run(&["related", subject], 0).stdout;
+    let cmd = eviction["anchor_command"].as_str().unwrap();
+    assert!(text.contains(&format!("anchor: {cmd}")), "{text}");
+    // Sections without an address: run the printed command first.
+    let words = shell_words(cmd);
+    assert_eq!(words[..2], ["plumb", "anchor"]);
+    let args: Vec<&str> = words[1..].iter().map(String::as_str).collect();
+    let out = a.run(&args, 0);
+    assert!(
+        out.stdout.contains("decisions-0003-report-cache#eviction"),
+        "{}",
+        out.stdout
+    );
+    // 3–4. Both ends read and judged: the runbook step depends on the eviction rule.
+    a.run(
+        &[
+            "link",
+            subject,
+            "requires",
+            "decisions-0003-report-cache#eviction",
+        ],
+        0,
+    );
+    // The overview only shares words: rejected and recorded.
+    let v = a.json(&["related", subject], 0);
+    let entries = v["result"]["entries"].as_array().unwrap().clone();
+    assert!(
+        !entries
+            .iter()
+            .any(|e| e["address"] == "decisions-0003-report-cache#eviction"),
+        "{entries:?}"
+    );
+    assert!(
+        v["result"]["excluded"]["linked"].as_u64().unwrap() >= 1,
+        "{v}"
+    );
+    let overview = &entries[entries
+        .iter()
+        .position(|e| e["path"] == "docs/overview.md")
+        .unwrap_or_else(|| panic!("no overview: {entries:?}"))];
+    let candidate = overview["address"].as_str().unwrap().to_string();
+    a.run(
+        &[
+            "notlink",
+            subject,
+            &candidate,
+            "--related",
+            "--reason",
+            "The overview describes the old exporter; nothing in it constrains the purge.",
+        ],
+        0,
+    );
+    let v = a.json(&["related", subject], 0);
+    assert!(
+        !v["result"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["path"] == "docs/overview.md"),
+        "{v}"
+    );
+    assert!(
+        v["result"]["excluded"]["notlinked"].as_u64().unwrap() >= 1,
+        "{v}"
+    );
+    // A host retriever works from the export.
+    let v = a.json(&["sections", "billing-runbook"], 0);
+    assert!(
+        v["result"]["segments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|s| s["address"] == subject),
+        "{v}"
+    );
+    a.run(&["sections"], 0);
+    // The whole knowledge base at once.
+    let v = a.json(&["related", "--all"], 0);
+    assert!(v["result"]["pairs"].is_array(), "{v}");
+    // Reading budget: gaps and hubs.
+    a.run(&["coverage", "--from", "decisions", "--to", "guides"], 0);
+    a.run(&["graph"], 0);
+    // After linking.
+    a.run(&["validate"], 0);
+    ack_unresolved(
+        &a,
+        "Only new sections were added; the text this depends on is unchanged.",
+    );
+    a.run(&["check"], 0);
+    a.run(&["lock"], 0);
+}
+
 /// The `maintain` skill: catching staleness, a schema change, renaming, the lock and record
 /// files after a union merge, cleanup, upgrading plumb (SC-006), CI and the view.
 fn maintain(rec: &Recorder, onboarded: &Path, outside: &Path) {
@@ -927,6 +1061,7 @@ fn every_skill_step_runs_end_to_end() {
     onboard_repairs(&rec);
     edit(&rec, onboarded.path());
     relate(&rec, onboarded.path());
+    discover(&rec, onboarded.path());
     maintain(&rec, onboarded.path(), outside.path());
 
     // FR-031: every command a skill body or description mentions was run by some scenario with
@@ -937,10 +1072,6 @@ fn every_skill_step_runs_end_to_end() {
         let body = plumb_core::skills::body(s.name).unwrap();
         for text in [body.as_str(), s.description] {
             for m in mentions(text) {
-                // 010: the US3/US4 commands `discover` names are run from T013 on.
-                if common::shipped_text::pending_010(s.name, &m) {
-                    continue;
-                }
                 checked += 1;
                 if !rec.covers(&m) {
                     uncovered.push(format!("skill {}: `{}`", s.name, m.text));

@@ -157,14 +157,10 @@ fn repository_docs() {
 #[test]
 fn shipped_skills() {
     let mut failures = Vec::new();
-    let mut pending = 0;
     for s in plumb_core::skills::list() {
         let body = plumb_core::skills::body(s.name).unwrap();
-        // 010: the US3/US4 commands `discover` names are checked from T013 on.
         for m in mentions(&body) {
-            if shipped_text::pending_010(s.name, &m) {
-                pending += 1;
-            } else if let Err(e) = check(&m) {
+            if let Err(e) = check(&m) {
                 failures.push(format!("skill {}: {e}", s.name));
             }
         }
@@ -173,7 +169,6 @@ fn shipped_skills() {
             s.description,
         ));
     }
-    assert_eq!(pending, 6, "the pending 010 commands of `discover`");
     assert_clean(failures);
 }
 
