@@ -1476,7 +1476,7 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 }
                 // 008 FR-012, FR-013: open unresolved paths.
                 if r["counts"]["unresolved_paths"].as_u64().unwrap_or(0) > 0 {
-                    message.push_str("For each unresolved path (`unresolved_paths`): correct the path (`hint` is the closest corpus path) or create the file; record one meant as written as not a link (`notlink_command`, or the notlink tool) unless it is `null` (unresolved paths are then validation errors). ");
+                    message.push_str("For each unresolved path (`unresolved_paths`): correct the path (`hint` is the one corpus file whose path ends with the written path, else the closest corpus path; `matches` lists two or three files that end with it, to choose from) or create the file; record one meant as written as not a link (`notlink_command`, or the notlink tool) unless it is `null` (unresolved paths are then validation errors). ");
                 }
                 // 008 FR-005: ambiguous paths (never review lines, so the review sentence below
                 // needs another open item).
