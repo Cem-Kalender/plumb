@@ -89,13 +89,12 @@ Built and reviewed (d5fb454, 24a8b48); T008 is the review follow-up.
   - F1: in `crates/plumb-related/tests/related.rs`, `evidence_lands_on_the_smallest_segment`
     keeps its note-ferry assertions (Pending not listed; `excluded` = (0, 0, 1)) and gains,
     on an in-memory copy of the fixture (`corpus()` plus inserted and changed files, so
-    `expected/*.json` and the CLI goldens stay as they are): a line
-    `<!-- plumb:see-also <target> -->` inside `### Pending` of `notes/decisions.md` and a
-    third note `notes/dredge.md` (`note-dredge`) declaring a reference to the same target
-    and no text naming note-decisions or `D3`; for subject `note-dredge` the Pending segment
-    (`unanchored(&r, "notes/decisions.md", 17)`, `within` = `note-decisions#log`) is listed
-    with `neighbourhood` naming the target and `by_address(&r, "note-decisions#log")` is
-    `None`. Plus the defining side: `plumb sections` of note-decisions has key `D3` in the
+    `expected/*.json` and the CLI goldens stay as they are): a third note `notes/dredge.md`
+    (`note-dredge`) referencing both note-walrus and the entry `note-decisions@D3` (co-citation;
+    a marker inside the unanchored `### Pending` is no reference, research R1); for subject
+    note-walrus the Pending segment (`unanchored(&r, "notes/decisions.md", 17)`, `within` =
+    `note-decisions#log`) is listed with `neighbourhood` naming `note-dredge#survey` and
+    `by_address(&r, "note-decisions#log")` is `None`. Plus the defining side: `plumb sections` of note-decisions has key `D3` in the
     Pending segment's `signals` and not in the Log segment's. Fail-first check: the
     assertion fails when evidence is moved to the node's segment (state how it was checked
     in the commit message). The review's literal suggestion (a third note citing `D3`)

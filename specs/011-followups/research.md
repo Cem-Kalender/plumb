@@ -16,10 +16,12 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
     review's suggestion, a third note citing `D3`, cannot restore it: any open citation of `D3`
     is a mention of `note-decisions#log`, which excludes both the Pending segment (its node is
     `#log`, R3/R5 containment) and `#log` itself, so neither can be listed for the citing
-    subject. The restored assertion uses evidence that is no mention: a reference declared on a
-    line inside `### Pending` (`<!-- plumb:see-also <target> -->`) and a third note that
-    references the same target. For the third note as subject, neighbourhood evidence must land
-    on the Pending segment (the smallest segment holding the declaration line) with `within` =
+    subject. A reference declared inside `### Pending` is impossible too (markers count only in a
+    heading's marker block; an unanchored heading's markers are ignored, `anchor.required`). The
+    restored assertion uses co-citation, evidence that is no mention: a new note
+    `notes/dredge.md` references both note-walrus and the entry `note-decisions@D3` (a reference
+    target located in Pending). For subject note-walrus, neighbourhood evidence must land
+    on the Pending segment (the smallest segment holding the entry D3) with `within` =
     `note-decisions#log`, and `note-decisions#log` must not be listed. The defining side of
     `D3` is asserted through `plumb sections` (`Segment.signals` keys: `D3` in the Pending
     segment, not in Log). Both run on an in-memory copy of the fixture (`corpus()` plus the
