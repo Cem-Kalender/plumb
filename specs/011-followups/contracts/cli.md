@@ -13,18 +13,20 @@ show a `mention` family.
 The 008 line is unchanged; with `matches`, one more line follows it:
 
 ```text
-Unresolved path notes/index.md:7:3 Eis.md (note-index)
+Unresolved path notes/index.md:7:3 Eis.md (note-index); closest: a/Eis.md
   matches: a/Eis.md, b/Eis.md
 Unresolved path notes/index.md:9:3 concepts/Glas.md (note-index); closest: docs/concepts/Glas.md
 ```
 
-A dismissed path (with `--all`) keeps `, not a link` at the end of its first line.
+The `; closest:` tail renders `hint` (FR-010: the single suffix match, else the 0.1.8
+edit-distance hint), the `matches:` line renders `matches`; both may appear, as here. A
+dismissed path (with `--all`) keeps `, not a link` at the end of its first line.
 
 Post-edit hook (every host), unresolved-paths block of the edited file: the entry gains the
 same `  matches: …` line, before its `  or not a link: …` line:
 
 ```text
-- notes/index.md:7 unresolved path Eis.md (note-index)
+- notes/index.md:7 unresolved path Eis.md (note-index); closest: a/Eis.md
   matches: a/Eis.md, b/Eis.md
   or not a link: plumb notlink note-index path: --text Eis.md --reason '<why>'
 ```
@@ -46,7 +48,9 @@ mentions in <`documents`> of <`scanned`> documents (<`mentions`> mentions)". Lin
 `Ledger`).
 
 The setting line lists the existing `quiet_terms` entries first (as written, in their order),
-then every listed common term (as declared, in list order); each a TOML basic string (`"` and
+then every listed common term (as declared, in list order) (FR-021, row T19: with
+`quiet_terms = ["Batch"]` set and `Ledger` common the line is
+`[mentions] quiet_terms = ["Batch", "Ledger"]`); each a TOML basic string (`"` and
 `\` escaped, control characters as `\uXXXX`). Without common terms neither kind of line is
 printed. The lines appear in every listing mode (default, `--all`, targets, `--touched`); a
 refused target prints only its refusal, as before.
@@ -61,10 +65,10 @@ quiet_terms = ["Ledger", "batch  job"]   # matched as declared terms are: case, 
 
 | Problem | Kind | Code / rule |
 |---|---|---|
-| not a list of strings, or an entry empty after whitespace normalization | schema error, exit 3 | `mentions.quiet_terms` `invalid-value` |
+| not a list of strings (row T21), or an entry empty after whitespace normalization (row T20) | schema error, exit 3 | `mentions.quiet_terms` `invalid-value` |
 | the key without `[mentions] terms` | schema error, exit 3 | `mentions.quiet_terms` `quiet-terms-without-terms` |
 | two entries equal after normalization | schema error, exit 3 | `mentions.quiet_terms` `duplicate-quiet-term` |
-| an entry no document declares | finding (error), exit 1 | `quiet-term.unknown` at `plumb.toml:1`, suggestion the closest declared term |
+| an entry no document declares | finding (error), exit 1 | `quiet-term.unknown` at `plumb.toml:1`, suggestion the closest declared term in its declared spelling |
 
 Guide (`plumb guide`, MCP `guide`), only when the list is non-empty, in "What plumb's results
 cover": ``Mentions of the terms `Ledger` and `batch  job` are not reported (`[mentions]

@@ -17,7 +17,8 @@ US2, suffix hint:
 ```sh
 cp -r tests/fixtures/followups-paths /tmp/fp && cd /tmp/fp
 plumb mentions                            # P1: "; closest: <the one file>"; P3: a "matches:" line
-plumb mentions --format json              # P3: "hint": null, "matches": [two paths]; P3b: no matches
+plumb mentions --format json              # P3: "matches": [two paths], 0.1.8's "hint" kept
+                                          # P3b: no matches
 plumb validate; echo $?                   # exit code as before the hint (advisory only)
 ```
 

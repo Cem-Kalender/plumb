@@ -21,15 +21,17 @@ Text output: the footer reads
 ## `mentions`: unresolved paths (US2, FR-010–FR-012)
 
 `UnresolvedPath` gains `matches` (omitted when empty). `hint` is the single suffix match when
-there is exactly one; with 2 or 3 matches `hint` is `null` and `matches` lists them, sorted by
-path; with none or more than 3, `hint` is 0.1.8's edit-distance hint or `null` (research R2).
+exactly one file matches; otherwise (none, 2 or 3, more than 3) it is 0.1.8's edit-distance
+hint or `null` (research R2). With 2 or 3 matches `matches` lists them, sorted by path, in
+addition to `hint`: both may be set (below, `Eis.md` has the edit-distance hint `a/Eis.md` and
+two matches).
 The same objects appear in `plumb mentions` (every mode), MCP `mentions`, and wherever 008's
 `UnresolvedPath` is embedded. Schema: `schemas/mentions.schema.json`, regenerated (additive).
 
 ```json
 "unresolved_paths": [
   {"path": "notes/index.md", "line": 7, "column": 3, "source": "note-index",
-   "text": "Eis.md", "status": "open", "hint": null,
+   "text": "Eis.md", "status": "open", "hint": "a/Eis.md",
    "matches": ["a/Eis.md", "b/Eis.md"],
    "notlink_command": "plumb notlink note-index path: --text Eis.md --reason '<why>'"},
   {"path": "notes/index.md", "line": 9, "column": 3, "source": "note-index",
@@ -39,10 +41,10 @@ The same objects appear in `plumb mentions` (every mode), MCP `mentions`, and wh
 ```
 
 Under `unresolved_paths = "finding"` (strict mode, FR-011) the finding `path.unresolved` takes
-as `suggestion` the suffix hint when exactly one file matches; otherwise its `suggestion` is
-exactly 0.1.8's (the edit-distance hint, or none), also when `matches` is set, so no 0.1.8
-suggestion is lost. `matches` stay advisory and never enter the finding; which findings exist,
-statuses and exit codes are unchanged.
+the path's `hint` as its `suggestion`, always: the single suffix match, otherwise 0.1.8's
+edit-distance hint or none (also when `matches` is set), so no 0.1.8 suggestion is dropped.
+`matches` stay advisory and never enter the finding; which findings exist, statuses and exit
+codes are unchanged.
 
 ## `mentions`: common terms and quiet terms (US3, FR-020–FR-024)
 
@@ -65,4 +67,4 @@ A quiet term's occurrences are no mentions: they are in no list and no count of 
 
 A new rule code in the findings enum (`schemas/validate.schema.json`, `check.schema.json`
 regenerated, additive): error at `plumb.toml` line 1, value the entry as written, suggestion the
-closest declared term. Exit code 1 as for every error finding.
+closest declared term in its declared spelling. Exit code 1 as for every error finding.

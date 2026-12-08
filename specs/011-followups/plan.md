@@ -36,7 +36,9 @@ and whole-corpus commands (`related --all`, `mentions`, `validate`) under 2 s at
 format 1 additive only (`matches`, `common_terms`, `config.quiet_terms`, the rule code
 `quiet-term.unknown`).
 **Scale/Scope**: FR-001–FR-006 (done), FR-010–FR-013, FR-020–FR-024; rows R1–R13 (done),
-P1–P14 with P3b and P3c, T1–T18; one schema key, one finding rule, two new schema error codes.
+P1–P15 with P3b and P3c, T1–T21; one schema key, one finding rule, two new schema error codes.
+US2 has one hint rule for both modes: `hint` is the single suffix match, else the 0.1.8 hint;
+`matches` adds to it; the strict finding's `suggestion` is `hint` (R2).
 
 No NEEDS CLARIFICATION remains: the four owner answers are in spec.md; the plan-time decisions
 are research R1–R9.
@@ -49,8 +51,10 @@ are research R1–R9.
 - [x] **II. Schema single source**: `quiet_terms` is a schema key with its rules in the parser;
   the guide sentence is generated from it; no term is hardcoded.
 - [x] **III. Fail loudly**: a quiet term that names no declared term is the error finding
-  `quiet-term.unknown` with the closest declared term (R5); a malformed list, a duplicate or a
-  list without `[mentions] terms` is a schema error (exit 3).
+  `quiet-term.unknown` with the closest declared term (R5), reported at `plumb.toml` line 1 as
+  007's `path-root.unknown` is (the precedent for a `plumb.toml` value checked against the
+  documents: a finding at line 1, not a schema error); a malformed list, an empty entry, a
+  duplicate or a list without `[mentions] terms` is a schema error (exit 3).
 - [x] **IV. Machine-first**: every new output is a JSON member (additive, schemas regenerated);
   the text adds nothing the JSON lacks: each common-term line is built from its `CommonTerm`
   members (`documents` D, `scanned` N, `mentions` M), and the setting line from `common_terms`
@@ -86,10 +90,11 @@ crates/plumb/src/
   hook/mod.rs           the matches line in the unresolved-paths block
 crates/plumb-related/   US1 (done); tests/related.rs F1, src/rank.rs nit (T008);
                         tests/related_quiet_terms.rs (row T18)
-crates/plumb-core/tests/  unresolved_hints.rs (P rows), common_terms.rs (T rows)
-crates/plumb/tests/  cli_path_hints.rs, cli_common_terms.rs, guard_011.rs and its golden,
+crates/plumb-core/tests/  unresolved_hints.rs (P rows), common_terms.rs (T rows but T18, T19)
+crates/plumb/tests/  cli_path_hints.rs, cli_common_terms.rs (row T19), guard_011.rs and its golden,
   determinism.rs (sweep_011)
-crates/plumb-core/benches/instructions.rs   mentions_run_terms (new); resolution_paths, gated
+crates/plumb-core/benches/instructions.rs   mentions_run_terms, resolution_paths_hits (new);
+                        resolution_paths, gated
 tests/fixtures/{followups-paths,followups-terms,followups-terms-errors}/
 schemas/{mentions,validate,check}.schema.json (regenerated, additive)
 docs/mentions.md, docs/semantic-linking.md, docs/benchmarks.md, examples/schema/plumb.toml,

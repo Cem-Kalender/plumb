@@ -40,8 +40,8 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   next to `path_hints` in `MentionIndex`) from `corpus_files`: a `BTreeMap<&str, Vec<&str>>`
   from file name (last `/` component) to the corpus paths with that name, each list sorted.
   For a written path:
-  1. decode it as the existing hint does (`path_resolution::decoded`; `None` → no hint at all,
-     as in 0.1.8);
+  1. decode it as the existing hint does (`path_resolution::decoded`; `None` → no hint and no
+     `matches`, as in 0.1.8; a decodable escape is decoded, row P15);
   2. split on `/` into components, dropping empty components (a leading `/`, doubled `/`) and
      `.` components anywhere, and dropping `..` components until the first other component
      (leading `./` and `../` segments, spec FR-010; a leading `/` is the same case, row P12;
@@ -50,21 +50,22 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   3. look up the last component; keep the paths whose last k components equal the k written
      components byte for byte (whole components, case-sensitive) and that are not the
      mentioning file's path;
-  4. one match: `hint` = that path, `matches` empty; 2 or 3: `hint` = `null`, `matches` = them
-     (already sorted); more than 3 or none: `matches` empty and `hint` = the 0.1.8
-     edit-distance hint (`NearIndex::near(decoded).first()`), or `null`.
+  4. one match: `hint` = that path, `matches` empty. Otherwise `hint` = the 0.1.8
+     edit-distance hint (`NearIndex::near(decoded).first()`), or `null`; and with 2 or 3
+     matches `matches` = them (already sorted), in addition to that `hint` (both set in row
+     P3: `Eis.md` is 2 edits from `a/Eis.md`); with none or more than 3, `matches` empty.
 - **Rationale**: component comparison is the one rule that catches a bare file name and a
   partial path alike (the 150 measured cases) without character-level guessing (`cepts/Eis.md`
   is not `concepts/Eis.md`, row P4). The file-name index makes each lookup one map access plus
   a scan of the few same-named files, so all hints stay near-linear. The limit 3 is the
   owner's (Clarifications, Q2); above it a list is no help.
-- **Strict paths** (spec FR-011, row P14): under `unresolved_paths = "finding"` the finding
-  `path.unresolved` (validate/paths.rs) takes as `suggestion` the suffix hint when exactly one
-  file matches; otherwise exactly the 0.1.8 suggestion, the `NearIndex` edit-distance hint or
-  none, also when `matches` lists 2 or 3 files (where `UnresolvedPath.hint` is `null`, so the
-  finding cannot simply copy `hint`: the edit-distance hint is kept for it). A suggestion
-  0.1.8 gave is never lost; `matches` never enter the finding. The finding's existence, rule,
-  value, message, fix, status and exit code are unchanged.
+- **One hint rule for both modes** (spec FR-010, FR-011, rows P3, P14): `hint` is computed
+  once by step 4 and the strict finding `path.unresolved` (validate/paths.rs) takes it as its
+  `suggestion`, always. A 0.1.8 hint is replaced only by a single suffix match and never
+  dropped, in either mode, also when `matches` lists 2 or 3 files; `matches` never enter the
+  finding. The finding's existence, rule, value, message, fix, status and exit code are
+  unchanged. (An earlier draft set `hint` to `null` beside `matches`; that dropped a 0.1.8
+  hint in the default mode and needed a second rule for strict mode.)
 - **Alternatives**: suffix by characters (matches `cepts/Eis.md`, wrong); a case-folded
   comparison (contradicts 008's byte-exact paths, row P7); listing every match (unbounded,
   rejected by the owner); a suffix trie over reversed components (same results, more code).
@@ -100,9 +101,11 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   size, and is the measured noise (10 terms, 13,959 of 14,018 mentions at N = 624). No hand
   threshold.
 - **Text**: after the counts lines, one line per common term, then one setting line built
-  from `config.quiet_terms` (existing entries first, in their order) followed by every listed
-  common term in list order (contracts/cli.md). One combined line, not one per term: two
-  per-term `quiet_terms = […]` lines cannot both be pasted into one TOML table.
+  from `config.quiet_terms` (existing entries first, as written, in their order) followed by
+  every listed common term in list order (spec FR-021, row T19; contracts/cli.md). One
+  combined line, not one per term: two per-term `quiet_terms = […]` lines cannot both be
+  pasted into one TOML table, and a line without the existing entries would drop them when
+  pasted.
 - **Alternatives**: counting mentions instead of documents (one long document would make a
   term common); a fixed share of N (rejected by the owner's rule); computing over the narrowed
   scope only (a term would be common in one view and not in another; FR-023).
@@ -114,12 +117,14 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   `plumb.toml` alone, before any document is read, so that check cannot be one. The project
   rule for a `plumb.toml` value that names corpus content is a validation finding:
   `numbering.unknown-register` (006) and `path-root.unknown` (007). So:
-  - schema errors (parse time, `mentions.quiet_terms`): not a list of strings, or an entry
-    empty after whitespace normalization (`invalid-value`); the key without `[mentions] terms`
-    (`quiet-terms-without-terms`, row T12, like 003's `terms-without-terms`); two entries equal
-    after normalization (`duplicate-quiet-term`, row T15);
+  - schema errors (parse time, `mentions.quiet_terms`): not a list of strings (row T21), or an
+    entry empty after whitespace normalization (row T20) (`invalid-value`); the key without
+    `[mentions] terms` (`quiet-terms-without-terms`, row T12, like 003's
+    `terms-without-terms`); two entries equal after normalization (`duplicate-quiet-term`,
+    row T15);
   - finding `quiet-term.unknown` (error, `plumb.toml` line 1, value the entry as written,
-    hint the closest declared term by `hints::closest` over the normalized declared terms):
+    hint the closest declared term by `hints::closest` over the normalized entry and declared
+    terms, given in its declared spelling):
     an entry that no document declares (row T11). `validate` fails, `lock` refuses, as for
     `path-root.unknown`.
 - **Decision (matching)**: entries are normalized with `validate::terms::normalize_term` (case
@@ -167,14 +172,18 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
 - **Decision**: `crates/plumb/tests/guard_011.rs` (harness as `guard_010`, same fixture set and
   commands, `semantic-*` and `followups-*` excluded), blessed at Setup on the US1 head with
   `PLUMB_GUARD_011_BLESS=1`. Before hashing it removes exactly the advisory output 011 adds or
-  changes: in JSON, the members `matches` and `hint` of every unresolved path and the member
-  `common_terms`; in text, the `; closest: …` tail and the `matches:` line of unresolved paths
-  and the common-term and setting lines. It stays green without re-blessing through US2, US3
-  and Polish, which proves that nothing else changed. The older guards (`guard_006`–`guard_010`)
-  hash outputs that may now contain a suffix hint or common terms (any fixture with a term in
-  more than √N documents); a story commit that changes one re-blesses it and lists the moved
-  (fixture, command) hashes in its message; guard_011 green is the evidence. Each older guard
-  skips `followups-*` as it skips `semantic-*` (the new fixtures were never 0.1.8 inputs).
+  changes: in JSON, the members `matches` and `hint` of every unresolved path, the `suggestion` of
+  every `path.unresolved` finding (strict mode takes `hint`, FR-011) and the member `common_terms`;
+  in text, the `; closest: …` tail and the `matches:` line of unresolved paths, the suggestion of a
+  `path.unresolved` finding and the common-term and setting lines. No guarded corpus is strict today
+  (resolution-paths' strict schema is `variants/strict.toml`, not a corpus `plumb.toml`), so the
+  finding normalization is a guard against a future strict fixture, not a current hash change. It
+  stays green without re-blessing through US2, US3 and Polish, which proves that nothing else
+  changed. The older guards (`guard_006`–`guard_010`) hash outputs that may now contain a suffix
+  hint or common terms (any fixture with a term in more than √N documents); a story commit that
+  changes one re-blesses it and lists the moved (fixture, command) hashes in its message; guard_011
+  green is the evidence. Each older guard skips `followups-*` as it skips `semantic-*` (the new
+  fixtures were never 0.1.8 inputs).
 - **Rationale**: the guards exist to prove "no other output changed"; a normalizing guard
   states that claim exactly, and the re-bless of older guards stays reviewable.
 
@@ -184,7 +193,14 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   - US1: `crates/plumb-related/benches/instructions.rs` (`related` one subject, `related
     --all`, `sections`), unchanged benches; FR-006 holds when they pass the gate.
   - US2: `resolution_paths` (50 unresolved paths at 2,000 files, `mentions::all_suggestions`)
-    adds the suffix index build and 50 lookups: within 3%.
+    adds the suffix index build and 50 lookups: within 3%. Its 50 unresolved paths are
+    `rules/retired-*.md`, names no corpus file has, so each lookup is a miss (one map access);
+    a miss does not bound a hit, which also compares the trailing components of each
+    same-named path. So a new `resolution_paths_hits` runs the same corpus with 25 of the 50
+    replaced by hits: the bare file name or trailing components of an existing corpus file
+    that no reading reaches (the setup asserts each is unresolved and has a suffix match).
+    Its `ir` stays within 3% of `resolution_paths` on the same build, the two differing only
+    in those 25 path texts and their hint work.
   - US3: new `mentions_run_terms`: `mentions::mentions` (whole run, common terms counted) on
     `plumb_fixtures::with_mentions(1, 2000)` (terms enabled); `mentions_full` and the post-edit
     benches unchanged within 3% (an empty `quiet_terms` costs one flag test per term hit).

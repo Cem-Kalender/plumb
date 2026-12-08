@@ -18,13 +18,13 @@ an optional schema member, FR-003).
 | Field | Type | Notes |
 |---|---|---|
 | `path`, `line`, `column`, `source`, `text`, `status`, `notlink_command` | as 008 | unchanged |
-| `hint` | string? | the single suffix match (research R2) when there is exactly one; `null` when `matches` is non-empty; otherwise 008's closest corpus path by edit distance, or `null` |
-| `matches` | [string] | 2 or 3 corpus paths, sorted by path, each ending with the written path's components and none the mentioning file; omitted when empty (never 1 or more than 3 entries) |
+| `hint` | string? | the single suffix match (research R2) when exactly one file matches; otherwise (none, 2–3 or more than 3 matches) 008's closest corpus path by edit distance, or `null`; `null` when the written path does not decode |
+| `matches` | [string] | 2 or 3 corpus paths, sorted by path, each ending with the written path's components and none the mentioning file; omitted when empty (never 1 or more than 3 entries); additive to `hint` |
 
-Invariants: `hint` and `matches` are never both set; neither affects `status`, counts, which
-findings exist or exit codes (FR-011). Strict mode: the `path.unresolved` finding's `suggestion`
-is `hint` when it is the single suffix match, otherwise the 0.1.8 edit-distance suggestion or
-none (also when `matches` is set); `matches` never enter the finding (FR-011, research R2).
+Invariants: `matches` never changes `hint` (both may be set: row P3); neither affects
+`status`, counts, which findings exist or exit codes (FR-011). Strict mode: the
+`path.unresolved` finding's `suggestion` is always `hint`, so no 0.1.8 hint is dropped in
+either mode; `matches` never enter the finding (FR-011, research R2).
 
 ## SuffixIndex (US2, internal, `hints.rs`)
 
@@ -42,7 +42,7 @@ once per run, at the first unresolved path.
 
 | Field | Type | Notes |
 |---|---|---|
-| `quiet_terms` | [string] | `[mentions] quiet_terms`, as written, in file order; default empty. Requires `MentionsConfig.terms` (`quiet-terms-without-terms`); every entry non-empty after normalization (`invalid-value`); no two entries equal after `normalize_term` (`duplicate-quiet-term`) |
+| `quiet_terms` | [string] | `[mentions] quiet_terms`, as written, in file order; default empty. A list of strings (`invalid-value`, row T21); requires `MentionsConfig.terms` (`quiet-terms-without-terms`); every entry non-empty after normalization (`invalid-value`, row T20); no two entries equal after `normalize_term` (`duplicate-quiet-term`) |
 
 ## MentionsConfigView (US3, extended)
 
@@ -78,15 +78,19 @@ The text line (contracts/cli.md) is built from these four members and nothing el
 | `value` | the `quiet_terms` entry as written |
 | `message` | ``quiet term `<entry>` is declared by no document`` |
 | `fix` | ``remove it from [mentions] quiet_terms in plumb.toml, or declare the term in a document's `<terms field>` `` |
-| `suggestion` | the closest declared term (normalized; `hints::closest`), or none |
+| `suggestion` | the closest declared term (`hints::closest` over the normalized entry and declared terms), given in its declared spelling (the spelling of its declaration, as `CommonTerm.term`), or none |
 
 ## Gold and fixtures (US2, US3)
 
-- `tests/fixtures/followups-paths/`: rows P1, P3, P3b, P9, P11 (CLI goldens); every P row also has
-  an in-memory test.
+- `tests/fixtures/followups-paths/`: rows P1, P3, P3b, P9, P11 (CLI goldens); every P row (P1–P15,
+  P3b, P3c) also has an in-memory test.
 - `tests/fixtures/followups-terms/`: N = 9 documents with usable IDs, one term open-mentioned in
   4 documents (T1), one in 3 (T2), one with only linked and dismissed mentions (T3), two with
-  equal D (T5); `expected/mentions.json`.
+  equal D (T5); `expected/mentions.json`. Row T19's variant is a temporary copy with
+  `[mentions] quiet_terms = ["Batch"]` (cli_common_terms.rs). No fixture term contains `"`: the
+  setting line's TOML escaping (`"`, `\`, control characters) is a unit test of the renderer on
+  an in-memory `MentionsResult` holding the term `Sluice "B"\2`.
 - `tests/fixtures/followups-terms-errors/`: one directory per broken `plumb.toml`:
-  `undeclared/` (T11, the finding), `without-terms/` (T12), `duplicate/` (T15) and
-  `empty-entry/` (schema errors), each with `expected/errors.json` asserted exactly.
+  `undeclared/` (T11, the finding), `without-terms/` (T12), `duplicate/` (T15), `empty-entry/`
+  (T20) and `not-a-list/` (T21) (schema errors), each with `expected/errors.json` asserted
+  exactly.
