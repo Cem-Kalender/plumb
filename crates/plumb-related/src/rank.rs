@@ -300,11 +300,11 @@ pub struct Context<'c> {
 }
 
 /// FR-031: the one exclusion predicate for a subject s and one kind of pair X–Y (references,
-/// `related` records or, 011 FR-001, unlinked and marked mentions), all as segment nodes. `ends` holds every Y paired with an X in a
-/// containment relation with s; `near` holds those and every node enclosing one of them. A
-/// node n (with `chain`: n and the nodes enclosing it) is excluded when some Y is in a
-/// containment relation with n: Y = n or Y encloses n (Y in `chain`), or n encloses Y (n in
-/// `near`).
+/// `related` records or, 011 FR-001, unlinked and marked mentions), all as segment nodes.
+/// `ends` holds every Y paired with an X in a containment relation with s; `near` holds those
+/// and every node enclosing one of them. A node n (with `chain`: n and the nodes enclosing it)
+/// is excluded when some Y is in a containment relation with n: Y = n or Y encloses n (Y in
+/// `chain`), or n encloses Y (n in `near`).
 pub struct Exclusion {
     ends: BTreeSet<Address>,
     near: BTreeSet<Address>,

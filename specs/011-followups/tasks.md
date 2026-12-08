@@ -85,7 +85,7 @@ Built and reviewed (d5fb454, 24a8b48); T008 is the review follow-up.
   related(-all).json` and `README.md`, `crates/plumb/tests/cli_related.rs`), gold floors
   (`crates/plumb/tests/semantic_eval.rs`) and `docs/semantic-linking.md` (FR-005),
   `specs/011-followups/contracts/json.md` (d5fb454).
-- [ ] T008 [P] [US1] Review follow-up (research R1), tests first:
+- [X] T008 [P] [US1] Review follow-up (research R1), tests first:
   - F1: in `crates/plumb-related/tests/related.rs`, `evidence_lands_on_the_smallest_segment`
     keeps its note-ferry assertions (Pending not listed; `excluded` = (0, 0, 1)) and gains,
     on an in-memory copy of the fixture (`corpus()` plus inserted and changed files, so

@@ -18,8 +18,8 @@ For a subject, a new or changed document, or the next one by priority (below):
    textual trace of the subject, each with a score and the reasons (shared rare words, shared
    keys and terms, shared link targets or sources, unmet schema constraints). Pairs already
    linked, recorded as not related, or joined by a mention still open or marked are left out;
-   `excluded.mentioned` (text: `mentioned`) counts the candidates such a mention kept out: they
-   are `plumb mentions`' to decide (a marked one is decided already).
+   `excluded.mentioned` (text: `mentioned`) counts the candidates with evidence such a mention
+   kept out: they are `plumb mentions`' to decide (a marked one is decided already).
    Where the host has its own retriever (embeddings or semantic search), also run it over the
    sections `plumb sections` exports and add what it finds.
 3. Read both ends of each candidate in full: the subject's section and the candidate's. The

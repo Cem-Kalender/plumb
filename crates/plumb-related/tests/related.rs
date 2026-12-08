@@ -11,6 +11,7 @@ use plumb_core::Corpus;
 use plumb_core::model::RelPath;
 use plumb_core::schema::parse_schema;
 use plumb_related::rank::{Context, RelatedEntry};
+use plumb_related::sections::sections;
 use plumb_related::{RelatedAllResult, RelatedResult, related, related_all};
 use serde_json::Value;
 
@@ -607,7 +608,8 @@ fn r33_entries_fixture_all_omits_linked_pairs() {
 /// evidence of note-ferry's citation goes to that segment, not to the Log segment. 011 FR-001:
 /// the citation is an unlinked mention of the entry, so the pair is excluded by the same node
 /// rule (the entry counts as the node of the segment holding it, `note-decisions#log`) and
-/// counted once, as the Pending segment with that evidence.
+/// counted once, as the Pending segment with that evidence. 011 T008: a reference to the entry
+/// keeps the rule under test with evidence that is no mention (below).
 #[test]
 fn evidence_lands_on_the_smallest_segment() {
     let r = list(&corpus(), "note-ferry");
@@ -625,6 +627,42 @@ fn evidence_lands_on_the_smallest_segment() {
         ),
         (0, 0, 1)
     );
+    // 011 T008 (research R1): the same FR-033 rule with evidence that is no mention. A
+    // reference can only be declared in a heading's marker block, and an unanchored heading's
+    // markers are ignored (`anchor.required`), so no declaration line lies in Pending with
+    // another node; the raw end in Pending is a reference *target*: the entry `D3`. On an
+    // in-memory copy, a third note, note-dredge, references note-walrus and
+    // `note-decisions@D3` and names neither in its text. For subject note-walrus the
+    // co-citation evidence (source `note-dredge#survey`) lands on the Pending segment (the
+    // smallest segment holding the entry), whose node is `note-decisions#log`, and not on the
+    // Log segment.
+    let mut c = corpus();
+    c.insert_file(
+        RelPath::new("notes/dredge.md").unwrap(),
+        "---\nid: note-dredge\ntype: note\ntitle: Dredge\n---\n\nHarbour silt survey.\n\n\
+         ## Survey\n<!-- plumb:anchor survey -->\n<!-- plumb:see-also note-walrus -->\n\
+         <!-- plumb:see-also note-decisions@D3 -->\n\nSilt depth readings.\n",
+    );
+    let r = list(&c, "note-walrus");
+    let e = unanchored(&r, "notes/decisions.md", 17).unwrap_or_else(|| panic!("{:?}", paths(&r)));
+    assert_eq!(e.candidate.within.as_deref(), Some("note-decisions#log"));
+    assert_eq!(reasons(e, "neighbourhood").unwrap(), ["note-dredge#survey"]);
+    assert!(by_address(&r, "note-decisions#log").is_none());
+    // The defining side of `D3`: the key is in the Pending segment's signals, not in Log's.
+    let s = sections(&corpus(), &["note-decisions"]);
+    assert!(s.errors.is_empty(), "{:?}", s.errors);
+    let keys = |line: u32| -> Vec<String> {
+        s.result
+            .segments
+            .iter()
+            .find(|g| g.segment.lines[0] == line)
+            .unwrap_or_else(|| panic!("no segment at line {line}"))
+            .signals
+            .keys
+            .clone()
+    };
+    assert_eq!(keys(17), ["D3"]);
+    assert_eq!(keys(9), ["D1", "D2"]);
 }
 
 #[test]

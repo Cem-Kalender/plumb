@@ -158,7 +158,8 @@ classes and decoys of two:
 floors (SC-005). The layers are L0, the items the subject's open mentions join it with (as
 `plumb mentions` lists them; 0.1.8 took the entries of `related` with `mention` evidence, a
 family 0.1.9 removed); L1, L0 together with the `related` list; and L2, L1 together with the
-embedding recipe's hits, when `PLUMB_EVAL_EMBEDDINGS=<file>` names a JSON list of `{"subject", "address"}` hits in rank order.
+embedding recipe's hits, when `PLUMB_EVAL_EMBEDDINGS=<file>` names a JSON list of
+`{"subject", "address"}` hits in rank order.
 A planted target is met by a listed section whose address (or `within`) is the target, or by any
 section of a target document.
 
