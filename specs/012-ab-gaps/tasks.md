@@ -80,19 +80,19 @@ phase exit gate green.
 
 ## Phase 2: Foundational
 
-- [ ] T005 `crates/plumb-core/src/parse/mod.rs` and `parse/markdown.rs`: `Document.headings:
+- [X] T005 `crates/plumb-core/src/parse/mod.rs` and `parse/markdown.rs`: `Document.headings:
   Vec<HeadingTitle>` (data-model.md `HeadingTitle`: `HeadingTitle.level` 2–6, `.line`, `.start`
   the source offset, `.text` the rendered text) from the `markdown::Heading`s that
   `build_sections` already receives (top-level, level 2–6, anchored or not, source order); unit
   test that `Heading.start` equals the `range.start` of a `heading`-form definition block
   (`numbering::definitions_in`) for the same heading (research R3). No output changes; T001
   green.
-- [ ] T006 [P] `crates/plumb-core/src/validate/finding.rs`: `RuleCode` `QuietNameUnknown`,
+- [X] T006 [P] `crates/plumb-core/src/validate/finding.rs`: `RuleCode` `QuietNameUnknown`,
   `GeneratedMarker`, `GeneratedUnknown`, `RefSuperseded`, `GeneratedFile` (refusal only, doc
   comment says so) with codes per research R10; `ALL` 51 → 56; the rules list in
   `docs/` and `schemas/validate.schema.json`/`check.schema.json` regenerated; the test that
   every `RuleCode` is documented updated.
-- [ ] T007 [P] `crates/plumb-core/src/schema/mod.rs`, `schema/parse.rs`: parse
+- [X] T007 [P] `crates/plumb-core/src/schema/mod.rs`, `schema/parse.rs`: parse
   `[corpus] generated` (data-model.md `CorpusDef.generated`, + `generated_line`),
   `[mentions] quiet_names` (data-model.md `MentionsConfig.quiet_names`, + `quiet_names_line`,
   `key_line` as 011's `quiet_terms`), `[ref_types.<name>] replaces` (data-model.md

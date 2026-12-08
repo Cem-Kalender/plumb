@@ -129,6 +129,9 @@ pub struct Corpus {
     /// 006: why `plumb.notlinks` could not be read (set by an FR-025 reader).
     pub notlinks_unreadable: Option<String>,
     pub input_errors: Vec<InputError>,
+    /// 012 FR-040: `schema.corpus.generated` compiled once, at the first
+    /// [`Corpus::is_generated`] (the schema is set before files are read).
+    generated: std::sync::OnceLock<globset::GlobSet>,
 }
 
 impl Corpus {
@@ -146,7 +149,29 @@ impl Corpus {
             notlinks: None,
             notlinks_unreadable: None,
             input_errors: Vec::new(),
+            generated: std::sync::OnceLock::new(),
         }
+    }
+
+    /// 012 FR-040 (data-model.md `CorpusDef.generated`): whether the corpus file at `path`
+    /// matches a `[corpus] generated` glob (`[corpus]` syntax: `*` does not cross `/`, as
+    /// `scope::CompiledScope`). The globs are compiled once; a glob the schema check rejects
+    /// never reaches here (an invalid one would match nothing).
+    pub fn is_generated(&self, path: &model::RelPath) -> bool {
+        if self.schema.corpus.generated.is_empty() {
+            return false;
+        }
+        self.generated
+            .get_or_init(|| {
+                let mut b = globset::GlobSetBuilder::new();
+                for g in &self.schema.corpus.generated {
+                    if let Ok(glob) = globset::GlobBuilder::new(g).literal_separator(true).build() {
+                        b.add(glob);
+                    }
+                }
+                b.build().unwrap_or_else(|_| globset::GlobSet::empty())
+            })
+            .is_match(path.as_str())
     }
 
     /// Add a file; its content is normalized (see [`normalize`]).

@@ -187,6 +187,8 @@ mod tests {
         let def = crate::schema::CorpusDef {
             include: vec!["**/*.md".into()],
             exclude: vec!["README.md".into(), "drafts/**".into()],
+            generated: vec![],
+            generated_line: 0,
         };
         let p = CorpusPatterns::compile(&def).unwrap();
         assert!(p.contains("docs/a.md") && p.contains("a.md"));
@@ -196,6 +198,8 @@ mod tests {
         let bad = crate::schema::CorpusDef {
             include: vec!["a/[".into()],
             exclude: vec!["b/[".into()],
+            generated: vec![],
+            generated_line: 0,
         };
         let e = CorpusPatterns::compile(&bad).unwrap_err();
         assert_eq!(

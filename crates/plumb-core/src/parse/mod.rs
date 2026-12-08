@@ -180,6 +180,22 @@ pub struct Document {
     pub entries: Vec<Entry>,
     /// 006 US6: indices into `entries` sorted by source offset (for [`Document::entry_at`]).
     pub entry_order: Vec<usize>,
+    /// 012 data-model.md `HeadingTitle` (research R3): every top-level heading of level 2–6,
+    /// anchored or not, in source order.
+    pub headings: Vec<HeadingTitle>,
+}
+
+/// 012 data-model.md `HeadingTitle`: one top-level heading of level 2–6 (anchored or not).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeadingTitle {
+    /// 2–6.
+    pub level: u8,
+    /// The heading's line.
+    pub line: u32,
+    /// Source offset of the heading (`markdown::Heading.start`).
+    pub start: usize,
+    /// The rendered heading text (as `Section.heading_text`).
+    pub text: String,
 }
 
 /// 006 US6 data-model.md "Entries": one table-row, list-item or (007) emphasis-line definition
@@ -377,6 +393,16 @@ pub fn parse_document_with(
         managed: md.managed.clone(),
         entries: Vec::new(),
         entry_order: Vec::new(),
+        headings: md_headings
+            .iter()
+            .filter(|h| (2..=6).contains(&h.level))
+            .map(|h| HeadingTitle {
+                level: h.level,
+                line: h.line,
+                start: h.start,
+                text: h.text.clone(),
+            })
+            .collect(),
     };
     // 006 research R4: the mentioning item of a path mention source is the innermost section
     // containing it, by source offset (as for text blocks).
@@ -1101,6 +1127,40 @@ mod tests {
                 found: "a list"
             }]
         );
+    }
+
+    /// 012 T005 (research R3): `Document.headings` holds every top-level heading of level 2–6,
+    /// anchored or not, in source order, nested and level-1 headings left out; a heading's
+    /// `start` is the `range.start` of the `heading`-form definition block of the same heading.
+    #[test]
+    fn headings_are_top_level_titles_with_definition_offsets() {
+        let mut toml = include_str!("../../../../examples/schema/plumb.toml").to_string();
+        toml.push_str(
+            "\n[numberings.dec]\ndescription = \"D.\"\npattern = \"B[1-9][0-9]*\"\nregisters = [\"rule-reg\"]\nforms = [\"heading\"]\n",
+        );
+        let schema = parse_schema(&toml).unwrap();
+        let src = "---\nid: rule-reg\ntype: rule\ntitle: R\n---\n# R\n\n## B1 Crossing\n<!-- plumb:anchor crossing -->\n\nText.\n\n### Night *fares*\n\n> ## Quoted\n\n- item\n\n  ## Nested\n\n###### B2\n";
+        let p = RelPath::new("r.md").unwrap();
+        let d = parse_document(&p, src, &schema);
+        let titles: Vec<(u8, u32, &str)> = d
+            .headings
+            .iter()
+            .map(|h| (h.level, h.line, h.text.as_str()))
+            .collect();
+        assert_eq!(
+            titles,
+            [(2, 8, "B1 Crossing"), (3, 13, "Night fares"), (6, 21, "B2")]
+        );
+        let n = crate::numbering::compile(&schema)
+            .into_iter()
+            .find(|n| n.numbering.name == "dec")
+            .unwrap();
+        let defs = crate::numbering::definitions_in(&n, 0, &d, src);
+        assert_eq!(defs.len(), 2);
+        for (def, h) in defs.iter().zip([&d.headings[0], &d.headings[2]]) {
+            assert_eq!(def.range.start, h.start, "{}", def.key);
+            assert_eq!(def.line, h.line);
+        }
     }
 
     /// 006 US6: table-row and list-item definitions of a numbering with `entries = true` are
