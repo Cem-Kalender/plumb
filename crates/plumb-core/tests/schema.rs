@@ -207,7 +207,8 @@ const DELIBERATE_DEVIATIONS: [(&str, &str); 14] = [
 ];
 
 /// Fixture schemas are the example schema, possibly extended (extra types, fields, constraints):
-/// every line of examples/schema/plumb.toml appears in each fixture's plumb.toml, in order, so
+/// every TOML line of examples/schema/plumb.toml (blank and comment-only lines aside) appears in
+/// each fixture's plumb.toml, in order, so
 /// a change to the example (such as a new exclude pattern) cannot silently drift. Exceptions are
 /// listed in `DELIBERATE_DEVIATIONS`.
 #[test]
@@ -230,9 +231,14 @@ fn fixture_schemas_extend_the_example_schema() {
         }
     }
     schemas.sort();
+    // Lines that carry no TOML (blank lines and comment-only lines, such as the example's
+    // commented `[mentions]` table, 011 T025) are not compared: a fixture need not repeat them.
     let extends = |text: &str| -> Result<(), String> {
         let mut lines = text.lines();
-        for want in example.lines() {
+        for want in example.lines().filter(|l| {
+            let t = l.trim();
+            !t.is_empty() && !t.starts_with('#')
+        }) {
             if !lines.any(|l| l == want) {
                 return Err(format!("missing or out of order: {want:?}"));
             }

@@ -574,7 +574,7 @@ fn t17_marker_covering_only_quiet_occurrences_is_unused() {
     assert_eq!(term_mentions(&quiet), vec![]);
     assert_eq!(
         quiet["unused_markers"],
-        json!([{"path": "rules/r1.md", "line": 7, "target": "def-ledger", "scope": "inline",
+        json!([{"path": "rules/r1.md", "line": 7, "target": "def-ledger", "scope": "block",
             "reason": "covers-nothing"}])
     );
 }

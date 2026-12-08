@@ -125,6 +125,13 @@
           "items": {
             "$ref": "#/$defs/UnresolvedPath"
           }
+        },
+        "common_terms": {
+          "description": "011 FR-020, FR-021, FR-023: the common terms, sorted by (`documents` descending, `term`);\nin a narrowed or `--touched` run only those with an `unlinked` mention in the scope;\nomitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommonTerm"
+          }
         }
       },
       "required": [
@@ -140,7 +147,8 @@
         "undefined",
         "ambiguous_keys",
         "ambiguous_paths",
-        "unresolved_paths"
+        "unresolved_paths",
+        "common_terms"
       ]
     },
     "MentionsScope": {
@@ -477,10 +485,18 @@
           "items": {
             "type": "string"
           }
+        },
+        "quiet_terms": {
+          "description": "011 FR-024: `[mentions] quiet_terms` as written; omitted when empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
-        "names"
+        "names",
+        "quiet_terms"
       ]
     },
     "TargetError": {
@@ -567,7 +583,8 @@
         "numbering.unknown-bind",
         "citation.ambiguous",
         "path.unresolved",
-        "path.ambiguous"
+        "path.ambiguous",
+        "quiet-term.unknown"
       ]
     },
     "UnusedNotlink": {
@@ -874,6 +891,45 @@
         "text",
         "status",
         "matches"
+      ]
+    },
+    "CommonTerm": {
+      "description": "011 data-model.md `CommonTerm` (FR-020, FR-021): a declared term with an open mention in D of\nthe N scanned documents, D² > N. Every count is corpus-wide, in every mode.",
+      "type": "object",
+      "properties": {
+        "term": {
+          "description": "The term's declared spelling: the spelling of its first declaration in (path, line)\norder (`validate::terms::declared_spellings`).",
+          "type": "string"
+        },
+        "defined_in": {
+          "description": "The ID of the document declaring the term.",
+          "type": "string"
+        },
+        "documents": {
+          "description": "D: the documents with a usable ID holding an `unlinked` mention of the term.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "scanned": {
+          "description": "N: the scanned documents (documents with a usable ID).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "mentions": {
+          "description": "M: the `unlinked` mentions of the term.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "term",
+        "defined_in",
+        "documents",
+        "scanned",
+        "mentions"
       ]
     },
     "OutputError": {

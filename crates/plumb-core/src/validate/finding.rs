@@ -72,10 +72,12 @@ pub enum RuleCode {
     /// 008 FR-014: a path whose nearest file is the mentioning file while a farther reading
     /// names another (a self tie), with `unresolved_paths = "finding"`.
     PathAmbiguous,
+    /// 011 FR-024: a `[mentions] quiet_terms` entry that no document declares.
+    QuietTermUnknown,
 }
 
 impl RuleCode {
-    pub const ALL: [RuleCode; 50] = [
+    pub const ALL: [RuleCode; 51] = [
         RuleCode::FileEncoding,
         RuleCode::FrontmatterMissing,
         RuleCode::FrontmatterMalformed,
@@ -127,6 +129,8 @@ impl RuleCode {
         RuleCode::CitationAmbiguous,
         RuleCode::PathUnresolved,
         RuleCode::PathAmbiguous,
+        // 011 US3.
+        RuleCode::QuietTermUnknown,
     ];
 
     /// The code as written in output, e.g. `ref.unknown-target`.
@@ -182,6 +186,7 @@ impl RuleCode {
             RuleCode::CitationAmbiguous => "citation.ambiguous",
             RuleCode::PathUnresolved => "path.unresolved",
             RuleCode::PathAmbiguous => "path.ambiguous",
+            RuleCode::QuietTermUnknown => "quiet-term.unknown",
         }
     }
 

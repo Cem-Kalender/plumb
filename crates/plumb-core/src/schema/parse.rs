@@ -41,6 +41,17 @@ pub fn parse_schema(text: &str) -> Result<Schema, Vec<SchemaError>> {
     let mut schema = cx.schema(&table);
     if cx.errors.is_empty() {
         schema.drafts = draft_lines(text, std::mem::take(&mut cx.drafts));
+        // 011 research R5: the `quiet_terms` key's line, only when the list is non-empty.
+        if !schema.mentions.quiet_terms.is_empty() {
+            let lines = crate::parse::lines::LineIndex::new(text);
+            let spanned = toml::de::DeTable::parse(text).ok();
+            schema.mentions.quiet_terms_line = key_line(
+                spanned.as_ref(),
+                &lines,
+                &["mentions".to_string()],
+                "quiet_terms",
+            );
+        }
         Ok(schema)
     } else {
         cx.errors.sort();
@@ -59,33 +70,12 @@ struct Cx {
 /// 009 research R3: the line of every `draft` key, from a second, spanned parse that runs only
 /// when there is a draft entry. Entries come back in line order.
 fn draft_lines(text: &str, drafts: Vec<(Vec<String>, String)>) -> Vec<super::DraftEntry> {
-    use toml::de::{DeTable, DeValue};
     if drafts.is_empty() {
         return Vec::new();
     }
     let lines = crate::parse::lines::LineIndex::new(text);
-    let spanned = DeTable::parse(text).ok();
-    let line_of = |path: &[String]| -> u32 {
-        let Some(root) = &spanned else { return 1 };
-        let mut table: &DeTable<'_> = root.get_ref();
-        for seg in path {
-            let next = table
-                .iter()
-                .find(|(k, _)| k.get_ref().as_ref() == seg.as_str())
-                .and_then(|(_, v)| match v.get_ref() {
-                    DeValue::Table(t) => Some(t),
-                    _ => None,
-                });
-            match next {
-                Some(t) => table = t,
-                None => return 1,
-            }
-        }
-        table
-            .iter()
-            .find(|(k, _)| k.get_ref().as_ref() == "draft")
-            .map_or(1, |(k, _)| lines.line(k.span().start))
-    };
+    let spanned = toml::de::DeTable::parse(text).ok();
+    let line_of = |path: &[String]| key_line(spanned.as_ref(), &lines, path, "draft");
     let mut out: Vec<super::DraftEntry> = drafts
         .into_iter()
         .map(|(path, question)| super::DraftEntry {
@@ -100,6 +90,38 @@ fn draft_lines(text: &str, drafts: Vec<(Vec<String>, String)>) -> Vec<super::Dra
         .collect();
     out.sort_by(|a, b| a.line.cmp(&b.line).then_with(|| a.table.cmp(&b.table)));
     out
+}
+
+/// The line of key `key` in the table at `path` (key segments from the root) of a spanned parse
+/// of plumb.toml (009 research R3, generalized by 011 research R5): dotted keys and inline
+/// tables parse to nested tables, so the same walk finds them. 1 when the parse failed or the
+/// key is not found.
+fn key_line(
+    spanned: Option<&toml::Spanned<toml::de::DeTable<'_>>>,
+    lines: &crate::parse::lines::LineIndex,
+    path: &[String],
+    key: &str,
+) -> u32 {
+    use toml::de::{DeTable, DeValue};
+    let Some(root) = spanned else { return 1 };
+    let mut table: &DeTable<'_> = root.get_ref();
+    for seg in path {
+        let next = table
+            .iter()
+            .find(|(k, _)| k.get_ref().as_ref() == seg.as_str())
+            .and_then(|(_, v)| match v.get_ref() {
+                DeValue::Table(t) => Some(t),
+                _ => None,
+            });
+        match next {
+            Some(t) => table = t,
+            None => return 1,
+        }
+    }
+    table
+        .iter()
+        .find(|(k, _)| k.get_ref().as_ref() == key)
+        .map_or(1, |(k, _)| lines.line(k.span().start))
 }
 
 /// `doc_types.*.dir` must be a relative path that stays inside the corpus: not empty, not
@@ -720,6 +742,7 @@ impl Cx {
                 "path_roots",
                 "code_spans",
                 "unresolved_paths",
+                "quiet_terms",
             ],
         );
         let ref_type = |cx: &mut Cx, key: &str| -> Option<String> {
@@ -793,7 +816,63 @@ impl Cx {
             headings,
             code_spans: self.bool("mentions", t, "code_spans", false),
             unresolved_paths: self.unresolved_paths(t),
+            quiet_terms: self.quiet_terms(t),
+            quiet_terms_line: 0,
         }
+    }
+
+    /// 011 `[mentions] quiet_terms` (FR-024, research R5; contracts/cli.md): a list of strings
+    /// (`invalid-value`), each non-empty after whitespace normalization (`invalid-value`), no two
+    /// equal after `normalize_term` (`duplicate-quiet-term`), and only with `[mentions] terms`
+    /// (`quiet-terms-without-terms`). Whether a document declares each entry is a validation
+    /// finding (`quiet-term.unknown`): the schema is checked before documents are read.
+    fn quiet_terms(&mut self, t: &Table) -> Vec<String> {
+        const KEY: &str = "mentions.quiet_terms";
+        let Some(value) = t.get("quiet_terms") else {
+            return Vec::new();
+        };
+        let entries: Option<Vec<String>> = match value {
+            Value::Array(items) => items
+                .iter()
+                .map(|v| v.as_str().map(str::to_string))
+                .collect(),
+            _ => None,
+        };
+        let Some(entries) = entries else {
+            self.err(
+                KEY,
+                "invalid-value",
+                "must be a list of strings, the declared terms whose mentions are not reported",
+            );
+            return Vec::new();
+        };
+        if !t.contains_key("terms") {
+            self.err(
+                KEY,
+                "quiet-terms-without-terms",
+                "quiet terms need term mentions: set `terms` in [mentions] to a reference type",
+            );
+        }
+        let mut seen = BTreeSet::new();
+        for e in &entries {
+            let normalized = crate::validate::terms::normalize_term(e);
+            if normalized.is_empty() {
+                self.err(
+                    KEY,
+                    "invalid-value",
+                    "must not contain an entry that is empty after whitespace normalization: list declared terms only",
+                );
+            } else if !seen.insert(normalized.clone()) {
+                self.err(
+                    KEY,
+                    "duplicate-quiet-term",
+                    format!(
+                        "term `{normalized}` is listed more than once (entries are compared as declared terms are: case and whitespace ignored)"
+                    ),
+                );
+            }
+        }
+        entries
     }
 
     /// 008 `[mentions] unresolved_paths` (contracts/schema-toml.md): `"advisory"` (default) or

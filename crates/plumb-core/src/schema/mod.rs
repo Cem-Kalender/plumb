@@ -164,6 +164,13 @@ pub struct MentionsConfig {
     /// 008 US4 (FR-033): `code_spans = true`: a code span holding exactly an ID, key, name or
     /// term is a mention.
     pub code_spans: bool,
+    /// 011 `MentionsConfig.quiet_terms` (FR-024): declared terms whose mentions are not reported,
+    /// as written, in file order; empty by default. Matched as declared terms are
+    /// (`validate::terms::normalize_term`); needs `terms`.
+    pub quiet_terms: Vec<String>,
+    /// 011 `MentionsConfig.quiet_terms_line` (research R5): the line of the `quiet_terms` key in
+    /// plumb.toml, from the spanned parse; set (non-zero) only when `quiet_terms` is non-empty.
+    pub quiet_terms_line: u32,
 }
 
 /// 008 US4 data-model.md `NameSource::Headings`: where heading titles are matched and how case

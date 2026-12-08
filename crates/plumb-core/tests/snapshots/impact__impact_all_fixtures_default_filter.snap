@@ -134,6 +134,8 @@ followups-terms rule-birch 5a67df0d2f67d089
 followups-terms rule-cedar 39c6d1a20cb75ebb
 followups-terms rule-damson df8e2db3d7f8bcc2
 followups-terms rule-elm 35008241e29cf4b6
+followups-terms-errors/undeclared def-batch 6524bb0f4d5e62a5
+followups-terms-errors/undeclared def-ledger b5d1facc24756963
 harness-smoke def-invoice ed5c6cc96d268a0d
 harness-smoke def-invoice#definition 4de5158811d725d1
 harness-smoke proc-invoice-approval caa2ebb97d646de5

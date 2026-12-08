@@ -248,7 +248,7 @@ diff against FR-010–FR-013 and P1–P17; merge into the feature branch only af
   `findings` for `undeclared`, line included; exit 3 and the `errors` for the others; parsed
   as JSON and compared structurally, `Value` equality, as T011), the guide with
   `quiet_terms` set (one and two entries) and byte-identical without it; failing first.
-- [ ] T020 [US3] `crates/plumb-core/src/schema/mod.rs` (`MentionsConfig.quiet_terms`,
+- [X] T020 [US3] `crates/plumb-core/src/schema/mod.rs` (`MentionsConfig.quiet_terms`,
   `MentionsConfig.quiet_terms_line`) and `schema/parse.rs` `mentions()`: key `quiet_terms` in
   the known keys; the key's line from the spanned parse, `draft_lines`' lookup generalized to
   a key name, run only when the list is non-empty (research R5 "line"); data-model.md
@@ -256,12 +256,12 @@ diff against FR-010–FR-013 and P1–P17; merge into the feature branch only af
   entry, T20),
   `quiet-terms-without-terms`, `duplicate-quiet-term` (normalized with
   `validate::terms::normalize_term`) (FR-024, research R5).
-- [ ] T021 [US3] `crates/plumb-core/src/mentions.rs` `MentionIndex::new`: each term index entry
+- [X] T021 [US3] `crates/plumb-core/src/mentions.rs` `MentionIndex::new`: each term index entry
   carries a quiet flag (normalized entry match); the scanner's term match (the `offer(…,
   MentionKind::Term, …)` site) still competes as today, and a chosen quiet match is not added to
   the document's hits (research R5: consumes its text, T16; markers, T17), so `everything`,
   `post_edit`, narrowing and `status_of` agree (FR-024).
-- [ ] T022 [US3] `crates/plumb-core/src/mentions.rs` `mentions()`: in the loop over
+- [X] T022 [US3] `crates/plumb-core/src/mentions.rs` `mentions()`: in the loop over
   `everything.mentions`, per normalized term the set of mentioning documents and the count of
   `unlinked` term mentions (whole corpus); N = documents with a usable ID; data-model.md
   `CommonTerm.term` (the declared spelling: the first declaration in (path, line) order, as
@@ -269,7 +269,7 @@ diff against FR-010–FR-013 and P1–P17; merge into the feature branch only af
   `CommonTerm.scanned`, `CommonTerm.mentions` (corpus-wide); `MentionsResult.common_terms` (D·D > N,
   sorted, narrowed to terms with an open mention in scope, omitted when empty);
   `MentionsConfigView.quiet_terms` (FR-020, FR-021, FR-023; research R4).
-- [ ] T023 [US3] `crates/plumb-core/src/validate/finding.rs` (`RuleCode::QuietTermUnknown`,
+- [X] T023 [US3] `crates/plumb-core/src/validate/finding.rs` (`RuleCode::QuietTermUnknown`,
   `quiet-term.unknown`, error) and `crates/plumb-core/src/validate/terms.rs` (a new check beside
   `check`, called from `validate/mod.rs`): data-model.md `Finding quiet-term.unknown.line`
   (`MentionsConfig.quiet_terms_line`, T020), `.value`, `.message`, `.fix` (`<terms field>` filled in
@@ -277,19 +277,19 @@ diff against FR-010–FR-013 and P1–P17; merge into the feature branch only af
   `hints::closest` over normalized terms, given in its declared spelling, the same rule as
   `CommonTerm.term`, row T23), at `plumb.toml`; `lock` refuses it as every error (FR-024, research
   R5).
-- [ ] T024 [US3] `crates/plumb/src/render.rs` `mentions_summary`: the common-term lines (built from
+- [X] T024 [US3] `crates/plumb/src/render.rs` `mentions_summary`: the common-term lines (built from
   the `CommonTerm` members only, N from `scanned`) and the two setting lines (the line naming
   `[mentions]`, then `quiet_terms = [...]` alone: existing entries, then common terms, FR-021, row
   T19; contracts/cli.md; TOML basic-string escaping, with a unit test in `render.rs` on an in-memory
   `MentionsResult` holding the term `Sluice "B"\2` followed by a tab character: the line holds
   `"Sluice \"B\"\\2\u0009"`); `schemas/mentions.schema.json`, `validate.schema.json`,
   `check.schema.json` regenerated (additive) (FR-021).
-- [ ] T025 [US3] `crates/plumb-core/src/guide.rs` (`scope_and_mentions`: the quiet-terms
+- [X] T025 [US3] `crates/plumb-core/src/guide.rs` (`scope_and_mentions`: the quiet-terms
   sentence only when the list is non-empty, contracts/cli.md); `docs/mentions.md` (`quiet_terms`
   in the `[mentions]` block and its errors; a "Common terms" subsection: rule D² > N, output,
   the fix); `examples/schema/plumb.toml` (a commented `[mentions]` example with `terms` and
   `quiet_terms`, research R6) (FR-024).
-- [ ] T026 [US3] Existing goldens whose fixture now has common terms (fixtures with
+- [X] T026 [US3] Existing goldens whose fixture now has common terms (fixtures with
   `[mentions] terms` where a term is open-mentioned in more than √N documents): updated, each
   diff only `common_terms` or the common-term and setting lines, checked by the reviewer; T001
   green unchanged; older guards re-blessed with the moved pairs listed (research R7).

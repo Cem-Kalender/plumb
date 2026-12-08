@@ -410,6 +410,27 @@ pub struct MentionsConfigView {
     pub addresses: Option<String>,
     pub terms: Option<String>,
     pub names: Vec<String>,
+    /// 011 FR-024: `[mentions] quiet_terms` as written; omitted when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub quiet_terms: Vec<String>,
+}
+
+/// 011 data-model.md `CommonTerm` (FR-020, FR-021): a declared term with an open mention in D of
+/// the N scanned documents, D² > N. Every count is corpus-wide, in every mode.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct CommonTerm {
+    /// The term's declared spelling: the spelling of its first declaration in (path, line)
+    /// order (`validate::terms::declared_spellings`).
+    pub term: String,
+    /// The ID of the document declaring the term.
+    pub defined_in: String,
+    /// D: the documents with a usable ID holding an `unlinked` mention of the term.
+    pub documents: usize,
+    /// N: the scanned documents (documents with a usable ID).
+    pub scanned: usize,
+    /// M: the `unlinked` mentions of the term.
+    pub mentions: usize,
 }
 
 /// The `result` of `plumb mentions` (data-model.md `MentionsResult`).
@@ -449,6 +470,11 @@ pub struct MentionsResult {
     /// sorted; omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unresolved_paths: Vec<UnresolvedPath>,
+    /// 011 FR-020, FR-021, FR-023: the common terms, sorted by (`documents` descending, `term`);
+    /// in a narrowed or `--touched` run only those with an `unlinked` mention in the scope;
+    /// omitted when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub common_terms: Vec<CommonTerm>,
 }
 
 /// What `plumb mentions` lists.
@@ -582,7 +608,8 @@ enum Cited {
     /// The key, and (008 FR-025) whether a numbering with `ambiguous = "finding"` has one of
     /// the definitions.
     Ambiguous(AmbiguousKey, bool),
-    /// Defined only in documents without a usable ID (no item to name): consumed.
+    /// Defined only in documents without a usable ID (no item to name), or (011 FR-024) a quiet
+    /// term: consumed, reported nowhere.
     Nothing,
 }
 
@@ -757,8 +784,10 @@ pub struct MentionIndex<'a> {
     membership: ScopeMembership,
     /// 008 FR-031: the mentioning documents grouped by name-source scopes.
     groups: ScopeGroups,
-    /// First word of a normalized term → (normalized term, document index), longest first.
-    terms: BTreeMap<String, Vec<(String, usize)>>,
+    /// First word of a normalized term → (normalized term, document index, quiet), longest
+    /// first. 011 FR-024 (research R5): a quiet term (`[mentions] quiet_terms`) is matched as any
+    /// term, so its occurrences consume their text, but the scanner reports nothing for them.
+    terms: BTreeMap<String, Vec<(String, usize, bool)>>,
     /// Name values carried by more than one document, sorted (never matched).
     pub ambiguous_names: Vec<AmbiguousName>,
     /// The placeholder for the reference type in a link command without a suggested type.
@@ -1459,8 +1488,13 @@ impl<'a> MentionIndex<'a> {
         }
 
         // Terms: declared in exactly one file, by an unambiguous document.
-        let mut terms: BTreeMap<String, Vec<(String, usize)>> = BTreeMap::new();
+        let mut terms: BTreeMap<String, Vec<(String, usize, bool)>> = BTreeMap::new();
         if name_config.terms.is_some() {
+            let quiet: BTreeSet<String> = name_config
+                .quiet_terms
+                .iter()
+                .map(|q| normalize_term(q))
+                .collect();
             let mut declared: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
             for (i, doc) in parsed.documents.iter().enumerate() {
                 for t in &doc.terms {
@@ -1481,7 +1515,8 @@ impl<'a> MentionIndex<'a> {
                     .is_some_and(|id| ids.contains_key(id.as_str()));
                 let first = leading_word(&term).to_string();
                 if id_known && !first.is_empty() {
-                    terms.entry(first).or_default().push((term, doc));
+                    let is_quiet = quiet.contains(&term);
+                    terms.entry(first).or_default().push((term, doc, is_quiet));
                 }
             }
             for v in terms.values_mut() {
@@ -2611,12 +2646,18 @@ impl<'a> MentionIndex<'a> {
             word.push_str(&leading_word(rest).to_lowercase());
             crate::work::lookup(self.terms.len());
             if let Some(cands) = self.terms.get(word.as_str()) {
-                for (term, doc) in cands {
+                for (term, doc, quiet) in cands {
                     crate::work::step(1);
                     if let Some(len) = match_term(rest, term)
                         && let Some(file) = self.parsed.documents[*doc].file_address()
                     {
-                        offer(p + len, MentionKind::Term, file);
+                        if *quiet {
+                            // 011 FR-024: competes and consumes its text as a term mention
+                            // does, and is reported nowhere (no hit, so no marker is used).
+                            offer_cited(p + len, MentionKind::Term, Cited::Nothing);
+                        } else {
+                            offer(p + len, MentionKind::Term, file);
+                        }
                         break; // longest first
                     }
                 }
@@ -2728,7 +2769,7 @@ impl<'a> MentionIndex<'a> {
         }
         for (first, cands) in &self.terms {
             crate::work::step(1);
-            if cands.iter().any(|(_, d)| target_docs.contains(d)) {
+            if cands.iter().any(|(_, d, _)| target_docs.contains(d)) {
                 lower_needles.insert(fold_lower(first));
             }
         }
@@ -3528,6 +3569,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
             addresses: config.addresses.clone(),
             terms: config.terms.clone(),
             names: config.name_fields().map(str::to_string).collect(),
+            quiet_terms: config.quiet_terms.clone(),
         },
         graph_findings: crate::impact::dropped_declarations(corpus, &parsed),
         refused: None,
@@ -3537,6 +3579,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         ambiguous_keys: Vec::new(),
         ambiguous_paths: Vec::new(),
         unresolved_paths: Vec::new(),
+        common_terms: Vec::new(),
     };
     let mut narrow: Vec<Address> = Vec::new();
     for t in req.targets {
@@ -3582,8 +3625,26 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
     } else {
         Vec::new()
     };
+    // 011 FR-020, FR-023 (research R4): per term (normalized, declaring document), the documents
+    // holding an open mention of it and the number of those mentions, over the whole corpus;
+    // and the terms with an open mention in the scope.
+    let mut term_counts: BTreeMap<(String, usize), (BTreeSet<usize>, usize)> = BTreeMap::new();
+    let mut terms_in_scope: BTreeSet<(String, usize)> = BTreeSet::new();
     for (m, di) in everything.mentions {
-        if !in_scope(di, &m.source) {
+        let scoped = in_scope(di, &m.source);
+        if m.kind == MentionKind::Term
+            && m.status == MentionStatus::Unlinked
+            && let Some(td) = index.doc_of(&m.target)
+        {
+            let key = (normalize_term(&m.text), td);
+            let (docs, count) = term_counts.entry(key.clone()).or_default();
+            docs.insert(di);
+            *count += 1;
+            if scoped {
+                terms_in_scope.insert(key);
+            }
+        }
+        if !scoped {
             continue;
         }
         match m.status {
@@ -3634,6 +3695,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         }
     }
     result.unresolved_paths = index.unresolved_listing(listed.into_iter());
+    result.common_terms = common_terms(&parsed, index.ids.len(), term_counts, &terms_in_scope);
     if req.all {
         let by_path: BTreeMap<&RelPath, usize> = parsed
             .documents
@@ -3670,6 +3732,43 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         complete,
         errors,
     }
+}
+
+/// 011 FR-020, FR-021 (research R4): the common terms among `counts` (per (normalized term,
+/// declaring document): the documents with an open mention and the mention count, whole corpus):
+/// D² > N with N = `scanned`, listed when in `in_scope`, sorted by (D descending, term).
+fn common_terms(
+    parsed: &Parsed,
+    scanned: usize,
+    counts: BTreeMap<(String, usize), (BTreeSet<usize>, usize)>,
+    in_scope: &BTreeSet<(String, usize)>,
+) -> Vec<CommonTerm> {
+    let common: Vec<_> = counts
+        .into_iter()
+        .filter(|(key, (docs, _))| docs.len() * docs.len() > scanned && in_scope.contains(key))
+        .collect();
+    if common.is_empty() {
+        return Vec::new();
+    }
+    let spellings = crate::validate::terms::declared_spellings(&parsed.documents);
+    let mut out: Vec<CommonTerm> = common
+        .into_iter()
+        .filter_map(|((term, doc), (docs, mentions))| {
+            Some(CommonTerm {
+                term: spellings.get(&term).cloned().unwrap_or(term),
+                defined_in: parsed.documents[doc].id.as_ref()?.as_str().to_string(),
+                documents: docs.len(),
+                scanned,
+                mentions,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        b.documents
+            .cmp(&a.documents)
+            .then_with(|| a.term.cmp(&b.term))
+    });
+    out
 }
 
 /// FR-011 (impact): the unlinked mentions, in other documents, of exactly the addresses in

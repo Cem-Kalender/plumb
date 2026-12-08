@@ -1,0 +1,44 @@
+---
+source: crates/plumb/tests/cli_common_terms.rs
+expression: out.stdout
+---
+definitions/sluice.md:10:25  def-sluice names def-ledger (term), no declared reference
+  link:  plumb link def-sluice uses-term def-ledger
+  or mark as a plain mention:  <!-- plumb:mention def-ledger -->
+  or record as not a link:  plumb notlink def-sluice def-ledger --text Ledger --reason '<why it is not a link>'
+rules/alder.md:8:30  rule-alder names def-ledger (term), no declared reference
+  link:  plumb link rule-alder uses-term def-ledger
+  or mark as a plain mention:  <!-- plumb:mention def-ledger -->
+  or record as not a link:  plumb notlink rule-alder def-ledger --text Ledger --reason '<why it is not a link>'
+rules/alder.md:8:42  rule-alder names def-ledger (term), no declared reference
+  link:  plumb link rule-alder uses-term def-ledger
+  or mark as a plain mention:  <!-- plumb:mention def-ledger -->
+  or record as not a link:  plumb notlink rule-alder def-ledger --text Ledger --reason '<why it is not a link>'
+rules/alder.md:9:5  rule-alder names def-sluice (term), no declared reference
+  link:  plumb link rule-alder uses-term def-sluice
+  or mark as a plain mention:  <!-- plumb:mention def-sluice -->
+  or record as not a link:  plumb notlink rule-alder def-sluice --text Sluice --reason '<why it is not a link>'
+rules/birch.md:8:23  rule-birch names def-ledger (term), no declared reference
+  link:  plumb link rule-birch uses-term def-ledger
+  or mark as a plain mention:  <!-- plumb:mention def-ledger -->
+  or record as not a link:  plumb notlink rule-birch def-ledger --text Ledger --reason '<why it is not a link>'
+rules/birch.md:9:5  rule-birch names def-sluice (term), no declared reference
+  link:  plumb link rule-birch uses-term def-sluice
+  or mark as a plain mention:  <!-- plumb:mention def-sluice -->
+  or record as not a link:  plumb notlink rule-birch def-sluice --text Sluice --reason '<why it is not a link>'
+rules/cedar.md:8:19  rule-cedar names def-ledger (term), no declared reference
+  link:  plumb link rule-cedar uses-term def-ledger
+  or mark as a plain mention:  <!-- plumb:mention def-ledger -->
+  or record as not a link:  plumb notlink rule-cedar def-ledger --text Ledger --reason '<why it is not a link>'
+rules/cedar.md:8:36  rule-cedar names def-ledger (term), no declared reference
+  link:  plumb link rule-cedar uses-term def-ledger
+  or mark as a plain mention:  <!-- plumb:mention def-ledger -->
+  or record as not a link:  plumb notlink rule-cedar def-ledger --text Ledger --reason '<why it is not a link>'
+rules/elm.md:13:5  rule-elm names def-sluice (term), no declared reference
+  link:  plumb link rule-elm uses-term def-sluice
+  or mark as a plain mention:  <!-- plumb:mention def-sluice -->
+  or record as not a link:  plumb notlink rule-elm def-sluice --text Sluice --reason '<why it is not a link>'
+9 unlinked mentions (1 linked, 0 marked, 4 not a link). Mentions are advisory: they never fail validate, check, lock or CI.
+Common term `Ledger` (defined in def-ledger): open mentions in 4 of 9 documents (6 mentions); too common to review one by one.
+To stop reporting their mentions, set in plumb.toml under [mentions]:
+quiet_terms = ["Batch", "Ledger"]
