@@ -26,8 +26,9 @@ US3, common and quiet terms:
 ```sh
 cp -r tests/fixtures/followups-terms /tmp/ft && cd /tmp/ft
 plumb mentions                            # "Common term …" lines and the quiet_terms setting line
-plumb mentions --format json              # common_terms: D descending, then term
-# paste the printed setting line into plumb.toml's [mentions] table, then:
+plumb mentions --format json              # common_terms: D descending, then term; scanned = 9
+# copy the `quiet_terms = [...]` part of the printed setting line into plumb.toml's
+# [mentions] table (the line's `[mentions]` prefix names the table, it is not pasted), then:
 plumb mentions                            # those terms' mentions gone; other terms unchanged
 plumb validate; echo $?                   # 0: quiet terms stay declared (no new finding)
 cp -r tests/fixtures/followups-terms-errors /tmp/fte

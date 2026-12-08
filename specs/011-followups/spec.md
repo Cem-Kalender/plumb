@@ -75,7 +75,9 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 ## US2: a hint for an unresolved path that names the end of one corpus file (P1)
 
 - **FR-010** For an unresolved path (008 FR-011), its written path with leading `/`, `./` and
-  `../` segments removed is compared by whole components with every corpus file path: when exactly one
+  `../` segments removed and empty and `.` components dropped anywhere in it (`x//Eis.md` and
+  `x/./Eis.md` are `x/Eis.md`) is compared by whole components with every corpus file path: when
+  exactly one
   corpus file other than the mentioning file ends with those components, that file's path is the
   hint (`UnresolvedPath.hint`, existing field). When 2 or 3 such files exist, `hint` is null and
   they are listed, sorted by path, in a new additive field `UnresolvedPath.matches` (omitted when
@@ -83,7 +85,11 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
   closest corpus path by edit distance (`hints::NearIndex`), or none.
 - **FR-011** The comparison is exact and case-sensitive, after the same decoding as the path
   resolution (008: percent-decoding, `\` as written stays as written). The hint stays advisory: it
-  never resolves the path, never changes a status, finding or exit code (Principle V).
+  never resolves the path and never changes a status, which findings exist or an exit code
+  (Principle V). Strict mode (`unresolved_paths = "finding"`): the `path.unresolved` finding's
+  `suggestion` is the suffix hint when exactly one file matches; otherwise it is exactly the
+  0.1.8 suggestion (the closest corpus path by edit distance, or none), so a suggestion 0.1.8
+  gave is never lost. `matches` stay advisory and never enter the finding.
 - **FR-012** Text output shows the hint as 0.1.8 does, and the `matches` as one line listing the
   paths; JSON gains only the optional `matches` (additive, schema regenerated).
 - **FR-013** Cost: one index of corpus paths by file name, built at the first hint; no change to
@@ -105,6 +111,8 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 | P10 | `Eis.md#sec` link destination | `docs/Eis.md` | `docs/Eis.md` (fragment already dropped) |
 | P11 | dismissed unresolved path | as P1 | hint still shown; status `dismissed` |
 | P12 | `/concepts/Eis.md` (written from the root) | `docs/concepts/Eis.md` | `docs/concepts/Eis.md` |
+| P13 | `x//Eis.md`, `x/./Eis.md` (empty and `.` components inside) | `docs/x/Eis.md` | `docs/x/Eis.md` |
+| P14 | `Eis.md` under `unresolved_paths = "finding"` | `a/Eis.md`, `b/Eis.md` | `hint` null, `matches` both; the finding's `suggestion` exactly as 0.1.8 (edit distance, or none); finding, status and exit code unchanged |
 
 ## US3: report the terms whose mentions are too common to review (P2)
 
@@ -113,15 +121,17 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
   with a usable ID): the rule 010 uses for words that are not distinctive (no hand threshold).
 - **FR-021** `plumb mentions` (every mode that prints the summary, and the MCP tool through the
   same JSON) reports each common term: JSON `common_terms` (omitted when empty; additive) with
-  `term` (as declared), `defined_in` (the declaring document's ID), `documents` (D), `mentions`
-  (open mention count); text: one line per term, after the counts, saying the term is mentioned
-  in D of N documents (M mentions) and printing the `quiet_terms` line that would stop reporting
-  its mentions (FR-024). Sorted by D descending, then term.
+  `term` (as declared), `defined_in` (the declaring document's ID), `documents` (D), `scanned`
+  (N, the number of scanned documents the rule uses, counted over the whole corpus) and
+  `mentions` (M, the open mention count); text, built from these members only: one line per
+  term, after the counts, saying the term is mentioned in D of N documents (M mentions), and
+  the `quiet_terms` line that would stop reporting its mentions (FR-024). Sorted by D
+  descending, then term.
 - **FR-022** Advisory only: never a finding, never changes statuses or exit codes; plumb never
   quiets a term on its own (explicit over inferred).
 - **FR-023** Narrowed runs (`mentions <target>`) count D and N over the whole corpus (the rule is
   about the term, not the narrowed view) but list a common term only when the narrowed result
-  holds one of its mentions.
+  holds an open (`unlinked`) mention of it.
 
 - **FR-024** `[mentions] quiet_terms = ["<term>", ...]` (optional, default empty; needs
   `[mentions] terms`): a listed term, matched as declared terms are (001 normalisation: case and
@@ -145,7 +155,7 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 | T4 | `[mentions] terms` off | no `common_terms` |
 | T5 | two common terms with equal D | ordered by term |
 | T6 | narrowed run whose result holds no mention of the common term | not listed |
-| T7 | narrowed run holding one mention of it | listed with corpus-wide D and N |
+| T7 | narrowed run holding one open mention of it | listed with corpus-wide D and N (`documents`, `scanned`) |
 | T8 | N = 1 | never common (D ≤ 1) |
 | T9 | common term listed in `quiet_terms` | no mentions of it, not in `common_terms`; other terms unchanged |
 | T10 | quiet term written in other case/whitespace than declared | matched (normalised) |
@@ -156,6 +166,7 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 | T15 | term listed twice in `quiet_terms` | schema error |
 | T16 | quiet term `batch job` contains the declared term `batch` | no mention of `batch` inside `batch job`; `batch` elsewhere still mentioned |
 | T17 | a mention marker whose only covered occurrence is of a quiet term | listed as an unused marker (it covers nothing) |
+| T18 | quiet term declared in one document and written in others | `plumb related` vocabulary counts its declaration only, none of its occurrences; `plumb status` counts and the post-edit hook output hold no quiet occurrence |
 
 ## Polish
 

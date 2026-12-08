@@ -35,10 +35,15 @@ After the counts lines (and the undefined-citations line, if any), one line per 
 then one setting line:
 
 ```text
-Common term `Ledger` (defined in def-ledger): open mentions in 4 of 9 documents (11 mentions); too common to review one by one.
 Common term `Batch` (defined in def-batch): open mentions in 4 of 9 documents (6 mentions); too common to review one by one.
+Common term `Ledger` (defined in def-ledger): open mentions in 4 of 9 documents (11 mentions); too common to review one by one.
 To stop reporting their mentions, set in plumb.toml: [mentions] quiet_terms = ["Batch", "Ledger"]
 ```
+
+Each line renders one `CommonTerm` (contracts/json.md): `term`, `defined_in`, then "open
+mentions in <`documents`> of <`scanned`> documents (<`mentions`> mentions)". Lines follow
+`common_terms` order: `documents` descending, then `term` (equal D here, so `Batch` before
+`Ledger`).
 
 The setting line lists the existing `quiet_terms` entries first (as written, in their order),
 then every listed common term (as declared, in list order); each a TOML basic string (`"` and

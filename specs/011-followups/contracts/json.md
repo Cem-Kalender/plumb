@@ -38,19 +38,23 @@ The same objects appear in `plumb mentions` (every mode), MCP `mentions`, and wh
 ]
 ```
 
-Under `unresolved_paths = "finding"` the finding `path.unresolved` takes its `suggestion` from
-`hint` as in 0.1.8 (so none when `matches` is set); nothing else about the finding changes.
+Under `unresolved_paths = "finding"` (strict mode, FR-011) the finding `path.unresolved` takes
+as `suggestion` the suffix hint when exactly one file matches; otherwise its `suggestion` is
+exactly 0.1.8's (the edit-distance hint, or none), also when `matches` is set, so no 0.1.8
+suggestion is lost. `matches` stay advisory and never enter the finding; which findings exist,
+statuses and exit codes are unchanged.
 
 ## `mentions`: common terms and quiet terms (US3, FR-020–FR-024)
 
 `result.common_terms` (omitted when empty), per data-model.md `CommonTerm`, sorted by
 `documents` descending, then `term`; `result.config.quiet_terms` (omitted when empty), the
-setting as written. D (`documents`) and M (`mentions`) are corpus-wide in every mode; a narrowed
-or `--touched` run lists only the common terms with an open mention in its scope.
+setting as written. D (`documents`), N (`scanned`) and M (`mentions`) are corpus-wide in every
+mode; a narrowed or `--touched` run lists only the common terms with an open (`unlinked`)
+mention in its scope. The text output's "in D of N documents (M mentions)" is these members.
 
 ```json
 "common_terms": [
-  {"term": "Ledger", "defined_in": "def-ledger", "documents": 4, "mentions": 11}
+  {"term": "Ledger", "defined_in": "def-ledger", "documents": 4, "scanned": 9, "mentions": 11}
 ],
 "config": {"addresses": "see-also", "terms": "uses-term", "names": [], "quiet_terms": ["Batch"]}
 ```

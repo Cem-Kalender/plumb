@@ -13,10 +13,10 @@ new `hints::SuffixIndex` (corpus paths by file name) consulted in
 `MentionIndex::unresolved_path` before the existing `NearIndex`, and the additive
 `UnresolvedPath.matches` (R2, R3). US3 counts, in the `plumb mentions` run that already scans
 the whole corpus, the documents with an open mention of each term and reports the terms with
-D² > N as `common_terms` (R4); it adds the schema setting `[mentions] quiet_terms`, checked at
-parse time (shape) and at validation (`quiet-term.unknown`, R5). A quiet term is still matched
-by the scanner and its occurrences are left out of the scanner's hit list, so every consumer
-agrees (R5). Tests first, one per row (`r01_…` done, `p01_…`, `t01_…`), goldens for every
+D² > N as `common_terms` (D, N and M as members, R4); it adds the schema setting
+`[mentions] quiet_terms`, checked at parse time (shape) and at validation
+(`quiet-term.unknown`, R5). A quiet term is still matched by the scanner and its occurrences
+are left out of the scanner's hit list, so every consumer agrees (R5). Tests first, one per row (`r01_…` done, `p01_…`, `t01_…`), goldens for every
 changed output, guard `guard_011` (R7), determinism sweep `sweep_011`.
 
 ## Technical Context
@@ -36,7 +36,7 @@ and whole-corpus commands (`related --all`, `mentions`, `validate`) under 2 s at
 format 1 additive only (`matches`, `common_terms`, `config.quiet_terms`, the rule code
 `quiet-term.unknown`).
 **Scale/Scope**: FR-001–FR-006 (done), FR-010–FR-013, FR-020–FR-024; rows R1–R13 (done),
-P1–P12 with P3b and P3c, T1–T17; one schema key, one finding rule, two new schema error codes.
+P1–P14 with P3b and P3c, T1–T18; one schema key, one finding rule, two new schema error codes.
 
 No NEEDS CLARIFICATION remains: the four owner answers are in spec.md; the plan-time decisions
 are research R1–R9.
@@ -52,8 +52,9 @@ are research R1–R9.
   `quiet-term.unknown` with the closest declared term (R5); a malformed list, a duplicate or a
   list without `[mentions] terms` is a schema error (exit 3).
 - [x] **IV. Machine-first**: every new output is a JSON member (additive, schemas regenerated);
-  the text adds nothing the JSON lacks (the setting line is built from `common_terms` and
-  `config.quiet_terms`).
+  the text adds nothing the JSON lacks: each common-term line is built from its `CommonTerm`
+  members (`documents` D, `scanned` N, `mentions` M), and the setting line from `common_terms`
+  and `config.quiet_terms`. The strict finding's `suggestion` is already in JSON.
 - [x] **V. Explicit over inferred**: the suffix hint never resolves a path or changes a status
   (FR-011); plumb never quiets a term itself (FR-022); US1 removes inferred evidence.
 - [x] **VI. Performance**: the suffix index is built once, at the first hint; common terms are
@@ -76,13 +77,15 @@ crates/plumb-core/src/
                         left out of the scan's hits, common_terms in mentions(),
                         MentionsConfigView.quiet_terms (US3)
   schema/mod.rs, schema/parse.rs   MentionsConfig.quiet_terms and its schema errors (US3)
+  validate/paths.rs     the strict finding's suggestion (US2, FR-011, R2)
   validate/terms.rs, validate/finding.rs   quiet-term.unknown (US3, R5)
   guide.rs              the quiet-terms sentence when the list is non-empty (US3, R6)
 crates/plumb/src/
   render.rs             unresolved_path_line and its matches line; mentions_summary's
                         common-term lines
   hook/mod.rs           the matches line in the unresolved-paths block
-crates/plumb-related/   US1 (done); tests/related.rs F1, src/rank.rs nit (T007)
+crates/plumb-related/   US1 (done); tests/related.rs F1, src/rank.rs nit (T008);
+                        tests/related_quiet_terms.rs (row T18)
 crates/plumb-core/tests/  unresolved_hints.rs (P rows), common_terms.rs (T rows)
 crates/plumb/tests/  cli_path_hints.rs, cli_common_terms.rs, guard_011.rs and its golden,
   determinism.rs (sweep_011)
@@ -99,14 +102,14 @@ US3), and both
 change `schemas/mentions.schema.json` and `render.rs`. They can be built in parallel worktrees;
 the second to merge regenerates the schema and re-runs the goldens.
 
-**Parallel building**: US1 is done; T007 (its follow-up) touches only `plumb-related` tests and
+**Parallel building**: US1 is done; T008 (its follow-up) touches only `plumb-related` tests and
 `rank.rs`, `discover.md` and `docs/semantic-linking.md`, so it runs in parallel with US2 and
 US3. After Setup (`guard_011` blessed), US2 and US3 start together.
 
 ## Order of work
 
 1. Setup: `guard_011` blessed on the US1 head; the older guards skip the new fixtures (R7).
-2. T007 ∥ US2 ∥ US3.
+2. T008 ∥ US2 ∥ US3.
 3. Each story ends at a build-review checkpoint: an independent reviewer checks the story's diff
    against its FRs and table; it merges into the feature branch only after it passes.
 4. Polish: benches and timings, `sweep_011`, docs, CHANGELOG, version 0.1.9; reviewed with the

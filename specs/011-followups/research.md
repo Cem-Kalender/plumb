@@ -8,7 +8,7 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
 
 - **Decision**: US1 is d5fb454 (FR-001–FR-005, the hand-written expected files and goldens) and
   24a8b48 (rows R1–R13, `crates/plumb-related/tests/related_mentions.rs`). The independent
-  review passed it with one finding and three nits, handled in one open task (T007):
+  review passed it with one finding and three nits, handled in one open task (T008):
   - **F1**: since FR-001 the test `evidence_lands_on_the_smallest_segment`
     (`crates/plumb-related/tests/related.rs`) only asserts that note-ferry's pair with
     note-decisions is excluded; it no longer tells "evidence on the smallest segment holding the
@@ -43,8 +43,9 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   1. decode it as the existing hint does (`path_resolution::decoded`; `None` → no hint at all,
      as in 0.1.8);
   2. split on `/` into components, dropping empty components (a leading `/`, doubled `/`) and
-     `.` components, and dropping `..` components until the first other component (leading
-     `./` and `../` segments, spec FR-010; a leading `/` is the same case, row P12). An inner
+     `.` components anywhere, and dropping `..` components until the first other component
+     (leading `./` and `../` segments, spec FR-010; a leading `/` is the same case, row P12;
+     `x//Eis.md` and `x/./Eis.md` are `x/Eis.md`, row P13). An inner
      `..` stays a component; no corpus path has one, so it matches nothing;
   3. look up the last component; keep the paths whose last k components equal the k written
      components byte for byte (whole components, case-sensitive) and that are not the
@@ -57,10 +58,13 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   is not `concepts/Eis.md`, row P4). The file-name index makes each lookup one map access plus
   a scan of the few same-named files, so all hints stay near-linear. The limit 3 is the
   owner's (Clarifications, Q2); above it a list is no help.
-- **Strict paths**: under `unresolved_paths = "finding"` the finding `path.unresolved` keeps
-  taking its suggestion from `UnresolvedPath.hint` (validate/paths.rs), so it gains the
-  suffix hint where there is exactly one match and has no suggestion when `matches` lists
-  several; the finding's rule, value, message, fix and exit code are unchanged (FR-011).
+- **Strict paths** (spec FR-011, row P14): under `unresolved_paths = "finding"` the finding
+  `path.unresolved` (validate/paths.rs) takes as `suggestion` the suffix hint when exactly one
+  file matches; otherwise exactly the 0.1.8 suggestion, the `NearIndex` edit-distance hint or
+  none, also when `matches` lists 2 or 3 files (where `UnresolvedPath.hint` is `null`, so the
+  finding cannot simply copy `hint`: the edit-distance hint is kept for it). A suggestion
+  0.1.8 gave is never lost; `matches` never enter the finding. The finding's existence, rule,
+  value, message, fix, status and exit code are unchanged.
 - **Alternatives**: suffix by characters (matches `cepts/Eis.md`, wrong); a case-folded
   comparison (contradicts 008's byte-exact paths, row P7); listing every match (unbounded,
   rejected by the owner); a suffix trie over reversed components (same results, more code).
@@ -85,9 +89,11 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   (integers). `common_terms` lists each with the term as declared (the spelling of its one
   declaration), `defined_in` (the declaring document's ID, the mention's target document),
   `documents` = D and `mentions` = M, both corpus-wide; sorted by (D descending, term as
-  declared in byte order). A narrowed or `--touched` run lists a common term only when its scope
-  holds an open mention of it (one counted in `counts.unlinked`). No new scan: the counts come
-  from mentions the run already has.
+  declared in byte order); each entry also carries `scanned` = N, so the text line "in D of N
+  documents (M mentions)" is built from JSON members only (Principle IV). A narrowed or
+  `--touched` run lists a common term only when its scope holds an open mention of it (one
+  counted in `counts.unlinked`). No new scan: the counts come from mentions the run already
+  has.
 - **Derivation** (the same as 010 research R7 for distinctive words): a term open-mentioned in D
   documents asks for D decisions, one per document; the review work grows with N only while
   D² ≤ N. A term in a fixed share of the documents asks for a fixed share of N, at every corpus
@@ -130,7 +136,9 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
 - **Decision (other rules)**: a quiet term stays declared: `term.duplicate` (T13) and
   `uses-term` references (T14) are unchanged. `plumb related` vocabulary counts its declaration
   (the declaring document's head segment) and no citations, because citations are mentions and a
-  quiet term has none (FR-024's "`plumb related` vocabulary" made precise in the spec). A quiet
+  quiet term has none (FR-024's "`plumb related` vocabulary" made precise in the spec, row
+  T18; `plumb status` and the post-edit hook read the same hit list, so they hold no quiet
+  occurrence either). A quiet
   term is never common (it has no open mentions, T9).
 - **Rationale**: one filter point means one behaviour; keeping the match prevents a quieted term
   from turning into mentions of a shorter term.

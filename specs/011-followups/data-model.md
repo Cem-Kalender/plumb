@@ -21,8 +21,10 @@ an optional schema member, FR-003).
 | `hint` | string? | the single suffix match (research R2) when there is exactly one; `null` when `matches` is non-empty; otherwise 008's closest corpus path by edit distance, or `null` |
 | `matches` | [string] | 2 or 3 corpus paths, sorted by path, each ending with the written path's components and none the mentioning file; omitted when empty (never 1 or more than 3 entries) |
 
-Invariants: `hint` and `matches` are never both set; neither affects `status`, counts, findings
-or exit codes (FR-011).
+Invariants: `hint` and `matches` are never both set; neither affects `status`, counts, which
+findings exist or exit codes (FR-011). Strict mode: the `path.unresolved` finding's `suggestion`
+is `hint` when it is the single suffix match, otherwise the 0.1.8 edit-distance suggestion or
+none (also when `matches` is set); `matches` never enter the finding (FR-011, research R2).
 
 ## SuffixIndex (US2, internal, `hints.rs`)
 
@@ -32,9 +34,9 @@ or exit codes (FR-011).
 
 Operation `matches(components, mentioning_path) -> [path]`: the paths under the last component
 whose trailing components equal `components` byte for byte, excluding `mentioning_path`.
-`components`: the decoded written path split on `/`, without empty and `.` components and
-without leading `..` components (research R2). Built once per run, at the first unresolved
-path.
+`components`: the decoded written path split on `/`, without empty and `.` components anywhere
+(`x//Eis.md`, `x/./Eis.md`: row P13) and without leading `..` components (research R2). Built
+once per run, at the first unresolved path.
 
 ## MentionsConfig (US3, schema, extended)
 
@@ -55,9 +57,11 @@ path.
 | `term` | string | the term as declared (the spelling of its one declaration) |
 | `defined_in` | string | the declaring document's ID |
 | `documents` | int | D: documents with a usable ID holding an `unlinked` mention of the term, whole corpus |
+| `scanned` | int | N: the scanned documents (documents with a usable ID) the rule uses, whole corpus in every mode; the same value in every entry of a run |
 | `mentions` | int | M: `unlinked` mentions of the term, whole corpus |
 
-Rule: listed when D·D > N, N = documents with a usable ID (FR-020); never for a quiet term.
+Rule: listed when `documents`·`documents` > `scanned` (D² > N, FR-020); never for a quiet term.
+The text line (contracts/cli.md) is built from these four members and nothing else.
 
 ## MentionsResult (US3, extended)
 
@@ -78,7 +82,7 @@ Rule: listed when D·D > N, N = documents with a usable ID (FR-020); never for a
 
 ## Gold and fixtures (US2, US3)
 
-- `tests/fixtures/followups-paths/`: rows P1, P3, P3b, P11 (CLI goldens); every P row also has
+- `tests/fixtures/followups-paths/`: rows P1, P3, P3b, P9, P11 (CLI goldens); every P row also has
   an in-memory test.
 - `tests/fixtures/followups-terms/`: N = 9 documents with usable IDs, one term open-mentioned in
   4 documents (T1), one in 3 (T2), one with only linked and dismissed mentions (T3), two with
