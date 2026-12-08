@@ -18,6 +18,15 @@ Measured on the client copy (local only, numbers not content):
   (N = 624) gave 13,959 of them. The agent turned term mentions off, losing the five distinctive
   terms too.
 
+## Clarifications
+
+### Session 2026-12-08
+
+- Q: When A's text mentions B and no decision has been made yet, should `plumb related` leave the pair out entirely or keep listing it without counting the mention? → A: Leave it out (unlinked and marked mentions exclude the pair, counted in `excluded.mentioned`); a dismissed mention lets the pair return, ranked on other evidence only (FR-001, FR-002).
+- Q: When a broken file reference matches the end of several corpus files, list them or give no suggestion? → A: List them when there are at most 3 (sorted by path); with more, no suffix suggestion (FR-010).
+- Q: When should `plumb mentions` call a defined term too common to review occurrence by occurrence? → A: When more than √N of the N scanned documents hold an open mention of it (D² > N), the rule `related` uses for non-distinctive words (FR-020).
+- Q: What fix should plumb offer for a common term? → A: A new explicit setting `[mentions] quiet_terms` listing declared terms whose mentions are not reported (the term stays defined); the warning prints the line to add (FR-021, FR-024).
+
 ## US1: `plumb related` lists only relations the text does not state (P1)
 
 010 framed `related` as the tool for relations with no textual trace; `plumb mentions` handles
@@ -68,13 +77,15 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 - **FR-010** For an unresolved path (008 FR-011), its written path with leading `./` and `../`
   segments removed is compared by whole components with every corpus file path: when exactly one
   corpus file other than the mentioning file ends with those components, that file's path is the
-  hint (`UnresolvedPath.hint`, existing field). Otherwise the hint is the existing closest corpus
-  path by edit distance (`hints::NearIndex`), or none.
+  hint (`UnresolvedPath.hint`, existing field). When 2 or 3 such files exist, `hint` is null and
+  they are listed, sorted by path, in a new additive field `UnresolvedPath.matches` (omitted when
+  empty); with more than 3, no suffix suggestion. Without a suffix match the hint is the existing
+  closest corpus path by edit distance (`hints::NearIndex`), or none.
 - **FR-011** The comparison is exact and case-sensitive, after the same decoding as the path
   resolution (008: percent-decoding, `\` as written stays as written). The hint stays advisory: it
   never resolves the path, never changes a status, finding or exit code (Principle V).
-- **FR-012** Text output shows the hint as 0.1.8 does (no new wording needed if it already prints
-  `hint`); JSON unchanged in shape.
+- **FR-012** Text output shows the hint as 0.1.8 does, and the `matches` as one line listing the
+  paths; JSON gains only the optional `matches` (additive, schema regenerated).
 - **FR-013** Cost: one index of corpus paths by file name, built at the first hint; no change to
   the timing of `mentions` beyond noise at 2,000 files.
 
@@ -82,7 +93,9 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 |-----|--------------|--------|------|
 | P1 | `Eis.md` | `docs/concepts/Eis.md` only | `docs/concepts/Eis.md` |
 | P2 | `concepts/Eis.md` | `docs/concepts/Eis.md` | `docs/concepts/Eis.md` |
-| P3 | `Eis.md` | `a/Eis.md`, `b/Eis.md` | edit-distance hint or none |
+| P3 | `Eis.md` | `a/Eis.md`, `b/Eis.md` | `hint` null, `matches` [`a/Eis.md`, `b/Eis.md`] |
+| P3b | `Eis.md` | four files named `Eis.md` | no `matches`; edit-distance hint or none |
+| P3c | `Eis.md` | `a/Eis.md`, `b/Eis.md` and the mentioning file `c/Eis.md` | `matches` the two others |
 | P4 | `cepts/Eis.md` | `docs/concepts/Eis.md` | none from suffix (components, not characters); edit distance as before |
 | P5 | `../Eis.md` | `docs/concepts/Eis.md` | `docs/concepts/Eis.md` |
 | P6 | `./x/Eis.md` | `docs/x/Eis.md` | `docs/x/Eis.md` |
@@ -101,14 +114,21 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
   same JSON) reports each common term: JSON `common_terms` (omitted when empty; additive) with
   `term` (as declared), `defined_in` (the declaring document's ID), `documents` (D), `mentions`
   (open mention count); text: one line per term, after the counts, saying the term is mentioned
-  in D of N documents (M mentions) and that a term this widespread is usually better removed from
-  the declaring document's terms field than linked occurrence by occurrence. Sorted by D
-  descending, then term.
-- **FR-022** Advisory only: never a finding, never changes statuses or exit codes; no term is
-  suppressed (explicit over inferred).
+  in D of N documents (M mentions) and printing the `quiet_terms` line that would stop reporting
+  its mentions (FR-024). Sorted by D descending, then term.
+- **FR-022** Advisory only: never a finding, never changes statuses or exit codes; plumb never
+  quiets a term on its own (explicit over inferred).
 - **FR-023** Narrowed runs (`mentions <target>`) count D and N over the whole corpus (the rule is
   about the term, not the narrowed view) but list a common term only when the narrowed result
   holds one of its mentions.
+
+- **FR-024** `[mentions] quiet_terms = ["<term>", ...]` (optional, default empty; needs
+  `[mentions] terms`): a listed term, matched as declared terms are (001 normalisation: case and
+  whitespace), produces no term mentions in any status and is never common; it stays a declared
+  term for every other rule (duplicate definitions, `uses-term` references, `plumb related`
+  vocabulary). A listed term that no document declares, or a list without `[mentions] terms`, is
+  a schema error (fail loudly), with the closest declared term as hint. Listing a term twice is a
+  schema error. The setting appears in `plumb guide`, docs/mentions.md and the example schema.
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -120,6 +140,13 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 | T6 | narrowed run whose result holds no mention of the common term | not listed |
 | T7 | narrowed run holding one mention of it | listed with corpus-wide D and N |
 | T8 | N = 1 | never common (D ≤ 1) |
+| T9 | common term listed in `quiet_terms` | no mentions of it, not in `common_terms`; other terms unchanged |
+| T10 | quiet term written in other case/whitespace than declared | matched (normalised) |
+| T11 | `quiet_terms` names an undeclared term | schema error with closest declared term |
+| T12 | `quiet_terms` without `[mentions] terms` | schema error |
+| T13 | quiet term still defined in two documents | duplicate-definition finding unchanged |
+| T14 | a document with `uses-term` reference to a quiet term | reference valid, unchanged |
+| T15 | term listed twice in `quiet_terms` | schema error |
 
 ## Polish
 
@@ -131,8 +158,8 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 
 - T001 US1 tests first (R1–R13, gold-corpus floors), then FR-001–FR-006, discover skill text,
   contract json.md note in this spec folder.
-- T002 US2 tests first (P1–P11), then FR-010–FR-013.
-- T003 US3 tests first (T1–T8), then FR-020–FR-023.
+- T002 US2 tests first (P1–P11, P3b, P3c), then FR-010–FR-013.
+- T003 US3 tests first (T1–T15), then FR-020–FR-024.
 - T004 Polish: version, CHANGELOG, schemas, docs, timings.
 
 Checkpoints: one independent review per story (US1, US2, US3); Polish with the PR review.
