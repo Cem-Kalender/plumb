@@ -62,9 +62,12 @@ mention in its scope. The text output's "in D of N documents (M mentions)" is th
 ```
 
 A quiet term's occurrences are no mentions: they are in no list and no count of any command.
+This holds for the terms the scanner indexes (declared once, by a document with a usable ID);
+an entry whose term the index drops changes nothing, as in 0.1.8 (spec FR-024, row T22).
 
 ## `validate` and `check`: `quiet-term.unknown` (US3, FR-024, research R5)
 
 A new rule code in the findings enum (`schemas/validate.schema.json`, `check.schema.json`
-regenerated, additive): error at `plumb.toml` line 1, value the entry as written, suggestion the
+regenerated, additive): error at `plumb.toml` on the line of the `quiet_terms` key (009's
+spanned parse, research R5), value the entry as written, suggestion the
 closest declared term in its declared spelling. Exit code 1 as for every error finding.

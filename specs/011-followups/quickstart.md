@@ -26,14 +26,15 @@ US3, common and quiet terms:
 
 ```sh
 cp -r tests/fixtures/followups-terms /tmp/ft && cd /tmp/ft
-plumb mentions                            # "Common term …" lines and the quiet_terms setting line
+plumb mentions                            # "Common term …" lines, "… under [mentions]:" and
+                                          # the setting line `quiet_terms = [...]`
 plumb mentions --format json              # common_terms: D descending, then term; scanned = 9
-# copy the `quiet_terms = [...]` part of the printed setting line into plumb.toml's
-# [mentions] table (the line's `[mentions]` prefix names the table, it is not pasted), then:
+# paste the printed `quiet_terms = [...]` line into plumb.toml's [mentions] table, then:
 plumb mentions                            # those terms' mentions gone; other terms unchanged
 plumb validate; echo $?                   # 0: quiet terms stay declared (no new finding)
 cp -r tests/fixtures/followups-terms-errors /tmp/fte
-cd /tmp/fte/undeclared && plumb validate  # quiet-term.unknown with the closest term, exit 1
+cd /tmp/fte/undeclared && plumb validate  # quiet-term.unknown at plumb.toml:<quiet_terms line>,
+                                          # with the closest term, exit 1
 cd /tmp/fte/without-terms && plumb validate   # quiet-terms-without-terms, exit 3
 cd /tmp/fte/duplicate && plumb validate   # duplicate-quiet-term, exit 3
 ```

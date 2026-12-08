@@ -34,12 +34,14 @@ same `  matches: …` line, before its `  or not a link: …` line:
 ## `plumb mentions`: common terms (US3, FR-021)
 
 After the counts lines (and the undefined-citations line, if any), one line per common term,
-then one setting line:
+then a line naming the `[mentions]` table and the setting on its own line, valid TOML to paste
+into that table:
 
 ```text
 Common term `Batch` (defined in def-batch): open mentions in 4 of 9 documents (6 mentions); too common to review one by one.
 Common term `Ledger` (defined in def-ledger): open mentions in 4 of 9 documents (11 mentions); too common to review one by one.
-To stop reporting their mentions, set in plumb.toml: [mentions] quiet_terms = ["Batch", "Ledger"]
+To stop reporting their mentions, set in plumb.toml under [mentions]:
+quiet_terms = ["Batch", "Ledger"]
 ```
 
 Each line renders one `CommonTerm` (contracts/json.md): `term`, `defined_in`, then "open
@@ -47,13 +49,12 @@ mentions in <`documents`> of <`scanned`> documents (<`mentions`> mentions)". Lin
 `common_terms` order: `documents` descending, then `term` (equal D here, so `Batch` before
 `Ledger`).
 
-The setting line lists the existing `quiet_terms` entries first (as written, in their order),
-then every listed common term (as declared, in list order) (FR-021, row T19: with
-`quiet_terms = ["Batch"]` set and `Ledger` common the line is
-`[mentions] quiet_terms = ["Batch", "Ledger"]`); each a TOML basic string (`"` and
-`\` escaped, control characters as `\uXXXX`). Without common terms neither kind of line is
-printed. The lines appear in every listing mode (default, `--all`, targets, `--touched`); a
-refused target prints only its refusal, as before.
+The `quiet_terms = [...]` line lists the existing `quiet_terms` entries first (as written, in
+their order), then every listed common term (as declared, in list order) (FR-021, row T19: with
+`quiet_terms = ["Batch"]` set and `Ledger` common the line is `quiet_terms = ["Batch",
+"Ledger"]`); each a TOML basic string (`"` and `\` escaped, control characters as `\uXXXX`).
+Without common terms none of these lines is printed. The lines appear in every listing mode
+(default, `--all`, targets, `--touched`); a refused target prints only its refusal, as before.
 
 ## `[mentions] quiet_terms` (US3, FR-024)
 
@@ -63,12 +64,16 @@ terms = "uses-term"
 quiet_terms = ["Ledger", "batch  job"]   # matched as declared terms are: case, whitespace
 ```
 
+Quieting acts only on terms the scanner indexes (declared once, by a document with a usable
+ID); an entry whose term the index drops (for example declared in two documents) changes no
+scan, as in 0.1.8 (spec FR-024, row T22).
+
 | Problem | Kind | Code / rule |
 |---|---|---|
 | not a list of strings (row T21), or an entry empty after whitespace normalization (row T20) | schema error, exit 3 | `mentions.quiet_terms` `invalid-value` |
 | the key without `[mentions] terms` | schema error, exit 3 | `mentions.quiet_terms` `quiet-terms-without-terms` |
 | two entries equal after normalization | schema error, exit 3 | `mentions.quiet_terms` `duplicate-quiet-term` |
-| an entry no document declares | finding (error), exit 1 | `quiet-term.unknown` at `plumb.toml:1`, suggestion the closest declared term in its declared spelling |
+| an entry no document declares | finding (error), exit 1 | `quiet-term.unknown` at `plumb.toml:<line of the quiet_terms key>` (above: line 3), suggestion the closest declared term in its declared spelling |
 
 Guide (`plumb guide`, MCP `guide`), only when the list is non-empty, in "What plumb's results
 cover": ``Mentions of the terms `Ledger` and `batch  job` are not reported (`[mentions]

@@ -18,7 +18,7 @@ an optional schema member, FR-003).
 | Field | Type | Notes |
 |---|---|---|
 | `path`, `line`, `column`, `source`, `text`, `status`, `notlink_command` | as 008 | unchanged |
-| `hint` | string? | the single suffix match (research R2) when exactly one file matches; otherwise (none, 2–3 or more than 3 matches) 008's closest corpus path by edit distance, or `null`; `null` when the written path does not decode |
+| `hint` | string? | the single suffix match (research R2) when exactly one file matches; otherwise (none, 2–3 or more than 3 matches) 008's closest corpus path by edit distance, or `null` (an unresolved path always decodes, spec FR-011) |
 | `matches` | [string] | 2 or 3 corpus paths, sorted by path, each ending with the written path's components and none the mentioning file; omitted when empty (never 1 or more than 3 entries); additive to `hint` |
 
 Invariants: `matches` never changes `hint` (both may be set: row P3); neither affects
@@ -34,15 +34,17 @@ either mode; `matches` never enter the finding (FR-011, research R2).
 
 Operation `matches(components, mentioning_path) -> [path]`: the paths under the last component
 whose trailing components equal `components` byte for byte, excluding `mentioning_path`.
-`components`: the decoded written path split on `/`, without empty and `.` components anywhere
-(`x//Eis.md`, `x/./Eis.md`: row P13) and without leading `..` components (research R2). Built
+`components`: the decoded written path split on `/`, without the empty component of a leading
+`/` (the only one a path can have: `valid_path` rejects `x//Eis.md`), without `.` components
+anywhere (`x/./Eis.md`: row P13) and without leading `..` components (research R2). Built
 once per run, at the first unresolved path.
 
 ## MentionsConfig (US3, schema, extended)
 
 | Field | Type | Notes |
 |---|---|---|
-| `quiet_terms` | [string] | `[mentions] quiet_terms`, as written, in file order; default empty. A list of strings (`invalid-value`, row T21); requires `MentionsConfig.terms` (`quiet-terms-without-terms`); every entry non-empty after normalization (`invalid-value`, row T20); no two entries equal after `normalize_term` (`duplicate-quiet-term`) |
+| `quiet_terms` | [string] | `[mentions] quiet_terms`, as written, in file order; default empty. A list of strings (`invalid-value`, row T21); requires `MentionsConfig.terms` (`quiet-terms-without-terms`); every entry non-empty after normalization (`invalid-value`, row T20); no two entries equal after `normalize_term` (`duplicate-quiet-term`). Acts only on terms the scanner indexes (declared once, by a document with a usable ID); an entry whose term the index drops changes no scan (row T22) |
+| `quiet_terms_line` | int (internal) | the line of the `quiet_terms` key in plumb.toml, from 009's spanned parse (`draft_lines`' lookup, research R5); set only when `quiet_terms` is non-empty |
 
 ## MentionsConfigView (US3, extended)
 
@@ -74,7 +76,7 @@ The text line (contracts/cli.md) is built from these four members and nothing el
 | Field | Value |
 |---|---|
 | `rule` | `quiet-term.unknown` (error) |
-| `path`, `line` | `plumb.toml`, 1 (as `path-root.unknown`) |
+| `path`, `line` | `plumb.toml`, the line of the `quiet_terms` key (`MentionsConfig.quiet_terms_line`, research R5) |
 | `value` | the `quiet_terms` entry as written |
 | `message` | ``quiet term `<entry>` is declared by no document`` |
 | `fix` | ``remove it from [mentions] quiet_terms in plumb.toml, or declare the term in a document's `<terms field>` `` |
@@ -82,15 +84,18 @@ The text line (contracts/cli.md) is built from these four members and nothing el
 
 ## Gold and fixtures (US2, US3)
 
-- `tests/fixtures/followups-paths/`: rows P1, P3, P3b, P9, P11 (CLI goldens); every P row (P1–P15,
-  P3b, P3c) also has an in-memory test.
+- `tests/fixtures/followups-paths/`: rows P1, P3, P3b, P9, P11 (CLI goldens; `expected/mentions.json`
+  compared structurally with the run's `result`); every P row (P1–P15, P3b, P3c) also has an
+  in-memory test.
 - `tests/fixtures/followups-terms/`: N = 9 documents with usable IDs, one term open-mentioned in
   4 documents (T1), one in 3 (T2), one with only linked and dismissed mentions (T3), two with
   equal D (T5); `expected/mentions.json`. Row T19's variant is a temporary copy with
   `[mentions] quiet_terms = ["Batch"]` (cli_common_terms.rs). No fixture term contains `"`: the
-  setting line's TOML escaping (`"`, `\`, control characters) is a unit test of the renderer on
+  setting's TOML escaping (`"`, `\`, control characters) is a unit test of the renderer on
   an in-memory `MentionsResult` holding the term `Sluice "B"\2`.
 - `tests/fixtures/followups-terms-errors/`: one directory per broken `plumb.toml`:
   `undeclared/` (T11, the finding), `without-terms/` (T12), `duplicate/` (T15), `empty-entry/`
   (T20) and `not-a-list/` (T21) (schema errors), each with `expected/errors.json` asserted
-  exactly.
+  exactly (compared structurally with the `validate` output). `undeclared/plumb.toml` writes
+  `quiet_terms` below line 1 (after `[mentions] terms`), so its expected finding's `line` is
+  that key's real line, not 1.

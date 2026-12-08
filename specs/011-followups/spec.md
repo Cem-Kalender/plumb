@@ -75,9 +75,9 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 ## US2: a hint for an unresolved path that names the end of one corpus file (P1)
 
 - **FR-010** For an unresolved path (008 FR-011), its written path with leading `/`, `./` and
-  `../` segments removed and empty and `.` components dropped anywhere in it (`x//Eis.md` and
-  `x/./Eis.md` are `x/Eis.md`) is compared by whole components with every corpus file path: when
-  exactly one
+  `../` segments removed and `.` components dropped anywhere in it (`x/./Eis.md` is `x/Eis.md`;
+  text with an empty component such as `x//Eis.md` is no path under 006's grammar and never an
+  unresolved path) is compared by whole components with every corpus file path: when exactly one
   corpus file other than the mentioning file ends with those components, that file's path is the
   hint (`UnresolvedPath.hint`, existing field). Otherwise (no such file, 2 or 3, or more than 3)
   the hint is the 0.1.8 hint: the closest corpus path by edit distance (`hints::NearIndex`), or
@@ -85,16 +85,17 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
   field `UnresolvedPath.matches` (omitted when empty); `matches` only adds to the hint, so both
   can be set. With more than 3, no list.
 - **FR-011** The comparison is exact and case-sensitive, after the same decoding as the path
-  resolution (008: percent-decoding, `\` as written stays as written; a path whose decoding
-  fails has no hint, as in 0.1.8). The hint stays advisory: it never resolves the path and never
-  changes a status, which findings exist or an exit code (Principle V). Strict mode
+  resolution (008: percent-decoding). Text that contains `\` or whose decoding fails is no path
+  (006's grammar, 008's readings), so it never has an unresolved entry and needs no hint rule.
+  The hint stays advisory: it never resolves the path and never changes a status, which
+  findings exist or an exit code (Principle V). Strict mode
   (`unresolved_paths = "finding"`): the `path.unresolved` finding's `suggestion` is always the
   path's `hint` (FR-010), so in either mode a 0.1.8 hint is replaced only by a single suffix
   match and never dropped. `matches` stay advisory and never enter the finding.
 - **FR-012** Text output shows the hint as 0.1.8 does, and the `matches` as one line listing the
   paths; JSON gains only the optional `matches` (additive, schema regenerated).
-- **FR-013** Cost: one index of corpus paths by file name, built at the first hint; no change to
-  the timing of `mentions` beyond noise at 2,000 files.
+- **FR-013** Cost: one index of corpus paths by file name, built at the first hint; `mentions`
+  at 2,000 files stays within the 3% `ir` gate (research R8).
 
 Each path is written in `notes/index.md` unless the row names the writing file; every row's
 written path is unresolved (008: no reading names a corpus file). Edit distance is 0.1.8's
@@ -105,7 +106,7 @@ written path is unresolved (008: no reading names a corpus file). Edit distance 
 | P1 | `Eis.md` | `docs/concepts/Eis.md` only | `docs/concepts/Eis.md` |
 | P2 | `concepts/Eis.md` | `docs/concepts/Eis.md` | `docs/concepts/Eis.md` |
 | P3 | `Eis.md` | `a/Eis.md`, `b/Eis.md` | `matches` [`a/Eis.md`, `b/Eis.md`]; `hint` the 0.1.8 edit-distance hint, here `a/Eis.md` (distance 2, first in byte order) |
-| P3b | `Eis.md` | four files named `Eis.md` | no `matches`; edit-distance hint or none |
+| P3b | `Eis.md` | `a/Eis.md`, `b/Eis.md`, `c/Eis.md`, `d/Eis.md` | no `matches` (more than 3); `hint` the 0.1.8 edit-distance hint `a/Eis.md` (distance 2, 3·2 ≤ 6, first in byte order) |
 | P3c | `x/Eis.md`, written in `docs/c/x/Eis.md` (readings `docs/c/x/x/Eis.md`, `x/Eis.md`: no file) | `docs/a/x/Eis.md`, `docs/b/x/Eis.md` and the mentioning file | `matches` [`docs/a/x/Eis.md`, `docs/b/x/Eis.md`] (the mentioning file excluded); `hint` null (no path within edit distance 2) |
 | P4 | `cepts/Eis.md` | `docs/concepts/Eis.md` | none from suffix (components, not characters); edit distance as before |
 | P5 | `../Eis.md` | `docs/concepts/Eis.md` | `docs/concepts/Eis.md` |
@@ -116,7 +117,7 @@ written path is unresolved (008: no reading names a corpus file). Edit distance 
 | P10 | `Eis.md#sec` link destination | `docs/Eis.md` | `docs/Eis.md` (fragment already dropped) |
 | P11 | dismissed unresolved path | as P1 | hint still shown; status `dismissed` |
 | P12 | `/concepts/Eis.md` (written from the root) | `docs/concepts/Eis.md` | `docs/concepts/Eis.md` |
-| P13 | `x//Eis.md`, `x/./Eis.md` (empty and `.` components inside) | `docs/x/Eis.md` | `docs/x/Eis.md` |
+| P13 | `x/./Eis.md` (a `.` component inside; readings `notes/x/Eis.md`, `x/Eis.md`: no file) | `docs/x/Eis.md` | `docs/x/Eis.md` |
 | P14 | `Eis.md` under `unresolved_paths = "finding"` | `a/Eis.md`, `b/Eis.md` | `matches` both; `hint` and the finding's `suggestion` the 0.1.8 edit-distance hint `a/Eis.md` (as P3); finding, status and exit code unchanged |
 | P15 | `Eis%20x.md` (percent-encoded) | `docs/Eis x.md` | `docs/Eis x.md` (decoded as 008 resolves) |
 
@@ -131,9 +132,10 @@ written path is unresolved (008: no reading names a corpus file). Edit distance 
   (N, the number of scanned documents the rule uses, counted over the whole corpus) and
   `mentions` (M, the open mention count); text, built from these members only: one line per
   term, after the counts, saying the term is mentioned in D of N documents (M mentions), then
-  one setting line `quiet_terms = [...]` that would stop reporting their mentions (FR-024): it
-  holds the existing `quiet_terms` entries (as written, in their order), then every listed
-  common term (as declared, in list order), so pasting it replaces the setting without losing
+  a line naming the `[mentions]` table of plumb.toml and, on its own line, the setting as valid
+  TOML, `quiet_terms = [...]`, that would stop reporting their mentions (FR-024): it holds the
+  existing `quiet_terms` entries (as written, in their order), then every listed common term (as
+  declared, in list order), so pasting it into `[mentions]` replaces the setting without losing
   an entry. Sorted by D descending, then term.
 - **FR-022** Advisory only: never a finding, never changes statuses or exit codes; plumb never
   quiets a term on its own (explicit over inferred).
@@ -147,14 +149,18 @@ written path is unresolved (008: no reading names a corpus file). Edit distance 
   term for every other rule (duplicate definitions, `uses-term` references, `plumb related`
   vocabulary, which counts its declaration and, its occurrences being no mentions, no
   citation). The scanner still matches a quiet term (longest match), so a shorter term inside
-  it is not reported either. A value that is not a list of strings, a list without
-  `[mentions] terms`, an empty entry or a term listed twice is a schema error (exit 3). A
-  listed term that no document declares is the validation finding `quiet-term.unknown` (error,
-  at `plumb.toml`, with the closest declared term as hint, compared normalized and given in its
-  declared spelling): the schema is checked before documents are read, so a check against the
-  documents is a finding, as 006's `numbering.unknown-register` and 007's `path-root.unknown`
-  are (fail loudly; research R5). The setting appears in `plumb guide` (when set),
-  docs/mentions.md and the example schema.
+  it is not reported either. Quieting acts only on terms the scanner indexes (declared once, by
+  a document with a usable ID): a quiet term the index drops (for example one declared in two
+  documents) has no effect on scanning, exactly as in 0.1.8 (it has no mentions, and a shorter
+  declared term inside it is still reported, row T22). A value that is not a list of strings,
+  a list without `[mentions] terms`, an empty entry or a term listed twice is a schema error
+  (exit 3). A listed term that no document declares is the validation finding
+  `quiet-term.unknown` (error, at `plumb.toml` on the line of the `quiet_terms` key, found by
+  009's spanned parse as `draft` lines are, with the closest declared term as hint, compared
+  normalized and given in its declared spelling): the schema is checked before documents are
+  read, so a check against the documents is a finding, as 006's `numbering.unknown-register`
+  and 007's `path-root.unknown` are (fail loudly; research R5). The setting appears in
+  `plumb guide` (when set), docs/mentions.md and the example schema.
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -168,7 +174,7 @@ written path is unresolved (008: no reading names a corpus file). Edit distance 
 | T8 | N = 1 | never common (D ≤ 1) |
 | T9 | common term listed in `quiet_terms` | no mentions of it, not in `common_terms`; other terms unchanged |
 | T10 | quiet term written in other case/whitespace than declared | matched (normalised) |
-| T11 | `quiet_terms` names an undeclared term | finding `quiet-term.unknown` with closest declared term (exit 1) |
+| T11 | `quiet_terms` names an undeclared term | finding `quiet-term.unknown` at the line of `quiet_terms` in plumb.toml, with closest declared term (exit 1) |
 | T12 | `quiet_terms` without `[mentions] terms` | schema error |
 | T13 | quiet term still defined in two documents | duplicate-definition finding unchanged |
 | T14 | a document with `uses-term` reference to a quiet term | reference valid, unchanged |
@@ -179,6 +185,7 @@ written path is unresolved (008: no reading names a corpus file). Edit distance 
 | T19 | `quiet_terms` set and another term common | the setting line holds the existing entries, then the common term |
 | T20 | `quiet_terms` with an entry empty after whitespace normalization (`""`, `"  "`) | schema error `invalid-value` (exit 3) |
 | T21 | `quiet_terms` not a list of strings (`"Ledger"`, `[1]`) | schema error `invalid-value` (exit 3) |
+| T22 | quiet term `batch job` declared in two documents (so not indexed); `batch` declared once | `batch` inside `batch job` still mentioned (as 0.1.8); duplicate-definition finding unchanged |
 
 ## Polish
 

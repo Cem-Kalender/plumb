@@ -40,13 +40,17 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   next to `path_hints` in `MentionIndex`) from `corpus_files`: a `BTreeMap<&str, Vec<&str>>`
   from file name (last `/` component) to the corpus paths with that name, each list sorted.
   For a written path:
-  1. decode it as the existing hint does (`path_resolution::decoded`; `None` → no hint and no
-     `matches`, as in 0.1.8; a decodable escape is decoded, row P15);
-  2. split on `/` into components, dropping empty components (a leading `/`, doubled `/`) and
-     `.` components anywhere, and dropping `..` components until the first other component
-     (leading `./` and `../` segments, spec FR-010; a leading `/` is the same case, row P12;
-     `x//Eis.md` and `x/./Eis.md` are `x/Eis.md`, row P13). An inner
-     `..` stays a component; no corpus path has one, so it matches nothing;
+  1. decode it as the existing hint does (`path_resolution::decoded`; a decodable escape is
+     decoded, row P15). An unresolved path always decodes: `readings` already decoded every
+     segment and returns `None` (no path, so no unresolved entry) when one fails, and
+     `valid_path` rejects `\` (spec FR-011); a `None` here is handled defensively as no hint
+     and no `matches`;
+  2. split on `/` into components, dropping the empty component before a leading `/` (row P12;
+     the only empty component a path can have: `valid_path` rejects empty segments, so
+     `x//Eis.md` is no path) and `.` components anywhere (`x/./Eis.md` is `x/Eis.md`, row P13),
+     and dropping `..` components until the first other component (leading `./` and `../`
+     segments, spec FR-010). An inner `..` stays a component; no corpus path has one, so it
+     matches nothing;
   3. look up the last component; keep the paths whose last k components equal the k written
      components byte for byte (whole components, case-sensitive) and that are not the
      mentioning file's path;
@@ -60,12 +64,13 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   a scan of the few same-named files, so all hints stay near-linear. The limit 3 is the
   owner's (Clarifications, Q2); above it a list is no help.
 - **One hint rule for both modes** (spec FR-010, FR-011, rows P3, P14): `hint` is computed
-  once by step 4 and the strict finding `path.unresolved` (validate/paths.rs) takes it as its
-  `suggestion`, always. A 0.1.8 hint is replaced only by a single suffix match and never
-  dropped, in either mode, also when `matches` lists 2 or 3 files; `matches` never enter the
-  finding. The finding's existence, rule, value, message, fix, status and exit code are
-  unchanged. (An earlier draft set `hint` to `null` beside `matches`; that dropped a 0.1.8
-  hint in the default mode and needed a second rule for strict mode.)
+  once by step 4 and the strict finding `path.unresolved` takes it as its `suggestion`, always
+  (validate/paths.rs already passes `hint` and needs no change). A 0.1.8 hint is replaced only
+  by a single suffix match and never dropped, in either mode, also when `matches` lists 2 or 3
+  files; `matches` never enter the finding. The finding's existence, rule, value, message,
+  fix, status and exit code are unchanged. (An earlier draft set `hint` to `null` beside
+  `matches`; that dropped a 0.1.8 hint in the default mode and needed a second rule for strict
+  mode.)
 - **Alternatives**: suffix by characters (matches `cepts/Eis.md`, wrong); a case-folded
   comparison (contradicts 008's byte-exact paths, row P7); listing every match (unbounded,
   rejected by the owner); a suffix trie over reversed components (same results, more code).
@@ -100,9 +105,10 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   D² ≤ N. A term in a fixed share of the documents asks for a fixed share of N, at every corpus
   size, and is the measured noise (10 terms, 13,959 of 14,018 mentions at N = 624). No hand
   threshold.
-- **Text**: after the counts lines, one line per common term, then one setting line built
-  from `config.quiet_terms` (existing entries first, as written, in their order) followed by
-  every listed common term in list order (spec FR-021, row T19; contracts/cli.md). One
+- **Text**: after the counts lines, one line per common term, then a line naming the
+  `[mentions]` table of plumb.toml and the setting on its own line as valid TOML
+  (`quiet_terms = [...]`), built from `config.quiet_terms` (existing entries first, as
+  written, in their order) followed by every listed common term in list order (spec FR-021, row T19; contracts/cli.md). One
   combined line, not one per term: two per-term `quiet_terms = […]` lines cannot both be
   pasted into one TOML table, and a line without the existing entries would drop them when
   pasted.
@@ -122,11 +128,21 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
     `[mentions] terms` (`quiet-terms-without-terms`, row T12, like 003's
     `terms-without-terms`); two entries equal after normalization (`duplicate-quiet-term`,
     row T15);
-  - finding `quiet-term.unknown` (error, `plumb.toml` line 1, value the entry as written,
-    hint the closest declared term by `hints::closest` over the normalized entry and declared
-    terms, given in its declared spelling):
-    an entry that no document declares (row T11). `validate` fails, `lock` refuses, as for
+  - finding `quiet-term.unknown` (error, at `plumb.toml` on the line of the `quiet_terms` key,
+    value the entry as written, hint the closest declared term by `hints::closest` over the
+    normalized entry and declared terms, given in its declared spelling): an entry that no
+    document declares (row T11). `validate` fails, `lock` refuses, as for
     `path-root.unknown`.
+- **Decision (line)**: the finding's line is the line of the `quiet_terms` key, found as 009
+  finds `draft` lines (`schema/parse.rs` `draft_lines`): a second, spanned parse
+  (`toml::de::DeTable::parse`), walked to the table `mentions`, whose key `quiet_terms` gives
+  its span and `LineIndex` its line. Dotted keys (`mentions.quiet_terms = …`) and inline
+  tables (`mentions = { quiet_terms = … }`) parse to nested `DeTable`s, so the same walk finds
+  them. `draft_lines`' lookup is generalized to take the key name; the parser runs it only when
+  `quiet_terms` is non-empty and stores the line with the list
+  (`MentionsConfig.quiet_terms_line`, internal), and 1 only if the spanned parse fails, as for
+  drafts. This is better than the line 1 of 007's `path-root.unknown`, which predates 009's
+  spanned parse.
 - **Decision (matching)**: entries are normalized with `validate::terms::normalize_term` (case
   and whitespace, 001). `MentionIndex::new` keeps a quiet term in the term index with a quiet
   flag; the scanner matches it as any term (longest first), so its occurrences consume their
@@ -138,6 +154,12 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   (new row T16: quieting one term never creates mentions of another); and a mention marker
   that covered only quiet occurrences covers nothing and is listed as an unused marker, as any
   such marker is (new row T17).
+- **Decision (indexed terms only)**: quieting acts through the term index, which holds only
+  terms declared once, by a document with a usable ID (`MentionIndex::new`, mentions.rs). A
+  quiet entry whose term the index drops (for example declared in two documents) changes
+  nothing in the scan, exactly as in 0.1.8: the term has no mentions, and a shorter declared
+  term inside it is still reported (row T22); its `term.duplicate` finding is unchanged. It is
+  still a declared term, so it is no `quiet-term.unknown`.
 - **Decision (other rules)**: a quiet term stays declared: `term.duplicate` (T13) and
   `uses-term` references (T14) are unchanged. `plumb related` vocabulary counts its declaration
   (the declaring document's head segment) and no citations, because citations are mentions and a
@@ -175,7 +197,8 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   changes: in JSON, the members `matches` and `hint` of every unresolved path, the `suggestion` of
   every `path.unresolved` finding (strict mode takes `hint`, FR-011) and the member `common_terms`;
   in text, the `; closest: …` tail and the `matches:` line of unresolved paths, the suggestion of a
-  `path.unresolved` finding and the common-term and setting lines. No guarded corpus is strict today
+  `path.unresolved` finding, the common-term lines and the two setting lines (the line naming
+  `[mentions]` and the `quiet_terms = [...]` line). No guarded corpus is strict today
   (resolution-paths' strict schema is `variants/strict.toml`, not a corpus `plumb.toml`), so the
   finding normalization is a guard against a future strict fixture, not a current hash change. It
   stays green without re-blessing through US2, US3 and Polish, which proves that nothing else

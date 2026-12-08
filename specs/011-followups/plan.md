@@ -36,7 +36,7 @@ and whole-corpus commands (`related --all`, `mentions`, `validate`) under 2 s at
 format 1 additive only (`matches`, `common_terms`, `config.quiet_terms`, the rule code
 `quiet-term.unknown`).
 **Scale/Scope**: FR-001–FR-006 (done), FR-010–FR-013, FR-020–FR-024; rows R1–R13 (done),
-P1–P15 with P3b and P3c, T1–T21; one schema key, one finding rule, two new schema error codes.
+P1–P15 with P3b and P3c, T1–T22; one schema key, one finding rule, two new schema error codes.
 US2 has one hint rule for both modes: `hint` is the single suffix match, else the 0.1.8 hint;
 `matches` adds to it; the strict finding's `suggestion` is `hint` (R2).
 
@@ -51,13 +51,14 @@ are research R1–R9.
 - [x] **II. Schema single source**: `quiet_terms` is a schema key with its rules in the parser;
   the guide sentence is generated from it; no term is hardcoded.
 - [x] **III. Fail loudly**: a quiet term that names no declared term is the error finding
-  `quiet-term.unknown` with the closest declared term (R5), reported at `plumb.toml` line 1 as
-  007's `path-root.unknown` is (the precedent for a `plumb.toml` value checked against the
-  documents: a finding at line 1, not a schema error); a malformed list, an empty entry, a
-  duplicate or a list without `[mentions] terms` is a schema error (exit 3).
+  `quiet-term.unknown` with the closest declared term (R5), a finding (not a schema error) as
+  007's `path-root.unknown` is for a `plumb.toml` value checked against the documents, but
+  reported at the real line of the `quiet_terms` key, found by 009's spanned parse
+  (`draft_lines`' lookup), which is better than that precedent's line 1; a malformed list, an
+  empty entry, a duplicate or a list without `[mentions] terms` is a schema error (exit 3).
 - [x] **IV. Machine-first**: every new output is a JSON member (additive, schemas regenerated);
   the text adds nothing the JSON lacks: each common-term line is built from its `CommonTerm`
-  members (`documents` D, `scanned` N, `mentions` M), and the setting line from `common_terms`
+  members (`documents` D, `scanned` N, `mentions` M), and the setting from `common_terms`
   and `config.quiet_terms`. The strict finding's `suggestion` is already in JSON.
 - [x] **V. Explicit over inferred**: the suffix hint never resolves a path or changes a status
   (FR-011); plumb never quiets a term itself (FR-022); US1 removes inferred evidence.
@@ -80,9 +81,11 @@ crates/plumb-core/src/
                         UnresolvedPath.matches (US2); the term index's quiet flag, quiet matches
                         left out of the scan's hits, common_terms in mentions(),
                         MentionsConfigView.quiet_terms (US3)
-  schema/mod.rs, schema/parse.rs   MentionsConfig.quiet_terms and its schema errors (US3)
-  validate/paths.rs     the strict finding's suggestion (US2, FR-011, R2)
+  schema/mod.rs, schema/parse.rs   MentionsConfig.quiet_terms and its schema errors; the
+                        quiet_terms key line from the spanned parse (draft_lines' lookup) (US3)
   validate/terms.rs, validate/finding.rs   quiet-term.unknown (US3, R5)
+  (validate/paths.rs unchanged: the strict finding already takes the path's `hint`, so it
+  follows FR-011 with no edit; test `strict_suggestion_is_the_hint`)
   guide.rs              the quiet-terms sentence when the list is non-empty (US3, R6)
 crates/plumb/src/
   render.rs             unresolved_path_line and its matches line; mentions_summary's
