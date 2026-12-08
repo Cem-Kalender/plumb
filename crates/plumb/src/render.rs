@@ -848,6 +848,43 @@ pub fn refusal_line(r: &Refusal) -> String {
     s
 }
 
+/// 010 `anchor` text output (contracts/cli.md): `anchored <address> (<path>:<line>)`,
+/// `already anchored: <address>`, or `refused: <rule> <path>:<line> "<value>"` followed by the
+/// candidate commands (`anchor.ambiguous-heading`) or the hint, each indented by two spaces.
+pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Some(x) = &r.refused {
+        let mut head = format!("refused: {}", x.rule);
+        match (&x.path, x.line) {
+            (Some(p), Some(l)) => head.push_str(&format!(" {}:{l}", esc(p.as_str()))),
+            (Some(p), None) => head.push_str(&format!(" {}", esc(p.as_str()))),
+            _ => {}
+        }
+        head.push_str(&format!(" \"{}\"", esc(&x.value)));
+        lines.push(head);
+        if x.candidates.is_empty() {
+            lines.push(format!("  {}", esc(&x.hint)));
+        }
+        for c in &x.candidates {
+            lines.push(format!("  {}", esc(&c.command)));
+        }
+        return lines;
+    }
+    let Some(address) = &r.address else {
+        return lines;
+    };
+    if r.created {
+        let at = match (&r.path, r.line) {
+            (Some(p), Some(l)) => format!(" ({}:{l})", esc(p.as_str())),
+            _ => String::new(),
+        };
+        lines.push(format!("anchored {}{at}", esc(address)));
+    } else {
+        lines.push(format!("already anchored: {}", esc(address)));
+    }
+    lines
+}
+
 /// `notlink` text output (as `ack`'s): one line per added or pruned record, the refusal, the
 /// problems of `plumb.notlinks`, and a summary line.
 pub fn notlink_lines(r: &plumb_core::notlinks::NotlinkResult) -> Vec<String> {
@@ -870,11 +907,22 @@ pub fn notlink_lines(r: &plumb_core::notlinks::NotlinkResult) -> Vec<String> {
             esc(&n.reason)
         )
     };
+    // 010 D2: a `related` record names a pair, not a mention.
+    let related =
+        |n: &plumb_core::notlinks::Notlink| format!("{} and {} — {}", n.from, n.to, esc(&n.reason));
     for n in &r.added {
-        lines.push(format!("not a link: {}", entry(n)));
+        lines.push(if n.is_related() {
+            format!("not related: {}", related(n))
+        } else {
+            format!("not a link: {}", entry(n))
+        });
     }
     for n in &r.pruned {
-        lines.push(format!("pruned: {}", entry(n)));
+        lines.push(if n.is_related() {
+            format!("pruned: not related: {}", related(n))
+        } else {
+            format!("pruned: {}", entry(n))
+        });
     }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines.push(format!(

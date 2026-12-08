@@ -283,6 +283,22 @@ unchanged). `validate`, `lock`, `stale`, `check` and the stop hook never read th
 record never changes their results. `rename-id` rewrites the records and keeps malformed lines as
 they are.
 
+From 010, `plumb notlink <a> <b> --related --reason <why>` writes a **related record**
+(`{"from":"<a>","to":"<b>","kind":"related","reason":"<why>"}`, no `text`): `a` and `b` are not
+related. `plumb related` then leaves out every entry a reference between `a` and `b` would
+leave out: the pair itself in either direction, and any pair of a node in a containment relation
+with one end (the end itself, a section inside it or the document or section around it) and a
+node in a containment relation with the other; these are counted in `excluded.notlinked`. Both
+must be addresses that resolve (else `notlink.unknown`); the pair need not be listed at the
+time. A pair already recorded, in either order, is refused (`notlink.already-dismissed`), and so
+is the same item twice or a document or section with the other inside it
+(`notlink.never-listed`): `plumb related` never lists those. Mention readers ignore related records (they are never
+unused); `--prune` removes one only when an address no longer resolves. `plumb related` reads
+the file like `impact`: a malformed line makes the result incomplete, never an error. plumb
+0.1.7 and earlier do not know the `related` kind and read such a line as malformed
+(`notlinks.malformed`, exit 5 for `mentions`, `status` and `notlink`): upgrade every plumb that
+reads the repository before writing one.
+
 A record is reviewed in the diff like a mention marker. Never record a real dependency as not a
 link: declare the reference instead.
 

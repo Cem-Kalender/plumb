@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/AnchorResult"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "AnchorResult": {
+      "description": "data-model.md `AnchorResult` (contracts/json.md `anchor`).",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "`<id>#<anchor>`; `null` on refusal; always present.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The file of the heading (absent on refusal).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line": {
+          "description": "The anchor marker's line (absent on refusal).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "created": {
+          "description": "`false` when the heading was already anchored (nothing written) or on refusal.",
+          "type": "boolean"
+        },
+        "refused": {
+          "description": "Why nothing was written (absent on success).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnchorRefusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "address",
+        "created"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "AnchorRefusal": {
+      "description": "data-model.md `AnchorResult.refused`: the rule, the location (`null` for an argument that\nnames no place in a file), the value, what to do, and for `anchor.ambiguous-heading` the\ncommand per candidate.",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "description": "`anchor.no-document`, `anchor.no-heading`, `anchor.ambiguous-heading`,\n`anchor.not-a-section`, `anchor.name-required`, `anchor.exists` (010 FR-061, not\nvalidation rules), `anchor.format`, `anchor.duplicate`, `marker.level1` (001 meaning),\nor the rule of a finding the new anchor would introduce.",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "value": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        },
+        "candidates": {
+          "description": "`anchor.ambiguous-heading`: every candidate heading, by line; empty otherwise.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AnchorCandidate"
+          }
+        }
+      },
+      "required": [
+        "rule",
+        "value",
+        "hint",
+        "candidates"
+      ]
+    },
+    "AnchorCandidate": {
+      "description": "One heading of an `anchor.ambiguous-heading` refusal and the command that anchors it.",
+      "type": "object",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "command": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "command"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}

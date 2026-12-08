@@ -15,9 +15,9 @@ and which folders are generated, vendored or throw-away.
 ## 2. Draft the schema
 
 Run `plumb init` in the repository root. It writes `plumb.toml`: one document type per folder
-that holds markdown, `instructions` for the instruction files, fields from the frontmatter keys
-in use, the reference types `requires` (hard) and `see-also` (soft), and exclusions for dot
-folders, git-ignored paths and symbolic links. It lists the groups (each with the
+with markdown, `instructions` for the instruction files, fields from the frontmatter keys in use,
+the reference types `requires` (hard) and `see-also` (soft), and exclusions for dot folders,
+git-ignored paths and symbolic links. It lists the groups (each with the
 `plumb adopt <type> <pattern>` command that gives its files an ID), the exclusions and the next
 steps. When a `plumb.toml` already exists in a parent directory, `plumb init` refuses: work in
 that corpus instead, or run `plumb init --root .` to start a separate corpus here and add this
@@ -29,7 +29,7 @@ folder (`"<folder>/**"`) to the `exclude` list of the parent's `[corpus]`, so th
 - On exit 5: a file could not be read or is not UTF-8. Fix or exclude it (the error names it),
   then edit the draft, or delete `plumb.toml` and run `plumb init` again.
 
-At any point, run `plumb status`: it names the next step and the command for it.
+At any point, run `plumb status`: it names the next step and its command.
 
 ## 3. Decide the draft
 
@@ -54,7 +54,7 @@ their own folder (`[mentions] path_roots`), defined terms (`[terms]`), and stric
 (`unresolved_paths`).
 
 Keep `.claude/**` and `.agents/**` out of the corpus (in `exclude`): `plumb plugin` writes there
-and refuses with `plugin-in-corpus` when those files are part of the knowledge base.
+and refuses with `plugin-in-corpus` when they are in the corpus.
 
 ## 4. IDs for every file
 
@@ -86,8 +86,8 @@ ID, until every file has one.
 
 ## 5. Validate until clean
 
-Run `plumb validate` and fix every finding until it reports none. Each finding names the file,
-the line, the rule and a fix.
+Run `plumb validate` and fix every finding until none is left; each names the file, the line,
+the rule and a fix.
 
 ## 6. Link the documents
 
@@ -99,7 +99,8 @@ document, section or path:
 A line of kind `unresolved` or `undefined` can only be rejected. Resolve an ambiguous path with
 `/`, `./` or a mention marker in the same block.
 
-Delete `review.jsonl` once it is applied; it is not part of the knowledge base.
+Delete `review.jsonl` once it is applied; it is not part of the knowledge base. For relations the
+text does not state, follow `plumb skill discover`.
 
 ## 7. Lock
 
@@ -108,17 +109,17 @@ checked against it.
 
 ## 8. Connect the agent
 
-Restart an MCP server for plumb that was started before `plumb init`: its instructions are fixed
-when it starts. Then run `plumb plugin --project`. For Claude Code it writes a plugin (hooks
-after each edit and at the end of a turn, the MCP server, and the repository's own skill,
-generated from `plumb.toml`) and the repository settings that enable it for everyone; plain
-`plumb plugin` writes only the plugin folder, which Claude Code does not load by itself. Run
+Restart a plumb MCP server started before `plumb init`: its instructions are fixed at startup.
+Then run `plumb plugin --project`. For Claude Code it writes a plugin (hooks after each edit and
+at the end of a turn, the MCP server, and the repository's own skill, generated from
+`plumb.toml`) and the repository settings that enable it for everyone; plain `plumb plugin`
+writes only the plugin folder, which Claude Code does not load by itself. Run
 `plumb plugin --project --host all` instead to connect every host plumb knows.
 
 For an agent host that `plumb plugin --host` does not know (an unknown value lists the known
-ones), copy the output of `plumb skill edit` into the instruction file that host reads at the
-start of every session. Without hooks nothing stops that agent from finishing with open items,
-so CI (step 9) is the backstop.
+ones), copy the output of `plumb skill edit` into the instruction file that host reads at every
+session start. Without hooks nothing stops that agent from finishing with open items, so CI
+(step 9) is the backstop.
 
 ## 9. CI
 
@@ -130,7 +131,7 @@ knowledge base inconsistent or the lock out of date fails the build.
 ## 10. Skills for every session
 
 Run `plumb skill --install`. It writes plumb's skills (`plumb-onboard`, `plumb-relate`,
-`plumb-edit`, `plumb-maintain`) into the user-level skill folders of the agent hosts plumb knows,
-so every session in every repository has them. From now on, follow `plumb-edit` for every change
-to a document and `plumb-maintain` for schema changes, upgrades and CI (without the installed
-skills: `plumb skill edit`, `plumb skill maintain`).
+`plumb-discover`, `plumb-edit`, `plumb-maintain`) into the user-level skill folders of the agent
+hosts plumb knows, so every session in every repository has them. From now on, follow
+`plumb-edit` for every change to a document and `plumb-maintain` for schema changes, upgrades
+and CI (without the installed skills: `plumb skill edit`, `plumb skill maintain`).

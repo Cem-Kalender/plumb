@@ -4,7 +4,7 @@ plumb ships two hook adapters for Claude Code (spec FR-031–FR-033, contracts/c
 
 - `plumb hook claude post-edit` (PostToolUse): after the agent edits a knowledge file, it gets
   the impact of that edit as context — the findings in the edited file first, then the dependents
-  to review.
+  to review — ending with one pointer line per edited document with a usable ID (below).
 - `plumb hook claude stop` (Stop): the completion check, with three outcomes (below). The agent
   cannot finish while a dependent is unresolved or a file it changed has a validation finding it
   has not escalated; it can finish when everything open is escalated to the user; when nothing
@@ -157,7 +157,8 @@ it still needs a manual check.
 ## Truncation
 
 Claude Code caps hook text at 10,000 characters. plumb caps its text at 9,000, cutting at whole
-entries, and then always ends with a line such as:
+entries, and then always ends with a line such as (in the post-edit text, followed only by the
+[pointer lines](#semantic-candidates-pointer)):
 
 ```text
 plumb: list truncated, 37 more entries omitted. Full list: plumb impact --changed rules/payment-terms.md
@@ -169,6 +170,32 @@ block are never cut. The waiting-on-the-user message is capped the same way.
 Every list is capped the same way — the findings of the edited file, the dependents, and the
 errors when several files cannot be read — and the truncation line names the command for each
 list that was cut (`plumb validate`, `plumb impact --changed <file>`, `plumb stale`).
+
+## Semantic candidates pointer
+
+The post-edit text ends, for each edited document with a usable ID (declared once), in the order
+the files were edited, with one advisory line naming the command that ranks the sections the
+document may depend on without naming them, and the skill that says how to judge them:
+
+```text
+Semantic candidates: `plumb related policy-retention` (skill `discover`).
+```
+
+The line is static text: the hook computes no candidate (no index, no ranking). It comes after
+the capped text, after any truncation line, and the cap keeps room for it, so the whole text stays
+within 9,000 characters (a text near the cap may keep fewer entries than without the line). When
+the lines would take more than a quarter of the cap (an edit of many documents at once), one line
+replaces them:
+
+```text
+Semantic candidates: `plumb related <id>` for each of the 40 edited documents (skill `discover`).
+```
+
+(A single document whose line alone is that long gets `for the one edited document`.)
+
+A file without a usable ID gets no line, and an edit that touches no corpus file stays silent.
+The exit code and the decision are unchanged. Every host's post-edit hook ends with the same lines
+([hosts.md](hosts.md#post-edit-text)).
 
 **Corpus errors come first.** The post-edit hook loads the corpus before it looks at the edited
 path, so while the corpus cannot be loaded (an invalid `plumb.toml`, an unreadable file), even an

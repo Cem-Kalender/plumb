@@ -67,6 +67,13 @@ fn generated() -> Vec<(String, String)> {
     };
     let mut v = vec![
         ("ack", pretty(schema_for!(Envelope<AckResult>))),
+        // 010 US1: `plumb anchor`.
+        (
+            "anchor",
+            pretty(schema_for!(
+                Envelope<plumb_core::edit::anchor::AnchorResult>
+            )),
+        ),
         // 009 US2: `plumb adopt`.
         (
             "adopt",
@@ -139,6 +146,15 @@ fn generated() -> Vec<(String, String)> {
     v
 }
 
+/// Schemas of output types outside plumb-core (010 research R1: the advisory crate), each
+/// checked by its own crate's test.
+const OTHER_CRATES: &[&str] = &[
+    // crates/plumb-related/tests/json_schema.rs
+    "related.schema.json",
+    // crates/plumb-related/tests/json_schema.rs (010 US4)
+    "sections.schema.json",
+];
+
 #[test]
 fn committed_schemas_match_the_output_types() {
     let dir = dir();
@@ -153,6 +169,7 @@ fn committed_schemas_match_the_output_types() {
         .unwrap_or_else(|e| panic!("schemas/ is missing ({e}); run with PLUMB_UPDATE_SCHEMAS=1"))
         .map(|e| e.unwrap().file_name().into_string().unwrap())
         .filter(|n| n.ends_with(".schema.json"))
+        .filter(|n| !OTHER_CRATES.contains(&n.as_str()))
         .collect();
     on_disk.sort();
     let names: Vec<String> = want.iter().map(|(n, _)| n.clone()).collect();

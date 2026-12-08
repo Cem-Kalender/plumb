@@ -3015,3 +3015,148 @@ fn sweep_008() {
         assert_eq!(&written[0], w);
     }
 }
+
+/// 010 Polish (T030; spec FR-062, SC-007): `related` (document, section and file-path subjects,
+/// `--limit`), `related --all`, `sections` (all, by ID, by path) and `anchor` in both formats, on
+/// `semantic-related`, `semantic-anchor`, `semantic-gold` and the generated corpus with mentions
+/// (`plumb_fixtures::with_mentions(1, 300)`): exit code and output identical under shuffled
+/// listings and 1/8 threads. `anchor` (a success, an existing anchor, an ambiguous heading, a
+/// derived name in another fixture) and `notlink --related` run on a fresh copy per variant, and
+/// the bytes they write must be identical too.
+#[test]
+fn sweep_010() {
+    use common::{ShuffledLister, run_cli};
+    use plumb::fs::{Lister, WalkdirLister};
+    let generated = tempfile::tempdir().unwrap();
+    {
+        let g = plumb_fixtures::with_mentions(1, 300);
+        let write = |rel: &str, text: &str| {
+            let p = generated.path().join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        };
+        for (p, c) in &g.files {
+            write(p, c);
+        }
+        write("plumb.toml", &g.schema);
+    }
+    let first_rule = |dir: &std::path::Path| -> String {
+        let mut rules: Vec<_> = std::fs::read_dir(dir.join("rules"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        rules.sort();
+        let text = std::fs::read_to_string(&rules[0]).unwrap();
+        text.lines()
+            .find_map(|l| l.strip_prefix("id: "))
+            .unwrap()
+            .to_string()
+    };
+    let rule = first_rule(generated.path());
+    let reads: Vec<(std::path::PathBuf, Vec<&str>)> = vec![
+        (
+            fixture_dir("semantic-related"),
+            vec!["related", "proc-archive"],
+        ),
+        (
+            fixture_dir("semantic-related"),
+            vec!["related", "note-canal#moorings"],
+        ),
+        (
+            fixture_dir("semantic-related"),
+            vec!["related", "--limit", "3", "policies/backup.md"],
+        ),
+        (
+            fixture_dir("semantic-related"),
+            vec!["related", "nothing-here"],
+        ),
+        (fixture_dir("semantic-related"), vec!["related", "--all"]),
+        (
+            fixture_dir("semantic-related"),
+            vec!["related", "--all", "--limit", "5"],
+        ),
+        (fixture_dir("semantic-related"), vec!["sections"]),
+        (
+            fixture_dir("semantic-related"),
+            vec!["sections", "policy-backup", "notes/quay.md"],
+        ),
+        (
+            fixture_dir("semantic-related"),
+            vec!["sections", "policy-retention#retention-periods"],
+        ),
+        (fixture_dir("semantic-anchor"), vec!["sections"]),
+        (fixture_dir("semantic-gold"), vec!["related", "--all"]),
+        (fixture_dir("semantic-gold"), vec!["sections"]),
+        (generated.path().to_path_buf(), vec!["related", &rule]),
+        (generated.path().to_path_buf(), vec!["related", "--all"]),
+        (generated.path().to_path_buf(), vec!["sections"]),
+    ];
+    for (dir, args) in &reads {
+        for fmt in ["text", "json"] {
+            let mut all = vec!["--format", fmt];
+            all.extend_from_slice(args);
+            assert_deterministic(&all, dir);
+        }
+    }
+    // Writes: output and every written byte, each variant on a fresh copy.
+    // (fixture, arguments, exit code): created, already anchored, ambiguous, created, recorded.
+    let writes: [(&str, &[&str], i32); 5] = [
+        (
+            "semantic-anchor",
+            &["anchor", "policy-retention", "Retention periods"],
+            0,
+        ),
+        (
+            "semantic-anchor",
+            &["anchor", "policy-retention", "Retention"],
+            0,
+        ),
+        (
+            "semantic-anchor",
+            &["anchor", "policy-retention", "Exceptions"],
+            1,
+        ),
+        (
+            "semantic-related",
+            &["anchor", "policy-retention", "Offsite copies"],
+            0,
+        ),
+        (
+            "semantic-related",
+            &[
+                "notlink",
+                "proc-archive",
+                "policy-backup",
+                "--related",
+                "--reason",
+                "same words, unrelated",
+            ],
+            0,
+        ),
+    ];
+    for (fixture, args, code) in writes {
+        for fmt in ["text", "json"] {
+            let mut all = vec!["--format", fmt];
+            all.extend_from_slice(args);
+            let run = |lister: &dyn Lister, threads: usize| {
+                let dir = tempfile::tempdir().unwrap();
+                copy_dir(&fixture_dir(fixture), dir.path());
+                let out = run_cli(&all, dir.path(), lister, Some(threads));
+                (out.code, out.stdout, out.stderr, tree(dir.path()))
+            };
+            let base = run(&WalkdirLister, 1);
+            assert_eq!(base.0, code, "{fixture} {all:?}: {}", base.1);
+            for (lister, threads) in [
+                (&ShuffledLister { seed: 0x9e37_79b9 } as &dyn Lister, 8),
+                (&ShuffledLister { seed: 42 }, 1),
+                (&WalkdirLister, 8),
+            ] {
+                assert_eq!(
+                    run(lister, threads),
+                    base,
+                    "{fixture} {all:?} ({threads} threads)"
+                );
+            }
+        }
+    }
+}

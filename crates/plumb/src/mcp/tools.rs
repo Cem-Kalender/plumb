@@ -91,7 +91,7 @@ struct Spec {
     filter_text: bool,
 }
 
-const SPECS: [Spec; 17] = [
+const SPECS: [Spec; 20] = [
     Spec {
         name: "status",
         command: "status",
@@ -257,6 +257,21 @@ const SPECS: [Spec; 17] = [
         narrow: "run the command below",
         filter_text: false,
     },
+    // 010 US1 (FR-007): `plumb anchor`.
+    Spec {
+        name: "anchor",
+        command: "anchor",
+        params: &[
+            ("scope", Kind::Str, true),
+            ("heading", Kind::Str, true),
+            ("line", Kind::Count, false),
+            ("anchor", Kind::Str, false),
+        ],
+        write: true,
+        lists: &[],
+        narrow: "run the command below",
+        filter_text: false,
+    },
     Spec {
         name: "lock",
         command: "lock",
@@ -356,6 +371,8 @@ const SPECS: [Spec; 17] = [
             ("reason", Kind::Str, false),
             ("prune", Kind::Bool, false),
             ("normalize", Kind::Bool, false),
+            // 010 US3: `--related`.
+            ("related", Kind::Bool, false),
         ],
         write: true,
         lists: &[
@@ -363,6 +380,35 @@ const SPECS: [Spec; 17] = [
             list("pruned", TextMap::Always),
         ],
         narrow: "run the command below",
+        filter_text: false,
+    },
+    // 010 US3 (contracts/cli.md "MCP tools"): `subject` or `all: true`; both or neither is
+    // the command's own `related.usage` (exit 2). `limit` cuts `entries` or `pairs`.
+    Spec {
+        name: "related",
+        command: "related",
+        params: &[
+            ("subject", Kind::Str, false),
+            ("all", Kind::Bool, false),
+            ("limit", Kind::Limit, false),
+        ],
+        write: false,
+        lists: &[
+            list("entries", TextMap::Always),
+            list("pairs", TextMap::Always),
+        ],
+        narrow: "call related with a larger `limit`",
+        filter_text: false,
+    },
+    // 010 US4 (contracts/cli.md "MCP tools"): `targets` narrows to documents; `segments` is cut
+    // by the result cap like every list.
+    Spec {
+        name: "sections",
+        command: "sections",
+        params: &[("targets", Kind::StrList, false)],
+        write: false,
+        lists: &[list("segments", TextMap::Always)],
+        narrow: "call sections with fewer `targets`",
         filter_text: false,
     },
     // 003 US3: the profile is cut by its own rule (pairs inside each reference type, then
@@ -565,13 +611,24 @@ fn check<'a>(spec: &Spec, args: &'a Map<String, Value>) -> Result<Args<'a>, BadA
     if spec.name == "notlink" {
         let has = |k: &str| args.contains_key(k);
         let on = |k: &str| args.get(k).and_then(Value::as_bool).unwrap_or(false);
-        let record = ["from", "to", "text", "reason"];
-        let any = record.iter().any(|k| has(k));
+        // 010 US3: `related: true` records a pair without `text`.
+        let record: &[&str] = if on("related") {
+            &["from", "to", "reason"]
+        } else {
+            &["from", "to", "text", "reason"]
+        };
+        let any = on("related") || record.iter().any(|k| has(k));
         let modes = usize::from(any) + usize::from(on("prune")) + usize::from(on("normalize"));
         if modes != 1 {
             return Err(bad(
                 "prune",
-                "give `from`, `to`, `text` and `reason` (one record), or `prune: true`, or `normalize: true`".into(),
+                "give `from`, `to`, `text` and `reason` (one record), or `from`, `to`, `reason` and `related: true`, or `prune: true`, or `normalize: true`".into(),
+            ));
+        }
+        if on("related") && has("text") {
+            return Err(bad(
+                "text",
+                "`text` does not apply with `related: true`".into(),
             ));
         }
         if any && let Some(k) = record.iter().find(|k| !has(k)) {
@@ -785,6 +842,15 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
                 vec!["notlink".to_string(), "--prune".to_string()]
             } else if a.flag("normalize") {
                 vec!["notlink".to_string(), "--normalize".to_string()]
+            } else if a.flag("related") {
+                vec![
+                    "notlink".to_string(),
+                    "--related".to_string(),
+                    format!("--reason={}", s("reason")),
+                    "--".to_string(),
+                    s("from"),
+                    s("to"),
+                ]
             } else {
                 vec![
                     "notlink".to_string(),
@@ -820,6 +886,17 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             vec!["rename-id".into(), "--".into(), s("old"), s("new")],
             vec!["validate".into()],
         ),
+        "anchor" => {
+            let mut argv = vec!["anchor".to_string()];
+            if let Some(n) = a.0.get("line").and_then(Value::as_u64) {
+                argv.push(format!("--line={n}"));
+            }
+            if let Some(x) = a.str("anchor") {
+                argv.push(format!("--anchor={x}"));
+            }
+            argv.extend(["--".to_string(), s("scope"), s("heading")]);
+            (argv, vec!["validate".into()])
+        }
         "lock" => (vec!["lock".into()], vec!["lock".into(), "--check".into()]),
         "coverage" => {
             let mut opts = selector_args("from", a.0.get("from"));
@@ -877,6 +954,39 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             {
                 argv.push(t.to_string());
                 words.push(shell_word(t));
+            }
+            (argv, words)
+        }
+        "sections" => {
+            let mut argv = vec!["sections".to_string()];
+            let mut words = argv.clone();
+            argv.push("--".to_string());
+            for t in
+                a.0.get("targets")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+            {
+                // The printed command ends its options with `--` too, before the first target.
+                if words.len() == 1 {
+                    words.push("--".to_string());
+                }
+                argv.push(t.to_string());
+                words.push(shell_word(t));
+            }
+            (argv, words)
+        }
+        "related" => {
+            let mut argv = vec!["related".to_string()];
+            let mut words = argv.clone();
+            if a.flag("all") {
+                argv.push("--all".into());
+                words.push("--all".into());
+            }
+            if let Some(subject) = a.str("subject") {
+                argv.extend(["--".to_string(), subject.to_string()]);
+                words.extend(["--".to_string(), shell_word(subject)]);
             }
             (argv, words)
         }
@@ -1252,6 +1362,44 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 None,
             ),
             "notlink" => ("none", "Done; plumb.notlinks is up to date.".into(), None),
+            "related" if code == 1 => (
+                "fix-error",
+                "No such subject: see `result.refused.hint`, then call related again with a document ID, a section address or a corpus file path.".into(),
+                None,
+            ),
+            "related" if len("entries") + len("pairs") == 0 => {
+                ("none", "No candidates to judge.".into(), None)
+            }
+            "related" => (
+                "review",
+                "Judge each entry by the skill `discover` (read both texts): link a real dependency with link (run `anchor_command` first when `address` is null), reject the others with notlink `related: true` and a reason.".into(),
+                None,
+            ),
+            "sections" if code == 1 => (
+                "fix-error",
+                "No such document: see `result.refused.hint`, then call sections again with document IDs or corpus file paths.".into(),
+                None,
+            ),
+            "sections" => (
+                "none",
+                "Index each segment's `prose` by its `address` (or `within` and `heading` when `address` is null) in your retriever; judge what it returns by the skill `discover`, then link it with link (run `anchor_command` first when `address` is null).".into(),
+                None,
+            ),
+            "anchor" if code == 1 => (
+                "fix-error",
+                "The anchor call was refused: see `result.refused` (its `hint`, or the command per heading in `candidates`), then call anchor again.".into(),
+                None,
+            ),
+            "anchor" if r["created"] == true => (
+                "none",
+                "Anchored: `result.address` is the section's address; use it with link.".into(),
+                None,
+            ),
+            "anchor" => (
+                "none",
+                "Already anchored: `result.address` is the section's address; nothing was written.".into(),
+                None,
+            ),
             "new" | "link" | "rename_id" if code == 1 => (
                 "fix-error",
                 format!(

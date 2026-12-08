@@ -5,16 +5,16 @@
 Use this skill to connect the documents of a knowledge base: when a document is new, when text
 names another document without a reference, after importing material, and to find gaps. plumb
 never infers a relation. Every reference is a decision you declare; plumb then keeps both sides
-consistent.
+consistent. For relations the text does not state, follow `plumb skill discover`.
 
 ## Hard or soft
 
-Every reference has a reference type from `plumb.toml`, and every reference type is hard or soft
-(the repository's own skill lists them and when to use each):
+Every reference has a reference type from `plumb.toml`; each type is hard or soft (the
+repository's own skill lists them and when to use each):
 
 - hard: the source derives from the target (a number, a condition, a step order). When the
   target changes, `plumb stale` lists the source for review.
-- soft: the source only points to the target. It never makes anything stale.
+- soft: the source only points to the target and never makes anything stale.
 
 When you cannot rule out that a change in the target makes the source wrong, choose hard.
 
@@ -30,8 +30,7 @@ elsewhere in the target document then makes nothing stale.
 
 `plumb mentions` lists text that names a document, a section or a corpus file (an ID, a path in a
 code span or link, and what the next section configures) without a reference;
-`plumb mentions <file or id>` narrows the list to one file or document. For each mention, choose
-one:
+`plumb mentions <file or id>` narrows it to one file or document. For each mention, choose one:
 
 - a reference, with `plumb link` as above, when the text depends on or refers to the item;
 - a plain mention: write `<!-- plumb:mention <target> -->` after the text on the same line
@@ -57,10 +56,10 @@ Delete `review.jsonl` once it is applied; it is not part of the knowledge base.
 
 ## Make plumb find more relations
 
-Without configuration, plumb finds IDs, section addresses and the paths of corpus files in code
-spans and links. Where documents cite each other by name, by a section title, by a defined term
-or by a numbered key, add what applies to `plumb.toml` (one `[mentions]` table holds all its
-keys), then run `plumb validate` (exit 3 names a wrong key), `plumb mentions` to decide the new
+Without configuration, plumb finds IDs, section addresses and corpus file paths in code spans
+and links. Where documents cite each other by name, by a section title, by a defined term or by
+a numbered key, add what applies to `plumb.toml` (one `[mentions]` table holds all its keys),
+then run `plumb validate` (exit 3 names a wrong key), `plumb mentions` to decide the new
 mentions, and `plumb plugin` or `plumb guide` again, so the repository's own skill describes them.
 
 ```toml
@@ -86,7 +85,7 @@ registers = ["docs-rules"]
   field (`string` or `string-list`) on the types that carry it; a value two documents carry is
   never matched.
 - `terms` with `[terms]`: a document lists the terms it defines in that frontmatter field
-  (`defines: [late fee]`); the term elsewhere, in any case, is a mention of that document.
+  (`defines: [late fee]`); the term elsewhere, in any case, mentions that document.
 - `[numberings.<name>]`: a register defines numbered keys that other files cite. `pattern` is
   the key, `registers` the IDs of the documents that define keys: a table row, list item or
   heading that starts with the key. A cited key no register defines is listed as undefined.
@@ -110,11 +109,11 @@ registers = ["docs-rules"]
 - `plumb coverage --from <type> --to <type>` lists the documents of the first type whose hard
   references lead, directly or through other documents, to no document of the second type; with
   `--direction downstream`, the ones that no document of the second type depends on (for example
-  rules that no procedure implements). Use it for questions about the whole knowledge base
-  instead of many `plumb impact` calls.
+  rules that no procedure implements). Use it for knowledge-base-wide questions instead of many
+  `plumb impact` calls.
 - `plumb ref-profile` shows, per reference type, which (source type → target type) pairs occur,
-  with counts and examples, and suggests constraints. Look for pairs that should not exist, and
-  propose the suggested constraints to the user; plumb never adds them itself.
+  with counts and examples, and suggests constraints. Look for pairs that should not exist and
+  propose the suggested constraints to the user; plumb never adds them.
 
 After linking, run `plumb validate`, then `plumb check` and `plumb lock`.
 

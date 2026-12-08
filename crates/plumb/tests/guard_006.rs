@@ -344,6 +344,8 @@ fn pre_006_corpora() -> Vec<String> {
                 && !top.is_some_and(|t| t.starts_with("resolution-"))
                 && top != Some("draft-schema")
                 && !top.is_some_and(|t| t.starts_with("resolution-"))
+                // 010: `semantic-*` fixtures are pinned by their own tests.
+                && !top.is_some_and(|t| t.starts_with("semantic-"))
                 && !NEW_CASES_IN_006
                     .iter()
                     .any(|n| r == n || r.starts_with(&format!("{n}/")))

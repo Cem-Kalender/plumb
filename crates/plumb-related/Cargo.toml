@@ -1,0 +1,33 @@
+[package]
+name = "plumb-related"
+description = "Advisory semantic candidates for plumb (related, sections); outside the deterministic core's results"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[features]
+# Generates `schemas/related.schema.json` (tests/json_schema.rs), as plumb-core's feature does.
+json-schema = ["dep:schemars", "plumb-core/json-schema"]
+
+# 010 research R1: this crate depends on plumb-core, never the other way round, so no core
+# result (validate, graph, impact, lock, stale, status, hooks) can call it. Only the CLI's
+# `related` and `sections` commands and their MCP tools use it (boundary_010.rs).
+[dependencies]
+plumb-core.workspace = true
+serde.workspace = true
+# 010 research R6: parallel tokenization per file, merged in path order.
+rayon.workspace = true
+schemars = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+# Instruction-count benchmarks (the merge gate; Linux with Valgrind only; 010 T029).
+gungraun.workspace = true
+plumb-fixtures.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "instructions"
+harness = false

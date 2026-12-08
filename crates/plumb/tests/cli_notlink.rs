@@ -889,3 +889,217 @@ fn rename_id_rewrites_records() {
     assert_eq!(out.code, 0);
     assert!(!out.stdout.contains("plumb.notlinks"));
 }
+
+/// 010 T018 (spec FR-024, FR-060, D2; research R9): `notlink <a> <b> --related --reason <why>`
+/// writes a `related` record (`kind`, no `text`), sorted with the others; both addresses must
+/// resolve (`notlink.unknown`, exit 1); `--text` with `--related` is a usage error (exit 2).
+#[test]
+fn related_record_is_added_sorted_and_refused_when_unknown() {
+    const RELATED: &str = "{\"from\":\"policies-access\",\"to\":\"def-glossary\",\"kind\":\"related\",\"reason\":\"same topic, no dependency\"}";
+    let dir = corpus("notlinks-basic");
+    let out = plumb(
+        &[
+            "--format",
+            "json",
+            "notlink",
+            "policies-access",
+            "def-glossary",
+            "--related",
+            "--reason",
+            "same topic, no dependency",
+        ],
+        dir.path(),
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        json_of(&out)["result"],
+        json!({
+            "added": [{
+                "from": "policies-access",
+                "to": "def-glossary",
+                "kind": "related",
+                "reason": "same topic, no dependency"
+            }],
+            "pruned": [],
+            "normalized": false,
+            "refused": null,
+            "notlinks_problems": []
+        })
+    );
+    // `policies-access` sorts before `policies-access#scope`: the record comes first.
+    assert_eq!(
+        read(dir.path(), "plumb.notlinks"),
+        lines(&[H, RELATED, ACCESS_PATH, ACCESS_LEDGER, RETENTION_GLOSSARY])
+    );
+
+    // Text output; a section address on one side is accepted.
+    let dir = corpus("notlinks-basic");
+    let out = plumb(
+        &[
+            "notlink",
+            "policies-access#scope",
+            "def-ledger",
+            "--related",
+            "--reason",
+            "both about books",
+        ],
+        dir.path(),
+    );
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        out.stdout,
+        "not related: policies-access#scope and def-ledger — both about books\nplumb notlink: 1 added, 0 pruned\n"
+    );
+
+    // An address that does not resolve: notlink.unknown, exit 1, nothing written.
+    let dir = corpus("notlinks-basic");
+    let before = read(dir.path(), "plumb.notlinks");
+    for (a, b) in [
+        ("policies-access", "def-nothing"),
+        ("policies-access#nowhere", "def-ledger"),
+    ] {
+        let out = plumb(
+            &[
+                "--format",
+                "json",
+                "notlink",
+                a,
+                b,
+                "--related",
+                "--reason",
+                "x",
+            ],
+            dir.path(),
+        );
+        assert_eq!(out.code, 1, "{a} {b}: {}", out.stdout);
+        assert_eq!(
+            json_of(&out)["result"]["refused"]["code"],
+            "notlink.unknown",
+            "{a} {b}"
+        );
+        assert_eq!(read(dir.path(), "plumb.notlinks"), before);
+    }
+    // `--text` with `--related`, or `--related` without both addresses: usage, exit 2.
+    for args in [
+        &[
+            "notlink",
+            "policies-access",
+            "def-ledger",
+            "--related",
+            "--text",
+            "Ledger",
+            "--reason",
+            "x",
+        ][..],
+        &["notlink", "policies-access", "--related", "--reason", "x"][..],
+        &["notlink", "--prune", "--related"][..],
+    ] {
+        let out = plumb(args, dir.path());
+        assert_eq!(out.code, 2, "{args:?}: {}{}", out.stdout, out.stderr);
+        assert_eq!(read(dir.path(), "plumb.notlinks"), before);
+    }
+}
+
+/// 010 T018 (FR-060, research R9): mention readers ignore a `related` record (never an unused
+/// mention record; `mentions` counts unchanged), `--prune` keeps it while both addresses
+/// resolve and removes it once one does not.
+#[test]
+fn related_record_is_ignored_by_mention_readers_and_pruned_only_when_unresolved() {
+    const RELATED: &str = "{\"from\":\"policies-retention#terms\",\"to\":\"policies-backup\",\"kind\":\"related\",\"reason\":\"same topic\"}";
+    let dir = corpus("notlinks-basic");
+    let before = json_of(&plumb(
+        &["--format", "json", "mentions", "--all"],
+        dir.path(),
+    ));
+    // `policies-retention#terms` sorts last: the canonical place is the end (no other record
+    // moves, so the unused records keep their lines).
+    let mut text = read(dir.path(), "plumb.notlinks");
+    text.push_str(RELATED);
+    text.push('\n');
+    std::fs::write(dir.path().join("plumb.notlinks"), &text).unwrap();
+    let after = json_of(&plumb(
+        &["--format", "json", "mentions", "--all"],
+        dir.path(),
+    ));
+    assert_eq!(after, before, "a related record changes no mention output");
+    let out = plumb(&["notlink", "--prune"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert!(read(dir.path(), "plumb.notlinks").contains(RELATED));
+
+    // The backup policy loses its ID: the record names nothing and is pruned.
+    replace(
+        dir.path(),
+        "policies/backup.md",
+        "id: policies-backup",
+        "id: policies-backup-old",
+    );
+    let out = plumb(&["--format", "json", "notlink", "--prune"], dir.path());
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    assert_eq!(
+        json_of(&out)["result"]["pruned"],
+        json!([{"from": "policies-retention#terms", "to": "policies-backup", "kind": "related", "reason": "same topic"}])
+    );
+    assert!(!read(dir.path(), "plumb.notlinks").contains("\"related\""));
+}
+
+/// 010 review 1 (FR-024): `notlink --related` refuses a pair already recorded, in either order
+/// and whatever the reason (`notlink.already-dismissed`, as the mention form), and a pair
+/// `plumb related` can never list: an item with itself, or a document or section with a section
+/// inside it (`notlink.never-listed`). Nothing is written. Two sections of one document are a
+/// pair (a section subject lists its document's other sections).
+#[test]
+fn related_record_refuses_recorded_self_and_contained_pairs() {
+    let dir = corpus("notlinks-basic");
+    let add = |a: &str, b: &str, reason: &str| {
+        plumb(
+            &[
+                "--format",
+                "json",
+                "notlink",
+                a,
+                b,
+                "--related",
+                "--reason",
+                reason,
+            ],
+            dir.path(),
+        )
+    };
+    let out = add("policies-access", "def-glossary", "same topic");
+    assert_eq!(out.code, 0, "{}", out.stdout);
+    let after_first = read(dir.path(), "plumb.notlinks");
+    for (a, b, reason) in [
+        ("policies-access", "def-glossary", "same topic"),
+        ("policies-access", "def-glossary", "another reason"),
+        ("def-glossary", "policies-access", "same topic"),
+        ("def-glossary", "policies-access", "another reason"),
+    ] {
+        let out = add(a, b, reason);
+        assert_eq!(out.code, 1, "{a} {b}: {}", out.stdout);
+        let v = json_of(&out);
+        assert_eq!(
+            v["result"]["refused"]["code"], "notlink.already-dismissed",
+            "{a} {b}"
+        );
+        let msg = v["result"]["refused"]["message"].as_str().unwrap();
+        assert!(msg.contains("already recorded as not related"), "{msg}");
+        assert_eq!(read(dir.path(), "plumb.notlinks"), after_first);
+    }
+    for (a, b) in [
+        ("policies-access", "policies-access"),
+        ("policies-access#scope", "policies-access#scope"),
+        ("policies-access", "policies-access#scope"),
+        ("policies-access#scope", "policies-access"),
+    ] {
+        let out = add(a, b, "x");
+        assert_eq!(out.code, 1, "{a} {b}: {}", out.stdout);
+        assert_eq!(
+            json_of(&out)["result"]["refused"]["code"],
+            "notlink.never-listed",
+            "{a} {b}"
+        );
+        assert_eq!(read(dir.path(), "plumb.notlinks"), after_first);
+    }
+    let out = add("policies-retention#scope", "policies-retention#terms", "x");
+    assert_eq!(out.code, 0, "{}", out.stdout);
+}

@@ -203,6 +203,7 @@ pub(crate) fn dispatch(
             reason,
             prune,
             normalize,
+            related,
         } => commands::notlink::run(
             cli,
             env,
@@ -213,6 +214,7 @@ pub(crate) fn dispatch(
                 reason: reason.as_deref(),
                 prune: *prune,
                 normalize: *normalize,
+                related: *related,
             },
             out,
             err,
@@ -311,6 +313,36 @@ pub(crate) fn dispatch(
             target,
         } => commands::edit::run_link(cli, env, source, ref_type, target, out),
         Command::RenameId { old, new } => commands::edit::run_rename(cli, env, old, new, out),
+        Command::Anchor {
+            scope,
+            heading,
+            line,
+            anchor,
+        } => commands::anchor::run(
+            cli,
+            env,
+            &plumb_core::edit::anchor::AnchorRequest {
+                scope,
+                heading,
+                line: *line,
+                anchor: anchor.as_deref(),
+            },
+            out,
+        ),
+        Command::Related {
+            subject,
+            all,
+            limit,
+        } => commands::related::run(
+            cli,
+            env,
+            subject.as_deref(),
+            *all,
+            limit.map(|n| n as usize),
+            out,
+            err,
+        ),
+        Command::Sections { targets } => commands::sections::run(cli, env, targets, out),
         Command::Guide {
             out: out_arg,
             check,

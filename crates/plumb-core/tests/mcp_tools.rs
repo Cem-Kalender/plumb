@@ -290,7 +290,7 @@ fn expected_inputs() -> Value {
         },
         {
             "name": "notlink",
-            "description": "Records that one mention is not a link, with a reason, so it is no longer suggested. Give `from`, `to` and `text` exactly as `mentions` lists the mention (`source`, `target`, `text`) and the `reason`; or `prune: true` to remove the records that no longer apply after edits; or `normalize: true` to sort plumb.notlinks after a merge. Never to silence a real dependency: link it instead.",
+            "description": "Records that one mention is not a link, with a reason, so it is no longer suggested. Give `from`, `to` and `text` exactly as `mentions` lists the mention (`source`, `target`, `text`) and the `reason`; or `from`, `to`, `reason` and `related: true` to reject a `related` candidate; or `prune: true` to remove the records that no longer apply after edits; or `normalize: true` to sort plumb.notlinks after a merge. Never to silence a real dependency: link it instead.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -299,7 +299,8 @@ fn expected_inputs() -> Value {
                     "text": {"type": "string", "description": "The mention's text, exactly as `text` in mentions."},
                     "reason": {"type": "string", "description": "Why the text is not a link."},
                     "prune": {"type": "boolean", "description": "Remove the records that no longer apply to a mention."},
-                    "normalize": {"type": "boolean", "description": "Rewrite plumb.notlinks in canonical form (after a merge)."}
+                    "normalize": {"type": "boolean", "description": "Rewrite plumb.notlinks in canonical form (after a merge)."},
+                    "related": {"type": "boolean", "description": "Record that `from` and `to` (two addresses that resolve) are not related, with `reason` and without `text`, so `related` no longer lists the pair (either order)."}
                 },
                 "additionalProperties": false
             }
@@ -324,14 +325,57 @@ fn expected_inputs() -> Value {
             }
         },
         {
+            "name": "anchor",
+            "description": "Gives a section an address: the heading with this text in the scope gets an anchor marker, its name derived from the heading text (or `anchor`). Call before linking to or from a section that has no anchor, instead of writing the marker by hand. An existing anchor is reported, never changed; when several headings in the scope have the text, the call is refused with one command per heading (`line`).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "scope": {"type": "string", "description": "A corpus file path, a document ID or a section address `<id>#<anchor>` that contains the heading."},
+                    "heading": {"type": "string", "description": "The heading text, byte for byte (a code span as its content)."},
+                    "line": {"type": "integer", "minimum": 1, "description": "The line the heading starts on, when several headings in the scope have the text."},
+                    "anchor": {"type": "string", "description": "The anchor to use as given (needed when the heading has a letter or digit outside ASCII, or none at all)."}
+                },
+                "required": ["scope", "heading"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "related",
+            "description": "Lists where to read: the sections of other documents most related to `subject` (shared rare words, mentions, keys and terms, shared references, unmet schema constraints), each with its reasons, best first; pairs already linked or rejected with `notlink` `related: true` are left out (counted in `excluded`). Advisory: a reading list, never a link. Judge each entry by the skill `discover`, then link it with `link` (run its `anchor_command` first when `address` is null) or reject it with `notlink` (`related: true`). `all: true` instead of `subject` ranks the strongest unlinked document pairs of the corpus. Never writes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "subject": {"type": "string", "description": "A document ID, a section address `<id>#<anchor>` or a corpus file path."},
+                    "all": {"type": "boolean", "description": "Rank document pairs across the whole corpus instead (no `subject`)."},
+                    "limit": {"type": "integer", "minimum": 1, "description": "At most this many entries per list; the entries left out are counted in `omitted`, and `truncation` says so."}
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "sections",
+            "description": "Exports every section of the documents with an ID (or of `targets`) for an external retriever, such as a host's semantic search or a local embedding model: each with its `address` (or `within` and the `anchor_command` that gives it one), heading path, lines, `prose` (the text `related` ranks) and `signals` (references in and out, mentions, keys, terms). Index `prose` by `address`; judge what the retriever returns by the skill `discover`, then link it with `link`. Files without an ID are listed in `skipped`. Never writes.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "targets": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Only these documents: IDs or corpus-relative file paths."
+                    }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "skill",
-            "description": "Returns one of plumb's workflow skills, the same text as `plumb skill <name>`. Call it with `onboard` when there is no plumb.toml or a tool reports no-corpus: it sets plumb up in the repository. `edit` covers changing documents consistently, `relate` linking them, and `maintain` schema changes, upgrades and CI. Needs no corpus and reads no file.",
+            "description": "Returns one of plumb's workflow skills, the same text as `plumb skill <name>`. Call it with `onboard` when there is no plumb.toml or a tool reports no-corpus: it sets plumb up in the repository. `edit` covers changing documents consistently, `relate` linking them, `discover` finding the links the text does not state, and `maintain` schema changes, upgrades and CI. Needs no corpus and reads no file.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "name": {
                         "type": "string",
-                        "enum": ["onboard", "relate", "edit", "maintain"],
+                        "enum": ["onboard", "relate", "discover", "edit", "maintain"],
                         "description": "The skill to return (plumb skill <name>)."
                     }
                 },
@@ -475,6 +519,9 @@ fn tools_list_on_the_example_schema() {
             "mentions_apply",
             "notlink",
             "ref_profile",
+            "anchor",
+            "related",
+            "sections",
             "skill"
         ]
     );

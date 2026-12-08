@@ -159,10 +159,11 @@ fn shipped_skills() {
     let mut failures = Vec::new();
     for s in plumb_core::skills::list() {
         let body = plumb_core::skills::body(s.name).unwrap();
-        failures.extend(shipped_text::check_text(
-            &format!("skill {}", s.name),
-            &body,
-        ));
+        for m in mentions(&body) {
+            if let Err(e) = check(&m) {
+                failures.push(format!("skill {}: {e}", s.name));
+            }
+        }
         failures.extend(shipped_text::check_text(
             &format!("skill {} description", s.name),
             s.description,
@@ -375,7 +376,7 @@ fn us3_texts() {
         failures.extend(shipped_text::check_text(name, text));
     }
     failures.extend(shipped_text::check_text("check match", skill::CHECK_MATCH));
-    assert_eq!(plumb_core::skills::list().len(), 4);
+    assert_eq!(plumb_core::skills::list().len(), 5);
     assert_clean(failures);
 }
 

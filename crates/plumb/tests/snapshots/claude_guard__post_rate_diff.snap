@@ -4,7 +4,7 @@ expression: "format!(\"{text}{json}\")"
 ---
 == text: exit 0; locks: kb/plumb.lock: absent, plumb.lock: unchanged
 -- stdout
-{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: what changed in rules/late-interest.md since the last lock (old → new):\n- rule-late-interest#rate: old → new text:\n  @@ -2,5 +2,5 @@\n   <!-- plumb:anchor rate -->\n   \n  -Overdue amounts bear interest at 8% per year.\n  +Overdue amounts bear interest at 10% per year.\n   Interest is calculated daily.\n   \nplumb: the edit to rules/late-interest.md changed rule-late-interest, rule-late-interest#rate. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:\ndirect 1 proc-dunning#step-2 (hard) via procedures/dunning.md:10\nCovers declared references only; text that names an item without a reference: plumb mentions."}}
+{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"plumb: what changed in rules/late-interest.md since the last lock (old → new):\n- rule-late-interest#rate: old → new text:\n  @@ -2,5 +2,5 @@\n   <!-- plumb:anchor rate -->\n   \n  -Overdue amounts bear interest at 8% per year.\n  +Overdue amounts bear interest at 10% per year.\n   Interest is calculated daily.\n   \nplumb: the edit to rules/late-interest.md changed rule-late-interest, rule-late-interest#rate. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:\ndirect 1 proc-dunning#step-2 (hard) via procedures/dunning.md:10\nCovers declared references only; text that names an item without a reference: plumb mentions.\nSemantic candidates: `plumb related rule-late-interest` (skill `discover`)."}}
 
 -- stderr
 
@@ -18,7 +18,7 @@ expression: "format!(\"{text}{json}\")"
     "claude": {
       "hookSpecificOutput": {
         "hookEventName": "PostToolUse",
-        "additionalContext": "plumb: what changed in rules/late-interest.md since the last lock (old → new):\n- rule-late-interest#rate: old → new text:\n  @@ -2,5 +2,5 @@\n   <!-- plumb:anchor rate -->\n   \n  -Overdue amounts bear interest at 8% per year.\n  +Overdue amounts bear interest at 10% per year.\n   Interest is calculated daily.\n   \nplumb: the edit to rules/late-interest.md changed rule-late-interest, rule-late-interest#rate. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:\ndirect 1 proc-dunning#step-2 (hard) via procedures/dunning.md:10\nCovers declared references only; text that names an item without a reference: plumb mentions."
+        "additionalContext": "plumb: what changed in rules/late-interest.md since the last lock (old → new):\n- rule-late-interest#rate: old → new text:\n  @@ -2,5 +2,5 @@\n   <!-- plumb:anchor rate -->\n   \n  -Overdue amounts bear interest at 8% per year.\n  +Overdue amounts bear interest at 10% per year.\n   Interest is calculated daily.\n   \nplumb: the edit to rules/late-interest.md changed rule-late-interest, rule-late-interest#rate. 1 direct dependent and 0 transitive dependents to review; update each one that depends on what changed:\ndirect 1 proc-dunning#step-2 (hard) via procedures/dunning.md:10\nCovers declared references only; text that names an item without a reference: plumb mentions.\nSemantic candidates: `plumb related rule-late-interest` (skill `discover`)."
       }
     },
     "truncated": false,

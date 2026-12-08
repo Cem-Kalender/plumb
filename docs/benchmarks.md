@@ -916,3 +916,66 @@ the corpus, so it scans everything by design.
 Result: **pass**. Strict validation costs what `base` costs; `impact` and the post-edit hook
 under the strict configuration stay under the 200 ms budget under load, with a margin of about
 13–46 ms at load 7–15 (the final review measured `impact` at 189 ms at load 7–11 before the fix).
+
+## Semantic linking (010)
+
+### T029 — Polish: gungraun cases and wall clock (2026-12-08)
+
+**Corpus**: `plumb_fixtures::with_mentions(1, 2000)`, the generated 2,000-file corpus with
+`code` fields and mention text (generator seed 1; on disk `plumb-fixtures generate --seed 1
+--files 2000 --mentions --out <dir>`): 7,872 sections, all with a usable ID.
+
+**New gungraun cases** (spec FR-063), each with the corpus built in the benchmark argument:
+
+- `crates/plumb-related/benches/instructions.rs` (new; the `bench-gate` job runs it after
+  plumb-core's, with the same 3% `ir` threshold):
+  - `related_one`: `plumb related rule-access-access-0293` (the first rule in path order),
+    default limit (20 entries of 29; 1 excluded as linked);
+  - `related_all`: `plumb related --all`, default limit (50 pairs of 27,304);
+  - `sections_all`: `plumb sections` of every document (7,872 segments).
+- `crates/plumb-core/benches/instructions.rs`: `anchor_2000`, `plumb anchor
+  rule-access-access-0293 'Retention window'` planning one marker line, with that unanchored
+  heading appended to the rule in the benchmark argument.
+
+Their counts come from the CI `bench-gate` job (Linux, Valgrind); Valgrind is not available on
+the reference machine. The merge base has no plumb-related benchmarks and no `anchor_2000`, so
+the first run records their baselines (the job's existing rule for a missing benchmark).
+
+**Wall clock**, release binary on the corpus on disk, median of 21 runs (minimum in
+parentheses); Apple M5 Pro, 18 cores, rustc 1.100.0, load average 10–11 from parallel builds
+(`plumb validate` took 101–121 ms in the same minutes). `anchor` runs on a fresh copy of the rule
+each time (the heading appended, unanchored):
+
+| Command | Median | Budget (FR-063) |
+|---------|--------|-----------------|
+| `plumb anchor rule-access-access-0293 'Retention window'` | 112.0–136.7 ms | 200 ms |
+| `plumb related rule-access-access-0293` | 183.3–220.7 ms (195.4 ms) | 200 ms |
+| `plumb related --all` | 276.4–324.8 ms | 2 s |
+| `plumb sections` | 193.4–233.5 ms | 2 s |
+| `plumb --format json sections` | 184.8–222.4 ms | 2 s |
+
+On the seed-7 corpus of docs/semantic-linking.md (`--seed 7 --files 2000 --mentions`), same
+load: `related rule-access-asset-0469` 216.6 ms, `related --all` 325.9 ms, `sections` 254.0 ms,
+`validate` 121.1 ms. The US3 and US5 reviews measured `related <id>` at 160–170 ms and
+`related --all` at 250–270 ms on that corpus at a lower load.
+
+Result: `anchor`, `related --all` and `sections` **pass** with a wide margin. `related <one
+subject>` is at the 200 ms budget on this loaded machine: one subject still builds the corpus-wide
+index, mention scan and signals (`rank::Context::build`) before ranking, which costs about as much
+as `validate` again. Its instruction count is now gated, so it cannot grow unnoticed.
+
+**Remeasured after the PR #10 review** (the `matched_ranges` walk given 008's d39ec92 scan
+changes: each character classified once, the document's numberings read once; output
+identical to before over the 142 fixture corpora and this corpus, 430 command runs, 0
+differences). Same machine, load average 8–9, release binary, 25 interleaved runs each:
+
+| Command | Before | After | Budget (FR-063) |
+|---------|--------|-------|-----------------|
+| `plumb related rule-access-access-0293` | 177.6 ms (min 171.5) | 177.4 ms (min 170.5) | 200 ms |
+
+Result: `related <one subject>` **passes** (about 23 ms under the budget at this load). The
+change saves instructions, not measurable wall-clock time: the walk is a small part of building
+the context. The command scales with threads (`RAYON_NUM_THREADS=1`: 452 ms, 4: 205 ms, 18:
+180 ms) and takes about twice `plumb validate` (86 ms), so a loaded machine or few cores can
+push it over 200 ms. Speeding it up needs a different design (for example reusing the
+corpus-wide index across calls), not a local change.

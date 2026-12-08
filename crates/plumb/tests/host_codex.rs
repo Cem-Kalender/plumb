@@ -425,7 +425,14 @@ fn text_identical_to_claude() {
         "claude",
     );
     let two = codex(&p, &[], "post-edit", "post_tool_apply_patch_two_files.json");
-    assert_eq!(text(&two, "codex"), format!("{rt}\n{pt}"));
+    // 010 FR-027: each text ends with its document's pointer line; the joined text keeps the
+    // pointer lines together at its end, in patch order.
+    let pointer =
+        |id: &str| format!("Semantic candidates: `plumb related {id}` (skill `discover`).");
+    let (rp, pp) = (pointer("rule-retention"), pointer("rule-payment-terms"));
+    let rt = rt.strip_suffix(&format!("\n{rp}")).unwrap();
+    let pt = pt.strip_suffix(&format!("\n{pp}")).unwrap();
+    assert_eq!(text(&two, "codex"), format!("{rt}\n{pt}\n{rp}\n{pp}"));
     let stop = codex(&p, &[], "stop", "stop.json");
     assert_eq!(
         host_text("codex", &stop.stdout),
@@ -462,7 +469,16 @@ fn truncation_cap() {
         .as_str()
         .unwrap();
     assert!(text.chars().count() <= 9_000, "{}", text.chars().count());
-    let last = text.lines().last().unwrap();
+    // 010 FR-027: the pointer lines of both documents follow the truncation line.
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines[lines.len() - 2..],
+        [
+            "Semantic candidates: `plumb related rule-retention` (skill `discover`).",
+            "Semantic candidates: `plumb related rule-payment-terms` (skill `discover`)."
+        ]
+    );
+    let last = lines[lines.len() - 3];
     assert!(
         last.starts_with("plumb: list truncated, ")
             && last.ends_with(

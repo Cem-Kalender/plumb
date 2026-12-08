@@ -11,6 +11,36 @@ use super::markers::{LineClass, MarkerKind, plumb_comments};
 use crate::managed_block::{Damage, Style, classify};
 use crate::validate::finding::{Issue, RuleCode};
 
+/// The block containers (blockquote, list, list item, footnote, definition list and its parts)
+/// as a `Tag` pattern: a heading or marker inside one is nested. One set for every pass that
+/// tracks container depth (here and `edit::anchor`'s headings pass).
+macro_rules! container_start {
+    () => {
+        pulldown_cmark::Tag::BlockQuote(_)
+            | pulldown_cmark::Tag::List(_)
+            | pulldown_cmark::Tag::Item
+            | pulldown_cmark::Tag::FootnoteDefinition(_)
+            | pulldown_cmark::Tag::DefinitionList
+            | pulldown_cmark::Tag::DefinitionListTitle
+            | pulldown_cmark::Tag::DefinitionListDefinition
+    };
+}
+pub(crate) use container_start;
+
+/// The ends of [`container_start`]'s containers, as a `TagEnd` pattern.
+macro_rules! container_end {
+    () => {
+        pulldown_cmark::TagEnd::BlockQuote(_)
+            | pulldown_cmark::TagEnd::List(_)
+            | pulldown_cmark::TagEnd::Item
+            | pulldown_cmark::TagEnd::FootnoteDefinition
+            | pulldown_cmark::TagEnd::DefinitionList
+            | pulldown_cmark::TagEnd::DefinitionListTitle
+            | pulldown_cmark::TagEnd::DefinitionListDefinition
+    };
+}
+pub(crate) use container_end;
+
 /// The frontmatter block as found by pulldown-cmark.
 #[derive(Clone, Debug)]
 pub struct FrontmatterBlock {
@@ -765,24 +795,8 @@ pub fn managed_block(src: &str) -> Result<Option<Range<usize>>, (Damage, usize)>
         }
         match event {
             Event::Start(Tag::HtmlBlock) if depth == 0 => html = Some((range.start, String::new())),
-            Event::Start(
-                Tag::BlockQuote(_)
-                | Tag::List(_)
-                | Tag::Item
-                | Tag::FootnoteDefinition(_)
-                | Tag::DefinitionList
-                | Tag::DefinitionListTitle
-                | Tag::DefinitionListDefinition,
-            ) => depth += 1,
-            Event::End(
-                TagEnd::BlockQuote(_)
-                | TagEnd::List(_)
-                | TagEnd::Item
-                | TagEnd::FootnoteDefinition
-                | TagEnd::DefinitionList
-                | TagEnd::DefinitionListTitle
-                | TagEnd::DefinitionListDefinition,
-            ) => depth = depth.saturating_sub(1),
+            Event::Start(container_start!()) => depth += 1,
+            Event::End(container_end!()) => depth = depth.saturating_sub(1),
             _ => {}
         }
     }
@@ -1083,27 +1097,11 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
                 zone = None;
                 inline_html(&html, range.start, lines, &mut out, true);
             }
-            Event::Start(
-                Tag::BlockQuote(_)
-                | Tag::List(_)
-                | Tag::Item
-                | Tag::FootnoteDefinition(_)
-                | Tag::DefinitionList
-                | Tag::DefinitionListTitle
-                | Tag::DefinitionListDefinition,
-            ) => {
+            Event::Start(container_start!()) => {
                 containers += 1;
                 zone = None;
             }
-            Event::End(
-                TagEnd::BlockQuote(_)
-                | TagEnd::List(_)
-                | TagEnd::Item
-                | TagEnd::FootnoteDefinition
-                | TagEnd::DefinitionList
-                | TagEnd::DefinitionListTitle
-                | TagEnd::DefinitionListDefinition,
-            ) => containers = containers.saturating_sub(1),
+            Event::End(container_end!()) => containers = containers.saturating_sub(1),
             Event::Start(_) | Event::Rule | Event::DisplayMath(_) => zone = None,
             _ => {}
         }

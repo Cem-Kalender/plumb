@@ -727,6 +727,7 @@ pub fn apply(corpus: &Corpus, text: &str) -> ApplyRun {
                     to: key.1.clone(),
                     text: key.2.clone(),
                     reason: r.clone(),
+                    kind: None,
                 },
                 ls.clone(),
             )),

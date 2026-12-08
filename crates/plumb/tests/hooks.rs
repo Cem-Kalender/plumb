@@ -104,6 +104,17 @@ fn context(out: &Out) -> String {
         .to_string()
 }
 
+/// 010 FR-027 (research R11): `ctx` ends with the pointer line for the edited document `id`;
+/// returns the text before it (the 0.1.7 text, capped with room for the line). The whole text,
+/// the line included, stays within the cap.
+fn before_pointer(ctx: &str, id: &str) -> String {
+    assert!(ctx.chars().count() <= CAP, "{}", ctx.chars().count());
+    let line = format!("\nSemantic candidates: `plumb related {id}` (skill `discover`).");
+    ctx.strip_suffix(&line)
+        .unwrap_or_else(|| panic!("no pointer line for {id}: {ctx}"))
+        .to_string()
+}
+
 fn reason(out: &Out) -> String {
     let v: serde_json::Value = serde_json::from_str(&out.stdout).unwrap();
     assert_eq!(v["decision"], "block", "{}", out.stdout);
@@ -178,6 +189,7 @@ fn post_edit_truncated() {
         dir.path(),
         &stdin("post-edit.json", dir.path(), &file),
     ));
+    let ctx = before_pointer(&ctx, "rule-fees");
     assert!(ctx.chars().count() <= CAP, "{}", ctx.chars().count());
     let last = ctx.lines().last().unwrap();
     let shown = ctx.lines().filter(|l| l.starts_with("direct ")).count();
@@ -503,6 +515,7 @@ fn json_envelopes() {
     let ctx = v["result"]["claude"]["hookSpecificOutput"]["additionalContext"]
         .as_str()
         .unwrap();
+    let ctx = before_pointer(ctx, "rule-fees");
     assert!(ctx.ends_with(&format!(
         "{omitted} more entries omitted. Full list: plumb impact --changed rules/fees.md"
     )));
@@ -640,6 +653,7 @@ fn post_edit_many_findings_in_the_edited_file() {
         dir.path(),
         &stdin("post-edit.json", dir.path(), &file),
     ));
+    let ctx = before_pointer(&ctx, "rule-payment-terms");
     assert!(ctx.chars().count() <= CAP, "{} chars", ctx.chars().count());
     let shown = ctx
         .lines()
@@ -712,6 +726,7 @@ fn post_edit_shows_old_and_new_text() {
         dir.path(),
         &stdin("post-edit.json", dir.path(), &file),
     ));
+    let ctx = before_pointer(&ctx, "rule-late-interest");
     assert_eq!(
         ctx,
         format!(
@@ -865,6 +880,7 @@ fn post_edit_lists_the_requirements_of_what_changed() {
         dir.path(),
         &stdin("post-edit.json", dir.path(), &file),
     ));
+    let ctx = before_pointer(&ctx, "rule-retention");
     assert_eq!(
         ctx,
         format!(
@@ -890,6 +906,7 @@ fn post_edit_s3_shows_article_3_after_the_dependents() {
         dir.path(),
         &stdin("post-edit.json", dir.path(), &file),
     ));
+    let ctx = before_pointer(&ctx, "rule-payment-terms");
     // 003 T023 (FR-010, contracts/cli.md): the requirement after the dependents, then the
     // inbound mention: `proc-dunning#step-2` names the changed `#standard-term` in its text
     // without a declared reference.
@@ -1311,6 +1328,7 @@ fn post_edit_lists_the_mentions_in_the_edited_file() {
         dir.path(),
         &stdin("post-edit.json", dir.path(), &file),
     ));
+    let ctx = before_pointer(&ctx, "proc-dunning");
     let tail: Vec<&str> = ctx.lines().rev().take(6).collect::<Vec<_>>();
     assert_eq!(
         tail.into_iter().rev().collect::<Vec<_>>(),
@@ -1355,11 +1373,12 @@ fn post_edit_cuts_mention_entries_first() {
             ),
         );
         let file = abs(dir.path(), "rules/payment-terms.md");
-        context(&hook(
+        let ctx = context(&hook(
             "post-edit",
             dir.path(),
             &stdin("post-edit.json", dir.path(), &file),
-        ))
+        ));
+        before_pointer(&ctx, "rule-payment-terms")
     };
     let ctx = edit(&vec!["proc-dunning"; 60].join(" "));
     let plain = edit("No names here.");
@@ -1410,6 +1429,7 @@ fn post_edit_mentions_never_displace_dependents() {
         dir.path(),
         &stdin("post-edit.json", dir.path(), &file),
     ));
+    let ctx = before_pointer(&ctx, "rule-fees");
     assert!(ctx.chars().count() <= CAP);
     assert!(ctx.contains(MENTION_HEAD), "{ctx}");
     assert!(!ctx.contains("- rules/fees.md:"), "{ctx}");

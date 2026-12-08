@@ -3866,6 +3866,209 @@ pub fn innermost_items(parsed: &Parsed, changed: &[Address]) -> BTreeSet<Address
         .collect()
 }
 
+/// 010 research R3 (US3, US4): one range of a text block that the mention scan consumes as an
+/// address, key or path occurrence ([`matched_ranges`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MatchedRange {
+    /// The file of the text block.
+    pub path: RelPath,
+    /// Index of the block in the document's `text_blocks`.
+    pub block: usize,
+    /// Byte range in the block's text. A code span is one `\u{0}` boundary of the block text
+    /// (003 `TextBlock`), so a code span consumed as a whole (008 `code_spans`) or as a path is
+    /// the range of that boundary.
+    pub range: std::ops::Range<u32>,
+    pub kind: MentionKind,
+}
+
+/// 010 research R3: every range of every text block that the mention scan consumes as an
+/// address, key or path occurrence, in every status: reported mentions of any status, the
+/// mentioning document's own items (FR-004), ambiguous and undefined key citations, keys
+/// defined only in documents without a usable ID, ambiguous and unresolved paths, after all of
+/// 008's rules (the same matcher, leftmost-longest, so a name or term that wins a position
+/// keeps it and is not listed). Names and terms are not listed: they stay readable words.
+/// Path occurrences are code spans or link destinations; a destination is not part of any
+/// block text, so only code spans are listed. Documents without a usable ID are not scanned
+/// (they have no mentioning item). Sorted by (path, block, range start). Read-only: no other
+/// output reads it.
+pub fn matched_ranges(corpus: &Corpus, parsed: &Parsed) -> Vec<MatchedRange> {
+    use rayon::prelude::*;
+    let index = MentionIndex::new(corpus, parsed);
+    // Each document on its own (read-only walks of the shared index), in parallel; the sort
+    // below fixes the order whatever the thread count.
+    let mut out: Vec<MatchedRange> = (0..parsed.documents.len())
+        .into_par_iter()
+        .flat_map_iter(|di| {
+            let mut v = Vec::new();
+            let usable = parsed.documents[di]
+                .file_address()
+                .is_some_and(|a| parsed.graph.node(&a).is_some());
+            if usable {
+                index.matched_text(di, &mut v);
+                index.matched_spans(di, &mut v);
+            }
+            v
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        (&a.path, a.block, a.range.start, a.range.end).cmp(&(
+            &b.path,
+            b.block,
+            b.range.start,
+            b.range.end,
+        ))
+    });
+    out
+}
+
+impl MentionIndex<'_> {
+    /// [`matched_ranges`] in the text blocks of document `di`: the walk of
+    /// [`Self::scan_text`], recording each winning address or key range whatever it names.
+    fn matched_text(&self, di: usize, out: &mut Vec<MatchedRange>) {
+        let doc = &self.parsed.documents[di];
+        let mut word = String::new();
+        let mut matched: Vec<(usize, &NameCand<'_>)> = Vec::new();
+        let has_punct = !self.punct_names.is_empty();
+        let has_folded = !self.folded_first.is_empty();
+        // The numberings considered in this document (the same for every block).
+        let numberings = self.applying_numberings(di);
+        for (bi, block) in doc.text_blocks.iter().enumerate() {
+            let text = block.text.as_str();
+            let key_cands = if numberings.is_empty() {
+                Vec::new()
+            } else {
+                self.key_candidates_of(&numberings, text)
+            };
+            let has_keys = !key_cands.is_empty();
+            let mut next_key = 0;
+            let mut here: Vec<(usize, usize)> = Vec::new();
+            // Whether the previous character is a token character, and alphanumeric (each
+            // character is tested once, as in the scan).
+            let (mut prev_token, mut prev_alnum) = (false, false);
+            let mut skip_to = 0;
+            let mut has_item: Option<bool> = None;
+            for (p, c) in text.char_indices() {
+                let c_token = is_token_char(c);
+                let c_alnum = c.is_alphanumeric();
+                let (after_token, after_alnum) = (prev_token, prev_alnum);
+                (prev_token, prev_alnum) = (c_token, c_alnum);
+                if p < skip_to {
+                    continue;
+                }
+                if has_keys {
+                    here.clear();
+                    while next_key < key_cands.len() && key_cands[next_key].0 <= p {
+                        let (start, end, k) = key_cands[next_key];
+                        if start == p {
+                            here.push((k, end));
+                        }
+                        next_key += 1;
+                    }
+                }
+                let token_start = c_token && !after_token;
+                let word_start = c_alnum && !after_alnum;
+                let punct = has_punct && !c_token && self.punct_keys.contains(c);
+                let folded = has_folded && {
+                    let keys = if after_token {
+                        &self.folded_inner_keys
+                    } else {
+                        &self.folded_first_keys
+                    };
+                    if c.is_ascii() {
+                        keys.contains(c.to_ascii_lowercase())
+                    } else {
+                        c.to_lowercase()
+                            .next()
+                            .is_some_and(|l| keys.contains(final_sigma(l)))
+                    }
+                };
+                if !token_start && !word_start && !punct && !folded && here.is_empty() {
+                    continue;
+                }
+                let Some((end, kind, _)) = self.best_at(
+                    di,
+                    block,
+                    p,
+                    (token_start, word_start, punct, after_token),
+                    &here,
+                    (&mut word, &mut matched),
+                ) else {
+                    continue;
+                };
+                skip_to = end;
+                // As the scan: a block without a mentioning item stops at its first match.
+                if !*has_item.get_or_insert_with(|| {
+                    self.mentioning_item(doc, block.start(), block.owner)
+                        .is_some()
+                }) {
+                    break;
+                }
+                if matches!(kind, MentionKind::Address | MentionKind::Key) {
+                    out.push(MatchedRange {
+                        path: doc.path.clone(),
+                        block: bi,
+                        range: p as u32..end as u32,
+                        kind,
+                    });
+                }
+            }
+        }
+    }
+
+    /// [`matched_ranges`] for the code spans of document `di`: a span consumed as a path
+    /// occurrence ([`Self::scan_paths`]: a candidate file, or an unresolved path not matched
+    /// as a whole) or, with `code_spans`, matched as a whole as an address or key
+    /// ([`Self::scan_code_spans`]).
+    fn matched_spans(&self, di: usize, out: &mut Vec<MatchedRange>) {
+        let doc = &self.parsed.documents[di];
+        let code_spans = self.corpus.schema.mentions.code_spans;
+        for span in &doc.code_spans {
+            let whole = if code_spans {
+                self.span_match(di, span).map(|(kind, _)| kind)
+            } else {
+                None
+            };
+            // As the scan: a span naming a corpus file (with or without a usable ID, a self
+            // mention included) is a path ([`Self::span_is_path`]); an unresolved one is, unless
+            // matched as a whole.
+            let path =
+                crate::path_resolution::readings(&self.path_roots, doc.path.as_str(), &span.text)
+                    .is_some_and(|r| {
+                        self.names_corpus_file(&r) || (self.is_unresolved(&r) && whole.is_none())
+                    });
+            let kind = match (path, whole) {
+                (true, _) => MentionKind::Path,
+                (false, Some(k @ (MentionKind::Address | MentionKind::Key))) => k,
+                _ => continue,
+            };
+            // As the scan: a span without a mentioning item reports nothing.
+            if self.mentioning_item(doc, span.at, span.owner).is_none() {
+                continue;
+            }
+            let Some(block) = doc.text_blocks.get(span.block) else {
+                continue;
+            };
+            // The span's boundary: the last `\u{0}` of the block at or before the span's
+            // content (a code span's boundary maps to its opening backtick).
+            let Some(at) = block
+                .text
+                .char_indices()
+                .rev()
+                .find(|&(p, c)| c == '\u{0}' && block.source_offset(p) <= span.at)
+                .map(|(p, _)| p)
+            else {
+                continue;
+            };
+            out.push(MatchedRange {
+                path: doc.path.clone(),
+                block: span.block,
+                range: at as u32..at as u32 + 1,
+                kind,
+            });
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
@@ -3880,6 +4083,138 @@ mod tests {
             c.insert_file(RelPath::new(p).unwrap(), content);
         }
         c
+    }
+
+    /// 010 research R3: the corpus of the `matched_ranges` tests: `register-checks` defines
+    /// `CHK-1`; `policy-tape` and `proc-cold` cite each other, the key, code spans and
+    /// themselves.
+    fn ranges_corpus() -> (Corpus, crate::Parsed) {
+        let schema = "schema_version = 1\n[corpus]\ninclude = [\"**/*.md\"]\n\
+            [doc_types.note]\ndescription = \"Notes.\"\nid_prefix = \"note\"\ndir = \"notes\"\n\
+            [doc_types.policy]\ndescription = \"Policies.\"\nid_prefix = \"policy\"\ndir = \"policies\"\n\
+            [doc_types.proc]\ndescription = \"Procedures.\"\nid_prefix = \"proc\"\ndir = \"procedures\"\n\
+            [doc_types.register]\ndescription = \"Registers.\"\nid_prefix = \"register\"\ndir = \"registers\"\n\
+            [ref_types.cites]\ndescription = \"Cites.\"\nclass = \"soft\"\n\
+            [mentions]\ncode_spans = true\n\
+            [numberings.chk]\ndescription = \"Checks, for example CHK-1.\"\npattern = \"CHK-[0-9]+\"\n\
+            registers = [\"register-checks\"]\n";
+        let mut c = Corpus::new(crate::schema::parse_schema(schema).unwrap());
+        let files = [
+            (
+                "registers/checks.md",
+                "---\nid: register-checks\ntype: register\n---\n# Checks\n\n| Key | Check |\n|-----|-------|\n| CHK-1 | Tape count |\n",
+            ),
+            (
+                "policies/tape.md",
+                "---\nid: policy-tape\ntype: policy\n---\n# Tape\n\nSee proc-cold and CHK-1 for cold storage.\n\nThis is policy-tape itself; also `proc-cold` and `policies/tape.md`.\n",
+            ),
+            (
+                "procedures/cold.md",
+                "---\nid: proc-cold\ntype: proc\n---\n# Cold\n\nCold storage per policy-tape.\n",
+            ),
+        ];
+        for (p, t) in files {
+            c.insert_file(RelPath::new(p).unwrap(), t);
+        }
+        let parsed = c.parse();
+        (c, parsed)
+    }
+
+    /// The consumed texts of `path`: (block text of the range, kind).
+    fn consumed(c: &Corpus, parsed: &crate::Parsed, path: &str) -> Vec<(String, &'static str)> {
+        let doc = parsed
+            .documents
+            .iter()
+            .find(|d| d.path.as_str() == path)
+            .unwrap();
+        super::matched_ranges(c, parsed)
+            .into_iter()
+            .filter(|r| r.path.as_str() == path)
+            .map(|r| {
+                let t = &doc.text_blocks[r.block].text;
+                (
+                    t[r.range.start as usize..r.range.end as usize].to_string(),
+                    r.kind.as_str(),
+                )
+            })
+            .collect()
+    }
+
+    /// 010 T004: an address of another document is consumed.
+    #[test]
+    fn matched_ranges_address() {
+        let (c, p) = ranges_corpus();
+        let got = consumed(&c, &p, "procedures/cold.md");
+        assert_eq!(got, vec![("policy-tape".to_string(), "address")]);
+    }
+
+    /// 010 T004: a key citation is consumed (its words never reach prose).
+    #[test]
+    fn matched_ranges_key() {
+        let (c, p) = ranges_corpus();
+        let got = consumed(&c, &p, "policies/tape.md");
+        assert!(got.contains(&("CHK-1".to_string(), "key")), "{got:?}");
+        // The register's own definition is consumed too (unreported by `mentions`).
+        let reg = consumed(&c, &p, "registers/checks.md");
+        assert_eq!(reg, vec![("CHK-1".to_string(), "key")]);
+    }
+
+    /// 010 T004: a code span holding an ID (008 `code_spans`) and a code span holding a path
+    /// are consumed as their `\u{0}` boundary.
+    #[test]
+    fn matched_ranges_code_span_id() {
+        let (c, p) = ranges_corpus();
+        let doc = p
+            .documents
+            .iter()
+            .find(|d| d.path.as_str() == "policies/tape.md")
+            .unwrap();
+        let ranges: Vec<_> = super::matched_ranges(&c, &p)
+            .into_iter()
+            .filter(|r| r.path.as_str() == "policies/tape.md")
+            .collect();
+        let spans: Vec<(&str, &str)> = ranges
+            .iter()
+            .filter(|r| r.range.len() == 1)
+            .map(|r| {
+                let t = &doc.text_blocks[r.block].text;
+                (
+                    &t[r.range.start as usize..r.range.end as usize],
+                    r.kind.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(spans, vec![("\u{0}", "address"), ("\u{0}", "path")]);
+        // Distinct boundaries, in order.
+        let starts: Vec<u32> = ranges
+            .iter()
+            .filter(|r| r.range.len() == 1)
+            .map(|r| r.range.start)
+            .collect();
+        assert!(starts[0] < starts[1], "{starts:?}");
+    }
+
+    /// 010 T004: a mention of the mentioning document itself (FR-004: consumed, unreported) is
+    /// listed, and every text-block range of the document is in order.
+    #[test]
+    fn matched_ranges_self_mention() {
+        let (c, p) = ranges_corpus();
+        let got = consumed(&c, &p, "policies/tape.md");
+        assert_eq!(
+            got,
+            vec![
+                ("proc-cold".to_string(), "address"),
+                ("CHK-1".to_string(), "key"),
+                ("policy-tape".to_string(), "address"),
+                ("\u{0}".to_string(), "address"),
+                ("\u{0}".to_string(), "path"),
+            ]
+        );
+        // `mentions` reports no self mention.
+        let (all, _) = super::all(&c, &p);
+        assert!(all.iter().all(
+            |m| !(m.path.as_str() == "policies/tape.md" && m.target.as_str() == "policy-tape")
+        ));
     }
 
     /// Principle VI, FR-044 (final review of 008): the strict path check

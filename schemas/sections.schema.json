@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Envelope",
+  "description": "The envelope shared by all commands.",
+  "type": "object",
+  "properties": {
+    "plumb_format": {
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "command": {
+      "type": "string"
+    },
+    "complete": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/SectionsResult"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OutputError"
+      }
+    }
+  },
+  "required": [
+    "plumb_format",
+    "command",
+    "complete",
+    "result",
+    "errors"
+  ],
+  "$defs": {
+    "SectionsResult": {
+      "description": "data-model.md `SectionsResult` (contracts/json.md `sections`).",
+      "type": "object",
+      "properties": {
+        "segments": {
+          "description": "Every segment of the selected documents with a usable ID, by (path, line).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SectionSegment"
+          }
+        },
+        "skipped": {
+          "description": "The selected files without a usable ID (no segments), sorted.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RelPath"
+          }
+        },
+        "refused": {
+          "description": "Why there is no list (`sections.unknown`); absent otherwise.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RelatedRefusal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "segments",
+        "skipped"
+      ]
+    },
+    "SectionSegment": {
+      "description": "data-model.md `Segment` as `plumb sections` exports it.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "id": {
+          "description": "The document ID.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The document type as written (`null` when absent).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "address": {
+          "description": "The segment's address; `null` for an unanchored heading (then `within` and\n`anchor_command` are given).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "within": {
+          "description": "The innermost anchored section or document containing an unanchored heading.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level": {
+          "description": "0 for a head segment, else the heading level.",
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "heading": {
+          "description": "The heading text; `null` for a head segment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "heading_path": {
+          "description": "The heading texts from the document down.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lines": {
+          "description": "First and last line.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "anchor_command": {
+          "description": "The `plumb anchor` command that gives an unanchored heading its address (absent when\n`anchor_name_required`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "anchor_name_required": {
+          "description": "`true` when the unanchored heading has no derived name (a non-ASCII letter or digit, or\nnone): run `plumb anchor --anchor <name>` with a chosen name. Absent otherwise.",
+          "type": "boolean"
+        },
+        "prose": {
+          "description": "The text `plumb related` indexes (spec Terms \"Prose\"), its text blocks joined by `\\n`.",
+          "type": "string"
+        },
+        "signals": {
+          "$ref": "#/$defs/SegmentSignals"
+        }
+      },
+      "required": [
+        "path",
+        "id",
+        "type",
+        "address",
+        "level",
+        "heading",
+        "heading_path",
+        "lines",
+        "anchor_name_required",
+        "prose",
+        "signals"
+      ]
+    },
+    "RelPath": {
+      "description": "A corpus-relative path: `/`-separated, valid UTF-8, no empty, `.` or `..` segments, never\nabsolute (data-model.md `Corpus.files`).",
+      "type": "string"
+    },
+    "SegmentSignals": {
+      "description": "data-model.md `Segment.signals`.",
+      "type": "object",
+      "properties": {
+        "refs_out": {
+          "description": "Declared references from a node this segment holds: the target and the reference type.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefSignal"
+          }
+        },
+        "refs_in": {
+          "description": "Declared references to a node this segment holds: the source and the reference type.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefSignal"
+          }
+        },
+        "mentions": {
+          "description": "The mentions located in the segment (any status), each distinct one once.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MentionSignal"
+          }
+        },
+        "keys": {
+          "description": "The keys the segment cites or defines, as defined.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "terms": {
+          "description": "The terms the segment cites or (the head segment) its document declares.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "refs_out",
+        "refs_in",
+        "mentions",
+        "keys",
+        "terms"
+      ]
+    },
+    "RefSignal": {
+      "description": "One reference end in [`SegmentSignals`].",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "The other end's address.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The reference type.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "type"
+      ]
+    },
+    "MentionSignal": {
+      "description": "One mention in [`SegmentSignals`].",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`address`, `key`, `name`, `term` or `path`.",
+          "type": "string"
+        },
+        "target": {
+          "description": "The mentioned item's address.",
+          "type": "string"
+        },
+        "text": {
+          "description": "The matched text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target",
+        "text"
+      ]
+    },
+    "RelatedRefusal": {
+      "description": "The `related.no-subject` refusal: the rule, the argument as given and what to do.",
+      "type": "object",
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "value",
+        "hint"
+      ]
+    },
+    "OutputError": {
+      "description": "An input or schema error that is not a finding (exit codes 3–5).",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "`schema`, `input`, `lock`, `no-corpus`, `usage`.",
+          "type": "string"
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "key": {
+          "description": "Dotted key in `plumb.toml`, for schema errors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "description": "Stable machine-readable category, for schema errors (e.g. `missing-description`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "cwd": {
+          "description": "002 (FR-030, research R9): the working directory, absolute, on every path error — kind\n`no-corpus`, and `input` or `lock` errors about a path that cannot be found or read (a\ncorpus file or directory, `plumb.acks`, `plumb.escalations`, `plumb.lock`,\n`plumb.snapshot`, an explicit `--baseline` or baseline snapshot); otherwise `null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "resolved": {
+          "description": "002: the path as resolved (absolute) for the same errors, when a path was given or derived.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ]
+    }
+  }
+}
