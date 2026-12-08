@@ -330,13 +330,25 @@ pub struct UnresolvedPath {
     pub text: String,
     /// `dismissed` when a not-a-link record applies (advisory only, FR-013).
     pub status: CitationStatus,
-    /// Advisory: the closest corpus path to the decoded path as written (`hints::closest`), or
-    /// `null`.
+    /// Advisory: the one corpus file (other than the mentioning file) whose trailing path
+    /// components are the decoded written path's, normalised as a reading is (011 FR-010);
+    /// otherwise the closest corpus path to the decoded path as written (`hints::closest`, which
+    /// may be the mentioning file), or `null`. Under `unresolved_paths = "finding"` it is the
+    /// `path.unresolved` finding's `suggestion` (011 FR-011).
     pub hint: Option<String>,
+    /// Advisory (011 FR-010): when 2 or 3 corpus files other than the mentioning file end with
+    /// the written path's components, those files, sorted by path, in addition to `hint`;
+    /// omitted otherwise. Never in a finding.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub matches: Vec<String>,
     /// The `plumb notlink` command that records the path as intentional, with a placeholder for
     /// the reason; `null` under `unresolved_paths = "finding"` (FR-014).
     pub notlink_command: Option<String>,
 }
+
+/// 011 FR-010 (spec Clarifications): the most suffix matches listed as `matches`; with more,
+/// no list.
+const MAX_MATCHES: usize = 3;
 
 /// 006 data-model.md `UndefinedCitation.status`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -772,6 +784,9 @@ pub struct MentionIndex<'a> {
     domain: std::sync::OnceLock<Option<crate::scope::CorpusPatterns>>,
     /// 008 FR-012: the corpus paths for the unresolved paths' hints, built at the first hint.
     path_hints: std::sync::OnceLock<crate::hints::NearIndex>,
+    /// 011 FR-010, FR-013: the corpus paths by file name for the unresolved paths' suffix
+    /// hints, built at the first hint.
+    suffix_hints: std::sync::OnceLock<crate::hints::SuffixIndex<'a>>,
     /// 008 FR-014: `unresolved_paths = "finding"` (records never apply; no notlink command).
     strict_paths: bool,
     /// 008 US3: the regions of every numbering's `binds` (empty without the key).
@@ -1581,6 +1596,7 @@ impl<'a> MentionIndex<'a> {
                 .collect(),
             domain: std::sync::OnceLock::new(),
             path_hints: std::sync::OnceLock::new(),
+            suffix_hints: std::sync::OnceLock::new(),
             strict_paths: config.unresolved_paths == crate::schema::PathRule::Finding,
             bindings,
         }
@@ -1640,23 +1656,52 @@ impl<'a> MentionIndex<'a> {
     }
 
     /// 008 FR-012, FR-013: the output form of an unresolved path, with its status (a
-    /// not-a-link record `(source, path:, text)` applies, advisory only) and its hint.
+    /// not-a-link record `(source, path:, text)` applies, advisory only) and its hint. 011
+    /// FR-010 (research R2 step 4): the corpus files other than the mentioning file that end
+    /// with the decoded written path's components; exactly one is the hint, otherwise the hint
+    /// is 0.1.8's (the closest corpus path by edit distance, which may be the mentioning file),
+    /// and 2 or 3 are also listed as `matches`.
     fn unresolved_path(&self, u: &PathHit) -> UnresolvedPath {
-        let hint = crate::path_resolution::decoded(&u.text).and_then(|d| {
-            self.path_hints
-                .get_or_init(|| crate::hints::NearIndex::new(self.corpus_files.iter().copied()))
-                .near(&d)
-                .first()
-                .map(|h| h.to_string())
-        });
+        let path = &self.parsed.documents[u.doc].path;
+        // An unresolved path always decodes (`readings` decoded it); `None` is no hint.
+        let (hint, matches) = match crate::path_resolution::decoded(&u.text) {
+            None => (None, Vec::new()),
+            Some(d) => {
+                let suffix = self
+                    .suffix_hints
+                    .get_or_init(|| {
+                        crate::hints::SuffixIndex::new(self.corpus_files.iter().copied())
+                    })
+                    .matches(&d, path.as_str());
+                if let [one] = suffix.as_slice() {
+                    (Some((*one).to_string()), Vec::new())
+                } else {
+                    let near = self
+                        .path_hints
+                        .get_or_init(|| {
+                            crate::hints::NearIndex::new(self.corpus_files.iter().copied())
+                        })
+                        .near(&d)
+                        .first()
+                        .map(|h| h.to_string());
+                    let listed = if (2..=MAX_MATCHES).contains(&suffix.len()) {
+                        suffix.iter().map(|p| (*p).to_string()).collect()
+                    } else {
+                        Vec::new()
+                    };
+                    (near, listed)
+                }
+            }
+        };
         UnresolvedPath {
-            path: self.parsed.documents[u.doc].path.clone(),
+            path: path.clone(),
             line: u.line,
             column: u.column,
             source: u.source.clone(),
             text: u.text.clone(),
             status: self.path_status(u),
             hint,
+            matches,
             notlink_command: (!self.strict_paths).then(|| {
                 command(
                     "plumb notlink",

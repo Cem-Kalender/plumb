@@ -303,8 +303,10 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
         ));
     }
     // 008 FR-012: unresolved paths, one line each (a dismissed one, with `--all`, says so).
+    // 011 FR-012: with `matches`, one more line follows.
     for u in &r.unresolved_paths {
         lines.push(unresolved_path_line(u));
+        lines.extend(matches_line(&u.matches));
     }
     // 006 FR-023: records that dismiss nothing (`--all`).
     for u in &r.unused_notlinks {
@@ -321,7 +323,7 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
 }
 
 /// 008 contracts/cli.md: `Unresolved path <path>:<line>:<column> <text> (<source>)[; closest:
-/// <hint>]`, a dismissed one ending in `, not a link`.
+/// <hint>]`, a dismissed one ending in `, not a link` (011: its `matches` are [`matches_line`]).
 pub fn unresolved_path_line(u: &plumb_core::mentions::UnresolvedPath) -> String {
     let mut line = format!(
         "Unresolved path {}:{}:{} {} ({})",
@@ -339,6 +341,21 @@ pub fn unresolved_path_line(u: &plumb_core::mentions::UnresolvedPath) -> String 
         line.push_str(", not a link");
     }
     line
+}
+
+/// 011 contracts/cli.md: `  matches: <path>, <path>[, <path>]`, the `matches` of an unresolved
+/// path (FR-010); none when it has none.
+pub fn matches_line(matches: &[String]) -> Option<String> {
+    (!matches.is_empty()).then(|| {
+        format!(
+            "  matches: {}",
+            matches
+                .iter()
+                .map(|m| esc(m))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    })
 }
 
 /// 008 contracts/cli.md: the candidate paths of an ambiguous path, comma-separated.

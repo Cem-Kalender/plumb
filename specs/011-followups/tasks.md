@@ -154,7 +154,7 @@ corpus with bare file names gets hints.
   block of a host for the file with P3 (the `matches:` line before `or not a link:`), MCP
   `mentions` equal to the CLI JSON, `validate` exit code and `graph` bytes equal before and
   after a `plumb mentions` run on the fixture (FR-011); failing first.
-- [ ] T012 [US2] `crates/plumb-core/src/hints.rs`: `SuffixIndex` (data-model.md
+- [X] T012 [US2] `crates/plumb-core/src/hints.rs`: `SuffixIndex` (data-model.md
   `SuffixIndex.by_name`; operation `matches`, research R2 steps 2–3) with unit tests in the same
   file: the normalisation of `path_resolution::normalize_segments` (spec FR-010): the empty
   component of a leading `/` and `.` components anywhere dropped (`/x/./Eis.md` → `x/Eis.md`); an
@@ -164,7 +164,7 @@ corpus with bare file names gets hints.
   of the mentioning path (suffix matches only), sorted output. No test for undecodable text: an
   unresolved path always decodes (spec FR-011, research R2 step 1), and `unresolved_path` keeps the
   `decoded` `None` branch only as a defensive no-hint.
-- [ ] T013 [US2] `crates/plumb-core/src/mentions.rs`: a `suffix_hints:
+- [X] T013 [US2] `crates/plumb-core/src/mentions.rs`: a `suffix_hints:
   OnceLock<hints::SuffixIndex>` next to `path_hints` in `MentionIndex`, built from
   `corpus_files` at the first hint (FR-013); `MentionIndex::unresolved_path` applies research
   R2 step 4 and data-model.md `UnresolvedPath.hint` (one match → `hint`; otherwise `hint` =
@@ -174,17 +174,17 @@ corpus with bare file names gets hints.
   `crates/plumb-core/src/validate/paths.rs` unchanged: the strict finding already takes
   `hint` as its `suggestion`; covered by `strict_suggestion_is_the_hint` (T010) (FR-010,
   FR-011, row P14).
-- [ ] T014 [US2] `crates/plumb/src/render.rs` `unresolved_path_line` (the `  matches: …` line,
+- [X] T014 [US2] `crates/plumb/src/render.rs` `unresolved_path_line` (the `  matches: …` line,
   contracts/cli.md) and every caller that prints it; `crates/plumb/src/hook/mod.rs`
   unresolved-paths block (the same line before `or not a link:`); `schemas/mentions.schema.json`
   regenerated via `cargo test -p plumb-core --features json-schema` (FR-012).
-- [ ] T015 [US2] Existing goldens whose fixture now gets a suffix hint or `matches` (e.g.
+- [X] T015 [US2] Existing goldens whose fixture now gets a suffix hint or `matches` (e.g.
   `crates/plumb/tests/snapshots/cli_resolution_paths__*`, `cli_resolution_unresolved.rs`
   expectations, host `expected/post_edit_*.out`): updated, each diff only the hint or the
   `matches` line, checked by the reviewer; T001 green unchanged; an older guard whose hash moved
   is re-blessed with the moved (fixture, command) pairs listed in the commit message (research
   R7).
-- [ ] T016 [US2] `docs/mentions.md` "Missing files": the suffix rule (whole components after
+- [X] T016 [US2] `docs/mentions.md` "Missing files": the suffix rule (whole components after
   the lexical normalisation a reading gets: leading `/` and `.` components dropped, an inner `..`
   resolved, a `..` with nothing before it dropped; the mentioning file excluded from suffix
   matches only, the edit-distance hint unchanged; at most 3),

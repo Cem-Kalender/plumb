@@ -100,6 +100,75 @@ impl NearIndex {
     }
 }
 
+/// 011 FR-010 (research R2, data-model.md `SuffixIndex`): corpus paths by file name, for the
+/// suffix hint of an unresolved path. Built once per run, at the first unresolved path.
+pub struct SuffixIndex<'a> {
+    /// File name (last `/` component) → the corpus paths with that name, sorted.
+    by_name: BTreeMap<&'a str, Vec<&'a str>>,
+}
+
+impl<'a> SuffixIndex<'a> {
+    pub fn new<I: IntoIterator<Item = &'a str>>(paths: I) -> SuffixIndex<'a> {
+        let mut by_name: BTreeMap<&'a str, Vec<&'a str>> = BTreeMap::new();
+        for p in paths {
+            crate::work::step(1);
+            by_name
+                .entry(p.rsplit('/').next().unwrap_or(p))
+                .or_default()
+                .push(p);
+        }
+        for v in by_name.values_mut() {
+            v.sort_unstable();
+            v.dedup();
+        }
+        SuffixIndex { by_name }
+    }
+
+    /// The corpus paths, sorted, whose trailing components equal the components of the decoded
+    /// written path `decoded` (normalised by [`suffix_components`]) byte for byte, other than
+    /// `mentioning` (the file that writes the path).
+    pub fn matches(&self, decoded: &str, mentioning: &str) -> Vec<&'a str> {
+        let comps = suffix_components(decoded);
+        let Some(name) = comps.last() else {
+            return Vec::new();
+        };
+        crate::work::lookup(self.by_name.len());
+        let Some(paths) = self.by_name.get(name) else {
+            return Vec::new();
+        };
+        paths
+            .iter()
+            .copied()
+            .filter(|p| {
+                crate::work::step(1);
+                *p != mentioning && {
+                    let mut tail = p.rsplit('/');
+                    comps.iter().rev().all(|c| tail.next() == Some(*c))
+                }
+            })
+            .collect()
+    }
+}
+
+/// 011 FR-010: the components of a decoded written path, normalised lexically as
+/// `path_resolution::normalize_segments` normalises a reading: empty components (the one before
+/// a leading `/`) and `.` components are dropped, and a `..` removes the component before it. A
+/// `..` with no component before it is dropped (where a reading would leave the root: the
+/// written path alone has no base, and its trailing components still name the file).
+pub fn suffix_components(decoded: &str) -> Vec<&str> {
+    let mut out: Vec<&str> = Vec::new();
+    for c in decoded.split('/') {
+        match c {
+            "" | "." => {}
+            ".." => {
+                out.pop();
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 /// Lowercase ASCII letters and digits are kept; every other run of characters becomes one
 /// hyphen; leading and trailing hyphens are dropped (research R6).
 pub fn slugify(text: &str) -> String {
@@ -123,6 +192,67 @@ pub fn slugify(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 011 FR-010: the normalisation of a reading, a `..` with nothing before it dropped.
+    #[test]
+    fn suffix_components_normalise_as_a_reading() {
+        for (written, want) in [
+            ("Eis.md", &["Eis.md"][..]),
+            ("/x/./Eis.md", &["x", "Eis.md"]),
+            ("/concepts/Eis.md", &["concepts", "Eis.md"]),
+            ("x/./Eis.md", &["x", "Eis.md"]),
+            ("./x/Eis.md", &["x", "Eis.md"]),
+            ("x/../Eis.md", &["Eis.md"]),
+            ("a/x/../Eis.md", &["a", "Eis.md"]),
+            ("../Eis.md", &["Eis.md"]),
+            ("./../Eis.md", &["Eis.md"]),
+            ("x/../../Eis.md", &["Eis.md"]),
+        ] {
+            assert_eq!(suffix_components(written), want, "{written}");
+        }
+    }
+
+    /// 011 FR-010: whole components, byte for byte; the mentioning file excluded; sorted.
+    #[test]
+    fn suffix_matches_whole_components() {
+        let paths = [
+            "docs/concepts/Eis.md",
+            "b/Eis.md",
+            "a/Eis.md",
+            "docs/x/Eis.md",
+            "Eis.md",
+            "docs/Glas.md",
+        ];
+        let idx = SuffixIndex::new(paths);
+        // Every file named `Eis.md`, sorted.
+        assert_eq!(
+            idx.matches("Eis.md", "notes/index.md"),
+            [
+                "Eis.md",
+                "a/Eis.md",
+                "b/Eis.md",
+                "docs/concepts/Eis.md",
+                "docs/x/Eis.md"
+            ]
+        );
+        assert_eq!(
+            idx.matches("concepts/Eis.md", "n.md"),
+            ["docs/concepts/Eis.md"]
+        );
+        // Components, not characters.
+        assert!(idx.matches("cepts/Eis.md", "n.md").is_empty());
+        // Case-sensitive.
+        assert!(idx.matches("eis.md", "n.md").is_empty());
+        // The mentioning file is excluded.
+        assert_eq!(idx.matches("x/Eis.md", "docs/x/Eis.md"), Vec::<&str>::new());
+        assert_eq!(idx.matches("x/Eis.md", "n.md"), ["docs/x/Eis.md"]);
+        // Normalised first.
+        assert_eq!(idx.matches("../x/./Eis.md", "n.md"), ["docs/x/Eis.md"]);
+        assert_eq!(idx.matches("/docs/q/../Glas.md", "n.md"), ["docs/Glas.md"]);
+        // A longer written path than any corpus path.
+        assert!(idx.matches("a/b/docs/Glas.md", "n.md").is_empty());
+        assert!(idx.matches("Missing.md", "n.md").is_empty());
+    }
 
     #[test]
     fn closest_rules() {

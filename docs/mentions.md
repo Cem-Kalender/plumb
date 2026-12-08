@@ -144,15 +144,36 @@ unresolved path.
 | `` `./docs/policies.md` ``, only the root has it | unresolved (`./` reads the file's directory only) |
 | `` `README.md` ``, `` `src/main.rs` ``, `` `../../../x.md` `` | nothing (excluded, not `*.md`, outside the root) |
 | a path naming only a corpus file without an ID | nothing (the file exists) |
+| `` `invoicing.md` ``; one corpus file ends with it, `services/billing/docs/guide/invoicing.md` | unresolved, hint `services/billing/docs/guide/invoicing.md` (the one suffix match) |
+| `` `Eis.md` ``; two corpus files end with it, `a/Eis.md` and `b/Eis.md` | unresolved, `matches` both; hint `a/Eis.md` (the closest by edit distance) |
 
 `plumb mentions` lists them in `unresolved_paths` (open ones; `--all` adds dismissed ones),
 sorted by path, line and column, each with its mentioning item, `text` (the path as written),
-`status`, an advisory `hint` (the closest corpus path to the decoded path, or `null`) and the
-`notlink_command`; `counts.unresolved_paths` (open) and `counts.unresolved_dismissed`. Narrowing
-applies by mentioning item; `impact` and `requirements` never list them. Text:
-`Unresolved path <path>:<line>:<column> <text> (<source>); closest: <hint>`. `plumb status`
-counts them in `mentions.unresolved_paths` and its `Paths:` line (never the next step), and the
-post-edit hook lists those of the edited file.
+`status`, an advisory `hint`, advisory `matches` (below) and the `notlink_command`;
+`counts.unresolved_paths` (open) and `counts.unresolved_dismissed`. Narrowing applies by
+mentioning item; `impact` and `requirements` never list them. Text:
+`Unresolved path <path>:<line>:<column> <text> (<source>); closest: <hint>`, followed by
+`  matches: <path>, <path>[, <path>]` when the path has matches. `plumb status` counts them in
+`mentions.unresolved_paths` and its `Paths:` line (never the next step), and the post-edit hook
+lists those of the edited file (the `matches:` line before the entry's `or not a link:` line).
+
+**Hint and matches** (0.1.9, spec 011 US2). A path often names the end of a corpus file: a bare
+file name or a partial path. The written path is decoded (percent-escapes, as above) and
+normalised lexically as a reading is: the leading `/` and `.` components are dropped, an inner
+`..` removes the component before it, and a `..` with nothing before it is dropped (the written
+path alone has no base to leave). Its components are then compared, whole and case-sensitive,
+with the trailing components of every corpus file other than the mentioning file:
+
+- exactly one such file: it is the `hint`;
+- otherwise (none, 2 or 3, more than 3): the `hint` is the closest corpus path to the decoded
+  path by edit distance (at most 2 edits and at most a third of its length; ties in byte order),
+  which may be the mentioning file, or `null`;
+- 2 or 3 such files: they are also listed in `matches`, sorted by path (omitted otherwise, also
+  with more than 3), in addition to the `hint`.
+
+So `concepts/Eis.md` matches `docs/concepts/Eis.md`, but `cepts/Eis.md` does not (components,
+not characters), nor does `eis.md` match `docs/Eis.md` (case). Both are advisory: they never
+resolve the path and never change a status, a count, which findings exist or an exit code.
 
 Fix one by correcting the path (or creating the file). When the path is meant as written (an
 example, a file outside the knowledge base), record it as not a link:
@@ -163,7 +184,8 @@ is `path:`), which can only be rejected (an accept is `review.accept-unresolved`
 **Strict paths.** With `[mentions] unresolved_paths = "finding"` every unresolved path is the
 validation error `path.unresolved` and every ambiguous path (self tie) the error
 `path.ambiguous`, at the occurrence with the path as written as value; `plumb lock` refuses
-them. Such paths cannot be recorded as not a link: `plumb notlink … path:` is refused with
+them. The `path.unresolved` finding's `suggestion` is always the path's `hint` (above); its
+`matches` never enter the finding. Such paths cannot be recorded as not a link: `plumb notlink … path:` is refused with
 `notlink.strict-paths`, `--review` writes no line for them and `--apply` refuses one with
 `review.strict-paths`; `notlink_command` is `null`, and an existing record is unused (validation
 never reads `plumb.notlinks`). The guide then has a `## File paths` section, and the closing
