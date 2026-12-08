@@ -1,0 +1,25 @@
+schema_version = 1
+
+# 011 US2 (spec FR-010–FR-013, rows P1, P3, P3b, P9, P11): the suffix hint for unresolved
+# paths. Synthetic content only. README.md locates each row in the files; every P row also has
+# an in-memory test (crates/plumb-core/tests/unresolved_hints.rs).
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "expected/**"]
+
+[doc_types.doc]
+description = "A document."
+id_prefix = "doc"
+dir = "docs"
+[doc_types.doc.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[ref_types.see-also]
+description = "Related reading."
+class = "soft"
+
+[mentions]
+addresses = "see-also"

@@ -118,12 +118,12 @@ d5fb454/24a8b48.
 **Goal**: spec FR-010–FR-013. **Independent test**: rows P1–P17 (P3b, P3c); a 0.1.8 agent
 corpus with bare file names gets hints.
 
-- [ ] T009 [P] [US2] Fixture `tests/fixtures/followups-paths/` (`plumb.toml` with `[mentions]`,
+- [X] T009 [P] [US2] Fixture `tests/fixtures/followups-paths/` (`plumb.toml` with `[mentions]`,
   `include = ["**/*.md"]`; distinct invented file names per row: one file named once for P1,
   two same-named files for P3, four for P3b, one near-miss name for P9, a not-a-link record in
   `plumb.notlinks` for P11), `expected/mentions.json` written by hand, `README.md` locating
   each row.
-- [ ] T010 [P] [US2] `crates/plumb-core/tests/unresolved_hints.rs`: one test per row on
+- [X] T010 [P] [US2] `crates/plumb-core/tests/unresolved_hints.rs`: one test per row on
   in-memory corpora, named after the row (`p01_bare_file_name_names_one_file`,
   `p02_partial_path`, `p03_two_matches_listed_beside_the_0_1_8_hint`,
   `p03b_more_than_three_matches_no_list`,
@@ -144,7 +144,7 @@ corpus with bare file names gets hints.
   equals the path's default-mode `hint`; with 2–3 or none it equals 0.1.8's; `matches` not
   in the finding; which findings exist, rule, value, status and exit code unchanged); failing
   first.
-- [ ] T011 [US2] `crates/plumb/tests/cli_path_hints.rs` on T009 (written in parallel with T009
+- [X] T011 [US2] `crates/plumb/tests/cli_path_hints.rs` on T009 (written in parallel with T009
   and T010, but runs only after T009's fixture exists, so not [P]): text and JSON goldens of
   `plumb mentions` and `--all` (contracts/cli.md: the `matches:` line); the `result` of
   `plumb --format json mentions` on `followups-paths` equals `expected/mentions.json`, both
