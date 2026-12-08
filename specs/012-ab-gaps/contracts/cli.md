@@ -1,0 +1,95 @@
+# CLI contract: 0.1.10 additions
+
+Exit codes unchanged: 0 success, 1 refused or findings, 3 schema errors, 5 input errors.
+
+## `plumb anchor <scope> <heading> [--line <n>] [--anchor <name>] [--dry-run]`
+
+`--dry-run`: plan, validate and report; write nothing. MCP `anchor` gains `dry_run` (boolean,
+optional).
+
+Text output (created or dry run; `<verb>` is `anchored` or `would anchor`):
+
+```text
+anchored note-ferry#crossing (notes/ferry.md:9)
+Mention changes: 2 added (2 unlinked), 0 removed, 3 changed (3 moved: decisions kept)
+  added: 2 unlinked name mentions of note-ferry#crossing in 1 document
+  changed: notes/quay.md:7:5 B1 reg-dec → reg-dec#log, linked → unlinked
+Title `Crossing` is a name of note-ferry#crossing (1 heading): open mentions in 1 of 9 documents.
+```
+
+- the count line always (zeros included);
+- one `added:` line per (mentioned item, kind, status) group, with its count and documents;
+- one `removed:` line per removed element and one `changed:` line per changed pair whose status,
+  mentioned item or text changed (moves only are counted, not listed);
+- the title line only with `{ headings = true }`; for a shared title:
+  ``Title `Requirements` is no name: 2 headings have it.``; when common, then the two
+  `quiet_names` lines of `plumb mentions` (below).
+
+An already anchored heading prints its 0.1.9 line and `Mention changes: none`. A refusal prints
+the 0.1.9 refusal lines only.
+
+## `plumb notlink <from> <to> --text <text> --reason <why>`
+
+`from` and `to` may contain the occurrence's items (spec FR-003). Codes unchanged.
+
+## `plumb mentions`
+
+New text lines, after the counts and the common-term lines:
+
+```text
+Common name `Layout` (#heading of note-a#layout): open mentions in 4 of 9 documents (5 mentions); too common to review one by one.
+To stop reporting their mentions, set in plumb.toml under [mentions]:
+quiet_names = ["Layout"]
+Local key `B1` in notes/plan.md:7 (note-plan's own label): 2 occurrences not read as citations of dec.
+To cite a register's key in such a document, bind the document in the numbering's `binds`.
+Marker <!-- plumb:mention note-ferry --> at docs/ops.md:12 names no file its paths can name (`README.md`: README.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).
+```
+
+A mention in a generated file ends its line with ` (generated file: record it as not a link or
+declare the reference in its source)`.
+
+## `plumb.toml`
+
+```toml
+[corpus]
+generated = ["api/**"]          # 0.1.10: read, never written by plumb
+
+[mentions]
+quiet_names = ["Layout"]        # 0.1.10: names whose mentions are not reported
+
+[ref_types.supersedes]
+description = "The source replaces the target; the target is no longer in force."
+class = "soft"
+replaces = true                 # 0.1.10
+```
+
+## Refusal `generated.file`
+
+```text
+plumb link: refused: generated.file api/orders.md — api/orders.md is a generated file ([corpus] generated): plumb never writes into it, and a regeneration would drop the change — fix: declare the reference in the source the file is generated from, or record the mention as not a link (plumb notlink)
+```
+
+## Post-edit hook
+
+For an edited generated file, the file's block starts with:
+
+```text
+api/orders.md is generated ([corpus] generated in plumb.toml): a regeneration overwrites this edit; change the source it is generated from.
+```
+
+`not-a-candidate` markers of the edited file are listed after its unresolved paths. Requirement
+and dependent lines of superseded items end with ` (superseded by <addresses>)`.
+
+## Findings
+
+| Rule | Where | Value |
+|---|---|---|
+| `quiet-name.unknown` | `plumb.toml`, line of `quiet_names` | the entry |
+| `generated.marker` | the marker's line | the marker as written |
+| `generated.unknown` | `plumb.toml`, line of `generated` | the glob |
+| `ref.superseded` | the reference's line | the target address |
+
+## Schema errors
+
+`quiet-names-without-names`, `duplicate-quiet-name` (`mentions.quiet_names`); `invalid-value` for
+`corpus.generated`, `mentions.quiet_names`, `ref_types.<name>.replaces`.
