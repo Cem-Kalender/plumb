@@ -8,8 +8,12 @@
 //! - **Score**: the query is the set of distinct non-stop words of the subject range; a
 //!   candidate's score is BM25 (k1 = 1.2, b = 0.75, IDF `ln(1 + (N − df + 0.5)/(df + 0.5))`,
 //!   N the number of segments, `dl` a segment's word count, `avgdl` the mean over all segments)
-//!   summed over the shared words in sorted word order; fewer than two distinct shared words is
-//!   no lexical evidence. Logarithms are [`crate::detln::ln`].
+//!   summed over the shared words in sorted word order; fewer than two distinct shared words, or
+//!   no shared **distinctive** word, is no lexical evidence. Logarithms are [`crate::detln::ln`].
+//! - **Distinctive word** (owner 2026-12-08, research R7): document frequency df with
+//!   df² ≤ N. One word joins df(df − 1)/2 pairs of segments; for a distinctive word that is
+//!   under N/2, so the candidates such words make grow linearly with the corpus. A shared word
+//!   that is not distinctive still adds its BM25 term to a candidate that has a distinctive one.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -34,6 +38,8 @@ pub struct Index {
     pub postings: Vec<Vec<(u32, u32)>>,
     /// Word id → IDF.
     pub idf: Vec<f64>,
+    /// Word id → distinctive (df² ≤ N).
+    pub distinctive: Vec<bool>,
     /// Segment → the BM25 length factor `k1 · (1 − b + b · dl / avgdl)`.
     pub norm: Vec<f64>,
     /// Segment → boilerplate.
@@ -96,6 +102,7 @@ impl Index {
         // Word ids in word order; `id_of[i]` is the id of `df[i]` (none for a stop word).
         let mut words = Vec::new();
         let mut idf = Vec::new();
+        let mut distinctive = Vec::new();
         let mut id_of: Vec<Option<u32>> = Vec::with_capacity(df.len());
         for (w, d) in &df {
             if stop(*d) {
@@ -104,6 +111,7 @@ impl Index {
             }
             id_of.push(Some(words.len() as u32));
             words.push((*w).to_string());
+            distinctive.push(u64::from(*d) * u64::from(*d) <= n as u64);
             let d = f64::from(*d);
             idf.push(ln(1.0 + (n as f64 - d + 0.5) / (d + 0.5)));
         }
@@ -154,6 +162,7 @@ impl Index {
             words,
             postings,
             idf,
+            distinctive,
             norm,
             boilerplate,
             seg_words,
@@ -180,7 +189,7 @@ impl Index {
 
 /// Lexical evidence of the candidates of one query: per segment, its score (summed over the
 /// shared words in word order) and the shared words with their contributions; only segments
-/// sharing at least two distinct words, for which `keep` holds.
+/// sharing at least two distinct words, one of them distinctive, for which `keep` holds.
 pub fn lexical(
     index: &Index,
     query: &[u32],
@@ -198,7 +207,9 @@ pub fn lexical(
             e.1.push((w, c));
         }
     }
-    acc.retain(|_, (_, shared)| shared.len() >= 2);
+    acc.retain(|_, (_, shared)| {
+        shared.len() >= 2 && shared.iter().any(|(w, _)| index.distinctive[*w as usize])
+    });
     acc
 }
 
