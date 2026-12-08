@@ -19,7 +19,7 @@
 //! corpus domain (`mentions.rs`, `MentionIndex::is_unresolved`); otherwise it is silent.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// One base applied to the decoded, normalized path (data-model.md `Reading`): `None` when the
 /// reading leaves the corpus root.
@@ -147,15 +147,15 @@ pub fn readings(roots: &[String], from: &str, c: &str) -> Option<Vec<Reading>> {
         );
         bases.push("");
     }
-    let mut seen: BTreeSet<String> = BTreeSet::new();
-    let mut out = Vec::with_capacity(bases.len());
+    let mut out: Vec<Reading> = Vec::with_capacity(bases.len());
     for base in bases {
         crate::work::step(1);
         let path = normalize_segments(base.split('/').chain(segs.iter().map(|s| s.as_ref())));
-        match path {
-            Some(p) if !seen.insert(p.clone()) => {}
-            path => out.push(Reading { path }),
+        // A path an earlier (nearer) reading already has is that reading (a few readings).
+        if path.is_some() && out.iter().any(|r| r.path == path) {
+            continue;
         }
+        out.push(Reading { path });
     }
     Some(out)
 }

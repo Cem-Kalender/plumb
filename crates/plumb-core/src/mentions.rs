@@ -1686,12 +1686,24 @@ impl<'a> MentionIndex<'a> {
     /// 006 FR-032: the key candidates of a text block of document `di`: (start, end,
     /// numbering), sorted by start, then numbering.
     fn key_candidates(&self, di: usize, text: &str) -> Vec<(usize, usize, usize)> {
+        self.key_candidates_of(&self.applying_numberings(di), text)
+    }
+
+    /// The numberings considered in document `di` ([`Self::numbering_applies`]), ascending.
+    fn applying_numberings(&self, di: usize) -> Vec<usize> {
+        (0..self.numberings.len())
+            .filter(|&k| {
+                crate::work::step(1);
+                self.numbering_applies(di, k)
+            })
+            .collect()
+    }
+
+    /// [`Self::key_candidates`] with the numberings considered in the document given.
+    fn key_candidates_of(&self, numberings: &[usize], text: &str) -> Vec<(usize, usize, usize)> {
         let mut out = Vec::new();
-        for k in 0..self.numberings.len() {
+        for &k in numberings {
             crate::work::step(1);
-            if !self.numbering_applies(di, k) {
-                continue;
-            }
             out.extend(
                 self.numberings[k]
                     .matcher
@@ -1977,6 +1989,8 @@ impl<'a> MentionIndex<'a> {
         let mut matched: Vec<(usize, &NameCand<'_>)> = Vec::new();
         let has_punct = !self.punct_names.is_empty();
         let has_folded = !self.folded_first.is_empty();
+        // 006 FR-033: the numberings considered in this document (the same for every block).
+        let numberings = self.applying_numberings(di);
         for (bi, block) in doc.text_blocks.iter().enumerate() {
             crate::work::step(1);
             // The mentioning item, computed at the block's first candidate (most blocks have
@@ -1984,19 +1998,23 @@ impl<'a> MentionIndex<'a> {
             let mut item: Option<Option<Address>> = None;
             let text = block.text.as_str();
             // 006 FR-032: key candidates of this block (start, end, numbering), by start.
-            let key_cands = if self.numberings.is_empty() {
+            let key_cands = if numberings.is_empty() {
                 Vec::new()
             } else {
-                self.key_candidates(di, text)
+                self.key_candidates_of(&numberings, text)
             };
             let has_keys = !key_cands.is_empty();
             let mut next_key = 0;
             let mut here: Vec<(usize, usize)> = Vec::new();
-            let mut prev: Option<char> = None;
+            // Whether the previous character is a token character, and alphanumeric (each
+            // character is tested once).
+            let (mut prev_token, mut prev_alnum) = (false, false);
             let mut skip_to = 0;
             for (p, c) in text.char_indices() {
-                let before = prev;
-                prev = Some(c);
+                let c_token = is_token_char(c);
+                let c_alnum = c.is_alphanumeric();
+                let (after_token, after_alnum) = (prev_token, prev_alnum);
+                (prev_token, prev_alnum) = (c_token, c_alnum);
                 if p < skip_to {
                     continue;
                 }
@@ -2010,10 +2028,8 @@ impl<'a> MentionIndex<'a> {
                         next_key += 1;
                     }
                 }
-                let c_token = is_token_char(c);
-                let after_token = before.is_some_and(is_token_char);
                 let token_start = c_token && !after_token;
-                let word_start = c.is_alphanumeric() && !before.is_some_and(char::is_alphanumeric);
+                let word_start = c_alnum && !after_alnum;
                 let punct = has_punct && !c_token && self.punct_keys.contains(c);
                 // Right after a token character only the bucket's values that start with
                 // another character can match ([`MentionIndex::folded_inner`]).
