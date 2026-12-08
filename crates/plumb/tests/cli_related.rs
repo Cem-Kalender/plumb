@@ -347,7 +347,7 @@ fn mcp_related_all_limit_truncates_pairs() {
     assert_eq!(sc["truncation"]["omitted"], 3);
     assert_eq!(
         sc["truncation"]["full_command"],
-        "plumb related proc-archive"
+        "plumb related -- proc-archive"
     );
 }
 

@@ -968,6 +968,10 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
                     .flatten()
                     .filter_map(Value::as_str)
             {
+                // The printed command ends its options with `--` too, before the first target.
+                if words.len() == 1 {
+                    words.push("--".to_string());
+                }
                 argv.push(t.to_string());
                 words.push(shell_word(t));
             }
@@ -982,7 +986,7 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             }
             if let Some(subject) = a.str("subject") {
                 argv.extend(["--".to_string(), subject.to_string()]);
-                words.push(shell_word(subject));
+                words.extend(["--".to_string(), shell_word(subject)]);
             }
             (argv, words)
         }

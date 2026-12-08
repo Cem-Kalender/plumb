@@ -44,10 +44,10 @@ question for the user, never a link.
 
 ## Sections without an address
 
-`plumb related` lists a section that has no anchor with `address: null` and an `anchor:` command.
-Run that command first: it gives the section an address. Then link with section addresses
-(`<id>#<anchor>`) where only that part matters: a change elsewhere in either document then makes
-nothing stale.
+`plumb related` prints a section that has no anchor with an `anchor:` line (in JSON,
+`address: null` and the command in `anchor_command`). Run that command first: it gives the
+section an address. Then link with section addresses (`<id>#<anchor>`) where only that part
+matters: a change elsewhere in the target document then makes nothing stale.
 
 ## Rejecting a candidate
 

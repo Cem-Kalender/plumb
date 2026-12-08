@@ -191,6 +191,8 @@ replaces them:
 Semantic candidates: `plumb related <id>` for each of the 40 edited documents (skill `discover`).
 ```
 
+(A single document whose line alone is that long gets `for the one edited document`.)
+
 A file without a usable ID gets no line, and an edit that touches no corpus file stays silent.
 The exit code and the decision are unchanged. Every host's post-edit hook ends with the same lines
 ([hosts.md](hosts.md#post-edit-text)).

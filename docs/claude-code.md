@@ -9,9 +9,8 @@ skills and works without a corpus, and from 010 `anchor`, which gives a section 
 `related`, which lists the sections of other documents most related to a subject (advisory,
 never writes), and `sections`, which exports every section with its address, prose and
 signals for an external retriever (never writes; [semantic-linking.md](semantic-linking.md))).
-The files are
-generated from `plumb.toml`, the corpus root and the plumb version only, committed with the
-repository, and checked in CI with `--check` (spec FR-045–FR-047, contracts/plugin.md).
+The files are generated from `plumb.toml`, the corpus root and the plumb version only, committed
+with the repository, and checked in CI with `--check` (spec FR-045–FR-047, contracts/plugin.md).
 
 Other agent hosts (Codex CLI, Gemini CLI, GitHub Copilot, Cursor): [hosts.md](hosts.md).
 
@@ -100,10 +99,10 @@ plumb --root kb plugin --project --check
 `plumb skill --install` writes plumb's five workflow skills to
 `~/.claude/skills/plumb-<name>/SKILL.md` (and to `~/.agents/skills` for the other hosts,
 [hosts.md](hosts.md#user-level-skills)): `plumb-onboard`, `plumb-relate`, `plumb-discover`,
-`plumb-edit` and `plumb-maintain`. Claude Code documents `~/.claude/skills` as the folder of personal skills,
-available in every project; plumb's tests check the files, not that Claude Code loads them. The
-skills hold the workflow only and defer to the repository's own skill, the one `plumb plugin`
-generates from `plumb.toml`. Each installed file carries `metadata.generator: plumb` and the
+`plumb-edit` and `plumb-maintain`. Claude Code documents `~/.claude/skills` as the folder of
+personal skills, available in every project; plumb's tests check the files, not that Claude
+Code loads them. The skills hold the workflow only and defer to the repository's own skill, the
+one `plumb plugin` generates from `plumb.toml`. Each installed file carries `metadata.generator: plumb` and the
 plumb version; install overwrites only such files, and `plumb skill --install --check` exits 1
 after an upgrade until install runs again.
 

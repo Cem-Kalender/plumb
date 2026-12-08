@@ -226,7 +226,9 @@ pub fn headings(text: &str, managed: Option<&Range<usize>>) -> Vec<Head> {
 /// A word of a shell command line: plain only when its first byte is an ASCII letter or digit,
 /// `.` or `/` and every other byte is in `[A-Za-z0-9#/._:=@+-]`; single-quoted otherwise (`'`
 /// as `'\''`). No plain word can then start an option, a comment or any shell expansion (`~`,
-/// zsh's `=`, `!` history), in sh, bash or zsh.
+/// zsh's `=`, `!` history), in sh, bash or zsh with their default options. Under zsh's
+/// non-default `extendedglob` option a `#` inside a plain word (a section address) is a glob
+/// operator, as in every address plumb printed before 010; quote such a word there.
 fn shell_word(s: &str) -> String {
     let plain = s
         .bytes()

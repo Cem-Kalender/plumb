@@ -148,9 +148,9 @@ unverified).
 ## User-level skills
 
 `plumb skill --install` writes plumb's five workflow skills (`plumb-onboard`, `plumb-relate`,
-`plumb-discover`, `plumb-edit`, `plumb-maintain`) as `<home>/<folder>/plumb-<name>/SKILL.md` into every distinct
-user-level skill folder of the host registry: `~/.claude/skills` (Claude Code) and
-`~/.agents/skills` (the four hosts below). The home is `--home <dir>`, else `HOME`
+`plumb-discover`, `plumb-edit`, `plumb-maintain`) as `<home>/<folder>/plumb-<name>/SKILL.md`
+into every distinct user-level skill folder of the host registry: `~/.claude/skills` (Claude
+Code) and `~/.agents/skills` (the four hosts below). The home is `--home <dir>`, else `HOME`
 (`USERPROFILE` on Windows). Unlike `plumb plugin`, it writes below the home directory, never in
 the repository, and needs no `plumb.toml`. Whether each host loads skills from its user-level
 folder:

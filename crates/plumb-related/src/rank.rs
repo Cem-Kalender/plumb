@@ -475,6 +475,16 @@ impl<'c> Context<'c> {
 
     /// The ranked list of one subject, uncut, and its excluded counts.
     pub fn rank(&self, subject: &SubjectSpec) -> (Vec<Ranked>, Excluded) {
+        let (list, excluded, _) = self.rank_with_exclusions(subject);
+        (list, excluded)
+    }
+
+    /// [`Context::rank`] plus the subject's two exclusions (references, `related` records), so
+    /// `--all` reuses them for its document-pair rule instead of computing them again.
+    fn rank_with_exclusions(
+        &self,
+        subject: &SubjectSpec,
+    ) -> (Vec<Ranked>, Excluded, [Exclusion; 2]) {
         let doc = &self.parsed.documents[subject.doc];
         let id = doc.id.as_ref().expect("usable").as_str();
         let own = self.doc_segs[&subject.doc].clone();
@@ -585,7 +595,7 @@ impl<'c> Context<'c> {
             })
             .collect();
         list.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.seg.cmp(&b.seg)));
-        (list, excluded)
+        (list, excluded, [linked, notlinked])
     }
 
     /// An entry's segment fields.
@@ -756,10 +766,9 @@ pub fn related_all(corpus: &Corpus, limit: Option<usize>) -> Run<RelatedAllResul
     let lists: Vec<(Vec<Ranked>, Excluded)> = subjects
         .par_iter()
         .map(|s| {
-            let (list, ex) = ctx.rank(s);
+            let (list, ex, [linked, notlinked]) = ctx.rank_with_exclusions(s);
             // FR-037: a document pair linked anywhere is never listed (FR-031 with the two
             // files: every node of a document is inside its file).
-            let [linked, notlinked] = ctx.exclusions(&ctx.around(s).1);
             let mut seen: BTreeSet<usize> = BTreeSet::new();
             let best: Vec<Ranked> = list
                 .into_iter()

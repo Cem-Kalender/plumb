@@ -304,6 +304,16 @@ fn x10_mcp_sections_cuts_segments_with_truncation() {
     assert_eq!(sc["truncation"]["omitted"], json!(all.len() - kept.len()));
     assert_eq!(sc["truncation"]["full_command"], "plumb sections");
     assert!(sc.to_string().chars().count() <= 40_000);
+    // With targets, the full command ends its options with `--` (US4 review), as the argv it
+    // runs does, so a target is never read as an option.
+    let targets: Vec<String> = (0..100).map(|i| format!("note-bulk-{i:03}")).collect();
+    let r = mcp_sections(&kb, json!({ "targets": targets }));
+    let sc = &r["structuredContent"];
+    assert_eq!(sc["truncation"]["truncated"], true);
+    assert_eq!(
+        sc["truncation"]["full_command"],
+        format!("plumb sections -- {}", targets.join(" "))
+    );
     let r = mcp_sections(
         &kb,
         json!({"targets": ["note-bulk-000", "policy-retention"]}),

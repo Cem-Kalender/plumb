@@ -692,11 +692,30 @@ fn e4_same_words_decoys_recorded() {
     assert!(m.decoys_above.is_empty(), "{:?}", m.decoys_above);
 }
 
-/// Row E5 (SC-005): a boilerplate decoy is never in a `lexical` top 10.
+/// Row E5 ("never listed by `lexical`"; SC-005 floors the `lexical` top 10): no entry of a
+/// boilerplate decoy's subject that meets the decoy carries a `lexical` family at all.
 #[test]
-fn e5_boilerplate_never_in_a_lexical_top_10() {
+fn e5_boilerplate_never_listed_by_lexical() {
     let m = measured();
     assert!(m.e5_lexical_top10.is_empty(), "{:?}", m.e5_lexical_top10);
+    let c = corpus_without(&BTreeSet::new());
+    let g = gold();
+    let e5: Vec<_> = g.decoys.iter().filter(|d| d.class == "E5").collect();
+    assert!(e5.len() >= 3);
+    for d in e5 {
+        let list = related(&c, &d.subject, Some(usize::MAX)).result.entries;
+        let lexical: Vec<_> = list
+            .iter()
+            .filter(|e| Item::of(e).meets(&d.candidate) && e.families.lexical.is_some())
+            .map(|e| &e.candidate.address)
+            .collect();
+        assert!(
+            lexical.is_empty(),
+            "{} / {}: {lexical:?}",
+            d.subject,
+            d.candidate
+        );
+    }
 }
 
 // ---- SC-005 ----

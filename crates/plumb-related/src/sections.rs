@@ -14,10 +14,11 @@
 //!   (no frontmatter, no or a malformed ID, an ID declared twice) has no segments and is listed
 //!   in `skipped`.
 //! - **Signals** of a segment: `refs_out` (the target and type of each declared reference
-//!   declared in it), `refs_in` (the source and type of each whose target it holds), each sorted and once; `mentions` (any status) located in it, each distinct (kind,
-//!   target, text) once in source order; `keys` and `terms` it cites or defines (a key's
-//!   defining block, a document's declared terms on its head segment), each named as defined
-//!   or declared, in item order.
+//!   declared in it, an inline entry reference under an unanchored heading included),
+//!   `refs_in` (the source and type of each whose target it holds), each sorted and once;
+//!   `mentions` (any status) located in it, each distinct (kind, target, text) once in source
+//!   order; `keys` and `terms` it cites or defines (a key's defining block, a document's
+//!   declared terms on its head segment), each named as defined or declared, in item order.
 
 use std::collections::BTreeSet;
 
@@ -225,11 +226,20 @@ fn refusal(parsed: &plumb_core::Parsed, arg: &str) -> RelatedRefusal {
         .filter(|d| usable(parsed, d))
         .filter_map(|d| d.id.as_ref().map(|i| i.as_str()))
         .collect();
-    let hint = match plumb_core::hints::closest(arg, ids.iter().copied()) {
-        Some(c) => format!(
+    // An address inside a document (`<id>#<anchor>`, `<id>@<key>`) whose document part is a
+    // usable ID names that document: `sections` exports whole documents.
+    let doc = arg
+        .split_once(['#', '@'])
+        .map(|(d, _)| d)
+        .filter(|d| ids.contains(d));
+    let hint = match (doc, plumb_core::hints::closest(arg, ids.iter().copied())) {
+        (Some(d), _) => format!(
+            "`{arg}` is an address inside the document `{d}`; `plumb sections` exports whole documents: pass its document ID `{d}`"
+        ),
+        (None, Some(c)) => format!(
             "`{arg}` names no document with an ID or corpus file; did you mean `{c}`? Pass a document ID or a corpus file path"
         ),
-        None => format!(
+        (None, None) => format!(
             "`{arg}` names no document with an ID or corpus file; pass a document ID or a corpus file path"
         ),
     };

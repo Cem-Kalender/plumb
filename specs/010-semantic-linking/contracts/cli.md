@@ -16,7 +16,9 @@ Every command takes `--format text|json` (default text) and the global `--root`.
   `plumb anchor [--line <n>] [--anchor <name>] -- <scope> <heading>`. A word is printed plain
   only when its first byte is an ASCII letter or digit, `.` or `/` and every other byte is in
   `[A-Za-z0-9#/._:=@+-]`; every other word is single-quoted (`'` as `'\''`), so the command
-  runs as printed in sh, bash and zsh whatever the heading text. MCP
+  runs as printed in sh, bash and zsh with their default options whatever the heading text
+  (under zsh's non-default `extendedglob`, a `#` inside a plain word is a glob operator, as in
+  every address plumb printed before 010). MCP
   `anchor` passes the same argv (`--line=<n>`, `--anchor=<name>`, `--`, scope, heading).
 
 | Refusal | When |
@@ -96,7 +98,9 @@ reject:  plumb notlink <subject> <candidate> --related --reason <why>
 
 - No argument: all documents with a usable ID. An argument is a corpus file path or a
   document ID; one naming neither (a section address included) is refused: `sections.unknown`,
-  exit 1, the first such argument, with the closest document ID in the hint.
+  exit 1, the first such argument, with the closest document ID in the hint; for an address
+  inside a document (`<id>#<anchor>`, `<id>@<key>`) whose `<id>` is a usable ID the hint names
+  that document instead.
 - Text output: one line per segment (`path:line  address-or-(within › heading)  N words`), then
   `skipped: <path> (no usable ID)` per skipped file; `plumb sections: no segments` when none;
   a refusal prints `refused: sections.unknown "<arg>"` and the indented hint. The JSON carries
@@ -136,7 +140,7 @@ after any truncation notice; the cap keeps room for the lines, so near the cap t
 keeps fewer entries (counted by its notice); exit code and decision unchanged; no line for a file
 without a usable ID. When the lines would take more than a quarter of the cap, one line replaces
 them: ``Semantic candidates: `plumb related <id>` for each of the N edited documents (skill
-`discover`).``
+`discover`).`` (one document whose line alone is too long: `for the one edited document`).
 
 ## Shipped skill
 
