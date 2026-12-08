@@ -16,6 +16,12 @@
 //!
 //! Rewritten in 009 US3 (FR-026): `guide` of every corpus, whose skill file gains the one
 //! sentence pointing to `plumb skill onboard`; no exit code changed.
+//!
+//! Rewritten in 008 US1 (FR-040 classes C1 and C3): `mentions --all` and `status` of
+//! `path-mentions` (C1: `docs/my%20file.md` in `CLAUDE.md` is decoded and names `def-my-file`)
+//! and of `onboarding` (C3: the self ties `GEMINI.md` in `policies/GEMINI.md`, `AGENTS.md` in
+//! `procedures/AGENTS.md`, `CLAUDE.md` in `rules/CLAUDE.md` are ambiguous paths); no exit code
+//! changed, every other hash unchanged.
 
 mod common;
 
@@ -72,7 +78,8 @@ fn corpora(dir: &Path, out: &mut Vec<String>) {
             .unwrap()
             .to_string_lossy()
             .replace('\\', "/");
-        if rel.starts_with("register-precision") {
+        // 008: `resolution-*` fixtures are pinned by their own tests.
+        if rel.starts_with("register-precision") || rel.starts_with("resolution-") {
             continue;
         }
         if p.join("plumb.toml").is_file() {

@@ -750,3 +750,169 @@ snapshot (5 document types, 9 `draft` entries, a 153 KB draft):
 
 Result: **pass**. The draft's size comes from the `[corpus]` entry that lists the files whose
 frontmatter `type` differs from their folder's type (every generated file).
+
+## Resolution fixes (008)
+
+### T031 — Polish: new gungraun cases and wall clock (2026-12-07)
+
+**New gungraun cases** (`crates/plumb-core/benches/instructions.rs`, spec 008 FR-044, research
+R7), each the `plumb mentions --all` core work (`mentions::all_suggestions`: every mention,
+undefined citation and unresolved path, one scan) on `plumb_fixtures::onboarding(1, 2000)`
+changed in the benchmark argument:
+
+- `resolution_paths`: two path roots (`policies`, `procedures`) and ten path-index documents
+  (five below the `policies` root, five in `docs/`), each listing 100 paths written from the
+  corpus root: 950 name corpus files, 50 (5%) name none. 1,892 path mentions (942 of the base
+  corpus), 56 unresolved paths (6 of the base corpus).
+- `resolution_binds`: `binds` on all three numberings (`adr` on `type:policy` and
+  `procedures/**`, `b-policies` on `type:policy`, `b-procedures` on `procedures/**`), so every key
+  token in a policy or procedure takes the region test; the outcome equals the base corpus's (563
+  key mentions, 70 undefined citations).
+- `resolution_titles_spans` (the US4 review scenario): 200 notes added, each with ten anchored
+  sections under the same ten common titles and one anchored title of its own, writing common
+  titles in prose and in code spans, a corpus path in a code span and the previous note's own
+  title; `names = ["label", { headings = true, case = "ignore" }]` and `code_spans = true`.
+  3,773 name mentions, 2,942 path mentions (2,000 from code spans), 523 ambiguous names.
+
+Their counts and the 3% `ir` gate on every existing case come from the CI `bench-gate` job
+(Linux, Valgrind); Valgrind is not available on the reference machine. The new cases have no
+merge-base baseline, so the gate records them; for schemas without the 008 keys the added work
+is an empty root list in path resolution, a `binds` test per numbering without bindings and no
+heading names or code-span scan.
+
+**Wall clock**, in memory (`Corpus::parse` + `mentions::all_suggestions`, release profile,
+median of 21 runs; Apple M5 Pro, rustc 1.100.0; first run load average 10–15, second run after
+the case-`ignore` fix below, load average 14–16):
+
+| Case | First run | After the fix |
+|------|-----------|---------------|
+| base onboarding corpus | 48.9 ms | 58.0 ms |
+| `resolution_paths` | 52.0 ms | 65.6 ms |
+| `resolution_binds` | 50.6 ms | 66.6 ms |
+| `resolution_titles_spans` | 778.4 ms | 164.9 ms |
+
+The first run's breakdown of `resolution_titles_spans` (median of 7): the 200 notes with
+`names = ["label"]`, with or without `code_spans`: 59.6 ms; `{ headings = true }` (exact case):
+80.6 ms; `{ headings = true, case = "ignore" }` without the notes: 618 ms, with 100/200/400 notes:
+688/730/925 ms. The cost was the case-`ignore` scan (`MentionIndex::best_at`, 006 FR-027): every
+character whose lowercase is the first character of a folded name value tried every value with
+that first character, also inside a word, and the onboarding corpus's 834 distinct anchored
+heading titles fill those buckets.
+
+**The fix** (`crates/plumb-core/src/mentions.rs`, the name boundary rule of docs/mentions.md: a
+value whose first character is a letter, digit, `-` or `_` needs a token boundary before it, for
+every name source and both cases): right after a token character only values starting with
+another character are tried (`folded_inner`), and elsewhere a value starting with a token
+character is tried only when its leading token is a prefix of the text's lowercased token
+(`folded_tokens`, one ordered lookup per prefix length up to the longest such token); the
+candidates are tried in the old bucket order, and `match_folded` no longer allocates. The exact
+names already worked this way (looked up by their first token at token starts). The unit test
+`folded_name_work_follows_word_starts` pins it: the same 400 words written with 2 or 30
+characters cost 9,206 and 11,606 counted steps (before: 70,570 and 641,770). Equivalence: the
+release binaries before and after give byte-identical stdout, stderr and exit codes for
+`mentions --all` (JSON and text), `mentions`, `status`, `validate` and `impact` of three
+documents on 198 corpora (every `tests/fixtures/**` corpus with its `variants/` and `errors/`
+schemas, the three benchmark corpora written to disk, the two onboarding corpora below, the US4
+review corpora at 250–4,000 files and a case-folding corpus with `K` (Kelvin sign), `İ`, final
+`ς`, `ẞ`, `ǅ`, `§ 4`, `-` and `_` titles): 1,381 runs each, 0 differences.
+
+**End to end**, release binary, `plumb-fixtures generate --seed 1 --files 2000 --onboarding` on
+disk (`base`) and the same with `names = ["label", { headings = true, case = "ignore" }]` and
+`code_spans = true` (`headings`); before and after the fix run alternately, median of 11 (hook:
+21), load average 14:
+
+| Command | base | headings before | headings after | Budget (006/FR-063) |
+|---------|------|-----------------|----------------|---------------------|
+| `plumb validate` | 171.0 ms | 205.6 ms | 214.5 ms | 2 s |
+| `plumb status` | 218.5 ms | 997.0 ms | 269.5 ms | — |
+| `plumb mentions --all` | 210.6 ms | 859.3 ms | 277.7 ms | — |
+| `plumb hook claude post-edit` (a policy edited, after `lock`) | 185.2 ms | 188.5 ms | 169.6 ms | 200 ms |
+
+At load average 8–9 the hook took 143.0 ms (`base`) and 144.9 ms (`headings`, after the fix);
+before the fix, 139.3 ms and 219.5 ms at load average 9–15 (first run). The hook times at load
+14 are the machine's load: `base` itself takes 185 ms there.
+
+Result: **pass**. Paths and bindings cost no measurable time; with case-`ignore` heading names
+the hook costs what `base` costs, and `status` and `mentions --all` cost about a quarter more
+than `base` instead of about five times as much.
+
+### Final review — the strict configuration (2026-12-07)
+
+The same `--onboarding` corpus (seed 1, 2,000 files) with every 008 key on (`strict`):
+`names = ["label", { headings = true, case = "ignore" }]`, `code_spans = true` and
+`unresolved_paths = "finding"` (`validate` then reports 9 findings, among them the base corpus's
+unresolved and ambiguous paths, exit 1). Release binary, `base` and `strict` run alternately,
+median of 21 runs; Apple M5 Pro; `impact` of `reg-access-approval-0075` (a regulation with five
+titled sections; its 56 changed items and dependents are the inbound targets).
+
+**First measurement** (load average 8–10; hook 10–12):
+
+| Command | base | strict | Budget (006/FR-063) |
+|---------|------|--------|---------------------|
+| `plumb validate` | 131.5 ms | 210.8 ms | 2 s |
+| `plumb impact <id>` | 142.0 ms | 296.1 ms | 200 ms |
+| `plumb status` | 179.4 ms | 314.0 ms | — |
+| `plumb hook claude post-edit` (a policy edited) | 222.0 ms | 350.4 ms | 200 ms |
+
+Per key (`impact`, median of 15): `base` 163.0 ms, heading names (case `ignore`) 257.7 ms, plus
+`code_spans` 256.4 ms, plus `unresolved_paths = "finding"` 339.7 ms. Two costs:
+
+1. **Strict validation** (`unresolved_paths = "finding"`, and likewise `undefined` and
+   `ambiguous = "finding"` on numberings) built a mention index with every name source per check
+   and scanned every document's text for names, to find paths (or keys); with each rule on, up
+   to three indexes and three full scans. In process (`crate::validate::validate_parsed`):
+   12.2 ms `base`, 27.5 ms `strict`.
+2. **Impact's unlinked mentions** (`mentions::unlinked_of`) scan only documents that may name a
+   target (research R5 prefilter). A case-`ignore` heading title was looked for by its first
+   word only, so a title such as "Vendor change" let every document with "change" through, and
+   a title carried by every regulation ("Article 1") was looked for although it never resolves
+   to one item: 398 of 2,000 documents scanned, 159.6 ms against 22.3 ms in `base` (in process).
+
+**The fix** (`crates/plumb-core/src/mentions.rs`):
+
+1. `strict_findings`: validation's strict checks share one index and one scan per document, in
+   the parts they read (`Parts`): the text part (addresses, keys, names, terms; whole code spans)
+   only in documents where a strict numbering applies, the path part only under
+   `unresolved_paths = "finding"`. The index carries name sources and terms only when a check
+   reads them: a key check (names compete with keys at a position, 006 FR-033) or strict paths
+   with `code_spans` (a code span matched as a whole is no unresolved path, FR-033). The unit test
+   `strict_path_work_excludes_the_name_scan` pins it: 60 notes with labels and case-`ignore`
+   heading titles named all over the text cost exactly the counted work of the same notes
+   without name sources (113,760 steps; with the full index and text scan: 9,867,770).
+2. `inbound_hits`: a name value counts for the prefilter only if it can name a target from
+   another document (`NameCand::may_name`: a section-carried value only through a scope group
+   whose single item lies in a target document; the own-section resolution is the mentioning
+   document itself, never reported), and a case-`ignore` value is looked for whole, in the
+   lowercased text with whitespace runs read as one space (`fold_ws`), as `match_folded`
+   compares it. The unit test `inbound_prefilter_keeps_folded_titles` pins the tab, Kelvin sign,
+   `İ` and final-sigma cases against the full scan. 88 documents scanned; `mentions_of` 48.9 ms.
+
+**Equivalence**: the release binaries before and after give byte-identical stdout, stderr and
+exit codes for `validate`, `lock --check`, `check`, `status`, `mentions` and `impact` of three
+documents (JSON and text) and `mentions --all` (JSON) on 634 corpora: every `tests/fixtures/**`
+corpus with its `variants/` and `errors/` schemas, each fixture corpus also with three injected
+strict schemas (`unresolved_paths = "finding"`; plus `code_spans = true`; plus `undefined` and
+`ambiguous = "finding"` on every numbering) and each variant with the last, the case-folding and
+US4 review corpora and the four benchmark corpora (`base`, headings, headings with code spans,
+`strict`): 9,164 runs each, 0 differences; 35 of the corpora have strict findings. And `impact`
+(JSON and text) and `requirements` (JSON) of up to 60 graph nodes each (documents and sections)
+on the 53 corpora with name sources or terms: 5,679 runs each, 0 differences.
+
+**After the fix** (load average 7–8 falling from 25; same method):
+
+| Command | base | strict | Budget (006/FR-063) |
+|---------|------|--------|---------------------|
+| `plumb validate` | 140.8 ms | 152.1 ms | 2 s |
+| `plumb impact <id>` | 142.8 ms | 173.3 ms | 200 ms |
+| `plumb status` | 180.1 ms | 244.6 ms | — |
+| `plumb hook claude post-edit` (a policy edited) | 142.1 ms | 154.4 ms | 200 ms |
+
+Per key (`impact`, median of 15): `base` 157.2 ms, heading names 176.1 ms, plus `code_spans`
+184.0 ms, plus `unresolved_paths = "finding"` 187.1 ms. In process, `strict` `impact` costs
+93 ms against 49 ms in `base`: the rest is the heading names' index (about 8 ms) and the scan
+of the 88 documents that name a target, which is the result. `status` counts every mention of
+the corpus, so it scans everything by design.
+
+Result: **pass**. Strict validation costs what `base` costs; `impact` and the post-edit hook
+under the strict configuration stay under the 200 ms budget under load, with a margin of about
+13–46 ms at load 7–15 (the final review measured `impact` at 189 ms at load 7–11 before the fix).

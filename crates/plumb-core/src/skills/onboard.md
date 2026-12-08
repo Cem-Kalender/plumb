@@ -47,9 +47,11 @@ At any point, run `plumb status`: it names the next step and the command for it.
   first (for example a `type` key from another tool that differs from the folder's type).
 
 Optional parts let plumb find more relations; `plumb skill relate` ("Make plumb find more
-relations") has their syntax: names and codes documents are cited by (`[mentions] names`),
-registers whose numbered keys documents cite (`[numberings]`), sub-projects whose files write
-paths relative to their own folder (`[mentions] path_roots`), and defined terms (`[terms]`).
+relations") has their syntax: names and codes documents are cited by (`[mentions] names`,
+`{ headings = true }` for section titles, `code_spans`), registers whose numbered keys documents
+cite (`[numberings]`, `binds`, `ambiguous`), sub-projects whose files write paths relative to
+their own folder (`[mentions] path_roots`), defined terms (`[terms]`), and strict paths
+(`unresolved_paths`).
 
 Keep `.claude/**` and `.agents/**` out of the corpus (in `exclude`): `plumb plugin` writes there
 and refuses with `plugin-in-corpus` when those files are part of the knowledge base.
@@ -93,6 +95,9 @@ References come only from your decisions; plumb suggests candidates where the te
 document, section or path:
 
 {{mention-review}}
+
+A line of kind `unresolved` or `undefined` can only be rejected. Resolve an ambiguous path with
+`/`, `./` or a mention marker in the same block.
 
 Delete `review.jsonl` once it is applied; it is not part of the knowledge base.
 

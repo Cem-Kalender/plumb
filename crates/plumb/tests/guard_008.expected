@@ -1,0 +1,49 @@
+# 008 T002 (spec FR-040, SC-005; research R1): every occurrence in a pre-008 fixture corpus whose
+# advisory mention output 0.1.7 changes, with the class it belongs to. Hand-reviewed; read by
+# guard_008.rs, which allows exactly these differences in `mentions --all` and `status` (in their
+# 0.1.6 or their 0.1.7 form; T030 makes the 0.1.7 form mandatory).
+#
+# Survey (2026-12-07, on 0.1.6 code, parsed corpora): every code span and link or image
+# destination of every document with a usable ID, in every `tests/fixtures/**` corpus with a
+# `plumb.toml` (`resolution-*` excluded), read by 0.1.6's resolve_path and by FR-001–FR-004 and
+# FR-010–FR-011 (readings, candidates, self tie, inline markers in the block, corpus domain).
+# Result: research R1 confirmed: 13 occurrences in 3 fixtures (9 C4, 3 C3, 1 C1); no C2, C5 or
+# C6; `register-precision`, `draft-schema/*` and the nested `guide/*` corpora unchanged.
+#
+# agent-ready (as agent_ready_e2e.rs builds it: `plumb init` plus `judgments/`), surveyed at
+# every `mentions` and `status` call of the test: one C4 occurrence, only in the relate
+# scenario's "make plumb find more relations" step before `path_roots` is added:
+# `services/billing/docs/api.md:14:19` `docs/runbook.md` (source billing-api, hint none) becomes
+# an unresolved path in the `before` listing. That assertion only checks that the four wanted
+# mentions are absent, so it still holds; after `path_roots` the path resolves (as in 0.1.6).
+# The onboarding review (judgments/review.jsonl) and every asserted mention summary
+# ("0 unlinked mentions (12 linked, 0 marked, 1 not a link)", "1 unlinked mention (1 linked,
+# 1 marked)", "1 unlinked mention", "0 unlinked mentions") are unchanged: no C1–C6 occurrence
+# exists in their corpus states.
+#
+# Columns (tab-separated): fixture, file, line, column, class, text (the path as written),
+# source (mentioning item), 0.1.6 outcome, 0.1.7 outcome, derived fields.
+# 0.1.7 outcome forms:
+#   mention <target> <status>  an entry of `entries` (kind path) at the occurrence
+#   ambiguous <paths>          an `ambiguous_paths` element; candidate paths, sorted, comma-separated
+#   unresolved <hint>          an open `unresolved_paths` element; hint `-` for null
+# Derived: space-separated `<command>:<member path under result>+<n>`, the change the 0.1.7 form
+# of this occurrence makes to a count (a member absent in 0.1.6 is new, omitted when zero).
+# Both fixtures without a lock count every file as touched; `onboarding` is locked and unchanged,
+# so its occurrences count in `corpus` only. `status` never changes `next_step` (contracts/cli.md).
+# Not hashed by the guard but also derived: `impact`/`requirements` of def-my-file list the C1
+# mention; `mentions --review` gains the C1 mention's line and (US2) one `unresolved` line per
+# open C4 key (onboarding: 6, research R6).
+mentions-basic	procedures/one.md	28	13	C4	rule-alpha.md	proc-one#step-1	nothing	unresolved rules/alpha.md	mentions:counts.unresolved_paths+1 status:mentions.unresolved_paths.touched+1 status:mentions.unresolved_paths.corpus+1
+onboarding	AGENTS.md	31	15	C4	Docs/Decisions.md	agent-agents#workflow	nothing	unresolved docs/decisions.md	mentions:counts.unresolved_paths+1 status:mentions.unresolved_paths.corpus+1
+onboarding	CLAUDE.md	34	15	C4	Docs/Decisions.md	agent-claude#workflow	nothing	unresolved docs/decisions.md	mentions:counts.unresolved_paths+1 status:mentions.unresolved_paths.corpus+1
+onboarding	GEMINI.md	32	15	C4	Docs/Decisions.md	agent-gemini#workflow	nothing	unresolved docs/decisions.md	mentions:counts.unresolved_paths+1 status:mentions.unresolved_paths.corpus+1
+onboarding	policies/GEMINI.md	33	15	C4	Docs/Decisions.md	agent-policies-gemini#workflow	nothing	unresolved docs/decisions.md	mentions:counts.unresolved_paths+1 status:mentions.unresolved_paths.corpus+1
+onboarding	policies/GEMINI.md	37	15	C3	GEMINI.md	agent-policies-gemini#workflow	self mention, dropped	ambiguous GEMINI.md,policies/GEMINI.md	mentions:counts.ambiguous_paths+1 status:mentions.ambiguous_paths.corpus+1
+onboarding	procedures/AGENTS.md	32	15	C4	Docs/Decisions.md	agent-procedures-agents#workflow	nothing	unresolved docs/decisions.md	mentions:counts.unresolved_paths+1 status:mentions.unresolved_paths.corpus+1
+onboarding	procedures/AGENTS.md	36	15	C3	AGENTS.md	agent-procedures-agents#workflow	self mention, dropped	ambiguous AGENTS.md,procedures/AGENTS.md	mentions:counts.ambiguous_paths+1 status:mentions.ambiguous_paths.corpus+1
+onboarding	rules/CLAUDE.md	31	15	C4	Docs/Decisions.md	agent-rules-claude#workflow	nothing	unresolved docs/decisions.md	mentions:counts.unresolved_paths+1 status:mentions.unresolved_paths.corpus+1
+onboarding	rules/CLAUDE.md	35	15	C3	CLAUDE.md	agent-rules-claude#workflow	self mention, dropped	ambiguous CLAUDE.md,rules/CLAUDE.md	mentions:counts.ambiguous_paths+1 status:mentions.ambiguous_paths.corpus+1
+path-mentions	CLAUDE.md	23	4	C4	Docs/Decisions.md	agent-claude#distractors	nothing	unresolved docs/decisions.md	mentions:counts.unresolved_paths+1 status:mentions.unresolved_paths.touched+1 status:mentions.unresolved_paths.corpus+1
+path-mentions	CLAUDE.md	35	13	C1	docs/my%20file.md	agent-claude#distractors	nothing	mention def-my-file unlinked	mentions:counts.unlinked+1 status:mentions.touched+1 status:mentions.corpus+1
+path-mentions	docs/overview.md	15	4	C4	missing.md	def-overview	nothing	unresolved -	mentions:counts.unresolved_paths+1 status:mentions.unresolved_paths.touched+1 status:mentions.unresolved_paths.corpus+1

@@ -25,8 +25,9 @@ Scanned for addresses, names and terms: body text, headings, list items, table c
 on its own), link text, and the text between inline HTML tags. Not scanned: frontmatter, code
 spans, fenced and indented code, HTML comments (all plumb markers), the HTML tags themselves,
 link and image destinations, image text, autolinks. Text split by emphasis (`**late** fee`) is
-joined. Code spans and link and image destinations are read for paths only, so a path mention
-never overlaps another mention; a link such as `[rule-x](rules/x.md)` gives an address mention
+joined. Code spans and link and image destinations are read for paths only (with `[mentions]
+code_spans = true` a code span is also read as a whole, see [Section titles and code
+spans](#section-titles-and-code-spans)), so a path mention never overlaps another mention; a link such as `[rule-x](rules/x.md)` gives an address mention
 (its text) and a path mention (its destination), and one declared reference links both.
 
 Matches never overlap: the earliest-starting match wins, then the longest; at equal start and
@@ -52,27 +53,122 @@ A path mention is read from exactly two places:
 A path is `/`-separated segments ending in a file name with a `.` (`docs/decisions.md`,
 `../rules/x.md`, `/rules/x.md`); a link destination may add `#<fragment>`. Not a path: anything
 with a URL scheme or a `:` (`https://…`, `docs/x.md:12`), a query `?`, whitespace (a sentence in a
-code span), glob characters (`*`, `?`, `[`, `]`), a trailing `/`, or a backslash. Destinations are
-taken as written: `my%20file.md` is not decoded, so it names only a file literally called
-`my%20file.md`. (A link destination is read as Markdown reads it: backslash escapes and
-entities such as `&amp;` are decoded first; percent-encoding never is.) A last segment of `.` or
-`..` (`docs/x.md/.`) is not a file name and not a path.
+code span), glob characters (`*`, `?`, `[`, `]`), a trailing `/`, or a backslash; this grammar
+is checked on the path as written. (A link destination is read as Markdown reads it: backslash
+escapes and entities such as `&amp;` are decoded first.) A last segment of `.` or `..`
+(`docs/x.md/.`) is not a file name and not a path.
 
-Resolution, in this order: (1) relative to the mentioning file's directory (as markdown
-renderers do), (2) relative to the nearest declared path root that contains the file (see
-below), (3) relative to the corpus root (as instruction files usually write paths); the first
-step that names a corpus file wins. A leading `/` means the corpus root only. `.` and `..` are
-normalized from each step's base; a path that leaves the corpus root names nothing in that step.
-Matching is byte-exact, also on case-insensitive file systems (`Docs/X.md` does not name
-`docs/x.md`). A path that names no file, an excluded or non-corpus file, or a file without a
-usable, unambiguous ID is no mention and no finding. A fragment equal to an anchor of that file
-names that section; any other fragment (a heading slug) is ignored and the file is meant.
+Which file a path names is decided by [Path resolution](#path-resolution) below. Matching is
+byte-exact, also on case-insensitive file systems (`Docs/X.md` does not name `docs/x.md`). A path
+that names an excluded or non-corpus file, or only a file without a usable, unambiguous ID, is no
+mention; a path that names no file at all is listed as an unresolved path (see
+[Missing files](#missing-files)). A fragment equal to an anchor of that file names that section; any
+other fragment (a heading slug) is ignored and the file is meant.
 
-`text` is the path as written (for a link, without its `#fragment`). Not sources: fenced and
-indented code blocks, autolinks, raw HTML, HTML comments, frontmatter, and plumb's managed block
-in instruction files. A `plumb:` comment inside a code span is code, never a marker. The file's
-own path is a self mention and not reported. A markdown link still never declares a reference:
-path mentions are advisory like every mention.
+`text` is the path as written (for a link, without its `#fragment`, not decoded). Not sources:
+fenced and indented code blocks, autolinks, raw HTML, HTML comments, frontmatter, and plumb's
+managed block in instruction files. A `plumb:` comment inside a code span is code, never a marker.
+A markdown link still never declares a reference: path mentions are advisory like every mention.
+
+### Path resolution
+
+A path is read by its own syntax, the same way in a code span and in a link or image destination
+(0.1.7, spec 008 US1). Each segment is first percent-decoded (`%` and two hex digits become that
+byte, any other `%` stays: `my%20notes.md` names `my notes.md`); a segment that decodes to
+invalid UTF-8 or contains `/`, or a decoded last segment `.` or `..`, makes the path name nothing.
+The path then has **readings**, one per base, nearest first:
+
+| The decoded path | Readings, nearest first |
+|------------------|-------------------------|
+| starts with `/` | the corpus root only |
+| first segment `.` or `..` (`./x.md`, `../x.md`) | the mentioning file's directory only |
+| anything else | the file's directory, then every declared [path root](#path-roots-sub-projects) containing the file, longest first, then the corpus root |
+
+`.` and `..` are normalized from each base; a reading that leaves the corpus root names nothing.
+Two readings with the same path are one. The **candidates** are the corpus files with a usable,
+unambiguous ID that the readings name, each at its nearest reading's rank. Then:
+
+1. An **occurrence marker** selects: a mention marker inline in the path's own block (the same
+   paragraph, heading, list item or table row) that names one candidate's target (the file, or
+   its section for a destination with a fragment) or a node enclosing it selects that candidate,
+   whatever its rank. The mention is then marked (or linked, when a reference also covers it),
+   and the marker counts as used, also when it selects the mentioning file itself (a self
+   mention). Markers in one block that select different candidates select none. A marker naming
+   no candidate selects nothing and keeps its usual meaning. Declared references never select.
+2. Otherwise the **nearest-ranked candidate** wins.
+3. **Self tie**: when that nearest candidate is the mentioning file and a farther reading names
+   another candidate, the path is an **ambiguous path**: not a mention, not dropped, listed in
+   `ambiguous_paths` of `plumb mentions` (every listing mode, never as `--review` lines) with its
+   candidates (each with a `link_command`, `null` for the mentioning file), counted in `plumb
+   status` (`Paths: … ambiguous …`, never the next step) and shown by the post-edit hook for the
+   edited file. A mentioning file that is the only candidate, or that a marker selects, is a self
+   mention and not reported.
+
+Examples, with path roots `services` and `services/billing`, written in
+`services/billing/docs/guide/invoicing.md` unless stated:
+
+| Written | Names |
+|---------|-------|
+| `` `docs/decisions.md` `` or `[log](docs/decisions.md)` | `services/billing/docs/decisions.md` (nearest), though the root has `docs/decisions.md` too |
+| the same with `<!-- plumb:mention decisions-log -->` (the root file's ID) in the same list item | the root `docs/decisions.md`, marked |
+| `` `/docs/decisions.md` `` | the root `docs/decisions.md` |
+| `` `../decisions.md` `` | `services/billing/docs/decisions.md` (the file's directory only) |
+| `` `docs/shared.md` ``, which exists in `services/docs/` and at the root | `services/docs/shared.md` (the outer root) |
+| `` `my%20notes.md` `` | `services/billing/docs/guide/my notes.md` |
+| `` `CLAUDE.md` `` in `services/billing/CLAUDE.md`, the root has `CLAUDE.md` too | an ambiguous path (a remark such as "(repo root)" after it changes nothing) |
+| `` `./CLAUDE.md` `` there | a self mention |
+| `` `/CLAUDE.md` `` there | the root `CLAUDE.md` |
+| `` `CLAUDE.md` `` in the root `CLAUDE.md` | a self mention |
+
+To resolve an ambiguous path, write it from the corpus root with `/`, relative to the file with
+`./`, or put a mention marker naming the meant document in the same block.
+
+### Missing files
+
+A path whose readings name no candidate is an **unresolved path** (0.1.7, spec 008 US2) when no
+reading names a corpus file at all (with or without an ID) and every reading lies in the
+**corpus domain**: inside the corpus root, matched by `[corpus] include` and by no `exclude`
+(the paths discovery would load if a file existed there). Otherwise it is silent: plumb never
+reports a path to an excluded or non-corpus file, or one leaving the corpus root, since it
+cannot know whether that file exists. A path that names nothing by the decoding rule above is
+silent too, a mention marker never makes a path resolve, and a file without a usable ID reports
+nothing. With `[mentions] code_spans = true`, a code span matched as a whole as an address, key,
+name or term (see [Code spans](#section-titles-and-code-spans)) is that mention and never an
+unresolved path.
+
+| Written (in `docs/missing.md`, `include = ["**/*.md"]`, `README.md` excluded) | Outcome |
+|------|---------|
+| `` `docs/retired.md` ``, no such file under any reading | unresolved |
+| `` `Docs/Decisions.md` `` (the corpus has `docs/decisions.md`) | unresolved, hint `docs/decisions.md` |
+| `` `100%25.md` `` | unresolved (decoded `100%.md`) |
+| `` `./docs/policies.md` ``, only the root has it | unresolved (`./` reads the file's directory only) |
+| `` `README.md` ``, `` `src/main.rs` ``, `` `../../../x.md` `` | nothing (excluded, not `*.md`, outside the root) |
+| a path naming only a corpus file without an ID | nothing (the file exists) |
+
+`plumb mentions` lists them in `unresolved_paths` (open ones; `--all` adds dismissed ones),
+sorted by path, line and column, each with its mentioning item, `text` (the path as written),
+`status`, an advisory `hint` (the closest corpus path to the decoded path, or `null`) and the
+`notlink_command`; `counts.unresolved_paths` (open) and `counts.unresolved_dismissed`. Narrowing
+applies by mentioning item; `impact` and `requirements` never list them. Text:
+`Unresolved path <path>:<line>:<column> <text> (<source>); closest: <hint>`. `plumb status`
+counts them in `mentions.unresolved_paths` and its `Paths:` line (never the next step), and the
+post-edit hook lists those of the edited file.
+
+Fix one by correcting the path (or creating the file). When the path is meant as written (an
+example, a file outside the knowledge base), record it as not a link:
+`plumb notlink <from> path: --text <path as written> --reason <why>`; one record dismisses every
+occurrence with that key. `--review` writes one line per open key (`"kind": "unresolved"`, `to`
+is `path:`), which can only be rejected (an accept is `review.accept-unresolved`).
+
+**Strict paths.** With `[mentions] unresolved_paths = "finding"` every unresolved path is the
+validation error `path.unresolved` and every ambiguous path (self tie) the error
+`path.ambiguous`, at the occurrence with the path as written as value; `plumb lock` refuses
+them. Such paths cannot be recorded as not a link: `plumb notlink … path:` is refused with
+`notlink.strict-paths`, `--review` writes no line for them and `--apply` refuses one with
+`review.strict-paths`; `notlink_command` is `null`, and an existing record is unused (validation
+never reads `plumb.notlinks`). The guide then has a `## File paths` section, and the closing
+line of `plumb mentions` names these paths as the exception to "Mentions are advisory". The default is
+`"advisory"`.
 
 ### Path roots (sub-projects)
 
@@ -91,11 +187,11 @@ path_roots = [
 - `dir`: a directory relative to the corpus root, `/`-separated segments (not empty, `.` or
   `..`; no whitespace, `\`, `*`, `?`, `[`, `]`, `:` or `#`; no leading or trailing `/`); the same
   `dir` twice is a schema error. `description` is required.
-- A file is below a root when its directory is the root's `dir` followed by `/` and more
-  (whole segments: `services/billingx/` is not below `services/billing`). With nested roots
-  (`services` and `services/billing`) only the nearest is used. For a file directly in a
-  root's directory step 2 is the same as step 1 and is skipped, even when an outer root
-  contains that directory.
+- A root contains a file when the file's directory is the root's `dir` or below it (whole
+  segments: `services/billingx/` is not below `services/billing`). Every containing root is a
+  reading, longest first: with nested roots (`services` and `services/billing`) a file below
+  `services/billing/` reads the billing root, then `services`. A root equal to the file's
+  directory is the same reading as the directory's.
 - Matching is byte-exact, as for every path.
 - A root that contains no corpus file is the finding `path-root.unknown` (error, at
   `plumb.toml` line 1, value the `dir`, with the closest directory that contains corpus files
@@ -103,8 +199,9 @@ path_roots = [
   resolving nothing differently.
 - plumb never detects sub-projects itself: only the roots written in `path_roots` count, not
   instruction files, build files or the repository layout.
-- Path roots change only which document a path mention names; like every path mention the
-  result is advisory. The guide gets a "Paths in sub-projects" section listing the roots.
+- Path roots decide which document a path mention names and whether a path is ambiguous (a
+  self tie, above); like every path mention the result is advisory. The guide gets a "Paths in
+  sub-projects" section listing the roots.
 
 ## Linked, marked, unlinked
 
@@ -165,7 +262,9 @@ one JSON line per record after a header line, sorted by key and deduplicated:
 ```
 
 The key is (`from`, `to`, `text`): the mentioning item, the mentioned item and the mention's
-text exactly as `plumb mentions` shows it (for a path mention the path as written). A record
+text exactly as `plumb mentions` shows it (for a path mention the path as written). For an
+undefined citation `to` is `<numbering>:<key>`, for an unresolved path `path:` (0.1.7; 0.1.6
+reports such a record as malformed). A record
 applies while an unlinked mention with its key exists, whatever else changes in the mentioning
 item; the mention is then **dismissed**: not listed without `--all`, not shown by the hooks,
 `impact`, `requirements` or MCP, and not counted as unlinked by `status`. A record whose mention
@@ -201,6 +300,8 @@ registers = ["register-decisions"]   # document IDs; `register_types` for docume
 scope = ["policies/**", "type:procedure"]   # citing files (optional; default the whole corpus)
 case = "ignore"                 # ASCII letters only (optional; default "exact")
 undefined = "finding"           # optional; default "advisory"
+binds = ["doc:procedure-intake"]   # 0.1.7, optional: regions where these keys are meant
+ambiguous = "finding"           # 0.1.7, optional; default "advisory"
 ```
 
 **Definitions.** In a register, a key is defined by a top-level table row whose first cell starts
@@ -325,6 +426,75 @@ with `undefined = "finding"` cannot be dismissed: `plumb notlink` refuses them
 for one is never applied and is listed as unused (validation never reads `plumb.notlinks`).
 `key` mentions of any numbering are linked, marked and recorded as not a link like any mention.
 
+### Key bindings
+
+(0.1.7, specification: `specs/008-resolution/spec.md` User Story 3 and
+`specs/008-resolution/contracts/schema-toml.md`.) Short keys such as `E4` or `B7` are often
+reused: several registers number their items the same way, and an ordinary document numbers its
+own steps `E1`, `E2`, … A numbering's `scope` says which files cite its keys, but not "in this
+document (or section), `E`-keys mean that numbering". `binds` says it:
+
+```toml
+[numberings.exc]
+description = "Exceptions, defined in the exceptions register. Cite one by its key, for example E4."
+pattern = "E[1-9][0-9]*"
+registers = ["exceptions-register"]
+binds = ["doc:procedure-intake#external-references"]
+
+[numberings.intake-steps]
+description = "The steps E1–E6 of the intake procedure; inside that procedure, E-keys mean its own steps."
+pattern = "E[1-9][0-9]*"
+registers = ["procedure-intake"]
+forms = ["list-item"]
+scope = ["procedures/intake.md"]
+binds = ["doc:procedure-intake", "policies/escalation.md"]
+```
+
+`binds` is a non-empty list of distinct entries, each naming a **region**: a corpus path glob
+(`[corpus]` syntax) or `type:<doc_type>` (the matching corpus files), `doc:<doc-id>` (that
+document) or `doc:<doc-id>#<anchor>` (that section: its heading up to the next heading of the
+same or higher level). One rule decides which numberings are read at a key token:
+
+- if a numbering whose pattern matches the token binds a region containing it, only the
+  numberings whose containing region is **innermost** are read there: a region is inner to
+  another when it is a strict part of it (a section inside its document, a document inside a
+  glob's files); two regions that overlap without one containing the other, or that are equal,
+  are a tie and both numberings are read;
+- those numberings resolve the key as above (a register's own definition first, then the
+  definitions of their registers: one is a `key` mention, several are ambiguous, none is an
+  undefined citation of the binding numbering), also in files outside their `scope`;
+- elsewhere nothing changes: a schema without `binds` resolves keys exactly as 0.1.6, and a key
+  of another pattern (`K1` in a region bound by an `E` numbering) is unaffected;
+- the token that defines a key in a register is a definition, never a citation, whatever the
+  bindings.
+
+With the schema above: `E4` in a policy is a `key` mention of `exceptions-register`; `E4` in
+`procedure-intake` is its own step (nothing reported) and `E9` there, which its list does not
+define, is an undefined citation of `intake-steps`, not a mention of the exceptions register's
+`E9`; `E4` inside `procedure-intake#external-references` is a mention of
+`exceptions-register` (the section is inner to the document); `E2` in `policies/escalation.md`,
+outside `intake-steps`' scope but bound by it, is a mention of the intake's step `E2`.
+
+A key with several definitions for the citing file stays listed in `ambiguous_keys` (no mention).
+With `ambiguous = "finding"` on a numbering, each such citation with a definition of that
+numbering is also the validation finding `citation.ambiguous` (error, at the citation, value the
+key as written), with the fix "write the entry or section address, or bind the region to one
+numbering with `binds`"; `undefined = "finding"` does not imply it.
+
+An empty list, a repeated entry, a value that is not a string, a malformed glob and a `doc:`
+value that is not `<doc-id>` or `<doc-id>#<anchor>` are schema errors (`invalid-value`, exit 3);
+an undeclared type is `unknown-doc-type`, and an `ambiguous` value other than `"advisory"` or
+`"finding"` is `invalid-value`. An entry whose region is empty is the validation finding
+`numbering.unknown-bind` (error, at `plumb.toml` line 1, value the entry) with the reason: no
+document has the ID (suggestion: the closest document ID), the ID is not a unique document ID,
+the document declares no such anchor or declares it twice (suggestion: its closest anchor), or no
+corpus file matches the glob or type. Because `plumb rename-id` never edits `plumb.toml`, it
+refuses (exit 1, nothing changed, rule `numbering.unknown-bind`) to rename an ID or section
+address a `doc:` entry names; change it in the document and in `binds` by hand, then run
+`plumb rename-id <old> <new>`. The guide adds a `- Binds:` line to each numbering that declares
+`binds`, and a line on strict ambiguity to each numbering with `ambiguous = "finding"`.
+plumb 0.1.6 rejects a schema with either key (`unknown-key`, exit 3).
+
 ### Entries
 
 With `entries = true` (only for a pattern of ASCII letters, digits, `-`, `_` and `.`), every
@@ -381,6 +551,9 @@ Open undefined citations of advisory numberings get lines too (`"kind": "undefin
 `<numbering>:<key>`, no `suggested_type`); they can only be rejected (an accept is
 `review.accept-undefined`), which records them as intentional. Undefined citations of a numbering
 with `undefined = "finding"` get no line, and a line naming one is `review.strict-numbering`.
+Open unresolved paths likewise (0.1.7): `"kind": "unresolved"`, `to` is `path:`, reject-only (an
+accept is `review.accept-unresolved`); under `unresolved_paths = "finding"` they get no line, and
+a line naming one is `review.strict-paths`.
 
 `--apply` reads the edited file (`-` is stdin). A line decides with `"decision": "accept"` and a
 `"type"` (a reference type of `plumb.toml`; `suggested_type` is never taken implicitly), or
@@ -391,9 +564,10 @@ exactly as `plumb notlink`; nothing is linked without an accept.
 
 Every line is checked first; when any line is bad, nothing is written (exit 1) and
 `result.refused.lines` lists every bad line once, sorted, with one code: `review.header`,
-`review.malformed`, `review.strict-numbering`, `review.unknown-key` (the text changed since the
-review), `review.undecided` (`"decision": null`), `review.conflict` (one key decided twice
-differently), `review.accept-undefined`, `review.missing-type`, `review.missing-reason`,
+`review.malformed`, `review.strict-numbering`, `review.strict-paths`, `review.unknown-key` (the
+text changed since the review), `review.undecided` (`"decision": null`), `review.conflict` (one
+key decided twice differently), `review.accept-undefined`, `review.accept-unresolved`,
+`review.missing-type`, `review.missing-reason`,
 `review.link-refused` (what `plumb link` would refuse, with its rule: an unknown type, a self
 reference, a `forbid` constraint, …; a `max` constraint exceeded by several accepts together
 refuses each of them), and `notlinks.conflict` when `plumb.notlinks` has conflicting records and
@@ -408,16 +582,23 @@ input schema never allows a missing or null decision.
 [mentions]
 addresses = "see-also"     # suggested type for address, name, key and path mentions (optional)
 terms = "uses-term"        # enables term mentions; suggested type (optional; needs [terms])
-names = ["code"]           # frontmatter fields whose values name their document (optional)
+names = ["code", { headings = true }]  # frontmatter fields whose values name their document
+                           # (optional); `{ headings = true }`: section titles too (optional; 0.1.7)
 path_roots = [             # sub-project directories for path resolution (optional; 0.1.3)
   { dir = "services/billing", description = "Billing service sub-project." },
 ]
+unresolved_paths = "finding"  # unresolved and ambiguous paths are errors (optional; 0.1.7;
+                              # default "advisory")
+code_spans = true          # a code span holding exactly an ID, key, name or term is a mention
+                           # (optional; 0.1.7)
 ```
 
 Without the table only address mentions are reported, with no suggested type. An unknown
 reference type or field, `terms` without `[terms]`, a duplicate or the terms field in `names`,
 or an unknown key is a schema error (exit 3). `path_roots` is described under
-[Path roots](#path-roots-sub-projects).
+[Path roots](#path-roots-sub-projects), `unresolved_paths` (any value other than `"advisory"` or
+`"finding"` is `invalid-value`) under [Missing files](#missing-files), `{ headings = true }` and
+`code_spans` under [Section titles and code spans](#section-titles-and-code-spans).
 
 An entry of `names` may also be a table (006) that limits where its values are matched and how:
 
@@ -439,13 +620,87 @@ whose scope contains the file: one is a `name` mention; several are ambiguous fo
 (`ambiguous_names` lists each value once per set of candidates) and never matched. So one label
 used by two documents with disjoint scopes is matched in each scope and is not ambiguous.
 
+## Section titles and code spans
+
+Specification: `specs/008-resolution/` (spec.md FR-030–FR-033, contracts/syntax.md "US4"). Both
+are opt-in (0.1.7); a schema without them behaves as before.
+
+**Section titles.** An entry `{ headings = true }` in `[mentions] names` (with `scope` and
+`case` as for a field entry; at most one) lets every anchored section carry its heading title as
+a name:
+
+```toml
+[mentions]
+names = ["code", { headings = true, case = "ignore" }]
+```
+
+The title is the heading's text as rendered (emphasis joined, code spans and link text as text,
+markers removed), whitespace runs as one space, trimmed. When the heading defines a key of a
+numbering with the `heading` form, the key and the characters after it that are not letters or
+digits are removed: `## 8.2 Storage limits` is titled "Storage limits", `## ADR-12: Use one
+database` "Use one database", and `## ADR-12` carries no name. A heading without an anchor, or
+whose anchor is declared twice, carries none. A title is matched in text, where code spans are
+not read: a title holding inline code (``## The `retry` limit``) is matched only where it is
+written without backticks ("the retry limit").
+
+A title is matched like any name (same boundaries, the entry's `case`) and resolved among every
+item that carries the text in scope of the mentioning file, documents through name fields and
+sections through their titles:
+
+1. an item enclosing another item drops (a document whose `names` value equals its own
+   section's title counts once, as that section; so does a section enclosing a subsection of
+   the same title);
+2. if sections of the mentioning document carry it, only they count: one is the document's own
+   section (nothing reported; a heading is never a mention of its own title), several are
+   ambiguous;
+3. otherwise one item is a `name` mention of that section (or document), several are ambiguous.
+
+An ambiguous value is listed in `ambiguous_names` once per source and set of candidates; the
+heading source's entry has `field` `#heading`, `documents` `[]` and `sections`, the sections
+whose title it is:
+
+```json
+{ "name": "Archive rules", "field": "#heading", "documents": [],
+  "sections": ["policy-archive#rules", "policy-ledger#rules"] }
+```
+
+At equal length an address still wins over a title (a title equal to a document ID is an
+address mention). Title mentions are advisory text evidence like every mention: they create no
+edge.
+
+**Section numbers** need no new key: they are keys of a numbering whose `forms` include
+`heading`, with the specs as registers, for example `pattern = "[1-9][0-9]*\\.[1-9][0-9]*"`,
+`register_types = ["spec"]`, `forms = ["heading"]`. "§8.2" in the specification that defines
+`8.2` cites its own definition; "section 8.2" elsewhere, with three specifications defining it,
+is an ambiguous key (see [Numberings](#numberings); 008's `binds` narrows where a numbering's
+keys are meant).
+
+**Code spans.** With `[mentions] code_spans = true`, a code span whose content (spaces around it
+removed) does not name a corpus file as a path (a path mention, the file itself, an ambiguous
+path, or a corpus file without a usable ID such as `CHANGES.md`) is matched for addresses, keys,
+names, section titles and terms as one text; a match counts only when it covers the whole
+content, positioned at the content's start, with the usual tie order (address, key, name, term).
+So `` `rule-payment-terms` ``, `` ` ADR-12 ` `` and `` `Billing API` `` are mentions;
+`` `see ADR-12` `` and `` `ADR-12a` `` are not; `` `docs/decisions.md` `` stays a path mention; a
+mention marker written inside a code span is content, not a marker. A key in a code span is a
+citation in every sense: undefined, it is listed in `undefined` and, with
+`undefined = "finding"`, it is the finding `citation.undefined` and `plumb lock` refuses;
+`` `8.2` `` that names no file is a key citation, never a missing path. A code span that names
+no file and is matched this way is never listed in `unresolved_paths` (nor, with
+`unresolved_paths = "finding"`, the error `path.unresolved`); one that is not matched stays an
+unresolved path.
+
+A schema that sets `headings` to anything but `true`, combines it with `field`, lists it twice,
+or sets `code_spans` to a non-boolean is a schema error (`invalid-value`, exit 3); an unknown key
+in the entry is `unknown-key`. plumb 0.1.6 rejects either key (`unknown-key`).
+
 ## Where mentions are shown
 
 | Where | What |
 |-------|------|
-| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked, marked and dismissed ones, unused markers and unused not-a-link records. Open undefined citations in `undefined` (with `--all` also dismissed ones). Counts per status (`undefined`, `undefined_dismissed` among them), ambiguous names and keys, `notlinks_problems`. Exit 0; 1 for a refused target; 5 for a malformed `plumb.notlinks` line (result still printed). |
-| Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items; then the open undefined citations in the edited file only (never ones in other files). Cut first under the output cap. |
+| `plumb mentions [<target>…] [--touched] [--all]` | Unlinked mentions of the corpus, of mentioning items in the given files, IDs or sections (subsections included), or in files changed since the lock; with `--all` also linked, marked and dismissed ones, unused markers and unused not-a-link records. Open undefined citations in `undefined` (with `--all` also dismissed ones). Counts per status (`undefined`, `undefined_dismissed` among them), ambiguous names and keys, `notlinks_problems`; ambiguous paths in `ambiguous_paths` and `counts.ambiguous_paths`, unresolved paths in `unresolved_paths`, `counts.unresolved_paths` and `counts.unresolved_dismissed` (0.1.7; omitted when there are none). Exit 0; 1 for a refused target; 5 for a malformed `plumb.notlinks` line (result still printed). |
+| Post-edit hook | After the dependents and requirements: the unlinked mentions in the edited file and the unlinked mentions, in other documents, of its changed items; then the open undefined citations, the open unresolved paths and the ambiguous paths in the edited file only (never ones in other files). Cut first under the output cap. |
 | `plumb impact` | `mentions`: unlinked mentions, in other documents, of the queried items and of every listed dependent (a what-if question about a regulation reaches the rule text that names its dependent). |
 | `plumb requirements` | `mentions`: unlinked mentions in the queried item's own text. |
-| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. Open undefined citations: `mentions.undefined` counts and, when there are any, their own advisory line; they never select the next step. |
+| `plumb status` | `Unlinked mentions: <t> in touched files, <c> in the corpus`; the next step `link-mentions` only when nothing else is open, a lock exists and a touched file has an unlinked mention (before `plumb lock`); without a lock only the counts. Open undefined citations: `mentions.undefined` counts and, when there are any, their own advisory line; they never select the next step. Unresolved and ambiguous paths (0.1.7): `mentions.unresolved_paths` and `mentions.ambiguous_paths` counts and the line `Paths: <u> unresolved and <a> ambiguous in touched files, <U> and <A> in the corpus`, only when there are any; never the next step. |
 | MCP | the `mentions` and `notlink` tools; `mentions` in the `impact`, `requirements` and `status` results. |

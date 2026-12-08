@@ -1,0 +1,51 @@
+---
+source: crates/plumb/tests/cli_resolution_titles.rs
+assertion_line: 121
+expression: out
+---
+notes/overview.md:8:15  note-overview names policy-retention#retention (name), no declared reference
+  link:  plumb link note-overview see-also policy-retention#retention
+  or mark as a plain mention:  <!-- plumb:mention policy-retention#retention -->
+  or record as not a link:  plumb notlink note-overview policy-retention#retention --text 'retention periods' --reason '<why it is not a link>'
+notes/overview.md:9:1  note-overview names policy-retention#retention (name), no declared reference
+  link:  plumb link note-overview see-also policy-retention#retention
+  or mark as a plain mention:  <!-- plumb:mention policy-retention#retention -->
+  or record as not a link:  plumb notlink note-overview policy-retention#retention --text 'Retention periods' --reason '<why it is not a link>'
+notes/overview.md:12:1  note-overview names spec-storage#limits (name), no declared reference
+  link:  plumb link note-overview see-also spec-storage#limits
+  or mark as a plain mention:  <!-- plumb:mention spec-storage#limits -->
+  or record as not a link:  plumb notlink note-overview spec-storage#limits --text 'Storage limits' --reason '<why it is not a link>'
+notes/overview.md:13:4  note-overview names register-decisions#adr-12 (name), no declared reference
+  link:  plumb link note-overview see-also register-decisions#adr-12
+  or mark as a plain mention:  <!-- plumb:mention register-decisions#adr-12 -->
+  or record as not a link:  plumb notlink note-overview register-decisions#adr-12 --text 'use one database' --reason '<why it is not a link>'
+notes/overview.md:16:5  note-overview names spec-backup (address), no declared reference
+  link:  plumb link note-overview see-also spec-backup
+  or mark as a plain mention:  <!-- plumb:mention spec-backup -->
+  or record as not a link:  plumb notlink note-overview spec-backup --text spec-backup --reason '<why it is not a link>'
+notes/overview.md:17:10  note-overview names register-decisions#adr-13 (key), no declared reference
+  link:  plumb link note-overview see-also register-decisions#adr-13
+  or mark as a plain mention:  <!-- plumb:mention register-decisions#adr-13 -->
+  or record as not a link:  plumb notlink note-overview register-decisions#adr-13 --text ADR-13 --reason '<why it is not a link>'
+notes/spans.md:8:7  note-spans names rule-payment-terms (address), no declared reference
+  link:  plumb link note-spans see-also rule-payment-terms
+  or mark as a plain mention:  <!-- plumb:mention rule-payment-terms -->
+  or record as not a link:  plumb notlink note-spans rule-payment-terms --text rule-payment-terms --reason '<why it is not a link>'
+notes/spans.md:10:11  note-spans names register-decisions#adr-12 (key), no declared reference
+  link:  plumb link note-spans see-also register-decisions#adr-12
+  or mark as a plain mention:  <!-- plumb:mention register-decisions#adr-12 -->
+  or record as not a link:  plumb notlink note-spans register-decisions#adr-12 --text ADR-12 --reason '<why it is not a link>'
+notes/spans.md:11:6  note-spans names doc-billing-api (name), no declared reference
+  link:  plumb link note-spans see-also doc-billing-api
+  or mark as a plain mention:  <!-- plumb:mention doc-billing-api -->
+  or record as not a link:  plumb notlink note-spans doc-billing-api --text 'Billing API' --reason '<why it is not a link>'
+notes/spans.md:12:15  note-spans names doc-decisions (path), no declared reference
+  link:  plumb link note-spans see-also doc-decisions
+  or mark as a plain mention:  <!-- plumb:mention doc-decisions -->
+  or record as not a link:  plumb notlink note-spans doc-decisions --text docs/decisions.md --reason '<why it is not a link>'
+ambiguous name `Archive rules` (field #heading): carried by policy-archive#rules, policy-ledger#rules; never matched
+ambiguous name `Exceptions` (field #heading): carried by policy-ledger#exceptions-close, policy-ledger#exceptions-intake; never matched
+ambiguous name `Month-end close` (field #heading): carried by policy-ledger#close and, through another name source, by rule-close; never matched
+ambiguous name `Month-end close` (field code): carried by rule-close and, through another name source, by policy-ledger#close; never matched
+ambiguous key `8.2` (numbering section): defined in spec-backup#schedule, spec-network#caps, spec-storage#limits; never matched
+10 unlinked mentions (0 linked, 0 marked). Mentions are advisory: they never fail validate, check, lock or CI.

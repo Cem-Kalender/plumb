@@ -1,0 +1,138 @@
+schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "drafts/**", "**/.*/**"]
+
+[id]
+slug_max_len = 60
+
+[anchor]
+max_len = 40
+
+[terms]
+field = "defines"
+description = "Terms this document is the single authoritative definition of."
+
+[doc_types.regulation]
+description = "External law or regulation, quoted or summarized. Use for text the organization does not control."
+id_prefix = "reg"
+dir = "regulations"
+[doc_types.regulation.fields.title]
+description = "Official short title."
+required = true
+kind = "string"
+
+[doc_types.rule]
+description = "An internal rule that implements one or more regulations."
+id_prefix = "rule"
+dir = "rules"
+[doc_types.rule.fields.title]
+description = "Short imperative title."
+required = true
+kind = "string"
+
+[doc_types.procedure]
+description = "Step-by-step instructions that carry out rules."
+id_prefix = "proc"
+dir = "procedures"
+[doc_types.procedure.fields.title]
+description = "Task-oriented title."
+required = true
+kind = "string"
+
+[doc_types.definition]
+description = "The single authoritative definition of one or more terms."
+id_prefix = "def"
+dir = "definitions"
+[doc_types.definition.fields.title]
+description = "The primary term."
+required = true
+kind = "string"
+
+[doc_types.instructions]
+description = "Agent instruction file (CLAUDE.md, AGENTS.md, GEMINI.md). Points agents to the documents they must read; plumb plugin may append its block at the end, below your text."
+id_prefix = "agent"
+dir = "."
+[doc_types.instructions.fields.title]
+description = "What the instructions cover."
+required = true
+kind = "string"
+
+[ref_types.requires]
+description = "The source is only correct if the target stays as it is. Use when a change in the target may require changing the source."
+class = "hard"
+
+[ref_types.uses-term]
+description = "The source uses a term defined by the target. Informational."
+class = "soft"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"
+
+[[constraints]]
+description = "Every procedure carries out at least one rule."
+from = "procedure"
+to = "rule"
+selector = "requires"
+min = 1
+
+[[constraints]]
+description = "Regulations never depend on internal procedures."
+from = "regulation"
+to = "procedure"
+selector = "class:hard"
+forbid = true
+
+[doc_types.exceptions]
+description = "The register of approved exceptions; one table row per exception key."
+id_prefix = "exceptions"
+dir = "registers"
+
+[doc_types.billing]
+description = "The billing team's log of B-keyed billing checks."
+id_prefix = "billing"
+dir = "registers"
+
+[doc_types.ops]
+description = "The operations team's log of B-keyed operations checks."
+id_prefix = "ops"
+dir = "registers"
+
+[doc_types.workflow]
+description = "A team workflow; it may number its own steps."
+id_prefix = "procedure"
+dir = "procedures"
+
+[doc_types.policy]
+description = "A policy. Cites exceptions and checks by their keys."
+id_prefix = "policy"
+dir = "policies"
+
+[mentions]
+addresses = "see-also"
+
+[numberings.billing-b]
+description = "Billing checks, defined in the billing log. Cite one by its key, for example B3."
+pattern = "B[1-9][0-9]*"
+registers = ["billing-b-log"]
+
+[numberings.exc]
+description = "Exceptions, defined in the exceptions register. Cite one by its key, for example E4."
+pattern = "E[1-9][0-9]*"
+registers = ["exceptions-register"]
+binds = ["doc:procedure-intake#external-references"]
+
+[numberings.intake-steps]
+description = "The steps E1–E6 of the intake procedure; inside that procedure, E-keys mean its own steps."
+pattern = "E[1-9][0-9]*"
+registers = ["procedure-intake"]
+forms = ["list-item"]
+scope = ["procedures/intake.md"]
+binds = ["doc:procedure-intake", 3]
+
+[numberings.ops-b]
+description = "Operations checks, defined in the operations log. Cite one by its key, for example B8."
+pattern = "B[1-9][0-9]*"
+registers = ["ops-b-log"]

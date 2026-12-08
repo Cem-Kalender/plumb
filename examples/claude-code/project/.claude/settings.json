@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "plumb --expect-version 0.1.6 --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude post-edit",
+            "command": "plumb --expect-version 0.1.7 --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude post-edit",
             "timeout": 30
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "plumb --expect-version 0.1.6 --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude stop",
+            "command": "plumb --expect-version 0.1.7 --root \"${CLAUDE_PROJECT_DIR}/kb\" hook claude stop",
             "timeout": 60
           }
         ]

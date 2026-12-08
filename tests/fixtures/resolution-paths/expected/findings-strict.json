@@ -1,0 +1,78 @@
+{
+  "schema": "variants/strict.toml",
+  "note": "the path.* findings of validate with unresolved_paths = \"finding\"; every other finding equals the main schema's",
+  "findings": [
+    {
+      "rule": "path.unresolved",
+      "path": "docs/missing.md",
+      "line": 11,
+      "value": "docs/retired.md",
+      "row": "U1, U13"
+    },
+    {
+      "rule": "path.unresolved",
+      "path": "docs/missing.md",
+      "line": 15,
+      "value": "Docs/Decisions.md",
+      "suggestion": "docs/decisions.md",
+      "row": "U5"
+    },
+    {
+      "rule": "path.unresolved",
+      "path": "docs/missing.md",
+      "line": 16,
+      "value": "100%25.md",
+      "row": "U6"
+    },
+    {
+      "rule": "path.unresolved",
+      "path": "docs/missing.md",
+      "line": 19,
+      "value": "docs/retired.md",
+      "row": "U10"
+    },
+    {
+      "rule": "path.unresolved",
+      "path": "docs/missing.md",
+      "line": 24,
+      "value": "docs/retired.md",
+      "row": "U9"
+    },
+    {
+      "rule": "path.unresolved",
+      "path": "docs/missing.md",
+      "line": 24,
+      "value": "docs/retired.md",
+      "row": "U9"
+    },
+    {
+      "rule": "path.ambiguous",
+      "path": "services/billing/CLAUDE.md",
+      "line": 11,
+      "value": "CLAUDE.md",
+      "row": "P7, U14"
+    },
+    {
+      "rule": "path.ambiguous",
+      "path": "services/billing/CLAUDE.md",
+      "line": 13,
+      "value": "CLAUDE.md",
+      "row": "P8"
+    },
+    {
+      "rule": "path.ambiguous",
+      "path": "services/billing/docs/guide/invoicing.md",
+      "line": 16,
+      "value": "docs/guide/invoicing.md",
+      "row": "P12"
+    },
+    {
+      "rule": "path.unresolved",
+      "path": "services/billing/docs/guide/invoicing.md",
+      "line": 44,
+      "value": "./docs/policies.md",
+      "suggestion": "docs/policies.md",
+      "row": "U8"
+    }
+  ]
+}

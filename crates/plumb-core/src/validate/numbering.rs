@@ -10,7 +10,12 @@ use crate::numbering::{self, KeyIndex};
 use crate::parse::Document;
 use crate::{Corpus, Parsed};
 
-pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
+pub fn check(
+    corpus: &Corpus,
+    parsed: &Parsed,
+    strict: &crate::mentions::StrictFindings,
+    out: &mut Vec<Pending>,
+) {
     let docs: &[Document] = &parsed.documents;
     let schema = &corpus.schema;
     if schema.numberings.is_empty() {
@@ -35,6 +40,7 @@ pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
     }
     let compiled = numbering::compile(schema);
     unknown_sections(&compiled, docs, &toml, out);
+    unknown_binds(corpus, parsed, &toml, out);
     let files = corpus.files();
     let index = KeyIndex::build(&compiled, docs, |di| {
         files.get(&docs[di].path).map(String::as_str)
@@ -67,7 +73,7 @@ pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
         }
     }
     // FR-034: strict numberings' undefined citations (the same scan as `plumb mentions`).
-    for u in crate::mentions::strict_undefined(corpus, parsed) {
+    for u in &strict.undefined {
         let f = Issue::new(
             RuleCode::CitationUndefined,
             u.line,
@@ -80,6 +86,78 @@ pub fn check(corpus: &Corpus, parsed: &Parsed, out: &mut Vec<Pending>) {
         )
         .at(&u.path);
         out.push(Pending::new(f, Hint::None));
+    }
+    // 008 FR-025: ambiguous citations with a candidate of a strict numbering.
+    for a in &strict.ambiguous {
+        let definitions: Vec<&str> = a.definitions.iter().map(|d| d.as_str()).collect();
+        let f = Issue::new(
+            RuleCode::CitationAmbiguous,
+            a.line,
+            a.text.as_str(),
+            format!(
+                "`{}` has several definitions for this file: {}",
+                a.text,
+                definitions.join(", ")
+            ),
+            "write the entry or section address, or bind the region to one numbering with `binds`",
+        )
+        .at(&a.path);
+        out.push(Pending::new(f, Hint::None));
+    }
+}
+
+/// 008 FR-024 (contracts/schema-toml.md `numbering.unknown-bind`): one finding per (numbering,
+/// entry) of `binds` whose region is empty, with the closest document ID or anchor as the hint
+/// for `doc:` entries. Output order is `sort_findings`', as for every other finding.
+fn unknown_binds(corpus: &Corpus, parsed: &Parsed, toml: &RelPath, out: &mut Vec<Pending>) {
+    use crate::bindings::{Unbound, region};
+    let docs = &parsed.documents;
+    let ids = || {
+        docs.iter()
+            .filter_map(|d| d.id.as_ref().map(|i| i.as_str().to_string()))
+    };
+    for n in corpus.schema.numberings.values() {
+        let name = n.name.as_str();
+        for entry in &n.binds {
+            let Err(why) = region(entry, parsed) else {
+                continue;
+            };
+            let (reason, hint) = match why {
+                Unbound::NoDocument { id } => (
+                    format!("no document has the ID `{id}`"),
+                    Pending::closest(&id, ids()),
+                ),
+                Unbound::NotUnique { id } => {
+                    (format!("`{id}` is not a unique document ID"), Hint::None)
+                }
+                Unbound::NoAnchor { id, anchor } => {
+                    let anchors = docs
+                        .iter()
+                        .filter(|d| d.id.as_ref().is_some_and(|i| i.as_str() == id))
+                        .flat_map(|d| d.sections.iter().map(|s| s.anchor.as_str().to_string()))
+                        .collect::<Vec<_>>();
+                    (
+                        format!("`{id}` declares no anchor `{anchor}` (or declares it twice)"),
+                        Pending::closest(&anchor, anchors),
+                    )
+                }
+                Unbound::NoFile => ("no corpus file matches it".to_string(), Hint::None),
+            };
+            let written = entry.as_written();
+            let f = Issue::new(
+                RuleCode::NumberingUnknownBind,
+                1,
+                written.as_str(),
+                format!(
+                    "`binds` entry `{written}` of numbering `{name}` names no part of the corpus: {reason}"
+                ),
+                format!(
+                    "set `binds` of [numberings.{name}] to a document, section, glob or type of the corpus, or remove the entry"
+                ),
+            )
+            .at(toml);
+            out.push(Pending::new(f, hint));
+        }
     }
 }
 

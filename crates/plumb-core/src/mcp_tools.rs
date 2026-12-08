@@ -681,7 +681,12 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
                         "from",
                         string("The mentioning item (`source` in mentions)."),
                     ),
-                    ("to", string("The mentioned item (`target` in mentions).")),
+                    (
+                        "to",
+                        string(
+                            "The mentioned item (`target` in mentions); `path:` for an unresolved path (a path that names no file).",
+                        ),
+                    ),
                     (
                         "text",
                         string("The mention's text, exactly as `text` in mentions."),

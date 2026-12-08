@@ -132,8 +132,12 @@ pub enum Command {
     Coverage(crate::commands::coverage::CoverageArgs),
     /// Text that names a document, section, configured name or defined term, or a path in a code
     /// span or link that names a corpus file, without a declared reference (advisory; never a
-    /// failure). Targets narrow to the mentioning items in a file
-    /// path, document ID or section address.
+    /// failure). Also lists ambiguous paths, which name the mentioning file first and another file
+    /// further out (write the path from the corpus root with `/` or relative to the file with
+    /// `./`, or put a mention marker in the same block), and unresolved paths, which name no file
+    /// (correct the path, or `plumb notlink <from> path: --text <path> --reason <why>`); with
+    /// `[mentions] unresolved_paths = "finding"` both are validation errors. Targets narrow to the
+    /// mentioning items in a file path, document ID or section address.
     Mentions {
         targets: Vec<String>,
         /// Only mentioning items in files changed since the baseline lock.
@@ -193,7 +197,7 @@ pub enum Command {
     Notlink {
         /// The mentioning item (`<id>` or `<id>#<anchor>`).
         from: Option<String>,
-        /// The mentioned item.
+        /// The mentioned item; `path:` for an unresolved path (a path that names no file).
         to: Option<String>,
         /// The mention's text, exactly as `plumb mentions` shows it.
         #[arg(long)]

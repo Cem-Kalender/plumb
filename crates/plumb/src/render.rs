@@ -221,6 +221,38 @@ pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> 
     lines
 }
 
+/// One ambiguous name of `plumb mentions` (text). 008 FR-031: the heading source's entry is
+/// carried by sections; in a set mixing sections and documents each entry also names the items
+/// of the other sources, through one source or several.
+fn ambiguous_name_line(a: &plumb_core::mentions::AmbiguousName) -> String {
+    let docs: Vec<&str> = a
+        .documents
+        .iter()
+        .chain(&a.sections)
+        .map(|d| d.as_str())
+        .collect();
+    let others: Vec<&str> = a.others.iter().map(|d| d.as_str()).collect();
+    format!(
+        "ambiguous name `{}` (field {}): carried by {}{}; never matched",
+        esc(&a.name),
+        esc(&a.field),
+        docs.join(", "),
+        if others.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " and, through {}, by {}",
+                if a.other_sources > 1 {
+                    "other name sources"
+                } else {
+                    "another name source"
+                },
+                others.join(", ")
+            )
+        }
+    )
+}
+
 /// `plumb mentions` (003 contracts/cli.md): every entry, then the unused markers and the
 /// ambiguous names, one line each.
 pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
@@ -243,13 +275,7 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
         ));
     }
     for a in &r.ambiguous_names {
-        let docs: Vec<&str> = a.documents.iter().map(|d| d.as_str()).collect();
-        lines.push(format!(
-            "ambiguous name `{}` (field {}): carried by {}; never matched",
-            esc(&a.name),
-            esc(&a.field),
-            docs.join(", ")
-        ));
+        lines.push(ambiguous_name_line(a));
     }
     // 006 FR-034, FR-036: undefined citations, then keys defined in several registers in scope.
     for u in &r.undefined {
@@ -264,6 +290,22 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
             defs.join(", ")
         ));
     }
+    // 008 FR-005: ambiguous paths (self ties), one line each.
+    for a in &r.ambiguous_paths {
+        lines.push(format!(
+            "Ambiguous path {}:{}:{} {} ({}): {}",
+            esc(a.path.as_str()),
+            a.line,
+            a.column,
+            esc(&a.text),
+            a.source,
+            ambiguous_path_candidates(a)
+        ));
+    }
+    // 008 FR-012: unresolved paths, one line each (a dismissed one, with `--all`, says so).
+    for u in &r.unresolved_paths {
+        lines.push(unresolved_path_line(u));
+    }
     // 006 FR-023: records that dismiss nothing (`--all`).
     for u in &r.unused_notlinks {
         lines.push(format!(
@@ -276,6 +318,36 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
     }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     lines
+}
+
+/// 008 contracts/cli.md: `Unresolved path <path>:<line>:<column> <text> (<source>)[; closest:
+/// <hint>]`, a dismissed one ending in `, not a link`.
+pub fn unresolved_path_line(u: &plumb_core::mentions::UnresolvedPath) -> String {
+    let mut line = format!(
+        "Unresolved path {}:{}:{} {} ({})",
+        esc(u.path.as_str()),
+        u.line,
+        u.column,
+        esc(&u.text),
+        u.source
+    );
+    if let Some(h) = &u.hint {
+        line.push_str("; closest: ");
+        line.push_str(&esc(h));
+    }
+    if u.status == plumb_core::mentions::CitationStatus::Dismissed {
+        line.push_str(", not a link");
+    }
+    line
+}
+
+/// 008 contracts/cli.md: the candidate paths of an ambiguous path, comma-separated.
+pub fn ambiguous_path_candidates(a: &plumb_core::mentions::AmbiguousPath) -> String {
+    a.candidates
+        .iter()
+        .map(|c| esc(c.path.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// One undefined citation (006 FR-034): `<path>:<line>:<column>  <source> cites <key>
@@ -315,7 +387,10 @@ pub fn undefined_lines(u: &plumb_core::mentions::UndefinedCitation) -> Vec<Strin
 
 /// The closing lines of `plumb mentions`: the 002 warning when declarations are missing from
 /// the graph, then the counts and the advisory sentence.
-pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
+/// `strict_paths`: the schema sets `[mentions] unresolved_paths = "finding"` (008 FR-014), so
+/// unresolved and ambiguous paths are validation errors and the advisory sentence names them as
+/// the exception.
+pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun, strict_paths: bool) -> Vec<String> {
     let r = &m.result;
     if r.refused.is_some() {
         return vec![format!(
@@ -345,10 +420,15 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun) -> Vec<String> {
         String::new()
     };
     let mut s = format!(
-        "{} ({} linked, {} marked{dismissed}). Mentions are advisory: they never fail validate, check, lock or CI.",
+        "{} ({} linked, {} marked{dismissed}). Mentions are advisory: they never fail validate, check, lock or CI{}",
         plural(r.counts.unlinked, "unlinked mention", "unlinked mentions"),
         r.counts.linked,
-        r.counts.marked
+        r.counts.marked,
+        if strict_paths {
+            ", except unresolved and ambiguous paths, which are validation errors under this schema (`unresolved_paths = \"finding\"`: `path.unresolved`, `path.ambiguous`)."
+        } else {
+            "."
+        }
     );
     if !m.complete && r.graph_findings == 0 {
         s.push_str(" (incomplete: some input could not be processed)");
@@ -1082,6 +1162,14 @@ pub fn status_lines(r: &plumb_core::status::StatusReport) -> (Vec<String>, Vec<S
             u.corpus
         ));
     }
+    // 008 contracts/cli.md: its own advisory line, only when non-zero; never a next step.
+    let (u, a) = (&r.mentions.unresolved_paths, &r.mentions.ambiguous_paths);
+    if !u.is_zero() || !a.is_zero() {
+        lines.push(format!(
+            "Paths: {} unresolved and {} ambiguous in touched files, {} and {} in the corpus",
+            u.touched, a.touched, u.corpus, a.corpus
+        ));
+    }
     lines.extend(notlinks_problem_lines(&r.notlinks_problems));
     if !r.inert_escalations.is_empty() {
         lines.push(format!(
@@ -1410,6 +1498,34 @@ mod tests {
     use super::*;
     use plumb_core::model::RelPath;
     use plumb_core::validate::finding::{Issue, RuleCode};
+
+    /// US4 review nit: the other items of a set are named through one source or several.
+    #[test]
+    fn ambiguous_name_line_names_one_or_several_other_sources() {
+        use plumb_core::mentions::AmbiguousName;
+        use plumb_core::model::Address;
+        let addr = |s: &str| Address::parse(s).unwrap();
+        let mut a = AmbiguousName {
+            name: "Month close".into(),
+            field: "#heading".into(),
+            documents: vec![],
+            sections: vec![addr("note-c#close")],
+            others: vec![addr("note-a"), addr("note-b")],
+            other_sources: 2,
+        };
+        assert_eq!(
+            ambiguous_name_line(&a),
+            "ambiguous name `Month close` (field #heading): carried by note-c#close and, \
+             through other name sources, by note-a, note-b; never matched"
+        );
+        a.other_sources = 1;
+        a.others.pop();
+        assert_eq!(
+            ambiguous_name_line(&a),
+            "ambiguous name `Month close` (field #heading): carried by note-c#close and, \
+             through another name source, by note-a; never matched"
+        );
+    }
 
     /// Every count agrees with its noun (review note 3).
     #[test]

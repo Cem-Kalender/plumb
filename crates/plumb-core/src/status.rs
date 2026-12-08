@@ -82,6 +82,28 @@ pub struct StatusMentions {
     /// 006 FR-036: open undefined citations in touched files and in the corpus (advisory;
     /// never selects the next step).
     pub undefined: StatusUndefined,
+    /// 008 FR-005: ambiguous paths in touched files and in the corpus (advisory; never selects
+    /// the next step); omitted when both are zero.
+    #[serde(skip_serializing_if = "StatusPathCounts::is_zero")]
+    pub ambiguous_paths: StatusPathCounts,
+    /// 008 FR-012: open unresolved paths in touched files and in the corpus (advisory; never
+    /// selects the next step); omitted when both are zero.
+    #[serde(skip_serializing_if = "StatusPathCounts::is_zero")]
+    pub unresolved_paths: StatusPathCounts,
+}
+
+/// 008 contracts/cli.md `status.mentions.ambiguous_paths` and `.unresolved_paths`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct StatusPathCounts {
+    pub touched: usize,
+    pub corpus: usize,
+}
+
+impl StatusPathCounts {
+    pub fn is_zero(&self) -> bool {
+        self.touched + self.corpus == 0
+    }
 }
 
 /// 006 contracts/cli.md `status.mentions.undefined`.
@@ -168,6 +190,14 @@ pub fn status(corpus: &Corpus) -> StatusRun {
         undefined: StatusUndefined {
             touched: counts.undefined_touched,
             corpus: counts.undefined_corpus,
+        },
+        ambiguous_paths: StatusPathCounts {
+            touched: counts.ambiguous_paths_touched,
+            corpus: counts.ambiguous_paths_corpus,
+        },
+        unresolved_paths: StatusPathCounts {
+            touched: counts.unresolved_paths_touched,
+            corpus: counts.unresolved_paths_corpus,
         },
     };
     let next_step = next_step(

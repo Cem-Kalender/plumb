@@ -1,0 +1,447 @@
+---
+source: crates/plumb/tests/cli_resolution_paths.rs
+expression: json.stdout
+---
+{
+  "plumb_format": 1,
+  "command": "mentions",
+  "complete": true,
+  "result": {
+    "scope": {
+      "targets": [],
+      "touched": false,
+      "all": true
+    },
+    "entries": [
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 15,
+        "column": 26,
+        "source": "agent-billing#layout",
+        "target": "agent-root",
+        "kind": "path",
+        "text": "CLAUDE.md",
+        "status": "marked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-billing#layout see-also agent-root",
+        "marker": "<!-- plumb:mention agent-root -->",
+        "notlink_command": "plumb notlink agent-billing#layout agent-root --text CLAUDE.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 19,
+        "column": 13,
+        "source": "agent-billing#layout",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-billing#layout see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink agent-billing#layout doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 11,
+        "column": 9,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 12,
+        "column": 14,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "marked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-decisions",
+        "marker": "<!-- plumb:mention doc-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 13,
+        "column": 28,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-decisions",
+        "kind": "path",
+        "text": "/docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-decisions",
+        "marker": "<!-- plumb:mention doc-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-decisions --text /docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 14,
+        "column": 19,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "../decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text ../decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 17,
+        "column": 14,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-policies",
+        "kind": "path",
+        "text": "docs/policies.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-policies",
+        "marker": "<!-- plumb:mention doc-policies -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-policies --text docs/policies.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 18,
+        "column": 17,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-services-shared",
+        "kind": "path",
+        "text": "docs/shared.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-services-shared",
+        "marker": "<!-- plumb:mention doc-services-shared -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-services-shared --text docs/shared.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 19,
+        "column": 11,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-common",
+        "kind": "path",
+        "text": "docs/common.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-common",
+        "marker": "<!-- plumb:mention doc-billing-common -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-common --text docs/common.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 20,
+        "column": 20,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-services-common",
+        "kind": "path",
+        "text": "docs/common.md",
+        "status": "marked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-services-common",
+        "marker": "<!-- plumb:mention doc-services-common -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-services-common --text docs/common.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 21,
+        "column": 29,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 22,
+        "column": 24,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 23,
+        "column": 32,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions#adr-log",
+        "kind": "path",
+        "text": "../decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions#adr-log",
+        "marker": "<!-- plumb:mention doc-billing-decisions#adr-log -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions#adr-log --text ../decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 24,
+        "column": 11,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-notes",
+        "kind": "path",
+        "text": "my%20notes.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-notes",
+        "marker": "<!-- plumb:mention doc-billing-notes -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-notes --text 'my%20notes.md' --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 25,
+        "column": 18,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "%2E%2E/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text '%2E%2E/decisions.md' --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 26,
+        "column": 32,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-notes",
+        "kind": "path",
+        "text": "docs/notes.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-notes",
+        "marker": "<!-- plumb:mention doc-notes -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-notes --text docs/notes.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 28,
+        "column": 26,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "marked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 38,
+        "column": 43,
+        "source": "doc-billing-invoicing#reference",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#reference see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#reference doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      }
+    ],
+    "unused_markers": [
+      {
+        "path": "docs/missing.md",
+        "line": 19,
+        "target": "doc-policies",
+        "scope": "block",
+        "reason": "covers-nothing"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 21,
+        "target": "doc-policies",
+        "scope": "block",
+        "reason": "covers-nothing"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 28,
+        "target": "doc-decisions",
+        "scope": "block",
+        "reason": "covers-nothing"
+      }
+    ],
+    "ambiguous_names": [],
+    "counts": {
+      "unlinked": 14,
+      "linked": 0,
+      "marked": 4,
+      "dismissed": 0,
+      "undefined": 0,
+      "undefined_dismissed": 0,
+      "ambiguous_paths": 3,
+      "unresolved_paths": 7
+    },
+    "config": {
+      "addresses": "see-also",
+      "terms": null,
+      "names": []
+    },
+    "graph_findings": 0,
+    "refused": null,
+    "unused_notlinks": [],
+    "notlinks_problems": [],
+    "undefined": [],
+    "ambiguous_keys": [],
+    "ambiguous_paths": [
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 11,
+        "column": 7,
+        "source": "agent-billing#layout",
+        "text": "CLAUDE.md",
+        "candidates": [
+          {
+            "path": "CLAUDE.md",
+            "address": "agent-root",
+            "link_command": "plumb link agent-billing#layout see-also agent-root"
+          },
+          {
+            "path": "services/billing/CLAUDE.md",
+            "address": "agent-billing",
+            "link_command": null
+          }
+        ]
+      },
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 13,
+        "column": 37,
+        "source": "agent-billing#layout",
+        "text": "CLAUDE.md",
+        "candidates": [
+          {
+            "path": "CLAUDE.md",
+            "address": "agent-root",
+            "link_command": "plumb link agent-billing#layout see-also agent-root"
+          },
+          {
+            "path": "services/billing/CLAUDE.md",
+            "address": "agent-billing",
+            "link_command": null
+          }
+        ]
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 16,
+        "column": 22,
+        "source": "doc-billing-invoicing#decisions",
+        "text": "docs/guide/invoicing.md",
+        "candidates": [
+          {
+            "path": "docs/guide/invoicing.md",
+            "address": "doc-invoicing",
+            "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-invoicing"
+          },
+          {
+            "path": "services/billing/docs/guide/invoicing.md",
+            "address": "doc-billing-invoicing",
+            "link_command": null
+          }
+        ]
+      }
+    ],
+    "unresolved_paths": [
+      {
+        "path": "docs/missing.md",
+        "line": 11,
+        "column": 18,
+        "source": "doc-missing#retired",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#retired path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 15,
+        "column": 17,
+        "source": "doc-missing#retired",
+        "text": "Docs/Decisions.md",
+        "status": "open",
+        "hint": "docs/decisions.md",
+        "notlink_command": "plumb notlink doc-missing#retired path: --text Docs/Decisions.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 16,
+        "column": 13,
+        "source": "doc-missing#retired",
+        "text": "100%25.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#retired path: --text '100%25.md' --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 19,
+        "column": 12,
+        "source": "doc-missing#retired",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#retired path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 24,
+        "column": 8,
+        "source": "doc-missing#twice",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#twice path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 24,
+        "column": 32,
+        "source": "doc-missing#twice",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#twice path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 44,
+        "column": 29,
+        "source": "doc-billing-invoicing#missing",
+        "text": "./docs/policies.md",
+        "status": "open",
+        "hint": "docs/policies.md",
+        "notlink_command": "plumb notlink doc-billing-invoicing#missing path: --text ./docs/policies.md --reason '<why>'"
+      }
+    ]
+  },
+  "errors": []
+}

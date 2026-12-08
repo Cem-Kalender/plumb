@@ -1,0 +1,11 @@
+[
+  {
+    "rule": "citation.ambiguous",
+    "path": "policies/billing.md",
+    "line": 7,
+    "value": "B7",
+    "message": "`B7` has several definitions for this file: billing-b-log, ops-b-log",
+    "fix": "write the entry or section address, or bind the region to one numbering with `binds`",
+    "suggestion": null
+  }
+]

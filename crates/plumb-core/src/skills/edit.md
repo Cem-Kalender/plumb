@@ -22,13 +22,16 @@ step with its command. Finish what it lists before you start new work.
 - Every later change to a dependency, its frontmatter included, opens its pairs again, also the
   acknowledged ones: run `plumb stale` again after each round of edits.
 - Run `plumb mentions --touched`: text in the files you changed that names a document, section
-  or file without a reference. Declare the reference when the text depends on the named item;
-  the `plumb-relate` skill (`plumb skill relate`) covers the other choices. Mentions never
-  block.
+  or file without a reference, and paths that name no file or several. Declare the reference
+  when the text depends on the named item, and correct a path that names no file; the
+  `plumb-relate` skill (`plumb skill relate`) covers the other choices. Mentions never block,
+  unless `plumb.toml` sets `unresolved_paths = "finding"`: then those paths are validation
+  errors.
 - A new document: create it with `plumb new <type> --title "<title>"`, then link it to what it
   depends on.
 - Moving a file keeps its ID, so references still resolve; text elsewhere that writes its old
-  path does not: search for the old path and update it.
+  path does not: `plumb mentions` lists the old path as unresolved where a code span or link
+  writes it. Search for the old path and update it.
 - Before deleting a document, run `plumb impact <id or address>`. After deleting it,
   `plumb validate` reports every reference to it (`ref.deleted-target`): point each one
   elsewhere or remove it.

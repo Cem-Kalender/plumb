@@ -2,6 +2,7 @@
 //! returns results; it never touches the filesystem, git or a terminal.
 
 pub mod acks;
+pub mod bindings;
 pub mod canon;
 pub mod completion;
 pub mod coverage;
@@ -11,6 +12,7 @@ pub mod escalations;
 pub mod export;
 pub mod graph;
 pub mod guide;
+pub mod heading_names;
 pub mod hints;
 pub mod impact;
 mod json_text;
@@ -24,6 +26,7 @@ pub mod numbering;
 pub mod output;
 pub mod parse;
 pub mod passed_on;
+pub mod path_resolution;
 pub mod plugin;
 pub mod profile;
 pub mod record_file;

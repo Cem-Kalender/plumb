@@ -462,6 +462,10 @@ fn mention_kinds(schema: &Schema) -> String {
     if !m.names.is_empty() {
         kinds.push("configured name");
     }
+    // 008 US4 (contracts/cli.md "Guide text"): with `{ headings = true }`.
+    if m.headings.is_some() {
+        kinds.push("section title");
+    }
     if m.terms.is_some() {
         kinds.push("defined term");
     }
@@ -525,8 +529,15 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
          follows declared hard references only (soft references never make anything stale). \
          plumb never flags a dependency that nobody declared. Text that names {} without a \
          declared reference is listed by `plumb mentions`{tool}; never tell the user that plumb \
-         will flag an undeclared dependent.\n\n",
-        mention_kinds(schema)
+         will flag an undeclared dependent.{}\n\n",
+        mention_kinds(schema),
+        // 008 US4 (contracts/cli.md "Guide text"): with `code_spans = true`.
+        if schema.mentions.code_spans {
+            " A code span that holds exactly an ID, a key, a name or a term counts as text naming \
+             it."
+        } else {
+            ""
+        }
     );
     let m = &schema.mentions;
     let mut usual = Vec::new();
@@ -562,6 +573,23 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
          `<!-- plumb:mention <target> -->`, or once for a whole section as a line in the \
          section's marker block.\n\
          - Never mark a mention to silence a real dependency. Mentions never block finishing.\n\n"
+    );
+}
+
+/// 008 FR-014 (contracts/cli.md "Guide text"): only with `[mentions] unresolved_paths =
+/// "finding"`, directly after "Unlinked mentions": unresolved and ambiguous paths are
+/// validation errors, and how to fix them.
+fn file_paths(s: &mut String, schema: &Schema) {
+    if schema.mentions.unresolved_paths != crate::schema::PathRule::Finding {
+        return;
+    }
+    s.push_str(
+        "## File paths\n\n\
+         A file path that names no file of the knowledge base (`path.unresolved`), or that names \
+         this file itself first and another file further out (`path.ambiguous`), is a \
+         validation error. Correct the path, write it from the root with `/` or relative to the \
+         file with `./`, or name the meant document with a mention marker in the same block: \
+         `<!-- plumb:mention <id> -->`.\n\n",
     );
 }
 
@@ -628,6 +656,7 @@ pub fn generate_for(schema: &Schema, root: &CorpusRoot, access: Access) -> Strin
     s.push_str(WORKFLOW);
     rules(&mut s, schema);
     scope_and_mentions(&mut s, schema, access);
+    file_paths(&mut s, schema);
     paths_in_sub_projects(&mut s, schema);
     s.push_str(IMPORT);
     onboarding(&mut s, access);
@@ -807,6 +836,13 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
             code(&n.pattern),
             registers.join(", "),
         );
+        // 008 FR-027 (contracts/cli.md "Guide text"): only with `ambiguous = "finding"`.
+        if n.ambiguous == crate::schema::AmbiguousRule::Finding {
+            s.push_str(
+                "- A citation that matches several definitions is a validation error; write the \
+                 entry or section address.\n",
+            );
+        }
         if n.entries {
             let register = n
                 .registers
@@ -877,6 +913,18 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
                 s,
                 "- Definitions only in: {}. A key elsewhere in those registers is a citation.",
                 sections.join(", ")
+            );
+        }
+        // 008 FR-027: the numbering's last line, only with `binds`.
+        if !n.binds.is_empty() {
+            let mut binds: Vec<String> = n.binds.iter().map(|e| e.as_written()).collect();
+            binds.sort();
+            let binds: Vec<String> = binds.iter().map(|e| code(e)).collect();
+            let _ = writeln!(
+                s,
+                "- Binds: {}. In these regions this numbering's keys are the ones meant; the \
+                 nearest binding wins.",
+                binds.join(", ")
             );
         }
     }

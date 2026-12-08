@@ -1,0 +1,160 @@
+schema_version = 1
+
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "drafts/**", "**/.*/**"]
+
+[id]
+slug_max_len = 60
+
+[anchor]
+max_len = 40
+
+[terms]
+field = "defines"
+description = "Terms this document is the single authoritative definition of."
+
+[doc_types.regulation]
+description = "External law or regulation, quoted or summarized. Use for text the organization does not control."
+id_prefix = "reg"
+dir = "regulations"
+[doc_types.regulation.fields.title]
+description = "Official short title."
+required = true
+kind = "string"
+
+[doc_types.rule]
+description = "An internal rule that implements one or more regulations."
+id_prefix = "rule"
+dir = "rules"
+[doc_types.rule.fields.title]
+description = "Short imperative title."
+required = true
+kind = "string"
+[doc_types.rule.fields.code]
+description = "The short name the rule is known by."
+required = false
+kind = "string"
+
+[doc_types.procedure]
+description = "Step-by-step instructions that carry out rules."
+id_prefix = "proc"
+dir = "procedures"
+[doc_types.procedure.fields.title]
+description = "Task-oriented title."
+required = true
+kind = "string"
+
+[doc_types.definition]
+description = "The single authoritative definition of one or more terms."
+id_prefix = "def"
+dir = "definitions"
+[doc_types.definition.fields.title]
+description = "The primary term."
+required = true
+kind = "string"
+
+[doc_types.instructions]
+description = "Agent instruction file (CLAUDE.md, AGENTS.md, GEMINI.md). Points agents to the documents they must read; plumb plugin may append its block at the end, below your text."
+id_prefix = "agent"
+dir = "."
+[doc_types.instructions.fields.title]
+description = "What the instructions cover."
+required = true
+kind = "string"
+
+[ref_types.requires]
+description = "The source is only correct if the target stays as it is. Use when a change in the target may require changing the source."
+class = "hard"
+
+[ref_types.uses-term]
+description = "The source uses a term defined by the target. Informational."
+class = "soft"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"
+
+[[constraints]]
+description = "Every procedure carries out at least one rule."
+from = "procedure"
+to = "rule"
+selector = "requires"
+min = 1
+
+[[constraints]]
+description = "Regulations never depend on internal procedures."
+from = "regulation"
+to = "procedure"
+selector = "class:hard"
+forbid = true
+
+[doc_types.spec]
+description = "A technical specification with numbered sections. Cite a section by its number, for example section 8.2."
+id_prefix = "spec"
+dir = "specs"
+[doc_types.spec.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[doc_types.policy]
+description = "An internal policy."
+id_prefix = "policy"
+dir = "policies"
+[doc_types.policy.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+[doc_types.policy.fields.code]
+description = "The short name the policy is known by."
+required = false
+kind = "string"
+
+[doc_types.register]
+description = "A register whose headings define keys."
+id_prefix = "register"
+dir = "registers"
+[doc_types.register.fields.title]
+description = "The register's name."
+required = true
+kind = "string"
+
+[doc_types.doc]
+description = "Reference documentation."
+id_prefix = "doc"
+dir = "docs"
+[doc_types.doc.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+[doc_types.doc.fields.code]
+description = "The short name the document is known by."
+required = false
+kind = "string"
+
+[doc_types.note]
+description = "Working notes that cite the other documents."
+id_prefix = "note"
+dir = "notes"
+[doc_types.note.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[mentions]
+addresses = "see-also"
+names = ["code", { headings = true, case = "ignore" }]
+code_spans = "yes"
+
+[numberings.adr]
+description = "Architecture decisions, defined by the headings of the decision register. Cite one by its key, for example ADR-12."
+pattern = "ADR-[1-9][0-9]*"
+registers = ["register-decisions"]
+forms = ["heading"]
+
+[numberings.section]
+description = "Section numbers of the specifications, defined by their numbered headings. Cite one as section 8.2."
+pattern = "[1-9][0-9]*\\.[1-9][0-9]*"
+register_types = ["spec"]
+forms = ["heading"]

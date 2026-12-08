@@ -734,7 +734,7 @@ dependencies = [
 
 [[package]]
 name = "plumb"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "clap",
  "criterion",
@@ -753,7 +753,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-core"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "blake3",
  "criterion",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "plumb-fixtures"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "plumb-core",
  "rand",

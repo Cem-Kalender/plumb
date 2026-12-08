@@ -198,13 +198,16 @@ const PATH_FIXTURES: [&str; 2] = ["ordinary-links", "validate-clean"];
 /// Keys 006 adds to the JSON results (contracts/cli.md, additive within format 1): removed
 /// wherever they occur before the comparison. `undefined` and `dismissed` are removed only in
 /// `counts` and in `status`'s `mentions`, where 0.1.1 has neither.
-const ADDED_KEYS: [&str; 6] = [
+const ADDED_KEYS: [&str; 8] = [
     "plumb_owned_files",
     "notlinks_problems",
     "unused_notlinks",
     "notlink_command",
     "ambiguous_keys",
     "undefined_dismissed",
+    // 008 US2 (research R6): unresolved paths, their counts and status counts (C4).
+    "unresolved_paths",
+    "unresolved_dismissed",
 ];
 
 fn sc010_golden_path() -> PathBuf {
@@ -334,11 +337,13 @@ fn pre_006_corpora() -> Vec<String> {
         .into_iter()
         .filter(|r| {
             let top = r.split('/').next();
-            // Fixtures added after 006 (007: `register-precision*`; 009: `draft-schema`) are
-            // not pre-006 corpora.
+            // Fixtures added after 006 (007: `register-precision*`; 009: `draft-schema`; 008:
+            // `resolution-*`) are not pre-006 corpora.
             !NEW_IN_006.iter().any(|n| top == Some(*n))
                 && !top.is_some_and(|t| t.starts_with("register-precision"))
+                && !top.is_some_and(|t| t.starts_with("resolution-"))
                 && top != Some("draft-schema")
+                && !top.is_some_and(|t| t.starts_with("resolution-"))
                 && !NEW_CASES_IN_006
                     .iter()
                     .any(|n| r == n || r.starts_with(&format!("{n}/")))

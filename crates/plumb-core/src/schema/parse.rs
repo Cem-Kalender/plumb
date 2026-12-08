@@ -6,12 +6,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 use toml::{Table, Value};
 
+use super::{AmbiguousRule, BindEntry, CaseRule, Numbering, Scope, UndefinedRule};
 use super::{
     AnchorFormat, Constraint, ConstraintKind, CorpusDef, DocType, FieldDef, FieldKind, GroupKey,
     IdFormat, MentionsConfig, NameSource, RefClass, RefType, Schema, Selector, TermsDef,
     ViewConfig,
 };
-use super::{CaseRule, Numbering, Scope, UndefinedRule};
 use crate::coverage::{Condition, Op};
 use crate::model::is_slug;
 
@@ -713,7 +713,14 @@ impl Cx {
         self.unknown_keys(
             "mentions",
             t,
-            &["addresses", "terms", "names", "path_roots"],
+            &[
+                "addresses",
+                "terms",
+                "names",
+                "path_roots",
+                "code_spans",
+                "unresolved_paths",
+            ],
         );
         let ref_type = |cx: &mut Cx, key: &str| -> Option<String> {
             let value = cx.string("mentions", t, key, false)?;
@@ -745,7 +752,8 @@ impl Cx {
             .flat_map(|d| d.fields.keys().map(String::as_str))
             .collect();
         let mut names: Vec<NameSource> = Vec::new();
-        for (name, scope, case) in self.name_entries(t, doc_types) {
+        let mut headings = None;
+        for (name, scope, case) in self.name_entries(t, doc_types, &mut headings) {
             if terms.is_some_and(|tt| tt.field == name) {
                 self.err(
                     "mentions.names",
@@ -782,6 +790,29 @@ impl Cx {
             terms: terms_type,
             names,
             path_roots: self.path_roots(t),
+            headings,
+            code_spans: self.bool("mentions", t, "code_spans", false),
+            unresolved_paths: self.unresolved_paths(t),
+        }
+    }
+
+    /// 008 `[mentions] unresolved_paths` (contracts/schema-toml.md): `"advisory"` (default) or
+    /// `"finding"`; any other value or type is `invalid-value`.
+    fn unresolved_paths(&mut self, t: &Table) -> super::PathRule {
+        match self
+            .string("mentions", t, "unresolved_paths", false)
+            .as_deref()
+        {
+            None | Some("advisory") => super::PathRule::Advisory,
+            Some("finding") => super::PathRule::Finding,
+            Some(_) => {
+                self.err(
+                    "mentions.unresolved_paths",
+                    "invalid-value",
+                    "must be \"advisory\" or \"finding\"",
+                );
+                super::PathRule::Advisory
+            }
         }
     }
 
@@ -850,10 +881,15 @@ impl Cx {
     /// 006 FR-027 (contracts/schema-toml.md): the entries of `[mentions] names`, each a field
     /// name (003 string form: whole corpus, exact) or a table `{ field, scope?, case? }`. An
     /// entry with an error is left out (the error is recorded).
+    ///
+    /// 008 US4 (contracts/schema-toml.md "US4"): at most one entry `{ headings = true, scope?,
+    /// case? }` sets `headings`; `headings` not `true`, with `field`, or a second one is
+    /// `invalid-value`.
     fn name_entries(
         &mut self,
         t: &Table,
         doc_types: &BTreeMap<String, DocType>,
+        headings: &mut Option<super::HeadingNames>,
     ) -> Vec<(String, super::Scope, super::CaseRule)> {
         const KEY: &str = "mentions.names";
         let Some(value) = t.get("names") else {
@@ -868,10 +904,53 @@ impl Cx {
             return Vec::new();
         };
         let mut out = Vec::new();
+        let mut seen_headings = false;
         for item in items {
             match item {
                 Value::String(f) => {
                     out.push((f.clone(), super::Scope::All, super::CaseRule::Exact))
+                }
+                Value::Table(e) if e.contains_key("headings") => {
+                    self.unknown_keys_hinted(KEY, e, &["headings", "field", "scope", "case"]);
+                    let mut ok = true;
+                    if e.get("headings") != Some(&Value::Boolean(true)) {
+                        self.err(
+                            KEY,
+                            "invalid-value",
+                            "`headings` must be `true` (remove the entry to switch heading titles off)",
+                        );
+                        ok = false;
+                    }
+                    if e.contains_key("field") {
+                        self.err(
+                            KEY,
+                            "invalid-value",
+                            "an entry is either `{ field, scope, case }` or `{ headings = true, scope, case }`, not both",
+                        );
+                        ok = false;
+                    }
+                    if seen_headings {
+                        self.err(
+                            KEY,
+                            "invalid-value",
+                            "`{ headings = true }` is listed more than once",
+                        );
+                        ok = false;
+                    }
+                    seen_headings = true;
+                    let scope = match e.get("scope") {
+                        None => Some(super::Scope::All),
+                        Some(v) => self.scope_list(&join(KEY, "scope"), v, doc_types),
+                    };
+                    let case = match e.get("case") {
+                        None => Some(super::CaseRule::Exact),
+                        Some(v) => self.case_rule(&join(KEY, "case"), v),
+                    };
+                    if let (true, Some(scope), Some(case)) = (ok, scope, case)
+                        && headings.is_none()
+                    {
+                        *headings = Some(super::HeadingNames { scope, case });
+                    }
                 }
                 Value::Table(e) => {
                     self.unknown_keys_hinted(KEY, e, &["field", "scope", "case"]);
@@ -930,6 +1009,8 @@ impl Cx {
                     "entries",
                     "forms",
                     "sections",
+                    "binds",
+                    "ambiguous",
                 ],
             );
             let description = self.string(&key, t, "description", true);
@@ -955,6 +1036,19 @@ impl Cx {
                         "must be \"advisory\" or \"finding\"",
                     );
                     UndefinedRule::Advisory
+                }
+            };
+            // 008 FR-025.
+            let ambiguous = match self.string(&key, t, "ambiguous", false).as_deref() {
+                None | Some("advisory") => AmbiguousRule::Advisory,
+                Some("finding") => AmbiguousRule::Finding,
+                Some(_) => {
+                    self.err(
+                        join(&key, "ambiguous"),
+                        "invalid-value",
+                        "must be \"advisory\" or \"finding\"",
+                    );
+                    AmbiguousRule::Advisory
                 }
             };
             let entries = self.bool(&key, t, "entries", false);
@@ -990,6 +1084,7 @@ impl Cx {
             let scope = self.numbering_scope(&key, t, doc_types);
             let forms = self.forms(&key, t);
             let sections = self.sections(&key, t);
+            let binds = self.binds(&key, t, doc_types);
             if let (Some(description), Some(pattern)) = (description, pattern) {
                 out.insert(
                     name.clone(),
@@ -1005,6 +1100,8 @@ impl Cx {
                         entries,
                         forms,
                         sections,
+                        binds,
+                        ambiguous,
                     },
                 );
             }
@@ -1129,6 +1226,93 @@ impl Cx {
                     ),
                 ),
             }
+        }
+        out
+    }
+
+    /// 008 `[numberings.<name>] binds` (spec FR-020, contracts/schema-toml.md): a non-empty list
+    /// of distinct entries, each a corpus path glob, `type:<doc_type>`, `doc:<doc-id>` or
+    /// `doc:<doc-id>#<anchor>`; empty when absent. Whether an entry names part of the corpus is
+    /// checked against the corpus (`numbering.unknown-bind`), not here.
+    fn binds(
+        &mut self,
+        key: &str,
+        t: &Table,
+        doc_types: &BTreeMap<String, DocType>,
+    ) -> Vec<BindEntry> {
+        const SHAPE: &str = "must be a list of path globs, `type:<doc_type>`, `doc:<doc-id>` and `doc:<doc-id>#<anchor>` entries";
+        let key = join(key, "binds");
+        let mut out: Vec<BindEntry> = Vec::new();
+        let Some(value) = t.get("binds") else {
+            return out;
+        };
+        let Value::Array(items) = value else {
+            self.err(key, "invalid-value", SHAPE);
+            return out;
+        };
+        if items.is_empty() {
+            self.err(
+                &key,
+                "invalid-value",
+                "must not be empty: list the regions where this numbering's keys are meant, or remove the key",
+            );
+            return out;
+        }
+        for item in items {
+            let Value::String(text) = item else {
+                self.err(&key, "invalid-value", SHAPE);
+                continue;
+            };
+            let entry = if let Some(ty) = text.strip_prefix("type:") {
+                if !doc_types.contains_key(ty) {
+                    let hint = crate::hints::closest(ty, doc_types.keys().map(String::as_str))
+                        .map(|s| format!(" (did you mean `type:{s}`?)"))
+                        .unwrap_or_default();
+                    self.err(
+                        &key,
+                        "unknown-doc-type",
+                        format!("unknown document type `{ty}`{hint}"),
+                    );
+                    continue;
+                }
+                BindEntry::Type(ty.to_string())
+            } else if let Some(addr) = text.strip_prefix("doc:") {
+                match crate::model::Address::parse(addr) {
+                    Some(a) if a.is_file() => BindEntry::Doc(a.as_str().to_string()),
+                    Some(a) if a.anchor().is_some() => BindEntry::Section(a),
+                    _ => {
+                        self.err(
+                            &key,
+                            "invalid-value",
+                            format!(
+                                "`{text}` is not `doc:<doc-id>` or `doc:<doc-id>#<anchor>` (lowercase letters, digits and single hyphens on both sides)"
+                            ),
+                        );
+                        continue;
+                    }
+                }
+            } else if let Err(e) = globset::GlobBuilder::new(text)
+                .literal_separator(true)
+                .build()
+            {
+                self.err(
+                    &key,
+                    "invalid-value",
+                    format!("invalid glob `{text}`: {}", e.kind()),
+                );
+                continue;
+            } else {
+                BindEntry::Glob(text.clone())
+            };
+            if out.contains(&entry) {
+                self.err(
+                    &key,
+                    "invalid-value",
+                    format!("entry `{text}` is listed more than once"),
+                );
+                continue;
+            }
+            out.push(entry);
         }
         out
     }

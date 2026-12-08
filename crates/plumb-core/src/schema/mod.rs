@@ -154,6 +154,34 @@ pub struct MentionsConfig {
     /// below them resolve against (contracts/schema-toml.md); sorted by `dir`, empty by
     /// default.
     pub path_roots: Vec<PathRoot>,
+    /// 008 FR-014 `MentionsConfig.unresolved_paths`: whether unresolved and ambiguous paths are
+    /// validation findings (`"finding"`) or listed only (`"advisory"`, the default).
+    pub unresolved_paths: PathRule,
+    /// 008 US4 (FR-030): the `{ headings = true, scope?, case? }` entry of `names`: anchored
+    /// sections carry their heading title as a name. `None` without such an entry. Kept apart
+    /// from the field sources of `names`, which it never changes.
+    pub headings: Option<HeadingNames>,
+    /// 008 US4 (FR-033): `code_spans = true`: a code span holding exactly an ID, key, name or
+    /// term is a mention.
+    pub code_spans: bool,
+}
+
+/// 008 US4 data-model.md `NameSource::Headings`: where heading titles are matched and how case
+/// is compared (006's `scope` and `case`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HeadingNames {
+    pub scope: Scope,
+    pub case: CaseRule,
+}
+
+/// 008 data-model.md `PathRule` (`[mentions] unresolved_paths`, spec FR-014).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PathRule {
+    /// Unresolved and ambiguous paths are advisory mention output only.
+    #[default]
+    Advisory,
+    /// They are also the findings `path.unresolved` and `path.ambiguous`.
+    Finding,
 }
 
 /// 007 data-model.md `PathRoot` (`[mentions] path_roots`): a directory of the corpus whose
@@ -241,6 +269,47 @@ pub struct Numbering {
     /// 007 `Numbering.sections`: section addresses `<doc-id>#<anchor>`; for a register named
     /// by one of them, only blocks inside a named section define keys. Empty: no restriction.
     pub sections: BTreeSet<crate::model::Address>,
+    /// 008 `Numbering.binds` (FR-020): the regions where this numbering's keys are the ones
+    /// meant, in the order written; empty when the key is absent.
+    pub binds: Vec<BindEntry>,
+    /// 008 `Numbering.ambiguous` (FR-025).
+    pub ambiguous: AmbiguousRule,
+}
+
+/// 008 data-model.md `BindEntry`: one entry of `binds`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BindEntry {
+    /// A corpus path glob (`[corpus]` glob syntax).
+    Glob(String),
+    /// `type:<doc_type>`: the documents of a declared type.
+    Type(String),
+    /// `doc:<doc-id>`: one document.
+    Doc(String),
+    /// `doc:<doc-id>#<anchor>`: one section.
+    Section(crate::model::Address),
+}
+
+impl BindEntry {
+    /// The entry as written in `plumb.toml`.
+    pub fn as_written(&self) -> String {
+        match self {
+            BindEntry::Glob(g) => g.clone(),
+            BindEntry::Type(t) => format!("type:{t}"),
+            BindEntry::Doc(id) => format!("doc:{id}"),
+            BindEntry::Section(a) => format!("doc:{a}"),
+        }
+    }
+}
+
+/// 008 `Numbering.ambiguous` (FR-025).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AmbiguousRule {
+    /// Ambiguous citations are listed only (006).
+    #[default]
+    Advisory,
+    /// Ambiguous citations with a candidate of this numbering are `citation.ambiguous`
+    /// findings.
+    Finding,
 }
 
 /// 007 data-model.md `DefiningForm`: a block form that can define a key in a register. The

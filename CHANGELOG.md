@@ -1,5 +1,86 @@
 # Changelog
 
+## 0.1.7 — spec 008: resolution fixes
+
+- **Paths are read by declared structure** ([docs/mentions.md](docs/mentions.md#path-resolution)):
+  a path in a code span or a link or image destination is percent-decoded and read against its
+  **readings**, nearest first: the mentioning file's directory, every declared path root that
+  contains the file (longest first), then the corpus root; `/x` reads the corpus root only,
+  `./x` and `../x` the file's directory only. The nearest candidate wins. A mention marker in the
+  path's own block (paragraph, heading, list item or table row) that names a candidate selects
+  it, whatever its rank.
+- **Ambiguous paths**: when the nearest candidate is the mentioning file itself and a farther
+  reading names another file (`CLAUDE.md` in a sub-project's own `CLAUDE.md`), the path is no
+  longer dropped as a self mention: `plumb mentions` lists it in `ambiguous_paths` with its
+  candidates and a `link_command` each (`counts.ambiguous_paths`). Resolve it with `/`, `./` or a
+  mention marker in the same block.
+- **Unresolved paths** ([docs/mentions.md](docs/mentions.md#missing-files)): a path that names no
+  file while every reading lies in the corpus domain (inside the root, matched by `[corpus]
+  include` and by no `exclude`) is listed in `unresolved_paths` with a `hint` (the closest corpus
+  path) and a `notlink_command` (`counts.unresolved_paths`, `counts.unresolved_dismissed`).
+  Paths to excluded or non-corpus files, or out of the root, stay silent.
+  `plumb notlink <from> path: --text <path as written> --reason <why>` records one as meant as
+  written; `--review` writes reject-only lines of kind `unresolved` (an accept is
+  `review.accept-unresolved`).
+  `plumb status` counts both kinds in `mentions.unresolved_paths` and
+  `mentions.ambiguous_paths` and a `Paths:` line (never the next step); the post-edit hook lists
+  those of the edited file.
+- **`[mentions] unresolved_paths = "finding"`** (default `"advisory"`): unresolved and ambiguous
+  paths are the validation errors `path.unresolved` and `path.ambiguous`; `plumb lock` refuses
+  them, `plumb notlink … path:` is refused (`notlink.strict-paths`), and a review line naming one
+  is `review.strict-paths`. The guide gains a `## File paths` section.
+- **Key bindings** ([docs/mentions.md](docs/mentions.md#key-bindings)): `[numberings.<name>]
+  binds` lists the regions (globs, `type:<doc_type>`, `doc:<id>`, `doc:<id>#<anchor>`) in which
+  that numbering's keys are the ones meant; at a key token inside bound regions only the
+  numberings binding the innermost region are read, elsewhere resolution is unchanged. A `binds`
+  entry naming no part of the corpus is `numbering.unknown-bind` (with the closest ID or anchor);
+  `plumb rename-id` refuses to rename an ID or section address named in `binds`.
+  `ambiguous = "finding"` on a numbering makes a citation that matches several definitions, one
+  of them that numbering's, the error `citation.ambiguous`.
+- **Section titles and code spans**: an entry `{ headings = true }` in `[mentions] names` (with
+  `scope` and `case`) makes the title of every anchored section a name of that section, the
+  mentioning document's own sections first; `ambiguous_names` entries for it have `field`
+  `#heading` and `sections`. `[mentions] code_spans = true` makes a code span that holds exactly
+  an ID, a key, a name or a term a mention of it; a span naming a corpus file stays a path (also
+  a self tie or a file without an ID), and a span matched this way is never an unresolved path.
+  Section numbers are keys of a numbering whose `forms` include `heading`.
+- **New rule codes** `path.unresolved`, `path.ambiguous`, `citation.ambiguous`,
+  `numbering.unknown-bind` (errors); refusal codes `notlink.strict-paths`,
+  `review.accept-unresolved`, `review.strict-paths`. **JSON Schemas** (format 1, additive): every
+  schema that enumerates rule codes gains the four codes; `mentions` gains `ambiguous_paths`,
+  `unresolved_paths`, their counts and `ambiguous_names[].sections`; `mentions-review` the kind
+  `unresolved`; `status` the path counts. New members are omitted when empty or zero.
+- The shipped skills `relate`, `edit` and `onboard` (and [docs/onboarding.md](docs/onboarding.md))
+  describe ambiguous and unresolved paths, the reject-only review lines and the new keys.
+- **Compatibility**: for a schema without `unresolved_paths`, `binds`, `ambiguous`, a
+  `{ headings = true }` entry and `code_spans`, output and exit codes of `validate`, `check`,
+  `lock`, `stale`, `graph`, `view`, `ack`, `escalate`, `link`, `rename-id`, `coverage`, `guide`,
+  `plugin`, the stop hook and their MCP tools are 0.1.6's apart from the version string. Advisory
+  mention output (`mentions`, `status`, hook lists, `impact`/`requirements` mention lists, review
+  lines) is 0.1.6's apart from the version string and these classes:
+  - C1: paths are percent-decoded (`my%20notes.md` names `my notes.md`);
+  - C2: `./x` and `../x` are read from the mentioning file's directory only;
+  - C3: a path naming the mentioning file first and another file further out is an ambiguous
+    path, no longer a dropped self mention;
+  - C4: paths that name no file of the corpus are listed as unresolved;
+  - C5: a mention marker in the path's own block selects the candidate it names;
+  - C6: every path root containing the file is a reading, not only the nearest;
+
+  and the fields derived from them (counts, the `status` next step, unused markers and unused
+  not-a-link records). Upgrade step: run `plumb mentions`; resolve ambiguous paths with `/`, `./`
+  or a mention marker; correct unresolved paths or record them with
+  `plumb notlink <from> path: --text <text> --reason <why>`; review the unused records
+  `plumb mentions --all` lists before
+  `plumb notlink --prune`. `plumb skill --install --check` reports a mismatch until
+  `plumb skill --install` is run again (the `relate`, `edit` and `onboard` skills changed).
+
+  plumb 0.1.6 rejects a schema using a new key with `unknown-key` (exit 3) and reports a
+  `path:` record in `plumb.notlinks` as malformed. Lock, snapshot and record formats are
+  otherwise unchanged.
+- Generated hook and MCP commands carry `--expect-version 0.1.7`: after upgrading, run
+  `plumb plugin` (with your `--host` options) again and commit the result, and run
+  `plumb skill --install` again.
+
 ## 0.1.6 — spec 009: agent-ready plumb
 
 - **Set up from nothing**: in a repository without `plumb.toml`, every `no-corpus` error (CLI,

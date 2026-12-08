@@ -111,6 +111,20 @@
           "items": {
             "$ref": "#/$defs/AmbiguousKey"
           }
+        },
+        "ambiguous_paths": {
+          "description": "008 FR-005: the ambiguous paths in the scope (every listing mode), sorted; omitted when\nempty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AmbiguousPath"
+          }
+        },
+        "unresolved_paths": {
+          "description": "008 FR-012: the open unresolved paths in the scope (with `all`: the dismissed ones too),\nsorted; omitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UnresolvedPath"
+          }
         }
       },
       "required": [
@@ -124,7 +138,9 @@
         "unused_notlinks",
         "notlinks_problems",
         "undefined",
-        "ambiguous_keys"
+        "ambiguous_keys",
+        "ambiguous_paths",
+        "unresolved_paths"
       ]
     },
     "MentionsScope": {
@@ -357,6 +373,13 @@
           "items": {
             "$ref": "#/$defs/Address"
           }
+        },
+        "sections": {
+          "description": "008 FR-031: the heading source's entry (`field` `#heading`): the sections whose\nheading title it is, sorted; omitted when empty (field sources' entries).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
         }
       },
       "required": [
@@ -401,6 +424,24 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0
+        },
+        "ambiguous_paths": {
+          "description": "008 FR-005: ambiguous paths (omitted when zero).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "unresolved_paths": {
+          "description": "008 FR-012: open unresolved paths (omitted when zero).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "unresolved_dismissed": {
+          "description": "008 FR-013: unresolved paths with a not-a-link record (omitted when zero).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
         }
       },
       "required": [
@@ -409,7 +450,10 @@
         "marked",
         "dismissed",
         "undefined",
-        "undefined_dismissed"
+        "undefined_dismissed",
+        "ambiguous_paths",
+        "unresolved_paths",
+        "unresolved_dismissed"
       ]
     },
     "MentionsConfigView": {
@@ -519,7 +563,11 @@
         "citation.undefined",
         "numbering.unknown-section",
         "path-root.unknown",
-        "schema.draft"
+        "schema.draft",
+        "numbering.unknown-bind",
+        "citation.ambiguous",
+        "path.unresolved",
+        "path.ambiguous"
       ]
     },
     "UnusedNotlink": {
@@ -694,6 +742,130 @@
         "numbering",
         "key",
         "definitions"
+      ]
+    },
+    "AmbiguousPath": {
+      "description": "008 data-model.md `AmbiguousPath` (FR-004, FR-005): a path whose nearest-ranked file is the\nmentioning file while a farther reading names another candidate (a self tie). Never a\nmention; sorted by (`path`, `line`, `column`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "File of the occurrence.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "column": {
+          "description": "1-based column, in Unicode scalar values.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The mentioning item.",
+          "$ref": "#/$defs/Address"
+        },
+        "text": {
+          "description": "The path as written (a link destination without its `#fragment`).",
+          "type": "string"
+        },
+        "candidates": {
+          "description": "Every candidate, sorted by path.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PathCandidate"
+          }
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "column",
+        "source",
+        "text",
+        "candidates"
+      ]
+    },
+    "PathCandidate": {
+      "description": "008 data-model.md `PathCandidate`: one file an ambiguous path names.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The candidate's corpus path.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "address": {
+          "description": "The item the path names in it: the file, or its section for a destination whose\nfragment is one of its anchors.",
+          "$ref": "#/$defs/Address"
+        },
+        "link_command": {
+          "description": "The `plumb link` command declaring the reference to it, shell-quoted; `null` for the\nmentioning file itself.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "address"
+      ]
+    },
+    "UnresolvedPath": {
+      "description": "008 data-model.md `UnresolvedPath` (FR-011, FR-012; contracts/cli.md \"US2: unresolved\npaths\"): a path that names no corpus file under any reading while every reading lies in the\ncorpus domain. Never a mention; sorted by (`path`, `line`, `column`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "File of the occurrence.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "column": {
+          "description": "1-based column, in Unicode scalar values.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The mentioning item.",
+          "$ref": "#/$defs/Address"
+        },
+        "text": {
+          "description": "The path as written (a link destination without its `#fragment`); the not-a-link\nrecord's `text` (its `to` is `path:`).",
+          "type": "string"
+        },
+        "status": {
+          "description": "`dismissed` when a not-a-link record applies (advisory only, FR-013).",
+          "$ref": "#/$defs/CitationStatus"
+        },
+        "hint": {
+          "description": "Advisory: the closest corpus path to the decoded path as written (`hints::closest`), or\n`null`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notlink_command": {
+          "description": "The `plumb notlink` command that records the path as intentional, with a placeholder for\nthe reason; `null` under `unresolved_paths = \"finding\"` (FR-014).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "column",
+        "source",
+        "text",
+        "status"
       ]
     },
     "OutputError": {
