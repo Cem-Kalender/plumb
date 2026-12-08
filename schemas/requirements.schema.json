@@ -119,8 +119,7 @@
         "cycles",
         "soft_requested",
         "mentions",
-        "covers",
-        "notlinks_problems"
+        "covers"
       ]
     },
     "Address": {

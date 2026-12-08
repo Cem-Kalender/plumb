@@ -145,10 +145,7 @@
         "unused_notlinks",
         "notlinks_problems",
         "undefined",
-        "ambiguous_keys",
-        "ambiguous_paths",
-        "unresolved_paths",
-        "common_terms"
+        "ambiguous_keys"
       ]
     },
     "MentionsScope": {
@@ -458,10 +455,7 @@
         "marked",
         "dismissed",
         "undefined",
-        "undefined_dismissed",
-        "ambiguous_paths",
-        "unresolved_paths",
-        "unresolved_dismissed"
+        "undefined_dismissed"
       ]
     },
     "MentionsConfigView": {
@@ -495,8 +489,7 @@
         }
       },
       "required": [
-        "names",
-        "quiet_terms"
+        "names"
       ]
     },
     "TargetError": {
@@ -889,8 +882,7 @@
         "column",
         "source",
         "text",
-        "status",
-        "matches"
+        "status"
       ]
     },
     "CommonTerm": {

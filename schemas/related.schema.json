@@ -211,7 +211,6 @@
         "heading",
         "heading_path",
         "lines",
-        "anchor_name_required",
         "score",
         "families"
       ]
@@ -553,8 +552,7 @@
         "level",
         "heading",
         "heading_path",
-        "lines",
-        "anchor_name_required"
+        "lines"
       ]
     },
     "OutputError": {

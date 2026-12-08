@@ -86,8 +86,7 @@
         }
       },
       "required": [
-        "edits",
-        "notlinks_problems"
+        "edits"
       ]
     },
     "EditEntry": {

@@ -267,7 +267,7 @@ pub struct EditOutput {
     pub constraints: Option<Vec<String>>,
     /// 006 FR-025 (c), `rename-id` only: the malformed `plumb.notlinks` lines kept byte for
     /// byte (absent when there are none).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 

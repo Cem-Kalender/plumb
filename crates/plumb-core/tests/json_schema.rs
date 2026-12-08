@@ -322,7 +322,8 @@ fn view_schema_matches_the_contract() {
 
 /// The members serialized with `skip_serializing_if` in the Rust sources of every crate, as
 /// `(struct, member)`: a struct field whose `#[serde(...)]` attributes name
-/// `skip_serializing_if`, under its serialized name (`rename`).
+/// `skip_serializing_if`, under its serialized name (`rename`); a struct that flattens another
+/// (`#[serde(flatten)]`) also has the other's.
 fn skipped_members() -> Vec<(String, String)> {
     fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
         for e in std::fs::read_dir(dir).unwrap() {
@@ -356,19 +357,22 @@ fn skipped_members() -> Vec<(String, String)> {
     }
     files.sort();
     let mut out = Vec::new();
+    // (outer struct, flattened type).
+    let mut flattened: Vec<(String, String)> = Vec::new();
     for f in files {
         let text = std::fs::read_to_string(&f).unwrap();
         let mut current: Option<String> = None;
-        let (mut skipped, mut rename) = (false, None::<String>);
+        let (mut skipped, mut rename, mut flatten) = (false, None::<String>, false);
         for line in text.lines() {
             let t = line.trim();
             if let Some(name) = struct_name(line) {
                 current = Some(name.to_string());
-                (skipped, rename) = (false, None);
+                (skipped, rename, flatten) = (false, None, false);
                 continue;
             }
             if t.starts_with("#[serde(") {
                 skipped |= t.contains("skip_serializing_if");
+                flatten |= t.contains("flatten");
                 if let Some(r) = t.split("rename = \"").nth(1) {
                     rename = r.split('"').next().map(str::to_string);
                 }
@@ -377,16 +381,38 @@ fn skipped_members() -> Vec<(String, String)> {
             if t.starts_with("#[") || t.starts_with("//") {
                 continue;
             }
-            if skipped {
+            if skipped || flatten {
                 let field = t.strip_prefix("pub ").unwrap_or(t);
-                let name = field.split(':').next().unwrap().trim().to_string();
+                let (name, ty) = field.split_once(':').unwrap();
                 let s = current
                     .clone()
                     .unwrap_or_else(|| panic!("{}: {t} outside a struct", f.display()));
-                out.push((s, rename.take().unwrap_or(name)));
+                if skipped {
+                    out.push((s.clone(), rename.take().unwrap_or(name.trim().to_string())));
+                }
+                if flatten {
+                    let ty = ty.trim().trim_end_matches(',');
+                    let ty = ty.rsplit("::").next().unwrap_or(ty);
+                    flattened.push((s, ty.to_string()));
+                }
             }
-            (skipped, rename) = (false, None);
+            (skipped, rename, flatten) = (false, None, false);
         }
+    }
+    loop {
+        let more: Vec<(String, String)> = flattened
+            .iter()
+            .flat_map(|(outer, inner)| {
+                out.iter()
+                    .filter(move |(s, _)| s == inner)
+                    .map(move |(_, m)| (outer.clone(), m.clone()))
+            })
+            .filter(|p| !out.contains(p))
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        out.extend(more);
     }
     out.sort();
     out.dedup();
@@ -446,6 +472,9 @@ fn skipped_members_are_never_required() {
         ("MentionCounts", "unresolved_paths"),
         ("StatusMentions", "ambiguous_paths"),
         ("Candidate", "anchor_name_required"),
+        // Flattened: `RelatedEntry` and `SectionSegment` carry `Candidate`'s members.
+        ("RelatedEntry", "anchor_name_required"),
+        ("SectionSegment", "anchor_name_required"),
     ] {
         assert!(
             checked.contains(&(s.to_string(), m.to_string())),

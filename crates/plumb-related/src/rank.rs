@@ -140,7 +140,7 @@ pub struct Candidate {
     pub anchor_command: Option<String>,
     /// `true` when the unanchored heading has no derived name (a non-ASCII letter or digit, or
     /// none): run `plumb anchor --anchor <name>` with a chosen name. Absent otherwise.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub anchor_name_required: bool,
     /// With `anchor_name_required`: the command with `--anchor <name>` (text output only).
     #[serde(skip)]

@@ -84,11 +84,11 @@ pub struct StatusMentions {
     pub undefined: StatusUndefined,
     /// 008 FR-005: ambiguous paths in touched files and in the corpus (advisory; never selects
     /// the next step); omitted when both are zero.
-    #[serde(skip_serializing_if = "StatusPathCounts::is_zero")]
+    #[serde(default, skip_serializing_if = "StatusPathCounts::is_zero")]
     pub ambiguous_paths: StatusPathCounts,
     /// 008 FR-012: open unresolved paths in touched files and in the corpus (advisory; never
     /// selects the next step); omitted when both are zero.
-    #[serde(skip_serializing_if = "StatusPathCounts::is_zero")]
+    #[serde(default, skip_serializing_if = "StatusPathCounts::is_zero")]
     pub unresolved_paths: StatusPathCounts,
 }
 
@@ -151,7 +151,7 @@ pub struct StatusReport {
     pub mentions: StatusMentions,
     /// 006 (additive, FR-025 (a)): the problems of `plumb.notlinks` (absent when none); a
     /// malformed line is also the input error `notlinks`.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 

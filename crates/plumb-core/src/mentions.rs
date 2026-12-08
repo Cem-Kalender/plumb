@@ -265,13 +265,13 @@ pub struct MentionCounts {
     /// 006 FR-035: undefined citations of advisory numberings with a not-a-link record.
     pub undefined_dismissed: usize,
     /// 008 FR-005: ambiguous paths (omitted when zero).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub ambiguous_paths: usize,
     /// 008 FR-012: open unresolved paths (omitted when zero).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub unresolved_paths: usize,
     /// 008 FR-013: unresolved paths with a not-a-link record (omitted when zero).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub unresolved_dismissed: usize,
 }
 
@@ -339,7 +339,7 @@ pub struct UnresolvedPath {
     /// Advisory (011 FR-010): when 2 or 3 corpus files other than the mentioning file end with
     /// the written path's components, those files, sorted by path, in addition to `hint`;
     /// omitted otherwise. Never in a finding.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub matches: Vec<String>,
     /// The `plumb notlink` command that records the path as intentional, with a placeholder for
     /// the reason; `null` under `unresolved_paths = "finding"` (FR-014).
@@ -411,7 +411,7 @@ pub struct MentionsConfigView {
     pub terms: Option<String>,
     pub names: Vec<String>,
     /// 011 FR-024: `[mentions] quiet_terms` as written; omitted when empty.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub quiet_terms: Vec<String>,
 }
 
@@ -464,16 +464,16 @@ pub struct MentionsResult {
     pub ambiguous_keys: Vec<AmbiguousKey>,
     /// 008 FR-005: the ambiguous paths in the scope (every listing mode), sorted; omitted when
     /// empty.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ambiguous_paths: Vec<AmbiguousPath>,
     /// 008 FR-012: the open unresolved paths in the scope (with `all`: the dismissed ones too),
     /// sorted; omitted when empty.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unresolved_paths: Vec<UnresolvedPath>,
     /// 011 FR-020, FR-021, FR-023: the common terms, sorted by (`documents` descending, `term`);
     /// in a narrowed or `--touched` run only those with an `unlinked` mention in the scope;
     /// omitted when empty.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub common_terms: Vec<CommonTerm>,
 }
 
