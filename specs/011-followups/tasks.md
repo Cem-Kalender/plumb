@@ -302,7 +302,7 @@ feature branch only after it passes.
 
 ## Phase 6: Polish & cross-cutting
 
-- [ ] T027 [P] Benchmarks (research R8): `crates/plumb-core/benches/instructions.rs` new
+- [X] T027 [P] Benchmarks (research R8): `crates/plumb-core/benches/instructions.rs` new
   `mentions_run_terms` (`mentions::mentions` on `plumb_fixtures::with_mentions(1, 2000)`, whole run
   with common terms), new `resolution_paths_hits` (the `resolution_paths` corpus with 25 of its 50
   unresolved paths replaced by suffix hits, bare file names or trailing components of existing files
@@ -312,11 +312,11 @@ feature branch only after it passes.
   the 3% `ir` gate against main; wall-clock at 2,000 files in `docs/benchmarks.md`: `related <id>`
   and the post-edit hook under 200 ms, `related --all`, `mentions` and `validate` under 2 s (FR-006,
   FR-013).
-- [ ] T028 [P] `crates/plumb/tests/determinism.rs` `sweep_011` (research R9): `mentions --all`
+- [X] T028 [P] `crates/plumb/tests/determinism.rs` `sweep_011` (research R9): `mentions --all`
   text and JSON on `followups-paths` and `followups-terms`, `validate` on each
   `followups-terms-errors` case, `related` on `semantic-related`; shuffled file order, 1 and 8
   threads, byte-identical (FR-006).
-- [ ] T029 [P] `CHANGELOG.md` `## 0.1.9` (US1 rule and `excluded.mentioned`, the suffix hint
+- [X] T029 [P] `CHANGELOG.md` `## 0.1.9` (US1 rule and `excluded.mentioned`, the suffix hint
   and `matches`, common terms, `quiet_terms`, `quiet-term.unknown`, every additive JSON member);
   `docs/semantic-linking.md` (US1 rule and the evaluation numbers checked against T008's
   state); `README.md` if a command line changed; `docs/mentions.md` read through once for both
