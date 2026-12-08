@@ -963,3 +963,19 @@ Result: `anchor`, `related --all` and `sections` **pass** with a wide margin. `r
 subject>` is at the 200 ms budget on this loaded machine: one subject still builds the corpus-wide
 index, mention scan and signals (`rank::Context::build`) before ranking, which costs about as much
 as `validate` again. Its instruction count is now gated, so it cannot grow unnoticed.
+
+**Remeasured after the PR #10 review** (the `matched_ranges` walk given 008's d39ec92 scan
+changes: each character classified once, the document's numberings read once; output
+identical to before over the 142 fixture corpora and this corpus, 430 command runs, 0
+differences). Same machine, load average 8–9, release binary, 25 interleaved runs each:
+
+| Command | Before | After | Budget (FR-063) |
+|---------|--------|-------|-----------------|
+| `plumb related rule-access-access-0293` | 177.6 ms (min 171.5) | 177.4 ms (min 170.5) | 200 ms |
+
+Result: `related <one subject>` **passes** (about 23 ms under the budget at this load). The
+change saves instructions, not measurable wall-clock time: the walk is a small part of building
+the context. The command scales with threads (`RAYON_NUM_THREADS=1`: 452 ms, 4: 205 ms, 18:
+180 ms) and takes about twice `plumb validate` (86 ms), so a loaded machine or few cores can
+push it over 200 ms. Speeding it up needs a different design (for example reusing the
+corpus-wide index across calls), not a local change.

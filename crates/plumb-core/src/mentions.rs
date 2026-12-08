@@ -3930,22 +3930,28 @@ impl MentionIndex<'_> {
         let mut matched: Vec<(usize, &NameCand<'_>)> = Vec::new();
         let has_punct = !self.punct_names.is_empty();
         let has_folded = !self.folded_first.is_empty();
+        // The numberings considered in this document (the same for every block).
+        let numberings = self.applying_numberings(di);
         for (bi, block) in doc.text_blocks.iter().enumerate() {
             let text = block.text.as_str();
-            let key_cands = if self.numberings.is_empty() {
+            let key_cands = if numberings.is_empty() {
                 Vec::new()
             } else {
-                self.key_candidates(di, text)
+                self.key_candidates_of(&numberings, text)
             };
             let has_keys = !key_cands.is_empty();
             let mut next_key = 0;
             let mut here: Vec<(usize, usize)> = Vec::new();
-            let mut prev: Option<char> = None;
+            // Whether the previous character is a token character, and alphanumeric (each
+            // character is tested once, as in the scan).
+            let (mut prev_token, mut prev_alnum) = (false, false);
             let mut skip_to = 0;
             let mut has_item: Option<bool> = None;
             for (p, c) in text.char_indices() {
-                let before = prev;
-                prev = Some(c);
+                let c_token = is_token_char(c);
+                let c_alnum = c.is_alphanumeric();
+                let (after_token, after_alnum) = (prev_token, prev_alnum);
+                (prev_token, prev_alnum) = (c_token, c_alnum);
                 if p < skip_to {
                     continue;
                 }
@@ -3959,10 +3965,8 @@ impl MentionIndex<'_> {
                         next_key += 1;
                     }
                 }
-                let c_token = is_token_char(c);
-                let after_token = before.is_some_and(is_token_char);
                 let token_start = c_token && !after_token;
-                let word_start = c.is_alphanumeric() && !before.is_some_and(char::is_alphanumeric);
+                let word_start = c_alnum && !after_alnum;
                 let punct = has_punct && !c_token && self.punct_keys.contains(c);
                 let folded = has_folded && {
                     let keys = if after_token {
