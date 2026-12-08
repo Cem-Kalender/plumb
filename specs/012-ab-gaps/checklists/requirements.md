@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,9 +31,9 @@
 
 ## Notes
 
-- Three [NEEDS CLARIFICATION] markers (US1 FR-001, US4 rule, US6 rule) are left for
-  `/speckit-clarify`, which the session answers under the owner's autonomous mandate (no human
-  answers questions in this run).
+- The three [NEEDS CLARIFICATION] markers (US1 FR-001, US4 rule, US6 rule) were resolved by
+  `/speckit-clarify` (two passes, ten questions, answered by the session under the owner's
+  autonomous mandate; spec.md Clarifications).
 - "Written for non-technical stakeholders": as in specs 001–011, the stakeholders are the
   owner, agents and schema authors; command names, JSON members and rule codes are the product's
   user interface, not implementation details. Module names stay in plan.md.

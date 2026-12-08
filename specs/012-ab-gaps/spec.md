@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-08
 
-**Status**: Draft
+**Status**: Clarified 2026-12-08 (session answers under the owner's autonomous mandate)
 
 **Input**: Owner-approved brief (2026-12-08): "Spec 012: shortcomings from the 0.1.9 trial". An
 agent ran plumb 0.1.9 on a confidential 624-file client knowledge base; no client content enters
@@ -63,6 +63,21 @@ Stories:
 - **Defining shape**: a top-level non-header table row, a top-level list item's first text, or a
   heading of level 2–6 (006's three default defining forms, `numbering::block_form`), whose
   rendered text starts with a key by 006's definition rule.
+
+## Clarifications
+
+### Session 2026-12-08
+
+- Q: When anchoring moves mentions from a document into a new section, should decisions survive because a document-level record covers its sections (containment), or should `plumb anchor` rewrite the affected records (migration)? → A: Containment: a record covers every occurrence whose mentioning item its `from` contains and whose mentioned item its `to` contains, as a declared reference links by containment; no writer of `plumb.notlinks` in `anchor`, and hand-written anchors, `rename-id` and merges keep decisions too (FR-001–FR-003) (recommended; chosen by the session under the owner's autonomous mandate)
+- Q: When two readings of a written path name different corpus files, should plumb keep the nearest, let a declared path root win over the corpus root, or report the path as ambiguous? → A: Report it as ambiguous with every candidate; a link or image destination is still read from the file's directory first, as Markdown resolves it; path roots keep adding readings but decide nothing alone (FR-030) (recommended; chosen by the session under the owner's autonomous mandate)
+- Q: How is an item declared superseded, and which references to it are reported? → A: A reference type role `replaces = true` only (no numbering status field: plumb reads no named table columns and infers nothing from words); a hard reference to a superseded node is the error finding `ref.superseded` naming the replacements, a soft one is never a finding but shows the status in `impact`, `requirements` and `graph` (FR-050–FR-054) (recommended; chosen by the session under the owner's autonomous mandate)
+- Q: Which rules stop anchoring from flooding the corpus with heading-name mentions: the common-name report (D² > N) with a `quiet_names` setting, the anchor's report, a structural title-uniqueness rule, or all three? → A: All three: a title names its section only when no other heading (anchored or not) has that title (FR-010), common names are reported with `quiet_names` as the explicit fix (FR-011, FR-012), and the anchor result reports the title's name status and every mention change (FR-004, FR-013) (recommended; chosen by the session under the owner's autonomous mandate)
+- Q: Where does a key written as a document's own label stop being a citation: in the enclosing section only, or in the whole document, and which shapes define such a label? → A: The whole document (plan steps and log entries are cited across sections); the shapes are 006's three default defining forms (table row, list item, heading), whatever the numbering's `forms`; only documents that are a register of no numbering; an explicit `binds` wins (FR-020–FR-022) (recommended; chosen by the session under the owner's autonomous mandate)
+- Q: Should plumb markers already present in a generated file be a validation error or only an advisory note? → A: An error finding, `generated.marker` (fail loudly: a regeneration silently drops the reference, and `plumb lock` must not record it as durable); a generator that writes plumb markers itself is out of scope, its output is not listed in `generated` (FR-043) (recommended; chosen by the session under the owner's autonomous mandate)
+- Q: Should `plumb anchor` always report its mention changes, or only when asked for a preview? → A: Always, in `mention_changes` of every anchored or already-anchored result, plus `--dry-run` (MCP `dry_run`) to see the same report before anything is written (FR-004, FR-005) (recommended; chosen by the session under the owner's autonomous mandate)
+- Q: Should a mention marker that names a file no path in its block can name be a validation finding or an advisory listing? → A: Advisory, as every mention marker is (never a finding, never blocks `lock`), but loud: listed with reason `not-a-candidate` in every listing mode of `plumb mentions`, not only `--all`, and in the post-edit hook (FR-033) (recommended; chosen by the session under the owner's autonomous mandate)
+- Q: When `rename-id` would rewrite a reference inside a generated file, should it refuse, or rewrite every other file and list the generated ones? → A: Refuse with `generated.file` and nothing written, listing the generated files; the fix is to change the generator's source, regenerate, then rename (a partial rename would leave the corpus failing validation) (FR-042) (recommended; chosen by the session under the owner's autonomous mandate)
+- Q: Does the common rule (D² > N) apply to every name, or only to section titles? → A: To every name, field values included: the rule measures review load, which does not depend on where the name comes from; one rule and one `quiet_names` setting for both (FR-011, FR-012) (recommended; chosen by the session under the owner's autonomous mandate)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -199,19 +214,20 @@ state.
   current occurrence with text X whose mentioning item F contains and whose mentioned item T
   contains; when T is `<numbering>:<key>` or `path:` the occurrence's `to` must equal it. It
   makes such an occurrence `dismissed` when the occurrence is neither linked nor marked (status
-  order unchanged: linked, marked, dismissed, unlinked). [NEEDS CLARIFICATION: should anchoring
-  keep decisions by this containment rule, or should `plumb anchor` rewrite the affected records
-  (migration)?]
+  order unchanged: linked, marked, dismissed, unlinked).
+  Containment, not migration: `plumb anchor` writes no record, and decisions also survive anchors
+  written by hand, `rename-id` and merges.
 - **FR-002** A record is **used** when it applies to at least one current occurrence that is not
   linked or marked; `unused_notlinks` and `plumb notlink --prune` follow this. Two records that
   apply to one occurrence are both used. Related records (010 D2) are unchanged: they already
   apply by containment, so anchoring never changes `plumb related`'s exclusions.
-- **FR-003** `plumb notlink <from> <to> --text <x>` (CLI and MCP) writes a record when it would
-  apply (FR-001) to at least one current occurrence that is unlinked; when every occurrence it
-  would apply to is already dismissed it is `notlink.already-dismissed`; when it would apply to
-  none, `notlink.not-unlinked` if a linked or marked occurrence with that key's text, source and
-  target exists, else `notlink.no-mention`. So `from` may be a document whose sections hold the
-  occurrences.
+- **FR-003** `plumb notlink <from> <to> --text <x>` (CLI and MCP) considers the current
+  occurrences with text x whose mentioning item `from` contains and whose mentioned item `to`
+  contains (FR-001). It writes the record when one of them is unlinked; otherwise it refuses
+  with `notlink.already-dismissed` when one of them is dismissed, `notlink.not-unlinked` when
+  all of them are linked or marked, and `notlink.no-mention` when there are none (the 006 codes,
+  their order unchanged). So `from` may be a document whose sections hold the occurrences.
+  `--review` lines and `--apply` keep exact keys (a line is the key of the occurrences it lists).
 - **FR-004** `plumb anchor` (CLI and MCP) returns `mention_changes` whenever it plans a marker or
   reports an existing anchor (never on refusal): the difference between the mention state before
   and after the write, over the whole corpus, as three lists of the lists' elements in
@@ -277,8 +293,10 @@ says it is an existing (0.1.9) record.
 
 **Rule.** A heading title names its section only when no other heading of the corpus has that
 title; a name whose open mentions reach more than √N documents is reported with the explicit
-setting that quiets it. [NEEDS CLARIFICATION: which of the candidate rules (title uniqueness,
-the common-name report with `quiet_names`, the anchor report) does 012 adopt?]
+setting that quiets it.
+All three parts hold together: uniqueness (FR-010) removes the titles shared by several
+headings, the common-name report (FR-011, FR-012) the remaining ones the corpus writes
+everywhere, and the anchor result (FR-004, FR-013) shows both at the moment of anchoring.
 
 - **FR-010** With `{ headings = true }`, an anchored section carries its title (008 FR-030) as a
   name only when no other heading has the same title: every top-level heading of level 2–6
@@ -405,8 +423,8 @@ rows), `notes/plan.md` (`note-plan`, no register) unless a row says otherwise.
 
 **Rule.** A path names a file only when exactly one candidate remains or a marker says which; a
 link or image destination is read from the file's directory first, as Markdown resolves it.
-[NEEDS CLARIFICATION: when two readings of a path name different files, should plumb keep the
-nearest, prefer a declared path root, or report the path as ambiguous?]
+Neither nearness nor a declared path root decides between two files: that would be an inferred
+choice.
 
 - **FR-030** For a path occurrence with candidates (008 FR-001–FR-003: readings, files with a
   usable, unambiguous ID, one per file) and no selecting marker: a link or image destination
@@ -428,7 +446,7 @@ nearest, prefer a declared path root, or report the path as ambiguous?]
   entry row, else `marker.misplaced`). Nothing after a row's last cell is dropped silently.
 - **FR-033** A mention marker inline in a block that holds a path occurrence, whose named node is
   in no candidate and no suffix match of any path occurrence of that block, and which covers no
-  mention, is unused with the new reason `not-a-candidate`; `plumb mentions` lists such markers
+  mention, is unused with the new reason `not-a-candidate` (advisory, never a finding); `plumb mentions` lists such markers
   in every listing mode (not only `--all`), each with `paths` (each path occurrence of the block:
   its text and its candidates' paths), and the post-edit hook lists those of the edited file.
   Other unused markers keep 003's reasons and listing.
@@ -480,7 +498,8 @@ writes into it and reports plumb markers in it.
   source the file is generated from, or record the mention as not a link) for: `link` and
   `mentions --apply` when the planned edit touches a generated file (`--apply`: the line is
   `review.link-refused` with rule `generated.file`), `anchor` (also `--dry-run`) when the heading
-  is in one, `rename-id` when any file of its plan is one (the refusal lists them), `new` when the
+  is in one, `rename-id` when any file of its plan is one (the refusal lists them; change the
+  generator's source and regenerate first, then rename), `new` when the
   new file's path is one, `plugin` when an instruction file it would write is one. `adopt` skips a
   matched generated file with reason `generated`. A generated *target* of `link` is fine.
 - **FR-043** Every plumb marker (reference, anchor or mention marker, as parsing reads it) in a
@@ -528,9 +547,8 @@ by the generator, unanchored `## Fields`, text naming `note-ferry`); `notes/ferr
 
 **Rule.** A reference of a type with `replaces = true` states that its source replaces its
 target; a target so replaced, and everything inside it, is **superseded**; a hard reference to a
-superseded item is a finding naming the replacement. [NEEDS CLARIFICATION: should the status be a
-reference role in the schema, a numbering status field, or both, and are soft references
-reported too?]
+superseded item is a finding naming the replacement. Only a declared role
+states replacement; soft references show the status but are never findings.
 
 - **FR-050** `[ref_types.<name>] replaces = true` (optional boolean, default `false`; any other
   value `invalid-value`, exit 3): a resolved reference (a graph edge) of such a type from S to T
@@ -631,6 +649,8 @@ unless a row says otherwise.
 - Section titles count across the whole corpus (not per name scope): the uniqueness of a title is
   a property of the corpus, as ambiguity of a field value is.
 - `generated` takes globs only (no `type:` entries): generation is a property of files.
+- A generator that writes plumb markers itself is not listed in `generated` (its markers would be
+  `generated.marker` findings); 012 does not support that case.
 - The anchor's mention report covers what `plumb mentions --all` lists; staleness, findings and
   the graph are reported by the commands that own them.
 
