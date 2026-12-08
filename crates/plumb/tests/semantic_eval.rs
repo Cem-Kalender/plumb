@@ -3,7 +3,11 @@
 //! `expected/gold.json` was written by hand and committed before this harness.
 //!
 //! **Layers.** For a subject (a document ID of the truth set):
-//! - **L0** (mentions): the entries of `plumb related` with `mention` evidence, by mention rank;
+//! - **L0** (mentions): the items the subject's open (`unlinked`) mentions join it with, as
+//!   `plumb mentions` lists them (the target of a mention in the subject, the mentioning item of
+//!   a mention of the subject), in mention order. 0.1.8 took the entries of `plumb related` with
+//!   `mention` evidence; since 0.1.9 (011 FR-001–FR-003) `related` leaves every such pair to
+//!   `mentions` and has no `mention` family;
 //! - **L1** (L0 ∪ `related`): L0's top k together with `related`'s top k;
 //! - **L2** (L1 ∪ the export recipe), only when `PLUMB_EVAL_EMBEDDINGS=<file>` names a JSON list
 //!   of `{"subject", "address"}` hits, ranked per subject in file order (docs/semantic-linking.md).
@@ -16,8 +20,8 @@
 //! in the top k (a listed decoy, or any other unplanted item, is a miss); recorded, not
 //! asserted (owner, 2026-12-08). Decoys report how many are listed in the top k; E5 also
 //! whether its candidate has a `lexical` rank ≤ 10. The **rank** of a planted target is the
-//! position (from 1) of the first item of the subject's whole L1 list (`related`'s list, which
-//! holds L0's entries) that meets it; its reciprocal rank is 1 / rank, 0 when not listed.
+//! position (from 1) of the first item of `related`'s whole list for the subject that meets
+//! it; its reciprocal rank is 1 / rank, 0 when not listed.
 //!
 //! **Floors** (SC-005, owner 2026-12-08): L1 recall@10 ≥ 90% for E1, ≥ 80% for E2; over the E1
 //! and E2 planted links, mean reciprocal rank ≥ 0.8, and every planted target ranked above every
@@ -39,6 +43,7 @@ use std::sync::OnceLock;
 use common::fixture_dir;
 use plumb_core::Corpus;
 use plumb_core::graph::EdgeKind;
+use plumb_core::mentions::MentionStatus;
 use plumb_core::model::RelPath;
 use plumb_core::schema::parse_schema;
 use plumb_related::rank::RelatedEntry;
@@ -177,7 +182,7 @@ impl Item {
 struct Lists {
     /// `related`'s full list, best first.
     related: Vec<RelatedEntry>,
-    /// L0: the entries with mention evidence, by mention rank.
+    /// L0: the items the subject's open mentions join it with, in mention order.
     l0: Vec<Item>,
     /// The export recipe's hits (L2), in file order.
     recipe: Vec<Item>,
@@ -249,14 +254,26 @@ fn lists_for(corpus: &Corpus, subject: &str, recipe: &[(String, String)]) -> Lis
     let run = related(corpus, subject, Some(usize::MAX));
     let r = run.result;
     assert!(r.refused.is_none(), "{subject}: {:?}", r.refused);
-    let mut with_mention: Vec<&RelatedEntry> = r
-        .entries
-        .iter()
-        .filter(|e| e.families.mention.is_some())
-        .collect();
-    with_mention.sort_by_key(|e| e.families.mention.as_ref().map(|f| f.rank));
+    let parsed = corpus.parse();
+    let mut l0: Vec<Item> = Vec::new();
+    for m in plumb_core::mentions::all(corpus, &parsed).0 {
+        if m.status != MentionStatus::Unlinked {
+            continue;
+        }
+        let other = if m.source.doc_id() == subject {
+            &m.target
+        } else if m.target.doc_id() == subject {
+            &m.source
+        } else {
+            continue;
+        };
+        let i = Item::of_address(other.as_str());
+        if !l0.iter().any(|o| o.node == i.node) {
+            l0.push(i);
+        }
+    }
     Lists {
-        l0: with_mention.into_iter().map(Item::of).collect(),
+        l0,
         recipe: recipe
             .iter()
             .filter(|(s, _)| s == subject)

@@ -1,0 +1,10 @@
+---
+source: crates/plumb/tests/cli_path_hints.rs
+expression: out.stdout
+---
+Unresolved path notes/index.md:7:9 Glas.md (doc-index); closest: docs/concepts/Glas.md
+Unresolved path notes/index.md:8:7 Eis.md (doc-index); closest: a/Eis.md
+  matches: a/Eis.md, b/Eis.md
+Unresolved path notes/index.md:9:8 Kalk.md (doc-index); closest: a/Kalk.md
+Unresolved path notes/index.md:10:8 Moors.md (doc-index); closest: Moor.md
+0 unlinked mentions (0 linked, 0 marked). Mentions are advisory: they never fail validate, check, lock or CI.

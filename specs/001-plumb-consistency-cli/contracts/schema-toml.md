@@ -93,6 +93,13 @@ from = "regulation"
 to = "procedure"
 selector = "class:hard"
 forbid = true
+
+# Optional: report text that names a document or a defined term without a declared reference
+# (`plumb mentions`). Uncomment to enable; see docs/mentions.md.
+# [mentions]
+# addresses = "see-also"   # suggested type for address, name, key and path mentions
+# terms = "uses-term"      # term mentions (needs [terms]); suggested type
+# quiet_terms = ["Batch"]  # declared terms whose mentions are not reported (needs terms)
 ```
 
 ## Keys

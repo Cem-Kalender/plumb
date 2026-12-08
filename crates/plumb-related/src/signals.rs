@@ -1,21 +1,28 @@
-//! 010 US3 (spec FR-031, FR-033): the exclusion rule and the mention, vocabulary,
-//! neighbourhood and schema signal families, built once per call ([`Signals::build`]) and
-//! evaluated per subject.
+//! 010 US3 (spec FR-031, FR-033), 011 US1 (FR-001–FR-003): the exclusion pairs and the
+//! vocabulary, neighbourhood and schema signal families, built once per call
+//! ([`Signals::build`]) and evaluated per subject.
 //!
 //! **Node-level evidence names a segment by its address.** A family whose evidence is a node
-//! (a mention's target, a reference's source or target, a document's type) gives it to the
-//! segment whose address is that node: the anchored section's segment, the head segment for a
-//! document, and for an entry (006 US6) the segment of the section or document that owns it.
-//! An unanchored heading's segment has no node of its own, so only evidence located in its
-//! text (its words, the mentions and the keys and terms it cites) reaches it.
+//! (a reference's source or target, a document's type) gives it to the segment whose address is
+//! that node: the anchored section's segment, the head segment for a document, and for an entry
+//! (006 US6) the segment of the section or document that owns it. An unanchored heading's
+//! segment has no node of its own, so only evidence located in its text (its words, the keys and
+//! terms it cites) reaches it.
 //!
-//! - **mention**: an occurrence (any 003–008 mention, any status) located in the subject range
-//!   whose target names a candidate segment, or located in a candidate segment whose target is
-//!   the subject or a node inside it; score = the number of occurrences.
+//! **Mentions are traces, not evidence** (011 FR-001–FR-003). `related` lists only relations the
+//! text does not state; `plumb mentions` handles every textual trace. An `unlinked` or `marked`
+//! mention pairs its mentioning item with its target for exclusion exactly as a declared
+//! reference does ([`Signals::mentioned`]); a `linked` mention's pair is a declared reference
+//! already; a `dismissed` mention (a not-a-link record applies) is no evidence at all: `related`
+//! leaves it out of the mentions it gives [`Signals::build`]. No family scores a mention (0.1.8's
+//! `mention` family is gone): every pair one would score is excluded.
+//!
 //! - **vocabulary**: keys (006: the numbering and the folded key) and terms (001: the normalized
-//!   term) that a segment cites (a key or term mention located in it) or defines (a key's
-//!   defining block in it; a document's declared terms in its head segment); a candidate's
-//!   score is Σ ln(N / segments citing or defining it) over the items both sides have.
+//!   term) that a segment cites (a key or term mention among those given, located in it) or
+//!   defines (a key's defining block in it; a document's declared terms in its head segment); a
+//!   candidate's score is Σ ln(N / segments citing or defining it) over the items both sides
+//!   have. Two sides citing a third item is not a trace between them, so `unlinked` and
+//!   `marked` citations count.
 //! - **neighbourhood**: at node level, targets that both the subject range and the candidate
 //!   reference (coupling, weight ln(N / the target's number of distinct sources)) and sources
 //!   that reference both (co-citation, weight ln(N / the source's number of distinct targets));
@@ -33,7 +40,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use plumb_core::graph::EdgeKind;
-use plumb_core::mentions::{Mention, MentionKind};
+use plumb_core::mentions::{Mention, MentionKind, MentionStatus};
 use plumb_core::model::Address;
 use plumb_core::numbering::{KeyIndex, compile, fold_key};
 use plumb_core::schema::{ConstraintKind, Selector};
@@ -44,17 +51,13 @@ use plumb_core::{Corpus, Parsed};
 use crate::detln::ln;
 use crate::segments::Segment;
 
-/// A mention occurrence located in a segment.
+/// A mention occurrence located in a segment (`plumb sections` `signals.mentions`).
 #[derive(Clone, Debug)]
 pub struct Occurrence {
     /// The segment the occurrence is in.
     pub seg: u32,
     /// The mentioned item.
     pub target: Address,
-    /// The smallest segment holding the mentioned item (FR-033), if any.
-    pub target_seg: Option<u32>,
-    /// The reason text: `<kind> "<text>" at <path>:<line>`.
-    pub reason: String,
     /// The mention's kind and matched text (010 US4 `signals.mentions`).
     pub kind: MentionKind,
     pub text: String,
@@ -79,8 +82,6 @@ pub struct Signals {
     pub occurrences: Vec<Occurrence>,
     /// Segment → its occurrences (indices into `occurrences`).
     pub occ_by_seg: Vec<Vec<usize>>,
-    /// Document ID of the mentioned item → its occurrences.
-    pub occ_by_target_doc: BTreeMap<String, Vec<usize>>,
     /// Vocabulary item → its display text (the key as defined, the term as declared).
     pub item_names: Vec<String>,
     /// Vocabulary item → whether it is a key (else a term).
@@ -102,6 +103,9 @@ pub struct Signals {
     /// 010 D2: each address of a `related` not-a-link record (as its segment node, FR-031) →
     /// the other addresses it is recorded as not related to.
     pub notlinked: BTreeMap<Address, BTreeSet<Address>>,
+    /// 011 FR-001: each end of an `unlinked` or `marked` mention (its mentioning item and its
+    /// target, as segment nodes, FR-031) → the other ends it is paired with.
+    pub mentioned: BTreeMap<Address, BTreeSet<Address>>,
 }
 
 /// 010 FR-031, FR-033: the one mapping from a graph node to the smallest segment holding it: a
@@ -202,8 +206,9 @@ pub fn node_segments(parsed: &Parsed, segs: &[Segment]) -> BTreeMap<Address, u32
 }
 
 impl Signals {
-    /// `mentions`: every mention of the corpus ([`plumb_core::mentions::all`]), computed by the
-    /// caller (alongside the segments).
+    /// `mentions`: the mentions of the corpus ([`plumb_core::mentions::all`]) computed by the
+    /// caller (alongside the segments): every status for `plumb sections`, every status but
+    /// `dismissed` for `plumb related` (011 FR-002).
     pub fn build(
         corpus: &Corpus,
         parsed: &Parsed,
@@ -218,7 +223,7 @@ impl Signals {
             ..Signals::default()
         };
 
-        // Mentions (every status), and the key and term citations among them.
+        // Mentions (as given), and the key and term citations among them.
         let mut items: BTreeMap<String, (String, BTreeSet<u32>)> = BTreeMap::new();
         let numberings = compile(&corpus.schema);
         let keys = KeyIndex::build(&numberings, &parsed.documents, |di| {
@@ -242,26 +247,20 @@ impl Signals {
             let Some(seg) = nodes.at(m.path.as_str(), m.line) else {
                 continue;
             };
+            // 011 FR-001: an open or marked mention pairs its ends as a reference does.
+            if matches!(m.status, MentionStatus::Unlinked | MentionStatus::Marked) {
+                let (a, b) = (nodes.node(&m.source), nodes.node(&m.target));
+                s.mentioned.entry(a.clone()).or_default().insert(b.clone());
+                s.mentioned.entry(b).or_default().insert(a);
+            }
             let i = s.occurrences.len();
             s.occurrences.push(Occurrence {
                 seg,
                 target: m.target.clone(),
-                target_seg: nodes.segment(&m.target),
-                reason: format!(
-                    "{} \"{}\" at {}:{}",
-                    m.kind.as_str(),
-                    m.text,
-                    m.path,
-                    m.line
-                ),
                 kind: m.kind,
                 text: m.text.clone(),
             });
             s.occ_by_seg[seg as usize].push(i);
-            s.occ_by_target_doc
-                .entry(s.occurrences[i].target.doc_id().to_string())
-                .or_default()
-                .push(i);
             for item in cited_items(m, &numberings, &keys) {
                 items
                     .entry(item.0)
@@ -448,41 +447,6 @@ pub struct SubjectView<'a> {
 }
 
 impl Signals {
-    /// The mention family.
-    pub fn mention(&self, subject: &SubjectView<'_>, candidate: &dyn Fn(u32) -> bool) -> Evidence {
-        let mut hits: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
-        for &s in subject.segs {
-            for &o in &self.occ_by_seg[s as usize] {
-                if let Some(c) = self.occurrences[o].target_seg
-                    && candidate(c)
-                {
-                    hits.entry(c).or_default().push(o);
-                }
-            }
-        }
-        for &o in self
-            .occ_by_target_doc
-            .get(subject.doc_id)
-            .map_or(&[][..], Vec::as_slice)
-        {
-            let occ = &self.occurrences[o];
-            if subject.inside.contains(&occ.target) && candidate(occ.seg) {
-                hits.entry(occ.seg).or_default().push(o);
-            }
-        }
-        hits.into_iter()
-            .map(|(c, mut os)| {
-                os.sort_unstable();
-                os.dedup();
-                let reasons = os
-                    .iter()
-                    .map(|&o| self.occurrences[o].reason.clone())
-                    .collect();
-                (c, (os.len() as f64, reasons))
-            })
-            .collect()
-    }
-
     /// The vocabulary family (`n` segments).
     pub fn vocabulary(
         &self,

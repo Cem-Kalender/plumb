@@ -5,8 +5,8 @@ procedure that carries out a rule without naming it) are found in three steps, n
 moves judgment into plumb:
 
 1. `plumb related <subject>` (and `plumb related --all`) ranks candidate sections by shared rare
-   words, mentions, keys and terms, shared references and unmet schema constraints: a reading
-   list with reasons, never an edge.
+   words, keys and terms, shared references and unmet schema constraints: a reading list with
+   reasons, never an edge. It lists only relations the text does not state (0.1.9, below).
 2. `plumb sections` exports every section with its address, prose and structural signals, so an
    external retriever (a host's semantic search, a local embedding model) can find what shares
    no words.
@@ -17,6 +17,20 @@ moves judgment into plumb:
 
 `related` and `sections` read the corpus and write nothing. Their results never enter
 `validate`, `graph`, `impact`, `lock`, `stale`, `status` or the hooks.
+
+**Textual traces belong to `plumb mentions`** (0.1.9). Every connection the text states (an ID,
+a path, a name, a key, a term) is a mention, decided in `plumb mentions` (link, mark or record
+as not a link). `related` leaves those pairs alone, by one rule: an `unlinked` or `marked`
+mention excludes a pair exactly as a declared reference between its mentioning item and its
+target does (the same containment rule, both orientations; with `--all`, a document pair with
+such a mention anywhere is never listed). The excluded entries with evidence are counted in
+`excluded.mentioned` (text: `N mentioned`), after `linked` and `notlinked` (an entry counts
+once, in the first that applies). A `dismissed` mention (a not-a-link record applies) is no
+evidence at all; its key or term does not count for the vocabulary family. Two documents
+citing the same third item (both writing key `E4`) still share vocabulary: neither names the
+other. So no pair `related` lists has a mention, and the `mention` family of 0.1.8 is gone
+(the JSON schema keeps the member, never produced). In practice: decide `plumb mentions`
+first, then read `related`.
 
 ## The section export: `plumb sections`
 
@@ -110,9 +124,9 @@ common key between them.
    same way. Rank the other segments by cosine similarity and keep the top few. Drop what
    `plumb related` never lists: for a document subject, every segment of its document; for a
    section subject, its own segments and the sections enclosing it (the other sections of its
-   document stay candidates); and pairs already linked or recorded as not related (the
-   subject's `refs_out`/`refs_in`, or whatever `plumb related <subject>` reports as
-   `excluded`).
+   document stay candidates); and pairs already linked, recorded as not related or mentioned
+   (the subject's `refs_out`/`refs_in` and `mentions`, or whatever `plumb related <subject>`
+   reports as `excluded`).
 4. **Map hits back to plumb.** A hit with an `address` is linkable as it is. A hit with
    `address: null` gets one by its `anchor_command` (or, with `anchor_name_required`, by
    `plumb anchor --anchor <name> -- <within> <heading>`); the command prints the new address.
@@ -141,13 +155,17 @@ classes and decoys of two:
 | E5 | decoy: only an identical boilerplate section in common | 4 |
 
 `cargo test -p plumb --test semantic_eval -- --nocapture` prints the table and asserts the
-floors (SC-005). The layers are L0, the entries with `mention` evidence (unlinked mentions); L1,
-L0 together with the `related` list; and L2, L1 together with the embedding recipe's hits, when
-`PLUMB_EVAL_EMBEDDINGS=<file>` names a JSON list of `{"subject", "address"}` hits in rank order.
+floors (SC-005). The layers are L0, the items the subject's open mentions join it with (as
+`plumb mentions` lists them; 0.1.8 took the entries of `related` with `mention` evidence, a
+family 0.1.9 removed); L1, L0 together with the `related` list; and L2, L1 together with the
+embedding recipe's hits, when `PLUMB_EVAL_EMBEDDINGS=<file>` names a JSON list of
+`{"subject", "address"}` hits in rank order.
 A planted target is met by a listed section whose address (or `within`) is the target, or by any
 section of a target document.
 
-Measured with plumb 0.1.8 (the 010 branch) with the distinctive-word rule:
+Measured with plumb 0.1.9 (mentions exclude a pair, the `mention` family removed),
+with the distinctive-word rule; every number equals 0.1.8's (the gold corpus has no unlinked
+mention, and no `related` entry had `mention` evidence):
 
 | Layer | Measure | E1 | E2 | E3 | E4 listed | E5 listed |
 |---|---|---|---|---|---|---|

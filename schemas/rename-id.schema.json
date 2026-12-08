@@ -86,8 +86,7 @@
         }
       },
       "required": [
-        "edits",
-        "notlinks_problems"
+        "edits"
       ]
     },
     "EditEntry": {
@@ -218,7 +217,8 @@
         "numbering.unknown-bind",
         "citation.ambiguous",
         "path.unresolved",
-        "path.ambiguous"
+        "path.ambiguous",
+        "quiet-term.unknown"
       ]
     },
     "Location": {

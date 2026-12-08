@@ -227,7 +227,8 @@
         "numbering.unknown-bind",
         "citation.ambiguous",
         "path.unresolved",
-        "path.ambiguous"
+        "path.ambiguous",
+        "quiet-term.unknown"
       ]
     },
     "RelPath": {

@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "mentions.quiet_terms",
+    "code": "invalid-value",
+    "message": "must be a list of strings, the declared terms whose mentions are not reported",
+    "cwd": null,
+    "resolved": null
+  }
+]

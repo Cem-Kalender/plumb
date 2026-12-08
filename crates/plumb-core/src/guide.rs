@@ -529,7 +529,7 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
          follows declared hard references only (soft references never make anything stale). \
          plumb never flags a dependency that nobody declared. Text that names {} without a \
          declared reference is listed by `plumb mentions`{tool}; never tell the user that plumb \
-         will flag an undeclared dependent.{}\n\n",
+         will flag an undeclared dependent.{}{}\n\n",
         mention_kinds(schema),
         // 008 US4 (contracts/cli.md "Guide text"): with `code_spans = true`.
         if schema.mentions.code_spans {
@@ -537,7 +537,8 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
              it."
         } else {
             ""
-        }
+        },
+        quiet_terms_sentence(&schema.mentions.quiet_terms)
     );
     let m = &schema.mentions;
     let mut usual = Vec::new();
@@ -574,6 +575,24 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
          section's marker block.\n\
          - Never mark a mention to silence a real dependency. Mentions never block finishing.\n\n"
     );
+}
+
+/// 011 FR-024 (research R6; contracts/cli.md "`[mentions] quiet_terms`"): the quiet terms, as
+/// written, each in backticks, joined with `, ` and ` and ` before the last; empty without any.
+fn quiet_terms_sentence(quiet: &[String]) -> String {
+    let named: Vec<String> = quiet.iter().map(|q| code(q)).collect();
+    match named.as_slice() {
+        [] => String::new(),
+        [one] => format!(
+            " Mentions of the term {one} are not reported (`[mentions] quiet_terms`); it remains a \
+             defined term."
+        ),
+        [init @ .., last] => format!(
+            " Mentions of the terms {} and {last} are not reported (`[mentions] quiet_terms`); they \
+             remain defined terms.",
+            init.join(", ")
+        ),
+    }
 }
 
 /// 008 FR-014 (contracts/cli.md "Guide text"): only with `[mentions] unresolved_paths =
@@ -1167,6 +1186,22 @@ mod tests {
         assert_eq!(code("odd`name"), "``odd`name``");
         assert_eq!(code("a``b"), "```a``b```");
         assert_eq!(code("`x"), "`` `x ``");
+    }
+
+    /// 011 FR-024: a quiet term with a backtick is one code span (a longer fence), not a broken
+    /// one.
+    #[test]
+    fn quiet_terms_with_backticks_stay_code_spans() {
+        assert_eq!(
+            quiet_terms_sentence(&["Batch".to_string()]),
+            " Mentions of the term `Batch` are not reported (`[mentions] quiet_terms`); it remains \
+             a defined term."
+        );
+        assert_eq!(
+            quiet_terms_sentence(&["odd`term".to_string(), "`x".to_string(), "Lot".to_string()]),
+            " Mentions of the terms ``odd`term``, `` `x `` and `Lot` are not reported (`[mentions] \
+             quiet_terms`); they remain defined terms."
+        );
     }
 
     #[test]

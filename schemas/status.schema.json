@@ -117,8 +117,7 @@
         "inert_escalations",
         "touched_findings",
         "next_step",
-        "mentions",
-        "notlinks_problems"
+        "mentions"
       ]
     },
     "ChangedAddress": {
@@ -512,7 +511,8 @@
         "numbering.unknown-bind",
         "citation.ambiguous",
         "path.unresolved",
-        "path.ambiguous"
+        "path.ambiguous",
+        "quiet-term.unknown"
       ]
     },
     "Location": {
@@ -744,9 +744,7 @@
       "required": [
         "touched",
         "corpus",
-        "undefined",
-        "ambiguous_paths",
-        "unresolved_paths"
+        "undefined"
       ]
     },
     "StatusUndefined": {

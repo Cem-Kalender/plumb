@@ -125,6 +125,13 @@
           "items": {
             "$ref": "#/$defs/UnresolvedPath"
           }
+        },
+        "common_terms": {
+          "description": "011 FR-020, FR-021, FR-023: the common terms, sorted by (`documents` descending, `term`);\nin a narrowed or `--touched` run only those with an `unlinked` mention in the scope;\nomitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommonTerm"
+          }
         }
       },
       "required": [
@@ -138,9 +145,7 @@
         "unused_notlinks",
         "notlinks_problems",
         "undefined",
-        "ambiguous_keys",
-        "ambiguous_paths",
-        "unresolved_paths"
+        "ambiguous_keys"
       ]
     },
     "MentionsScope": {
@@ -450,10 +455,7 @@
         "marked",
         "dismissed",
         "undefined",
-        "undefined_dismissed",
-        "ambiguous_paths",
-        "unresolved_paths",
-        "unresolved_dismissed"
+        "undefined_dismissed"
       ]
     },
     "MentionsConfigView": {
@@ -473,6 +475,13 @@
           ]
         },
         "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quiet_terms": {
+          "description": "011 FR-024: `[mentions] quiet_terms` as written; omitted when empty.",
           "type": "array",
           "items": {
             "type": "string"
@@ -567,7 +576,8 @@
         "numbering.unknown-bind",
         "citation.ambiguous",
         "path.unresolved",
-        "path.ambiguous"
+        "path.ambiguous",
+        "quiet-term.unknown"
       ]
     },
     "UnusedNotlink": {
@@ -845,11 +855,18 @@
           "$ref": "#/$defs/CitationStatus"
         },
         "hint": {
-          "description": "Advisory: the closest corpus path to the decoded path as written (`hints::closest`), or\n`null`.",
+          "description": "Advisory: the one corpus file (other than the mentioning file) whose trailing path\ncomponents are the decoded written path's, normalised as a reading is (011 FR-010);\notherwise the closest corpus path to the decoded path as written (`hints::closest`, which\nmay be the mentioning file), or `null`. Under `unresolved_paths = \"finding\"` it is the\n`path.unresolved` finding's `suggestion` (011 FR-011).",
           "type": [
             "string",
             "null"
           ]
+        },
+        "matches": {
+          "description": "Advisory (011 FR-010): when 2 or 3 corpus files other than the mentioning file end with\nthe written path's components, those files, sorted by path, in addition to `hint`;\nomitted otherwise. Never in a finding.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "notlink_command": {
           "description": "The `plumb notlink` command that records the path as intentional, with a placeholder for\nthe reason; `null` under `unresolved_paths = \"finding\"` (FR-014).",
@@ -866,6 +883,45 @@
         "source",
         "text",
         "status"
+      ]
+    },
+    "CommonTerm": {
+      "description": "011 data-model.md `CommonTerm` (FR-020, FR-021): a declared term with an open mention in D of\nthe N scanned documents, D² > N. Every count is corpus-wide, in every mode.",
+      "type": "object",
+      "properties": {
+        "term": {
+          "description": "The term's declared spelling: the spelling of its first declaration in (path, line)\norder (`validate::terms::declared_spellings`).",
+          "type": "string"
+        },
+        "defined_in": {
+          "description": "The ID of the document declaring the term.",
+          "type": "string"
+        },
+        "documents": {
+          "description": "D: the documents with a usable ID holding an `unlinked` mention of the term.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "scanned": {
+          "description": "N: the scanned documents (documents with a usable ID).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "mentions": {
+          "description": "M: the `unlinked` mentions of the term.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "term",
+        "defined_in",
+        "documents",
+        "scanned",
+        "mentions"
       ]
     },
     "OutputError": {

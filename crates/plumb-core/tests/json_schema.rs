@@ -319,3 +319,166 @@ fn view_schema_matches_the_contract() {
     wrong_op["result"]["excluded"]["by"][0]["op"] = json!("==");
     assert_eq!(both(&wrong_op), (false, false), "op ==");
 }
+
+/// The members serialized with `skip_serializing_if` in the Rust sources of every crate, as
+/// `(struct, member)`: a struct field whose `#[serde(...)]` attributes name
+/// `skip_serializing_if`, under its serialized name (`rename`); a struct that flattens another
+/// (`#[serde(flatten)]`) also has the other's.
+fn skipped_members() -> Vec<(String, String)> {
+    fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                rust_files(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(p);
+            }
+        }
+    }
+    fn struct_name(line: &str) -> Option<&str> {
+        let rest = line.trim_start();
+        let rest = rest
+            .strip_prefix("pub(crate) ")
+            .or_else(|| rest.strip_prefix("pub "))
+            .unwrap_or(rest);
+        let rest = rest.strip_prefix("struct ")?;
+        let end = rest
+            .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .unwrap_or(rest.len());
+        Some(&rest[..end])
+    }
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut files = Vec::new();
+    for e in std::fs::read_dir(&crates).unwrap() {
+        let src = e.unwrap().path().join("src");
+        if src.is_dir() {
+            rust_files(&src, &mut files);
+        }
+    }
+    files.sort();
+    let mut out = Vec::new();
+    // (outer struct, flattened type).
+    let mut flattened: Vec<(String, String)> = Vec::new();
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap();
+        let mut current: Option<String> = None;
+        let (mut skipped, mut rename, mut flatten) = (false, None::<String>, false);
+        for line in text.lines() {
+            let t = line.trim();
+            if let Some(name) = struct_name(line) {
+                current = Some(name.to_string());
+                (skipped, rename, flatten) = (false, None, false);
+                continue;
+            }
+            if t.starts_with("#[serde(") {
+                skipped |= t.contains("skip_serializing_if");
+                flatten |= t.contains("flatten");
+                if let Some(r) = t.split("rename = \"").nth(1) {
+                    rename = r.split('"').next().map(str::to_string);
+                }
+                continue;
+            }
+            if t.starts_with("#[") || t.starts_with("//") {
+                continue;
+            }
+            if skipped || flatten {
+                let field = t.strip_prefix("pub ").unwrap_or(t);
+                let (name, ty) = field.split_once(':').unwrap();
+                let s = current
+                    .clone()
+                    .unwrap_or_else(|| panic!("{}: {t} outside a struct", f.display()));
+                if skipped {
+                    out.push((s.clone(), rename.take().unwrap_or(name.trim().to_string())));
+                }
+                if flatten {
+                    let ty = ty.trim().trim_end_matches(',');
+                    let ty = ty.rsplit("::").next().unwrap_or(ty);
+                    flattened.push((s, ty.to_string()));
+                }
+            }
+            (skipped, rename, flatten) = (false, None, false);
+        }
+    }
+    loop {
+        let more: Vec<(String, String)> = flattened
+            .iter()
+            .flat_map(|(outer, inner)| {
+                out.iter()
+                    .filter(move |(s, _)| s == inner)
+                    .map(move |(_, m)| (outer.clone(), m.clone()))
+            })
+            .filter(|p| !out.contains(p))
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        out.extend(more);
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// 011 Polish: a member omitted from the output when empty (`skip_serializing_if`) is never
+/// `required` in a committed schema, or a strict validator would reject normal output. Checked
+/// for every such member of every crate against every schema in `schemas/` whose definition of
+/// that struct has the member.
+#[test]
+fn skipped_members_are_never_required() {
+    let members = skipped_members();
+    let mut checked = std::collections::BTreeSet::new();
+    let mut required = Vec::new();
+    for e in std::fs::read_dir(dir()).unwrap() {
+        let p = e.unwrap().path();
+        if !p.to_string_lossy().ends_with(".schema.json") {
+            continue;
+        }
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        let mut defs: Vec<(&str, &serde_json::Value)> = v["$defs"]
+            .as_object()
+            .map(|m| m.iter().map(|(k, d)| (k.as_str(), d)).collect())
+            .unwrap_or_default();
+        defs.push((v["title"].as_str().unwrap_or_default(), &v));
+        for (name, def) in defs {
+            for (s, m) in &members {
+                if s != name || def["properties"].get(m).is_none() {
+                    continue;
+                }
+                checked.insert((s.clone(), m.clone()));
+                let req = def["required"].as_array();
+                if req.is_some_and(|r| r.iter().any(|x| x == m.as_str())) {
+                    let file = p.file_name().unwrap().to_string_lossy().into_owned();
+                    required.push(format!("{file}: {s}.{m}"));
+                }
+            }
+        }
+    }
+    required.sort();
+    required.dedup();
+    assert!(
+        required.is_empty(),
+        "members omitted when empty are required in the schemas (add #[serde(default)]):\n{}",
+        required.join("\n")
+    );
+    // The check reaches the members it is about (008 and 011), so a parsing slip cannot pass it
+    // vacuously.
+    for (s, m) in [
+        ("UnresolvedPath", "matches"),
+        ("MentionsResult", "common_terms"),
+        ("MentionsResult", "ambiguous_paths"),
+        ("MentionsResult", "unresolved_paths"),
+        ("MentionsConfigView", "quiet_terms"),
+        ("MentionCounts", "unresolved_paths"),
+        ("StatusMentions", "ambiguous_paths"),
+        ("Candidate", "anchor_name_required"),
+        // Flattened: `RelatedEntry` and `SectionSegment` carry `Candidate`'s members.
+        ("RelatedEntry", "anchor_name_required"),
+        ("SectionSegment", "anchor_name_required"),
+    ] {
+        assert!(
+            checked.contains(&(s.to_string(), m.to_string())),
+            "{s}.{m} not checked; checked: {checked:?}"
+        );
+    }
+}

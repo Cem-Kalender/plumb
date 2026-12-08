@@ -265,13 +265,13 @@ pub struct MentionCounts {
     /// 006 FR-035: undefined citations of advisory numberings with a not-a-link record.
     pub undefined_dismissed: usize,
     /// 008 FR-005: ambiguous paths (omitted when zero).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub ambiguous_paths: usize,
     /// 008 FR-012: open unresolved paths (omitted when zero).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub unresolved_paths: usize,
     /// 008 FR-013: unresolved paths with a not-a-link record (omitted when zero).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub unresolved_dismissed: usize,
 }
 
@@ -330,13 +330,25 @@ pub struct UnresolvedPath {
     pub text: String,
     /// `dismissed` when a not-a-link record applies (advisory only, FR-013).
     pub status: CitationStatus,
-    /// Advisory: the closest corpus path to the decoded path as written (`hints::closest`), or
-    /// `null`.
+    /// Advisory: the one corpus file (other than the mentioning file) whose trailing path
+    /// components are the decoded written path's, normalised as a reading is (011 FR-010);
+    /// otherwise the closest corpus path to the decoded path as written (`hints::closest`, which
+    /// may be the mentioning file), or `null`. Under `unresolved_paths = "finding"` it is the
+    /// `path.unresolved` finding's `suggestion` (011 FR-011).
     pub hint: Option<String>,
+    /// Advisory (011 FR-010): when 2 or 3 corpus files other than the mentioning file end with
+    /// the written path's components, those files, sorted by path, in addition to `hint`;
+    /// omitted otherwise. Never in a finding.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub matches: Vec<String>,
     /// The `plumb notlink` command that records the path as intentional, with a placeholder for
     /// the reason; `null` under `unresolved_paths = "finding"` (FR-014).
     pub notlink_command: Option<String>,
 }
+
+/// 011 FR-010 (spec Clarifications): the most suffix matches listed as `matches`; with more,
+/// no list.
+const MAX_MATCHES: usize = 3;
 
 /// 006 data-model.md `UndefinedCitation.status`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -398,6 +410,27 @@ pub struct MentionsConfigView {
     pub addresses: Option<String>,
     pub terms: Option<String>,
     pub names: Vec<String>,
+    /// 011 FR-024: `[mentions] quiet_terms` as written; omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quiet_terms: Vec<String>,
+}
+
+/// 011 data-model.md `CommonTerm` (FR-020, FR-021): a declared term with an open mention in D of
+/// the N scanned documents, D² > N. Every count is corpus-wide, in every mode.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct CommonTerm {
+    /// The term's declared spelling: the spelling of its first declaration in (path, line)
+    /// order (`validate::terms::declared_spellings`).
+    pub term: String,
+    /// The ID of the document declaring the term.
+    pub defined_in: String,
+    /// D: the documents with a usable ID holding an `unlinked` mention of the term.
+    pub documents: usize,
+    /// N: the scanned documents (documents with a usable ID).
+    pub scanned: usize,
+    /// M: the `unlinked` mentions of the term.
+    pub mentions: usize,
 }
 
 /// The `result` of `plumb mentions` (data-model.md `MentionsResult`).
@@ -431,12 +464,17 @@ pub struct MentionsResult {
     pub ambiguous_keys: Vec<AmbiguousKey>,
     /// 008 FR-005: the ambiguous paths in the scope (every listing mode), sorted; omitted when
     /// empty.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ambiguous_paths: Vec<AmbiguousPath>,
     /// 008 FR-012: the open unresolved paths in the scope (with `all`: the dismissed ones too),
     /// sorted; omitted when empty.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unresolved_paths: Vec<UnresolvedPath>,
+    /// 011 FR-020, FR-021, FR-023: the common terms, sorted by (`documents` descending, `term`);
+    /// in a narrowed or `--touched` run only those with an `unlinked` mention in the scope;
+    /// omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub common_terms: Vec<CommonTerm>,
 }
 
 /// What `plumb mentions` lists.
@@ -570,7 +608,8 @@ enum Cited {
     /// The key, and (008 FR-025) whether a numbering with `ambiguous = "finding"` has one of
     /// the definitions.
     Ambiguous(AmbiguousKey, bool),
-    /// Defined only in documents without a usable ID (no item to name): consumed.
+    /// Defined only in documents without a usable ID (no item to name), or (011 FR-024) a quiet
+    /// term: consumed, reported nowhere.
     Nothing,
 }
 
@@ -745,8 +784,10 @@ pub struct MentionIndex<'a> {
     membership: ScopeMembership,
     /// 008 FR-031: the mentioning documents grouped by name-source scopes.
     groups: ScopeGroups,
-    /// First word of a normalized term → (normalized term, document index), longest first.
-    terms: BTreeMap<String, Vec<(String, usize)>>,
+    /// First word of a normalized term → (normalized term, document index, quiet), longest
+    /// first. 011 FR-024 (research R5): a quiet term (`[mentions] quiet_terms`) is matched as any
+    /// term, so its occurrences consume their text, but the scanner reports nothing for them.
+    terms: BTreeMap<String, Vec<(String, usize, bool)>>,
     /// Name values carried by more than one document, sorted (never matched).
     pub ambiguous_names: Vec<AmbiguousName>,
     /// The placeholder for the reference type in a link command without a suggested type.
@@ -772,6 +813,9 @@ pub struct MentionIndex<'a> {
     domain: std::sync::OnceLock<Option<crate::scope::CorpusPatterns>>,
     /// 008 FR-012: the corpus paths for the unresolved paths' hints, built at the first hint.
     path_hints: std::sync::OnceLock<crate::hints::NearIndex>,
+    /// 011 FR-010, FR-013: the corpus paths by file name for the unresolved paths' suffix
+    /// hints, built at the first hint.
+    suffix_hints: std::sync::OnceLock<crate::hints::SuffixIndex<'a>>,
     /// 008 FR-014: `unresolved_paths = "finding"` (records never apply; no notlink command).
     strict_paths: bool,
     /// 008 US3: the regions of every numbering's `binds` (empty without the key).
@@ -1444,8 +1488,13 @@ impl<'a> MentionIndex<'a> {
         }
 
         // Terms: declared in exactly one file, by an unambiguous document.
-        let mut terms: BTreeMap<String, Vec<(String, usize)>> = BTreeMap::new();
+        let mut terms: BTreeMap<String, Vec<(String, usize, bool)>> = BTreeMap::new();
         if name_config.terms.is_some() {
+            let quiet: BTreeSet<String> = name_config
+                .quiet_terms
+                .iter()
+                .map(|q| normalize_term(q))
+                .collect();
             let mut declared: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
             for (i, doc) in parsed.documents.iter().enumerate() {
                 for t in &doc.terms {
@@ -1466,7 +1515,8 @@ impl<'a> MentionIndex<'a> {
                     .is_some_and(|id| ids.contains_key(id.as_str()));
                 let first = leading_word(&term).to_string();
                 if id_known && !first.is_empty() {
-                    terms.entry(first).or_default().push((term, doc));
+                    let is_quiet = quiet.contains(&term);
+                    terms.entry(first).or_default().push((term, doc, is_quiet));
                 }
             }
             for v in terms.values_mut() {
@@ -1581,6 +1631,7 @@ impl<'a> MentionIndex<'a> {
                 .collect(),
             domain: std::sync::OnceLock::new(),
             path_hints: std::sync::OnceLock::new(),
+            suffix_hints: std::sync::OnceLock::new(),
             strict_paths: config.unresolved_paths == crate::schema::PathRule::Finding,
             bindings,
         }
@@ -1640,23 +1691,52 @@ impl<'a> MentionIndex<'a> {
     }
 
     /// 008 FR-012, FR-013: the output form of an unresolved path, with its status (a
-    /// not-a-link record `(source, path:, text)` applies, advisory only) and its hint.
+    /// not-a-link record `(source, path:, text)` applies, advisory only) and its hint. 011
+    /// FR-010 (research R2 step 4): the corpus files other than the mentioning file that end
+    /// with the decoded written path's components; exactly one is the hint, otherwise the hint
+    /// is 0.1.8's (the closest corpus path by edit distance, which may be the mentioning file),
+    /// and 2 or 3 are also listed as `matches`.
     fn unresolved_path(&self, u: &PathHit) -> UnresolvedPath {
-        let hint = crate::path_resolution::decoded(&u.text).and_then(|d| {
-            self.path_hints
-                .get_or_init(|| crate::hints::NearIndex::new(self.corpus_files.iter().copied()))
-                .near(&d)
-                .first()
-                .map(|h| h.to_string())
-        });
+        let path = &self.parsed.documents[u.doc].path;
+        // An unresolved path always decodes (`readings` decoded it); `None` is no hint.
+        let (hint, matches) = match crate::path_resolution::decoded(&u.text) {
+            None => (None, Vec::new()),
+            Some(d) => {
+                let suffix = self
+                    .suffix_hints
+                    .get_or_init(|| {
+                        crate::hints::SuffixIndex::new(self.corpus_files.iter().copied())
+                    })
+                    .matches(&d, path.as_str());
+                if let [one] = suffix.as_slice() {
+                    (Some((*one).to_string()), Vec::new())
+                } else {
+                    let near = self
+                        .path_hints
+                        .get_or_init(|| {
+                            crate::hints::NearIndex::new(self.corpus_files.iter().copied())
+                        })
+                        .near(&d)
+                        .first()
+                        .map(|h| h.to_string());
+                    let listed = if (2..=MAX_MATCHES).contains(&suffix.len()) {
+                        suffix.iter().map(|p| (*p).to_string()).collect()
+                    } else {
+                        Vec::new()
+                    };
+                    (near, listed)
+                }
+            }
+        };
         UnresolvedPath {
-            path: self.parsed.documents[u.doc].path.clone(),
+            path: path.clone(),
             line: u.line,
             column: u.column,
             source: u.source.clone(),
             text: u.text.clone(),
             status: self.path_status(u),
             hint,
+            matches,
             notlink_command: (!self.strict_paths).then(|| {
                 command(
                     "plumb notlink",
@@ -2566,12 +2646,18 @@ impl<'a> MentionIndex<'a> {
             word.push_str(&leading_word(rest).to_lowercase());
             crate::work::lookup(self.terms.len());
             if let Some(cands) = self.terms.get(word.as_str()) {
-                for (term, doc) in cands {
+                for (term, doc, quiet) in cands {
                     crate::work::step(1);
                     if let Some(len) = match_term(rest, term)
                         && let Some(file) = self.parsed.documents[*doc].file_address()
                     {
-                        offer(p + len, MentionKind::Term, file);
+                        if *quiet {
+                            // 011 FR-024: competes and consumes its text as a term mention
+                            // does, and is reported nowhere (no hit, so no marker is used).
+                            offer_cited(p + len, MentionKind::Term, Cited::Nothing);
+                        } else {
+                            offer(p + len, MentionKind::Term, file);
+                        }
                         break; // longest first
                     }
                 }
@@ -2683,7 +2769,7 @@ impl<'a> MentionIndex<'a> {
         }
         for (first, cands) in &self.terms {
             crate::work::step(1);
-            if cands.iter().any(|(_, d)| target_docs.contains(d)) {
+            if cands.iter().any(|(_, d, _)| target_docs.contains(d)) {
                 lower_needles.insert(fold_lower(first));
             }
         }
@@ -3483,6 +3569,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
             addresses: config.addresses.clone(),
             terms: config.terms.clone(),
             names: config.name_fields().map(str::to_string).collect(),
+            quiet_terms: config.quiet_terms.clone(),
         },
         graph_findings: crate::impact::dropped_declarations(corpus, &parsed),
         refused: None,
@@ -3492,6 +3579,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         ambiguous_keys: Vec::new(),
         ambiguous_paths: Vec::new(),
         unresolved_paths: Vec::new(),
+        common_terms: Vec::new(),
     };
     let mut narrow: Vec<Address> = Vec::new();
     for t in req.targets {
@@ -3537,8 +3625,26 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
     } else {
         Vec::new()
     };
+    // 011 FR-020, FR-023 (research R4): per term (normalized, declaring document), the documents
+    // holding an open mention of it and the number of those mentions, over the whole corpus;
+    // and the terms with an open mention in the scope.
+    let mut term_counts: BTreeMap<(String, usize), (BTreeSet<usize>, usize)> = BTreeMap::new();
+    let mut terms_in_scope: BTreeSet<(String, usize)> = BTreeSet::new();
     for (m, di) in everything.mentions {
-        if !in_scope(di, &m.source) {
+        let scoped = in_scope(di, &m.source);
+        if m.kind == MentionKind::Term
+            && m.status == MentionStatus::Unlinked
+            && let Some(td) = index.doc_of(&m.target)
+        {
+            let key = (normalize_term(&m.text), td);
+            let (docs, count) = term_counts.entry(key.clone()).or_default();
+            docs.insert(di);
+            *count += 1;
+            if scoped {
+                terms_in_scope.insert(key);
+            }
+        }
+        if !scoped {
             continue;
         }
         match m.status {
@@ -3589,6 +3695,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         }
     }
     result.unresolved_paths = index.unresolved_listing(listed.into_iter());
+    result.common_terms = common_terms(&parsed, index.ids.len(), term_counts, &terms_in_scope);
     if req.all {
         let by_path: BTreeMap<&RelPath, usize> = parsed
             .documents
@@ -3625,6 +3732,43 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         complete,
         errors,
     }
+}
+
+/// 011 FR-020, FR-021 (research R4): the common terms among `counts` (per (normalized term,
+/// declaring document): the documents with an open mention and the mention count, whole corpus):
+/// D² > N with N = `scanned`, listed when in `in_scope`, sorted by (D descending, term).
+fn common_terms(
+    parsed: &Parsed,
+    scanned: usize,
+    counts: BTreeMap<(String, usize), (BTreeSet<usize>, usize)>,
+    in_scope: &BTreeSet<(String, usize)>,
+) -> Vec<CommonTerm> {
+    let common: Vec<_> = counts
+        .into_iter()
+        .filter(|(key, (docs, _))| docs.len() * docs.len() > scanned && in_scope.contains(key))
+        .collect();
+    if common.is_empty() {
+        return Vec::new();
+    }
+    let spellings = crate::validate::terms::declared_spellings(&parsed.documents);
+    let mut out: Vec<CommonTerm> = common
+        .into_iter()
+        .filter_map(|((term, doc), (docs, mentions))| {
+            Some(CommonTerm {
+                term: spellings.get(&term).cloned().unwrap_or(term),
+                defined_in: parsed.documents[doc].id.as_ref()?.as_str().to_string(),
+                documents: docs.len(),
+                scanned,
+                mentions,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        b.documents
+            .cmp(&a.documents)
+            .then_with(|| a.term.cmp(&b.term))
+    });
+    out
 }
 
 /// FR-011 (impact): the unlinked mentions, in other documents, of exactly the addresses in

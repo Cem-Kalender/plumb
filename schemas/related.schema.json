@@ -211,7 +211,6 @@
         "heading",
         "heading_path",
         "lines",
-        "anchor_name_required",
         "score",
         "families"
       ]
@@ -231,6 +230,7 @@
           ]
         },
         "mention": {
+          "description": "Never produced since 0.1.9 (mentions exclude a pair, they do not score it); kept so\nformat 1 stays additive.",
           "anyOf": [
             {
               "$ref": "#/$defs/Family"
@@ -287,7 +287,7 @@
           "minimum": 0
         },
         "reasons": {
-          "description": "`lexical`: shared words (at most 5); `mention`: kind, text and place of each\noccurrence; `vocabulary`: keys and terms; `neighbourhood`: shared addresses; `schema`:\nthe constraint and the count.",
+          "description": "`lexical`: shared words (at most 5); `vocabulary`: keys and terms; `neighbourhood`:\nshared addresses; `schema`: the constraint and the count; `mention` (never produced\nsince 0.1.9): kind, text and place of each occurrence.",
           "type": "array",
           "items": {
             "type": "string"
@@ -315,11 +315,18 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0
+        },
+        "mentioned": {
+          "description": "Named by an `unlinked` or `marked` mention: a pair left to `plumb mentions` (0.1.9).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
         }
       },
       "required": [
         "linked",
-        "notlinked"
+        "notlinked",
+        "mentioned"
       ]
     },
     "LinkHint": {
@@ -545,8 +552,7 @@
         "level",
         "heading",
         "heading_path",
-        "lines",
-        "anchor_name_required"
+        "lines"
       ]
     },
     "OutputError": {

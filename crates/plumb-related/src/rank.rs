@@ -1,5 +1,6 @@
 //! 010 research R5, R12 (spec FR-030, FR-031, FR-034, FR-035, FR-037): candidates, exclusion,
-//! reciprocal-rank fusion, tie-breaks, and the pairs of `--all`.
+//! reciprocal-rank fusion, tie-breaks, and the pairs of `--all`; 011 US1 (FR-001–FR-003):
+//! mentions exclude, they never score.
 //!
 //! - **Candidates** (FR-030): the segments of documents with a usable ID outside the subject
 //!   range; for a document subject not its own document's segments, for a section subject not
@@ -8,12 +9,13 @@
 //! - **Excluded** (FR-031): a candidate whose node (its address, else its `within`) or a node
 //!   enclosing it is connected by a declared reference, in either direction, with the subject,
 //!   a node enclosing it or a node inside it; or named with one of those by a `related`
-//!   not-a-link record, in either order. Only candidates with evidence in some family are
-//!   counted (`excluded.linked`, else `excluded.notlinked`): the entries the rule kept out of
-//!   the list.
-//! - **Rank** (FR-034): each family ranks its candidates by score (descending), then path, then
-//!   line; a candidate's score is Σ over the families with evidence, in the fixed order
-//!   lexical, mention, vocabulary, neighbourhood, schema, of `1 / (60 + rank)`. The list is
+//!   not-a-link record, in either order; or (011 FR-001) by an `unlinked` or `marked` mention
+//!   (its mentioning item and its target), in either orientation. Only candidates with evidence
+//!   in some family are counted (`excluded.linked`, else `excluded.notlinked`, else
+//!   `excluded.mentioned`): the entries the rule kept out of the list.
+//! - **Rank** (FR-034, 011 FR-003): each family ranks its candidates by score (descending), then
+//!   path, then line; a candidate's score is Σ over the families with evidence, in the fixed
+//!   order lexical, vocabulary, neighbourhood, schema, of `1 / (60 + rank)`. The list is
 //!   sorted by score (exact values, descending), then path, then line, cut to `--limit`
 //!   (`omitted` counts the rest). Printed scores have exactly 6 decimals.
 //! - **Pairs** (FR-037, research R12): every document with a usable ID is a subject (its whole
@@ -24,6 +26,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use plumb_core::mentions::MentionStatus;
 use plumb_core::model::{Address, RelPath};
 use plumb_core::{Corpus, InputError, Parsed};
 use rayon::prelude::*;
@@ -91,6 +94,8 @@ pub struct Excluded {
     pub linked: usize,
     /// Named by a `related` not-a-link record.
     pub notlinked: usize,
+    /// Named by an `unlinked` or `marked` mention: a pair left to `plumb mentions` (0.1.9).
+    pub mentioned: usize,
 }
 
 /// data-model.md `RelatedResult.link_hint`.
@@ -135,7 +140,7 @@ pub struct Candidate {
     pub anchor_command: Option<String>,
     /// `true` when the unanchored heading has no derived name (a non-ASCII letter or digit, or
     /// none): run `plumb anchor --anchor <name>` with a chosen name. Absent otherwise.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub anchor_name_required: bool,
     /// With `anchor_name_required`: the command with `--anchor <name>` (text output only).
     #[serde(skip)]
@@ -160,6 +165,8 @@ pub struct RelatedEntry {
 pub struct Families {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lexical: Option<Family>,
+    /// Never produced since 0.1.9 (mentions exclude a pair, they do not score it); kept so
+    /// format 1 stays additive.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mention: Option<Family>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -184,12 +191,12 @@ impl Families {
         .filter_map(|(n, f)| f.as_ref().map(|f| (n, f)))
     }
 
+    /// The ranked families in the fixed order (011 FR-003: no `mention`).
     fn slot(&mut self, family: usize) -> &mut Option<Family> {
         match family {
             0 => &mut self.lexical,
-            1 => &mut self.mention,
-            2 => &mut self.vocabulary,
-            3 => &mut self.neighbourhood,
+            1 => &mut self.vocabulary,
+            2 => &mut self.neighbourhood,
             _ => &mut self.schema,
         }
     }
@@ -203,9 +210,9 @@ pub struct Family {
     pub score: String,
     /// The entry's rank in this family (1 = strongest).
     pub rank: usize,
-    /// `lexical`: shared words (at most 5); `mention`: kind, text and place of each
-    /// occurrence; `vocabulary`: keys and terms; `neighbourhood`: shared addresses; `schema`:
-    /// the constraint and the count.
+    /// `lexical`: shared words (at most 5); `vocabulary`: keys and terms; `neighbourhood`:
+    /// shared addresses; `schema`: the constraint and the count; `mention` (never produced
+    /// since 0.1.9): kind, text and place of each occurrence.
     pub reasons: Vec<String>,
 }
 
@@ -292,12 +299,12 @@ pub struct Context<'c> {
     pub doc_by_id: BTreeMap<String, usize>,
 }
 
-/// FR-031: the one exclusion predicate for a subject s and one kind of pair X–Y (references or
-/// `related` records), all as segment nodes. `ends` holds every Y paired with an X in a
-/// containment relation with s; `near` holds those and every node enclosing one of them. A
-/// node n (with `chain`: n and the nodes enclosing it) is excluded when some Y is in a
-/// containment relation with n: Y = n or Y encloses n (Y in `chain`), or n encloses Y (n in
-/// `near`).
+/// FR-031: the one exclusion predicate for a subject s and one kind of pair X–Y (references,
+/// `related` records or, 011 FR-001, unlinked and marked mentions), all as segment nodes.
+/// `ends` holds every Y paired with an X in a containment relation with s; `near` holds those
+/// and every node enclosing one of them. A node n (with `chain`: n and the nodes enclosing it)
+/// is excluded when some Y is in a containment relation with n: Y = n or Y encloses n (Y in
+/// `chain`), or n encloses Y (n in `near`).
 pub struct Exclusion {
     ends: BTreeSet<Address>,
     near: BTreeSet<Address>,
@@ -323,6 +330,9 @@ impl<'c> Context<'c> {
             || plumb_core::mentions::all(corpus, parsed),
         );
         let related = plumb_core::notlinks::related_pairs(corpus);
+        // 011 FR-002: a dismissed mention is no evidence (no exclusion, no vocabulary citation).
+        let mut mentions = mentions;
+        mentions.retain(|m| m.status != MentionStatus::Dismissed);
         let signals = Signals::build(corpus, parsed, &segs, &mentions, &related);
         let node_seg = node_segments(parsed, &segs);
         let mut head = BTreeMap::new();
@@ -387,10 +397,16 @@ impl<'c> Context<'c> {
         v
     }
 
-    /// FR-031: the subject's two exclusions (references, then `related` records). `around`:
-    /// the nodes in a containment relation with the subject.
-    fn exclusions(&self, around: &BTreeSet<Address>) -> [Exclusion; 2] {
-        [&self.adjacent, &self.signals.notlinked].map(|pairs| {
+    /// FR-031: the subject's three exclusions (references, then `related` records, then 011
+    /// FR-001 unlinked and marked mentions). `around`: the nodes in a containment relation
+    /// with the subject.
+    fn exclusions(&self, around: &BTreeSet<Address>) -> [Exclusion; 3] {
+        [
+            &self.adjacent,
+            &self.signals.notlinked,
+            &self.signals.mentioned,
+        ]
+        .map(|pairs| {
             let ends: BTreeSet<Address> = around
                 .iter()
                 .flat_map(|x| pairs.get(x).into_iter().flatten())
@@ -479,12 +495,12 @@ impl<'c> Context<'c> {
         (list, excluded)
     }
 
-    /// [`Context::rank`] plus the subject's two exclusions (references, `related` records), so
+    /// [`Context::rank`] plus the subject's three exclusions ([`Context::exclusions`]), so
     /// `--all` reuses them for its document-pair rule instead of computing them again.
     fn rank_with_exclusions(
         &self,
         subject: &SubjectSpec,
-    ) -> (Vec<Ranked>, Excluded, [Exclusion; 2]) {
+    ) -> (Vec<Ranked>, Excluded, [Exclusion; 3]) {
         let doc = &self.parsed.documents[subject.doc];
         let id = doc.id.as_ref().expect("usable").as_str();
         let own = self.doc_segs[&subject.doc].clone();
@@ -510,7 +526,7 @@ impl<'c> Context<'c> {
             }
         };
         let (inside, around) = self.around(subject);
-        let [linked, notlinked] = self.exclusions(&around);
+        let [linked, notlinked, mentioned] = self.exclusions(&around);
         let is_candidate = |c: u32| {
             let s = &self.segs[c as usize];
             if s.doc != subject.doc {
@@ -536,9 +552,8 @@ impl<'c> Context<'c> {
             .into_iter()
             .map(|(c, (score, shared))| (c, (score, lexical_reasons(&self.index, &shared))))
             .collect();
-        let families: [Evidence; 5] = [
+        let families: [Evidence; 4] = [
             lex,
-            self.signals.mention(&view, &is_candidate),
             self.signals.vocabulary(&view, n, &is_candidate),
             self.signals.neighbourhood(&view, n, &is_candidate),
             self.signals
@@ -557,10 +572,13 @@ impl<'c> Context<'c> {
             } else if notlinked.excludes(chain) {
                 excluded.notlinked += 1;
                 out_of_list.insert(c);
+            } else if mentioned.excludes(chain) {
+                excluded.mentioned += 1;
+                out_of_list.insert(c);
             }
         }
         // FR-034: per-family ranks, then the fusion in the fixed family order.
-        let mut by_seg: BTreeMap<u32, [Option<Slot>; 5]> = BTreeMap::new();
+        let mut by_seg: BTreeMap<u32, [Option<Slot>; 4]> = BTreeMap::new();
         for (fi, fam) in families.into_iter().enumerate() {
             let mut v: Vec<(u32, f64, Vec<String>)> = fam
                 .into_iter()
@@ -595,7 +613,7 @@ impl<'c> Context<'c> {
             })
             .collect();
         list.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.seg.cmp(&b.seg)));
-        (list, excluded, [linked, notlinked])
+        (list, excluded, [linked, notlinked, mentioned])
     }
 
     /// An entry's segment fields.
@@ -766,16 +784,17 @@ pub fn related_all(corpus: &Corpus, limit: Option<usize>) -> Run<RelatedAllResul
     let lists: Vec<(Vec<Ranked>, Excluded)> = subjects
         .par_iter()
         .map(|s| {
-            let (list, ex, [linked, notlinked]) = ctx.rank_with_exclusions(s);
-            // FR-037: a document pair linked anywhere is never listed (FR-031 with the two
-            // files: every node of a document is inside its file).
+            let (list, ex, exclusions) = ctx.rank_with_exclusions(s);
+            // FR-037: a document pair linked, recorded not related or (011 FR-001) mentioned
+            // anywhere is never listed (FR-031 with the two files: every node of a document is
+            // inside its file).
             let mut seen: BTreeSet<usize> = BTreeSet::new();
             let best: Vec<Ranked> = list
                 .into_iter()
                 .filter(|r| seen.insert(ctx.segs[r.seg as usize].doc))
                 .filter(|r| {
                     let file = [ctx.chains[r.seg as usize].last().expect("a file").clone()];
-                    !linked.excludes(&file) && !notlinked.excludes(&file)
+                    !exclusions.iter().any(|x| x.excludes(&file))
                 })
                 .collect();
             (best, ex)
@@ -787,6 +806,7 @@ pub fn related_all(corpus: &Corpus, limit: Option<usize>) -> Run<RelatedAllResul
     for (si, (list, ex)) in lists.into_iter().enumerate() {
         excluded.linked += ex.linked;
         excluded.notlinked += ex.notlinked;
+        excluded.mentioned += ex.mentioned;
         let a = subjects[si].doc;
         for r in list {
             let b = ctx.segs[r.seg as usize].doc;

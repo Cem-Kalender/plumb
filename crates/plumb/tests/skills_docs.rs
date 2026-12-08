@@ -391,3 +391,28 @@ fn relate_and_onboard_point_to_discover() {
     }
     assert!(skill("discover").contains("the `relate` skill"));
 }
+
+/// 011 FR-004: `discover` decides `plumb mentions` first; `related` lists only pairs without a
+/// textual trace, and `excluded.mentioned` counts the candidates left to `mentions`. The body
+/// stays under the 9,000-character cap.
+#[test]
+fn discover_leaves_textual_traces_to_mentions() {
+    let body = skill("discover");
+    in_order(
+        "discover",
+        &body,
+        &[
+            "`plumb mentions <file or id>`",
+            "decide its mentions first",
+            "never in `plumb related`",
+            "`plumb related <subject>`",
+            "with no textual trace of the subject",
+            "joined by a mention still open or marked are left out",
+            "`excluded.mentioned`",
+            "`plumb mentions`' to decide",
+        ],
+    );
+    assert!(!flat(&body).contains("(shared rare words, mentions,"));
+    let n = body.chars().count();
+    assert!(n < 9_000, "discover is {n} characters");
+}

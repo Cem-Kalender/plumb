@@ -80,7 +80,7 @@ pub struct RequirementsResult {
     pub covers: &'static str,
     /// 006 (additive, FR-025 (b)): the problems of `plumb.notlinks` (absent when none). A
     /// malformed line sets `complete: false`; the exit code is unchanged.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 

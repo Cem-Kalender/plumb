@@ -1476,12 +1476,16 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 }
                 // 008 FR-012, FR-013: open unresolved paths.
                 if r["counts"]["unresolved_paths"].as_u64().unwrap_or(0) > 0 {
-                    message.push_str("For each unresolved path (`unresolved_paths`): correct the path (`hint` is the closest corpus path) or create the file; record one meant as written as not a link (`notlink_command`, or the notlink tool) unless it is `null` (unresolved paths are then validation errors). ");
+                    message.push_str("For each unresolved path (`unresolved_paths`): correct the path (`hint` is the one corpus file other than the mentioning file whose path ends with the written path, else the closest corpus path, and may be `null`; `matches` lists two or three files other than the mentioning file that end with it, to choose from) or create the file; record one meant as written as not a link (`notlink_command`, or the notlink tool) unless it is `null` (unresolved paths are then validation errors). ");
                 }
                 // 008 FR-005: ambiguous paths (never review lines, so the review sentence below
                 // needs another open item).
                 if r["counts"]["ambiguous_paths"].as_u64().unwrap_or(0) > 0 {
                     message.push_str("For each ambiguous path (`ambiguous_paths`, it names the mentioning file first and another file further out): write the path from the corpus root with `/` or relative to the file with `./`, or put a mention marker naming the meant document in the same block; it is advisory unless `unresolved_paths` is `\"finding\"` (then `path.ambiguous` is a validation error). ");
+                }
+                // 011 FR-021: common terms (only with open term mentions).
+                if r["common_terms"].as_array().is_some_and(|c| !c.is_empty()) {
+                    message.push_str("Terms in `common_terms` have open mentions in more than √N of the N documents, too often to review one by one: to stop reporting their mentions, add them to `[mentions] quiet_terms` in plumb.toml (they stay defined terms); plumb never does this on its own. ");
                 }
                 if r["counts"]["unlinked"].as_u64().unwrap_or(0) > 0
                     || open_advisory_undefined(r)

@@ -715,6 +715,11 @@ fn file_text(
                     if let Some(h) = &u.hint {
                         e.push_str(&format!("; closest: {}", render::esc(h)));
                     }
+                    // 011 FR-012: the `matches` line before the not-a-link line.
+                    if let Some(m) = render::matches_line(&u.matches) {
+                        e.push('\n');
+                        e.push_str(&m);
+                    }
                     if let Some(c) = &u.notlink_command {
                         e.push_str(&format!("\n  or not a link: {}", render::esc(c)));
                     }

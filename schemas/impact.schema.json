@@ -145,8 +145,7 @@
         "graph_findings",
         "queried",
         "mentions",
-        "covers",
-        "notlinks_problems"
+        "covers"
       ]
     },
     "Address": {
@@ -372,7 +371,8 @@
         "numbering.unknown-bind",
         "citation.ambiguous",
         "path.unresolved",
-        "path.ambiguous"
+        "path.ambiguous",
+        "quiet-term.unknown"
       ]
     },
     "Mention": {

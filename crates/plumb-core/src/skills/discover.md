@@ -12,12 +12,16 @@ a path, a name) are the `relate` skill's.
 For a subject, a new or changed document, or the next one by priority (below):
 
 1. Run `plumb mentions <file or id>` for the subject and decide its mentions first, as the
-   `relate` skill says.
-2. Run `plumb related <subject>` for the ranked candidates: sections of other documents, each
-   with a score and the reasons (shared rare words, mentions, shared keys and terms, shared link
-   targets or sources). Pairs already linked or recorded as not related are left out. Where the
-   host has its own retriever (embeddings or semantic search), also run it over the sections
-   `plumb sections` exports and add what it finds.
+   `relate` skill says: every connection the text states (an ID, a path, a name, a key, a
+   term) is decided there, never in `plumb related`.
+2. Run `plumb related <subject>` for the ranked candidates: sections of other documents with no
+   textual trace of the subject, each with a score and the reasons (shared rare words, shared
+   keys and terms, shared link targets or sources, unmet schema constraints). Pairs already
+   linked, recorded as not related, or joined by a mention still open or marked are left out;
+   `excluded.mentioned` (text: `mentioned`) counts the candidates with evidence such a mention
+   kept out: they are `plumb mentions`' to decide (a marked one is decided already).
+   Where the host has its own retriever (embeddings or semantic search), also run it over the
+   sections `plumb sections` exports and add what it finds.
 3. Read both ends of each candidate in full: the subject's section and the candidate's. The
    reasons say where to look; never decide from the score or the reasons alone.
 4. Classify the pair with the rubric, have it checked, then link, mark or reject it.

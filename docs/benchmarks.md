@@ -979,3 +979,61 @@ the context. The command scales with threads (`RAYON_NUM_THREADS=1`: 452 ms, 4: 
 180 ms) and takes about twice `plumb validate` (86 ms), so a loaded machine or few cores can
 push it over 200 ms. Speeding it up needs a different design (for example reusing the
 corpus-wide index across calls), not a local change.
+
+## Follow-ups (011)
+
+### T027 — Polish: gungraun cases and wall clock (2026-12-08)
+
+**New gungraun cases** (`crates/plumb-core/benches/instructions.rs`, spec 011 FR-006, FR-013,
+research R8):
+
+- `resolution_paths_hits`: the `resolution_paths` corpus with 25 of its 50 unresolved paths
+  (every other one) replaced by suffix hits: the bare file name of a corpus file outside
+  `policies/`, `procedures/` and `docs/` that is the only file with that name, which no reading
+  from a path-index document reaches (the generated files are two components deep, so the bare
+  name is their only proper trailing part). The benchmark argument asserts each is unresolved
+  with that file as its `hint`. It counts the hint's trailing-component comparison, which
+  `resolution_paths` (all 50 misses: one name lookup each) does not.
+- `mentions_run_terms`: `plumb mentions` as a whole run (`mentions::mentions`: parse, index,
+  scan, statuses and the common terms) on `plumb_fixtures::with_mentions(1, 2000)`, whose schema
+  has `[mentions] terms` (1,832 open mentions; no term is common there, D² ≤ N).
+
+**Instruction counts** (Callgrind `ir`), run as the CI `bench-gate` job runs them: the merge base
+(main at ca017e0, 0.1.8) saved as the baseline, then this branch compared with
+`--callgrind-limits=ir=3%`, in one Linux container (Debian bookworm, aarch64, rustc 1.100.0,
+Valgrind, gungraun-runner 0.20.0) on the reference machine. Result: **0 regressed** of 33
+plumb-core and 3 plumb-related cases.
+
+| Case | main | 011 | Change |
+|------|-----:|----:|-------:|
+| `resolution_paths` (50 misses) | 783,502,646 | 788,996,820 | +0.70% |
+| `resolution_paths_hits` (25 hits, 25 misses) | — | 785,257,477 | −0.47% against `resolution_paths` |
+| `mentions_full` | 1,295,770,869 | 1,297,627,933 | +0.14% |
+| `mentions_run_terms` | — | 1,344,870,789 | new |
+| `post_edit_with_mentions` (rule) | 552,833,531 | 554,236,901 | +0.25% |
+| `post_edit_with_mentions` (definition) | 788,097,539 | 788,865,368 | +0.10% |
+| `onboarding_post_edit` | 772,175,172 | 773,641,138 | +0.19% |
+| `related_one` | 509,828,542 | 510,229,090 | +0.08% |
+| `related_all` | 560,690,848 | 557,439,685 | −0.58% |
+| `sections_all` | 498,868,119 | 494,498,976 | −0.88% |
+
+The largest increase of any case is +0.70% (`resolution_paths`, `resolution_binds`); the largest
+decrease −1.08% (`cycle_detection` at 1,000 files). `resolution_paths_hits` costs 0.47% fewer
+instructions than the all-miss case on the same build (a hit replaces a hint search by edit distance
+with one sorted list walk), within the 3% R8 asks.
+
+**Wall clock**, release binary on `plumb-fixtures generate --seed 1 --files 2000 --mentions` on
+disk (locked), the five commands interleaved, median of 21 runs (one warm-up round dropped);
+Apple M5 Pro, 18 cores, rustc 1.100.0, load average 3.6–4.2 (1 minute). The hook runs on a copy
+with a paragraph appended to `rules/access-tax-0331.md` after the lock (stdin: the Edit's hook
+JSON). The same method with the 0.1.8 binary (median of 15, load 3.6–4.9) for comparison:
+
+| Command | 0.1.9 median (min–max) | 0.1.8 median | Budget |
+|---------|------------------------|-------------:|--------|
+| `plumb related rule-access-access-0293` | 167.0 ms (161.0–176.3) | 165.9 ms | 200 ms |
+| `plumb hook claude post-edit` | 140.3 ms (138.0–145.9) | 143.5 ms | 200 ms |
+| `plumb related --all` | 321.8 ms (316.6–334.3) | 321.0 ms | 2 s |
+| `plumb mentions` | 144.6 ms (140.2–151.4) | 145.2 ms | 2 s |
+| `plumb validate` | 80.2 ms (75.9–88.6) | 81.2 ms | 2 s |
+
+Result: **pass**. Every command is within its budget and within run-to-run noise of 0.1.8.

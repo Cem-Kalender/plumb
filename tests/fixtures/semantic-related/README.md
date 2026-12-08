@@ -43,6 +43,12 @@ documents with an ID (boilerplate).
 | R34 | not in this fixture (no word here has df² > N): nine one-segment notes built in `crates/plumb-related/tests/related.rs` |
 | (FR-033 evidence) | `notes/ferry.md` cites `D3`, an entry of `note-decisions#log` in its unanchored `### Pending` (line 17) |
 
+011 US1 (rows R1–R13, `related` leaves textual traces to `plumb mentions`) builds its corpora in
+`crates/plumb-related/tests/related_mentions.rs`. In this fixture the four unlinked mentions
+(`notes/invoices.md`: `rule-payment-terms` and `E4`; `notes/dunning.md`: `E4`; `notes/ferry.md`:
+`D3`) now exclude their pairs (`excluded.mentioned`), so R16 and the FR-033 evidence row assert
+exclusion instead of a `mention` family.
+
 US4 (`plumb sections`; `notes/quay.md` and `notes/wharf.md` were added for X5, X7 and X8):
 
 | Row | Where |

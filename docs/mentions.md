@@ -144,15 +144,36 @@ unresolved path.
 | `` `./docs/policies.md` ``, only the root has it | unresolved (`./` reads the file's directory only) |
 | `` `README.md` ``, `` `src/main.rs` ``, `` `../../../x.md` `` | nothing (excluded, not `*.md`, outside the root) |
 | a path naming only a corpus file without an ID | nothing (the file exists) |
+| `` `invoicing.md` ``; one corpus file ends with it, `services/billing/docs/guide/invoicing.md` | unresolved, hint `services/billing/docs/guide/invoicing.md` (the one suffix match) |
+| `` `Eis.md` ``; two corpus files end with it, `a/Eis.md` and `b/Eis.md` | unresolved, `matches` both; hint `a/Eis.md` (the closest by edit distance) |
 
 `plumb mentions` lists them in `unresolved_paths` (open ones; `--all` adds dismissed ones),
 sorted by path, line and column, each with its mentioning item, `text` (the path as written),
-`status`, an advisory `hint` (the closest corpus path to the decoded path, or `null`) and the
-`notlink_command`; `counts.unresolved_paths` (open) and `counts.unresolved_dismissed`. Narrowing
-applies by mentioning item; `impact` and `requirements` never list them. Text:
-`Unresolved path <path>:<line>:<column> <text> (<source>); closest: <hint>`. `plumb status`
-counts them in `mentions.unresolved_paths` and its `Paths:` line (never the next step), and the
-post-edit hook lists those of the edited file.
+`status`, an advisory `hint`, advisory `matches` (below) and the `notlink_command`;
+`counts.unresolved_paths` (open) and `counts.unresolved_dismissed`. Narrowing applies by
+mentioning item; `impact` and `requirements` never list them. Text:
+`Unresolved path <path>:<line>:<column> <text> (<source>); closest: <hint>`, followed by
+`  matches: <path>, <path>[, <path>]` when the path has matches. `plumb status` counts them in
+`mentions.unresolved_paths` and its `Paths:` line (never the next step), and the post-edit hook
+lists those of the edited file (the `matches:` line before the entry's `or not a link:` line).
+
+**Hint and matches** (0.1.9, spec 011 US2). A path often names the end of a corpus file: a bare
+file name or a partial path. The written path is decoded (percent-escapes, as above) and
+normalised lexically as a reading is: the leading `/` and `.` components are dropped, an inner
+`..` removes the component before it, and a `..` with nothing before it is dropped (the written
+path alone has no base to leave). Its components are then compared, whole and case-sensitive,
+with the trailing components of every corpus file other than the mentioning file:
+
+- exactly one such file: it is the `hint`;
+- otherwise (none, 2 or 3, more than 3): the `hint` is the closest corpus path to the decoded
+  path by edit distance (at most 2 edits and at most a third of its length; ties in byte order),
+  which may be the mentioning file, or `null`;
+- 2 or 3 such files: they are also listed in `matches`, sorted by path (omitted otherwise, also
+  with more than 3), in addition to the `hint`.
+
+So `concepts/Eis.md` matches `docs/concepts/Eis.md`, but `cepts/Eis.md` does not (components,
+not characters), nor does `eis.md` match `docs/Eis.md` (case). Both are advisory: they never
+resolve the path and never change a status, a count, which findings exist or an exit code.
 
 Fix one by correcting the path (or creating the file). When the path is meant as written (an
 example, a file outside the knowledge base), record it as not a link:
@@ -161,13 +182,14 @@ occurrence with that key. `--review` writes one line per open key (`"kind": "unr
 is `path:`), which can only be rejected (an accept is `review.accept-unresolved`).
 
 **Strict paths.** With `[mentions] unresolved_paths = "finding"` every unresolved path is the
-validation error `path.unresolved` and every ambiguous path (self tie) the error
-`path.ambiguous`, at the occurrence with the path as written as value; `plumb lock` refuses
-them. Such paths cannot be recorded as not a link: `plumb notlink … path:` is refused with
-`notlink.strict-paths`, `--review` writes no line for them and `--apply` refuses one with
+validation error `path.unresolved` and every ambiguous path (self tie) the error `path.ambiguous`,
+at the occurrence with the path as written as value; `plumb lock` refuses them. The
+`path.unresolved` finding's `suggestion` is always the path's `hint` (above); its `matches` never
+enter the finding. Such paths cannot be recorded as not a link: `plumb notlink … path:` is refused
+with `notlink.strict-paths`, `--review` writes no line for them and `--apply` refuses one with
 `review.strict-paths`; `notlink_command` is `null`, and an existing record is unused (validation
-never reads `plumb.notlinks`). The guide then has a `## File paths` section, and the closing
-line of `plumb mentions` names these paths as the exception to "Mentions are advisory". The default is
+never reads `plumb.notlinks`). The guide then has a `## File paths` section, and the closing line of
+`plumb mentions` names these paths as the exception to "Mentions are advisory". The default is
 `"advisory"`.
 
 ### Path roots (sub-projects)
@@ -607,11 +629,14 @@ unresolved_paths = "finding"  # unresolved and ambiguous paths are errors (optio
                               # default "advisory")
 code_spans = true          # a code span holding exactly an ID, key, name or term is a mention
                            # (optional; 0.1.7)
+quiet_terms = ["Ledger"]   # declared terms whose mentions are not reported (optional; 0.1.9;
+                           # needs `terms`)
 ```
 
 Without the table only address mentions are reported, with no suggested type. An unknown
 reference type or field, `terms` without `[terms]`, a duplicate or the terms field in `names`,
-or an unknown key is a schema error (exit 3). `path_roots` is described under
+or an unknown key is a schema error (exit 3). `quiet_terms` is described under
+[Common terms](#common-terms). `path_roots` is described under
 [Path roots](#path-roots-sub-projects), `unresolved_paths` (any value other than `"advisory"` or
 `"finding"` is `invalid-value`) under [Missing files](#missing-files), `{ headings = true }` and
 `code_spans` under [Section titles and code spans](#section-titles-and-code-spans).
@@ -635,6 +660,52 @@ A value is resolved per mentioning file among the documents that carry it throug
 whose scope contains the file: one is a `name` mention; several are ambiguous for that file only
 (`ambiguous_names` lists each value once per set of candidates) and never matched. So one label
 used by two documents with disjoint scopes is matched in each scope and is not ambiguous.
+
+## Common terms
+
+A declared term is **common** when more than √N of the N scanned documents (the documents with a
+usable ID) hold an open (unlinked) mention of it: D² > N, with D those documents. Such a term asks
+for one decision per document in a fixed share of the corpus, at every corpus size, so `plumb
+mentions` reports it instead of leaving it to be reviewed one occurrence at a time. The report is
+advisory: it is never a finding and changes no status, count or exit code, and plumb never quiets
+a term on its own.
+
+In JSON, `result.common_terms` lists each common term with `term` (its declared spelling: the
+spelling of its first declaration in (path, line) order), `defined_in` (the declaring document's
+ID), `documents` (D), `scanned` (N) and `mentions` (its open mentions), sorted by `documents`
+descending, then `term`; omitted when empty. D, N and the mention count are counted over the whole
+corpus in every mode; a narrowed run (`plumb mentions <target>`, `--touched`) lists only the common
+terms with an open mention in its scope. The text output prints, after the counts, one line per
+common term, then the setting that would quiet them all, valid TOML to paste into `[mentions]`:
+
+```text
+Common term `Batch` (defined in def-batch): open mentions in 4 of 9 documents (5 mentions); too common to review one by one.
+Common term `Ledger` (defined in def-ledger): open mentions in 4 of 9 documents (6 mentions); too common to review one by one.
+To stop reporting their mentions, set in plumb.toml under [mentions]:
+quiet_terms = ["Batch", "Ledger"]
+```
+
+The printed setting holds the existing `quiet_terms` entries first (as written, in their order),
+then the common terms, so pasting it replaces the setting without losing an entry.
+
+**The fix: `[mentions] quiet_terms`.** A listed term, matched as declared terms are (case and
+whitespace runs ignored), produces no term mention in any status: it is in no list and no count of
+any command (`mentions`, `--review`, `status`, the hooks, `view`, `related`). It stays a declared
+term for every other rule: `term.duplicate`, `uses-term` references and the vocabulary of `plumb
+related`, which counts its declaration (and none of its occurrences). The scanner still matches a
+quiet term, so a shorter declared term inside it is not reported either (with `quiet_terms =
+["batch job"]`, the `batch` inside `batch job` is no mention; `batch` elsewhere still is), and a
+mention marker that covered only quiet occurrences covers nothing (an unused marker). Quieting acts
+on the terms the scanner indexes (every declaration in exactly one file, whose document has a
+usable, unambiguous ID); an entry whose term the index drops, such as a term declared in two
+files, changes no scan. `plumb guide` names the quiet terms when the list is set.
+
+| Problem | Kind | Code or rule |
+|---|---|---|
+| not a list of strings, or an entry empty after whitespace normalization | schema error, exit 3 | `mentions.quiet_terms` `invalid-value` |
+| the key without `[mentions] terms` | schema error, exit 3 | `mentions.quiet_terms` `quiet-terms-without-terms` |
+| two entries equal after normalization | schema error, exit 3 | `mentions.quiet_terms` `duplicate-quiet-term` |
+| an entry that no document declares | finding (error), exit 1 | `quiet-term.unknown` at `plumb.toml`, on the line of the `quiet_terms` key, with the closest declared term (in its declared spelling) as suggestion |
 
 ## Section titles and code spans
 

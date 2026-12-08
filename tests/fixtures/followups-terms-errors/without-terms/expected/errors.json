@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "mentions.quiet_terms",
+    "code": "quiet-terms-without-terms",
+    "message": "quiet terms need term mentions: set `terms` in [mentions] to a reference type",
+    "cwd": null,
+    "resolved": null
+  }
+]

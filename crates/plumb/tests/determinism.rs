@@ -3160,3 +3160,45 @@ fn sweep_010() {
         }
     }
 }
+
+/// 011 T028 (FR-006, research R9): `mentions --all` and `mentions` (suffix hints and `matches`,
+/// common terms and quiet terms) on `followups-paths` and `followups-terms`, `validate` on each
+/// `followups-terms-errors` case (the `quiet_terms` schema errors) and `related` (the 0.1.9
+/// exclusion of mentioned pairs) on `semantic-related`, in both formats: exit code and output
+/// identical under shuffled listings and 1/8 threads.
+#[test]
+fn sweep_011() {
+    let mut runs: Vec<(std::path::PathBuf, Vec<&str>, i32)> = Vec::new();
+    for fixture in ["followups-paths", "followups-terms"] {
+        runs.push((fixture_dir(fixture), vec!["mentions", "--all"], 0));
+        runs.push((fixture_dir(fixture), vec!["mentions"], 0));
+    }
+    let errors = fixture_dir("followups-terms-errors");
+    let mut cases: Vec<String> = std::fs::read_dir(&errors)
+        .unwrap()
+        .map(|e| e.unwrap())
+        .filter(|e| e.path().join("plumb.toml").is_file())
+        .map(|e| e.file_name().into_string().unwrap())
+        .collect();
+    cases.sort();
+    assert_eq!(cases.len(), 5, "{cases:?}");
+    for case in &cases {
+        // `undeclared` is a finding (exit 1); the others are schema errors (exit 3).
+        let code = if case == "undeclared" { 1 } else { 3 };
+        runs.push((errors.join(case), vec!["validate"], code));
+    }
+    runs.push((
+        fixture_dir("semantic-related"),
+        vec!["related", "proc-archive"],
+        0,
+    ));
+    runs.push((fixture_dir("semantic-related"), vec!["related", "--all"], 0));
+    for (dir, args, code) in &runs {
+        for fmt in ["text", "json"] {
+            let mut all = vec!["--format", fmt];
+            all.extend_from_slice(args);
+            let out = assert_deterministic(&all, dir);
+            assert_eq!(out.code, *code, "{} {all:?}: {}", dir.display(), out.stdout);
+        }
+    }
+}

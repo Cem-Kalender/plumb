@@ -303,8 +303,10 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
         ));
     }
     // 008 FR-012: unresolved paths, one line each (a dismissed one, with `--all`, says so).
+    // 011 FR-012: with `matches`, one more line follows.
     for u in &r.unresolved_paths {
         lines.push(unresolved_path_line(u));
+        lines.extend(matches_line(&u.matches));
     }
     // 006 FR-023: records that dismiss nothing (`--all`).
     for u in &r.unused_notlinks {
@@ -321,7 +323,7 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
 }
 
 /// 008 contracts/cli.md: `Unresolved path <path>:<line>:<column> <text> (<source>)[; closest:
-/// <hint>]`, a dismissed one ending in `, not a link`.
+/// <hint>]`, a dismissed one ending in `, not a link` (011: its `matches` are [`matches_line`]).
 pub fn unresolved_path_line(u: &plumb_core::mentions::UnresolvedPath) -> String {
     let mut line = format!(
         "Unresolved path {}:{}:{} {} ({})",
@@ -339,6 +341,21 @@ pub fn unresolved_path_line(u: &plumb_core::mentions::UnresolvedPath) -> String 
         line.push_str(", not a link");
     }
     line
+}
+
+/// 011 contracts/cli.md: `  matches: <path>, <path>[, <path>]`, the `matches` of an unresolved
+/// path (FR-010); none when it has none.
+pub fn matches_line(matches: &[String]) -> Option<String> {
+    (!matches.is_empty()).then(|| {
+        format!(
+            "  matches: {}",
+            matches
+                .iter()
+                .map(|m| esc(m))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    })
 }
 
 /// 008 contracts/cli.md: the candidate paths of an ambiguous path, comma-separated.
@@ -453,7 +470,59 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun, strict_paths: boo
             )
         ));
     }
+    lines.extend(common_term_lines(r));
     lines
+}
+
+/// 011 FR-021 (contracts/cli.md "`plumb mentions`: common terms"): one line per common term,
+/// built from its `CommonTerm` members only, then the line naming `[mentions]` and the setting
+/// `quiet_terms = [...]` as valid TOML: the existing entries (as written, in their order), then
+/// every listed common term. Nothing without common terms.
+fn common_term_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
+    if r.common_terms.is_empty() {
+        return Vec::new();
+    }
+    let mut lines: Vec<String> = r
+        .common_terms
+        .iter()
+        .map(|c| {
+            format!(
+                "Common term `{}` (defined in {}): open mentions in {} of {} documents ({}); too common to review one by one.",
+                esc(&c.term),
+                esc(&c.defined_in),
+                c.documents,
+                c.scanned,
+                plural(c.mentions, "mention", "mentions")
+            )
+        })
+        .collect();
+    lines.push("To stop reporting their mentions, set in plumb.toml under [mentions]:".to_string());
+    let entries: Vec<String> = r
+        .config
+        .quiet_terms
+        .iter()
+        .chain(r.common_terms.iter().map(|c| &c.term))
+        .map(|t| toml_basic_string(t))
+        .collect();
+    lines.push(format!("quiet_terms = [{}]", entries.join(", ")));
+    lines
+}
+
+/// `s` as a TOML basic string: `"` and `\` escaped, every control character (tab included) as
+/// `\uXXXX`.
+fn toml_basic_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// `error: <rule>: <message> [<value>] — fix: <fix>` for a refused target.
@@ -1546,6 +1615,54 @@ mod tests {
     use super::*;
     use plumb_core::model::RelPath;
     use plumb_core::validate::finding::{Issue, RuleCode};
+
+    /// 011 T024 (contracts/cli.md): the setting line is valid TOML: `"` and `\` escaped, a
+    /// control character (here a tab) as `\uXXXX`; the existing entries come first.
+    #[test]
+    fn quiet_terms_setting_escapes_as_toml_basic_strings() {
+        use plumb_core::mentions::{CommonTerm, MentionsRequest, mentions};
+        let schema = plumb_core::schema::parse_schema(
+            "schema_version = 1\n\n[terms]\nfield = \"defines\"\ndescription = \"Terms.\"\n\n\
+             [doc_types.note]\ndescription = \"A note.\"\nid_prefix = \"note\"\ndir = \"notes\"\n\n\
+             [ref_types.uses-term]\ndescription = \"Uses a term.\"\nclass = \"soft\"\n\n\
+             [mentions]\nterms = \"uses-term\"\nquiet_terms = [\"Ledger\"]\n",
+        )
+        .unwrap();
+        let corpus = plumb_core::Corpus::new(schema);
+        let mut run = mentions(
+            &corpus,
+            &MentionsRequest {
+                targets: &[],
+                touched: false,
+                all: false,
+            },
+        );
+        run.result.common_terms = vec![CommonTerm {
+            term: "Sluice \"B\"\\2\t".to_string(),
+            defined_in: "def-sluice".to_string(),
+            documents: 4,
+            scanned: 9,
+            mentions: 1,
+        }];
+        let lines = common_term_lines(&run.result);
+        assert_eq!(
+            lines,
+            [
+                "Common term `Sluice \"B\"\\2\\t` (defined in def-sluice): open mentions in 4 of 9 documents (1 mention); too common to review one by one.",
+                "To stop reporting their mentions, set in plumb.toml under [mentions]:",
+                "quiet_terms = [\"Ledger\", \"Sluice \\\"B\\\"\\\\2\\u0009\"]",
+            ]
+        );
+        // The line parses back to the entries.
+        let parsed: toml::Table = lines[2].parse().unwrap();
+        assert_eq!(
+            parsed["quiet_terms"],
+            toml::Value::Array(vec![
+                toml::Value::String("Ledger".into()),
+                toml::Value::String("Sluice \"B\"\\2\t".into()),
+            ])
+        );
+    }
 
     /// US4 review nit: the other items of a set are named through one source or several.
     #[test]

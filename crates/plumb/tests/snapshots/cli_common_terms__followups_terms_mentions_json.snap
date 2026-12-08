@@ -1,0 +1,252 @@
+---
+source: crates/plumb/tests/cli_common_terms.rs
+expression: out.stdout
+---
+{
+  "plumb_format": 1,
+  "command": "mentions",
+  "complete": true,
+  "result": {
+    "scope": {
+      "targets": [],
+      "touched": false,
+      "all": false
+    },
+    "entries": [
+      {
+        "path": "definitions/sluice.md",
+        "line": 10,
+        "column": 25,
+        "source": "def-sluice",
+        "target": "def-ledger",
+        "kind": "term",
+        "text": "Ledger",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link def-sluice uses-term def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink def-sluice def-ledger --text Ledger --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/alder.md",
+        "line": 8,
+        "column": 7,
+        "source": "rule-alder",
+        "target": "def-batch",
+        "kind": "term",
+        "text": "Batch",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-alder uses-term def-batch",
+        "marker": "<!-- plumb:mention def-batch -->",
+        "notlink_command": "plumb notlink rule-alder def-batch --text Batch --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/alder.md",
+        "line": 8,
+        "column": 30,
+        "source": "rule-alder",
+        "target": "def-ledger",
+        "kind": "term",
+        "text": "Ledger",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-alder uses-term def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink rule-alder def-ledger --text Ledger --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/alder.md",
+        "line": 8,
+        "column": 42,
+        "source": "rule-alder",
+        "target": "def-ledger",
+        "kind": "term",
+        "text": "Ledger",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-alder uses-term def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink rule-alder def-ledger --text Ledger --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/alder.md",
+        "line": 9,
+        "column": 5,
+        "source": "rule-alder",
+        "target": "def-sluice",
+        "kind": "term",
+        "text": "Sluice",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-alder uses-term def-sluice",
+        "marker": "<!-- plumb:mention def-sluice -->",
+        "notlink_command": "plumb notlink rule-alder def-sluice --text Sluice --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/birch.md",
+        "line": 8,
+        "column": 3,
+        "source": "rule-birch",
+        "target": "def-batch",
+        "kind": "term",
+        "text": "Batch",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-birch uses-term def-batch",
+        "marker": "<!-- plumb:mention def-batch -->",
+        "notlink_command": "plumb notlink rule-birch def-batch --text Batch --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/birch.md",
+        "line": 8,
+        "column": 23,
+        "source": "rule-birch",
+        "target": "def-ledger",
+        "kind": "term",
+        "text": "Ledger",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-birch uses-term def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink rule-birch def-ledger --text Ledger --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/birch.md",
+        "line": 9,
+        "column": 5,
+        "source": "rule-birch",
+        "target": "def-sluice",
+        "kind": "term",
+        "text": "Sluice",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-birch uses-term def-sluice",
+        "marker": "<!-- plumb:mention def-sluice -->",
+        "notlink_command": "plumb notlink rule-birch def-sluice --text Sluice --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/cedar.md",
+        "line": 8,
+        "column": 5,
+        "source": "rule-cedar",
+        "target": "def-batch",
+        "kind": "term",
+        "text": "Batch",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-cedar uses-term def-batch",
+        "marker": "<!-- plumb:mention def-batch -->",
+        "notlink_command": "plumb notlink rule-cedar def-batch --text Batch --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/cedar.md",
+        "line": 8,
+        "column": 19,
+        "source": "rule-cedar",
+        "target": "def-ledger",
+        "kind": "term",
+        "text": "Ledger",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-cedar uses-term def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink rule-cedar def-ledger --text Ledger --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/cedar.md",
+        "line": 8,
+        "column": 36,
+        "source": "rule-cedar",
+        "target": "def-ledger",
+        "kind": "term",
+        "text": "Ledger",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-cedar uses-term def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink rule-cedar def-ledger --text Ledger --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/damson.md",
+        "line": 8,
+        "column": 5,
+        "source": "rule-damson",
+        "target": "def-batch",
+        "kind": "term",
+        "text": "Batch",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-damson uses-term def-batch",
+        "marker": "<!-- plumb:mention def-batch -->",
+        "notlink_command": "plumb notlink rule-damson def-batch --text Batch --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/damson.md",
+        "line": 8,
+        "column": 27,
+        "source": "rule-damson",
+        "target": "def-batch",
+        "kind": "term",
+        "text": "Batch",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-damson uses-term def-batch",
+        "marker": "<!-- plumb:mention def-batch -->",
+        "notlink_command": "plumb notlink rule-damson def-batch --text Batch --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/elm.md",
+        "line": 13,
+        "column": 5,
+        "source": "rule-elm",
+        "target": "def-sluice",
+        "kind": "term",
+        "text": "Sluice",
+        "status": "unlinked",
+        "ref_type": "uses-term",
+        "link_command": "plumb link rule-elm uses-term def-sluice",
+        "marker": "<!-- plumb:mention def-sluice -->",
+        "notlink_command": "plumb notlink rule-elm def-sluice --text Sluice --reason '<why it is not a link>'"
+      }
+    ],
+    "unused_markers": [],
+    "ambiguous_names": [],
+    "counts": {
+      "unlinked": 14,
+      "linked": 2,
+      "marked": 0,
+      "dismissed": 4,
+      "undefined": 0,
+      "undefined_dismissed": 0
+    },
+    "config": {
+      "addresses": null,
+      "terms": "uses-term",
+      "names": []
+    },
+    "graph_findings": 0,
+    "refused": null,
+    "unused_notlinks": [],
+    "notlinks_problems": [],
+    "undefined": [],
+    "ambiguous_keys": [],
+    "common_terms": [
+      {
+        "term": "Batch",
+        "defined_in": "def-batch",
+        "documents": 4,
+        "scanned": 9,
+        "mentions": 5
+      },
+      {
+        "term": "Ledger",
+        "defined_in": "def-ledger",
+        "documents": 4,
+        "scanned": 9,
+        "mentions": 6
+      }
+    ]
+  },
+  "errors": []
+}

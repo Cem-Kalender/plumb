@@ -1,0 +1,46 @@
+{
+  "scope": {"targets": [], "touched": false, "all": false},
+  "entries": [],
+  "unused_markers": [],
+  "ambiguous_names": [],
+  "counts": {
+    "unlinked": 0,
+    "linked": 0,
+    "marked": 0,
+    "dismissed": 0,
+    "undefined": 0,
+    "undefined_dismissed": 0,
+    "unresolved_paths": 4,
+    "unresolved_dismissed": 1
+  },
+  "config": {"addresses": "see-also", "terms": null, "names": []},
+  "graph_findings": 0,
+  "refused": null,
+  "unused_notlinks": [],
+  "notlinks_problems": [],
+  "undefined": [],
+  "ambiguous_keys": [],
+  "unresolved_paths": [
+    {
+      "path": "notes/index.md", "line": 7, "column": 9, "source": "doc-index",
+      "text": "Glas.md", "status": "open", "hint": "docs/concepts/Glas.md",
+      "notlink_command": "plumb notlink doc-index path: --text Glas.md --reason '<why>'"
+    },
+    {
+      "path": "notes/index.md", "line": 8, "column": 7, "source": "doc-index",
+      "text": "Eis.md", "status": "open", "hint": "a/Eis.md",
+      "matches": ["a/Eis.md", "b/Eis.md"],
+      "notlink_command": "plumb notlink doc-index path: --text Eis.md --reason '<why>'"
+    },
+    {
+      "path": "notes/index.md", "line": 9, "column": 8, "source": "doc-index",
+      "text": "Kalk.md", "status": "open", "hint": "a/Kalk.md",
+      "notlink_command": "plumb notlink doc-index path: --text Kalk.md --reason '<why>'"
+    },
+    {
+      "path": "notes/index.md", "line": 10, "column": 8, "source": "doc-index",
+      "text": "Moors.md", "status": "open", "hint": "Moor.md",
+      "notlink_command": "plumb notlink doc-index path: --text Moors.md --reason '<why>'"
+    }
+  ]
+}

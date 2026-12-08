@@ -159,6 +159,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     let cycles = parsed.graph.cycle_components(schema);
     cycles::check(docs, &cycles, &mut pending);
     terms::check(docs, &mut pending);
+    terms::check_quiet(docs, schema, &mut pending);
     // The strict checks of numberings and paths share one scan (Principle VI, FR-044).
     let strict = crate::mentions::strict_findings(corpus, parsed);
     numbering::check(corpus, parsed, &strict, &mut pending);
