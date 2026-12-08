@@ -116,13 +116,18 @@ phase exit gate green.
   numbering `dec` (`B[1-9][0-9]*`, as the spec's fixtures) with register `reg-dec`,
   `note-ferry` with `## Crossing` unanchored, anchored `## Fares` with unanchored
   `### Night fares`, `## Crossing` holding exactly the occurrences of D1, D3, D7 and D8,
+  `### Night fares` holding one occurrence of the text `note-quay` (D4, D6; source
+  `note-ferry#fares` until D4's anchor), these two the only `note-quay` texts of `note-ferry`,
   `note-quay` citing `B1` and `B2` with no reference, `note-pier`; every key citation outside
   `reg-dec` in prose, never in a defining shape (US3 would make it a local label); no
   `plumb.notlinks`: each test writes its row's records), `expected/` JSON written by hand for
-  D1, D15, D19, `README.md` locating each row; in-memory variants built by the tests, as the
-  spec's fixture paragraph lists them: D9–D11 (the only `note-quay` text of `note-ferry` under
-  `## Fares`), D12 (`entries = true`), D15/D16/D19/D24 (headings on; `note-quay` writes
-  "Crossing" twice), D18 (`note-quay` declares `see-also reg-dec#rules`), D21 (a second
+  D1, D15, D19 (D15's and D19's without `title_name`: US1 does not emit it; US2's T021 adds it),
+  `README.md` locating each row, excluded by `plumb.toml`; in-memory variants built by the
+  tests, as the spec's fixture paragraph lists them: D9–D11 (the only `note-quay` text of
+  `note-ferry` under `## Fares`: the base's under `### Night fares`), D12 (`entries = true`),
+  D15/D16/D19/D24 (`names = [{ headings = true }]`, D16 also `code`, with `note-pier`'s
+  frontmatter `code: Crossing`; `note-quay` writes "Crossing" twice; no other text of the corpus
+  equals a heading title), D18 (`note-quay` declares `see-also reg-dec#rules`), D21 (a second
   unanchored `## Crossing` in `notes/ferry.md`), D22 (only `note-quay` cites `dec` keys outside
   `reg-dec`; `## Pending` with `B3`), D26 (`<!-- plumb:see-also note-quay -->` directly under
   `## Crossing`); every other row runs on the base (D23's test writes the malformed line).
@@ -144,7 +149,8 @@ phase exit gate green.
   out, spec FR-004; not the private `MentionIndex::everything()`) before and after the applied
   plan (positions mapped, every member of every element compared); and
   `crates/plumb/tests/cli_anchor_report.rs`: text and JSON
-  goldens of `plumb anchor` (created, dry run, already anchored, refused; contracts/cli.md), the
+  goldens of `plumb anchor` (created, dry run, already anchored, refused; contracts/cli.md as
+  at US1: no title line and no `title_name`, which T021 adds), the
   file bytes unchanged by `--dry-run`, MCP `anchor` with `dry_run` equal to the CLI JSON (D24),
   `notlink` refusal codes through the CLI (D9–D11); and
   `crates/plumb-related/tests/related_012.rs` (created here; plumb-core cannot depend on
@@ -155,14 +161,17 @@ phase exit gate green.
   `MentionIndex.dismissals`, `MentionIndex::applying`, used at `statuses_doc`,
   `undefined_status` and `path_status`; `dismissed()` → `used_records()`;
   `citation_state`/`unresolved_state` containment; `status_of` → `covered_statuses`
-  (research R1). `crates/plumb-core/src/notlinks.rs`: `notlink()` refusal order on
-  `covered_statuses` (FR-003), `unused` and `prune` on `used_records` (FR-002). Rows D1–D13
-  and D25 green.
+  (research R1; data-model.md "Record coverage": `RecordIndex`, `used_records`).
+  `crates/plumb-core/src/notlinks.rs`: `notlink()` refusal order on `covered_statuses`
+  (FR-003), `unused` and `prune` on `used_records` (FR-002). Rows D3–D6, D8–D13 and D25 green,
+  and the record part of D1, D2 and D7 (status, `unused_notlinks`, `--prune`); their `changed`
+  part needs T012's report.
 - [ ] T012 [US1] `crates/plumb-core/src/mention_changes.rs` (new) and `pub(crate)` entry points
   in `mentions.rs` (`scan_doc`/`classify_doc` per document, inbound scan of a node set):
   `MentionChanges` (data-model.md), affected documents (including the whole-corpus case) and
   matching by list and place, any member difference a `changed` pair (research R2);
-  `crates/plumb-core/src/edit/anchor.rs`: `AnchorRequest.dry_run`, `AnchorResult.{dry_run,
+  `crates/plumb-core/src/edit/anchor.rs`: `AnchorRequest.dry_run` (data-model.md
+  `AnchorRequest`, FR-005), `AnchorResult.{dry_run,
   mention_changes, notlinks_problems}` computed in `plan()` after validation passes
   (data-model.md `AnchorResult.dry_run`: `true` with `--dry-run`, omitted when false, `created`
   stays `false`; `AnchorResult.mention_changes`: present whenever not refused, absent on
@@ -171,15 +180,18 @@ phase exit gate green.
   `MentionChanges`: `added`/`removed` sorted by (`list`, the list's own order), `changed` by
   (`list`, `after`'s order), no `common_terms`/`common_names` element; `ambiguous_keys`'
   check outside A, research R2 step 2).
-  Rows D14–D23 and D26 green; T010's property green.
+  Rows D14–D23 and D26 green (D15, D16 and D19 without `title_name`, as T008 writes them), D1,
+  D2 and D7 now in full; T010's property green.
 - [ ] T013 [US1] `crates/plumb/src/cli.rs` (`--dry-run`), `commands/anchor.rs` (non-strict
   `load_notlinks`, no `apply_plan` on dry run), `crates/plumb/src/mcp/tools.rs` (`dry_run`
   param, next-step text), `crates/plumb-core/src/mcp_tools.rs` (tool schema),
   `crates/plumb/src/render.rs` `anchor_lines` (spec FR-006 and contracts/cli.md, same wording:
   the count line always; one `added:` line per (list, mentioned item, kind, status) group of
   added occurrences and one per added element of another list; one `removed:` line per removed
-  element; one `changed:` line per changed pair that is not a move); `schemas/anchor.schema.json`
-  regenerated. T010 green.
+  element; one `changed:` line per changed pair that is not a move; no title line, which T021
+  adds); `schemas/anchor.schema.json` regenerated (no `title_name` yet). T010 green, D24's MCP
+  golden included, all without `title_name`: the goldens of D15, D19 and D24 hold the US1
+  state.
 - [ ] T014 [US1] Existing goldens whose fixture's output moves by containment (class (a) and US1's
   class (g) lines of `guard_012.expected`, and the anchor goldens of `semantic-anchor` that gain
   `mention_changes`): updated, each diff only the records' new reach or the new member, checked by
@@ -195,9 +207,10 @@ phase exit gate green.
   `relate_and_onboard_do_not_grow_in_012` (research R14: `skills::body("relate")` ≤ 8,995 and
   `skills::body("onboard")` ≤ 8,999 characters), green from here to the end.
 
-**Checkpoint (build-review)**: T009/T010 green (D1–D26, SC-001, SC-002), T001/T003/T004 green;
-phase exit gate green; independent review of the US1 diff against FR-001–FR-009 and D1–D26; US2
-starts only after it passes.
+**Checkpoint (build-review)**: T009/T010 green (D1–D26, SC-001, SC-002) with US1's code alone
+(no row's expectation at this point holds `title_name` or the title line, FR-013, US2),
+T001/T003/T004 green; phase exit gate green; independent review of the US1 diff against
+FR-001–FR-009 and D1–D26; US2 starts only after it passes.
 
 ---
 
@@ -210,8 +223,9 @@ starts only after it passes.
   register `reg-dec`): the N = 9 documents with usable IDs, pinned: `notes/a.md`…`notes/h.md`
   (`note-a`…`note-h`) and `regs/decisions.md` (`reg-dec`), holding rows H1, H2, H4, H8, H10, H12
   and an anchored `## Scope` in `note-a` only; `expected/mentions.json` by hand; `README.md`
-  locating each row and naming each variant. In-memory variants built by the tests from the
-  base, N staying 9: H3 (`## Scope` anchored in `note-b`), H5 (`## SCOPE` in `note-b`, heading
+  locating each row and naming each variant, excluded by `plumb.toml`. In-memory
+  variants built by the tests from the base, N staying 9: H3 (`## Scope` anchored in `note-b`), H5
+  (`## SCOPE` in `note-b`, heading
   entry `case` `ignore` and `exact`), H6 (`> ## Scope` in `note-b`), H7 (`# Scope` in
   `note-b`), H9 (`drafts/x.md` without frontmatter with `## Scope`), H11 (one of H10's four
   mentioning documents without "Layout"), H13 and H14 (`quiet_names` lines, H14 also the
@@ -248,16 +262,20 @@ starts only after it passes.
   `{ headings = true }` on a created or dry-run new anchor) from the after index's count map,
   with D computed from the after state (documents holding an open name mention of the title
   after the write, research R4), never from the `added` list; `render.rs` title line;
-  `schemas/anchor.schema.json` regenerated. Rows H19, H1 (anchor part), D15, D16 green; T010's
-  property test now also runs the `ab012-titles` case (the skip removed).
+  `schemas/anchor.schema.json` regenerated. `title_name` (and the title line) added by hand to
+  the US1 goldens of D15, D19 and D24 (T008's `expected/` JSON, T010's CLI text and JSON and MCP
+  goldens; contracts/cli.md and contracts/json.md show this state after US2). Rows H19, H1
+  (anchor part), D15, D16, D19 and D24 green; T010's property test now also runs the
+  `ab012-titles` case (the skip removed).
 - [ ] T022 [US2] `crates/plumb-core/src/guide.rs` `scope_and_mentions` (FR-014: the uniqueness
   sentence, quiet names listed). The 008 expectations FR-010 replaces (008 FR-031 rows H4 and
   H5), updated by hand: the two `ambiguous_names` entries `Archive rules` (`#heading`,
   `policy-archive#rules`, `policy-ledger#rules`) and `Exceptions` (`#heading`,
   `policy-ledger#exceptions-close`, `policy-ledger#exceptions-intake`) leave
-  `tests/fixtures/resolution-titles/expected/ambiguous-names.json` (and row H4's outcome in
-  `expected/outcomes.json` becomes `nothing`), `crates/plumb-core/tests/resolution_titles.rs`
-  (`h04_…`, `h05_…`) and
+  `tests/fixtures/resolution-titles/expected/ambiguous-names.json`, the entries of rows H4
+  (`notes/overview.md:10:1`, "Archive rules") and H5 (`policies/ledger.md:8:15`, "exceptions")
+  in `expected/outcomes.json` (variants `plumb` and `no-spans`: `ambiguous-name` → `nothing`),
+  `crates/plumb-core/tests/resolution_titles.rs` (`h04_…`, `h05_…`) and
   `crates/plumb/tests/snapshots/cli_resolution_titles__resolution_titles_mentions_text.snap`
   (the two `ambiguous name` lines); each change named in the commit message with FR-010. Other
   class (b) and US2's class (g)/(h) goldens of `guard_012.expected` updated and reviewed;
@@ -281,7 +299,7 @@ FR-010–FR-014 and H1–H23; US3 starts only after it passes.
 
 ## Phase 5: User Story 3 — local key labels (P1)
 
-**Goal**: spec FR-020–FR-025. **Independent test**: rows K1–K23. Starts after US2's checkpoint.
+**Goal**: spec FR-020–FR-025. **Independent test**: rows K1–K24. Starts after US2's checkpoint.
 
 - [ ] T023 [P] [US3] Fixture `tests/fixtures/ab012-keys/` (numbering `dec` (`B[1-9][0-9]*`) with
   `reg-dec`, numbering `opt` (`O[1-9]`) with its register `notes/opts.md` (`note-opts`, K10,
@@ -291,16 +309,18 @@ FR-010–FR-014 and H1–H23; US3 starts only after it passes.
   (`notes/plan.md` without K1's "- B1." item, holding the row's block: the header row, the
   nested item, the paragraph, "- B12." with prose "B1"), K11 and K22 (`binds`), K12/K13
   (`undefined`/`ambiguous = "finding"`), K14 (`case = "ignore"`, K1's item replaced by
-  "- b1. …"), K16 (`scope`), K20 (`code_spans`), K23 (`note-plan` without "see B2");
-  `README.md`.
+  "- b1. …"), K16 (`scope`), K20 (`code_spans`), K23 (`note-plan` without "see B2"); K24 on
+  the base; `README.md` locating each row, excluded by `plumb.toml`.
 - [ ] T024 [P] [US3] `crates/plumb-core/tests/local_keys.rs`: one test per row K1–K17, K19, K20,
-  K22 (K18, K21 and K23 in T025), failing first.
+  K22, K24 (K24 through the `mentions` of `impact::impact` and
+  `requirements::requirements`; K18, K21 and K23 in T025), failing first.
 - [ ] T025 [P] [US3] `crates/plumb/tests/cli_local_keys.rs`: `plumb mentions` text and JSON
   goldens (the `Local key` lines; contracts/cli.md), `plumb status` counts and the post-edit
   hook for `notes/plan.md` (K21), `validate` exit codes for K12/K13;
   `crates/plumb-related/tests/related_012.rs` `k18_local_label_is_no_vocabulary_citation` and
   `k23_local_label_excludes_no_pair`; failing first.
-- [ ] T026 [US3] `crates/plumb-core/src/numbering.rs` `local_labels()` (research R5:
+- [ ] T026 [US3] `crates/plumb-core/src/numbering.rs` `local_labels()` (data-model.md
+  `LocalLabel`; research R5:
   `block_form` of `TableRow`, `ListItem`, `Heading` only; `defined_key`); unit tests for K4–K8,
   K17 in the same file.
 - [ ] T027 [US3] `crates/plumb-core/src/mentions.rs`: `locals` in `MentionIndex::build` for
@@ -310,7 +330,7 @@ FR-010–FR-014 and H1–H23; US3 starts only after it passes.
   at the first defining block, that block's `line`, `numberings` sorted, `occurrences` with the
   defining ones; sorted by (`path`, `line`, `key`); narrowed by mentioning document; omitted
   when empty); `render.rs` `Local key` lines; `schemas/mentions.schema.json` regenerated. Rows
-  K1–K23 green.
+  K1–K24 green.
 - [ ] T028 [US3] `crates/plumb-core/src/guide.rs` `numbered_items` (FR-025), `docs/mentions.md`
   "Keys" (local labels, the trace-matrix trade-off, `binds` as the override). Skills (research
   R14): `maintain` (within its ≤ 6,973: a document listed in `local_keys` that cites the register
@@ -321,8 +341,8 @@ FR-010–FR-014 and H1–H23; US3 starts only after it passes.
   goldens of `guard_012.expected` updated and reviewed; `guard_012.golden` re-blessed for the US3
   lines; older guards re-blessed with moved pairs listed.
 
-**Checkpoint (build-review)**: T024/T025 green (K1–K23), T001/T003/T004 green; phase exit gate
-green; independent review of the US3 diff against FR-020–FR-025 and K1–K23; US4 starts only after
+**Checkpoint (build-review)**: T024/T025 green (K1–K24), T001/T003/T004 green; phase exit gate
+green; independent review of the US3 diff against FR-020–FR-025 and K1–K24; US4 starts only after
 it passes.
 
 ---
@@ -421,11 +441,14 @@ checkpoint.
   files: `plumb.toml` (`generated = ["api/**"]`, doc types `api` and `note`, `[mentions]
   addresses` and `terms`, `[terms] field = "defines"`, `see-also`), `api/orders.md`
   (`api-orders`, `defines: [order line]`, no `refs`, `## Fields` unanchored so G3 can anchor it
-  and G19 lists it with `anchor_command: null`, text naming `note-ferry` with no reference, so
+  and G19 lists it with `anchor_command: null` and no anchor hint, text naming `note-ferry`
+  with no reference, so
   G4 and G13 have an unlinked mention), `notes/ferry.md` (`note-ferry`, text "order line"),
   `README.md` (excluded); the base validates with exit 0. In-memory variants built by the
   tests: G5 (`refs` with `see-also: [note-ferry]` in `api-orders`), G8 (`api/new.md` without
-  frontmatter), G16 (`AGENTS.md` in the corpus, `generated = ["api/**", "AGENTS.md"]`);
+  frontmatter), G16 (`AGENTS.md` with an ID in the corpus, `generated = ["api/**", "AGENTS.md"]`,
+  `**/.*/**` in `[corpus] exclude`; run with `plumb plugin --host codex`, whose bundle writes
+  plumb's block into `AGENTS.md`);
   `ab012-generated-errors/` for G9–G12, one subdirectory per case as the spec's fixture
   paragraph names them: `markers/` (G9's anchored heading with its reference marker and G10's
   anchor marker), `unknown-glob/` (G11), `not-a-list/`, `empty-entry/`, `bad-glob/`,
@@ -439,7 +462,9 @@ checkpoint.
   codes for G1–G8, G11, G13, nothing written (file bytes compared), the post-edit hook (G14),
   `plumb plugin` (G16), `plumb guide --out api/orders.md` refused and `plumb view --out
   api/orders.md` refused as before (G20, file bytes compared), MCP parity of `link`;
-  `crates/plumb-related/tests/related_012.rs` `g19_generated_segment_has_no_anchor_command`;
+  `crates/plumb-related/tests/related_012.rs` `g19_generated_segment_has_no_anchor_command`
+  (`anchor_command` null, no `anchor_name_required` member, no `anchor_hint`, and no `anchor:`
+  line in `plumb sections api-orders`' text output, asserted in `cli_generated.rs`);
   failing first.
 - [ ] T039 [US5] `crates/plumb-core/src/edit/mod.rs` `generated_refusal`; calls in
   `edit/link.rs`, `edit/rename.rs` (every generated file in `related`), `edit/new.rs`,
@@ -461,8 +486,10 @@ checkpoint.
   in `MentionIndex::mention` (data-model.md `Mention.generated`: `true` when the mentioning
   item is in a generated file, omitted when false), `ReviewLine.generated` (same), `render.rs`
   tail, `hook/mod.rs` generated line (FR-045); `crates/plumb-related/src/segments.rs`
-  `Segment.generated` and `anchor_command` (data-model.md `Segment.generated`: omitted when
-  false; `anchor_command` then `null` even for an unanchored heading); schemas regenerated
+  `Segment.generated`, `anchor_command`, `anchor_name_required` and `anchor_hint` (data-model.md
+  "Flags": `generated` omitted when false; then `anchor_command` `None`, `anchor_name_required`
+  `false`, `anchor_hint` `None`, so no `anchor:` text line, even for an unanchored heading;
+  FR-045, replacing 010 FR-035 there); schemas regenerated
   (`mentions`, `related`, `sections`, `adopt`, `guide`, refusal enums). Rows G9–G15, G19
   green.
 - [ ] T041 [US5] `crates/plumb-core/src/draft.rs` `CORPUS_Q` (FR-046), `guide.rs` corpus
@@ -491,11 +518,12 @@ checkpoint.
 
 - [ ] T042 [P] [US6] Fixture `tests/fixtures/ab012-superseded/` (`[ref_types.supersedes]
   class = "soft"`, `replaces = true`; `requires` hard, `see-also` soft; `reg-dec` with B1–B5 as
-  entries, `note-old`, `note-new`, `note-ferry`, `note-quay` with the S-row references),
+  entries, `note-old` with an anchored `## Scope` (`note-old#scope`, S5), `note-new`,
+  `note-ferry`, `note-quay` with the S-row references),
   `expected/{validate,impact,requirements,graph}.json` by hand, `ab012-superseded-errors/` for
   S12 and S15, in-memory variants: the S5 variant (`note-new` declares `supersedes` `note-old`)
   for S5 and S8, S7's hard `supersedes`, S10, S11 and S16 (the mutual soft `supersedes`, no
-  cycle), `README.md` naming each variant.
+  cycle), `README.md` locating each row and naming each variant, excluded by `plumb.toml`.
 - [ ] T043 [P] [US6] `crates/plumb-core/tests/superseded.rs`: one test per row S1–S16 (S17 in
   T044), failing first.
 - [ ] T044 [P] [US6] `crates/plumb/tests/cli_superseded.rs`: `validate`, `impact`,

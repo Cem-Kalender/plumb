@@ -10,7 +10,8 @@ optional).
 Text output (created or dry run; `<verb>` is `anchored` or `would anchor`). The example is one
 run: row D15 on `ab012-anchor` (`names = [{ headings = true }]`; the four occurrences under
 `## Crossing` move to the new section; `note-quay` writes "Crossing" twice; N = 4 documents).
-Line numbers depend on T008's fixture; its golden pins them.
+Line numbers depend on T008's fixture; its golden pins them. State after US2: the `Title …`
+line is FR-013's (T021); at US1 the output ends with the `added:` line.
 
 ```text
 anchored note-ferry#crossing (notes/ferry.md:11)

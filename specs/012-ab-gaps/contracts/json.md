@@ -7,7 +7,8 @@ Schemas regenerated: `anchor`, `mentions`, `validate`, `check`, `impact`, `requi
 ## `anchor`
 
 Row D19 (D15 with `--dry-run`), the run of contracts/cli.md's text example; elements shortened
-with `"..."`, line numbers as pinned by T008's fixture.
+with `"..."`, line numbers as pinned by T008's fixture. State after US2: `title_name` is FR-013's
+(T021); at US1 the result has every other member shown and no `title_name`.
 
 ```json
 {
@@ -93,4 +94,6 @@ Rule codes `quiet-name.unknown`, `generated.marker`, `generated.unknown`, `ref.s
 
 ## `related`, `sections`
 
-Segment `generated: true` (omitted when false); `anchor_command` `null` for it.
+Segment `generated: true` (omitted when false); for it `anchor_command` is `null` and
+`anchor_name_required` is absent (false), whatever the heading's derived name, and the text
+output prints no `anchor:` line (spec FR-045).

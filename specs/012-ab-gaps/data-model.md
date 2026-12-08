@@ -20,7 +20,7 @@ A mention record `(from, to, text)` of `plumb.notlinks` **applies** to an occurr
   strict paths, 008 FR-014) make no record used, so a record applying only to them is unused.
   Every other record is in `unused_notlinks` and pruned by `plumb notlink --prune`.
 
-### `AnchorRequest` (changed)
+### `AnchorRequest` (changed; spec FR-005, research R2 "Dry run")
 
 | Field | Type | Rule |
 |---|---|---|
@@ -61,9 +61,12 @@ elements of the other lists), `removed`, `changed`, `moved` (changed pairs whose
 `kind`, `text` and `status` are equal: only the mentioning item and the commands built from it
 differ; a member absent from both counts as equal). Integers.
 
-Place of an element: (`path`, `line`, `column`) for occurrences, (`path`, `line`) for markers,
-(`path`, `key`) for local keys, the whole element for ambiguous keys and names and unused
-records (so a change there is a removed and an added element).
+Place of an element: (`path`, `line`, `column`) for occurrences; (`path`, `line`, `target`) for
+unused markers, plus, when two markers on one line name the same target, their order among those
+markers on the line (`UnusedMarker` has no column: the order is the scan's source order, the
+marker's source offset that `MentionIndex::unused` returns beside each element); (`path`, `key`)
+for local keys; the whole element for ambiguous keys and names and unused records (so a change
+there is a removed and an added element).
 
 ## US2
 
@@ -124,7 +127,7 @@ a `[mentions] names` source carries, or remove the entry"), `suggestion` the clo
 
 ## US3
 
-### `LocalLabel` (index, research R5)
+### `LocalLabel` (index; spec FR-020, research R5)
 
 (document, numbering, folded key) → key as written at its first defining block, that block's
 line. Only for documents that are a register of no numbering and numberings that apply there.
@@ -190,7 +193,14 @@ refusal (exit 1, nothing written); `value` the file's path;
 ### Flags
 
 `Mention.generated: bool` (omitted when false), the `--review` line member `generated` (same),
-`plumb_related::segments::Segment.generated` (same; `anchor_command` then `null`).
+`plumb_related::segments::Segment.generated` (same; then `anchor_command: None`,
+`anchor_name_required: false` (omitted from JSON) and `anchor_hint: None`, so the text output of
+`related` and `sections` prints no `anchor:` line, whatever the heading's derived name; FR-045).
+Replaces: 010 FR-035's "`anchor_command` (the US1 command, …; never a command `plumb anchor`
+refuses: when the heading has no derived name (…), `anchor_command` is `null` and
+`anchor_name_required` is `true`, and the text output prints `anchor: plumb anchor --anchor
+<name> -- <scope> <heading>  (choose a name: the heading has no ASCII name)` …)" for a segment in
+a generated file (spec FR-045).
 
 ## US6
 

@@ -83,8 +83,11 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
      this is rare (a title name that starts or stops consuming the key's text) and bounded by the
      documents holding that text;
   3. before-positions in F at or below the marker line move one line down; elements are matched
-     within their list by place, (path, line, column) for occurrences, (path, line) for markers,
-     (path, key) for local keys, the whole element for ambiguous keys and names and for records;
+     within their list by place, (path, line, column) for occurrences, (path, line, target) for
+     unused markers (plus, when two markers on one line name the same target, their order among
+     them on the line: `UnusedMarker` has no column, so the order is the scan's source order,
+     the source offset `MentionIndex::unused` returns beside each element), (path, key) for
+     local keys, the whole element for ambiguous keys and names and for records;
      pairs equal in every member drop out; a pair at one place that differs in any member
      (source, target, text, status, `hint`, candidates, `other_candidates`, commands) is
      `changed`; the rest form `added` and `removed` (data-model.md `MentionChanges`).
@@ -296,7 +299,8 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   headings and entries; mention markers of marker blocks and inline); `generated.unknown` in a new
   `validate/generated.rs` (line from `CorpusDef.generated_line`).
 - **Outputs**: `Mention.generated` set in `MentionIndex::mention`; the review line in
-  `review.rs`; `plumb_related::segments::Segment.generated` and `anchor_command: None`;
+  `review.rs`; `plumb_related::segments::Segment.generated` with `anchor_command: None`,
+  `anchor_name_required: false` and `anchor_hint: None` (no `anchor:` text line, spec FR-045);
   `crates/plumb/src/hook/mod.rs` `post_edit` line; `guide.rs` corpus section;
   `draft.rs` `CORPUS_Q`.
 - **Alternatives**: inferring generated files from a header comment or folder name (rejected:

@@ -50,8 +50,8 @@ recorded (R12).
 format 1 additive only (contracts/json.md); no word lists, no inference from words (Principle
 V).
 **Scale/Scope**: FR-001–FR-009, FR-010–FR-014, FR-020–FR-025, FR-030–FR-034, FR-040–FR-046,
-FR-050–FR-055, FR-060–FR-063 (42 FRs); rows D1–D26, H1–H23, K1–K23, PA1–PA22, G1–G20,
-S1–S17 (131 rows); four validation rules, one refusal code, three schema error codes, one unused
+FR-050–FR-055, FR-060–FR-063 (42 FRs); rows D1–D26, H1–H23, K1–K24, PA1–PA22, G1–G20,
+S1–S17 (132 rows); four validation rules, one refusal code, three schema error codes, one unused
 reason.
 
 No NEEDS CLARIFICATION remains: the ten answers are in spec.md; plan-time decisions are research
@@ -115,8 +115,9 @@ crates/plumb-core/src/
                         covered_statuses (was status_of), citation_state/unresolved_state
                         containment; pub(crate) scan entry points for the report.
                         US2: name_tables title counts (Document.headings), NameCand.quiet,
-                        best_at's name offer skips quiet hits, common_names() beside
-                        common_terms(), carried_values(), MentionsConfigView.quiet_names.
+                        in best_at's name offer a quiet hit consumes its text and adds
+                        no hit, common_names() beside common_terms(), carried_values(),
+                        MentionsConfigView.quiet_names.
                         US3: locals in MentionIndex::build, resolve_key shadowing,
                         Scan.shadowed, local_keys in mentions().
                         US4: scan_paths (Hit/Mention.other_candidates, suffix selection,
@@ -175,8 +176,9 @@ crates/plumb/src/
 crates/plumb-core/tests/  anchor_records.rs (D rows), heading_titles.rs (H rows), local_keys.rs
                         (K rows), path_candidates.rs (PA rows), generated.rs (G rows),
                         superseded.rs (S rows), mention_changes_property.rs (SC-002)
-crates/plumb/tests/     cli_anchor_report.rs, cli_local_keys.rs, cli_paths_012.rs,
-                        cli_generated.rs, cli_superseded.rs (text/JSON goldens, MCP parity),
+crates/plumb/tests/     cli_anchor_report.rs, cli_heading_titles.rs, cli_local_keys.rs,
+                        cli_paths_012.rs, cli_generated.rs, cli_superseded.rs (text/JSON
+                        goldens, MCP parity),
                         guard_012.rs + guard_012.golden + guard_012.expected,
                         guard_012_paths.rs + guard_012_paths.golden.json (SC-005),
                         determinism.rs (sweep_012)

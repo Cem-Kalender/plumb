@@ -265,8 +265,10 @@ state.
   `moved`: the changed pairs whose `target`, `kind`, `text` and `status` are equal, so only the
   mentioning item and the commands built from it differ; a member absent from both elements
   counts as equal, so an undefined citation or unresolved path whose source alone changed is a
-  move). The place of an element is (`path`, `line`, `column`) for an occurrence, (`path`,
-  `line`) for a marker, (`path`, `key`) for a local key, and the whole element for the lists of
+  move). The place of an element is (`path`, `line`, `column`) for an occurrence; (`path`,
+  `line`, `target`) for an unused marker, plus, when two markers on one line name the same
+  target, their order among those markers on the line (the scan's source order: `UnusedMarker`
+  has no column); (`path`, `key`) for a local key; and the whole element for the lists of
   ambiguous keys and names and unused records. Positions are after the write: a line of the
   anchored file below the new marker line is one more than before. An existing anchor gives
   empty lists.
@@ -318,15 +320,19 @@ Fixture `ab012-anchor`: `notes/ferry.md` (`note-ferry`: head text, unanchored `#
 anchored `## Fares` with unanchored `### Night fares`), `notes/quay.md` (`note-quay`),
 `notes/pier.md` (`note-pier`), `regs/decisions.md` (`reg-dec`, numbering `dec` pattern
 `B[1-9][0-9]*`, a decision table B1, B2 under unanchored `## Log`, `## Rules` anchored `rules`
-after it). `## Crossing` holds exactly four occurrences: the text `note-quay` (D1), the key
-`B2` (D3), the undefined key `B9` (D7) and the path `` `old.md` `` (D8); `note-quay` cites `B1`
-and `B2` (D2, D12, D17) and has no reference. Every key citation of the fixture and its variants
+after it); `README.md` locating each row, excluded by `plumb.toml`. `## Crossing` holds exactly
+four occurrences: the text `note-quay` (D1), the key `B2` (D3), the undefined key `B9` (D7) and
+the path `` `old.md` `` (D8). `### Night fares` holds one occurrence of the text `note-quay`
+(D4, D6; its source is `note-ferry#fares` until D4 anchors the subsection); these two are the
+only `note-quay` texts of `note-ferry`. `note-quay` cites `B1` and `B2` (D2, D12, D17) and has no
+reference. Every key citation of the fixture and its variants
 outside `reg-dec` is written in prose, never in a defining shape (Terms), which US3 would make
 a local label. The fixture holds no `plumb.notlinks`: each row's test writes the row's records,
 with `plumb notlink` on 0.1.10 before the anchor unless the row says it is an existing (0.1.9)
 record, written as a file line. Variants, each built in memory by the row's test: D9–D11 (the
-only text `note-quay` in `note-ferry` is under `## Fares`); D12 (`dec` with `entries = true`);
-D15, D16, D19, D24 (`names = [{ headings = true }]`, D16 also `code`; `note-quay` writes
+only text `note-quay` in `note-ferry` is under `## Fares`: the base's under `### Night fares`); D12
+(`dec` with `entries = true`); D15, D16, D19, D24 (`names = [{ headings = true }]`, D16 also
+`code`; `note-quay` writes
 "Crossing" twice; no other text of the corpus equals a heading title); D18 (`note-quay` declares `see-also reg-dec#rules`); D21
 (`notes/ferry.md` has a second unanchored `## Crossing` after the first); D22 (only
 `note-quay` cites `dec` keys outside `reg-dec`); D26 (a reference marker under `## Crossing`).
@@ -346,7 +352,7 @@ D15, D16, D19, D24 (`names = [{ headings = true }]`, D16 also `code`; `note-quay
 | D11 | D9–D11 variant with `## Crossing` anchored (D1's anchor): `plumb notlink note-ferry#crossing note-quay --text note-quay --reason r` | `notlink.no-mention` (no occurrence under `## Crossing`), exit 1 |
 | D12 | `dec` with `entries = true`; existing record (`note-quay`, `reg-dec`, `B1`); `note-quay` cites `B1` (target `reg-dec@B1`) | `dismissed` (the document contains its entry) |
 | D13 | related record (`note-ferry`, `note-quay`, `kind: related`); `note-quay` shares rare words with `## Crossing`; anchor `Crossing` | `plumb related note-ferry#crossing` lists no segment of `note-quay`; they are counted in `excluded.notlinked` (as for `note-ferry` before the anchor) |
-| D14 | D1's anchor, `[mentions]` without `headings` | `added` and `removed` empty; `changed` exactly the occurrences under `## Crossing`, each line one more than before; `counts.moved` equals their number |
+| D14 | D1's anchor, `[mentions]` without `headings` | `added` and `removed` empty; `changed` exactly the occurrences under `## Crossing`, each line one more than in the file before the write; `counts.moved` equals their number |
 | D15 | `names = [{ headings = true }]`; title `Crossing` unique; `note-quay` writes "Crossing" twice; anchor `Crossing` | `added`: 2 `name` mentions `note-quay` → `note-ferry#crossing`, `unlinked`; `counts.added.unlinked` 2 |
 | D16 | D15 plus `note-pier` with frontmatter `code: Crossing` (`names` includes `code`); `note-quay`'s "Crossing" before the anchor are name mentions of `note-pier` | after: `removed` holds both `note-pier` mentions; `ambiguous_names` gains the value `Crossing` (as `mentions --all` lists it after the write), in `added` |
 | D17 | the base (no records): `note-quay` cites `B1` and `B2`, `note-ferry` cites `B2` under `## Crossing`; `plumb anchor reg-dec Log` | `changed`: exactly those 3 key mentions, each target `reg-dec` → `reg-dec#log`, status `unlinked` both; none is a move (the target differs), so each has a `changed:` line; `added`, `removed` empty |
@@ -420,7 +426,8 @@ common status in `title_name` (FR-013), its added mentions in `mention_changes` 
 Fixture `ab012-titles`: `names = ["code", { headings = true }]` (heading entry `case` default
 `exact`), numbering `dec` (`B[1-9][0-9]*`, `forms` including `heading`, register `reg-dec`); the
 N = 9 documents with usable IDs are `notes/a.md`…`notes/h.md` (`note-a`…`note-h`) and
-`regs/decisions.md` (`reg-dec`). The base fixture holds rows H1, H2, H4, H8, H10, H12 and an
+`regs/decisions.md` (`reg-dec`); `README.md` locating each row is excluded by `plumb.toml`. The
+base fixture holds rows H1, H2, H4, H8, H10, H12 and an
 anchored `## Scope` in `note-a` only. Rows H3, H5, H6, H7, H9, H11, H13, H14, H17, H19, H21, H22
 run on in-memory variants of it built by their tests (the row states the change: a heading added
 to `note-b`, `drafts/x.md` added without frontmatter, one mentioning document's text removed, a
@@ -503,7 +510,8 @@ entry restores every citation; the opposite error cost the trial over 130 reject
 Fixture `ab012-keys`: numbering `dec` (`B[1-9][0-9]*`, register `reg-dec` defining B1–B3 in table
 rows), numbering `opt` (`O[1-9]`) with register `notes/opts.md` (`note-opts`, K10),
 `notes/plan.md` (`note-plan`, no register, K1, K2), `notes/log.md` (K3), `notes/options.md`
-(K4), `notes/other.md` (K15, K19), `notes/trace.md` (K22) unless a row says otherwise. Rows K5,
+(K4), `notes/other.md` (K15, K19), `notes/trace.md` (K22) unless a row says otherwise;
+`README.md` locating each row, excluded by `plumb.toml`. Rows K5,
 K6, K8 and K17 test a block in a document without K1's label, so they run on variants (in
 memory) whose `notes/plan.md` lacks K1's "- B1." item and holds the row's block; K14's variant
 replaces that item by "- b1. …"; K11, K12, K13, K16, K20, K22 (`binds`) and K23 also run on
@@ -534,6 +542,7 @@ in-memory variants stating their change.
 | K21 | K1; `plumb status`, post-edit hook for `notes/plan.md` | no `B1` occurrence counted or listed |
 | K22 | `notes/trace.md` (`note-trace`, no register): a trace matrix with header `\| Decision \| Status \|` and rows `\| B1 \| done \|`, `\| B2 \| open \|`; then `binds = ["doc:note-trace"]` on `dec` | without `binds`: no key mention of `B1`, `B2` in `note-trace`; `local_keys` lists both (one occurrence each) and the text line says to bind the document in `binds`; with `binds`: both key mentions of `reg-dec`, no `local_keys` entry for `note-trace` |
 | K23 | K1 without K2's "see B2"; `plumb related note-plan` | `Signals.mentioned` has no pair `note-plan`–`reg-dec` (0.1.9: the `B1` key mentions paired them, `excluded.mentioned`); K18's vocabulary rule unchanged |
+| K24 | K2's `note-plan` ("- B1. Gather data", "after B1 we merge", "see B2"); `plumb impact reg-dec` and `plumb requirements note-plan` | `requirements`' `mentions`: exactly one, the key mention `note-plan` → `reg-dec` with text `B2`; `impact`'s `mentions`: of `note-plan` only that one (other documents' mentions, such as K15's `note-other`, unchanged); no `B1` occurrence of `note-plan` in either (0.1.9: also its two `B1` occurrences, at the item's and the paragraph's lines; observed) |
 
 ### US4: other files a path can name; markers in rows; naming the meant file
 
@@ -595,7 +604,8 @@ without a marker.
 Fixture `ab012-paths`: `CLAUDE.md` (`agent-root`), `svc/CLAUDE.md` (`agent-svc`), `svc/guide.md`
 (`svc-guide`), `README.md` (`doc-root`), `deploy/README.md` (`dep-readme`, section `steps`),
 `deploy/runbook.md` (`dep-runbook`), `docs/ops.md` (`doc-ops`), `notes/ferry.md`
-(`note-ferry`); every file is in the corpus and has an ID. Rows PA5, PA6 (`path_roots`), PA8
+(`note-ferry`); every file is in the corpus and has an ID. The row map is `ROWS.md`, excluded by
+`plumb.toml` (the fixture's `README.md` is `doc-root`'s file). Rows PA5, PA6 (`path_roots`), PA8
 (`svc/svc/guide.md` added), PA14 (`reg` register), PA17 (strict) and PA22 run on variants (in
 memory or `ab012-paths-<row>/`). Every "0.1.9" outcome below was observed with plumb 0.1.9.
 
@@ -661,9 +671,18 @@ writes into it and reports plumb markers in it.
 - **FR-045** Outputs say it: a mention whose mentioning item is in a generated file has
   `generated: true` (omitted when false) in `plumb mentions` and in its `--review` line, and its
   text line says so; a segment of `plumb related`/`plumb sections` in a generated file has
-  `generated: true` and `anchor_command: null`; the post-edit hook, for an edited generated file,
+  `generated: true`, `anchor_command: null`, `anchor_name_required: false` (omitted) and no
+  `anchor_hint`, and its text output prints no `anchor:` line (`plumb anchor` refuses every
+  heading there, FR-042); the post-edit hook, for an edited generated file,
   starts its block with one line saying the file is generated and a regeneration overwrites the
   edit; `plumb guide` lists the globs and says never to edit such files.
+  Replaces: 010 FR-035's "`anchor_command` (the US1 command, with `--line` when the heading text
+  is not unique in `within`; never a command `plumb anchor` refuses: when the heading has no
+  derived name (a non-ASCII letter or digit, D1, or an empty name), `anchor_command` is `null`
+  and `anchor_name_required` is `true`, and the text output prints `anchor: plumb anchor
+  --anchor <name> -- <scope> <heading>  (choose a name: the heading has no ASCII name)` …)" for
+  a segment in a generated file (now: no command, no hint and no `anchor:` line, whatever its
+  derived name).
 - **FR-046** `plumb init`'s draft `[corpus]` question names the `generated` setting; plumb never
   detects generated files or sets the key itself.
 
@@ -677,7 +696,9 @@ line"); `README.md` locating each row, excluded by `plumb.toml`. The base valida
 Variants: G5 (in memory) adds to `api-orders`' frontmatter a `refs` map whose `see-also` list names
 `note-ferry`;
 G8 (in memory) adds `api/new.md` without frontmatter (it would be `frontmatter.missing` in the
-base); G16 (in memory) adds `AGENTS.md` to the corpus with `generated = ["api/**", "AGENTS.md"]`;
+base); G16 (in memory) adds `AGENTS.md` (with an ID) to the corpus with `generated = ["api/**",
+"AGENTS.md"]` and `**/.*/**` in `[corpus] exclude`, so the Codex bundle's other files
+(`.agents/`, `.codex/`) are no corpus files;
 G9–G12 run on `ab012-generated-errors/`, one subdirectory per case: `markers/` (G9's anchored
 heading with its reference marker and G10's anchor marker are added there; the base keeps
 `## Fields` unanchored for G3 and G19), `unknown-glob/` (G11), and for G12 `not-a-list/`,
@@ -691,7 +712,7 @@ heading with its reference marker and G10's anchor marker are added there; the b
 | G4 | `mentions --review` line `api-orders` → `note-ferry` accepted with a type; `--apply` | refused: `review.link-refused` with rule `generated.file`; nothing written |
 | G5 | G5 variant (`api-orders` frontmatter `refs` names `note-ferry`); `plumb rename-id note-ferry note-boat` | `generated.file` listing `api/orders.md`; nothing written |
 | G6 | `plumb rename-id api-orders api-items` | `generated.file`; nothing written |
-| G7 | `plumb new api "Shipments"` | `generated.file`; no file created |
+| G7 | `plumb new api --title Shipments` | `generated.file`; no file created |
 | G8 | G8 variant (`api/new.md` without an ID); `plumb adopt api "api/**"` | skipped, reason `generated` |
 | G9 | `<!-- plumb:see-also note-ferry -->` under an anchored heading of `api/orders.md` | finding `generated.marker` at that line, exit 1; the reference is a graph edge |
 | G10 | an anchor marker in `api/orders.md` | finding `generated.marker` |
@@ -700,10 +721,10 @@ heading with its reference marker and G10's anchor marker are added there; the b
 | G13 | `plumb mentions` | the mention `api-orders` → `note-ferry` has `generated: true`; its review line too; `plumb notlink api-orders note-ferry --text note-ferry --reason r` writes a record |
 | G14 | post-edit hook after editing `api/orders.md` | the block starts with the generated-file line |
 | G15 | a term declared in `api-orders`, written in `note-ferry` | term mention of `api-orders` (read as usual) |
-| G16 | G16 variant (`AGENTS.md` in the corpus and in `generated`); `plumb plugin` writing the `AGENTS.md` block | `generated.file` for that file; nothing written |
+| G16 | G16 variant (`AGENTS.md` in the corpus and in `generated`); `plumb plugin --host codex` (its bundle writes plumb's block into `AGENTS.md`) | `generated.file` for that file; nothing written |
 | G17 | `plumb init` in a fresh repository | the draft's `[corpus]` question names `generated`; no `generated` key written |
 | G18 | `plumb guide` | lists `api/**` as generated, never to edit |
-| G19 | `plumb sections api-orders` | the `## Fields` segment has `generated: true`, `anchor_command: null` |
+| G19 | `plumb sections api-orders` | the `## Fields` segment (an ASCII title: 0.1.9 gives it an `anchor_command`) has `generated: true`, `anchor_command: null`, no `anchor_name_required` member (false) and no `anchor_hint`; its text output has no `anchor:` line |
 | G20 | `plumb guide --out api/orders.md`; `plumb view --out api/orders.md` | guide: `generated.file`, exit 1, the file's bytes unchanged (0.1.9: overwritten); view: refused as a corpus file, exit 5 (004 FR-003, unchanged) |
 
 ### US6: superseded items
@@ -735,9 +756,11 @@ states replacement; soft references show the status but are never findings.
 
 Fixture `ab012-superseded`: ref types `requires` (hard), `see-also` (soft), `supersedes` (soft,
 `replaces = true`); `reg-dec` with `entries = true` (B1–B5 in table rows); `note-ferry`,
-`note-quay`, `note-old`, `note-new`; `reg-dec@B3 supersedes reg-dec@B1` (marker in B3's row)
-unless a row says otherwise. Rows S5 and S8 run on the S5 variant (in memory): `note-new`'s
-frontmatter declares `supersedes` `note-old`, so `note-old` is superseded; S5 adds
+`note-quay`, `note-old` (with an anchored `## Scope`, address `note-old#scope`, for S5),
+`note-new`; `reg-dec@B3 supersedes reg-dec@B1` (marker in B3's row) unless a row says otherwise;
+`README.md` locating each row and naming each variant, excluded by `plumb.toml`. Rows S5 and S8 run
+on the S5 variant (in memory): `note-new`'s frontmatter declares `supersedes` `note-old`, so
+`note-old` is superseded; S5 adds
 `note-ferry requires note-old#scope`, S8 adds `note-old requires reg-dec@B1`. S7's hard case,
 S10, S11 and S16 run on in-memory variants adding the row's references (S7: `supersedes` with
 `class = "hard"`); S12 and S15 on `ab012-superseded-errors/`.

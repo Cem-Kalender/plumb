@@ -68,6 +68,6 @@ plumb graph --format json | jq '.result.nodes[] | select(.superseded_by)'
 ## Budgets
 
 ```sh
-cargo bench -p plumb-core --bench instructions -- anchor_2000   # also anchor_2000_whole, anchor_2000_hub
+cargo bench -p plumb-core --bench instructions -- anchor_2000   # also anchor_2000_titles (A = 200), anchor_2000_whole, anchor_2000_hub
 cargo bench -p plumb-core --bench wallclock            # docs/benchmarks.md 012 section
 ```
