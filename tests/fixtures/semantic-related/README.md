@@ -40,6 +40,7 @@ documents with an ID (boilerplate).
 | R31 | `notes/sluice.md` cites the entry `note-decisions@D1` (numbering `dec`, `entries = true`), a row of the anchored `## Log` of `notes/decisions.md`; both share `lamprey`, `weir`, `gates` |
 | R32 | `notes/sluice.md` also shares `decision register` with the head of `notes/decisions.md`; `notes/canal.md#locks` refers to `note-barge` (`see-also`); the head of `notes/canal.md`, `#locks` and `#moorings` all share `towpath`, `mooring` with `notes/barge.md` |
 | R33 | `--all`: the pair `notes/barge.md` / `notes/canal.md` (a section-level link, words shared by `#moorings` too) |
+| R34 | not in this fixture (no word here has df² > N): nine one-segment notes built in `crates/plumb-related/tests/related.rs` |
 | (FR-033 evidence) | `notes/ferry.md` cites `D3`, an entry of `note-decisions#log` in its unanchored `### Pending` (line 17) |
 
 US4 (`plumb sections`; `notes/quay.md` and `notes/wharf.md` were added for X5, X7 and X8):
