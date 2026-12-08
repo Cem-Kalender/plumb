@@ -789,7 +789,9 @@ dependencies = [
 name = "plumb-related"
 version = "0.1.7"
 dependencies = [
+ "gungraun",
  "plumb-core",
+ "plumb-fixtures",
  "rayon",
  "schemars",
  "serde",

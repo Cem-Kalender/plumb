@@ -39,6 +39,12 @@
 //! `resolution_titles_spans`, the same scan plus 200 notes of ten anchored common-title sections
 //! each, with heading titles as names and `code_spans = true`.
 //!
+//! 010 (T029, FR-063): `anchor_2000`, `plumb anchor <id> <heading>` planning one marker line
+//! (`edit::anchor::anchor`: parse, heading lookup, name derivation and the check that the new
+//! anchor introduces no finding) on `plumb_fixtures::with_mentions(1, 2000)` with one
+//! unanchored heading appended to a rule. The semantic commands (`related`, `related --all`,
+//! `sections`) are benchmarked in `crates/plumb-related/benches/instructions.rs`.
+//!
 //! 004 (T064, SC-006): `view_2000`, the view build with layout, body trees and the data block, on
 //! `plumb_fixtures::generate(1, 2000)`.
 
@@ -834,6 +840,49 @@ fn resolution_titles_spans(c: Corpus) -> usize {
     black_box(m.len() + u.len() + p.len() + plumb_core::mentions::ambiguous_names(c, &parsed).len())
 }
 
+/// 010 T029: the `with_mentions` corpus with an unanchored `## Retention window` appended to
+/// the first rule in path order, and that rule's ID.
+fn anchor_input() -> (Corpus, String) {
+    let mut c = with_mentions(2000);
+    let path = c
+        .files()
+        .keys()
+        .find(|p| p.as_str().starts_with("rules/"))
+        .expect("a rule")
+        .clone();
+    let text = format!(
+        "{}\n## Retention window\n\nKept for the benchmark.\n",
+        c.files()[&path]
+    );
+    c.insert_file(path.clone(), &text);
+    let id = c
+        .parse()
+        .documents
+        .iter()
+        .find(|d| d.path == path)
+        .and_then(|d| d.id.as_ref())
+        .expect("the rule's ID")
+        .as_str()
+        .to_string();
+    (c, id)
+}
+
+#[library_benchmark]
+#[bench::files_2000(anchor_input())]
+fn anchor_2000((c, id): (Corpus, String)) -> usize {
+    let run = plumb_core::edit::anchor::anchor(
+        black_box(&c),
+        &plumb_core::edit::anchor::AnchorRequest {
+            scope: &id,
+            heading: "Retention window",
+            line: None,
+            anchor: None,
+        },
+    );
+    assert!(run.result.created, "{:?}", run.result.refused);
+    black_box(run.plan.files.len())
+}
+
 library_benchmark_group!(
     name = plumb,
     benchmarks = [
@@ -864,7 +913,8 @@ library_benchmark_group!(
         draft_build_2000,
         resolution_paths,
         resolution_binds,
-        resolution_titles_spans
+        resolution_titles_spans,
+        anchor_2000
     ]
 );
 

@@ -124,16 +124,22 @@ jobs:
           base="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
           echo "merge base: $base"
           git worktree add "$RUNNER_TEMP/base" "$base"
-          if [ -f "$RUNNER_TEMP/base/crates/plumb-core/benches/instructions.rs" ]; then
-            (cd "$RUNNER_TEMP/base" && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" \
-              cargo bench -p plumb-core --bench instructions -- --save-baseline=base)
-          else
-            echo "::notice::the merge base has no instruction benchmarks; this run records the first baseline"
-          fi
+          # One entry per crate with instruction benchmarks (010 T029 adds plumb-related); a
+          # crate whose benchmarks the merge base lacks records its first baseline.
+          for crate in plumb-core plumb-related; do
+            if [ -f "$RUNNER_TEMP/base/crates/$crate/benches/instructions.rs" ]; then
+              (cd "$RUNNER_TEMP/base" && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" \
+                cargo bench -p "$crate" --bench instructions -- --save-baseline=base)
+            else
+              echo "::notice::the merge base has no $crate instruction benchmarks; this run records the first baseline"
+            fi
+          done
       - name: Benchmark the pull request against the merge base
         run: |
-          cargo bench -p plumb-core --bench instructions -- \
-            --baseline=base --callgrind-limits="$THRESHOLD"
+          for crate in plumb-core plumb-related; do
+            cargo bench -p "$crate" --bench instructions -- \
+              --baseline=base --callgrind-limits="$THRESHOLD"
+          done
       # 002 SC-016: `tools/call status` against a running `plumb mcp` on the 2,000-file corpus.
       # The benchmark fails before measuring when the median of 5 round trips exceeds 2 s
       # (crates/plumb/benches/mcp.rs); the criterion run itself is kept short.

@@ -21,6 +21,13 @@ schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true
+# Instruction-count benchmarks (the merge gate; Linux with Valgrind only; 010 T029).
+gungraun.workspace = true
+plumb-fixtures.workspace = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "instructions"
+harness = false
