@@ -45,6 +45,13 @@
 //! unanchored heading appended to a rule. The semantic commands (`related`, `related --all`,
 //! `sections`) are benchmarked in `crates/plumb-related/benches/instructions.rs`.
 //!
+//! 011 (T027, FR-006, FR-013, research R8): `resolution_paths_hits`, the `resolution_paths`
+//! scan with 25 of its 50 unresolved paths replaced by suffix hits (bare file names of corpus
+//! files no reading reaches, each the one file with that name; asserted in the argument), so
+//! the hint's trailing-component comparison is counted, not only the miss of one name lookup;
+//! `mentions_run_terms`, `plumb mentions` as a whole run on `plumb_fixtures::with_mentions(1,
+//! 2000)` (`[mentions] terms` on), the common terms included.
+//!
 //! 004 (T064, SC-006): `view_2000`, the view build with layout, body trees and the data block, on
 //! `plumb_fixtures::generate(1, 2000)`.
 
@@ -659,6 +666,13 @@ fn draft_build_2000(input: plumb_core::draft::Input) -> usize {
 /// file. Each path below a root is tried against the writing file's folder, each root and the
 /// corpus root.
 fn resolution_paths_corpus() -> Corpus {
+    resolution_paths_with(false)
+}
+
+/// The `resolution_paths` corpus; with `hits`, 25 of its 50 unresolved paths (every other one)
+/// are suffix hits instead (011 T027, research R8): the bare file name of a corpus file outside
+/// `policies/`, `procedures/` and `docs/`, which no reading from a path-index document reaches.
+fn resolution_paths_with(hits: bool) -> Corpus {
     let o = plumb_fixtures::onboarding(1, 2000);
     let g = o.generated;
     let schema = g.schema.replacen(
@@ -677,7 +691,20 @@ fn resolution_paths_corpus() -> Corpus {
     for (p, t) in &g.files {
         c.insert_file(RelPath::new(p).expect("generated path"), t);
     }
+    // Hit candidates: files no reading from `policies/`, `docs/`, a root or the corpus root
+    // reaches by their trailing components alone.
+    let far: Vec<&String> = targets
+        .iter()
+        .copied()
+        .filter(|p| {
+            !["policies/", "procedures/", "docs/"]
+                .iter()
+                .any(|r| p.starts_with(r))
+        })
+        .collect();
     let mut next = 0usize;
+    let mut retired = 0usize;
+    let mut planted: Vec<(String, String)> = Vec::new();
     for i in 0..10 {
         let (path, id, ty) = if i < 5 {
             (
@@ -696,7 +723,17 @@ fn resolution_paths_corpus() -> Corpus {
             format!("---\nid: {id}\ntype: {ty}\ntitle: Path index {i}\n---\n# Path index {i}\n\n");
         for j in 0..100 {
             if j % 20 == 19 {
-                text.push_str(&format!("- `rules/retired-{i}-{j:03}.md` was retired.\n"));
+                retired += 1;
+                if hits && retired.is_multiple_of(2) {
+                    let t = far[(retired * 37) % far.len()];
+                    // Its bare name (the generated files are two components deep, so the
+                    // bare name is the only proper trailing part).
+                    let written = t.rsplit('/').next().expect("a file name").to_string();
+                    text.push_str(&format!("- `{written}` moved.\n"));
+                    planted.push((written, t.clone()));
+                } else {
+                    text.push_str(&format!("- `rules/retired-{i}-{j:03}.md` was retired.\n"));
+                }
             } else {
                 let t = targets[(next * 7) % targets.len()];
                 next += 1;
@@ -708,6 +745,20 @@ fn resolution_paths_corpus() -> Corpus {
     c.lock = Some(read_lock(&g.lock).0);
     c.lock_text = Some(g.lock);
     c.snapshot = Some(g.snapshot);
+    if hits {
+        // Each planted path is unresolved, and its hint is the one file it was taken from.
+        assert_eq!(planted.len(), 25);
+        let parsed = c.parse();
+        let (_, _, unresolved) = plumb_core::mentions::all_suggestions(&c, &parsed);
+        for (written, file) in &planted {
+            assert!(
+                unresolved
+                    .iter()
+                    .any(|u| &u.text == written && u.hint.as_deref() == Some(file.as_str())),
+                "{written} is unresolved with the hint {file}"
+            );
+        }
+    }
     c
 }
 
@@ -716,6 +767,18 @@ fn resolution_paths_corpus() -> Corpus {
 #[library_benchmark]
 #[bench::files_2000(resolution_paths_corpus())]
 fn resolution_paths(c: Corpus) -> usize {
+    let c = black_box(&c);
+    let parsed = c.parse();
+    let (m, u, p) = plumb_core::mentions::all_suggestions(c, &parsed);
+    black_box(m.len() + u.len() + p.len())
+}
+
+// 011 T027 (FR-013, research R8): the same work with 25 of the 50 unresolved paths suffix hits
+// (one file each), so the hint's trailing-component comparison is counted; its `ir` stays
+// within 3% of `resolution_paths`.
+#[library_benchmark]
+#[bench::files_2000(resolution_paths_with(true))]
+fn resolution_paths_hits(c: Corpus) -> usize {
     let c = black_box(&c);
     let parsed = c.parse();
     let (m, u, p) = plumb_core::mentions::all_suggestions(c, &parsed);
@@ -867,6 +930,22 @@ fn anchor_input() -> (Corpus, String) {
     (c, id)
 }
 
+// 011 T027 (FR-006, research R8): `plumb mentions` as a whole run (parse, index, the scan, and
+// the common terms: each declared term's documents with open mentions counted against √N).
+#[library_benchmark]
+#[bench::files_2000(with_mentions(2000))]
+fn mentions_run_terms(c: Corpus) -> usize {
+    let run = plumb_core::mentions::mentions(
+        black_box(&c),
+        &plumb_core::mentions::MentionsRequest {
+            targets: &[],
+            touched: false,
+            all: false,
+        },
+    );
+    black_box(run.result.entries.len() + run.result.common_terms.len())
+}
+
 #[library_benchmark]
 #[bench::files_2000(anchor_input())]
 fn anchor_2000((c, id): (Corpus, String)) -> usize {
@@ -912,9 +991,11 @@ library_benchmark_group!(
         register_precision_path_roots,
         draft_build_2000,
         resolution_paths,
+        resolution_paths_hits,
         resolution_binds,
         resolution_titles_spans,
-        anchor_2000
+        anchor_2000,
+        mentions_run_terms
     ]
 );
 
