@@ -304,13 +304,15 @@ fn r16_an_id_in_prose_is_a_mention_not_words() {
     for w in ["rule", "payment", "terms", "e4"] {
         assert!(!inv.words.contains(&w.to_string()), "{w}: {:?}", inv.words);
     }
+    // 011 FR-001, FR-003: the mention is a trace left to `plumb mentions`, not evidence: the
+    // pair is excluded, and with no evidence left in any family it is not counted either.
     let r = list(&c, "note-invoices");
-    let e = by_address(&r, "rule-payment-terms").expect("listed");
-    assert_eq!(family_names(e), ["mention"]);
-    assert_eq!(
-        reasons(e, "mention").unwrap(),
-        ["address \"rule-payment-terms\" at notes/invoices.md:7"]
+    assert!(
+        by_address(&r, "rule-payment-terms").is_none(),
+        "{:?}",
+        paths(&r)
     );
+    assert!(!paths(&r).contains("rules/payment-terms.md"));
 }
 
 #[test]
@@ -601,18 +603,27 @@ fn r33_entries_fixture_all_omits_linked_pairs() {
 }
 
 /// FR-033: evidence lands on the smallest segment holding the node: `D3`, an entry of
-/// note-decisions#log, lies in the unanchored `### Pending` (line 17), so note-ferry's mention
-/// and vocabulary evidence goes to that segment, not to the Log segment.
+/// note-decisions#log, lies in the unanchored `### Pending` (line 17), so the vocabulary
+/// evidence of note-ferry's citation goes to that segment, not to the Log segment. 011 FR-001:
+/// the citation is an unlinked mention of the entry, so the pair is excluded by the same node
+/// rule (the entry counts as the node of the segment holding it, `note-decisions#log`) and
+/// counted once, as the Pending segment with that evidence.
 #[test]
 fn evidence_lands_on_the_smallest_segment() {
     let r = list(&corpus(), "note-ferry");
-    let e = unanchored(&r, "notes/decisions.md", 17).expect("the Pending segment");
-    assert_eq!(e.candidate.within.as_deref(), Some("note-decisions#log"));
-    assert_eq!(family_names(e), ["mention", "vocabulary"]);
     assert!(
-        by_address(&r, "note-decisions#log").is_none(),
+        unanchored(&r, "notes/decisions.md", 17).is_none(),
         "{:?}",
         paths(&r)
+    );
+    assert!(!paths(&r).contains("notes/decisions.md"));
+    assert_eq!(
+        (
+            r.excluded.linked,
+            r.excluded.notlinked,
+            r.excluded.mentioned
+        ),
+        (0, 0, 1)
     );
 }
 
@@ -787,9 +798,10 @@ fn r27_all_omits_linked_and_rejected_pairs() {
         );
     }
     // R27 pairs (4 linked, 2 not related), R31 (sluice: decisions' head and #log;
-    // decisions: sluice), R32 (barge: canal's head and #locks; canal: barge), and the US4 rows
-    // (quay: wharf's head and #crane; wharf: quay#sources).
-    assert_eq!((all.excluded.linked, all.excluded.notlinked), (13, 2));
+    // decisions: sluice), R32 (barge: canal's head and #locks; canal: barge), and the US4 row
+    // wharf: quay#sources. 011 FR-003: quay's linked candidates (wharf's head and #crane) had
+    // only `mention` evidence (their linked path mentions), so they are no longer counted.
+    assert_eq!((all.excluded.linked, all.excluded.notlinked), (11, 2));
 }
 
 /// The families of an entry as `expected/related.json` writes them (lexical reasons sorted).
@@ -928,8 +940,8 @@ fn limit_cuts_and_counts_omitted() {
     assert_eq!(r.omitted, 3);
     assert_eq!(r.entries[0], full.entries[0]);
     let all = related_all(&c, Some(5)).result;
-    // 22 pairs (expected/related-all.json).
-    assert_eq!((all.pairs.len(), all.omitted), (5, 17));
+    // 18 pairs (expected/related-all.json).
+    assert_eq!((all.pairs.len(), all.omitted), (5, 13));
     assert!(all.all);
 }
 

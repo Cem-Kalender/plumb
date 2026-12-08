@@ -771,7 +771,7 @@ fn tool(name: &'static str, schema: Option<&Schema>) -> ToolDef {
         ),
         // 010 US3 (FR-030–FR-037): the CLI's `plumb related`.
         "related" => (
-            "Lists where to read: the sections of other documents most related to `subject` (shared rare words, mentions, keys and terms, shared references, unmet schema constraints), each with its reasons, best first; pairs already linked or rejected with `notlink` `related: true` are left out (counted in `excluded`). Advisory: a reading list, never a link. Judge each entry by the skill `discover`, then link it with `link` (run its `anchor_command` first when `address` is null) or reject it with `notlink` (`related: true`). `all: true` instead of `subject` ranks the strongest unlinked document pairs of the corpus. Never writes.",
+            "Lists where to read: the sections of other documents most related to `subject` (shared rare words, keys and terms, shared references, unmet schema constraints), each with its reasons, best first; pairs already linked, rejected with `notlink` `related: true`, or joined by an open or marked mention (decide those with `mentions` first) are left out (counted in `excluded`). Advisory: a reading list, never a link. Judge each entry by the skill `discover`, then link it with `link` (run its `anchor_command` first when `address` is null) or reject it with `notlink` (`related: true`). `all: true` instead of `subject` ranks the strongest unlinked document pairs of the corpus. Never writes.",
             object(
                 vec![
                     (

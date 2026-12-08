@@ -60,7 +60,7 @@ fn text_golden_of_a_document_subject() {
         + "4  0.015625  policies/retention.md  (unanchored \"Offsite copies\" in policy-retention, line 14)\n"
         + "   anchor: plumb anchor -- policy-retention 'Offsite copies'\n"
         + "   lexical #4: cold, tape\n"
-        + "excluded: 2 linked, 1 not related   omitted: 0\n"
+        + "excluded: 2 linked, 1 not related, 0 mentioned   omitted: 0\n"
         + LINK
         + "reject:  plumb notlink proc-archive <candidate> --related --reason <why>\n";
     assert_eq!(o.stdout, want);
@@ -74,11 +74,7 @@ fn text_golden_of_a_subject_with_several_families() {
     let want = String::new()
         + "1  0.032787  notes/dunning.md  note-dunning\n"
         + "   lexical #1: a, fee, late   vocabulary #1: E4\n"
-        + "2  0.032522  policies/exceptions.md  policy-exceptions\n"
-        + "   mention #1: key \"E4\" at notes/invoices.md:7   vocabulary #2: E4\n"
-        + "3  0.016129  rules/payment-terms.md  rule-payment-terms\n"
-        + "   mention #2: address \"rule-payment-terms\" at notes/invoices.md:7\n"
-        + "excluded: 0 linked, 0 not related   omitted: 0\n"
+        + "excluded: 0 linked, 0 not related, 1 mentioned   omitted: 0\n"
         + LINK
         + "reject:  plumb notlink note-invoices <candidate> --related --reason <why>\n";
     assert_eq!(o.stdout, want);
@@ -115,7 +111,7 @@ fn json_golden_of_an_unanchored_entry() {
                     "lexical": {"score": "6.902584", "rank": 1, "reasons": ["hold", "litigation"]}
                 }
             }],
-            "excluded": {"linked": 0, "notlinked": 0},
+            "excluded": {"linked": 0, "notlinked": 0, "mentioned": 0},
             "omitted": 0,
             "link_hint": {
                 "link": "plumb link <source> <reference type> <target>",
@@ -140,7 +136,7 @@ fn limit_cuts_and_counts_omitted() {
     assert!(!o.stdout.contains("\n2  "), "{}", o.stdout);
     assert!(
         o.stdout
-            .contains("excluded: 2 linked, 1 not related   omitted: 3\n")
+            .contains("excluded: 2 linked, 1 not related, 0 mentioned   omitted: 3\n")
     );
     let v = json_of(&plumb(
         &kb,
@@ -199,18 +195,18 @@ fn all_text_golden() {
     let (_t, kb) = project();
     let o = plumb(&kb, false, &["related", "--all", "--limit", "3"]);
     assert_eq!(o.code, 0, "{}", o.stderr);
-    // 1–3: equal scores (2/61), ordered by the lower end (path, line), then the higher end:
-    // notes/decisions.md (1) < notes/dunning.md (1) = notes/dunning.md (1), then
-    // notes/invoices.md < policies/exceptions.md. Decisions/ferry: both sides 2/61 (mention #1
-    // and vocabulary #1 each), so the subject path sorting first wins.
+    // 1: the only pair with two families at rank 1 (2/61); dunning/invoices tie both ways, so
+    // the subject path sorting first wins. 2–3: 1/61 (schema #1 each), ordered by the lower end
+    // (checklists/onboarding.md, line 1), then the higher end (crypto < security). 011 US1: the
+    // mentioned pairs of 0.1.8's top 3 (decisions/ferry, exceptions/dunning) are not listed.
     let want = String::new()
-        + "1  0.032787  notes/decisions.md (note-decisions) → notes/ferry.md  note-ferry\n"
-        + "   mention #1: key \"D3\" at notes/ferry.md:7   vocabulary #1: D3\n"
-        + "2  0.032787  notes/dunning.md (note-dunning) → notes/invoices.md  note-invoices\n"
+        + "1  0.032787  notes/dunning.md (note-dunning) → notes/invoices.md  note-invoices\n"
         + "   lexical #1: a, fee, late   vocabulary #1: E4\n"
-        + "3  0.032787  policies/exceptions.md (policy-exceptions) → notes/dunning.md  note-dunning\n"
-        + "   mention #1: key \"E4\" at notes/dunning.md:7   vocabulary #1: E4\n"
-        + "excluded: 13 linked, 2 not related   omitted: 19\n"
+        + "2  0.016393  checklists/onboarding.md (chk-onboarding) → standards/crypto.md  std-crypto\n"
+        + "   schema #1: checklist → standard min 1 implements: chk-onboarding has 0\n"
+        + "3  0.016393  standards/security.md (std-security) → checklists/onboarding.md  chk-onboarding\n"
+        + "   schema #1: checklist → standard min 1 implements: chk-onboarding has 0\n"
+        + "excluded: 11 linked, 2 not related, 6 mentioned   omitted: 15\n"
         + LINK
         + "reject:  plumb notlink <subject> <candidate> --related --reason <why>\n";
     assert_eq!(o.stdout, want);
@@ -222,16 +218,16 @@ fn all_json_shape_and_default_limit() {
     let v = json_of(&plumb(&kb, true, &["related", "--all"]));
     let r = &v["result"];
     assert_eq!(r["all"], true);
-    // 22 pairs (expected/related-all.json).
-    assert_eq!(r["pairs"].as_array().unwrap().len(), 22);
+    // 18 pairs (expected/related-all.json).
+    assert_eq!(r["pairs"].as_array().unwrap().len(), 18);
     assert_eq!(r["omitted"], 0);
     assert!(r.get("subject").is_none() && r.get("entries").is_none());
     assert_eq!(
         r["pairs"][0]["subject"],
-        json!({"path": "notes/decisions.md", "id": "note-decisions", "type": "note",
-               "address": "note-decisions", "lines": [1, 21]})
+        json!({"path": "notes/dunning.md", "id": "note-dunning", "type": "note",
+               "address": "note-dunning", "lines": [1, 11]})
     );
-    assert_eq!(r["pairs"][0]["candidate"]["address"], "note-ferry");
+    assert_eq!(r["pairs"][0]["candidate"]["address"], "note-invoices");
     assert_eq!(r["pairs"][0]["score"], "0.032787");
     assert_eq!(
         r["link_hint"]["notlink"],
@@ -339,7 +335,7 @@ fn mcp_related_all_limit_truncates_pairs() {
         json!(full["result"]["pairs"].as_array().unwrap()[..2])
     );
     assert_eq!(sc["truncation"]["truncated"], true);
-    assert_eq!(sc["truncation"]["omitted"], 20);
+    assert_eq!(sc["truncation"]["omitted"], 16);
     assert_eq!(sc["truncation"]["full_command"], "plumb related --all");
     let r = mcp_related(&kb, json!({"subject": "proc-archive", "limit": 1}));
     let sc = &r["structuredContent"];
@@ -461,7 +457,7 @@ fn mcp_notlink_related_equals_the_cli() {
     assert_eq!(before["result"]["entries"], json!([]));
     assert_eq!(
         before["result"]["excluded"],
-        json!({"linked": 0, "notlinked": 1})
+        json!({"linked": 0, "notlinked": 1, "mentioned": 0})
     );
     for args in [
         json!({"from": "note-vault-log", "to": "proc-vault", "reason": "x", "text": "y", "related": true}),
@@ -588,7 +584,7 @@ fn r22_empty_list_exits_0() {
     assert_eq!(
         o.stdout,
         String::from("plumb related: no candidates for note-empty\n")
-            + "excluded: 0 linked, 0 not related   omitted: 0\n"
+            + "excluded: 0 linked, 0 not related, 0 mentioned   omitted: 0\n"
             + LINK
             + "reject:  plumb notlink note-empty <candidate> --related --reason <why>\n"
     );

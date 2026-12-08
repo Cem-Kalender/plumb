@@ -10,7 +10,9 @@
 use std::io::Write;
 
 use plumb_core::output::Envelope;
-use plumb_related::rank::{Candidate, Families, LinkHint, RelatedAllResult, RelatedResult};
+use plumb_related::rank::{
+    Candidate, Excluded, Families, LinkHint, RelatedAllResult, RelatedResult,
+};
 
 use crate::cli::Cli;
 use crate::exit::Exit;
@@ -115,12 +117,7 @@ pub fn lines(r: &RelatedResult) -> Vec<String> {
             &e.families,
         ));
     }
-    out.extend(footer(
-        r.excluded.linked,
-        r.excluded.notlinked,
-        r.omitted,
-        &r.link_hint,
-    ));
+    out.extend(footer(r.excluded, r.omitted, &r.link_hint));
     out
 }
 
@@ -144,12 +141,7 @@ pub fn all_lines(r: &RelatedAllResult) -> Vec<String> {
             &p.families,
         ));
     }
-    out.extend(footer(
-        r.excluded.linked,
-        r.excluded.notlinked,
-        r.omitted,
-        &r.link_hint,
-    ));
+    out.extend(footer(r.excluded, r.omitted, &r.link_hint));
     out
 }
 
@@ -192,9 +184,12 @@ fn entry_block(lead: &str, c: &Candidate, families: &Families) -> Vec<String> {
     out
 }
 
-fn footer(linked: usize, notlinked: usize, omitted: usize, hint: &LinkHint) -> Vec<String> {
+fn footer(x: Excluded, omitted: usize, hint: &LinkHint) -> Vec<String> {
     vec![
-        format!("excluded: {linked} linked, {notlinked} not related   omitted: {omitted}"),
+        format!(
+            "excluded: {} linked, {} not related, {} mentioned   omitted: {omitted}",
+            x.linked, x.notlinked, x.mentioned
+        ),
         format!("link:    {}", hint.link),
         format!("reject:  {}", esc(&hint.notlink)),
     ]

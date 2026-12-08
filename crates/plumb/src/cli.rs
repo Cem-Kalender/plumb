@@ -275,9 +275,10 @@ pub enum Command {
         anchor: Option<String>,
     },
     /// Rank where to read (010): the sections of other documents most related to a subject
-    /// (shared rare words, mentions, keys and terms, shared references, schema constraints),
-    /// excluding pairs already linked or recorded as not related. Advisory: a reading list,
-    /// never a link. --all ranks the strongest unlinked document pairs of the corpus.
+    /// (shared rare words, keys and terms, shared references, schema constraints), excluding
+    /// pairs already linked, recorded as not related or joined by an open or marked mention
+    /// (those are `plumb mentions`'). Advisory: a reading list, never a link. --all ranks the
+    /// strongest unlinked document pairs of the corpus.
     Related {
         /// A document ID, a section address `<id>#<anchor>` or a corpus file path.
         subject: Option<String>,
