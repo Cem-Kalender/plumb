@@ -46,9 +46,10 @@ bench --workspace --no-run`.
   `path.unresolved` finding's suggestion, the `Common term …` lines and the two setting lines
   (`… under [mentions]:` and `quiet_terms = [...]`). Green through every later phase without
   re-blessing.
-- [ ] T002 [P] Older guards skip `followups-*` as `semantic-*` is skipped (research R7): the
-  skip is required in `crates/plumb/tests/guard_006.rs`, and optional, for symmetry, in
-  `guard_007.rs`, `guard_008.rs` and `guard_010.rs`; goldens unchanged, all four green.
+- [ ] T002 [P] Older guards never take in the new fixtures (research R7): `guard_006.rs`,
+  `guard_007.rs`, `guard_008.rs` and `guard_010.rs` each skip `followups-*` explicitly, both when
+  comparing and when re-blessing (a re-bless re-enumerates every fixture), so a later re-bless
+  (T015, T026) cannot pull `followups-*` into an older golden; goldens unchanged, all four green.
 
 **Checkpoint**: T001 green on unchanged code; T002 green.
 
@@ -84,7 +85,7 @@ Built and reviewed (d5fb454, 24a8b48); T008 is the review follow-up.
   related(-all).json` and `README.md`, `crates/plumb/tests/cli_related.rs`), gold floors
   (`crates/plumb/tests/semantic_eval.rs`) and `docs/semantic-linking.md` (FR-005),
   `specs/011-followups/contracts/json.md` (d5fb454).
-- [ ] T008 [US1] Review follow-up (research R1), tests first:
+- [ ] T008 [P] [US1] Review follow-up (research R1), tests first:
   - F1: in `crates/plumb-related/tests/related.rs`, `evidence_lands_on_the_smallest_segment`
     keeps its note-ferry assertions (Pending not listed; `excluded` = (0, 0, 1)) and gains,
     on an in-memory copy of the fixture (`corpus()` plus inserted and changed files, so
@@ -114,7 +115,7 @@ d5fb454/24a8b48.
 
 ## Phase 4: User Story 2 — suffix hint for unresolved paths (P1)
 
-**Goal**: spec FR-010–FR-013. **Independent test**: rows P1–P16 (P3b, P3c); a 0.1.8 agent
+**Goal**: spec FR-010–FR-013. **Independent test**: rows P1–P17 (P3b, P3c); a 0.1.8 agent
 corpus with bare file names gets hints.
 
 - [ ] T009 [P] [US2] Fixture `tests/fixtures/followups-paths/` (`plumb.toml` with `[mentions]`,
@@ -132,11 +133,12 @@ corpus with bare file names gets hints.
   `p10_fragment_dropped`, `p11_dismissed_keeps_its_hint`, `p12_written_from_the_root`,
   `p13_dot_component_dropped`,
   `p14_strict_two_matches_suggests_the_0_1_8_hint`, `p15_percent_decoded`,
-  `p16_inner_dotdot_resolved_as_a_reading`), each writing the
+  `p16_inner_dotdot_resolved_as_a_reading`, `p17_edit_distance_hint_may_name_the_mentioning_file`), each writing the
   path from the file the row names (default `notes/index.md`) and first asserting that the
   path is unresolved (P3c, P8, P16: no reading names a file), then data-model.md
   `UnresolvedPath.hint` (P3, P14: the edit-distance hint `a/Eis.md` beside `matches`),
-  `UnresolvedPath.matches` and that `status` and the counts equal the run without the rule;
+  `UnresolvedPath.matches` and that `status` and the counts equal the hand-written expected
+  status and counts (the hints change neither);
   plus `strict_suggestion_is_the_hint` (spec FR-011, research R2: under `unresolved_paths =
   "finding"`, for one match, 2–3 matches, none and more than 3, the finding's `suggestion`
   equals the path's default-mode `hint`; with 2–3 or none it equals 0.1.8's; `matches` not
@@ -151,7 +153,7 @@ corpus with bare file names gets hints.
   hand-written file, not a snapshot, is the oracle (Principle VII); the post-edit hook
   block of a host for the file with P3 (the `matches:` line before `or not a link:`), MCP
   `mentions` equal to the CLI JSON, `validate` exit code and `graph` bytes equal before and
-  after (FR-011); failing first.
+  after a `plumb mentions` run on the fixture (FR-011); failing first.
 - [ ] T012 [US2] `crates/plumb-core/src/hints.rs`: `SuffixIndex` (data-model.md
   `SuffixIndex.by_name`; operation `matches`, research R2 steps 2–3) with unit tests in the same
   file: the normalisation of `path_resolution::normalize_segments` (spec FR-010): the empty
@@ -190,7 +192,7 @@ corpus with bare file names gets hints.
   FR-011), rows for a bare file name and two matches in the outcome table.
 
 **Checkpoint (build-review)**: T010/T011 green, T001/T002 green; independent review of the US2
-diff against FR-010–FR-013 and P1–P16; merge into the feature branch only after it passes.
+diff against FR-010–FR-013 and P1–P17; merge into the feature branch only after it passes.
 
 ---
 

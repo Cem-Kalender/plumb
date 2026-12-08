@@ -224,8 +224,9 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   changed. The older guards (`guard_006`–`guard_010`) hash outputs that may now contain a suffix
   hint or common terms (any fixture with a term in more than √N documents); a story commit that
   changes one re-blesses it and lists the moved (fixture, command) hashes in its message; guard_011
-  green is the evidence. Each older guard skips `followups-*` as it skips `semantic-*` (the new
-  fixtures were never 0.1.8 inputs).
+  green is the evidence. Each older guard (006, 007, 008, 010) skips `followups-*` explicitly when comparing and
+  when re-blessing (a re-bless re-enumerates every fixture), so the new fixtures, never 0.1.8
+  inputs, cannot enter an older golden.
 - **Rationale**: the guards exist to prove "no other output changed"; a normalizing guard
   states that claim exactly, and the re-bless of older guards stays reviewable.
 

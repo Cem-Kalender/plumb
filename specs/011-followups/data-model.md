@@ -68,7 +68,7 @@ Built once per run, at the first unresolved path.
 | `mentions` | int | M: `unlinked` mentions of the term, whole corpus |
 
 Rule: listed when `documents`·`documents` > `scanned` (D² > N, FR-020); never for a quiet term.
-The text line (contracts/cli.md) is built from these four members and nothing else.
+The text line (contracts/cli.md) is built from these five members and nothing else.
 
 ## MentionsResult (US3, extended)
 
@@ -90,7 +90,7 @@ The text line (contracts/cli.md) is built from these four members and nothing el
 ## Gold and fixtures (US2, US3)
 
 - `tests/fixtures/followups-paths/`: rows P1, P3, P3b, P9, P11 (CLI goldens; `expected/mentions.json`
-  compared structurally with the run's `result`); every P row (P1–P16, P3b, P3c) also has an
+  compared structurally with the run's `result`); every P row (P1–P17, P3b, P3c) also has an
   in-memory test.
 - `tests/fixtures/followups-terms/`: N = 9 documents with usable IDs, one term open-mentioned in
   4 documents (T1), one in 3 (T2), one with only linked and dismissed mentions (T3), two with

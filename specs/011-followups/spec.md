@@ -130,6 +130,7 @@ ties in byte order).
 | P14 | `Eis.md` under `unresolved_paths = "finding"` | `a/Eis.md`, `b/Eis.md` | `matches` both; `hint` and the finding's `suggestion` the 0.1.8 edit-distance hint `a/Eis.md` (as P3); finding, status and exit code unchanged |
 | P15 | `Eis%20x.md` (percent-encoded) | `docs/Eis x.md` | `docs/Eis x.md` (decoded as 008 resolves) |
 | P16 | `x/../Eis.md` (an inner `..`; readings `notes/Eis.md`, `Eis.md`: no file) | `docs/Eis.md` only | `docs/Eis.md` (normalised to `Eis.md` as a reading is) |
+| P17 | `doc/Eis.md`, written in `docs/Eis.md` (readings `docs/doc/Eis.md`, `doc/Eis.md`: no file) | `docs/Eis.md` (the mentioning file) only | no suffix match (components `doc`, `Eis.md`); `hint` `docs/Eis.md`, the mentioning file itself, from the unchanged 0.1.8 edit-distance hint (distance 1): the exclusion applies to suffix matches only |
 
 ## US3: report the terms whose mentions are too common to review (P2)
 
@@ -208,7 +209,7 @@ ties in byte order).
 
 - Version 0.1.9; CHANGELOG `## 0.1.9`; JSON schemas regenerated (additive); docs: docs/mentions.md
   (hint, common terms), docs/semantic-linking.md (US1 rule, new evaluation numbers),
-  docs/benchmarks.md (timings remeasured if the ranking work changes).
+  docs/benchmarks.md (wall-clock timings at 2,000 files recorded, research R8 and T027).
 
 ## Tasks
 

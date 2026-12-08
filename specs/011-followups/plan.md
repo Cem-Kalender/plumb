@@ -36,7 +36,7 @@ and whole-corpus commands (`related --all`, `mentions`, `validate`) under 2 s at
 format 1 additive only (`matches`, `common_terms`, `config.quiet_terms`, the rule code
 `quiet-term.unknown`).
 **Scale/Scope**: FR-001–FR-006 (done), FR-010–FR-013, FR-020–FR-024; rows R1–R13 (done),
-P1–P16 with P3b and P3c, T1–T23; one schema key, one finding rule, two new schema error codes.
+P1–P17 with P3b and P3c, T1–T23; one schema key, one finding rule, two new schema error codes.
 US2 has one hint rule for both modes: `hint` is the single suffix match, else the 0.1.8 hint;
 `matches` adds to it; the strict finding's `suggestion` is `hint` (R2).
 
@@ -83,7 +83,7 @@ crates/plumb-core/src/
                         MentionsConfigView.quiet_terms (US3)
   schema/mod.rs, schema/parse.rs   MentionsConfig.quiet_terms and its schema errors; the
                         quiet_terms key line from the spanned parse (draft_lines' lookup) (US3)
-  validate/terms.rs, validate/finding.rs   quiet-term.unknown (US3, R5)
+  validate/terms.rs, validate/finding.rs, validate/mod.rs (call site)   quiet-term.unknown (US3, R5)
   (validate/paths.rs unchanged: the strict finding already takes the path's `hint`, so it
   follows FR-011 with no edit; test `strict_suggestion_is_the_hint`)
   guide.rs              the quiet-terms sentence when the list is non-empty (US3, R6)
