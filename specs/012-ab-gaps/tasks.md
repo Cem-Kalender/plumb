@@ -112,7 +112,7 @@ phase exit gate green.
 
 **Goal**: spec FR-001–FR-009. **Independent test**: rows D1–D26; SC-002 property.
 
-- [ ] T008 [P] [US1] Fixture `tests/fixtures/ab012-anchor/` (`plumb.toml` with `[mentions]`,
+- [X] T008 [P] [US1] Fixture `tests/fixtures/ab012-anchor/` (`plumb.toml` with `[mentions]`,
   numbering `dec` (`B[1-9][0-9]*`, as the spec's fixtures) with register `reg-dec`,
   `note-ferry` with `## Crossing` unanchored, anchored `## Fares` with unanchored
   `### Night fares`, `## Crossing` holding exactly the occurrences of D1, D3, D7 and D8,
@@ -131,7 +131,7 @@ phase exit gate green.
   unanchored `## Crossing` in `notes/ferry.md`), D22 (only `note-quay` cites `dec` keys outside
   `reg-dec`; `## Pending` with `B3`), D26 (`<!-- plumb:see-also note-quay -->` directly under
   `## Crossing`); every other row runs on the base (D23's test writes the malformed line).
-- [ ] T009 [P] [US1] `crates/plumb-core/tests/anchor_records.rs`: one test per row D1–D23 and
+- [X] T009 [P] [US1] `crates/plumb-core/tests/anchor_records.rs`: one test per row D1–D23 and
   D26 except D13 (D13 and D25 in T010's `related_012.rs`, D24 in T010), on in-memory corpora
   or T008's fixture, asserting the record's effect (status before and after,
   `unused_notlinks`, `notlink --prune` result) and the exact `mention_changes` (`added`, `removed`, `changed` with every
@@ -140,7 +140,7 @@ phase exit gate green.
   (each asserted used before the first anchor), anchor every unanchored heading one by one
   (applying each plan) and assert after each that the number of dismissed occurrences and of
   records is unchanged and `plumb notlink --prune` would prune nothing; failing first.
-- [ ] T010 [P] [US1] `crates/plumb-core/tests/mention_changes_property.rs` (SC-002, research R2
+- [X] T010 [P] [US1] `crates/plumb-core/tests/mention_changes_property.rs` (SC-002, research R2
   "Exactness"): for every unanchored heading of every `ab012-*` fixture present and of `semantic-anchor`,
   skipping headings the anchor refuses (e.g. `generated.file`, `anchor.ambiguous-heading`, a file
   without an ID) (once US2's fixture exists; skipped until then), the

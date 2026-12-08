@@ -1,0 +1,178 @@
+{
+  "address": "note-ferry#crossing",
+  "path": "notes/ferry.md",
+  "line": 11,
+  "created": false,
+  "dry_run": true,
+  "mention_changes": {
+    "added": [
+      {
+        "list": "entries",
+        "element": {
+          "path": "notes/quay.md",
+          "line": 7,
+          "column": 12,
+          "source": "note-quay",
+          "target": "note-ferry#crossing",
+          "kind": "name",
+          "text": "Crossing",
+          "status": "unlinked",
+          "ref_type": "see-also",
+          "link_command": "plumb link note-quay see-also note-ferry#crossing",
+          "marker": "<!-- plumb:mention note-ferry#crossing -->",
+          "notlink_command": "plumb notlink note-quay note-ferry#crossing --text Crossing --reason '<why it is not a link>'"
+        }
+      },
+      {
+        "list": "entries",
+        "element": {
+          "path": "notes/quay.md",
+          "line": 8,
+          "column": 5,
+          "source": "note-quay",
+          "target": "note-ferry#crossing",
+          "kind": "name",
+          "text": "Crossing",
+          "status": "unlinked",
+          "ref_type": "see-also",
+          "link_command": "plumb link note-quay see-also note-ferry#crossing",
+          "marker": "<!-- plumb:mention note-ferry#crossing -->",
+          "notlink_command": "plumb notlink note-quay note-ferry#crossing --text Crossing --reason '<why it is not a link>'"
+        }
+      }
+    ],
+    "removed": [],
+    "changed": [
+      {
+        "list": "entries",
+        "before": {
+          "path": "notes/ferry.md",
+          "line": 13,
+          "column": 20,
+          "source": "note-ferry",
+          "target": "note-quay",
+          "kind": "address",
+          "text": "note-quay",
+          "status": "unlinked",
+          "ref_type": "see-also",
+          "link_command": "plumb link note-ferry see-also note-quay",
+          "marker": "<!-- plumb:mention note-quay -->",
+          "notlink_command": "plumb notlink note-ferry note-quay --text note-quay --reason '<why it is not a link>'"
+        },
+        "after": {
+          "path": "notes/ferry.md",
+          "line": 13,
+          "column": 20,
+          "source": "note-ferry#crossing",
+          "target": "note-quay",
+          "kind": "address",
+          "text": "note-quay",
+          "status": "unlinked",
+          "ref_type": "see-also",
+          "link_command": "plumb link note-ferry#crossing see-also note-quay",
+          "marker": "<!-- plumb:mention note-quay -->",
+          "notlink_command": "plumb notlink note-ferry#crossing note-quay --text note-quay --reason '<why it is not a link>'"
+        }
+      },
+      {
+        "list": "entries",
+        "before": {
+          "path": "notes/ferry.md",
+          "line": 13,
+          "column": 43,
+          "source": "note-ferry",
+          "target": "reg-dec",
+          "kind": "key",
+          "text": "B2",
+          "status": "unlinked",
+          "ref_type": "see-also",
+          "link_command": "plumb link note-ferry see-also reg-dec",
+          "marker": "<!-- plumb:mention reg-dec -->",
+          "notlink_command": "plumb notlink note-ferry reg-dec --text B2 --reason '<why it is not a link>'"
+        },
+        "after": {
+          "path": "notes/ferry.md",
+          "line": 13,
+          "column": 43,
+          "source": "note-ferry#crossing",
+          "target": "reg-dec",
+          "kind": "key",
+          "text": "B2",
+          "status": "unlinked",
+          "ref_type": "see-also",
+          "link_command": "plumb link note-ferry#crossing see-also reg-dec",
+          "marker": "<!-- plumb:mention reg-dec -->",
+          "notlink_command": "plumb notlink note-ferry#crossing reg-dec --text B2 --reason '<why it is not a link>'"
+        }
+      },
+      {
+        "list": "undefined",
+        "before": {
+          "path": "notes/ferry.md",
+          "line": 14,
+          "column": 10,
+          "source": "note-ferry",
+          "numbering": "dec",
+          "key": "B9",
+          "text": "B9",
+          "status": "open",
+          "hint": [
+            "B1",
+            "B2"
+          ],
+          "notlink_command": "plumb notlink note-ferry dec:B9 --text B9 --reason '<why the key is cited although no register defines it>'"
+        },
+        "after": {
+          "path": "notes/ferry.md",
+          "line": 14,
+          "column": 10,
+          "source": "note-ferry#crossing",
+          "numbering": "dec",
+          "key": "B9",
+          "text": "B9",
+          "status": "open",
+          "hint": [
+            "B1",
+            "B2"
+          ],
+          "notlink_command": "plumb notlink note-ferry#crossing dec:B9 --text B9 --reason '<why the key is cited although no register defines it>'"
+        }
+      },
+      {
+        "list": "unresolved_paths",
+        "before": {
+          "path": "notes/ferry.md",
+          "line": 14,
+          "column": 50,
+          "source": "note-ferry",
+          "text": "old.md",
+          "status": "open",
+          "hint": null,
+          "notlink_command": "plumb notlink note-ferry path: --text old.md --reason '<why>'"
+        },
+        "after": {
+          "path": "notes/ferry.md",
+          "line": 14,
+          "column": 50,
+          "source": "note-ferry#crossing",
+          "text": "old.md",
+          "status": "open",
+          "hint": null,
+          "notlink_command": "plumb notlink note-ferry#crossing path: --text old.md --reason '<why>'"
+        }
+      }
+    ],
+    "counts": {
+      "added": {
+        "unlinked": 2,
+        "linked": 0,
+        "marked": 0,
+        "dismissed": 0,
+        "other": 0
+      },
+      "removed": 0,
+      "changed": 4,
+      "moved": 4
+    }
+  }
+}

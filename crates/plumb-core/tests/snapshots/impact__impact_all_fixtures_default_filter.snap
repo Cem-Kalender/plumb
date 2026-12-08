@@ -2,6 +2,12 @@
 source: crates/plumb-core/tests/impact.rs
 expression: out
 ---
+ab012-anchor note-ferry ff5e08e61fc22d41
+ab012-anchor note-ferry#fares 526d196c529c60ca
+ab012-anchor note-pier 5a3f54a457d2fe52
+ab012-anchor note-quay 5c6304c7a8a30025
+ab012-anchor reg-dec a75a2dbbc571b31c
+ab012-anchor reg-dec#rules 6a13c16b3698aa85
 ack-expiry/base proc-approval 02616ad056b00850
 ack-expiry/base proc-approval#step-1 c48c4952655746ad
 ack-expiry/base proc-approval#step-2 506f08e9b7b66451
