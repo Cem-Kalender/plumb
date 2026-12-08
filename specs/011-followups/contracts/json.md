@@ -20,12 +20,14 @@ Text output: the footer reads
 
 ## `mentions`: unresolved paths (US2, FR-010–FR-012)
 
-`UnresolvedPath` gains `matches` (omitted when empty). `hint` is the single suffix match when
-exactly one file matches; otherwise (none, 2 or 3, more than 3) it is 0.1.8's edit-distance
-hint or `null` (research R2). With 2 or 3 matches `matches` lists them, sorted by path, in
-addition to `hint`: both may be set (below, `Eis.md` has the edit-distance hint `a/Eis.md` and
-two matches).
-The same objects appear in `plumb mentions` (every mode), MCP `mentions`, and wherever 008's
+`UnresolvedPath` gains `matches` (omitted when empty). The suffix rule compares the decoded written
+path, normalised as a reading is (`normalize_segments`: `.` dropped, an inner `..` resolved, a `..`
+with nothing before it dropped; spec FR-010), with the corpus paths by whole components, the
+mentioning file excluded from the suffix matches only. `hint` is the single suffix match when
+exactly one file matches; otherwise (none, 2 or 3, more than 3) it is 0.1.8's edit-distance hint or
+`null` (research R2). With 2 or 3 matches `matches` lists them, sorted by path, in addition to
+`hint`: both may be set (below, `Eis.md` has the edit-distance hint `a/Eis.md` and two matches). The
+same objects appear in `plumb mentions` (every mode), MCP `mentions`, and wherever 008's
 `UnresolvedPath` is embedded. Schema: `schemas/mentions.schema.json`, regenerated (additive).
 
 ```json
@@ -48,11 +50,13 @@ codes are unchanged.
 
 ## `mentions`: common terms and quiet terms (US3, FR-020–FR-024)
 
-`result.common_terms` (omitted when empty), per data-model.md `CommonTerm`, sorted by
-`documents` descending, then `term`; `result.config.quiet_terms` (omitted when empty), the
-setting as written. D (`documents`), N (`scanned`) and M (`mentions`) are corpus-wide in every
-mode; a narrowed or `--touched` run lists only the common terms with an open (`unlinked`)
-mention in its scope. The text output's "in D of N documents (M mentions)" is these members.
+`result.common_terms` (omitted when empty), per data-model.md `CommonTerm`, sorted by `documents`
+descending, then `term` (the declared spelling: the spelling of the term's first declaration in
+(path, line) order, the order `term.duplicate` uses; spec FR-021, row T23);
+`result.config.quiet_terms` (omitted when empty), the setting as written. D (`documents`), N
+(`scanned`) and M (`mentions`) are corpus-wide in every mode; a narrowed or `--touched` run lists
+only the common terms with an open (`unlinked`) mention in its scope. The text output's "in D of N
+documents (M mentions)" is these members.
 
 ```json
 "common_terms": [
@@ -62,12 +66,14 @@ mention in its scope. The text output's "in D of N documents (M mentions)" is th
 ```
 
 A quiet term's occurrences are no mentions: they are in no list and no count of any command.
-This holds for the terms the scanner indexes (declared once, by a document with a usable ID);
-an entry whose term the index drops changes nothing, as in 0.1.8 (spec FR-024, row T22).
+This holds for the terms the scanner indexes (every declaration of the normalized term in
+exactly one file, whose document has a usable, unambiguous ID); an entry whose term the index
+drops changes nothing, as in 0.1.8 (spec FR-024, row T22).
 
 ## `validate` and `check`: `quiet-term.unknown` (US3, FR-024, research R5)
 
 A new rule code in the findings enum (`schemas/validate.schema.json`, `check.schema.json`
 regenerated, additive): error at `plumb.toml` on the line of the `quiet_terms` key (009's
 spanned parse, research R5), value the entry as written, suggestion the
-closest declared term in its declared spelling. Exit code 1 as for every error finding.
+closest declared term in its declared spelling (as `common_terms[].term`, row T23), fix naming
+the schema's terms field (`[terms] field`) filled in. Exit code 1 as for every error finding.

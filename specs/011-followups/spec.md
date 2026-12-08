@@ -74,16 +74,24 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 
 ## US2: a hint for an unresolved path that names the end of one corpus file (P1)
 
-- **FR-010** For an unresolved path (008 FR-011), its written path with leading `/`, `./` and
-  `../` segments removed and `.` components dropped anywhere in it (`x/./Eis.md` is `x/Eis.md`;
-  text with an empty component such as `x//Eis.md` is no path under 006's grammar and never an
-  unresolved path) is compared by whole components with every corpus file path: when exactly one
-  corpus file other than the mentioning file ends with those components, that file's path is the
-  hint (`UnresolvedPath.hint`, existing field). Otherwise (no such file, 2 or 3, or more than 3)
-  the hint is the 0.1.8 hint: the closest corpus path by edit distance (`hints::NearIndex`), or
-  none. When 2 or 3 such files exist they are also listed, sorted by path, in a new additive
-  field `UnresolvedPath.matches` (omitted when empty); `matches` only adds to the hint, so both
-  can be set. With more than 3, no list.
+- **FR-010** For an unresolved path (008 FR-011), its decoded written path is normalised
+  lexically as `path_resolution::normalize_segments` normalises a reading: empty components
+  (only the one before a leading `/`; text with an inner empty component such as `x//Eis.md` is
+  no path under 006's grammar and never an unresolved path) and `.` components are dropped, and
+  a `..` removes the component before it. A `..` with no component before it (a leading `..`,
+  or one left over after earlier `..` were resolved) is dropped: in a reading,
+  `normalize_segments` resolves it against the base, or returns no reading when the base has no
+  component left (the reading leaves the root); the written path alone has no base, so the
+  suffix rule drops it. So `../Eis.md` and `x/../Eis.md` are `Eis.md`, and `x/./Eis.md` is
+  `x/Eis.md`. The resulting components are compared by whole components with every corpus file
+  path: when exactly one corpus file other than the mentioning file ends with those components,
+  that file's path is the hint (`UnresolvedPath.hint`, existing field). Otherwise (no such file,
+  2 or 3, or more than 3) the hint is the 0.1.8 hint: the closest corpus path by edit distance
+  (`hints::NearIndex`), or none. When 2 or 3 such files exist they are also listed, sorted by
+  path, in a new additive field `UnresolvedPath.matches` (omitted when empty); `matches` only
+  adds to the hint, so both can be set. With more than 3, no list. The mentioning-file
+  exclusion applies to suffix matches only: the 0.1.8 edit-distance hint is unchanged and may
+  still name the mentioning file.
 - **FR-011** The comparison is exact and case-sensitive, after the same decoding as the path
   resolution (008: percent-decoding). Text that contains `\` or whose decoding fails is no path
   (006's grammar, 008's readings), so it never has an unresolved entry and needs no hint rule.
@@ -99,7 +107,8 @@ as ranking evidence, so a pair waiting in `mentions` or already decided there ca
 
 Each path is written in `notes/index.md` unless the row names the writing file; every row's
 written path is unresolved (008: no reading names a corpus file). Edit distance is 0.1.8's
-(`hints::closest`: distance ≤ 2 and 3·distance ≤ the written length; ties in byte order).
+(`hints::closest`: distance ≤ 2 and 3·distance ≤ the decoded path's length in characters;
+ties in byte order).
 
 | Row | Written path | Corpus | Hint |
 |-----|--------------|--------|------|
@@ -108,10 +117,10 @@ written path is unresolved (008: no reading names a corpus file). Edit distance 
 | P3 | `Eis.md` | `a/Eis.md`, `b/Eis.md` | `matches` [`a/Eis.md`, `b/Eis.md`]; `hint` the 0.1.8 edit-distance hint, here `a/Eis.md` (distance 2, first in byte order) |
 | P3b | `Eis.md` | `a/Eis.md`, `b/Eis.md`, `c/Eis.md`, `d/Eis.md` | no `matches` (more than 3); `hint` the 0.1.8 edit-distance hint `a/Eis.md` (distance 2, 3·2 ≤ 6, first in byte order) |
 | P3c | `x/Eis.md`, written in `docs/c/x/Eis.md` (readings `docs/c/x/x/Eis.md`, `x/Eis.md`: no file) | `docs/a/x/Eis.md`, `docs/b/x/Eis.md` and the mentioning file | `matches` [`docs/a/x/Eis.md`, `docs/b/x/Eis.md`] (the mentioning file excluded); `hint` null (no path within edit distance 2) |
-| P4 | `cepts/Eis.md` | `docs/concepts/Eis.md` | none from suffix (components, not characters); edit distance as before |
+| P4 | `cepts/Eis.md` | `docs/concepts/Eis.md` | none from suffix (components, not characters); `hint` null (edit distance as before: `docs/concepts/Eis.md` is 8 edits away) |
 | P5 | `../Eis.md` | `docs/concepts/Eis.md` | `docs/concepts/Eis.md` |
 | P6 | `./x/Eis.md` | `docs/x/Eis.md` | `docs/x/Eis.md` |
-| P7 | `eis.md` | `docs/Eis.md` | no suffix hint (case); edit-distance hint as before |
+| P7 | `eis.md` | `docs/Eis.md` | no suffix hint (case); `hint` null (edit distance as before: `docs/Eis.md` is 6 edits away) |
 | P8 | `x/Eis.md`, written in `docs/x/Eis.md` (readings `docs/x/x/Eis.md`, `x/Eis.md`: no file) | `docs/x/Eis.md` is the only file ending with `x/Eis.md` | no suffix hint, no `matches`; `hint` null (`docs/x/Eis.md` is 5 edits away) |
 | P9 | `Eiss.md` | `Eis.md` (at the corpus root) | no suffix hint; edit-distance hint `Eis.md` (distance 1, unchanged; `docs/Eis.md` would be 6 edits away, no hint) |
 | P10 | `Eis.md#sec` link destination | `docs/Eis.md` | `docs/Eis.md` (fragment already dropped) |
@@ -120,47 +129,54 @@ written path is unresolved (008: no reading names a corpus file). Edit distance 
 | P13 | `x/./Eis.md` (a `.` component inside; readings `notes/x/Eis.md`, `x/Eis.md`: no file) | `docs/x/Eis.md` | `docs/x/Eis.md` |
 | P14 | `Eis.md` under `unresolved_paths = "finding"` | `a/Eis.md`, `b/Eis.md` | `matches` both; `hint` and the finding's `suggestion` the 0.1.8 edit-distance hint `a/Eis.md` (as P3); finding, status and exit code unchanged |
 | P15 | `Eis%20x.md` (percent-encoded) | `docs/Eis x.md` | `docs/Eis x.md` (decoded as 008 resolves) |
+| P16 | `x/../Eis.md` (an inner `..`; readings `notes/Eis.md`, `Eis.md`: no file) | `docs/Eis.md` only | `docs/Eis.md` (normalised to `Eis.md` as a reading is) |
 
 ## US3: report the terms whose mentions are too common to review (P2)
 
 - **FR-020** A declared term is **common** when the number of scanned documents holding an open
   (`unlinked`) mention of it, D, satisfies D² > N, N the number of scanned documents (documents
   with a usable ID): the rule 010 uses for words that are not distinctive (no hand threshold).
-- **FR-021** `plumb mentions` (every mode that prints the summary, and the MCP tool through the
-  same JSON) reports each common term: JSON `common_terms` (omitted when empty; additive) with
-  `term` (as declared), `defined_in` (the declaring document's ID), `documents` (D), `scanned`
-  (N, the number of scanned documents the rule uses, counted over the whole corpus) and
-  `mentions` (M, the open mention count); text, built from these members only: one line per
-  term, after the counts, saying the term is mentioned in D of N documents (M mentions), then
-  a line naming the `[mentions]` table of plumb.toml and, on its own line, the setting as valid
-  TOML, `quiet_terms = [...]`, that would stop reporting their mentions (FR-024): it holds the
-  existing `quiet_terms` entries (as written, in their order), then every listed common term (as
-  declared, in list order), so pasting it into `[mentions]` replaces the setting without losing
-  an entry. Sorted by D descending, then term.
+- **FR-021** `plumb mentions` (every mode that prints the summary, and the MCP tool through the same
+  JSON) reports each common term: JSON `common_terms` (omitted when empty; additive) with `term`
+  (its declared spelling, below), `defined_in` (the declaring document's ID), `documents` (D),
+  `scanned` (N, the number of scanned documents the rule uses, counted over the whole corpus) and
+  `mentions` (M, the open mention count); text, built from these members only: one line per term,
+  after the counts, saying the term is mentioned in D of N documents (M mentions), then a line
+  naming the `[mentions]` table of plumb.toml and, on its own line, the setting as valid TOML,
+  `quiet_terms = [...]`, that would stop reporting their mentions (FR-024): it holds the existing
+  `quiet_terms` entries (as written, in their order), then every listed common term (its declared
+  spelling, in list order), so pasting it into `[mentions]` replaces the setting without losing an
+  entry. Sorted by D descending, then term. A term's **declared spelling**, wherever plumb shows a
+  term (`CommonTerm.term`, the `quiet-term.unknown` suggestion), is the spelling of its first
+  declaration in (path, line) order, declarations on one line ordered by their text in byte order:
+  the order `term.duplicate` sorts the declarations in to pick its value. One file declaring
+  `Ledger` and on a later line `LEDGER` shows `Ledger` (row T23).
 - **FR-022** Advisory only: never a finding, never changes statuses or exit codes; plumb never
   quiets a term on its own (explicit over inferred).
 - **FR-023** Narrowed runs (`mentions <target>` and `mentions --touched`) count D and N over the
   whole corpus (the rule is about the term, not the narrowed view) but list a common term only
   when the narrowed result holds an open (`unlinked`) mention of it.
 
-- **FR-024** `[mentions] quiet_terms = ["<term>", ...]` (optional, default empty; needs
-  `[mentions] terms`): a listed term, matched as declared terms are (001 normalisation: case and
-  whitespace), produces no term mentions in any status and is never common; it stays a declared
-  term for every other rule (duplicate definitions, `uses-term` references, `plumb related`
-  vocabulary, which counts its declaration and, its occurrences being no mentions, no
-  citation). The scanner still matches a quiet term (longest match), so a shorter term inside
-  it is not reported either. Quieting acts only on terms the scanner indexes (declared once, by
-  a document with a usable ID): a quiet term the index drops (for example one declared in two
-  documents) has no effect on scanning, exactly as in 0.1.8 (it has no mentions, and a shorter
-  declared term inside it is still reported, row T22). A value that is not a list of strings,
-  a list without `[mentions] terms`, an empty entry or a term listed twice is a schema error
-  (exit 3). A listed term that no document declares is the validation finding
-  `quiet-term.unknown` (error, at `plumb.toml` on the line of the `quiet_terms` key, found by
-  009's spanned parse as `draft` lines are, with the closest declared term as hint, compared
-  normalized and given in its declared spelling): the schema is checked before documents are
-  read, so a check against the documents is a finding, as 006's `numbering.unknown-register`
-  and 007's `path-root.unknown` are (fail loudly; research R5). The setting appears in
-  `plumb guide` (when set), docs/mentions.md and the example schema.
+- **FR-024** `[mentions] quiet_terms = ["<term>", ...]` (optional, default empty; needs `[mentions]
+  terms`): a listed term, matched as declared terms are (001 normalisation: case and whitespace),
+  produces no term mentions in any status and is never common; it stays a declared term for every
+  other rule (duplicate definitions, `uses-term` references, `plumb related` vocabulary, which
+  counts its declaration and, its occurrences being no mentions, no citation). The scanner still
+  matches a quiet term (longest match), so a shorter term inside it is not reported either. A quiet
+  match still wins over shorter overlapping occurrences and hides them, as it would as a term
+  mention (the scanner's leftmost-longest rule). Quieting acts only on terms the scanner indexes: a
+  term is indexed when all its declarations (compared normalised) are in exactly one file, whose
+  document has a usable, unambiguous ID, and its normalised form starts with a letter or digit. A
+  quiet term the index drops (for example one declared in two files) has no effect on scanning,
+  exactly as in 0.1.8 (it has no mentions, and a shorter declared term inside it is still reported,
+  row T22). A value that is not a list of strings, a list without `[mentions] terms`, an empty entry
+  or a term listed twice is a schema error (exit 3). A listed term that no document declares is the
+  validation finding `quiet-term.unknown` (error, at `plumb.toml` on the line of the `quiet_terms`
+  key, found by 009's spanned parse as `draft` lines are, with the closest declared term as hint,
+  compared normalized and given in its declared spelling, FR-021): the schema is checked before
+  documents are read, so a check against the documents is a finding, as 006's
+  `numbering.unknown-register` and 007's `path-root.unknown` are (fail loudly; research R5). The
+  setting appears in `plumb guide` (when set), docs/mentions.md and the example schema.
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -185,7 +201,8 @@ written path is unresolved (008: no reading names a corpus file). Edit distance 
 | T19 | `quiet_terms` set and another term common | the setting line holds the existing entries, then the common term |
 | T20 | `quiet_terms` with an entry empty after whitespace normalization (`""`, `"  "`) | schema error `invalid-value` (exit 3) |
 | T21 | `quiet_terms` not a list of strings (`"Ledger"`, `[1]`) | schema error `invalid-value` (exit 3) |
-| T22 | quiet term `batch job` declared in two documents (so not indexed); `batch` declared once | `batch` inside `batch job` still mentioned (as 0.1.8); duplicate-definition finding unchanged |
+| T22 | quiet term `batch job` declared in two documents (so not indexed); `batch` declared in one document | `batch` inside `batch job` still mentioned (as 0.1.8); duplicate-definition finding unchanged |
+| T23 | one file declares `Ledger` and on a later line `LEDGER`; the term is common; `quiet_terms` names an undeclared term close to it (`Ledgr`) | `CommonTerm.term` is `Ledger`; the `quiet-term.unknown` suggestion is `Ledger` |
 
 ## Polish
 

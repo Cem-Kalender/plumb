@@ -45,15 +45,21 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
      segment and returns `None` (no path, so no unresolved entry) when one fails, and
      `valid_path` rejects `\` (spec FR-011); a `None` here is handled defensively as no hint
      and no `matches`;
-  2. split on `/` into components, dropping the empty component before a leading `/` (row P12;
-     the only empty component a path can have: `valid_path` rejects empty segments, so
-     `x//Eis.md` is no path) and `.` components anywhere (`x/./Eis.md` is `x/Eis.md`, row P13),
-     and dropping `..` components until the first other component (leading `./` and `../`
-     segments, spec FR-010). An inner `..` stays a component; no corpus path has one, so it
-     matches nothing;
-  3. look up the last component; keep the paths whose last k components equal the k written
-     components byte for byte (whole components, case-sensitive) and that are not the
-     mentioning file's path;
+  2. split on `/` into components and normalise them lexically as
+     `path_resolution::normalize_segments` normalises a reading (one stack walk, spec FR-010):
+     the empty component before a leading `/` (row P12; the only empty component a path can
+     have: `valid_path` rejects empty segments, so `x//Eis.md` is no path) and `.` components
+     are dropped (`x/./Eis.md` is `x/Eis.md`, row P13); a `..` pops the component before it
+     (`x/../Eis.md` is `Eis.md`, row P16); a `..` with nothing to pop is dropped (`../Eis.md`
+     is `Eis.md`, row P5). That last case is the one place the walk differs from
+     `normalize_segments`, which returns `None` there (`out.pop()?`: the reading leaves the
+     root); a reading has a base to leave, the written path alone has none, and its trailing
+     components still name the file. The last component is never `.` or `..` (`readings`
+     returns `None` for such text), so the walk leaves at least one component;
+  3. look up the last component; keep the paths whose last k components equal the k
+     normalised components byte for byte (whole components, case-sensitive) and that are not
+     the mentioning file's path (this exclusion applies to suffix matches only: the 0.1.8
+     edit-distance hint of step 4 is unchanged and may name the mentioning file);
   4. one match: `hint` = that path, `matches` empty. Otherwise `hint` = the 0.1.8
      edit-distance hint (`NearIndex::near(decoded).first()`), or `null`; and with 2 or 3
      matches `matches` = them (already sorted), in addition to that `hint` (both set in row
@@ -88,18 +94,25 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
 
 ## R4 Common terms (US3, FR-020, FR-021, FR-023)
 
-- **Decision**: in `mentions::mentions`, the loop over `everything.mentions` (whole corpus,
-  before narrowing) also counts, per declared term (normalized, 001), the set of mentioning
-  documents and the number of mentions with kind `term` and status `unlinked`. N = the number
-  of documents with a usable ID (the documents the scan reads). A term is common when D·D > N
-  (integers). `common_terms` lists each with the term as declared (the spelling of its one
-  declaration), `defined_in` (the declaring document's ID, the mention's target document),
-  `documents` = D and `mentions` = M, both corpus-wide; sorted by (D descending, term as
-  declared in byte order); each entry also carries `scanned` = N, so the text line "in D of N
-  documents (M mentions)" is built from JSON members only (Principle IV). A narrowed or
-  `--touched` run lists a common term only when its scope holds an open mention of it (one
-  counted in `counts.unlinked`). No new scan: the counts come from mentions the run already
-  has.
+- **Decision**: in `mentions::mentions`, the loop over `everything.mentions` (whole corpus, before
+  narrowing) also counts, per declared term (normalized, 001), the set of mentioning documents and
+  the number of mentions with kind `term` and status `unlinked`. N = the number of documents with a
+  usable ID (the documents the scan reads). A term is common when D·D > N (integers). `common_terms`
+  lists each with its declared spelling (below), `defined_in` (the declaring document's ID, the
+  mention's target document), `documents` = D and `mentions` = M, both corpus-wide; sorted by (D
+  descending, declared spelling in byte order); each entry also carries `scanned` = N, so the text
+  line "in D of N documents (M mentions)" is built from JSON members only (Principle IV). A narrowed
+  or `--touched` run lists a common term only when its scope holds an open mention of it (one
+  counted in `counts.unlinked`). No new scan: the counts come from mentions the run already has.
+- **Decision (spelling)**: the term index keys a term by its normalized form, so the spelling
+  shown is chosen by one rule, used for `CommonTerm.term`, the setting line and the
+  `quiet-term.unknown` suggestion (spec FR-021): the spelling of the term's first declaration
+  in (path, line) order. `validate::terms::check` sorts a term's declarations as
+  `(path, line, written)` tuples and takes the first as `term.duplicate`'s value, so
+  declarations on one line (a flow list `[Ledger, LEDGER]`: `TermDecl.line` is the item's
+  line) fall to the written text in byte order; the spelling rule uses that same sort. An
+  indexed term's declarations are all in one file, so for it the rule picks the lowest line
+  (row T23: `Ledger` on an earlier line than `LEDGER` gives `Ledger`).
 - **Derivation** (the same as 010 research R7 for distinctive words): a term open-mentioned in D
   documents asks for D decisions, one per document; the review work grows with N only while
   D² ≤ N. A term in a fixed share of the documents asks for a fixed share of N, at every corpus
@@ -130,7 +143,8 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
     row T15);
   - finding `quiet-term.unknown` (error, at `plumb.toml` on the line of the `quiet_terms` key,
     value the entry as written, hint the closest declared term by `hints::closest` over the
-    normalized entry and declared terms, given in its declared spelling): an entry that no
+    normalized entry and declared terms, given in its declared spelling (R4 "spelling", row
+    T23)): an entry that no
     document declares (row T11). `validate` fails, `lock` refuses, as for
     `path-root.unknown`.
 - **Decision (line)**: the finding's line is the line of the `quiet_terms` key, found as 009
@@ -149,14 +163,19 @@ answers (at most 3 matches) or from a derivation (D² > N), never from tuning on
   text; the chosen match of a quiet term is then not added to the document's hit list (the
   scanner's per-document output, before `statuses_doc` and `classify_doc`), which every path
   that turns hits into mentions or statuses reads (`everything`, `post_edit`, narrowing,
-  `status_of`). So no consumer (`mentions`, `--review`, `status`, hooks, `view`, `related`)
+  `status_of`). A quiet match competes in the scanner's leftmost-longest choice exactly as a
+  term mention does, so it still wins over shorter overlapping occurrences and hides them
+  (spec FR-024). So no consumer (`mentions`, `--review`, `status`, hooks, `view`, `related`)
   sees a quiet occurrence; a shorter declared term inside a quiet one is not reported there
   (new row T16: quieting one term never creates mentions of another); and a mention marker
   that covered only quiet occurrences covers nothing and is listed as an unused marker, as any
   such marker is (new row T17).
-- **Decision (indexed terms only)**: quieting acts through the term index, which holds only
-  terms declared once, by a document with a usable ID (`MentionIndex::new`, mentions.rs). A
-  quiet entry whose term the index drops (for example declared in two documents) changes
+- **Decision (indexed terms only)**: quieting acts through the term index, which
+  (`MentionIndex::build`, mentions.rs) holds a normalized term only when every declaration of
+  it is in exactly one file (one document index), that document's ID is usable and
+  unambiguous (it is in `ids`), and the term's leading word is not empty (it starts with a
+  letter or digit). One file declaring `Ledger` and `LEDGER` is indexed (row T23). A quiet
+  entry whose term the index drops (for example declared in two files) changes
   nothing in the scan, exactly as in 0.1.8: the term has no mentions, and a shorter declared
   term inside it is still reported (row T22); its `term.duplicate` finding is unchanged. It is
   still a declared term, so it is no `quiet-term.unknown`.

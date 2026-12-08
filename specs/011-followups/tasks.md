@@ -46,9 +46,9 @@ bench --workspace --no-run`.
   `path.unresolved` finding's suggestion, the `Common term …` lines and the two setting lines
   (`… under [mentions]:` and `quiet_terms = [...]`). Green through every later phase without
   re-blessing.
-- [ ] T002 [P] `crates/plumb/tests/guard_006.rs`, `guard_007.rs`, `guard_008.rs`, `guard_010.rs`:
-  wherever a guard enumerates fixture directories, skip `followups-*` as `semantic-*` is
-  skipped (research R7); goldens unchanged, all four green.
+- [ ] T002 [P] Older guards skip `followups-*` as `semantic-*` is skipped (research R7): the
+  skip is required in `crates/plumb/tests/guard_006.rs`, and optional, for symmetry, in
+  `guard_007.rs`, `guard_008.rs` and `guard_010.rs`; goldens unchanged, all four green.
 
 **Checkpoint**: T001 green on unchanged code; T002 green.
 
@@ -114,7 +114,7 @@ d5fb454/24a8b48.
 
 ## Phase 4: User Story 2 — suffix hint for unresolved paths (P1)
 
-**Goal**: spec FR-010–FR-013. **Independent test**: rows P1–P15 (P3b, P3c); a 0.1.8 agent
+**Goal**: spec FR-010–FR-013. **Independent test**: rows P1–P16 (P3b, P3c); a 0.1.8 agent
 corpus with bare file names gets hints.
 
 - [ ] T009 [P] [US2] Fixture `tests/fixtures/followups-paths/` (`plumb.toml` with `[mentions]`,
@@ -131,9 +131,10 @@ corpus with bare file names gets hints.
   `p08_partial_path_only_the_mentioning_file_ends_with_it`, `p09_edit_distance_unchanged`,
   `p10_fragment_dropped`, `p11_dismissed_keeps_its_hint`, `p12_written_from_the_root`,
   `p13_dot_component_dropped`,
-  `p14_strict_two_matches_suggests_the_0_1_8_hint`, `p15_percent_decoded`), each writing the
+  `p14_strict_two_matches_suggests_the_0_1_8_hint`, `p15_percent_decoded`,
+  `p16_inner_dotdot_resolved_as_a_reading`), each writing the
   path from the file the row names (default `notes/index.md`) and first asserting that the
-  path is unresolved (P3c, P8: no reading names a file), then data-model.md
+  path is unresolved (P3c, P8, P16: no reading names a file), then data-model.md
   `UnresolvedPath.hint` (P3, P14: the edit-distance hint `a/Eis.md` beside `matches`),
   `UnresolvedPath.matches` and that `status` and the counts equal the run without the rule;
   plus `strict_suggestion_is_the_hint` (spec FR-011, research R2: under `unresolved_paths =
@@ -141,7 +142,8 @@ corpus with bare file names gets hints.
   equals the path's default-mode `hint`; with 2–3 or none it equals 0.1.8's; `matches` not
   in the finding; which findings exist, rule, value, status and exit code unchanged); failing
   first.
-- [ ] T011 [P] [US2] `crates/plumb/tests/cli_path_hints.rs` on T009: text and JSON goldens of
+- [ ] T011 [US2] `crates/plumb/tests/cli_path_hints.rs` on T009 (written in parallel with T009
+  and T010, but runs only after T009's fixture exists, so not [P]): text and JSON goldens of
   `plumb mentions` and `--all` (contracts/cli.md: the `matches:` line); the `result` of
   `plumb --format json mentions` on `followups-paths` equals `expected/mentions.json`, both
   parsed as JSON and compared structurally (serde_json `Value` equality, as
@@ -152,11 +154,14 @@ corpus with bare file names gets hints.
   after (FR-011); failing first.
 - [ ] T012 [US2] `crates/plumb-core/src/hints.rs`: `SuffixIndex` (data-model.md
   `SuffixIndex.by_name`; operation `matches`, research R2 steps 2–3) with unit tests in the same
-  file: component split (the empty component of a leading `/`, leading `./` and `../`, `.`
-  components anywhere dropped; inner `..` kept), whole-component compare, exclusion of the
-  mentioning path, sorted output. No test for undecodable text: an unresolved path always
-  decodes (spec FR-011, research R2 step 1), and `unresolved_path` keeps the `decoded` `None`
-  branch only as a defensive no-hint.
+  file: the normalisation of `path_resolution::normalize_segments` (spec FR-010): the empty
+  component of a leading `/` and `.` components anywhere dropped (`/x/./Eis.md` → `x/Eis.md`); an
+  inner `..` removes the component before it (`x/../Eis.md` → `Eis.md`, `a/x/../Eis.md` →
+  `a/Eis.md`); a `..` with nothing before it dropped where `normalize_segments` returns `None`
+  (`../Eis.md`, `./../Eis.md` and `x/../../Eis.md` → `Eis.md`); whole-component compare, exclusion
+  of the mentioning path (suffix matches only), sorted output. No test for undecodable text: an
+  unresolved path always decodes (spec FR-011, research R2 step 1), and `unresolved_path` keeps the
+  `decoded` `None` branch only as a defensive no-hint.
 - [ ] T013 [US2] `crates/plumb-core/src/mentions.rs`: a `suffix_hints:
   OnceLock<hints::SuffixIndex>` next to `path_hints` in `MentionIndex`, built from
   `corpus_files` at the first hint (FR-013); `MentionIndex::unresolved_path` applies research
@@ -177,19 +182,21 @@ corpus with bare file names gets hints.
   `matches` line, checked by the reviewer; T001 green unchanged; an older guard whose hash moved
   is re-blessed with the moved (fixture, command) pairs listed in the commit message (research
   R7).
-- [ ] T016 [US2] `docs/mentions.md` "Missing files": the suffix rule (components, leading `/`,
-  `./`, `../`, `.` components dropped, the mentioning file excluded, at most 3),
+- [ ] T016 [US2] `docs/mentions.md` "Missing files": the suffix rule (whole components after
+  the lexical normalisation a reading gets: leading `/` and `.` components dropped, an inner `..`
+  resolved, a `..` with nothing before it dropped; the mentioning file excluded from suffix
+  matches only, the edit-distance hint unchanged; at most 3),
   `matches` beside the hint in JSON and text, the strict finding's suggestion (always the hint,
   FR-011), rows for a bare file name and two matches in the outcome table.
 
 **Checkpoint (build-review)**: T010/T011 green, T001/T002 green; independent review of the US2
-diff against FR-010–FR-013 and P1–P15; merge into the feature branch only after it passes.
+diff against FR-010–FR-013 and P1–P16; merge into the feature branch only after it passes.
 
 ---
 
 ## Phase 5: User Story 3 — common terms and `quiet_terms` (P2)
 
-**Goal**: spec FR-020–FR-024. **Independent test**: rows T1–T22.
+**Goal**: spec FR-020–FR-024. **Independent test**: rows T1–T23.
 
 - [ ] T017 [P] [US3] Fixtures (data-model.md "Gold and fixtures"): `tests/fixtures/
   followups-terms/` (N = 9 documents with usable IDs, `[terms]` and `[mentions] terms`; terms
@@ -200,8 +207,8 @@ diff against FR-010–FR-013 and P1–P15; merge into the feature branch only af
   finding at that real line (FR-024).
   No fixture term contains `"` (escaping is T024's unit test); row T19's variant is made in
   T019 on a temporary copy of `followups-terms`.
-- [ ] T018 [P] [US3] `crates/plumb-core/tests/common_terms.rs`: one test per row T1–T17 and
-  T20–T22, named after it (`t01_four_of_nine_is_common`, `t02_three_of_nine_is_not`,
+- [ ] T018 [P] [US3] `crates/plumb-core/tests/common_terms.rs`: one test per row T1–T17 and T20–T23,
+  named after it (`t01_four_of_nine_is_common`, `t02_three_of_nine_is_not`,
   `t03_linked_and_dismissed_do_not_count`, `t04_terms_off_no_common_terms`,
   `t05_equal_d_ordered_by_term`, `t06_narrowed_without_its_mention_not_listed`,
   `t07_narrowed_with_its_mention_listed_corpus_wide`, `t08_single_document_never_common`,
@@ -210,23 +217,26 @@ diff against FR-010–FR-013 and P1–P15; merge into the feature branch only af
   `t13_duplicate_definition_unchanged`, `t14_uses_term_reference_unchanged`,
   `t15_listed_twice_is_a_schema_error`, `t16_quiet_term_hides_the_shorter_term_inside_it`,
   `t17_marker_covering_only_quiet_occurrences_is_unused`, `t20_empty_quiet_entry_is_a_schema_error`,
-  `t21_quiet_terms_not_a_list_is_a_schema_error`,
-  `t22_quiet_term_the_index_drops_changes_no_scan`: `batch job` declared in two documents and
-  listed in `quiet_terms`, `batch` declared once; a third document (usable ID) writing `batch
-  job` holds an `unlinked` mention of `batch`, exactly as without `quiet_terms`, and the `term.duplicate`
-  finding for `batch job` is unchanged), asserting data-model.md `CommonTerm.term`,
-  `CommonTerm.defined_in`, `CommonTerm.documents`, `CommonTerm.mentions`, `CommonTerm.scanned` (N,
-  corpus-wide, also in a narrowed run), `MentionsResult.common_terms` order,
-  `MentionsConfig.quiet_terms` errors (`invalid-value` for T20 and T21) and the `quiet-term.unknown`
-  finding fields exactly (T11: `line` the line of the `quiet_terms` key in the test's
-  plumb.toml, which puts it below line 1, never 1; the suggestion in the declared spelling,
-  e.g. entry `ledgr` → `Ledger`); that statuses, counts of other terms and exit codes are
-  unchanged (FR-022). Row T18 in
-  `crates/plumb-related/tests/related_quiet_terms.rs` (plumb-core cannot depend on plumb-related):
-  `t18_quiet_term_counts_its_declaration_only`: `plumb related` vocabulary holds the quiet term for
-  its declaring segment and for no segment that only writes it, and `plumb_core::status::status`
-  counts and `mentions::post_edit` (the hook's data) hold no quiet occurrence. Failing first.
-- [ ] T019 [P] [US3] `crates/plumb/tests/cli_common_terms.rs` on T017: text and JSON goldens of
+  `t21_quiet_terms_not_a_list_is_a_schema_error`, `t22_quiet_term_the_index_drops_changes_no_scan`:
+  `batch job` declared in two documents and listed in `quiet_terms`, `batch` declared in one
+  document; a third document (usable ID) writing `batch job` holds an `unlinked` mention of `batch`,
+  exactly as without `quiet_terms`, and the `term.duplicate` finding for `batch job` is unchanged),
+  `t23_spelling_is_the_first_declaration`: one file (usable ID) declares `Ledger` and on a later
+  line `LEDGER`, the term is open-mentioned in enough documents to be common, and `quiet_terms =
+  ["Ledgr"]`; `CommonTerm.term` is `Ledger` and the `quiet-term.unknown` suggestion is `Ledger`),
+  asserting data-model.md `CommonTerm.term`, `CommonTerm.defined_in`, `CommonTerm.documents`,
+  `CommonTerm.mentions`, `CommonTerm.scanned` (N, corpus-wide, also in a narrowed run),
+  `MentionsResult.common_terms` order, `MentionsConfig.quiet_terms` errors (`invalid-value` for T20
+  and T21) and the `quiet-term.unknown` finding fields exactly (T11: `line` the line of the
+  `quiet_terms` key in the test's plumb.toml, which puts it below line 1, never 1; the suggestion in
+  the declared spelling, e.g. entry `ledgr` → `Ledger`); that statuses, counts of other terms and
+  exit codes are unchanged (FR-022). Row T18 in `crates/plumb-related/tests/related_quiet_terms.rs`
+  (plumb-core cannot depend on plumb-related): `t18_quiet_term_counts_its_declaration_only`: `plumb
+  related` vocabulary holds the quiet term for its declaring segment and for no segment that only
+  writes it, and `plumb_core::status::status` counts and `mentions::post_edit` (the hook's data)
+  hold no quiet occurrence. Failing first.
+- [ ] T019 [US3] `crates/plumb/tests/cli_common_terms.rs` on T017 (written in parallel with
+  T017 and T018, but runs only after T017's fixtures exist, so not [P]): text and JSON goldens of
   `plumb mentions` (common-term lines and the two setting lines, contracts/cli.md), plus
   `t19_setting_line_keeps_existing_entries_first` on a temporary copy of `followups-terms` with
   `[mentions] quiet_terms = ["Batch"]` (row T19: the line holds `"Batch"`, then the common
@@ -253,24 +263,26 @@ diff against FR-010–FR-013 and P1–P15; merge into the feature branch only af
 - [ ] T022 [US3] `crates/plumb-core/src/mentions.rs` `mentions()`: in the loop over
   `everything.mentions`, per normalized term the set of mentioning documents and the count of
   `unlinked` term mentions (whole corpus); N = documents with a usable ID; data-model.md
-  `CommonTerm.term`, `CommonTerm.defined_in`, `CommonTerm.documents`, `CommonTerm.scanned`,
-  `CommonTerm.mentions` (corpus-wide); `MentionsResult.common_terms` (D·D > N, sorted,
-  narrowed to terms with an open mention in scope, omitted when empty);
+  `CommonTerm.term` (the declared spelling: the first declaration in (path, line) order, as
+  `term.duplicate` sorts, row T23), `CommonTerm.defined_in`, `CommonTerm.documents`,
+  `CommonTerm.scanned`, `CommonTerm.mentions` (corpus-wide); `MentionsResult.common_terms` (D·D > N,
+  sorted, narrowed to terms with an open mention in scope, omitted when empty);
   `MentionsConfigView.quiet_terms` (FR-020, FR-021, FR-023; research R4).
 - [ ] T023 [US3] `crates/plumb-core/src/validate/finding.rs` (`RuleCode::QuietTermUnknown`,
-  `quiet-term.unknown`, error) and `crates/plumb-core/src/validate/terms.rs` (a new check
-  beside `check`, called from `validate/mod.rs`): data-model.md `Finding
-  quiet-term.unknown.line` (`MentionsConfig.quiet_terms_line`, T020), `.value`, `.message`,
-  `.fix`, `.suggestion` (closest declared term via `hints::closest` over normalized terms,
-  given in its declared spelling), at `plumb.toml`; `lock` refuses it as every error (FR-024,
-  research R5).
-- [ ] T024 [US3] `crates/plumb/src/render.rs` `mentions_summary`: the common-term lines (built
-  from the `CommonTerm` members only, N from `scanned`) and the two setting lines (the line
-  naming `[mentions]`, then `quiet_terms = [...]` alone: existing entries, then common terms,
-  FR-021, row T19; contracts/cli.md; TOML basic-string escaping, with a unit
-  test in `render.rs` on an in-memory `MentionsResult` holding the term `Sluice "B"\2`: the
-  line holds `"Sluice \"B\"\\2"`); `schemas/mentions.schema.json`,
-  `validate.schema.json`, `check.schema.json` regenerated (additive) (FR-021).
+  `quiet-term.unknown`, error) and `crates/plumb-core/src/validate/terms.rs` (a new check beside
+  `check`, called from `validate/mod.rs`): data-model.md `Finding quiet-term.unknown.line`
+  (`MentionsConfig.quiet_terms_line`, T020), `.value`, `.message`, `.fix` (`<terms field>` filled in
+  with the schema's terms field name, `TermsDef.field`), `.suggestion` (closest declared term via
+  `hints::closest` over normalized terms, given in its declared spelling, the same rule as
+  `CommonTerm.term`, row T23), at `plumb.toml`; `lock` refuses it as every error (FR-024, research
+  R5).
+- [ ] T024 [US3] `crates/plumb/src/render.rs` `mentions_summary`: the common-term lines (built from
+  the `CommonTerm` members only, N from `scanned`) and the two setting lines (the line naming
+  `[mentions]`, then `quiet_terms = [...]` alone: existing entries, then common terms, FR-021, row
+  T19; contracts/cli.md; TOML basic-string escaping, with a unit test in `render.rs` on an in-memory
+  `MentionsResult` holding the term `Sluice "B"\2` followed by a tab character: the line holds
+  `"Sluice \"B\"\\2\u0009"`); `schemas/mentions.schema.json`, `validate.schema.json`,
+  `check.schema.json` regenerated (additive) (FR-021).
 - [ ] T025 [US3] `crates/plumb-core/src/guide.rs` (`scope_and_mentions`: the quiet-terms
   sentence only when the list is non-empty, contracts/cli.md); `docs/mentions.md` (`quiet_terms`
   in the `[mentions]` block and its errors; a "Common terms" subsection: rule D² > N, output,
@@ -281,8 +293,8 @@ diff against FR-010–FR-013 and P1–P15; merge into the feature branch only af
   diff only `common_terms` or the common-term and setting lines, checked by the reviewer; T001
   green unchanged; older guards re-blessed with the moved pairs listed (research R7).
 
-**Checkpoint (build-review)**: T018 (rows T1–T18, T20–T22)/T019 (row T19) green, T001/T002
-green; independent review of the US3 diff against FR-020–FR-024 and T1–T22; merge into the
+**Checkpoint (build-review)**: T018 (rows T1–T18, T20–T23)/T019 (row T19) green, T001/T002
+green; independent review of the US3 diff against FR-020–FR-024 and T1–T23; merge into the
 feature branch only after it passes.
 
 ---
@@ -318,18 +330,20 @@ feature branch only after it passes.
 
 - T001, T002 before any US2 or US3 change (T002 before T009 and T017 add `followups-*`).
 - T008 is independent of US2 and US3 (different files).
-- US2: T009–T011 (tests) → T012 → T013 → T014 → T015 → T016.
-- US3: T017–T019 (tests) → T020 → T021 → T022 → T023 → T024 → T025 → T026; T021 and
-  T023 need T020 (the parsed list).
+- US2: T009–T011 (tests; T011 runs after T009) → T012 → T013 → T014 → T015 → T016.
+- US3: T017–T019 (tests; T019 runs after T017) → T020 → T021 → T022 → T023 → T024 → T025 → T026;
+  T021 and T023 need T020 (the parsed list).
 - US2 and US3 both regenerate `schemas/mentions.schema.json` and touch `render.rs`: the
   second to merge regenerates and re-runs the goldens.
 - Polish after every story checkpoint; T030 last.
 
 ## Parallel examples
 
-- After T002: T008 ∥ T009, T010, T011 (US2) ∥ T017, T018, T019 (US3).
-- US2: T009 ∥ T010 ∥ T011 (tests first; T012 starts after them).
-- US3: T017 ∥ T018 ∥ T019.
+- After T002: T008 ∥ T009, T010 (US2; T011 once T009 is done) ∥ T017, T018 (US3; T019 once
+  T017 is done).
+- US2: T009 ∥ T010, with T011 written alongside and run once T009's fixture exists (tests
+  first; T012 starts after them).
+- US3: T017 ∥ T018, with T019 written alongside and run once T017's fixtures exist.
 - Polish: T027 ∥ T028 ∥ T029.
 
 ## Implementation strategy

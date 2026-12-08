@@ -36,7 +36,7 @@ and whole-corpus commands (`related --all`, `mentions`, `validate`) under 2 s at
 format 1 additive only (`matches`, `common_terms`, `config.quiet_terms`, the rule code
 `quiet-term.unknown`).
 **Scale/Scope**: FR-001–FR-006 (done), FR-010–FR-013, FR-020–FR-024; rows R1–R13 (done),
-P1–P15 with P3b and P3c, T1–T22; one schema key, one finding rule, two new schema error codes.
+P1–P16 with P3b and P3c, T1–T23; one schema key, one finding rule, two new schema error codes.
 US2 has one hint rule for both modes: `hint` is the single suffix match, else the 0.1.8 hint;
 `matches` adds to it; the strict finding's `suggestion` is `hint` (R2).
 
