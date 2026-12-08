@@ -262,9 +262,11 @@ state.
   in after-write coordinates, that differs in any member: mentioning item, mentioned item,
   text, status, `hint`, candidates, `other_candidates`, commands or any other), each element
   tagged with the list it belongs to; plus `counts` (added by status, removed, changed, and
-  `moved`: the changed pairs whose `target`, `kind`, `text` and `status` are equal, so only the
-  mentioning item and the commands built from it differ; a member absent from both elements
-  counts as equal, so an undefined citation or unresolved path whose source alone changed is a
+  `moved`: the changed pairs whose only differing members are `source` (the mentioning item)
+  and the commands built from it (`link_command`, `notlink_command`); a pair that also differs
+  in any other member (`target`, `kind`, `text`, `status`, `hint`, candidates,
+  `other_candidates`, …) is changed but not moved; a member absent from both elements counts
+  as equal, so an undefined citation or unresolved path whose source alone changed is a
   move). The place of an element is (`path`, `line`, `column`) for an occurrence; (`path`,
   `line`, `target`) for an unused marker, plus, when two markers on one line name the same
   target, their order among those markers on the line (the scan's source order: `UnusedMarker`
@@ -280,8 +282,9 @@ state.
   (always, zeros included, built from `mention_changes.counts`); one `added:` line per (list,
   mentioned item, kind, status) group of added occurrences, with its count and its number of
   documents, and one per added element of any other list; one `removed:` line per removed
-  element; one `changed:` line per changed pair that is not a move (`counts.moved`: moves are
-  counted, not listed). An already anchored heading prints its 0.1.9 line, then the count line
+  element; one `changed:` line per changed pair that is not a move (FR-004: a move differs
+  only in `source` and the commands built from it; `counts.moved`: moves are counted, not
+  listed). An already anchored heading prints its 0.1.9 line, then the count line
   with zeros: `Mention changes: 0 added, 0 removed, 0 changed`. JSON carries every element
   (contracts/cli.md uses the same wording).
 - **FR-007** `plumb anchor` reads `plumb.notlinks` as an advisory reader (006 FR-025 (b)): a
@@ -330,7 +333,8 @@ outside `reg-dec` is written in prose, never in a defining shape (Terms), which 
 a local label. The fixture holds no `plumb.notlinks`: each row's test writes the row's records,
 with `plumb notlink` on 0.1.10 before the anchor unless the row says it is an existing (0.1.9)
 record, written as a file line. Variants, each built in memory by the row's test: D9–D11 (the
-only text `note-quay` in `note-ferry` is under `## Fares`: the base's under `### Night fares`); D12
+base without the `## Crossing` occurrence of `note-quay`, so the only text `note-quay` of
+`note-ferry` is the one under `### Night fares`, source `note-ferry#fares`); D12
 (`dec` with `entries = true`); D15, D16, D19, D24 (`names = [{ headings = true }]`, D16 also
 `code`; `note-quay` writes
 "Crossing" twice; no other text of the corpus equals a heading title); D18 (`note-quay` declares `see-also reg-dec#rules`); D21
@@ -352,19 +356,19 @@ only text `note-quay` in `note-ferry` is under `## Fares`: the base's under `###
 | D11 | D9–D11 variant with `## Crossing` anchored (D1's anchor): `plumb notlink note-ferry#crossing note-quay --text note-quay --reason r` | `notlink.no-mention` (no occurrence under `## Crossing`), exit 1 |
 | D12 | `dec` with `entries = true`; existing record (`note-quay`, `reg-dec`, `B1`); `note-quay` cites `B1` (target `reg-dec@B1`) | `dismissed` (the document contains its entry) |
 | D13 | related record (`note-ferry`, `note-quay`, `kind: related`); `note-quay` shares rare words with `## Crossing`; anchor `Crossing` | `plumb related note-ferry#crossing` lists no segment of `note-quay`; they are counted in `excluded.notlinked` (as for `note-ferry` before the anchor) |
-| D14 | D1's anchor, `[mentions]` without `headings` | `added` and `removed` empty; `changed` exactly the occurrences under `## Crossing`, each line one more than in the file before the write; `counts.moved` equals their number |
-| D15 | `names = [{ headings = true }]`; title `Crossing` unique; `note-quay` writes "Crossing" twice; anchor `Crossing` | `added`: 2 `name` mentions `note-quay` → `note-ferry#crossing`, `unlinked`; `counts.added.unlinked` 2 |
+| D14 | D1's anchor, `[mentions]` without `headings` | `added` and `removed` empty; `changed` exactly the 4 occurrences under `## Crossing`, each line one more than in the file before the write, each differing only in `source` (`note-ferry` → `note-ferry#crossing`) and the commands built from it; `counts.changed` 4, `counts.moved` 4 |
+| D15 | `names = [{ headings = true }]`; title `Crossing` unique; `note-quay` writes "Crossing" twice; anchor `Crossing` | `added`: 2 `name` mentions `note-quay` → `note-ferry#crossing`, `unlinked`; `changed`: the 4 occurrences under `## Crossing`, each differing only in `source` (`note-ferry` → `note-ferry#crossing`) and its commands; `counts.added.unlinked` 2, `counts.removed` 0, `counts.changed` 4, `counts.moved` 4 |
 | D16 | D15 plus `note-pier` with frontmatter `code: Crossing` (`names` includes `code`); `note-quay`'s "Crossing" before the anchor are name mentions of `note-pier` | after: `removed` holds both `note-pier` mentions; `ambiguous_names` gains the value `Crossing` (as `mentions --all` lists it after the write), in `added` |
-| D17 | the base (no records): `note-quay` cites `B1` and `B2`, `note-ferry` cites `B2` under `## Crossing`; `plumb anchor reg-dec Log` | `changed`: exactly those 3 key mentions, each target `reg-dec` → `reg-dec#log`, status `unlinked` both; none is a move (the target differs), so each has a `changed:` line; `added`, `removed` empty |
-| D18 | D18 variant: `note-quay` declares `see-also reg-dec#rules` and cites `B1`, `B2` (`linked`: the reference names a node inside the target `reg-dec`); anchor `Log` | `changed`: `note-quay`'s `B1` and `B2`, target `reg-dec` → `reg-dec#log`, status `linked` → `unlinked` (`reg-dec#rules` is not inside `reg-dec#log`); `note-ferry`'s `B2` as in D17 |
-| D19 | D15 with `--dry-run` | file bytes unchanged; `created: false`, `dry_run: true`, address `note-ferry#crossing`, the line the marker would have; `mention_changes` equal to D15's |
+| D17 | the base (no records): `note-quay` cites `B1` and `B2`, `note-ferry` cites `B2` under `## Crossing`; `plumb anchor reg-dec Log` | `changed`: exactly those 3 key mentions, each target `reg-dec` → `reg-dec#log`, status `unlinked` both; none is a move (the target differs), so each has a `changed:` line; `added`, `removed` empty; `counts.changed` 3, `counts.moved` 0 |
+| D18 | D18 variant: `note-quay` declares `see-also reg-dec#rules` and cites `B1`, `B2` (`linked`: the reference names a node inside the target `reg-dec`); anchor `Log` | `changed`: `note-quay`'s `B1` and `B2`, target `reg-dec` → `reg-dec#log`, status `linked` → `unlinked` (`reg-dec#rules` is not inside `reg-dec#log`); `note-ferry`'s `B2` as in D17; none is a move (the target differs); `counts.changed` 3, `counts.moved` 0 |
+| D19 | D15 with `--dry-run` | file bytes unchanged; `created: false`, `dry_run: true`, address `note-ferry#crossing`, the line the marker would have; `mention_changes` equal to D15's (`counts.changed` 4, `counts.moved` 4) |
 | D20 | `plumb anchor note-ferry Fares --dry-run` (already anchored) | `created: false`, `dry_run: true`, `mention_changes` with empty lists, exit 0 |
 | D21 | D21 variant (two `## Crossing` in `note-ferry`); `plumb anchor note-ferry Crossing` | `anchor.ambiguous-heading`, exit 1, no `mention_changes` member |
-| D22 | D22 variant; `dec` with `sections = ["reg-dec#log"]` (before: `numbering.unknown-section`, no definitions, so the register's own rows are undefined citations too); `reg-dec` has `B1`, `B2` rows under `## Log` and a `B3` row under `## Pending` after it; `note-quay` cites `B1`, `B2`, `B3`; anchor `Log` | `removed`: the 4 undefined citations `B1`, `B2` of `note-quay` and of `reg-dec`'s rows; `added`: 2 key mentions `note-quay` → `reg-dec#log`; `changed`: the 2 undefined `B3` (in `note-quay` and `reg-dec`'s `## Pending` row), `hint` [] → [`B1`, `B2`] |
+| D22 | D22 variant; `dec` with `sections = ["reg-dec#log"]` (before: `numbering.unknown-section`, no definitions, so the register's own rows are undefined citations too); `reg-dec` has `B1`, `B2` rows under `## Log` and a `B3` row under `## Pending` after it; `note-quay` cites `B1`, `B2`, `B3`; anchor `Log` | `removed`: the 4 undefined citations `B1`, `B2` of `note-quay` and of `reg-dec`'s rows; `added`: 2 key mentions `note-quay` → `reg-dec#log`; `changed`: the 2 undefined `B3` (in `note-quay` and `reg-dec`'s `## Pending` row), `hint` [] → [`B1`, `B2`], source unchanged, so changed but not moved; `counts.added.unlinked` 2, `counts.removed` 4, `counts.changed` 2, `counts.moved` 0 |
 | D23 | D1 with a malformed line in `plumb.notlinks` | marker written, exit 0, `complete: false`, `notlinks_problems` lists the line, `mention_changes` present |
 | D24 | MCP `anchor` with `dry_run: true` for D19 | `result` equal to the CLI's JSON `result` |
 | D25 | D1 without D13's related record; `note-quay` shares rare words with `## Crossing`; after the anchor, `plumb related note-ferry#crossing` | the dismissed occurrence is no evidence (011 FR-002): `plumb_related::signals::Signals.mentioned` has no pair `note-ferry#crossing`–`note-quay`, and a segment of `note-quay` is listed (0.1.9: the reopened occurrence excluded it, counted in `excluded.mentioned`) |
-| D26 | D26 variant: `<!-- plumb:see-also note-quay -->` as the line directly under the unanchored `## Crossing` (before: finding `anchor.required`, the reference ignored, the text `note-quay` there an `unlinked` mention from `note-ferry`; observed with 0.1.9); `plumb anchor note-ferry Crossing` | marker written above the reference marker, exit 0; the reference now counts (`validate` exit 0); `changed` holds the occurrence: source `note-ferry` → `note-ferry#crossing`, status `unlinked` → `linked`, not a move (`counts.moved` counts only the other 3 occurrences under `## Crossing`) |
+| D26 | D26 variant: `<!-- plumb:see-also note-quay -->` as the line directly under the unanchored `## Crossing` (before: finding `anchor.required`, the reference ignored, the text `note-quay` there an `unlinked` mention from `note-ferry`; observed with 0.1.9); `plumb anchor note-ferry Crossing` | marker written above the reference marker, exit 0; the reference now counts (`validate` exit 0); `changed` holds the occurrence: source `note-ferry` → `note-ferry#crossing`, status `unlinked` → `linked`, not a move (the status differs); the other 3 occurrences under `## Crossing` differ only in `source` and its commands: `counts.changed` 4, `counts.moved` 3 |
 
 ### US2: heading titles that cannot flood
 
@@ -539,7 +543,7 @@ in-memory variants stating their change.
 | K18 | K1; `plumb related` | `note-plan`'s `B1` occurrences are no vocabulary citations of `B1` |
 | K19 | K1; `plumb mentions notes/other.md` | no `local_keys` (narrowed to `note-other`) |
 | K20 | K1 with `code_spans = true` and "`B1`" in `note-plan` | not a citation |
-| K21 | K1; `plumb status`, post-edit hook for `notes/plan.md` | no `B1` occurrence counted or listed |
+| K21 | K1; `plumb status`, post-edit hook for `notes/plan.md` | no `B1` occurrence counted or listed; `mentions::matched_ranges` holds no range for `note-plan`'s `B1` |
 | K22 | `notes/trace.md` (`note-trace`, no register): a trace matrix with header `\| Decision \| Status \|` and rows `\| B1 \| done \|`, `\| B2 \| open \|`; then `binds = ["doc:note-trace"]` on `dec` | without `binds`: no key mention of `B1`, `B2` in `note-trace`; `local_keys` lists both (one occurrence each) and the text line says to bind the document in `binds`; with `binds`: both key mentions of `reg-dec`, no `local_keys` entry for `note-trace` |
 | K23 | K1 without K2's "see B2"; `plumb related note-plan` | `Signals.mentioned` has no pair `note-plan`–`reg-dec` (0.1.9: the `B1` key mentions paired them, `excluded.mentioned`); K18's vocabulary rule unchanged |
 | K24 | K2's `note-plan` ("- B1. Gather data", "after B1 we merge", "see B2"); `plumb impact reg-dec` and `plumb requirements note-plan` | `requirements`' `mentions`: exactly one, the key mention `note-plan` → `reg-dec` with text `B2`; `impact`'s `mentions`: of `note-plan` only that one (other documents' mentions, such as K15's `note-other`, unchanged); no `B1` occurrence of `note-plan` in either (0.1.9: also its two `B1` occurrences, at the item's and the paragraph's lines; observed) |
@@ -671,8 +675,10 @@ writes into it and reports plumb markers in it.
 - **FR-045** Outputs say it: a mention whose mentioning item is in a generated file has
   `generated: true` (omitted when false) in `plumb mentions` and in its `--review` line, and its
   text line says so; a segment of `plumb related`/`plumb sections` in a generated file has
-  `generated: true`, `anchor_command: null`, `anchor_name_required: false` (omitted) and no
-  `anchor_hint`, and its text output prints no `anchor:` line (`plumb anchor` refuses every
+  `generated: true` (`Candidate.generated`, the shared segment fields), no `anchor_command`
+  member (`None`), `anchor_name_required: false` (omitted) and no `anchor_hint`, and the text
+  output of `plumb related` prints no `anchor:` line for it (`plumb sections` text prints none
+  for any segment) (`plumb anchor` refuses every
   heading there, FR-042); the post-edit hook, for an edited generated file,
   starts its block with one line saying the file is generated and a regeneration overwrites the
   edit; `plumb guide` lists the globs and says never to edit such files.
@@ -723,8 +729,8 @@ heading with its reference marker and G10's anchor marker are added there; the b
 | G15 | a term declared in `api-orders`, written in `note-ferry` | term mention of `api-orders` (read as usual) |
 | G16 | G16 variant (`AGENTS.md` in the corpus and in `generated`); `plumb plugin --host codex` (its bundle writes plumb's block into `AGENTS.md`) | `generated.file` for that file; nothing written |
 | G17 | `plumb init` in a fresh repository | the draft's `[corpus]` question names `generated`; no `generated` key written |
-| G18 | `plumb guide` | lists `api/**` as generated, never to edit |
-| G19 | `plumb sections api-orders` | the `## Fields` segment (an ASCII title: 0.1.9 gives it an `anchor_command`) has `generated: true`, `anchor_command: null`, no `anchor_name_required` member (false) and no `anchor_hint`; its text output has no `anchor:` line |
+| G18 | `plumb guide` | a `## Generated files` section directly after `## What plumb's results cover` lists `api/**` as generated, never to edit (no such section without `generated`) |
+| G19 | `plumb sections api-orders --format json`; `plumb related <subject>` (text) on a subject whose listing holds the `## Fields` segment | sections JSON: the `## Fields` segment (an ASCII title: 0.1.9 gives it an `anchor_command`) has `generated: true`, no `anchor_command` member (`None`), no `anchor_name_required` member (false) and no `anchor_hint`; related text: the `## Fields` entry has no `anchor:` line (0.1.9 prints one) |
 | G20 | `plumb guide --out api/orders.md`; `plumb view --out api/orders.md` | guide: `generated.file`, exit 1, the file's bytes unchanged (0.1.9: overwritten); view: refused as a corpus file, exit 5 (004 FR-003, unchanged) |
 
 ### US6: superseded items

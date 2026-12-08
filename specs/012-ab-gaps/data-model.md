@@ -43,7 +43,7 @@ A mention record `(from, to, text)` of `plumb.notlinks` **applies** to an occurr
 |---|---|---|
 | `added` | `[ChangedElement]` | in the state after, not before |
 | `removed` | `[ChangedElement]` | before, not after (positions mapped to after-write coordinates) |
-| `changed` | `[ChangedPair]` | same list and place, any member different (source, target, text, status, `hint`, candidates, `other_candidates`, commands, …) |
+| `changed` | `[ChangedPair]` | same list and place, any member different (source, target, text, status, `hint`, candidates, `other_candidates`, commands, …); a move when only `source` and the commands built from it differ (`MentionChangeCounts.moved`) |
 | `counts` | `MentionChangeCounts` | |
 
 `ChangedElement`: `list` (one of `entries`, `undefined`, `ambiguous_keys`, `unresolved_paths`,
@@ -57,9 +57,11 @@ affected documents A (research R2) for every listed list.
 coordinates). Sorted by (`list`, `after`'s order).
 
 `MentionChangeCounts`: `added` (object: `unlinked`, `linked`, `marked`, `dismissed`, `other`:
-elements of the other lists), `removed`, `changed`, `moved` (changed pairs whose `target`,
-`kind`, `text` and `status` are equal: only the mentioning item and the commands built from it
-differ; a member absent from both counts as equal). Integers.
+elements of the other lists), `removed`, `changed`, `moved` (changed pairs whose only differing
+members are `source`, the mentioning item, and the commands built from it, `link_command` and
+`notlink_command`; a pair that also differs in any other member, `target`, `kind`, `text`,
+`status`, `hint`, candidates, `other_candidates` or any other, is changed but not moved; a
+member absent from both counts as equal). Integers.
 
 Place of an element: (`path`, `line`, `column`) for occurrences; (`path`, `line`, `target`) for
 unused markers, plus, when two markers on one line name the same target, their order among those
@@ -193,9 +195,11 @@ refusal (exit 1, nothing written); `value` the file's path;
 ### Flags
 
 `Mention.generated: bool` (omitted when false), the `--review` line member `generated` (same),
-`plumb_related::segments::Segment.generated` (same; then `anchor_command: None`,
+`plumb_related::segments::Segment.generated` and `plumb_related::rank::Candidate.generated`
+(same, set by `Candidate::of`; then `anchor_command: None`, no member,
 `anchor_name_required: false` (omitted from JSON) and `anchor_hint: None`, so the text output of
-`related` and `sections` prints no `anchor:` line, whatever the heading's derived name; FR-045).
+`related` prints no `anchor:` line for it, whatever the heading's derived name (`sections` text
+prints none for any segment); FR-045).
 Replaces: 010 FR-035's "`anchor_command` (the US1 command, …; never a command `plumb anchor`
 refuses: when the heading has no derived name (…), `anchor_command` is `null` and
 `anchor_name_required` is `true`, and the text output prints `anchor: plumb anchor --anchor

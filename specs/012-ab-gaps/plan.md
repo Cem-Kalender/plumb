@@ -153,12 +153,15 @@ crates/plumb-core/src/
                         US6: superseded_by.
   guide.rs              scope_and_mentions (FR-010 sentence, quiet names), numbered_items
                         (local labels), paths_in_sub_projects and file_paths (US4 sentence),
-                        corpus section (generated globs), ref_type (replaces).
+                        `## Generated files` after `## What plumb's results cover` (only when
+                        `generated` is set: the globs), ref_type (replaces).
   draft.rs              CORPUS_Q names `generated` (FR-046).
   mcp_tools.rs          anchor's dry_run in the tool schema.
   src/skills/*.md       discover, relate, maintain, onboard, edit (R14).
 crates/plumb-related/src/
   segments.rs           Segment.generated, anchor_command None for generated files (US5).
+  rank.rs               Candidate.generated (bool, skip_serializing_if false), set in
+                        Candidate::of: `related` entries and `sections` segments (US5).
 crates/plumb/src/
   cli.rs                Anchor { dry_run }; Mentions doc comment (US4, FR-034).
   commands/anchor.rs    load_notlinks (non-strict), skip apply_plan on dry run.

@@ -9,7 +9,8 @@ optional).
 
 Text output (created or dry run; `<verb>` is `anchored` or `would anchor`). The example is one
 run: row D15 on `ab012-anchor` (`names = [{ headings = true }]`; the four occurrences under
-`## Crossing` move to the new section; `note-quay` writes "Crossing" twice; N = 4 documents).
+`## Crossing` move to the new section, each differing only in `source` and the commands built
+from it, so all 4 are moves; `note-quay` writes "Crossing" twice; N = 4 documents).
 Line numbers depend on T008's fixture; its golden pins them. State after US2: the `Title …`
 line is FR-013's (T021); at US1 the output ends with the `added:` line.
 
@@ -20,7 +21,9 @@ Mention changes: 2 added (2 unlinked), 0 removed, 4 changed (4 moved: decisions 
 Title `Crossing` is a name of note-ferry#crossing (1 heading): open mentions in 1 of 4 documents.
 ```
 
-A changed pair that is not a move gets its own line; in row D18 (anchoring `reg-dec`'s `Log`):
+A changed pair that is not a move gets its own line; in row D18 (anchoring `reg-dec`'s `Log`;
+the target differs, so none of its 3 changed pairs is a move: the count line is
+`Mention changes: 0 added, 0 removed, 3 changed`, with no parenthesis):
 
 ```text
   changed: notes/quay.md:9:12 B1 reg-dec → reg-dec#log, linked → unlinked
@@ -32,8 +35,10 @@ A changed pair that is not a move gets its own line; in row D18 (anchoring `reg-
 - one `added:` line per (list, mentioned item, kind, status) group of added occurrences, with
   its count and its number of documents, and one per added element of any other list;
 - one `removed:` line per removed element;
-- one `changed:` line per changed pair that is not a move (`counts.moved`: moves are counted,
-  not listed);
+- one `changed:` line per changed pair that is not a move (a move differs only in `source`, the
+  mentioning item, and the commands built from it, `link_command` and `notlink_command`; a pair
+  that also differs in `target`, `status`, `hint` or any other member is not a move;
+  `counts.moved`: moves are counted, not listed);
 - JSON carries every element (spec FR-006, same wording);
 - the title line only with `{ headings = true }`; for a shared title:
   ``Title `Requirements` is no name: 2 headings have it.``; when common, then the two

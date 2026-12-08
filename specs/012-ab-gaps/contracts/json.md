@@ -42,8 +42,13 @@ with `"..."`, line numbers as pinned by T008's fixture. State after US2: `title_
 ```
 
 `changed` holds the pairs of one list at one place (spec FR-004) that differ in any member;
-`counts.moved` the changed pairs whose `target`, `kind`, `text` and `status` are equal (a member
-absent from both counts as equal). `list` is never `common_terms` or `common_names`: the report
+`counts.moved` the changed pairs whose only differing members are `source` (the mentioning item)
+and the commands built from it (`link_command`, `notlink_command`); a pair that also differs in
+any other member (`target`, `status`, `hint`, …) is changed but not moved (row D22's two `B3`
+pairs differ in `hint`: `changed` 2, `moved` 0); a member absent from both counts as equal. In
+the example the four pairs under `## Crossing` differ only in `source` (`note-ferry` →
+`note-ferry#crossing`) and its commands: `changed` 4, `moved` 4. `list` is never `common_terms`
+or `common_names`: the report
 leaves out those corpus-wide aggregates (spec FR-004). A malformed `plumb.notlinks` line:
 `notlinks_problems` lists it and the envelope's `complete` is `false`, exit unchanged.
 `dry_run` omitted when false; `mention_changes` absent on refusal; `title_name` absent unless
@@ -94,6 +99,7 @@ Rule codes `quiet-name.unknown`, `generated.marker`, `generated.unknown`, `ref.s
 
 ## `related`, `sections`
 
-Segment `generated: true` (omitted when false); for it `anchor_command` is `null` and
-`anchor_name_required` is absent (false), whatever the heading's derived name, and the text
-output prints no `anchor:` line (spec FR-045).
+Segment `generated: true` (`plumb_related::rank::Candidate.generated`, omitted when false); for
+it there is no `anchor_command` member (`None`) and `anchor_name_required` is absent (false),
+whatever the heading's derived name, and the text output of `plumb related` prints no `anchor:`
+line for it (spec FR-045; `plumb sections` text prints no `anchor:` line for any segment).

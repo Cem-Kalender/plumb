@@ -90,7 +90,9 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
      local keys, the whole element for ambiguous keys and names and for records;
      pairs equal in every member drop out; a pair at one place that differs in any member
      (source, target, text, status, `hint`, candidates, `other_candidates`, commands) is
-     `changed`; the rest form `added` and `removed` (data-model.md `MentionChanges`).
+     `changed`, and counted as `moved` when its only differing members are `source` and the
+     commands built from it (`link_command`, `notlink_command`); the rest form `added` and
+     `removed` (data-model.md `MentionChanges`, `MentionChangeCounts`).
 - **Not in the report**: `common_terms` and `common_names` (spec FR-004). Each element carries
   corpus-wide counts (D, N, mentions) of one item. A change inside A moves them (an occurrence
   of a term in A that a new title name consumes changes the term's D), but their before value
@@ -300,8 +302,11 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   `validate/generated.rs` (line from `CorpusDef.generated_line`).
 - **Outputs**: `Mention.generated` set in `MentionIndex::mention`; the review line in
   `review.rs`; `plumb_related::segments::Segment.generated` with `anchor_command: None`,
-  `anchor_name_required: false` and `anchor_hint: None` (no `anchor:` text line, spec FR-045);
-  `crates/plumb/src/hook/mod.rs` `post_edit` line; `guide.rs` corpus section;
+  `anchor_name_required: false` and `anchor_hint: None` (no `anchor:` text line, spec FR-045),
+  carried into `plumb_related::rank::Candidate.generated` by `Candidate::of` (the JSON of
+  `related` entries and `sections` segments);
+  `crates/plumb/src/hook/mod.rs` `post_edit` line; `guide.rs` a new `## Generated files`
+  section directly after `## What plumb's results cover`, printed only when `generated` is set;
   `draft.rs` `CORPUS_Q`.
 - **Alternatives**: inferring generated files from a header comment or folder name (rejected:
   words and conventions; Principle V); `type:` entries (rejected: generation is a file property).
