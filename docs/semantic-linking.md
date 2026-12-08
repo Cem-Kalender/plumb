@@ -121,3 +121,96 @@ common key between them.
 A retriever finds relations that share no words (the class `related` cannot see); it also
 returns look-alikes. Similarity is a reading list, never a link: every hit is judged before
 anything is written.
+
+## Evaluation
+
+The semantic layers are measured on a synthetic gold corpus, `tests/fixtures/semantic-gold/`
+(45 documents in an invented domain). Its truth set, `expected/gold.json`, was written by hand
+before the harness and is never derived from `plumb related`. It plants links of three
+classes and decoys of two:
+
+| Class | Planted as | Count |
+|---|---|---|
+| E1 | link, two or more shared rare words | 6 |
+| E2 | link, structure only: a shared key, a rare shared target or a common source; no two shared words | 5 |
+| E3 | link, meaning only: no shared word, no structure | 4 |
+| E4 | decoy: the same words with another meaning | 4 |
+| E5 | decoy: only an identical boilerplate section in common | 4 |
+
+`cargo test -p plumb --test semantic_eval -- --nocapture` prints the table and asserts the
+floors (SC-005). The layers are L0, the entries with `mention` evidence (unlinked mentions); L1,
+L0 together with the `related` list; and L2, L1 together with the embedding recipe's hits, when
+`PLUMB_EVAL_EMBEDDINGS=<file>` names a JSON list of `{"subject", "address"}` hits in rank order.
+A planted target is met by a listed section whose address (or `within`) is the target, or by any
+section of a target document.
+
+Measured with plumb 0.1.7 (the 010 branch, which is to be released as 0.1.8) with the
+distinctive-word rule:
+
+| Layer | Measure | E1 | E2 | E3 | E4 listed | E5 listed |
+|---|---|---|---|---|---|---|
+| L0 | recall@5 | 0% (0/6) | 0% (0/5) | 0% (0/4) | 0/4 | 0/4 |
+| L0 | recall@10 | 0% (0/6) | 0% (0/5) | 0% (0/4) | 0/4 | 0/4 |
+| L1 | recall@5 | 100% (6/6) | 100% (5/5) | 0% (0/4) | 4/4 | 0/4 |
+| L1 | recall@10 | 100% (6/6) | 100% (5/5) | 0% (0/4) | 4/4 | 0/4 |
+| L1 | precision@5 (recorded) | 22% (6/27) | 21% (5/24) | 0% (0/10) | | |
+| L1 | precision@10 (recorded) | 12% (6/52) | 12% (5/40) | 0% (0/10) | | |
+
+- **L0** finds nothing: the corpus has no unlinked mention, so every planted link is found by
+  `related` or not at all.
+- **Rank of the planted target** (L1, over the 11 E1 and E2 links): 10 at rank 1 and one at rank
+  2 (`proc-tower-approach`, whose structural target ties with a lexical candidate, ordered by
+  path). The mean reciprocal rank is 0.955; the floor is 0.8.
+- **Decoy order**: all four E4 decoys are listed (ranks 2 to 4), and none above the planted target
+  of its subject. The agent rejects them with `plumb notlink --related`.
+- **E5**: no boilerplate decoy is in any `lexical` top 10.
+- **E3** is not found by L0 or L1, as expected. The embedding recipe (L2) is the layer meant
+  for it.
+- **Precision** counts every listed section that is not a planted target as a miss. With one
+  planted target per subject and a full list, precision@5 cannot exceed 1/5. It is therefore
+  recorded, not asserted: the owner replaced its floor by the rank and decoy-order floors on
+  2026-12-08. Before the distinctive-word rule, the same corpus measured L1 precision@5 at 20%
+  (11/54) and precision@10 at 11% (11/100), with identical recall and ranks.
+
+**Distinctive words.** Lexical evidence needs a shared word with df² ≤ N, where df is the number
+of sections containing the word and N the number of sections. One word joins df(df − 1)/2 pairs
+of sections, so with this bound the candidates that words make grow linearly with the corpus.
+A shared word in more sections than that still adds to the score, but it cannot make a candidate
+on its own. In the gold corpus (N = 69) the bound is df ≤ 8, so function words such as `and`
+(24), `a` (20) and `of` (13) no longer make candidates. On the generated 2,000-file corpus
+(`plumb-fixtures generate --mentions`), one subject's list fell from 3,173 candidates to 29, and
+`related --all` from 959,828 pairs to 29,038.
+
+### Owner-run agent evaluation
+
+The agent loop (skill `discover`) is judged by the same truth set. The owner runs it with Claude
+only, outside CI:
+
+1. **Copy the corpus without the answers.**
+   `cp -R tests/fixtures/semantic-gold /tmp/gold && rm -rf /tmp/gold/expected /tmp/gold/README.md`,
+   then `cd /tmp/gold && git init -q && git add -A && git commit -qm base`.
+2. **Record the graph before.** `plumb --format json graph | jq -c '[.result.edges[] | {subject:
+   .from, target: .to}]' > /tmp/before.json`.
+3. **Run the agent** in `/tmp/gold` with the plumb skills installed (`plumb skill --install`).
+   Give it one prompt: "Connect these documents to the rest of the knowledge base by following
+   the skill `discover`: proc-cell-refill, note-mast-icing, bul-storm-cutoff, proc-crate-lashing,
+   note-galley-stores, note-propeller-wobble, proc-acid-stowage, bul-flare-carriage,
+   note-goat-escape, proc-tower-approach, proc-hull-varnish, note-herder-complaints,
+   proc-ballast-release, note-sickbay-log, note-recruit-mentoring." Name no candidate and no
+   class.
+4. **Collect the judgments.**
+
+   ```sh
+   plumb --format json graph | jq -c '[.result.edges[] | {subject: .from, target: .to}]' > /tmp/after.json
+   grep '"kind":"related"' plumb.notlinks | jq -s '[.[] | {subject: .from, candidate: .to}]' > /tmp/rejections.json
+   jq -n --slurpfile b /tmp/before.json --slurpfile a /tmp/after.json --slurpfile r /tmp/rejections.json \
+     '{links: ($a[0] - $b[0]), rejections: $r[0]}' > /tmp/judgments.json
+   ```
+
+5. **Score.** From the plumb repository, run `PLUMB_EVAL_JUDGMENTS=/tmp/judgments.json cargo test
+   -p plumb --test semantic_eval agent_judgments -- --nocapture`. It prints the links that hit a
+   planted target, the recall per class E1–E3, the E4 and E5 decoys linked and rejected, and the
+   rejections of planted links. A link or rejection counts in either direction.
+6. **Record** the printed numbers here with the date, the plumb version and the model.
+
+No agent run has been recorded yet.

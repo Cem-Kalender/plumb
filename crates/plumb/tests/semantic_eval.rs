@@ -794,7 +794,15 @@ fn sc005_a_corpus_change_that_loses_the_e1_targets_fails() {
 
 // ---- FR-052: an agent run's judgments ----
 
-/// Scores `PLUMB_EVAL_JUDGMENTS` (owner-run, outside CI) when set; otherwise nothing to do.
+/// A judged pair (`a`, `b`, in either order) joins the truth pair (`subject`, `target`): an
+/// agent links in whichever direction the schema asks.
+fn joins(a: &str, b: &str, subject: &str, target: &str) -> bool {
+    let m = |u: &str, v: &str| Item::of_address(u).meets(v);
+    (m(a, subject) && m(b, target)) || (m(b, subject) && m(a, target))
+}
+
+/// Scores `PLUMB_EVAL_JUDGMENTS` (owner-run, outside CI) when set; otherwise nothing to do. A
+/// link or rejection names its two ends in either order (docs/semantic-linking.md).
 #[test]
 fn agent_judgments_scored_when_present() {
     let Some(file) = std::env::var_os("PLUMB_EVAL_JUDGMENTS") else {
@@ -822,7 +830,7 @@ fn agent_judgments_scored_when_present() {
     let planted_hit = |s: &str, t: &str| {
         g.planted
             .iter()
-            .find(|p| p.subject == s && Item::of_address(t).meets(&p.target))
+            .find(|p| joins(s, t, &p.subject, &p.target))
     };
     let correct = links
         .iter()
@@ -845,7 +853,7 @@ fn agent_judgments_scored_when_present() {
             .filter(|p| {
                 links
                     .iter()
-                    .any(|(s, t)| *s == p.subject && Item::of_address(t).meets(&p.target))
+                    .any(|(s, t)| joins(s, t, &p.subject, &p.target))
             })
             .count();
         println!(
@@ -864,7 +872,7 @@ fn agent_judgments_scored_when_present() {
             .filter(|d| {
                 links
                     .iter()
-                    .any(|(s, t)| *s == d.subject && Item::of_address(t).meets(&d.candidate))
+                    .any(|(s, t)| joins(s, t, &d.subject, &d.candidate))
             })
             .count();
         let rejected = all
@@ -872,7 +880,7 @@ fn agent_judgments_scored_when_present() {
             .filter(|d| {
                 rejections
                     .iter()
-                    .any(|(s, t)| *s == d.subject && Item::of_address(t).meets(&d.candidate))
+                    .any(|(s, t)| joins(s, t, &d.subject, &d.candidate))
             })
             .count();
         println!(
