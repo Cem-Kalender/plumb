@@ -580,7 +580,7 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
 /// 011 FR-024 (research R6; contracts/cli.md "`[mentions] quiet_terms`"): the quiet terms, as
 /// written, each in backticks, joined with `, ` and ` and ` before the last; empty without any.
 fn quiet_terms_sentence(quiet: &[String]) -> String {
-    let named: Vec<String> = quiet.iter().map(|q| format!("`{q}`")).collect();
+    let named: Vec<String> = quiet.iter().map(|q| code(q)).collect();
     match named.as_slice() {
         [] => String::new(),
         [one] => format!(

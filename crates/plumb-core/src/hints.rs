@@ -108,6 +108,8 @@ pub struct SuffixIndex<'a> {
 }
 
 impl<'a> SuffixIndex<'a> {
+    /// `paths` are distinct (the caller passes the corpus file set), so each name's list is
+    /// distinct too and only needs sorting.
     pub fn new<I: IntoIterator<Item = &'a str>>(paths: I) -> SuffixIndex<'a> {
         let mut by_name: BTreeMap<&'a str, Vec<&'a str>> = BTreeMap::new();
         for p in paths {
@@ -119,7 +121,6 @@ impl<'a> SuffixIndex<'a> {
         }
         for v in by_name.values_mut() {
             v.sort_unstable();
-            v.dedup();
         }
         SuffixIndex { by_name }
     }
