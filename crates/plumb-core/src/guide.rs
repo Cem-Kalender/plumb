@@ -1188,6 +1188,22 @@ mod tests {
         assert_eq!(code("`x"), "`` `x ``");
     }
 
+    /// 011 FR-024: a quiet term with a backtick is one code span (a longer fence), not a broken
+    /// one.
+    #[test]
+    fn quiet_terms_with_backticks_stay_code_spans() {
+        assert_eq!(
+            quiet_terms_sentence(&["Batch".to_string()]),
+            " Mentions of the term `Batch` are not reported (`[mentions] quiet_terms`); it remains \
+             a defined term."
+        );
+        assert_eq!(
+            quiet_terms_sentence(&["odd`term".to_string(), "`x".to_string(), "Lot".to_string()]),
+            " Mentions of the terms ``odd`term``, `` `x `` and `Lot` are not reported (`[mentions] \
+             quiet_terms`); they remain defined terms."
+        );
+    }
+
     #[test]
     fn shell_words_are_quoted_when_needed() {
         assert_eq!(shell_word("procedure"), "procedure");
