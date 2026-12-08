@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.1.9 — spec 011: follow-ups from the 0.1.8 trial
+
+Three fixes from a trial of 0.1.8 on a real knowledge base, each one general rule.
+
+- **`plumb related` lists only relations the text does not state**
+  ([docs/semantic-linking.md](docs/semantic-linking.md)). Textual traces belong to
+  `plumb mentions`: a mention that is open (`unlinked`) or `marked` now excludes a pair exactly as
+  a declared reference between its mentioning item and its target does (both orientations; with
+  `--all`, a document pair with such a mention anywhere is never listed). The pairs left out this
+  way are counted in the new `excluded.mentioned` (text footer: `excluded: <n> linked, <n> not
+  related, <n> mentioned`); an entry counts once, as `linked`, else `notlinked`, else `mentioned`.
+  A mention recorded as not a link (`dismissed`) is no evidence at all: the pair may return,
+  ranked on other evidence only. The `mention` family is gone from the ranking (the JSON schema
+  keeps the optional member; it is never produced). In practice: decide `plumb mentions` first,
+  then use `related` for what remains. The `discover` skill says so.
+- **Suffix hints for unresolved paths** ([docs/mentions.md](docs/mentions.md#missing-files)). A
+  written path that names no file, but whose components are the trailing components of exactly
+  one corpus file other than the mentioning file (a bare file name such as `Glas.md`, or a
+  partial path such as `concepts/Glas.md`), now gets that file as its `hint` (compared whole
+  component by component, case-sensitive, after normalising `.` and `..` as a reading does).
+  When two or three files match, they are listed in the new `matches` (sorted; text: one
+  `  matches: …` line, also in the post-edit hook) and `hint` stays 0.1.8's closest path by edit
+  distance; with more than three, no suffix suggestion. Under `unresolved_paths = "finding"` the
+  `path.unresolved` finding's `suggestion` is the same `hint`; `matches` never enter a finding.
+  Advisory only: statuses, findings and exit codes are unchanged.
+- **Common terms and `[mentions] quiet_terms`**
+  ([docs/mentions.md](docs/mentions.md#common-terms)). A defined term is **common** when more
+  than √N of the N scanned documents hold an open mention of it (D² > N, the rule `related` uses
+  for words that are not distinctive). `plumb mentions` lists each in `common_terms` (`term`,
+  `defined_in`, `documents`, `scanned`, `mentions`; a narrowed or `--touched` run counts over the
+  whole corpus and lists only terms with an open mention in its result) and, in text, one line
+  per term followed by the `quiet_terms = [...]` line to put in the `[mentions]` table. Advisory:
+  plumb never quiets a term on its own. The new optional `[mentions] quiet_terms = ["<term>",
+  ...]` (needs `[mentions] terms`; matched as declared terms are, ignoring case and whitespace)
+  makes a term produce no mentions in any status while it stays a defined term for every other
+  rule. A value that is not a list of strings, a list without `terms`, an empty entry or a term
+  listed twice is a schema error (exit 3); a listed term no document declares is the new
+  validation error `quiet-term.unknown` at the `quiet_terms` line of plumb.toml, with the closest
+  declared term as suggestion. `plumb guide` names the quiet terms when there are any.
+- **JSON Schemas** (format 1, additive): `related` gains `excluded.mentioned`; `mentions` gains
+  `unresolved_paths[].matches`, `common_terms` and `config.quiet_terms`; every schema that
+  enumerates rule codes gains `quiet-term.unknown`. **Fix**: members omitted from the output when
+  empty or zero (008's `ambiguous_paths`, `unresolved_paths` and their counts, `notlinks_problems`,
+  `anchor_name_required` and the new members) were listed as `required`, so a strict validator
+  rejected normal output; they are optional now, and a test keeps every such member optional.
+- **MCP**: the `mentions` tool's guidance explains `hint`, `matches` and common terms.
+- **Compatibility**: exit codes are unchanged. Output differs from 0.1.8's, apart from the version
+  string, only in `related` (the pairs mentions now exclude, `excluded.mentioned`, no `mention`
+  family), in unresolved-path hints that a single suffix match replaces and their `matches` (in
+  `mentions`, the post-edit hook and the strict `path.unresolved` suggestion), in `common_terms`
+  for schemas with `[mentions] terms`, in the `discover` skill body and in the MCP guidance
+  text. A schema without `quiet_terms` reads as before; plumb 0.1.8 and earlier reject
+  `quiet_terms` as an unknown key, so upgrade every plumb that reads the repository before
+  adding it.
+- Generated hook and MCP commands carry `--expect-version 0.1.9`: after upgrading, run
+  `plumb plugin` (with your `--host` options) again and commit the result, and run
+  `plumb skill --install` again (`plumb skill --install --check` exits 1 until then).
+
 ## 0.1.8 — spec 010: semantic linking
 
 plumb still never infers a reference: these commands rank where to read and give sections an

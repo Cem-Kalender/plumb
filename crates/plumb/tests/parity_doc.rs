@@ -99,7 +99,7 @@ fn every_gap_appears_in_the_pointer_block() {
     let req = plumb::hook::hosts::FileRequest {
         schema: &schema,
         root: "kb",
-        version: "0.1.8",
+        version: "0.1.9",
         layout: plumb_core::plugin::Layout::Plugin,
         out: plumb_core::plugin::DEFAULT_OUT,
         project: false,

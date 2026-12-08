@@ -5,7 +5,7 @@ members = ["crates/plumb-core", "crates/plumb", "crates/plumb-fixtures", "crates
 [workspace.package]
 edition = "2024"
 license = "MIT OR Apache-2.0"
-version = "0.1.8"
+version = "0.1.9"
 
 [workspace.dependencies]
 # Reasons for each dependency: specs/001-plumb-consistency-cli/research.md R17.

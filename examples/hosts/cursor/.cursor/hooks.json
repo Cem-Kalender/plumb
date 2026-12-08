@@ -3,7 +3,7 @@
   "hooks": {
     "stop": [
       {
-        "command": "plumb --expect-version 0.1.8 --root \"kb\" hook cursor stop",
+        "command": "plumb --expect-version 0.1.9 --root \"kb\" hook cursor stop",
         "timeout": 60,
         "loop_limit": 5
       }

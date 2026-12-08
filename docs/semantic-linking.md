@@ -163,7 +163,7 @@ embedding recipe's hits, when `PLUMB_EVAL_EMBEDDINGS=<file>` names a JSON list o
 A planted target is met by a listed section whose address (or `within`) is the target, or by any
 section of a target document.
 
-Measured with plumb 0.1.9 (the 011 branch: mentions exclude, the `mention` family removed),
+Measured with plumb 0.1.9 (mentions exclude a pair, the `mention` family removed),
 with the distinctive-word rule; every number equals 0.1.8's (the gold corpus has no unlinked
 mention, and no `related` entry had `mention` evidence):
 
