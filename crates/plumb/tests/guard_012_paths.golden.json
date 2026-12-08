@@ -1,0 +1,4559 @@
+{
+  "ack-expiry/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "ack-prune/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "acks-union-merge/conflict": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "acks-union-merge/duplicate": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "acks-union-merge/header-misplaced": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "acks-union-merge/malformed": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "acks-union-merge/unsorted": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "constraints": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "coverage-containment": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "cycles": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "deleted-target": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "draft-schema/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "draft-schema/drafts": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "entries": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "entries-errors": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "escalate-s5/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "followups-paths": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": [
+      {
+        "path": "notes/index.md",
+        "line": 7,
+        "column": 9,
+        "source": "doc-index",
+        "text": "Glas.md",
+        "status": "open",
+        "hint": "docs/concepts/Glas.md",
+        "notlink_command": "plumb notlink doc-index path: --text Glas.md --reason '<why>'"
+      },
+      {
+        "path": "notes/index.md",
+        "line": 8,
+        "column": 7,
+        "source": "doc-index",
+        "text": "Eis.md",
+        "status": "open",
+        "hint": "a/Eis.md",
+        "matches": [
+          "a/Eis.md",
+          "b/Eis.md"
+        ],
+        "notlink_command": "plumb notlink doc-index path: --text Eis.md --reason '<why>'"
+      },
+      {
+        "path": "notes/index.md",
+        "line": 9,
+        "column": 8,
+        "source": "doc-index",
+        "text": "Kalk.md",
+        "status": "open",
+        "hint": "a/Kalk.md",
+        "notlink_command": "plumb notlink doc-index path: --text Kalk.md --reason '<why>'"
+      },
+      {
+        "path": "notes/index.md",
+        "line": 10,
+        "column": 8,
+        "source": "doc-index",
+        "text": "Moors.md",
+        "status": "open",
+        "hint": "Moor.md",
+        "notlink_command": "plumb notlink doc-index path: --text Moors.md --reason '<why>'"
+      },
+      {
+        "path": "notes/index.md",
+        "line": 11,
+        "column": 8,
+        "source": "doc-index",
+        "text": "Torf.md",
+        "status": "dismissed",
+        "hint": "docs/Torf.md",
+        "notlink_command": "plumb notlink doc-index path: --text Torf.md --reason '<why>'"
+      }
+    ]
+  },
+  "followups-terms": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "followups-terms-errors/duplicate": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "followups-terms-errors/empty-entry": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "followups-terms-errors/not-a-list": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "followups-terms-errors/undeclared": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "followups-terms-errors/without-terms": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "guide/changed": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "guide/decision-rules": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "guide/decision-rules/no-hard": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "guide/example": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "guide/kinds": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "guide/mentions": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "harness-smoke": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "heading-levels": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "hooks/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "hooks/changes/invalid-schema/files": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "hooks-broken/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "impact-cycles": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "impact-errors": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "impact-graph": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "impact-via": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "instruction-files": {
+    "entries": [
+      {
+        "path": "CLAUDE.md",
+        "line": 8,
+        "column": 7,
+        "source": "agent-claude",
+        "target": "def-register",
+        "kind": "path",
+        "text": "definitions/register.md",
+        "status": "unlinked",
+        "ref_type": null,
+        "link_command": "plumb link agent-claude '<requires|see-also|uses-term>' def-register",
+        "marker": "<!-- plumb:mention def-register -->",
+        "notlink_command": "plumb notlink agent-claude def-register --text definitions/register.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 13,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "rule-retention",
+        "kind": "path",
+        "text": "rules/retention.md",
+        "status": "unlinked",
+        "ref_type": null,
+        "link_command": "plumb link agent-claude#layout '<requires|see-also|uses-term>' rule-retention",
+        "marker": "<!-- plumb:mention rule-retention -->",
+        "notlink_command": "plumb notlink agent-claude#layout rule-retention --text rules/retention.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 14,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "agent-agents",
+        "kind": "path",
+        "text": "AGENTS.md",
+        "status": "unlinked",
+        "ref_type": null,
+        "link_command": "plumb link agent-claude#layout '<requires|see-also|uses-term>' agent-agents",
+        "marker": "<!-- plumb:mention agent-agents -->",
+        "notlink_command": "plumb notlink agent-claude#layout agent-agents --text AGENTS.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "invoicing": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "lock-lifecycle/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "lock-merge/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "managed-block-broken": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "markers-in-code": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-basic": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": [
+      {
+        "path": "procedures/one.md",
+        "line": 28,
+        "column": 13,
+        "source": "proc-one#step-1",
+        "text": "rule-alpha.md",
+        "status": "open",
+        "hint": "rules/alpha.md",
+        "notlink_command": "plumb notlink proc-one#step-1 path: --text rule-alpha.md --reason '<why>'"
+      }
+    ]
+  },
+  "mentions-markers": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-names": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/bad-case": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/duplicate-name-field": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/duplicate-name-table": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/empty-scope": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/reserved-name": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/terms-without-terms": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/unknown-field": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/unknown-key": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/unknown-name-key": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/unknown-ref-type": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/unknown-scope-type": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "mentions-schema-errors/valid": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "moved-files": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "moved-sections": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "names-scoped": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "new-root-dir": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "nist-slice": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "nist-slice-wrong-enhances": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "notlinks-basic": {
+    "entries": [
+      {
+        "path": "policies/access.md",
+        "line": 12,
+        "column": 26,
+        "source": "policies-access#scope",
+        "target": "def-ledger",
+        "kind": "path",
+        "text": "../definitions/ledger.md",
+        "status": "dismissed",
+        "ref_type": "see-also",
+        "link_command": "plumb link policies-access#scope see-also def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink policies-access#scope def-ledger --text ../definitions/ledger.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "notlinks-malformed": {
+    "entries": [
+      {
+        "path": "policies/access.md",
+        "line": 12,
+        "column": 26,
+        "source": "policies-access#scope",
+        "target": "def-ledger",
+        "kind": "path",
+        "text": "../definitions/ledger.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link policies-access#scope see-also def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink policies-access#scope def-ledger --text ../definitions/ledger.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "notlinks-union-merge": {
+    "entries": [
+      {
+        "path": "policies/access.md",
+        "line": 12,
+        "column": 26,
+        "source": "policies-access#scope",
+        "target": "def-ledger",
+        "kind": "path",
+        "text": "../definitions/ledger.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link policies-access#scope see-also def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink policies-access#scope def-ledger --text ../definitions/ledger.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/empty-scope": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/entries-key-alphabet": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/invalid-name": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/invalid-pattern": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/invalid-value": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/missing-description": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/missing-key": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/pattern-matches-empty": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/unknown-doc-type": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/unknown-key": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "numbering-schema-errors/unknown-register": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "onboarding": {
+    "entries": [
+      {
+        "path": "AGENTS.md",
+        "line": 13,
+        "column": 4,
+        "source": "agent-agents#layout",
+        "target": "register-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-agents#layout see-also register-decisions",
+        "marker": "<!-- plumb:mention register-decisions -->",
+        "notlink_command": "plumb notlink agent-agents#layout register-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "AGENTS.md",
+        "line": 14,
+        "column": 4,
+        "source": "agent-agents#layout",
+        "target": "def-conduct-review-0249",
+        "kind": "path",
+        "text": "definitions/conduct-review-0249.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-agents#layout see-also def-conduct-review-0249",
+        "marker": "<!-- plumb:mention def-conduct-review-0249 -->",
+        "notlink_command": "plumb notlink agent-agents#layout def-conduct-review-0249 --text definitions/conduct-review-0249.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "AGENTS.md",
+        "line": 15,
+        "column": 4,
+        "source": "agent-agents#layout",
+        "target": "proc-training-risk-0123",
+        "kind": "path",
+        "text": "procedures/training-risk-0123.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-agents#layout see-also proc-training-risk-0123",
+        "marker": "<!-- plumb:mention proc-training-risk-0123 -->",
+        "notlink_command": "plumb notlink agent-agents#layout proc-training-risk-0123 --text procedures/training-risk-0123.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "AGENTS.md",
+        "line": 16,
+        "column": 4,
+        "source": "agent-agents#layout",
+        "target": "proc-contract-conduct-0206",
+        "kind": "path",
+        "text": "/procedures/contract-conduct-0206.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-agents#layout see-also proc-contract-conduct-0206",
+        "marker": "<!-- plumb:mention proc-contract-conduct-0206 -->",
+        "notlink_command": "plumb notlink agent-agents#layout proc-contract-conduct-0206 --text /procedures/contract-conduct-0206.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "AGENTS.md",
+        "line": 17,
+        "column": 24,
+        "source": "agent-agents#layout",
+        "target": "proc-incident-travel-0205#step-1",
+        "kind": "path",
+        "text": "procedures/incident-travel-0205.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-agents#layout see-also proc-incident-travel-0205#step-1",
+        "marker": "<!-- plumb:mention proc-incident-travel-0205#step-1 -->",
+        "notlink_command": "plumb notlink agent-agents#layout proc-incident-travel-0205#step-1 --text procedures/incident-travel-0205.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "AGENTS.md",
+        "line": 18,
+        "column": 4,
+        "source": "agent-agents#layout",
+        "target": "proc-audit-review-0140",
+        "kind": "path",
+        "text": "procedures/audit-review-0140.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-agents#layout see-also proc-audit-review-0140",
+        "marker": "<!-- plumb:mention proc-audit-review-0140 -->",
+        "notlink_command": "plumb notlink agent-agents#layout proc-audit-review-0140 --text procedures/audit-review-0140.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "AGENTS.md",
+        "line": 19,
+        "column": 4,
+        "source": "agent-agents#layout",
+        "target": "proc-export-change-0172",
+        "kind": "path",
+        "text": "procedures/export-change-0172.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-agents#layout see-also proc-export-change-0172",
+        "marker": "<!-- plumb:mention proc-export-change-0172 -->",
+        "notlink_command": "plumb notlink agent-agents#layout proc-export-change-0172 --text procedures/export-change-0172.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 13,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "register-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also register-decisions",
+        "marker": "<!-- plumb:mention register-decisions -->",
+        "notlink_command": "plumb notlink agent-claude#layout register-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 14,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "proc-vendor-safety-0194",
+        "kind": "path",
+        "text": "procedures/vendor-safety-0194.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also proc-vendor-safety-0194",
+        "marker": "<!-- plumb:mention proc-vendor-safety-0194 -->",
+        "notlink_command": "plumb notlink agent-claude#layout proc-vendor-safety-0194 --text procedures/vendor-safety-0194.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 15,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "proc-training-release-0186",
+        "kind": "path",
+        "text": "procedures/training-release-0186.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also proc-training-release-0186",
+        "marker": "<!-- plumb:mention proc-training-release-0186 -->",
+        "notlink_command": "plumb notlink agent-claude#layout proc-training-release-0186 --text procedures/training-release-0186.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 16,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "rule-expense-quality-0032",
+        "kind": "path",
+        "text": "/rules/expense-quality-0032.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also rule-expense-quality-0032",
+        "marker": "<!-- plumb:mention rule-expense-quality-0032 -->",
+        "notlink_command": "plumb notlink agent-claude#layout rule-expense-quality-0032 --text /rules/expense-quality-0032.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 17,
+        "column": 24,
+        "source": "agent-claude#layout",
+        "target": "proc-change-training-0128#step-1",
+        "kind": "path",
+        "text": "procedures/change-training-0128.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also proc-change-training-0128#step-1",
+        "marker": "<!-- plumb:mention proc-change-training-0128#step-1 -->",
+        "notlink_command": "plumb notlink agent-claude#layout proc-change-training-0128#step-1 --text procedures/change-training-0128.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 18,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "policies-incident-release-0017",
+        "kind": "path",
+        "text": "policies/incident-release-0017.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also policies-incident-release-0017",
+        "marker": "<!-- plumb:mention policies-incident-release-0017 -->",
+        "notlink_command": "plumb notlink agent-claude#layout policies-incident-release-0017 --text policies/incident-release-0017.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 19,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "def-invoice-release-0220",
+        "kind": "path",
+        "text": "definitions/invoice-release-0220.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also def-invoice-release-0220",
+        "marker": "<!-- plumb:mention def-invoice-release-0220 -->",
+        "notlink_command": "plumb notlink agent-claude#layout def-invoice-release-0220 --text definitions/invoice-release-0220.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 20,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "rule-supplier-supplier-0092",
+        "kind": "path",
+        "text": "/rules/supplier-supplier-0092.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also rule-supplier-supplier-0092",
+        "marker": "<!-- plumb:mention rule-supplier-supplier-0092 -->",
+        "notlink_command": "plumb notlink agent-claude#layout rule-supplier-supplier-0092 --text /rules/supplier-supplier-0092.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 21,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "def-review-tax-0261",
+        "kind": "path",
+        "text": "definitions/review-tax-0261.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also def-review-tax-0261",
+        "marker": "<!-- plumb:mention def-review-tax-0261 -->",
+        "notlink_command": "plumb notlink agent-claude#layout def-review-tax-0261 --text definitions/review-tax-0261.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 22,
+        "column": 24,
+        "source": "agent-claude#layout",
+        "target": "rule-invoice-expense-0051",
+        "kind": "path",
+        "text": "rules/invoice-expense-0051.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also rule-invoice-expense-0051",
+        "marker": "<!-- plumb:mention rule-invoice-expense-0051 -->",
+        "notlink_command": "plumb notlink agent-claude#layout rule-invoice-expense-0051 --text rules/invoice-expense-0051.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "GEMINI.md",
+        "line": 13,
+        "column": 4,
+        "source": "agent-gemini#layout",
+        "target": "register-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-gemini#layout see-also register-decisions",
+        "marker": "<!-- plumb:mention register-decisions -->",
+        "notlink_command": "plumb notlink agent-gemini#layout register-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "GEMINI.md",
+        "line": 14,
+        "column": 4,
+        "source": "agent-gemini#layout",
+        "target": "proc-approval-export-0129",
+        "kind": "path",
+        "text": "procedures/approval-export-0129.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-gemini#layout see-also proc-approval-export-0129",
+        "marker": "<!-- plumb:mention proc-approval-export-0129 -->",
+        "notlink_command": "plumb notlink agent-gemini#layout proc-approval-export-0129 --text procedures/approval-export-0129.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "GEMINI.md",
+        "line": 15,
+        "column": 4,
+        "source": "agent-gemini#layout",
+        "target": "def-vendor-leave-0223",
+        "kind": "path",
+        "text": "definitions/vendor-leave-0223.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-gemini#layout see-also def-vendor-leave-0223",
+        "marker": "<!-- plumb:mention def-vendor-leave-0223 -->",
+        "notlink_command": "plumb notlink agent-gemini#layout def-vendor-leave-0223 --text definitions/vendor-leave-0223.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "GEMINI.md",
+        "line": 16,
+        "column": 4,
+        "source": "agent-gemini#layout",
+        "target": "proc-payment-backup-0138",
+        "kind": "path",
+        "text": "/procedures/payment-backup-0138.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-gemini#layout see-also proc-payment-backup-0138",
+        "marker": "<!-- plumb:mention proc-payment-backup-0138 -->",
+        "notlink_command": "plumb notlink agent-gemini#layout proc-payment-backup-0138 --text /procedures/payment-backup-0138.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "GEMINI.md",
+        "line": 17,
+        "column": 24,
+        "source": "agent-gemini#layout",
+        "target": "rule-incident-access-0107#s-1",
+        "kind": "path",
+        "text": "rules/incident-access-0107.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-gemini#layout see-also rule-incident-access-0107#s-1",
+        "marker": "<!-- plumb:mention rule-incident-access-0107#s-1 -->",
+        "notlink_command": "plumb notlink agent-gemini#layout rule-incident-access-0107#s-1 --text rules/incident-access-0107.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "GEMINI.md",
+        "line": 18,
+        "column": 4,
+        "source": "agent-gemini#layout",
+        "target": "rule-access-asset-0096",
+        "kind": "path",
+        "text": "rules/access-asset-0096.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-gemini#layout see-also rule-access-asset-0096",
+        "marker": "<!-- plumb:mention rule-access-asset-0096 -->",
+        "notlink_command": "plumb notlink agent-gemini#layout rule-access-asset-0096 --text rules/access-asset-0096.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "GEMINI.md",
+        "line": 19,
+        "column": 4,
+        "source": "agent-gemini#layout",
+        "target": "proc-invoice-approval-0126",
+        "kind": "path",
+        "text": "procedures/invoice-approval-0126.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-gemini#layout see-also proc-invoice-approval-0126",
+        "marker": "<!-- plumb:mention proc-invoice-approval-0126 -->",
+        "notlink_command": "plumb notlink agent-gemini#layout proc-invoice-approval-0126 --text procedures/invoice-approval-0126.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "GEMINI.md",
+        "line": 20,
+        "column": 4,
+        "source": "agent-gemini#layout",
+        "target": "def-invoice-asset-0265",
+        "kind": "path",
+        "text": "/definitions/invoice-asset-0265.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-gemini#layout see-also def-invoice-asset-0265",
+        "marker": "<!-- plumb:mention def-invoice-asset-0265 -->",
+        "notlink_command": "plumb notlink agent-gemini#layout def-invoice-asset-0265 --text /definitions/invoice-asset-0265.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/access-budget-0241.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-access-budget-0241#definition",
+        "target": "rule-risk-change-0065",
+        "kind": "path",
+        "text": "rules/risk-change-0065.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-access-budget-0241#definition see-also rule-risk-change-0065",
+        "marker": "<!-- plumb:mention rule-risk-change-0065 -->",
+        "notlink_command": "plumb notlink def-access-budget-0241#definition rule-risk-change-0065 --text rules/risk-change-0065.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/access-privacy-0260.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-access-privacy-0260#definition",
+        "target": "rule-backup-reporting-0029",
+        "kind": "path",
+        "text": "rules/backup-reporting-0029.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-access-privacy-0260#definition see-also rule-backup-reporting-0029",
+        "marker": "<!-- plumb:mention rule-backup-reporting-0029 -->",
+        "notlink_command": "plumb notlink def-access-privacy-0260#definition rule-backup-reporting-0029 --text rules/backup-reporting-0029.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/audit-conduct-0254.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-audit-conduct-0254#definition",
+        "target": "rule-expense-customer-0047",
+        "kind": "path",
+        "text": "rules/expense-customer-0047.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-audit-conduct-0254#definition see-also rule-expense-customer-0047",
+        "marker": "<!-- plumb:mention rule-expense-customer-0047 -->",
+        "notlink_command": "plumb notlink def-audit-conduct-0254#definition rule-expense-customer-0047 --text rules/expense-customer-0047.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/audit-travel-0224.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-audit-travel-0224#definition",
+        "target": "proc-risk-training-0127",
+        "kind": "path",
+        "text": "procedures/risk-training-0127.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-audit-travel-0224#definition see-also proc-risk-training-0127",
+        "marker": "<!-- plumb:mention proc-risk-training-0127 -->",
+        "notlink_command": "plumb notlink def-audit-travel-0224#definition proc-risk-training-0127 --text procedures/risk-training-0127.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/audit-travel-0251.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-audit-travel-0251#definition",
+        "target": "rule-invoice-expense-0051",
+        "kind": "path",
+        "text": "rules/invoice-expense-0051.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-audit-travel-0251#definition see-also rule-invoice-expense-0051",
+        "marker": "<!-- plumb:mention rule-invoice-expense-0051 -->",
+        "notlink_command": "plumb notlink def-audit-travel-0251#definition rule-invoice-expense-0051 --text rules/invoice-expense-0051.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/backup-risk-0237.md",
+        "line": 17,
+        "column": 28,
+        "source": "def-backup-risk-0237#definition",
+        "target": "rule-supplier-invoice-0062",
+        "kind": "path",
+        "text": "../rules/supplier-invoice-0062.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-backup-risk-0237#definition see-also rule-supplier-invoice-0062",
+        "marker": "<!-- plumb:mention rule-supplier-invoice-0062 -->",
+        "notlink_command": "plumb notlink def-backup-risk-0237#definition rule-supplier-invoice-0062 --text ../rules/supplier-invoice-0062.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/backup-vendor-0263.md",
+        "line": 23,
+        "column": 28,
+        "source": "def-backup-vendor-0263#definition",
+        "target": "policies-leave-vendor-0019",
+        "kind": "path",
+        "text": "../policies/leave-vendor-0019.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-backup-vendor-0263#definition see-also policies-leave-vendor-0019",
+        "marker": "<!-- plumb:mention policies-leave-vendor-0019 -->",
+        "notlink_command": "plumb notlink def-backup-vendor-0263#definition policies-leave-vendor-0019 --text ../policies/leave-vendor-0019.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/budget-travel-0232.md",
+        "line": 23,
+        "column": 25,
+        "source": "def-budget-travel-0232#definition",
+        "target": "rule-training-incident-0093",
+        "kind": "path",
+        "text": "rules/training-incident-0093.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-budget-travel-0232#definition see-also rule-training-incident-0093",
+        "marker": "<!-- plumb:mention rule-training-incident-0093 -->",
+        "notlink_command": "plumb notlink def-budget-travel-0232#definition rule-training-incident-0093 --text rules/training-incident-0093.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/change-conduct-0238.md",
+        "line": 22,
+        "column": 28,
+        "source": "def-change-conduct-0238#definition",
+        "target": "proc-purchase-contract-0118",
+        "kind": "path",
+        "text": "../procedures/purchase-contract-0118.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-change-conduct-0238#definition see-also proc-purchase-contract-0118",
+        "marker": "<!-- plumb:mention proc-purchase-contract-0118 -->",
+        "notlink_command": "plumb notlink def-change-conduct-0238#definition proc-purchase-contract-0118 --text ../procedures/purchase-contract-0118.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/change-vendor-0252.md",
+        "line": 17,
+        "column": 28,
+        "source": "def-change-vendor-0252#definition",
+        "target": "proc-purchase-contract-0131",
+        "kind": "path",
+        "text": "../procedures/purchase-contract-0131.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-change-vendor-0252#definition see-also proc-purchase-contract-0131",
+        "marker": "<!-- plumb:mention proc-purchase-contract-0131 -->",
+        "notlink_command": "plumb notlink def-change-vendor-0252#definition proc-purchase-contract-0131 --text ../procedures/purchase-contract-0131.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/conduct-review-0249.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-conduct-review-0249#definition",
+        "target": "proc-payroll-security-0161",
+        "kind": "path",
+        "text": "procedures/payroll-security-0161.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-conduct-review-0249#definition see-also proc-payroll-security-0161",
+        "marker": "<!-- plumb:mention proc-payroll-security-0161 -->",
+        "notlink_command": "plumb notlink def-conduct-review-0249#definition proc-payroll-security-0161 --text procedures/payroll-security-0161.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/contract-asset-0255.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-contract-asset-0255#definition",
+        "target": "proc-incident-release-0115",
+        "kind": "path",
+        "text": "procedures/incident-release-0115.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-contract-asset-0255#definition see-also proc-incident-release-0115",
+        "marker": "<!-- plumb:mention proc-incident-release-0115 -->",
+        "notlink_command": "plumb notlink def-contract-asset-0255#definition proc-incident-release-0115 --text procedures/incident-release-0115.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/contract-retention-0233.md",
+        "line": 17,
+        "column": 28,
+        "source": "def-contract-retention-0233#definition",
+        "target": "proc-training-risk-0123",
+        "kind": "path",
+        "text": "../procedures/training-risk-0123.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-contract-retention-0233#definition see-also proc-training-risk-0123",
+        "marker": "<!-- plumb:mention proc-training-risk-0123 -->",
+        "notlink_command": "plumb notlink def-contract-retention-0233#definition proc-training-risk-0123 --text ../procedures/training-risk-0123.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/contract-security-0264.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-contract-security-0264#definition",
+        "target": "proc-export-change-0172",
+        "kind": "path",
+        "text": "procedures/export-change-0172.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-contract-security-0264#definition see-also proc-export-change-0172",
+        "marker": "<!-- plumb:mention proc-export-change-0172 -->",
+        "notlink_command": "plumb notlink def-contract-security-0264#definition proc-export-change-0172 --text procedures/export-change-0172.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/contract-supplier-0225.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-contract-supplier-0225#definition",
+        "target": "proc-access-retention-0135",
+        "kind": "path",
+        "text": "procedures/access-retention-0135.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-contract-supplier-0225#definition see-also proc-access-retention-0135",
+        "marker": "<!-- plumb:mention proc-access-retention-0135 -->",
+        "notlink_command": "plumb notlink def-contract-supplier-0225#definition proc-access-retention-0135 --text procedures/access-retention-0135.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/customer-supplier-0226.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-customer-supplier-0226#definition",
+        "target": "rule-export-incident-0078",
+        "kind": "path",
+        "text": "rules/export-incident-0078.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-customer-supplier-0226#definition see-also rule-export-incident-0078",
+        "marker": "<!-- plumb:mention rule-export-incident-0078 -->",
+        "notlink_command": "plumb notlink def-customer-supplier-0226#definition rule-export-incident-0078 --text rules/export-incident-0078.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/expense-reporting-0229.md",
+        "line": 21,
+        "column": 25,
+        "source": "def-expense-reporting-0229#definition",
+        "target": "proc-audit-review-0140",
+        "kind": "path",
+        "text": "procedures/audit-review-0140.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-expense-reporting-0229#definition see-also proc-audit-review-0140",
+        "marker": "<!-- plumb:mention proc-audit-review-0140 -->",
+        "notlink_command": "plumb notlink def-expense-reporting-0229#definition proc-audit-review-0140 --text procedures/audit-review-0140.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/export-vendor-0256.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-export-vendor-0256#definition",
+        "target": "policies-risk-security-0009",
+        "kind": "path",
+        "text": "policies/risk-security-0009.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-export-vendor-0256#definition see-also policies-risk-security-0009",
+        "marker": "<!-- plumb:mention policies-risk-security-0009 -->",
+        "notlink_command": "plumb notlink def-export-vendor-0256#definition policies-risk-security-0009 --text policies/risk-security-0009.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/incident-risk-0268.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-incident-risk-0268#definition",
+        "target": "proc-payment-invoice-0187",
+        "kind": "path",
+        "text": "procedures/payment-invoice-0187.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-incident-risk-0268#definition see-also proc-payment-invoice-0187",
+        "marker": "<!-- plumb:mention proc-payment-invoice-0187 -->",
+        "notlink_command": "plumb notlink def-incident-risk-0268#definition proc-payment-invoice-0187 --text procedures/payment-invoice-0187.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/invoice-asset-0265.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-invoice-asset-0265#definition",
+        "target": "rule-audit-supplier-0071",
+        "kind": "path",
+        "text": "rules/audit-supplier-0071.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-invoice-asset-0265#definition see-also rule-audit-supplier-0071",
+        "marker": "<!-- plumb:mention rule-audit-supplier-0071 -->",
+        "notlink_command": "plumb notlink def-invoice-asset-0265#definition rule-audit-supplier-0071 --text rules/audit-supplier-0071.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/invoice-leave-0248.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-invoice-leave-0248#definition",
+        "target": "proc-review-review-0207",
+        "kind": "path",
+        "text": "procedures/review-review-0207.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-invoice-leave-0248#definition see-also proc-review-review-0207",
+        "marker": "<!-- plumb:mention proc-review-review-0207 -->",
+        "notlink_command": "plumb notlink def-invoice-leave-0248#definition proc-review-review-0207 --text procedures/review-review-0207.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/invoice-release-0220.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-invoice-release-0220#definition",
+        "target": "policies-reporting-retention-0006",
+        "kind": "path",
+        "text": "policies/reporting-retention-0006.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-invoice-release-0220#definition see-also policies-reporting-retention-0006",
+        "marker": "<!-- plumb:mention policies-reporting-retention-0006 -->",
+        "notlink_command": "plumb notlink def-invoice-release-0220#definition policies-reporting-retention-0006 --text policies/reporting-retention-0006.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/invoice-risk-0227.md",
+        "line": 17,
+        "column": 28,
+        "source": "def-invoice-risk-0227#definition",
+        "target": "rule-expense-safety-0097#s-1",
+        "kind": "path",
+        "text": "../rules/expense-safety-0097.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-invoice-risk-0227#definition see-also rule-expense-safety-0097#s-1",
+        "marker": "<!-- plumb:mention rule-expense-safety-0097#s-1 -->",
+        "notlink_command": "plumb notlink def-invoice-risk-0227#definition rule-expense-safety-0097#s-1 --text ../rules/expense-safety-0097.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/payment-release-0259.md",
+        "line": 23,
+        "column": 25,
+        "source": "def-payment-release-0259#definition",
+        "target": "rule-incident-access-0107",
+        "kind": "path",
+        "text": "rules/incident-access-0107.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-payment-release-0259#definition see-also rule-incident-access-0107",
+        "marker": "<!-- plumb:mention rule-incident-access-0107 -->",
+        "notlink_command": "plumb notlink def-payment-release-0259#definition rule-incident-access-0107 --text rules/incident-access-0107.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/payment-risk-0243.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-payment-risk-0243#definition",
+        "target": "rule-release-expense-0035",
+        "kind": "path",
+        "text": "rules/release-expense-0035.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-payment-risk-0243#definition see-also rule-release-expense-0035",
+        "marker": "<!-- plumb:mention rule-release-expense-0035 -->",
+        "notlink_command": "plumb notlink def-payment-risk-0243#definition rule-release-expense-0035 --text rules/release-expense-0035.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/payment-supplier-0234.md",
+        "line": 17,
+        "column": 28,
+        "source": "def-payment-supplier-0234#definition",
+        "target": "rule-budget-travel-0086",
+        "kind": "path",
+        "text": "../rules/budget-travel-0086.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-payment-supplier-0234#definition see-also rule-budget-travel-0086",
+        "marker": "<!-- plumb:mention rule-budget-travel-0086 -->",
+        "notlink_command": "plumb notlink def-payment-supplier-0234#definition rule-budget-travel-0086 --text ../rules/budget-travel-0086.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/payroll-travel-0262.md",
+        "line": 20,
+        "column": 28,
+        "source": "def-payroll-travel-0262#definition",
+        "target": "rule-customer-export-0080",
+        "kind": "path",
+        "text": "../rules/customer-export-0080.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-payroll-travel-0262#definition see-also rule-customer-export-0080",
+        "marker": "<!-- plumb:mention rule-customer-export-0080 -->",
+        "notlink_command": "plumb notlink def-payroll-travel-0262#definition rule-customer-export-0080 --text ../rules/customer-export-0080.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/purchase-incident-0270.md",
+        "line": 22,
+        "column": 25,
+        "source": "def-purchase-incident-0270#definition",
+        "target": "proc-tax-contract-0151",
+        "kind": "path",
+        "text": "procedures/tax-contract-0151.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-purchase-incident-0270#definition see-also proc-tax-contract-0151",
+        "marker": "<!-- plumb:mention proc-tax-contract-0151 -->",
+        "notlink_command": "plumb notlink def-purchase-incident-0270#definition proc-tax-contract-0151 --text procedures/tax-contract-0151.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/purchase-payment-0230.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-purchase-payment-0230#definition",
+        "target": "proc-reporting-incident-0208",
+        "kind": "path",
+        "text": "procedures/reporting-incident-0208.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-purchase-payment-0230#definition see-also proc-reporting-incident-0208",
+        "marker": "<!-- plumb:mention proc-reporting-incident-0208 -->",
+        "notlink_command": "plumb notlink def-purchase-payment-0230#definition proc-reporting-incident-0208 --text procedures/reporting-incident-0208.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/review-payment-0250.md",
+        "line": 17,
+        "column": 28,
+        "source": "def-review-payment-0250#definition",
+        "target": "rule-contract-vendor-0103#s-3",
+        "kind": "path",
+        "text": "../rules/contract-vendor-0103.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-review-payment-0250#definition see-also rule-contract-vendor-0103#s-3",
+        "marker": "<!-- plumb:mention rule-contract-vendor-0103#s-3 -->",
+        "notlink_command": "plumb notlink def-review-payment-0250#definition rule-contract-vendor-0103#s-3 --text ../rules/contract-vendor-0103.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/review-tax-0261.md",
+        "line": 23,
+        "column": 25,
+        "source": "def-review-tax-0261#definition",
+        "target": "rule-supplier-audit-0069",
+        "kind": "path",
+        "text": "rules/supplier-audit-0069.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-review-tax-0261#definition see-also rule-supplier-audit-0069",
+        "marker": "<!-- plumb:mention rule-supplier-audit-0069 -->",
+        "notlink_command": "plumb notlink def-review-tax-0261#definition rule-supplier-audit-0069 --text rules/supplier-audit-0069.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/risk-incident-0217.md",
+        "line": 18,
+        "column": 25,
+        "source": "def-risk-incident-0217#definition",
+        "target": "proc-approval-payment-0134",
+        "kind": "path",
+        "text": "procedures/approval-payment-0134.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-risk-incident-0217#definition see-also proc-approval-payment-0134",
+        "marker": "<!-- plumb:mention proc-approval-payment-0134 -->",
+        "notlink_command": "plumb notlink def-risk-incident-0217#definition proc-approval-payment-0134 --text procedures/approval-payment-0134.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/risk-invoice-0236.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-risk-invoice-0236#definition",
+        "target": "proc-conduct-leave-0189",
+        "kind": "path",
+        "text": "procedures/conduct-leave-0189.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-risk-invoice-0236#definition see-also proc-conduct-leave-0189",
+        "marker": "<!-- plumb:mention proc-conduct-leave-0189 -->",
+        "notlink_command": "plumb notlink def-risk-invoice-0236#definition proc-conduct-leave-0189 --text procedures/conduct-leave-0189.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/risk-payroll-0244.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-risk-payroll-0244#definition",
+        "target": "proc-training-vendor-0155",
+        "kind": "path",
+        "text": "procedures/training-vendor-0155.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-risk-payroll-0244#definition see-also proc-training-vendor-0155",
+        "marker": "<!-- plumb:mention proc-training-vendor-0155 -->",
+        "notlink_command": "plumb notlink def-risk-payroll-0244#definition proc-training-vendor-0155 --text procedures/training-vendor-0155.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/safety-training-0218.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-safety-training-0218#definition",
+        "target": "proc-payroll-expense-0210",
+        "kind": "path",
+        "text": "procedures/payroll-expense-0210.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-safety-training-0218#definition see-also proc-payroll-expense-0210",
+        "marker": "<!-- plumb:mention proc-payroll-expense-0210 -->",
+        "notlink_command": "plumb notlink def-safety-training-0218#definition proc-payroll-expense-0210 --text procedures/payroll-expense-0210.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/security-review-0242.md",
+        "line": 17,
+        "column": 28,
+        "source": "def-security-review-0242#definition",
+        "target": "rule-expense-quality-0032",
+        "kind": "path",
+        "text": "../rules/expense-quality-0032.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-security-review-0242#definition see-also rule-expense-quality-0032",
+        "marker": "<!-- plumb:mention rule-expense-quality-0032 -->",
+        "notlink_command": "plumb notlink def-security-review-0242#definition rule-expense-quality-0032 --text ../rules/expense-quality-0032.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/supplier-supplier-0228.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-supplier-supplier-0228#definition",
+        "target": "rule-supplier-export-0057",
+        "kind": "path",
+        "text": "rules/supplier-export-0057.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-supplier-supplier-0228#definition see-also rule-supplier-export-0057",
+        "marker": "<!-- plumb:mention rule-supplier-export-0057 -->",
+        "notlink_command": "plumb notlink def-supplier-supplier-0228#definition rule-supplier-export-0057 --text rules/supplier-export-0057.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/tax-invoice-0269.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-tax-invoice-0269#definition",
+        "target": "rule-conduct-approval-0066",
+        "kind": "path",
+        "text": "rules/conduct-approval-0066.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-tax-invoice-0269#definition see-also rule-conduct-approval-0066",
+        "marker": "<!-- plumb:mention rule-conduct-approval-0066 -->",
+        "notlink_command": "plumb notlink def-tax-invoice-0269#definition rule-conduct-approval-0066 --text rules/conduct-approval-0066.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/tax-training-0235.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-tax-training-0235#definition",
+        "target": "rule-risk-tax-0038",
+        "kind": "path",
+        "text": "rules/risk-tax-0038.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-tax-training-0235#definition see-also rule-risk-tax-0038",
+        "marker": "<!-- plumb:mention rule-risk-tax-0038 -->",
+        "notlink_command": "plumb notlink def-tax-training-0235#definition rule-risk-tax-0038 --text rules/risk-tax-0038.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/training-vendor-0231.md",
+        "line": 23,
+        "column": 25,
+        "source": "def-training-vendor-0231#definition",
+        "target": "proc-training-budget-0209",
+        "kind": "path",
+        "text": "procedures/training-budget-0209.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-training-vendor-0231#definition see-also proc-training-budget-0209",
+        "marker": "<!-- plumb:mention proc-training-budget-0209 -->",
+        "notlink_command": "plumb notlink def-training-vendor-0231#definition proc-training-budget-0209 --text procedures/training-budget-0209.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/vendor-leave-0223.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-vendor-leave-0223#definition",
+        "target": "proc-supplier-asset-0201",
+        "kind": "path",
+        "text": "procedures/supplier-asset-0201.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-vendor-leave-0223#definition see-also proc-supplier-asset-0201",
+        "marker": "<!-- plumb:mention proc-supplier-asset-0201 -->",
+        "notlink_command": "plumb notlink def-vendor-leave-0223#definition proc-supplier-asset-0201 --text procedures/supplier-asset-0201.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "definitions/vendor-payment-0240.md",
+        "line": 17,
+        "column": 25,
+        "source": "def-vendor-payment-0240#definition",
+        "target": "proc-release-incident-0112",
+        "kind": "path",
+        "text": "procedures/release-incident-0112.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-vendor-payment-0240#definition see-also proc-release-incident-0112",
+        "marker": "<!-- plumb:mention proc-release-incident-0112 -->",
+        "notlink_command": "plumb notlink def-vendor-payment-0240#definition proc-release-incident-0112 --text procedures/release-incident-0112.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/GEMINI.md",
+        "line": 13,
+        "column": 4,
+        "source": "agent-policies-gemini#layout",
+        "target": "register-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-policies-gemini#layout see-also register-decisions",
+        "marker": "<!-- plumb:mention register-decisions -->",
+        "notlink_command": "plumb notlink agent-policies-gemini#layout register-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/GEMINI.md",
+        "line": 14,
+        "column": 4,
+        "source": "agent-policies-gemini#layout",
+        "target": "proc-incident-supplier-0156",
+        "kind": "path",
+        "text": "procedures/incident-supplier-0156.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-policies-gemini#layout see-also proc-incident-supplier-0156",
+        "marker": "<!-- plumb:mention proc-incident-supplier-0156 -->",
+        "notlink_command": "plumb notlink agent-policies-gemini#layout proc-incident-supplier-0156 --text procedures/incident-supplier-0156.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/GEMINI.md",
+        "line": 15,
+        "column": 4,
+        "source": "agent-policies-gemini#layout",
+        "target": "rule-change-leave-0098",
+        "kind": "path",
+        "text": "rules/change-leave-0098.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-policies-gemini#layout see-also rule-change-leave-0098",
+        "marker": "<!-- plumb:mention rule-change-leave-0098 -->",
+        "notlink_command": "plumb notlink agent-policies-gemini#layout rule-change-leave-0098 --text rules/change-leave-0098.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/GEMINI.md",
+        "line": 16,
+        "column": 4,
+        "source": "agent-policies-gemini#layout",
+        "target": "proc-training-budget-0209",
+        "kind": "path",
+        "text": "/procedures/training-budget-0209.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-policies-gemini#layout see-also proc-training-budget-0209",
+        "marker": "<!-- plumb:mention proc-training-budget-0209 -->",
+        "notlink_command": "plumb notlink agent-policies-gemini#layout proc-training-budget-0209 --text /procedures/training-budget-0209.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/GEMINI.md",
+        "line": 17,
+        "column": 24,
+        "source": "agent-policies-gemini#layout",
+        "target": "rule-review-incident-0059#s-1",
+        "kind": "path",
+        "text": "rules/review-incident-0059.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-policies-gemini#layout see-also rule-review-incident-0059#s-1",
+        "marker": "<!-- plumb:mention rule-review-incident-0059#s-1 -->",
+        "notlink_command": "plumb notlink agent-policies-gemini#layout rule-review-incident-0059#s-1 --text rules/review-incident-0059.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/GEMINI.md",
+        "line": 18,
+        "column": 4,
+        "source": "agent-policies-gemini#layout",
+        "target": "rule-incident-conduct-0033",
+        "kind": "path",
+        "text": "rules/incident-conduct-0033.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-policies-gemini#layout see-also rule-incident-conduct-0033",
+        "marker": "<!-- plumb:mention rule-incident-conduct-0033 -->",
+        "notlink_command": "plumb notlink agent-policies-gemini#layout rule-incident-conduct-0033 --text rules/incident-conduct-0033.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/GEMINI.md",
+        "line": 19,
+        "column": 4,
+        "source": "agent-policies-gemini#layout",
+        "target": "def-vendor-leave-0223",
+        "kind": "path",
+        "text": "definitions/vendor-leave-0223.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-policies-gemini#layout see-also def-vendor-leave-0223",
+        "marker": "<!-- plumb:mention def-vendor-leave-0223 -->",
+        "notlink_command": "plumb notlink agent-policies-gemini#layout def-vendor-leave-0223 --text definitions/vendor-leave-0223.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/GEMINI.md",
+        "line": 20,
+        "column": 4,
+        "source": "agent-policies-gemini#layout",
+        "target": "proc-safety-training-0133",
+        "kind": "path",
+        "text": "/procedures/safety-training-0133.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-policies-gemini#layout see-also proc-safety-training-0133",
+        "marker": "<!-- plumb:mention proc-safety-training-0133 -->",
+        "notlink_command": "plumb notlink agent-policies-gemini#layout proc-safety-training-0133 --text /procedures/safety-training-0133.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/GEMINI.md",
+        "line": 21,
+        "column": 4,
+        "source": "agent-policies-gemini#layout",
+        "target": "rule-payroll-incident-0072",
+        "kind": "path",
+        "text": "rules/payroll-incident-0072.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-policies-gemini#layout see-also rule-payroll-incident-0072",
+        "marker": "<!-- plumb:mention rule-payroll-incident-0072 -->",
+        "notlink_command": "plumb notlink agent-policies-gemini#layout rule-payroll-incident-0072 --text rules/payroll-incident-0072.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "procedures/AGENTS.md",
+        "line": 13,
+        "column": 4,
+        "source": "agent-procedures-agents#layout",
+        "target": "register-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-procedures-agents#layout see-also register-decisions",
+        "marker": "<!-- plumb:mention register-decisions -->",
+        "notlink_command": "plumb notlink agent-procedures-agents#layout register-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "procedures/AGENTS.md",
+        "line": 14,
+        "column": 4,
+        "source": "agent-procedures-agents#layout",
+        "target": "proc-purchase-tax-0177",
+        "kind": "path",
+        "text": "purchase-tax-0177.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-procedures-agents#layout see-also proc-purchase-tax-0177",
+        "marker": "<!-- plumb:mention proc-purchase-tax-0177 -->",
+        "notlink_command": "plumb notlink agent-procedures-agents#layout proc-purchase-tax-0177 --text purchase-tax-0177.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "procedures/AGENTS.md",
+        "line": 15,
+        "column": 4,
+        "source": "agent-procedures-agents#layout",
+        "target": "proc-payment-invoice-0187",
+        "kind": "path",
+        "text": "payment-invoice-0187.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-procedures-agents#layout see-also proc-payment-invoice-0187",
+        "marker": "<!-- plumb:mention proc-payment-invoice-0187 -->",
+        "notlink_command": "plumb notlink agent-procedures-agents#layout proc-payment-invoice-0187 --text payment-invoice-0187.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "procedures/AGENTS.md",
+        "line": 16,
+        "column": 4,
+        "source": "agent-procedures-agents#layout",
+        "target": "def-payment-supplier-0234",
+        "kind": "path",
+        "text": "/definitions/payment-supplier-0234.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-procedures-agents#layout see-also def-payment-supplier-0234",
+        "marker": "<!-- plumb:mention def-payment-supplier-0234 -->",
+        "notlink_command": "plumb notlink agent-procedures-agents#layout def-payment-supplier-0234 --text /definitions/payment-supplier-0234.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "procedures/AGENTS.md",
+        "line": 17,
+        "column": 24,
+        "source": "agent-procedures-agents#layout",
+        "target": "rule-release-expense-0035#s-1",
+        "kind": "path",
+        "text": "rules/release-expense-0035.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-procedures-agents#layout see-also rule-release-expense-0035#s-1",
+        "marker": "<!-- plumb:mention rule-release-expense-0035#s-1 -->",
+        "notlink_command": "plumb notlink agent-procedures-agents#layout rule-release-expense-0035#s-1 --text rules/release-expense-0035.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "procedures/AGENTS.md",
+        "line": 18,
+        "column": 4,
+        "source": "agent-procedures-agents#layout",
+        "target": "proc-supplier-leave-0163",
+        "kind": "path",
+        "text": "supplier-leave-0163.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-procedures-agents#layout see-also proc-supplier-leave-0163",
+        "marker": "<!-- plumb:mention proc-supplier-leave-0163 -->",
+        "notlink_command": "plumb notlink agent-procedures-agents#layout proc-supplier-leave-0163 --text supplier-leave-0163.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "procedures/AGENTS.md",
+        "line": 19,
+        "column": 4,
+        "source": "agent-procedures-agents#layout",
+        "target": "def-access-privacy-0260",
+        "kind": "path",
+        "text": "definitions/access-privacy-0260.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-procedures-agents#layout see-also def-access-privacy-0260",
+        "marker": "<!-- plumb:mention def-access-privacy-0260 -->",
+        "notlink_command": "plumb notlink agent-procedures-agents#layout def-access-privacy-0260 --text definitions/access-privacy-0260.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "procedures/AGENTS.md",
+        "line": 20,
+        "column": 4,
+        "source": "agent-procedures-agents#layout",
+        "target": "def-access-budget-0241",
+        "kind": "path",
+        "text": "/definitions/access-budget-0241.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-procedures-agents#layout see-also def-access-budget-0241",
+        "marker": "<!-- plumb:mention def-access-budget-0241 -->",
+        "notlink_command": "plumb notlink agent-procedures-agents#layout def-access-budget-0241 --text /definitions/access-budget-0241.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/access-invoice-0012.md",
+        "line": 15,
+        "column": 25,
+        "source": "reg-access-invoice-0012#article-1",
+        "target": "proc-invoice-tax-0203",
+        "kind": "path",
+        "text": "procedures/invoice-tax-0203.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-access-invoice-0012#article-1 see-also proc-invoice-tax-0203",
+        "marker": "<!-- plumb:mention proc-invoice-tax-0203 -->",
+        "notlink_command": "plumb notlink reg-access-invoice-0012#article-1 proc-invoice-tax-0203 --text procedures/invoice-tax-0203.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/access-invoice-0012.md",
+        "line": 36,
+        "column": 28,
+        "source": "reg-access-invoice-0012#article-4",
+        "target": "policies-training-invoice-0004#scope",
+        "kind": "path",
+        "text": "../policies/training-invoice-0004.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-access-invoice-0012#article-4 see-also policies-training-invoice-0004#scope",
+        "marker": "<!-- plumb:mention policies-training-invoice-0004#scope -->",
+        "notlink_command": "plumb notlink reg-access-invoice-0012#article-4 policies-training-invoice-0004#scope --text ../policies/training-invoice-0004.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/access-invoice-0012.md",
+        "line": 48,
+        "column": 25,
+        "source": "reg-access-invoice-0012#article-6",
+        "target": "policies-release-review-0001",
+        "kind": "path",
+        "text": "policies/release-review-0001.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-access-invoice-0012#article-6 see-also policies-release-review-0001",
+        "marker": "<!-- plumb:mention policies-release-review-0001 -->",
+        "notlink_command": "plumb notlink reg-access-invoice-0012#article-6 policies-release-review-0001 --text policies/release-review-0001.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/access-payment-0010.md",
+        "line": 15,
+        "column": 28,
+        "source": "reg-access-payment-0010#article-1",
+        "target": "rule-customer-export-0080",
+        "kind": "path",
+        "text": "../rules/customer-export-0080.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-access-payment-0010#article-1 see-also rule-customer-export-0080",
+        "marker": "<!-- plumb:mention rule-customer-export-0080 -->",
+        "notlink_command": "plumb notlink reg-access-payment-0010#article-1 rule-customer-export-0080 --text ../rules/customer-export-0080.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/access-payment-0010.md",
+        "line": 22,
+        "column": 25,
+        "source": "reg-access-payment-0010#article-2",
+        "target": "rule-contract-vendor-0103",
+        "kind": "path",
+        "text": "rules/contract-vendor-0103.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-access-payment-0010#article-2 see-also rule-contract-vendor-0103",
+        "marker": "<!-- plumb:mention rule-contract-vendor-0103 -->",
+        "notlink_command": "plumb notlink reg-access-payment-0010#article-2 rule-contract-vendor-0103 --text rules/contract-vendor-0103.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/access-payment-0010.md",
+        "line": 29,
+        "column": 25,
+        "source": "reg-access-payment-0010#article-3",
+        "target": "proc-supplier-leave-0163",
+        "kind": "path",
+        "text": "procedures/supplier-leave-0163.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-access-payment-0010#article-3 see-also proc-supplier-leave-0163",
+        "marker": "<!-- plumb:mention proc-supplier-leave-0163 -->",
+        "notlink_command": "plumb notlink reg-access-payment-0010#article-3 proc-supplier-leave-0163 --text procedures/supplier-leave-0163.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/access-purchase-0017.md",
+        "line": 30,
+        "column": 25,
+        "source": "reg-access-purchase-0017#article-4",
+        "target": "proc-reporting-incident-0208",
+        "kind": "path",
+        "text": "procedures/reporting-incident-0208.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-access-purchase-0017#article-4 see-also proc-reporting-incident-0208",
+        "marker": "<!-- plumb:mention proc-reporting-incident-0208 -->",
+        "notlink_command": "plumb notlink reg-access-purchase-0017#article-4 proc-reporting-incident-0208 --text procedures/reporting-incident-0208.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/access-purchase-0017.md",
+        "line": 47,
+        "column": 25,
+        "source": "reg-access-purchase-0017#article-6",
+        "target": "rule-purchase-asset-0100",
+        "kind": "path",
+        "text": "rules/purchase-asset-0100.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-access-purchase-0017#article-6 see-also rule-purchase-asset-0100",
+        "marker": "<!-- plumb:mention rule-purchase-asset-0100 -->",
+        "notlink_command": "plumb notlink reg-access-purchase-0017#article-6 rule-purchase-asset-0100 --text rules/purchase-asset-0100.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/audit-audit-0023.md",
+        "line": 28,
+        "column": 28,
+        "source": "reg-audit-audit-0023#article-3",
+        "target": "rule-payroll-access-0091",
+        "kind": "path",
+        "text": "../rules/payroll-access-0091.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-audit-audit-0023#article-3 see-also rule-payroll-access-0091",
+        "marker": "<!-- plumb:mention rule-payroll-access-0091 -->",
+        "notlink_command": "plumb notlink reg-audit-audit-0023#article-3 rule-payroll-access-0091 --text ../rules/payroll-access-0091.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/budget-change-0022.md",
+        "line": 15,
+        "column": 25,
+        "source": "reg-budget-change-0022#article-1",
+        "target": "rule-payment-risk-0048",
+        "kind": "path",
+        "text": "rules/payment-risk-0048.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-budget-change-0022#article-1 see-also rule-payment-risk-0048",
+        "marker": "<!-- plumb:mention rule-payment-risk-0048 -->",
+        "notlink_command": "plumb notlink reg-budget-change-0022#article-1 rule-payment-risk-0048 --text rules/payment-risk-0048.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/budget-change-0022.md",
+        "line": 27,
+        "column": 25,
+        "source": "reg-budget-change-0022#article-2",
+        "target": "policies-reporting-change-0015",
+        "kind": "path",
+        "text": "policies/reporting-change-0015.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-budget-change-0022#article-2 see-also policies-reporting-change-0015",
+        "marker": "<!-- plumb:mention policies-reporting-change-0015 -->",
+        "notlink_command": "plumb notlink reg-budget-change-0022#article-2 policies-reporting-change-0015 --text policies/reporting-change-0015.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/budget-change-0022.md",
+        "line": 34,
+        "column": 25,
+        "source": "reg-budget-change-0022#article-3",
+        "target": "rule-budget-travel-0086",
+        "kind": "path",
+        "text": "rules/budget-travel-0086.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-budget-change-0022#article-3 see-also rule-budget-travel-0086",
+        "marker": "<!-- plumb:mention rule-budget-travel-0086 -->",
+        "notlink_command": "plumb notlink reg-budget-change-0022#article-3 rule-budget-travel-0086 --text rules/budget-travel-0086.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/budget-customer-0016.md",
+        "line": 18,
+        "column": 28,
+        "source": "reg-budget-customer-0016#article-1",
+        "target": "proc-payment-invoice-0187",
+        "kind": "path",
+        "text": "../procedures/payment-invoice-0187.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-budget-customer-0016#article-1 see-also proc-payment-invoice-0187",
+        "marker": "<!-- plumb:mention proc-payment-invoice-0187 -->",
+        "notlink_command": "plumb notlink reg-budget-customer-0016#article-1 proc-payment-invoice-0187 --text ../procedures/payment-invoice-0187.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/budget-customer-0016.md",
+        "line": 25,
+        "column": 25,
+        "source": "reg-budget-customer-0016#article-2",
+        "target": "proc-export-change-0172",
+        "kind": "path",
+        "text": "procedures/export-change-0172.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-budget-customer-0016#article-2 see-also proc-export-change-0172",
+        "marker": "<!-- plumb:mention proc-export-change-0172 -->",
+        "notlink_command": "plumb notlink reg-budget-customer-0016#article-2 proc-export-change-0172 --text procedures/export-change-0172.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/budget-customer-0016.md",
+        "line": 32,
+        "column": 25,
+        "source": "reg-budget-customer-0016#article-3",
+        "target": "policies-vendor-audit-0013",
+        "kind": "path",
+        "text": "policies/vendor-audit-0013.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-budget-customer-0016#article-3 see-also policies-vendor-audit-0013",
+        "marker": "<!-- plumb:mention policies-vendor-audit-0013 -->",
+        "notlink_command": "plumb notlink reg-budget-customer-0016#article-3 policies-vendor-audit-0013 --text policies/vendor-audit-0013.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/contract-contract-0015.md",
+        "line": 22,
+        "column": 28,
+        "source": "reg-contract-contract-0015#article-1",
+        "target": "rule-invoice-expense-0051",
+        "kind": "path",
+        "text": "../rules/invoice-expense-0051.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-contract-contract-0015#article-1 see-also rule-invoice-expense-0051",
+        "marker": "<!-- plumb:mention rule-invoice-expense-0051 -->",
+        "notlink_command": "plumb notlink reg-contract-contract-0015#article-1 rule-invoice-expense-0051 --text ../rules/invoice-expense-0051.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/contract-contract-0015.md",
+        "line": 34,
+        "column": 25,
+        "source": "reg-contract-contract-0015#article-3",
+        "target": "proc-change-training-0128",
+        "kind": "path",
+        "text": "procedures/change-training-0128.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-contract-contract-0015#article-3 see-also proc-change-training-0128",
+        "marker": "<!-- plumb:mention proc-change-training-0128 -->",
+        "notlink_command": "plumb notlink reg-contract-contract-0015#article-3 proc-change-training-0128 --text procedures/change-training-0128.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/customer-training-0020.md",
+        "line": 15,
+        "column": 25,
+        "source": "reg-customer-training-0020#article-1",
+        "target": "rule-export-incident-0078",
+        "kind": "path",
+        "text": "rules/export-incident-0078.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-customer-training-0020#article-1 see-also rule-export-incident-0078",
+        "marker": "<!-- plumb:mention rule-export-incident-0078 -->",
+        "notlink_command": "plumb notlink reg-customer-training-0020#article-1 rule-export-incident-0078 --text rules/export-incident-0078.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/customer-training-0020.md",
+        "line": 38,
+        "column": 28,
+        "source": "reg-customer-training-0020#article-4",
+        "target": "rule-audit-supplier-0071",
+        "kind": "path",
+        "text": "../rules/audit-supplier-0071.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-customer-training-0020#article-4 see-also rule-audit-supplier-0071",
+        "marker": "<!-- plumb:mention rule-audit-supplier-0071 -->",
+        "notlink_command": "plumb notlink reg-customer-training-0020#article-4 rule-audit-supplier-0071 --text ../rules/audit-supplier-0071.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/customer-training-0020.md",
+        "line": 53,
+        "column": 25,
+        "source": "reg-customer-training-0020#article-6",
+        "target": "rule-asset-retention-0028",
+        "kind": "path",
+        "text": "rules/asset-retention-0028.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-customer-training-0020#article-6 see-also rule-asset-retention-0028",
+        "marker": "<!-- plumb:mention rule-asset-retention-0028 -->",
+        "notlink_command": "plumb notlink reg-customer-training-0020#article-6 rule-asset-retention-0028 --text rules/asset-retention-0028.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/export-payroll-0005.md",
+        "line": 23,
+        "column": 25,
+        "source": "reg-export-payroll-0005#article-1",
+        "target": "policies-incident-release-0017",
+        "kind": "path",
+        "text": "policies/incident-release-0017.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-export-payroll-0005#article-1 see-also policies-incident-release-0017",
+        "marker": "<!-- plumb:mention policies-incident-release-0017 -->",
+        "notlink_command": "plumb notlink reg-export-payroll-0005#article-1 policies-incident-release-0017 --text policies/incident-release-0017.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/export-payroll-0005.md",
+        "line": 36,
+        "column": 28,
+        "source": "reg-export-payroll-0005#article-2",
+        "target": "proc-training-safety-0146#step-3",
+        "kind": "path",
+        "text": "../procedures/training-safety-0146.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-export-payroll-0005#article-2 see-also proc-training-safety-0146#step-3",
+        "marker": "<!-- plumb:mention proc-training-safety-0146#step-3 -->",
+        "notlink_command": "plumb notlink reg-export-payroll-0005#article-2 proc-training-safety-0146#step-3 --text ../procedures/training-safety-0146.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/export-payroll-0005.md",
+        "line": 47,
+        "column": 25,
+        "source": "reg-export-payroll-0005#article-3",
+        "target": "proc-purchase-contract-0131",
+        "kind": "path",
+        "text": "procedures/purchase-contract-0131.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-export-payroll-0005#article-3 see-also proc-purchase-contract-0131",
+        "marker": "<!-- plumb:mention proc-purchase-contract-0131 -->",
+        "notlink_command": "plumb notlink reg-export-payroll-0005#article-3 proc-purchase-contract-0131 --text procedures/purchase-contract-0131.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/export-payroll-0005.md",
+        "line": 54,
+        "column": 28,
+        "source": "reg-export-payroll-0005#article-4",
+        "target": "rule-release-review-0060",
+        "kind": "path",
+        "text": "../rules/release-review-0060.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-export-payroll-0005#article-4 see-also rule-release-review-0060",
+        "marker": "<!-- plumb:mention rule-release-review-0060 -->",
+        "notlink_command": "plumb notlink reg-export-payroll-0005#article-4 rule-release-review-0060 --text ../rules/release-review-0060.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/export-payroll-0005.md",
+        "line": 61,
+        "column": 28,
+        "source": "reg-export-payroll-0005#article-5",
+        "target": "proc-contract-reporting-0170#step-2",
+        "kind": "path",
+        "text": "../procedures/contract-reporting-0170.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-export-payroll-0005#article-5 see-also proc-contract-reporting-0170#step-2",
+        "marker": "<!-- plumb:mention proc-contract-reporting-0170#step-2 -->",
+        "notlink_command": "plumb notlink reg-export-payroll-0005#article-5 proc-contract-reporting-0170#step-2 --text ../procedures/contract-reporting-0170.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/export-supplier-0025.md",
+        "line": 23,
+        "column": 25,
+        "source": "reg-export-supplier-0025#article-2",
+        "target": "policies-audit-invoice-0007",
+        "kind": "path",
+        "text": "policies/audit-invoice-0007.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-export-supplier-0025#article-2 see-also policies-audit-invoice-0007",
+        "marker": "<!-- plumb:mention policies-audit-invoice-0007 -->",
+        "notlink_command": "plumb notlink reg-export-supplier-0025#article-2 policies-audit-invoice-0007 --text policies/audit-invoice-0007.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/export-supplier-0025.md",
+        "line": 33,
+        "column": 25,
+        "source": "reg-export-supplier-0025#article-3",
+        "target": "proc-purchase-tax-0177",
+        "kind": "path",
+        "text": "procedures/purchase-tax-0177.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-export-supplier-0025#article-3 see-also proc-purchase-tax-0177",
+        "marker": "<!-- plumb:mention proc-purchase-tax-0177 -->",
+        "notlink_command": "plumb notlink reg-export-supplier-0025#article-3 proc-purchase-tax-0177 --text procedures/purchase-tax-0177.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/leave-approval-0018.md",
+        "line": 29,
+        "column": 25,
+        "source": "reg-leave-approval-0018#article-3",
+        "target": "rule-purchase-asset-0100",
+        "kind": "path",
+        "text": "rules/purchase-asset-0100.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-leave-approval-0018#article-3 see-also rule-purchase-asset-0100",
+        "marker": "<!-- plumb:mention rule-purchase-asset-0100 -->",
+        "notlink_command": "plumb notlink reg-leave-approval-0018#article-3 rule-purchase-asset-0100 --text rules/purchase-asset-0100.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/leave-approval-0018.md",
+        "line": 36,
+        "column": 28,
+        "source": "reg-leave-approval-0018#article-4",
+        "target": "proc-safety-change-0111",
+        "kind": "path",
+        "text": "../procedures/safety-change-0111.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-leave-approval-0018#article-4 see-also proc-safety-change-0111",
+        "marker": "<!-- plumb:mention proc-safety-change-0111 -->",
+        "notlink_command": "plumb notlink reg-leave-approval-0018#article-4 proc-safety-change-0111 --text ../procedures/safety-change-0111.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/payroll-supplier-0003.md",
+        "line": 18,
+        "column": 28,
+        "source": "reg-payroll-supplier-0003#article-1",
+        "target": "rule-privacy-expense-0044",
+        "kind": "path",
+        "text": "../rules/privacy-expense-0044.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-payroll-supplier-0003#article-1 see-also rule-privacy-expense-0044",
+        "marker": "<!-- plumb:mention rule-privacy-expense-0044 -->",
+        "notlink_command": "plumb notlink reg-payroll-supplier-0003#article-1 rule-privacy-expense-0044 --text ../rules/privacy-expense-0044.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/payroll-supplier-0003.md",
+        "line": 31,
+        "column": 25,
+        "source": "reg-payroll-supplier-0003#article-2",
+        "target": "proc-payment-invoice-0187",
+        "kind": "path",
+        "text": "procedures/payment-invoice-0187.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-payroll-supplier-0003#article-2 see-also proc-payment-invoice-0187",
+        "marker": "<!-- plumb:mention proc-payment-invoice-0187 -->",
+        "notlink_command": "plumb notlink reg-payroll-supplier-0003#article-2 proc-payment-invoice-0187 --text procedures/payment-invoice-0187.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/payroll-supplier-0003.md",
+        "line": 42,
+        "column": 25,
+        "source": "reg-payroll-supplier-0003#article-3",
+        "target": "policies-reporting-change-0015",
+        "kind": "path",
+        "text": "policies/reporting-change-0015.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-payroll-supplier-0003#article-3 see-also policies-reporting-change-0015",
+        "marker": "<!-- plumb:mention policies-reporting-change-0015 -->",
+        "notlink_command": "plumb notlink reg-payroll-supplier-0003#article-3 policies-reporting-change-0015 --text policies/reporting-change-0015.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/payroll-supplier-0003.md",
+        "line": 49,
+        "column": 25,
+        "source": "reg-payroll-supplier-0003#article-4",
+        "target": "proc-budget-risk-0114",
+        "kind": "path",
+        "text": "procedures/budget-risk-0114.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-payroll-supplier-0003#article-4 see-also proc-budget-risk-0114",
+        "marker": "<!-- plumb:mention proc-budget-risk-0114 -->",
+        "notlink_command": "plumb notlink reg-payroll-supplier-0003#article-4 proc-budget-risk-0114 --text procedures/budget-risk-0114.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/payroll-supplier-0003.md",
+        "line": 59,
+        "column": 28,
+        "source": "reg-payroll-supplier-0003#article-5",
+        "target": "policies-training-invoice-0004#scope",
+        "kind": "path",
+        "text": "../policies/training-invoice-0004.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-payroll-supplier-0003#article-5 see-also policies-training-invoice-0004#scope",
+        "marker": "<!-- plumb:mention policies-training-invoice-0004#scope -->",
+        "notlink_command": "plumb notlink reg-payroll-supplier-0003#article-5 policies-training-invoice-0004#scope --text ../policies/training-invoice-0004.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/payroll-supplier-0003.md",
+        "line": 71,
+        "column": 25,
+        "source": "reg-payroll-supplier-0003#article-6",
+        "target": "proc-supplier-customer-0183",
+        "kind": "path",
+        "text": "procedures/supplier-customer-0183.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-payroll-supplier-0003#article-6 see-also proc-supplier-customer-0183",
+        "marker": "<!-- plumb:mention proc-supplier-customer-0183 -->",
+        "notlink_command": "plumb notlink reg-payroll-supplier-0003#article-6 proc-supplier-customer-0183 --text procedures/supplier-customer-0183.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/privacy-contract-0021.md",
+        "line": 25,
+        "column": 25,
+        "source": "reg-privacy-contract-0021#article-2",
+        "target": "rule-conduct-approval-0066",
+        "kind": "path",
+        "text": "rules/conduct-approval-0066.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-privacy-contract-0021#article-2 see-also rule-conduct-approval-0066",
+        "marker": "<!-- plumb:mention rule-conduct-approval-0066 -->",
+        "notlink_command": "plumb notlink reg-privacy-contract-0021#article-2 rule-conduct-approval-0066 --text rules/conduct-approval-0066.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/privacy-contract-0021.md",
+        "line": 42,
+        "column": 25,
+        "source": "reg-privacy-contract-0021#article-5",
+        "target": "policies-training-approval-0012",
+        "kind": "path",
+        "text": "policies/training-approval-0012.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-privacy-contract-0021#article-5 see-also policies-training-approval-0012",
+        "marker": "<!-- plumb:mention policies-training-approval-0012 -->",
+        "notlink_command": "plumb notlink reg-privacy-contract-0021#article-5 policies-training-approval-0012 --text policies/training-approval-0012.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/purchase-budget-0011.md",
+        "line": 25,
+        "column": 25,
+        "source": "reg-purchase-budget-0011#article-2",
+        "target": "proc-change-safety-0121",
+        "kind": "path",
+        "text": "procedures/change-safety-0121.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-purchase-budget-0011#article-2 see-also proc-change-safety-0121",
+        "marker": "<!-- plumb:mention proc-change-safety-0121 -->",
+        "notlink_command": "plumb notlink reg-purchase-budget-0011#article-2 proc-change-safety-0121 --text procedures/change-safety-0121.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/purchase-budget-0011.md",
+        "line": 36,
+        "column": 28,
+        "source": "reg-purchase-budget-0011#article-3",
+        "target": "proc-export-change-0172",
+        "kind": "path",
+        "text": "../procedures/export-change-0172.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-purchase-budget-0011#article-3 see-also proc-export-change-0172",
+        "marker": "<!-- plumb:mention proc-export-change-0172 -->",
+        "notlink_command": "plumb notlink reg-purchase-budget-0011#article-3 proc-export-change-0172 --text ../procedures/export-change-0172.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/purchase-change-0024.md",
+        "line": 15,
+        "column": 28,
+        "source": "reg-purchase-change-0024#article-1",
+        "target": "rule-backup-reporting-0029",
+        "kind": "path",
+        "text": "../rules/backup-reporting-0029.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-purchase-change-0024#article-1 see-also rule-backup-reporting-0029",
+        "marker": "<!-- plumb:mention rule-backup-reporting-0029 -->",
+        "notlink_command": "plumb notlink reg-purchase-change-0024#article-1 rule-backup-reporting-0029 --text ../rules/backup-reporting-0029.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/purchase-change-0024.md",
+        "line": 22,
+        "column": 28,
+        "source": "reg-purchase-change-0024#article-2",
+        "target": "rule-reporting-quality-0049",
+        "kind": "path",
+        "text": "../rules/reporting-quality-0049.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-purchase-change-0024#article-2 see-also rule-reporting-quality-0049",
+        "marker": "<!-- plumb:mention rule-reporting-quality-0049 -->",
+        "notlink_command": "plumb notlink reg-purchase-change-0024#article-2 rule-reporting-quality-0049 --text ../rules/reporting-quality-0049.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/purchase-change-0024.md",
+        "line": 29,
+        "column": 25,
+        "source": "reg-purchase-change-0024#article-3",
+        "target": "rule-expense-reporting-0056",
+        "kind": "path",
+        "text": "rules/expense-reporting-0056.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-purchase-change-0024#article-3 see-also rule-expense-reporting-0056",
+        "marker": "<!-- plumb:mention rule-expense-reporting-0056 -->",
+        "notlink_command": "plumb notlink reg-purchase-change-0024#article-3 rule-expense-reporting-0056 --text rules/expense-reporting-0056.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/purchase-change-0024.md",
+        "line": 36,
+        "column": 28,
+        "source": "reg-purchase-change-0024#article-4",
+        "target": "proc-expense-safety-0211",
+        "kind": "path",
+        "text": "../procedures/expense-safety-0211.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-purchase-change-0024#article-4 see-also proc-expense-safety-0211",
+        "marker": "<!-- plumb:mention proc-expense-safety-0211 -->",
+        "notlink_command": "plumb notlink reg-purchase-change-0024#article-4 proc-expense-safety-0211 --text ../procedures/expense-safety-0211.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/purchase-change-0024.md",
+        "line": 43,
+        "column": 28,
+        "source": "reg-purchase-change-0024#article-5",
+        "target": "proc-safety-change-0215#step-1",
+        "kind": "path",
+        "text": "../procedures/safety-change-0215.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-purchase-change-0024#article-5 see-also proc-safety-change-0215#step-1",
+        "marker": "<!-- plumb:mention proc-safety-change-0215#step-1 -->",
+        "notlink_command": "plumb notlink reg-purchase-change-0024#article-5 proc-safety-change-0215#step-1 --text ../procedures/safety-change-0215.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/purchase-incident-0007.md",
+        "line": 16,
+        "column": 25,
+        "source": "reg-purchase-incident-0007#article-1",
+        "target": "rule-contract-reporting-0083",
+        "kind": "path",
+        "text": "rules/contract-reporting-0083.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-purchase-incident-0007#article-1 see-also rule-contract-reporting-0083",
+        "marker": "<!-- plumb:mention rule-contract-reporting-0083 -->",
+        "notlink_command": "plumb notlink reg-purchase-incident-0007#article-1 rule-contract-reporting-0083 --text rules/contract-reporting-0083.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/purchase-incident-0007.md",
+        "line": 23,
+        "column": 28,
+        "source": "reg-purchase-incident-0007#article-2",
+        "target": "proc-supplier-asset-0201",
+        "kind": "path",
+        "text": "../procedures/supplier-asset-0201.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-purchase-incident-0007#article-2 see-also proc-supplier-asset-0201",
+        "marker": "<!-- plumb:mention proc-supplier-asset-0201 -->",
+        "notlink_command": "plumb notlink reg-purchase-incident-0007#article-2 proc-supplier-asset-0201 --text ../procedures/supplier-asset-0201.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/purchase-incident-0007.md",
+        "line": 30,
+        "column": 25,
+        "source": "reg-purchase-incident-0007#article-3",
+        "target": "proc-incident-supplier-0156",
+        "kind": "path",
+        "text": "procedures/incident-supplier-0156.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-purchase-incident-0007#article-3 see-also proc-incident-supplier-0156",
+        "marker": "<!-- plumb:mention proc-incident-supplier-0156 -->",
+        "notlink_command": "plumb notlink reg-purchase-incident-0007#article-3 proc-incident-supplier-0156 --text procedures/incident-supplier-0156.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/quality-vendor-0013.md",
+        "line": 34,
+        "column": 25,
+        "source": "reg-quality-vendor-0013#article-3",
+        "target": "rule-payroll-backup-0064",
+        "kind": "path",
+        "text": "rules/payroll-backup-0064.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-quality-vendor-0013#article-3 see-also rule-payroll-backup-0064",
+        "marker": "<!-- plumb:mention rule-payroll-backup-0064 -->",
+        "notlink_command": "plumb notlink reg-quality-vendor-0013#article-3 rule-payroll-backup-0064 --text rules/payroll-backup-0064.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/quality-vendor-0013.md",
+        "line": 46,
+        "column": 25,
+        "source": "reg-quality-vendor-0013#article-5",
+        "target": "policies-audit-invoice-0007",
+        "kind": "path",
+        "text": "policies/audit-invoice-0007.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-quality-vendor-0013#article-5 see-also policies-audit-invoice-0007",
+        "marker": "<!-- plumb:mention policies-audit-invoice-0007 -->",
+        "notlink_command": "plumb notlink reg-quality-vendor-0013#article-5 policies-audit-invoice-0007 --text policies/audit-invoice-0007.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/reporting-retention-0027.md",
+        "line": 15,
+        "column": 25,
+        "source": "reg-reporting-retention-0027#article-1",
+        "target": "policies-security-security-0011",
+        "kind": "path",
+        "text": "policies/security-security-0011.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-reporting-retention-0027#article-1 see-also policies-security-security-0011",
+        "marker": "<!-- plumb:mention policies-security-security-0011 -->",
+        "notlink_command": "plumb notlink reg-reporting-retention-0027#article-1 policies-security-security-0011 --text policies/security-security-0011.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/reporting-retention-0027.md",
+        "line": 32,
+        "column": 28,
+        "source": "reg-reporting-retention-0027#article-3",
+        "target": "proc-export-change-0172",
+        "kind": "path",
+        "text": "../procedures/export-change-0172.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-reporting-retention-0027#article-3 see-also proc-export-change-0172",
+        "marker": "<!-- plumb:mention proc-export-change-0172 -->",
+        "notlink_command": "plumb notlink reg-reporting-retention-0027#article-3 proc-export-change-0172 --text ../procedures/export-change-0172.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/retention-access-0008.md",
+        "line": 23,
+        "column": 25,
+        "source": "reg-retention-access-0008#article-1",
+        "target": "rule-reporting-audit-0037",
+        "kind": "path",
+        "text": "rules/reporting-audit-0037.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-retention-access-0008#article-1 see-also rule-reporting-audit-0037",
+        "marker": "<!-- plumb:mention rule-reporting-audit-0037 -->",
+        "notlink_command": "plumb notlink reg-retention-access-0008#article-1 rule-reporting-audit-0037 --text rules/reporting-audit-0037.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/retention-access-0008.md",
+        "line": 35,
+        "column": 28,
+        "source": "reg-retention-access-0008#article-2",
+        "target": "proc-incident-release-0115#step-1",
+        "kind": "path",
+        "text": "../procedures/incident-release-0115.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-retention-access-0008#article-2 see-also proc-incident-release-0115#step-1",
+        "marker": "<!-- plumb:mention proc-incident-release-0115#step-1 -->",
+        "notlink_command": "plumb notlink reg-retention-access-0008#article-2 proc-incident-release-0115#step-1 --text ../procedures/incident-release-0115.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/retention-access-0008.md",
+        "line": 42,
+        "column": 28,
+        "source": "reg-retention-access-0008#article-3",
+        "target": "proc-invoice-backup-0137",
+        "kind": "path",
+        "text": "../procedures/invoice-backup-0137.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-retention-access-0008#article-3 see-also proc-invoice-backup-0137",
+        "marker": "<!-- plumb:mention proc-invoice-backup-0137 -->",
+        "notlink_command": "plumb notlink reg-retention-access-0008#article-3 proc-invoice-backup-0137 --text ../procedures/invoice-backup-0137.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/retention-access-0008.md",
+        "line": 53,
+        "column": 28,
+        "source": "reg-retention-access-0008#article-4",
+        "target": "rule-leave-security-0081",
+        "kind": "path",
+        "text": "../rules/leave-security-0081.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-retention-access-0008#article-4 see-also rule-leave-security-0081",
+        "marker": "<!-- plumb:mention rule-leave-security-0081 -->",
+        "notlink_command": "plumb notlink reg-retention-access-0008#article-4 rule-leave-security-0081 --text ../rules/leave-security-0081.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/retention-release-0019.md",
+        "line": 20,
+        "column": 25,
+        "source": "reg-retention-release-0019#article-2",
+        "target": "rule-export-budget-0073",
+        "kind": "path",
+        "text": "rules/export-budget-0073.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-retention-release-0019#article-2 see-also rule-export-budget-0073",
+        "marker": "<!-- plumb:mention rule-export-budget-0073 -->",
+        "notlink_command": "plumb notlink reg-retention-release-0019#article-2 rule-export-budget-0073 --text rules/export-budget-0073.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/retention-release-0019.md",
+        "line": 33,
+        "column": 28,
+        "source": "reg-retention-release-0019#article-3",
+        "target": "rule-leave-training-0055",
+        "kind": "path",
+        "text": "../rules/leave-training-0055.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-retention-release-0019#article-3 see-also rule-leave-training-0055",
+        "marker": "<!-- plumb:mention rule-leave-training-0055 -->",
+        "notlink_command": "plumb notlink reg-retention-release-0019#article-3 rule-leave-training-0055 --text ../rules/leave-training-0055.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/retention-release-0019.md",
+        "line": 43,
+        "column": 28,
+        "source": "reg-retention-release-0019#article-4",
+        "target": "rule-security-training-0095#s-1",
+        "kind": "path",
+        "text": "../rules/security-training-0095.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-retention-release-0019#article-4 see-also rule-security-training-0095#s-1",
+        "marker": "<!-- plumb:mention rule-security-training-0095#s-1 -->",
+        "notlink_command": "plumb notlink reg-retention-release-0019#article-4 rule-security-training-0095#s-1 --text ../rules/security-training-0095.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/review-payment-0026.md",
+        "line": 23,
+        "column": 25,
+        "source": "reg-review-payment-0026#article-2",
+        "target": "rule-safety-supplier-0053",
+        "kind": "path",
+        "text": "rules/safety-supplier-0053.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-review-payment-0026#article-2 see-also rule-safety-supplier-0053",
+        "marker": "<!-- plumb:mention rule-safety-supplier-0053 -->",
+        "notlink_command": "plumb notlink reg-review-payment-0026#article-2 rule-safety-supplier-0053 --text rules/safety-supplier-0053.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/review-payment-0026.md",
+        "line": 30,
+        "column": 25,
+        "source": "reg-review-payment-0026#article-3",
+        "target": "proc-conduct-retention-0160",
+        "kind": "path",
+        "text": "procedures/conduct-retention-0160.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-review-payment-0026#article-3 see-also proc-conduct-retention-0160",
+        "marker": "<!-- plumb:mention proc-conduct-retention-0160 -->",
+        "notlink_command": "plumb notlink reg-review-payment-0026#article-3 proc-conduct-retention-0160 --text procedures/conduct-retention-0160.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/security-contract-0006.md",
+        "line": 16,
+        "column": 28,
+        "source": "reg-security-contract-0006#article-1",
+        "target": "policies-training-approval-0012",
+        "kind": "path",
+        "text": "../policies/training-approval-0012.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-security-contract-0006#article-1 see-also policies-training-approval-0012",
+        "marker": "<!-- plumb:mention policies-training-approval-0012 -->",
+        "notlink_command": "plumb notlink reg-security-contract-0006#article-1 policies-training-approval-0012 --text ../policies/training-approval-0012.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/security-contract-0006.md",
+        "line": 23,
+        "column": 25,
+        "source": "reg-security-contract-0006#article-2",
+        "target": "proc-change-safety-0121",
+        "kind": "path",
+        "text": "procedures/change-safety-0121.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-security-contract-0006#article-2 see-also proc-change-safety-0121",
+        "marker": "<!-- plumb:mention proc-change-safety-0121 -->",
+        "notlink_command": "plumb notlink reg-security-contract-0006#article-2 proc-change-safety-0121 --text procedures/change-safety-0121.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/security-contract-0006.md",
+        "line": 30,
+        "column": 28,
+        "source": "reg-security-contract-0006#article-3",
+        "target": "proc-safety-change-0111",
+        "kind": "path",
+        "text": "../procedures/safety-change-0111.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-security-contract-0006#article-3 see-also proc-safety-change-0111",
+        "marker": "<!-- plumb:mention proc-safety-change-0111 -->",
+        "notlink_command": "plumb notlink reg-security-contract-0006#article-3 proc-safety-change-0111 --text ../procedures/safety-change-0111.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/supplier-backup-0002.md",
+        "line": 35,
+        "column": 28,
+        "source": "reg-supplier-backup-0002#article-2",
+        "target": "proc-tax-supplier-0124#step-1",
+        "kind": "path",
+        "text": "../procedures/tax-supplier-0124.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-supplier-backup-0002#article-2 see-also proc-tax-supplier-0124#step-1",
+        "marker": "<!-- plumb:mention proc-tax-supplier-0124#step-1 -->",
+        "notlink_command": "plumb notlink reg-supplier-backup-0002#article-2 proc-tax-supplier-0124#step-1 --text ../procedures/tax-supplier-0124.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/supplier-backup-0002.md",
+        "line": 42,
+        "column": 28,
+        "source": "reg-supplier-backup-0002#article-3",
+        "target": "policies-reporting-change-0015#controls",
+        "kind": "path",
+        "text": "../policies/reporting-change-0015.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-supplier-backup-0002#article-3 see-also policies-reporting-change-0015#controls",
+        "marker": "<!-- plumb:mention policies-reporting-change-0015#controls -->",
+        "notlink_command": "plumb notlink reg-supplier-backup-0002#article-3 policies-reporting-change-0015#controls --text ../policies/reporting-change-0015.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/supplier-backup-0002.md",
+        "line": 49,
+        "column": 25,
+        "source": "reg-supplier-backup-0002#article-4",
+        "target": "proc-audit-backup-0192",
+        "kind": "path",
+        "text": "procedures/audit-backup-0192.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-supplier-backup-0002#article-4 see-also proc-audit-backup-0192",
+        "marker": "<!-- plumb:mention proc-audit-backup-0192 -->",
+        "notlink_command": "plumb notlink reg-supplier-backup-0002#article-4 proc-audit-backup-0192 --text procedures/audit-backup-0192.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/tax-access-0009.md",
+        "line": 15,
+        "column": 25,
+        "source": "reg-tax-access-0009#article-1",
+        "target": "rule-release-security-0042",
+        "kind": "path",
+        "text": "rules/release-security-0042.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-tax-access-0009#article-1 see-also rule-release-security-0042",
+        "marker": "<!-- plumb:mention rule-release-security-0042 -->",
+        "notlink_command": "plumb notlink reg-tax-access-0009#article-1 rule-release-security-0042 --text rules/release-security-0042.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/tax-access-0009.md",
+        "line": 22,
+        "column": 25,
+        "source": "reg-tax-access-0009#article-2",
+        "target": "rule-incident-conduct-0033",
+        "kind": "path",
+        "text": "rules/incident-conduct-0033.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-tax-access-0009#article-2 see-also rule-incident-conduct-0033",
+        "marker": "<!-- plumb:mention rule-incident-conduct-0033 -->",
+        "notlink_command": "plumb notlink reg-tax-access-0009#article-2 rule-incident-conduct-0033 --text rules/incident-conduct-0033.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/tax-access-0009.md",
+        "line": 33,
+        "column": 28,
+        "source": "reg-tax-access-0009#article-3",
+        "target": "proc-review-release-0214",
+        "kind": "path",
+        "text": "../procedures/review-release-0214.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-tax-access-0009#article-3 see-also proc-review-release-0214",
+        "marker": "<!-- plumb:mention proc-review-release-0214 -->",
+        "notlink_command": "plumb notlink reg-tax-access-0009#article-3 proc-review-release-0214 --text ../procedures/review-release-0214.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/tax-access-0009.md",
+        "line": 40,
+        "column": 28,
+        "source": "reg-tax-access-0009#article-4",
+        "target": "rule-payroll-incident-0087",
+        "kind": "path",
+        "text": "../rules/payroll-incident-0087.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-tax-access-0009#article-4 see-also rule-payroll-incident-0087",
+        "marker": "<!-- plumb:mention rule-payroll-incident-0087 -->",
+        "notlink_command": "plumb notlink reg-tax-access-0009#article-4 rule-payroll-incident-0087 --text ../rules/payroll-incident-0087.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/tax-access-0009.md",
+        "line": 53,
+        "column": 28,
+        "source": "reg-tax-access-0009#article-5",
+        "target": "proc-training-risk-0123#step-1",
+        "kind": "path",
+        "text": "../procedures/training-risk-0123.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-tax-access-0009#article-5 see-also proc-training-risk-0123#step-1",
+        "marker": "<!-- plumb:mention proc-training-risk-0123#step-1 -->",
+        "notlink_command": "plumb notlink reg-tax-access-0009#article-5 proc-training-risk-0123#step-1 --text ../procedures/training-risk-0123.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/tax-safety-0004.md",
+        "line": 16,
+        "column": 25,
+        "source": "reg-tax-safety-0004#article-1",
+        "target": "rule-payment-risk-0048",
+        "kind": "path",
+        "text": "rules/payment-risk-0048.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-tax-safety-0004#article-1 see-also rule-payment-risk-0048",
+        "marker": "<!-- plumb:mention rule-payment-risk-0048 -->",
+        "notlink_command": "plumb notlink reg-tax-safety-0004#article-1 rule-payment-risk-0048 --text rules/payment-risk-0048.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/vendor-reporting-0014.md",
+        "line": 16,
+        "column": 25,
+        "source": "reg-vendor-reporting-0014#article-1",
+        "target": "rule-contract-expense-0046",
+        "kind": "path",
+        "text": "rules/contract-expense-0046.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-vendor-reporting-0014#article-1 see-also rule-contract-expense-0046",
+        "marker": "<!-- plumb:mention rule-contract-expense-0046 -->",
+        "notlink_command": "plumb notlink reg-vendor-reporting-0014#article-1 rule-contract-expense-0046 --text rules/contract-expense-0046.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/vendor-reporting-0014.md",
+        "line": 28,
+        "column": 28,
+        "source": "reg-vendor-reporting-0014#article-3",
+        "target": "proc-approval-payment-0134#step-2",
+        "kind": "path",
+        "text": "../procedures/approval-payment-0134.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-vendor-reporting-0014#article-3 see-also proc-approval-payment-0134#step-2",
+        "marker": "<!-- plumb:mention proc-approval-payment-0134#step-2 -->",
+        "notlink_command": "plumb notlink reg-vendor-reporting-0014#article-3 proc-approval-payment-0134#step-2 --text ../procedures/approval-payment-0134.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/vendor-reporting-0014.md",
+        "line": 35,
+        "column": 25,
+        "source": "reg-vendor-reporting-0014#article-4",
+        "target": "rule-vendor-payroll-0058",
+        "kind": "path",
+        "text": "rules/vendor-payroll-0058.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-vendor-reporting-0014#article-4 see-also rule-vendor-payroll-0058",
+        "marker": "<!-- plumb:mention rule-vendor-payroll-0058 -->",
+        "notlink_command": "plumb notlink reg-vendor-reporting-0014#article-4 rule-vendor-payroll-0058 --text rules/vendor-payroll-0058.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/vendor-reporting-0014.md",
+        "line": 42,
+        "column": 25,
+        "source": "reg-vendor-reporting-0014#article-5",
+        "target": "proc-export-budget-0213",
+        "kind": "path",
+        "text": "procedures/export-budget-0213.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-vendor-reporting-0014#article-5 see-also proc-export-budget-0213",
+        "marker": "<!-- plumb:mention proc-export-budget-0213 -->",
+        "notlink_command": "plumb notlink reg-vendor-reporting-0014#article-5 proc-export-budget-0213 --text procedures/export-budget-0213.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/vendor-reporting-0014.md",
+        "line": 49,
+        "column": 28,
+        "source": "reg-vendor-reporting-0014#article-6",
+        "target": "rule-training-purchase-0070",
+        "kind": "path",
+        "text": "../rules/training-purchase-0070.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-vendor-reporting-0014#article-6 see-also rule-training-purchase-0070",
+        "marker": "<!-- plumb:mention rule-training-purchase-0070 -->",
+        "notlink_command": "plumb notlink reg-vendor-reporting-0014#article-6 rule-training-purchase-0070 --text ../rules/training-purchase-0070.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/vendor-training-0001.md",
+        "line": 19,
+        "column": 25,
+        "source": "reg-vendor-training-0001#article-1",
+        "target": "proc-release-leave-0171",
+        "kind": "path",
+        "text": "procedures/release-leave-0171.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-vendor-training-0001#article-1 see-also proc-release-leave-0171",
+        "marker": "<!-- plumb:mention proc-release-leave-0171 -->",
+        "notlink_command": "plumb notlink reg-vendor-training-0001#article-1 proc-release-leave-0171 --text procedures/release-leave-0171.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/vendor-training-0001.md",
+        "line": 30,
+        "column": 25,
+        "source": "reg-vendor-training-0001#article-2",
+        "target": "proc-risk-incident-0168",
+        "kind": "path",
+        "text": "procedures/risk-incident-0168.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-vendor-training-0001#article-2 see-also proc-risk-incident-0168",
+        "marker": "<!-- plumb:mention proc-risk-incident-0168 -->",
+        "notlink_command": "plumb notlink reg-vendor-training-0001#article-2 proc-risk-incident-0168 --text procedures/risk-incident-0168.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/vendor-training-0001.md",
+        "line": 37,
+        "column": 28,
+        "source": "reg-vendor-training-0001#article-3",
+        "target": "proc-tax-leave-0169#step-2",
+        "kind": "path",
+        "text": "../procedures/tax-leave-0169.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-vendor-training-0001#article-3 see-also proc-tax-leave-0169#step-2",
+        "marker": "<!-- plumb:mention proc-tax-leave-0169#step-2 -->",
+        "notlink_command": "plumb notlink reg-vendor-training-0001#article-3 proc-tax-leave-0169#step-2 --text ../procedures/tax-leave-0169.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "regulations/vendor-training-0001.md",
+        "line": 54,
+        "column": 25,
+        "source": "reg-vendor-training-0001#article-6",
+        "target": "policies-security-invoice-0005",
+        "kind": "path",
+        "text": "policies/security-invoice-0005.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link reg-vendor-training-0001#article-6 see-also policies-security-invoice-0005",
+        "marker": "<!-- plumb:mention policies-security-invoice-0005 -->",
+        "notlink_command": "plumb notlink reg-vendor-training-0001#article-6 policies-security-invoice-0005 --text policies/security-invoice-0005.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/CLAUDE.md",
+        "line": 13,
+        "column": 4,
+        "source": "agent-rules-claude#layout",
+        "target": "register-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-rules-claude#layout see-also register-decisions",
+        "marker": "<!-- plumb:mention register-decisions -->",
+        "notlink_command": "plumb notlink agent-rules-claude#layout register-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/CLAUDE.md",
+        "line": 14,
+        "column": 4,
+        "source": "agent-rules-claude#layout",
+        "target": "def-contract-asset-0255",
+        "kind": "path",
+        "text": "definitions/contract-asset-0255.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-rules-claude#layout see-also def-contract-asset-0255",
+        "marker": "<!-- plumb:mention def-contract-asset-0255 -->",
+        "notlink_command": "plumb notlink agent-rules-claude#layout def-contract-asset-0255 --text definitions/contract-asset-0255.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/CLAUDE.md",
+        "line": 15,
+        "column": 4,
+        "source": "agent-rules-claude#layout",
+        "target": "proc-training-risk-0123",
+        "kind": "path",
+        "text": "procedures/training-risk-0123.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-rules-claude#layout see-also proc-training-risk-0123",
+        "marker": "<!-- plumb:mention proc-training-risk-0123 -->",
+        "notlink_command": "plumb notlink agent-rules-claude#layout proc-training-risk-0123 --text procedures/training-risk-0123.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/CLAUDE.md",
+        "line": 16,
+        "column": 4,
+        "source": "agent-rules-claude#layout",
+        "target": "proc-change-safety-0121",
+        "kind": "path",
+        "text": "/procedures/change-safety-0121.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-rules-claude#layout see-also proc-change-safety-0121",
+        "marker": "<!-- plumb:mention proc-change-safety-0121 -->",
+        "notlink_command": "plumb notlink agent-rules-claude#layout proc-change-safety-0121 --text /procedures/change-safety-0121.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/CLAUDE.md",
+        "line": 17,
+        "column": 24,
+        "source": "agent-rules-claude#layout",
+        "target": "proc-training-reporting-0144#step-1",
+        "kind": "path",
+        "text": "procedures/training-reporting-0144.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-rules-claude#layout see-also proc-training-reporting-0144#step-1",
+        "marker": "<!-- plumb:mention proc-training-reporting-0144#step-1 -->",
+        "notlink_command": "plumb notlink agent-rules-claude#layout proc-training-reporting-0144#step-1 --text procedures/training-reporting-0144.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/CLAUDE.md",
+        "line": 18,
+        "column": 4,
+        "source": "agent-rules-claude#layout",
+        "target": "proc-release-risk-0130",
+        "kind": "path",
+        "text": "procedures/release-risk-0130.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-rules-claude#layout see-also proc-release-risk-0130",
+        "marker": "<!-- plumb:mention proc-release-risk-0130 -->",
+        "notlink_command": "plumb notlink agent-rules-claude#layout proc-release-risk-0130 --text procedures/release-risk-0130.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "rules/CLAUDE.md",
+        "line": 19,
+        "column": 4,
+        "source": "agent-rules-claude#layout",
+        "target": "def-change-conduct-0238",
+        "kind": "path",
+        "text": "definitions/change-conduct-0238.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-rules-claude#layout see-also def-change-conduct-0238",
+        "marker": "<!-- plumb:mention def-change-conduct-0238 -->",
+        "notlink_command": "plumb notlink agent-rules-claude#layout def-change-conduct-0238 --text definitions/change-conduct-0238.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [
+      {
+        "path": "policies/GEMINI.md",
+        "line": 37,
+        "column": 15,
+        "source": "agent-policies-gemini#workflow",
+        "text": "GEMINI.md",
+        "candidates": [
+          {
+            "path": "GEMINI.md",
+            "address": "agent-gemini",
+            "link_command": "plumb link agent-policies-gemini#workflow see-also agent-gemini"
+          },
+          {
+            "path": "policies/GEMINI.md",
+            "address": "agent-policies-gemini",
+            "link_command": null
+          }
+        ]
+      },
+      {
+        "path": "procedures/AGENTS.md",
+        "line": 36,
+        "column": 15,
+        "source": "agent-procedures-agents#workflow",
+        "text": "AGENTS.md",
+        "candidates": [
+          {
+            "path": "AGENTS.md",
+            "address": "agent-agents",
+            "link_command": "plumb link agent-procedures-agents#workflow see-also agent-agents"
+          },
+          {
+            "path": "procedures/AGENTS.md",
+            "address": "agent-procedures-agents",
+            "link_command": null
+          }
+        ]
+      },
+      {
+        "path": "rules/CLAUDE.md",
+        "line": 35,
+        "column": 15,
+        "source": "agent-rules-claude#workflow",
+        "text": "CLAUDE.md",
+        "candidates": [
+          {
+            "path": "CLAUDE.md",
+            "address": "agent-claude",
+            "link_command": "plumb link agent-rules-claude#workflow see-also agent-claude"
+          },
+          {
+            "path": "rules/CLAUDE.md",
+            "address": "agent-rules-claude",
+            "link_command": null
+          }
+        ]
+      }
+    ],
+    "unresolved_paths": [
+      {
+        "path": "AGENTS.md",
+        "line": 31,
+        "column": 15,
+        "source": "agent-agents#workflow",
+        "text": "Docs/Decisions.md",
+        "status": "open",
+        "hint": "docs/decisions.md",
+        "notlink_command": "plumb notlink agent-agents#workflow path: --text Docs/Decisions.md --reason '<why>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 34,
+        "column": 15,
+        "source": "agent-claude#workflow",
+        "text": "Docs/Decisions.md",
+        "status": "open",
+        "hint": "docs/decisions.md",
+        "notlink_command": "plumb notlink agent-claude#workflow path: --text Docs/Decisions.md --reason '<why>'"
+      },
+      {
+        "path": "GEMINI.md",
+        "line": 32,
+        "column": 15,
+        "source": "agent-gemini#workflow",
+        "text": "Docs/Decisions.md",
+        "status": "open",
+        "hint": "docs/decisions.md",
+        "notlink_command": "plumb notlink agent-gemini#workflow path: --text Docs/Decisions.md --reason '<why>'"
+      },
+      {
+        "path": "policies/GEMINI.md",
+        "line": 33,
+        "column": 15,
+        "source": "agent-policies-gemini#workflow",
+        "text": "Docs/Decisions.md",
+        "status": "open",
+        "hint": "docs/decisions.md",
+        "notlink_command": "plumb notlink agent-policies-gemini#workflow path: --text Docs/Decisions.md --reason '<why>'"
+      },
+      {
+        "path": "procedures/AGENTS.md",
+        "line": 32,
+        "column": 15,
+        "source": "agent-procedures-agents#workflow",
+        "text": "Docs/Decisions.md",
+        "status": "open",
+        "hint": "docs/decisions.md",
+        "notlink_command": "plumb notlink agent-procedures-agents#workflow path: --text Docs/Decisions.md --reason '<why>'"
+      },
+      {
+        "path": "rules/CLAUDE.md",
+        "line": 31,
+        "column": 15,
+        "source": "agent-rules-claude#workflow",
+        "text": "Docs/Decisions.md",
+        "status": "open",
+        "hint": "docs/decisions.md",
+        "notlink_command": "plumb notlink agent-rules-claude#workflow path: --text Docs/Decisions.md --reason '<why>'"
+      }
+    ]
+  },
+  "ordinary-links": {
+    "entries": [
+      {
+        "path": "procedures/links.md",
+        "line": 8,
+        "column": 16,
+        "source": "proc-links",
+        "target": "rule-target",
+        "kind": "path",
+        "text": "../rules/target.md",
+        "status": "unlinked",
+        "ref_type": null,
+        "link_command": "plumb link proc-links '<requires|see-also|uses-term>' rule-target",
+        "marker": "<!-- plumb:mention rule-target -->",
+        "notlink_command": "plumb notlink proc-links rule-target --text ../rules/target.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "procedures/links.md",
+        "line": 14,
+        "column": 1,
+        "source": "proc-links#step",
+        "target": "rule-target",
+        "kind": "path",
+        "text": "../rules/target.md",
+        "status": "unlinked",
+        "ref_type": null,
+        "link_command": "plumb link proc-links#step '<requires|see-also|uses-term>' rule-target",
+        "marker": "<!-- plumb:mention rule-target -->",
+        "notlink_command": "plumb notlink proc-links#step rule-target --text ../rules/target.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "orphan-refs": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "passed-on-chain/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "passed-on-cycle/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "passed-on-origins/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "passed-on-scope/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "path-mentions": {
+    "entries": [
+      {
+        "path": "CLAUDE.md",
+        "line": 11,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "def-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also def-decisions",
+        "marker": "<!-- plumb:mention def-decisions -->",
+        "notlink_command": "plumb notlink agent-claude#layout def-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 12,
+        "column": 5,
+        "source": "agent-claude#layout",
+        "target": "rule-retention",
+        "kind": "path",
+        "text": "rules/retention.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also rule-retention",
+        "marker": "<!-- plumb:mention rule-retention -->",
+        "notlink_command": "plumb notlink agent-claude#layout rule-retention --text rules/retention.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 13,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "rule-archive",
+        "kind": "path",
+        "text": "/rules/archive.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also rule-archive",
+        "marker": "<!-- plumb:mention rule-archive -->",
+        "notlink_command": "plumb notlink agent-claude#layout rule-archive --text /rules/archive.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 14,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "rule-retention",
+        "kind": "path",
+        "text": "rules/retention.md",
+        "status": "marked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also rule-retention",
+        "marker": "<!-- plumb:mention rule-retention -->",
+        "notlink_command": "plumb notlink agent-claude#layout rule-retention --text rules/retention.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 35,
+        "column": 13,
+        "source": "agent-claude#distractors",
+        "target": "def-my-file",
+        "kind": "path",
+        "text": "docs/my%20file.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#distractors see-also def-my-file",
+        "marker": "<!-- plumb:mention def-my-file -->",
+        "notlink_command": "plumb notlink agent-claude#distractors def-my-file --text 'docs/my%20file.md' --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 11,
+        "column": 4,
+        "source": "def-overview",
+        "target": "def-decisions",
+        "kind": "path",
+        "text": "decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview see-also def-decisions",
+        "marker": "<!-- plumb:mention def-decisions -->",
+        "notlink_command": "plumb notlink def-overview def-decisions --text decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 12,
+        "column": 4,
+        "source": "def-overview",
+        "target": "def-checklist-docs",
+        "kind": "path",
+        "text": "checklist.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview see-also def-checklist-docs",
+        "marker": "<!-- plumb:mention def-checklist-docs -->",
+        "notlink_command": "plumb notlink def-overview def-checklist-docs --text checklist.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 13,
+        "column": 4,
+        "source": "def-overview",
+        "target": "def-checklist-root",
+        "kind": "path",
+        "text": "/checklist.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview see-also def-checklist-root",
+        "marker": "<!-- plumb:mention def-checklist-root -->",
+        "notlink_command": "plumb notlink def-overview def-checklist-root --text /checklist.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 14,
+        "column": 4,
+        "source": "def-overview",
+        "target": "agent-claude",
+        "kind": "path",
+        "text": "CLAUDE.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview see-also agent-claude",
+        "marker": "<!-- plumb:mention agent-claude -->",
+        "notlink_command": "plumb notlink def-overview agent-claude --text CLAUDE.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 16,
+        "column": 4,
+        "source": "def-overview",
+        "target": "def-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview see-also def-decisions",
+        "marker": "<!-- plumb:mention def-decisions -->",
+        "notlink_command": "plumb notlink def-overview def-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 21,
+        "column": 15,
+        "source": "def-overview#links",
+        "target": "def-decisions#adr-log",
+        "kind": "path",
+        "text": "decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview#links see-also def-decisions#adr-log",
+        "marker": "<!-- plumb:mention def-decisions#adr-log -->",
+        "notlink_command": "plumb notlink def-overview#links def-decisions#adr-log --text decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 21,
+        "column": 48,
+        "source": "def-overview#links",
+        "target": "def-decisions",
+        "kind": "path",
+        "text": "./decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview#links see-also def-decisions",
+        "marker": "<!-- plumb:mention def-decisions -->",
+        "notlink_command": "plumb notlink def-overview#links def-decisions --text ./decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 21,
+        "column": 83,
+        "source": "def-overview#links",
+        "target": "rule-archive",
+        "kind": "path",
+        "text": "../rules/archive.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview#links see-also rule-archive",
+        "marker": "<!-- plumb:mention rule-archive -->",
+        "notlink_command": "plumb notlink def-overview#links rule-archive --text ../rules/archive.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 22,
+        "column": 27,
+        "source": "def-overview#links",
+        "target": "rule-retention",
+        "kind": "path",
+        "text": "../rules/retention.md",
+        "status": "linked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview#links see-also rule-retention",
+        "marker": "<!-- plumb:mention rule-retention -->",
+        "notlink_command": "plumb notlink def-overview#links rule-retention --text ../rules/retention.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 23,
+        "column": 5,
+        "source": "def-overview#links",
+        "target": "rule-archive",
+        "kind": "path",
+        "text": "../rules/archive.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview#links see-also rule-archive",
+        "marker": "<!-- plumb:mention rule-archive -->",
+        "notlink_command": "plumb notlink def-overview#links rule-archive --text ../rules/archive.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 27,
+        "column": 4,
+        "source": "def-overview#links",
+        "target": "rule-archive",
+        "kind": "path",
+        "text": "../rules/archive.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link def-overview#links see-also rule-archive",
+        "marker": "<!-- plumb:mention rule-archive -->",
+        "notlink_command": "plumb notlink def-overview#links rule-archive --text ../rules/archive.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": [
+      {
+        "path": "CLAUDE.md",
+        "line": 23,
+        "column": 4,
+        "source": "agent-claude#distractors",
+        "text": "Docs/Decisions.md",
+        "status": "open",
+        "hint": "docs/decisions.md",
+        "notlink_command": "plumb notlink agent-claude#distractors path: --text Docs/Decisions.md --reason '<why>'"
+      },
+      {
+        "path": "docs/overview.md",
+        "line": 15,
+        "column": 4,
+        "source": "def-overview",
+        "text": "missing.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink def-overview path: --text missing.md --reason '<why>'"
+      }
+    ]
+  },
+  "register-precision": {
+    "entries": [
+      {
+        "path": "CLAUDE.md",
+        "line": 8,
+        "column": 27,
+        "source": "agent-root",
+        "target": "decisions-log",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-root see-also decisions-log",
+        "marker": "<!-- plumb:mention decisions-log -->",
+        "notlink_command": "plumb notlink agent-root decisions-log --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 10,
+        "column": 2,
+        "source": "agent-root",
+        "target": "agent-billing",
+        "kind": "path",
+        "text": "services/billing/CLAUDE.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-root see-also agent-billing",
+        "marker": "<!-- plumb:mention agent-billing -->",
+        "notlink_command": "plumb notlink agent-root agent-billing --text services/billing/CLAUDE.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 10,
+        "column": 52,
+        "source": "agent-root",
+        "target": "billing-decisions",
+        "kind": "path",
+        "text": "services/billing/docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-root see-also billing-decisions",
+        "marker": "<!-- plumb:mention billing-decisions -->",
+        "notlink_command": "plumb notlink agent-root billing-decisions --text services/billing/docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/retention.md",
+        "line": 10,
+        "column": 30,
+        "source": "policy-retention",
+        "target": "decisions-log",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link policy-retention see-also decisions-log",
+        "marker": "<!-- plumb:mention decisions-log -->",
+        "notlink_command": "plumb notlink policy-retention decisions-log --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 10,
+        "column": 15,
+        "source": "agent-billing",
+        "target": "billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-billing see-also billing-decisions",
+        "marker": "<!-- plumb:mention billing-decisions -->",
+        "notlink_command": "plumb notlink agent-billing billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 11,
+        "column": 13,
+        "source": "agent-billing",
+        "target": "billing-tariffs",
+        "kind": "path",
+        "text": "docs/tariffs.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-billing see-also billing-tariffs",
+        "marker": "<!-- plumb:mention billing-tariffs -->",
+        "notlink_command": "plumb notlink agent-billing billing-tariffs --text docs/tariffs.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 12,
+        "column": 15,
+        "source": "agent-billing",
+        "target": "billing-guide-invoicing",
+        "kind": "path",
+        "text": "docs/guide/invoicing.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-billing see-also billing-guide-invoicing",
+        "marker": "<!-- plumb:mention billing-guide-invoicing -->",
+        "notlink_command": "plumb notlink agent-billing billing-guide-invoicing --text docs/guide/invoicing.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/dunning.md",
+        "line": 13,
+        "column": 31,
+        "source": "billing-guide-dunning",
+        "target": "billing-runbook",
+        "kind": "path",
+        "text": "docs/runbook.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-dunning see-also billing-runbook",
+        "marker": "<!-- plumb:mention billing-runbook -->",
+        "notlink_command": "plumb notlink billing-guide-dunning billing-runbook --text docs/runbook.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/dunning.md",
+        "line": 14,
+        "column": 24,
+        "source": "billing-guide-dunning",
+        "target": "billing-tariffs",
+        "kind": "path",
+        "text": "docs/tariffs.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-dunning see-also billing-tariffs",
+        "marker": "<!-- plumb:mention billing-tariffs -->",
+        "notlink_command": "plumb notlink billing-guide-dunning billing-tariffs --text docs/tariffs.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/dunning.md",
+        "line": 15,
+        "column": 40,
+        "source": "billing-guide-dunning",
+        "target": "billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-dunning see-also billing-decisions",
+        "marker": "<!-- plumb:mention billing-decisions -->",
+        "notlink_command": "plumb notlink billing-guide-dunning billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/exports.md",
+        "line": 15,
+        "column": 23,
+        "source": "billing-guide-exports",
+        "target": "billing-overview",
+        "kind": "path",
+        "text": "docs/overview.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-exports see-also billing-overview",
+        "marker": "<!-- plumb:mention billing-overview -->",
+        "notlink_command": "plumb notlink billing-guide-exports billing-overview --text docs/overview.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/exports.md",
+        "line": 16,
+        "column": 35,
+        "source": "billing-guide-exports",
+        "target": "billing-retention",
+        "kind": "path",
+        "text": "policies/retention.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-exports see-also billing-retention",
+        "marker": "<!-- plumb:mention billing-retention -->",
+        "notlink_command": "plumb notlink billing-guide-exports billing-retention --text policies/retention.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 13,
+        "column": 24,
+        "source": "billing-guide-invoicing",
+        "target": "billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-invoicing see-also billing-decisions",
+        "marker": "<!-- plumb:mention billing-decisions -->",
+        "notlink_command": "plumb notlink billing-guide-invoicing billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 14,
+        "column": 28,
+        "source": "billing-guide-invoicing",
+        "target": "billing-overview",
+        "kind": "path",
+        "text": "docs/overview.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-invoicing see-also billing-overview",
+        "marker": "<!-- plumb:mention billing-overview -->",
+        "notlink_command": "plumb notlink billing-guide-invoicing billing-overview --text docs/overview.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 15,
+        "column": 34,
+        "source": "billing-guide-invoicing",
+        "target": "doc-policies",
+        "kind": "path",
+        "text": "docs/policies.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-invoicing see-also doc-policies",
+        "marker": "<!-- plumb:mention doc-policies -->",
+        "notlink_command": "plumb notlink billing-guide-invoicing doc-policies --text docs/policies.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 16,
+        "column": 33,
+        "source": "billing-guide-invoicing",
+        "target": "decisions-log",
+        "kind": "path",
+        "text": "/docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-invoicing see-also decisions-log",
+        "marker": "<!-- plumb:mention decisions-log -->",
+        "notlink_command": "plumb notlink billing-guide-invoicing decisions-log --text /docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 17,
+        "column": 40,
+        "source": "billing-guide-invoicing",
+        "target": "billing-decisions",
+        "kind": "path",
+        "text": "../decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-invoicing see-also billing-decisions",
+        "marker": "<!-- plumb:mention billing-decisions -->",
+        "notlink_command": "plumb notlink billing-guide-invoicing billing-decisions --text ../decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 18,
+        "column": 27,
+        "source": "billing-guide-invoicing",
+        "target": "billing-guide-refunds",
+        "kind": "path",
+        "text": "refunds.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-invoicing see-also billing-guide-refunds",
+        "marker": "<!-- plumb:mention billing-guide-refunds -->",
+        "notlink_command": "plumb notlink billing-guide-invoicing billing-guide-refunds --text refunds.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 20,
+        "column": 19,
+        "source": "billing-guide-invoicing",
+        "target": "billing-tariffs",
+        "kind": "path",
+        "text": "docs/tariffs.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-invoicing see-also billing-tariffs",
+        "marker": "<!-- plumb:mention billing-tariffs -->",
+        "notlink_command": "plumb notlink billing-guide-invoicing billing-tariffs --text docs/tariffs.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 20,
+        "column": 58,
+        "source": "billing-guide-invoicing",
+        "target": "billing-decisions#rfc-log",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-invoicing see-also billing-decisions#rfc-log",
+        "marker": "<!-- plumb:mention billing-decisions#rfc-log -->",
+        "notlink_command": "plumb notlink billing-guide-invoicing billing-decisions#rfc-log --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/refunds.md",
+        "line": 13,
+        "column": 27,
+        "source": "billing-guide-refunds",
+        "target": "billing-glossary",
+        "kind": "path",
+        "text": "docs/glossary.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-refunds see-also billing-glossary",
+        "marker": "<!-- plumb:mention billing-glossary -->",
+        "notlink_command": "plumb notlink billing-guide-refunds billing-glossary --text docs/glossary.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/refunds.md",
+        "line": 14,
+        "column": 33,
+        "source": "billing-guide-refunds",
+        "target": "billing-retention",
+        "kind": "path",
+        "text": "policies/retention.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-refunds see-also billing-retention",
+        "marker": "<!-- plumb:mention billing-retention -->",
+        "notlink_command": "plumb notlink billing-guide-refunds billing-retention --text policies/retention.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/refunds.md",
+        "line": 15,
+        "column": 24,
+        "source": "billing-guide-refunds",
+        "target": "agent-billing",
+        "kind": "path",
+        "text": "CLAUDE.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-refunds see-also agent-billing",
+        "marker": "<!-- plumb:mention agent-billing -->",
+        "notlink_command": "plumb notlink billing-guide-refunds agent-billing --text CLAUDE.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/refunds.md",
+        "line": 16,
+        "column": 41,
+        "source": "billing-guide-refunds",
+        "target": "billing-runbook",
+        "kind": "path",
+        "text": "docs/runbook.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-refunds see-also billing-runbook",
+        "marker": "<!-- plumb:mention billing-runbook -->",
+        "notlink_command": "plumb notlink billing-guide-refunds billing-runbook --text docs/runbook.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/refunds.md",
+        "line": 17,
+        "column": 53,
+        "source": "billing-guide-refunds",
+        "target": "decisions-log",
+        "kind": "path",
+        "text": "../../../../docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link billing-guide-refunds see-also decisions-log",
+        "marker": "<!-- plumb:mention decisions-log -->",
+        "notlink_command": "plumb notlink billing-guide-refunds decisions-log --text ../../../../docs/decisions.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "register-precision-errors": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "register-precision-titles": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "renames": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "requirements": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "resolution-keys": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "resolution-keys-errors": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "resolution-paths": {
+    "entries": [
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 15,
+        "column": 26,
+        "source": "agent-billing#layout",
+        "target": "agent-root",
+        "kind": "path",
+        "text": "CLAUDE.md",
+        "status": "marked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-billing#layout see-also agent-root",
+        "marker": "<!-- plumb:mention agent-root -->",
+        "notlink_command": "plumb notlink agent-billing#layout agent-root --text CLAUDE.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 19,
+        "column": 13,
+        "source": "agent-billing#layout",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-billing#layout see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink agent-billing#layout doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 11,
+        "column": 9,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 12,
+        "column": 14,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "marked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-decisions",
+        "marker": "<!-- plumb:mention doc-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 13,
+        "column": 28,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-decisions",
+        "kind": "path",
+        "text": "/docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-decisions",
+        "marker": "<!-- plumb:mention doc-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-decisions --text /docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 14,
+        "column": 19,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "../decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text ../decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 17,
+        "column": 14,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-policies",
+        "kind": "path",
+        "text": "docs/policies.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-policies",
+        "marker": "<!-- plumb:mention doc-policies -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-policies --text docs/policies.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 18,
+        "column": 17,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-services-shared",
+        "kind": "path",
+        "text": "docs/shared.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-services-shared",
+        "marker": "<!-- plumb:mention doc-services-shared -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-services-shared --text docs/shared.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 19,
+        "column": 11,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-common",
+        "kind": "path",
+        "text": "docs/common.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-common",
+        "marker": "<!-- plumb:mention doc-billing-common -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-common --text docs/common.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 20,
+        "column": 20,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-services-common",
+        "kind": "path",
+        "text": "docs/common.md",
+        "status": "marked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-services-common",
+        "marker": "<!-- plumb:mention doc-services-common -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-services-common --text docs/common.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 21,
+        "column": 29,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 22,
+        "column": 24,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 23,
+        "column": 32,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions#adr-log",
+        "kind": "path",
+        "text": "../decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions#adr-log",
+        "marker": "<!-- plumb:mention doc-billing-decisions#adr-log -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions#adr-log --text ../decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 24,
+        "column": 11,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-notes",
+        "kind": "path",
+        "text": "my%20notes.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-notes",
+        "marker": "<!-- plumb:mention doc-billing-notes -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-notes --text 'my%20notes.md' --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 25,
+        "column": 18,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "%2E%2E/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text '%2E%2E/decisions.md' --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 26,
+        "column": 32,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-notes",
+        "kind": "path",
+        "text": "docs/notes.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-notes",
+        "marker": "<!-- plumb:mention doc-notes -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-notes --text docs/notes.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 28,
+        "column": 26,
+        "source": "doc-billing-invoicing#decisions",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "marked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 38,
+        "column": 43,
+        "source": "doc-billing-invoicing#reference",
+        "target": "doc-billing-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link doc-billing-invoicing#reference see-also doc-billing-decisions",
+        "marker": "<!-- plumb:mention doc-billing-decisions -->",
+        "notlink_command": "plumb notlink doc-billing-invoicing#reference doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 11,
+        "column": 7,
+        "source": "agent-billing#layout",
+        "text": "CLAUDE.md",
+        "candidates": [
+          {
+            "path": "CLAUDE.md",
+            "address": "agent-root",
+            "link_command": "plumb link agent-billing#layout see-also agent-root"
+          },
+          {
+            "path": "services/billing/CLAUDE.md",
+            "address": "agent-billing",
+            "link_command": null
+          }
+        ]
+      },
+      {
+        "path": "services/billing/CLAUDE.md",
+        "line": 13,
+        "column": 37,
+        "source": "agent-billing#layout",
+        "text": "CLAUDE.md",
+        "candidates": [
+          {
+            "path": "CLAUDE.md",
+            "address": "agent-root",
+            "link_command": "plumb link agent-billing#layout see-also agent-root"
+          },
+          {
+            "path": "services/billing/CLAUDE.md",
+            "address": "agent-billing",
+            "link_command": null
+          }
+        ]
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 16,
+        "column": 22,
+        "source": "doc-billing-invoicing#decisions",
+        "text": "docs/guide/invoicing.md",
+        "candidates": [
+          {
+            "path": "docs/guide/invoicing.md",
+            "address": "doc-invoicing",
+            "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-invoicing"
+          },
+          {
+            "path": "services/billing/docs/guide/invoicing.md",
+            "address": "doc-billing-invoicing",
+            "link_command": null
+          }
+        ]
+      }
+    ],
+    "unresolved_paths": [
+      {
+        "path": "docs/missing.md",
+        "line": 11,
+        "column": 18,
+        "source": "doc-missing#retired",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#retired path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 15,
+        "column": 17,
+        "source": "doc-missing#retired",
+        "text": "Docs/Decisions.md",
+        "status": "open",
+        "hint": "docs/decisions.md",
+        "notlink_command": "plumb notlink doc-missing#retired path: --text Docs/Decisions.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 16,
+        "column": 13,
+        "source": "doc-missing#retired",
+        "text": "100%25.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#retired path: --text '100%25.md' --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 19,
+        "column": 12,
+        "source": "doc-missing#retired",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#retired path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 24,
+        "column": 8,
+        "source": "doc-missing#twice",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#twice path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "docs/missing.md",
+        "line": 24,
+        "column": 32,
+        "source": "doc-missing#twice",
+        "text": "docs/retired.md",
+        "status": "open",
+        "hint": null,
+        "notlink_command": "plumb notlink doc-missing#twice path: --text docs/retired.md --reason '<why>'"
+      },
+      {
+        "path": "services/billing/docs/guide/invoicing.md",
+        "line": 44,
+        "column": 29,
+        "source": "doc-billing-invoicing#missing",
+        "text": "./docs/policies.md",
+        "status": "open",
+        "hint": "docs/policies.md",
+        "notlink_command": "plumb notlink doc-billing-invoicing#missing path: --text ./docs/policies.md --reason '<why>'"
+      }
+    ]
+  },
+  "resolution-titles": {
+    "entries": [
+      {
+        "path": "notes/spans.md",
+        "line": 12,
+        "column": 15,
+        "source": "note-spans",
+        "target": "doc-decisions",
+        "kind": "path",
+        "text": "docs/decisions.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link note-spans see-also doc-decisions",
+        "marker": "<!-- plumb:mention doc-decisions -->",
+        "notlink_command": "plumb notlink note-spans doc-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "review-apply": {
+    "entries": [
+      {
+        "path": "CLAUDE.md",
+        "line": 8,
+        "column": 7,
+        "source": "agent-claude",
+        "target": "policies-access",
+        "kind": "path",
+        "text": "policies/access.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude see-also policies-access",
+        "marker": "<!-- plumb:mention policies-access -->",
+        "notlink_command": "plumb notlink agent-claude policies-access --text policies/access.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 13,
+        "column": 4,
+        "source": "agent-claude#layout",
+        "target": "def-glossary",
+        "kind": "path",
+        "text": "definitions/glossary.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also def-glossary",
+        "marker": "<!-- plumb:mention def-glossary -->",
+        "notlink_command": "plumb notlink agent-claude#layout def-glossary --text definitions/glossary.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "CLAUDE.md",
+        "line": 14,
+        "column": 16,
+        "source": "agent-claude#layout",
+        "target": "def-ledger",
+        "kind": "path",
+        "text": "definitions/ledger.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link agent-claude#layout see-also def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink agent-claude#layout def-ledger --text definitions/ledger.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "policies/access.md",
+        "line": 12,
+        "column": 26,
+        "source": "policies-access#scope",
+        "target": "def-ledger",
+        "kind": "path",
+        "text": "../definitions/ledger.md",
+        "status": "unlinked",
+        "ref_type": "see-also",
+        "link_command": "plumb link policies-access#scope see-also def-ledger",
+        "marker": "<!-- plumb:mention def-ledger -->",
+        "notlink_command": "plumb notlink policies-access#scope def-ledger --text ../definitions/ledger.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "scaffold": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/constraint-shape": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/dir-escapes": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/duplicate-prefix": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/field-kinds": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/invalid-id-prefix": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/invalid-ref-type-name": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/invalid-toml": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/missing-description": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/reserved-names": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/unknown-key": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "schema-errors/version-and-empty": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "semantic-anchor": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "semantic-gold": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "semantic-related": {
+    "entries": [
+      {
+        "path": "notes/quay.md",
+        "line": 25,
+        "column": 12,
+        "source": "note-quay#sources",
+        "target": "note-wharf",
+        "kind": "path",
+        "text": "wharf.md",
+        "status": "linked",
+        "ref_type": "see-also",
+        "link_command": "plumb link note-quay#sources see-also note-wharf",
+        "marker": "<!-- plumb:mention note-wharf -->",
+        "notlink_command": "plumb notlink note-quay#sources note-wharf --text wharf.md --reason '<why it is not a link>'"
+      },
+      {
+        "path": "notes/quay.md",
+        "line": 26,
+        "column": 11,
+        "source": "note-quay#sources",
+        "target": "note-wharf#crane",
+        "kind": "path",
+        "text": "wharf.md",
+        "status": "linked",
+        "ref_type": "see-also",
+        "link_command": "plumb link note-quay#sources see-also note-wharf#crane",
+        "marker": "<!-- plumb:mention note-wharf#crane -->",
+        "notlink_command": "plumb notlink note-quay#sources note-wharf#crane --text wharf.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": [
+      {
+        "path": "policies/retention.md",
+        "line": 7,
+        "column": 52,
+        "source": "policy-retention",
+        "text": "archive.md",
+        "status": "open",
+        "hint": "procedures/archive.md",
+        "notlink_command": "plumb notlink policy-retention path: --text archive.md --reason '<why>'"
+      }
+    ]
+  },
+  "snapshot-baseline/pr": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "snapshot-basic/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "snapshot-deleted-dependency/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "snapshot-file-target/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "snapshot-malformed/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "snapshot-mismatch/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "snapshot-missing/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "stale-basic/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "stale-ci/base": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "stale-ci/pr": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "terms/broken": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "terms/clean": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "terms/mentions": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "validate-broken": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "validate-clean": {
+    "entries": [
+      {
+        "path": "procedures/invoice-approval.md",
+        "line": 31,
+        "column": 46,
+        "source": "proc-invoice-approval#step-2",
+        "target": "rule-payment-terms",
+        "kind": "path",
+        "text": "../rules/payment-terms.md",
+        "status": "linked",
+        "ref_type": null,
+        "link_command": "plumb link proc-invoice-approval#step-2 '<requires|see-also|uses-term>' rule-payment-terms",
+        "marker": "<!-- plumb:mention rule-payment-terms -->",
+        "notlink_command": "plumb notlink proc-invoice-approval#step-2 rule-payment-terms --text ../rules/payment-terms.md --reason '<why it is not a link>'"
+      }
+    ],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-edge": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/duplicate": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/invalid-exclude-entry": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/invalid-exclude-type": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/invalid-group-by-empty": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/invalid-group-by-type": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/invalid-hide-ref-types-type": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/invalid-title-empty": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/invalid-title-type": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/list-field": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/not-a-table": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/several": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/unknown-field": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/unknown-key": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/unknown-ref-type": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/unknown-value": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/valid": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-errors/valid-string-group-by": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-hostile": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  },
+  "view-nist": {
+    "entries": [],
+    "ambiguous_paths": [],
+    "unresolved_paths": []
+  }
+}

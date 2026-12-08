@@ -38,7 +38,7 @@ task). Stories themselves are built strictly one after another (see "Dependencie
 
 ## Phase 1: Setup
 
-- [ ] T001 `crates/plumb/tests/guard_012.rs` and `guard_012.golden`, blessed on c1d5710 code
+- [X] T001 `crates/plumb/tests/guard_012.rs` and `guard_012.golden`, blessed on c1d5710 code
   (`PLUMB_GUARD_012_BLESS=1`, harness as `guard_011`): for every fixture corpus with a
   `plumb.toml` (`semantic-*`, `followups-*` and `ab012-*` excluded) the JSON output and exit code
   of `validate`, `check`, `graph`, `lock` (temporary copy), `stale`, `status`, `coverage`,
@@ -49,7 +49,7 @@ task). Stories themselves are built strictly one after another (see "Dependencie
   reads `crates/plumb/tests/guard_012.expected` (T002): a hash listed there may differ only once
   its story is checked in (the expected file names the story), every other hash must stay equal
   through every phase.
-- [ ] T002 Survey (research R11) on c1d5710 code, written to `crates/plumb/tests/guard_012.expected`
+- [X] T002 Survey (research R11) on c1d5710 code, written to `crates/plumb/tests/guard_012.expected`
   by hand after a throwaway scan script (not committed) lists the candidates: per class (a)–(e),
   (g) and (h) of R11, each (fixture, command) whose output a story will change, with the story
   (US1–US4) and one line saying why (the record, title, block, path, marker, related pair or
@@ -59,10 +59,10 @@ task). Stories themselves are built strictly one after another (see "Dependencie
   the story (a status that becomes `dismissed` by containment: US1; an outcome a 012 marker rule
   changes: US4). Reviewed by the lead before T001 and T004 are blessed; each entry is re-checked
   when its story re-blesses.
-- [ ] T003 [P] Older guards never take in the new fixtures: `guard_006.rs`, `guard_007.rs`,
+- [X] T003 [P] Older guards never take in the new fixtures: `guard_006.rs`, `guard_007.rs`,
   `guard_008.rs`, `guard_010.rs` and `guard_011.rs` each skip `ab012-*` explicitly, both when
   comparing and when re-blessing; goldens unchanged, all five green.
-- [ ] T004 `crates/plumb/tests/guard_012_paths.rs` and `guard_012_paths.golden.json` (SC-005,
+- [X] T004 `crates/plumb/tests/guard_012_paths.rs` and `guard_012_paths.golden.json` (SC-005,
   research R11): for every fixture corpus with a `plumb.toml` (`semantic-*` and `followups-*`
   included, `ab012-*` excluded), the path elements of `plumb mentions --all --format json`
   (`entries` of kind `path`, `ambiguous_paths`, `unresolved_paths`), each with
