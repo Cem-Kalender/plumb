@@ -34,7 +34,7 @@ bench --workspace --no-run`.
 
 ## Phase 1: Setup
 
-- [ ] T001 `crates/plumb/tests/guard_011.rs` and `guard_011.golden`, blessed on the US1 head
+- [X] T001 `crates/plumb/tests/guard_011.rs` and `guard_011.golden`, blessed on the US1 head
   (`PLUMB_GUARD_011_BLESS=1`, harness as `guard_010`): for every fixture corpus with a
   `plumb.toml` (`semantic-*` and `followups-*` excluded) the JSON output and exit code of
   `validate`, `check`, `graph`, `lock` (temporary copy), `stale`, `status`, `coverage`,
@@ -46,7 +46,7 @@ bench --workspace --no-run`.
   `path.unresolved` finding's suggestion, the `Common term …` lines and the two setting lines
   (`… under [mentions]:` and `quiet_terms = [...]`). Green through every later phase without
   re-blessing.
-- [ ] T002 [P] Older guards never take in the new fixtures (research R7): `guard_006.rs`,
+- [X] T002 [P] Older guards never take in the new fixtures (research R7): `guard_006.rs`,
   `guard_007.rs`, `guard_008.rs` and `guard_010.rs` each skip `followups-*` explicitly, both when
   comparing and when re-blessing (a re-bless re-enumerates every fixture), so a later re-bless
   (T015, T026) cannot pull `followups-*` into an older golden; goldens unchanged, all four green.

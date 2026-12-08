@@ -1,0 +1,2622 @@
+ack-expiry/base	validate	0	b0f25bd8b96231cc
+ack-expiry/base	check	0	7f8231daf8ac628f
+ack-expiry/base	graph	0	7fa2dc3fa81fb1af
+ack-expiry/base	stale	4	dd694f22797b7b87
+ack-expiry/base	status	0	766d99e3d072fade
+ack-expiry/base	coverage --from '' --to ''	0	08f22957a3e8411a
+ack-expiry/base	mentions --all	0	32d67b63af66b75a
+ack-expiry/base	lock	0	d036e5f8da63e962
+ack-expiry/base	guide	0	d006c4bca7f4cdcf
+ack-expiry/base	hook claude post-edit	0	58def67e79237c7a
+ack-expiry/base	hook codex post-edit	0	58def67e79237c7a
+ack-expiry/base	hook gemini post-edit	0	31681915a70c1ac5
+ack-expiry/base	hook copilot post-edit (claude)	0	58def67e79237c7a
+ack-expiry/base	hook cursor post-edit (claude)	0	58def67e79237c7a
+ack-expiry/base	hook claude stop	0	64e00b7614d3a3fa
+ack-expiry/base	hook codex stop	0	4b49c4b60f60a0fa
+ack-expiry/base	hook gemini stop	0	4b49c4b60f60a0fa
+ack-expiry/base	hook copilot stop	0	4b49c4b60f60a0fa
+ack-expiry/base	hook cursor stop	0	4b49c4b60f60a0fa
+ack-prune/base	validate	0	b0f25bd8b96231cc
+ack-prune/base	check	0	7f8231daf8ac628f
+ack-prune/base	graph	0	7fa2dc3fa81fb1af
+ack-prune/base	stale	4	dd694f22797b7b87
+ack-prune/base	status	0	766d99e3d072fade
+ack-prune/base	coverage --from '' --to ''	0	08f22957a3e8411a
+ack-prune/base	mentions --all	0	32d67b63af66b75a
+ack-prune/base	lock	0	d036e5f8da63e962
+ack-prune/base	guide	0	d006c4bca7f4cdcf
+ack-prune/base	hook claude post-edit	0	58def67e79237c7a
+ack-prune/base	hook codex post-edit	0	58def67e79237c7a
+ack-prune/base	hook gemini post-edit	0	31681915a70c1ac5
+ack-prune/base	hook copilot post-edit (claude)	0	58def67e79237c7a
+ack-prune/base	hook cursor post-edit (claude)	0	58def67e79237c7a
+ack-prune/base	hook claude stop	0	64e00b7614d3a3fa
+ack-prune/base	hook codex stop	0	4b49c4b60f60a0fa
+ack-prune/base	hook gemini stop	0	4b49c4b60f60a0fa
+ack-prune/base	hook copilot stop	0	4b49c4b60f60a0fa
+ack-prune/base	hook cursor stop	0	4b49c4b60f60a0fa
+acks-union-merge/conflict	validate	1	7236bba759126598
+acks-union-merge/conflict	check	1	b62eb20cae7dc296
+acks-union-merge/conflict	graph	1	b5b4b3fc97329c9e
+acks-union-merge/conflict	stale	4	dd694f22797b7b87
+acks-union-merge/conflict	status	0	96c6dc15606ef42e
+acks-union-merge/conflict	coverage --from '' --to ''	0	e8884e8187846feb
+acks-union-merge/conflict	mentions --all	0	32d67b63af66b75a
+acks-union-merge/conflict	lock	1	506e40663d8527f6
+acks-union-merge/conflict	guide	0	d006c4bca7f4cdcf
+acks-union-merge/conflict	hook claude post-edit	0	8874062d12d191e5
+acks-union-merge/conflict	hook codex post-edit	0	8874062d12d191e5
+acks-union-merge/conflict	hook gemini post-edit	0	9a1df95a21ad6c36
+acks-union-merge/conflict	hook copilot post-edit (claude)	0	8874062d12d191e5
+acks-union-merge/conflict	hook cursor post-edit (claude)	0	8874062d12d191e5
+acks-union-merge/conflict	hook claude stop	0	6777518ea71606e6
+acks-union-merge/conflict	hook codex stop	0	6777518ea71606e6
+acks-union-merge/conflict	hook gemini stop	0	abe0984b28d2bf9f
+acks-union-merge/conflict	hook copilot stop	0	6777518ea71606e6
+acks-union-merge/conflict	hook cursor stop	0	8ee5289f43768cb9
+acks-union-merge/duplicate	validate	1	97db561780fa5875
+acks-union-merge/duplicate	check	1	b8cfb866d9354385
+acks-union-merge/duplicate	graph	1	4d34d02a07da65b9
+acks-union-merge/duplicate	stale	4	dd694f22797b7b87
+acks-union-merge/duplicate	status	0	78f6195de82a2cf9
+acks-union-merge/duplicate	coverage --from '' --to ''	0	e8884e8187846feb
+acks-union-merge/duplicate	mentions --all	0	32d67b63af66b75a
+acks-union-merge/duplicate	lock	1	2d2166be5449e981
+acks-union-merge/duplicate	guide	0	d006c4bca7f4cdcf
+acks-union-merge/duplicate	hook claude post-edit	0	8874062d12d191e5
+acks-union-merge/duplicate	hook codex post-edit	0	8874062d12d191e5
+acks-union-merge/duplicate	hook gemini post-edit	0	9a1df95a21ad6c36
+acks-union-merge/duplicate	hook copilot post-edit (claude)	0	8874062d12d191e5
+acks-union-merge/duplicate	hook cursor post-edit (claude)	0	8874062d12d191e5
+acks-union-merge/duplicate	hook claude stop	0	093e0f2a76e66bf0
+acks-union-merge/duplicate	hook codex stop	0	093e0f2a76e66bf0
+acks-union-merge/duplicate	hook gemini stop	0	15dfd68fc75d3337
+acks-union-merge/duplicate	hook copilot stop	0	093e0f2a76e66bf0
+acks-union-merge/duplicate	hook cursor stop	0	a1b63a32cbed0ee5
+acks-union-merge/header-misplaced	validate	1	8b37b24cc5495926
+acks-union-merge/header-misplaced	check	1	8494b5cd5605924a
+acks-union-merge/header-misplaced	graph	1	bd2f5cc26929f9aa
+acks-union-merge/header-misplaced	stale	4	dd694f22797b7b87
+acks-union-merge/header-misplaced	status	0	e4d27341030dfc2e
+acks-union-merge/header-misplaced	coverage --from '' --to ''	0	e8884e8187846feb
+acks-union-merge/header-misplaced	mentions --all	0	32d67b63af66b75a
+acks-union-merge/header-misplaced	lock	1	8bd6cf25cc3673ca
+acks-union-merge/header-misplaced	guide	0	d006c4bca7f4cdcf
+acks-union-merge/header-misplaced	hook claude post-edit	0	8874062d12d191e5
+acks-union-merge/header-misplaced	hook codex post-edit	0	8874062d12d191e5
+acks-union-merge/header-misplaced	hook gemini post-edit	0	9a1df95a21ad6c36
+acks-union-merge/header-misplaced	hook copilot post-edit (claude)	0	8874062d12d191e5
+acks-union-merge/header-misplaced	hook cursor post-edit (claude)	0	8874062d12d191e5
+acks-union-merge/header-misplaced	hook claude stop	0	f467e11f2af0d742
+acks-union-merge/header-misplaced	hook codex stop	0	f467e11f2af0d742
+acks-union-merge/header-misplaced	hook gemini stop	0	09d2977d1c99c085
+acks-union-merge/header-misplaced	hook copilot stop	0	f467e11f2af0d742
+acks-union-merge/header-misplaced	hook cursor stop	0	aca14dd25ae6827f
+acks-union-merge/malformed	validate	5	a7c38d8d74fe11c0
+acks-union-merge/malformed	check	5	1315a26f1dac9d68
+acks-union-merge/malformed	graph	5	46b919636200903e
+acks-union-merge/malformed	stale	5	f333e1b2c2578e26
+acks-union-merge/malformed	status	5	b27e76988d41860c
+acks-union-merge/malformed	coverage --from '' --to ''	5	7f4add175e18e242
+acks-union-merge/malformed	mentions --all	5	425a3329205681f5
+acks-union-merge/malformed	lock	5	cb91f6d0a406f16d
+acks-union-merge/malformed	guide	0	d006c4bca7f4cdcf
+acks-union-merge/malformed	hook claude post-edit	0	281a0d2a9ee8ab2b
+acks-union-merge/malformed	hook codex post-edit	0	281a0d2a9ee8ab2b
+acks-union-merge/malformed	hook gemini post-edit	0	f22ebe206ea25026
+acks-union-merge/malformed	hook copilot post-edit (claude)	0	281a0d2a9ee8ab2b
+acks-union-merge/malformed	hook cursor post-edit (claude)	0	281a0d2a9ee8ab2b
+acks-union-merge/malformed	hook claude stop	0	7d9048a19e68b18a
+acks-union-merge/malformed	hook codex stop	0	7d9048a19e68b18a
+acks-union-merge/malformed	hook gemini stop	0	368d00d04821ec13
+acks-union-merge/malformed	hook copilot stop	0	7d9048a19e68b18a
+acks-union-merge/malformed	hook cursor stop	0	7628d06707d950f5
+acks-union-merge/unsorted	validate	1	a39425dc8fbda9a3
+acks-union-merge/unsorted	check	1	a6ac626068355c8b
+acks-union-merge/unsorted	graph	1	ebbc874f7ef99097
+acks-union-merge/unsorted	stale	4	dd694f22797b7b87
+acks-union-merge/unsorted	status	0	94320c44b7bf98f7
+acks-union-merge/unsorted	coverage --from '' --to ''	0	e8884e8187846feb
+acks-union-merge/unsorted	mentions --all	0	32d67b63af66b75a
+acks-union-merge/unsorted	lock	1	48777a7bfa3e1a07
+acks-union-merge/unsorted	guide	0	d006c4bca7f4cdcf
+acks-union-merge/unsorted	hook claude post-edit	0	8874062d12d191e5
+acks-union-merge/unsorted	hook codex post-edit	0	8874062d12d191e5
+acks-union-merge/unsorted	hook gemini post-edit	0	9a1df95a21ad6c36
+acks-union-merge/unsorted	hook copilot post-edit (claude)	0	8874062d12d191e5
+acks-union-merge/unsorted	hook cursor post-edit (claude)	0	8874062d12d191e5
+acks-union-merge/unsorted	hook claude stop	0	08f2d2d9ca18bf88
+acks-union-merge/unsorted	hook codex stop	0	08f2d2d9ca18bf88
+acks-union-merge/unsorted	hook gemini stop	0	06e2501ed96a4ddb
+acks-union-merge/unsorted	hook copilot stop	0	08f2d2d9ca18bf88
+acks-union-merge/unsorted	hook cursor stop	0	2746fdc4f10e2755
+constraints	validate	1	33bc40ca2f8b43cd
+constraints	check	1	0744575a7bfe390e
+constraints	graph	1	eb9eb8425954b402
+constraints	stale	4	dd694f22797b7b87
+constraints	status	0	11804e029708e7b7
+constraints	coverage --from '' --to ''	0	588a6d2d2ca0d213
+constraints	mentions --all	0	847020b1a9a277dc
+constraints	lock	1	847570ebdcb84a5e
+constraints	guide	0	75ff9e2fd31af932
+constraints	hook claude post-edit	0	8422a4f787e4baec
+constraints	hook codex post-edit	0	8422a4f787e4baec
+constraints	hook gemini post-edit	0	bbea5066fcfb212b
+constraints	hook copilot post-edit (claude)	0	8422a4f787e4baec
+constraints	hook cursor post-edit (claude)	0	8422a4f787e4baec
+constraints	hook claude stop	0	9be3286e9e16d0c2
+constraints	hook codex stop	0	9be3286e9e16d0c2
+constraints	hook gemini stop	0	ebf0d595d0a46f09
+constraints	hook copilot stop	0	9be3286e9e16d0c2
+constraints	hook cursor stop	0	d48fe617ef273c17
+coverage-containment	validate	0	2bf41b8681fca64b
+coverage-containment	check	0	7f8231daf8ac628f
+coverage-containment	graph	0	ce169ef9e64ff72a
+coverage-containment	stale	4	dd694f22797b7b87
+coverage-containment	status	0	766d99e3d072fade
+coverage-containment	coverage --from '' --to ''	0	429e4d271030a486
+coverage-containment	mentions --all	0	32d67b63af66b75a
+coverage-containment	lock	0	d62e71575c3e3909
+coverage-containment	guide	0	21c898c381d5b68a
+coverage-containment	hook claude post-edit	0	1761227cbfa2cca8
+coverage-containment	hook codex post-edit	0	1761227cbfa2cca8
+coverage-containment	hook gemini post-edit	0	ca93d6cf6d3bfcb7
+coverage-containment	hook copilot post-edit (claude)	0	1761227cbfa2cca8
+coverage-containment	hook cursor post-edit (claude)	0	1761227cbfa2cca8
+coverage-containment	hook claude stop	0	f868d52dd1663672
+coverage-containment	hook codex stop	0	0b5742d9ee96eb72
+coverage-containment	hook gemini stop	0	0b5742d9ee96eb72
+coverage-containment	hook copilot stop	0	0b5742d9ee96eb72
+coverage-containment	hook cursor stop	0	0b5742d9ee96eb72
+cycles	validate	1	c6a3f5257cef1292
+cycles	check	1	e87ffb49cff5a1a1
+cycles	graph	1	8b77090bc372927a
+cycles	stale	4	dd694f22797b7b87
+cycles	status	0	d0af99184ef0de16
+cycles	coverage --from '' --to ''	0	280a593a2ae4c487
+cycles	mentions --all	0	32d67b63af66b75a
+cycles	lock	1	d35bcc3e1f46cf85
+cycles	guide	0	dad17afa2f129c7e
+cycles	hook claude post-edit	0	aa9007262e87edb6
+cycles	hook codex post-edit	0	aa9007262e87edb6
+cycles	hook gemini post-edit	0	8097631550543daf
+cycles	hook copilot post-edit (claude)	0	aa9007262e87edb6
+cycles	hook cursor post-edit (claude)	0	aa9007262e87edb6
+cycles	hook claude stop	0	3b29a0377f47b322
+cycles	hook codex stop	0	3b29a0377f47b322
+cycles	hook gemini stop	0	58bc5900eb3e207b
+cycles	hook copilot stop	0	3b29a0377f47b322
+cycles	hook cursor stop	0	164be8a5d11c5e09
+deleted-target	validate	1	3619d98b391ae3fe
+deleted-target	check	1	c09cc158d128eebf
+deleted-target	graph	1	c4395c90e0f831d2
+deleted-target	stale	0	3ed94b92f576b215
+deleted-target	status	0	f886bf543b10f2d5
+deleted-target	coverage --from '' --to ''	0	21c2cffe5cf96d00
+deleted-target	mentions --all	0	43e9f7376064ccb5
+deleted-target	lock	1	9fa1e2f7e30cb513
+deleted-target	guide	0	d006c4bca7f4cdcf
+deleted-target	hook claude post-edit	0	edd65ffe16101b12
+deleted-target	hook codex post-edit	0	edd65ffe16101b12
+deleted-target	hook gemini post-edit	0	7ec3d5ce06f64827
+deleted-target	hook copilot post-edit (claude)	0	edd65ffe16101b12
+deleted-target	hook cursor post-edit (claude)	0	edd65ffe16101b12
+deleted-target	hook claude stop	0	2879f4d78750f015
+deleted-target	hook codex stop	0	2879f4d78750f015
+deleted-target	hook gemini stop	0	93308dfda93e3b78
+deleted-target	hook copilot stop	0	2879f4d78750f015
+deleted-target	hook cursor stop	0	ef30fd39899cffae
+draft-schema/base	validate	0	b0f25bd8b96231cc
+draft-schema/base	check	0	7f8231daf8ac628f
+draft-schema/base	graph	0	e4e4f6d90038e2b0
+draft-schema/base	stale	4	dd694f22797b7b87
+draft-schema/base	status	0	766d99e3d072fade
+draft-schema/base	coverage --from '' --to ''	0	98274225fbdeeb20
+draft-schema/base	mentions --all	0	32d67b63af66b75a
+draft-schema/base	lock	0	46d134693960dbcd
+draft-schema/base	guide	0	d006c4bca7f4cdcf
+draft-schema/base	hook claude post-edit	0	44a6e13229c41e51
+draft-schema/base	hook codex post-edit	0	44a6e13229c41e51
+draft-schema/base	hook gemini post-edit	0	f3edd74be8571de2
+draft-schema/base	hook copilot post-edit (claude)	0	44a6e13229c41e51
+draft-schema/base	hook cursor post-edit (claude)	0	44a6e13229c41e51
+draft-schema/base	hook claude stop	0	82e71d1a4d0330e4
+draft-schema/base	hook codex stop	0	c78a976309ffafe4
+draft-schema/base	hook gemini stop	0	c78a976309ffafe4
+draft-schema/base	hook copilot stop	0	c78a976309ffafe4
+draft-schema/base	hook cursor stop	0	c78a976309ffafe4
+draft-schema/drafts	validate	1	bdd047d7bc928337
+draft-schema/drafts	check	1	b7784a6c2bb83fbd
+draft-schema/drafts	graph	1	5158539e1d0377e4
+draft-schema/drafts	stale	4	dd694f22797b7b87
+draft-schema/drafts	status	0	5f6b8d1ebcc68635
+draft-schema/drafts	coverage --from '' --to ''	0	81a89b091c886379
+draft-schema/drafts	mentions --all	0	32d67b63af66b75a
+draft-schema/drafts	lock	1	dee48f611abbcec1
+draft-schema/drafts	guide	0	d006c4bca7f4cdcf
+draft-schema/drafts	hook claude post-edit	0	af63bd4c8601b7df
+draft-schema/drafts	hook codex post-edit	0	c735a31983dc6cdf
+draft-schema/drafts	hook gemini post-edit	0	c735a31983dc6cdf
+draft-schema/drafts	hook copilot post-edit (claude)	0	af63bd4c8601b7df
+draft-schema/drafts	hook cursor post-edit (claude)	0	af63bd4c8601b7df
+draft-schema/drafts	hook claude stop	0	c97802de2ef50391
+draft-schema/drafts	hook codex stop	0	c97802de2ef50391
+draft-schema/drafts	hook gemini stop	0	1b25cb896c68b73e
+draft-schema/drafts	hook copilot stop	0	c97802de2ef50391
+draft-schema/drafts	hook cursor stop	0	9779394d37c9997c
+entries	validate	0	78e6ec5daf9b026f
+entries	check	0	7f8231daf8ac628f
+entries	graph	0	8523f177a4196657
+entries	stale	0	a87d535522f3dc2a
+entries	status	0	6515e6284aac76b8
+entries	coverage --from '' --to ''	0	a23c4a21acdedc62
+entries	mentions --all	0	c4f2934550bd65d3
+entries	lock	0	c964f6a6de6f3a28
+entries	guide	0	16bd08f858c2c204
+entries	hook claude post-edit	0	91ccaab75c7216b1
+entries	hook codex post-edit	0	91ccaab75c7216b1
+entries	hook gemini post-edit	0	1bb54b7fed629262
+entries	hook copilot post-edit (claude)	0	91ccaab75c7216b1
+entries	hook cursor post-edit (claude)	0	91ccaab75c7216b1
+entries	hook claude stop	0	b6c1737c4f826467
+entries	hook codex stop	0	cd3ab9ebc5d7a967
+entries	hook gemini stop	0	cd3ab9ebc5d7a967
+entries	hook copilot stop	0	cd3ab9ebc5d7a967
+entries	hook cursor stop	0	cd3ab9ebc5d7a967
+entries-errors	validate	1	62b15e6857494830
+entries-errors	check	1	ee36f5b3b0a93741
+entries-errors	graph	1	a401a2ccfb09b84a
+entries-errors	stale	4	dd694f22797b7b87
+entries-errors	status	0	1075eb31065c3a1a
+entries-errors	coverage --from '' --to ''	0	0b791635b7abac72
+entries-errors	mentions --all	0	dd979e8b93bb5b0b
+entries-errors	lock	1	f830d7ab6fd2baed
+entries-errors	guide	0	16bd08f858c2c204
+entries-errors	hook claude post-edit	0	0eb35451d042da25
+entries-errors	hook codex post-edit	0	0eb35451d042da25
+entries-errors	hook gemini post-edit	0	267ee55f61bf1bfc
+entries-errors	hook copilot post-edit (claude)	0	0eb35451d042da25
+entries-errors	hook cursor post-edit (claude)	0	0eb35451d042da25
+entries-errors	hook claude stop	0	59ebc42e704264d7
+entries-errors	hook codex stop	0	59ebc42e704264d7
+entries-errors	hook gemini stop	0	639cc767daebb148
+entries-errors	hook copilot stop	0	59ebc42e704264d7
+entries-errors	hook cursor stop	0	28d1d2e2d2e6274a
+escalate-s5/base	validate	0	b51ec70899fcb1ba
+escalate-s5/base	check	1	a7a9446fbbdc3133
+escalate-s5/base	graph	0	36521d003922d38d
+escalate-s5/base	stale	1	3679275152b15646
+escalate-s5/base	status	0	779d02df903f3227
+escalate-s5/base	coverage --from '' --to ''	0	758f853edb937b57
+escalate-s5/base	mentions --all	0	32d67b63af66b75a
+escalate-s5/base	lock	1	27891b45a684e64c
+escalate-s5/base	guide	0	d006c4bca7f4cdcf
+escalate-s5/base	hook claude post-edit	0	beeb2c162772f72e
+escalate-s5/base	hook codex post-edit	0	beeb2c162772f72e
+escalate-s5/base	hook gemini post-edit	0	60d2fcf496eb6a9b
+escalate-s5/base	hook copilot post-edit (claude)	0	beeb2c162772f72e
+escalate-s5/base	hook cursor post-edit (claude)	0	beeb2c162772f72e
+escalate-s5/base	hook claude stop	0	03414ed75ee168f9
+escalate-s5/base	hook codex stop	0	03414ed75ee168f9
+escalate-s5/base	hook gemini stop	0	2a6973f946a484ba
+escalate-s5/base	hook copilot stop	0	03414ed75ee168f9
+escalate-s5/base	hook cursor stop	0	592cf4455d1737a4
+guide/changed	validate	0	709d2f9305dc433a
+guide/changed	check	0	7f8231daf8ac628f
+guide/changed	graph	0	3e30485bf0480d1c
+guide/changed	stale	4	dd694f22797b7b87
+guide/changed	status	0	766d99e3d072fade
+guide/changed	coverage --from '' --to ''	0	81a89b091c886379
+guide/changed	mentions --all	0	32d67b63af66b75a
+guide/changed	lock	0	ca9d0d65d465650b
+guide/changed	guide	0	73eb55dd93bf0549
+guide/changed	hook claude post-edit	0	af63bd4c8601b7df
+guide/changed	hook codex post-edit	0	c735a31983dc6cdf
+guide/changed	hook gemini post-edit	0	c735a31983dc6cdf
+guide/changed	hook copilot post-edit (claude)	0	af63bd4c8601b7df
+guide/changed	hook cursor post-edit (claude)	0	af63bd4c8601b7df
+guide/changed	hook claude stop	0	efbf7378dd7457bb
+guide/changed	hook codex stop	0	d1954551ce7a04bb
+guide/changed	hook gemini stop	0	d1954551ce7a04bb
+guide/changed	hook copilot stop	0	d1954551ce7a04bb
+guide/changed	hook cursor stop	0	d1954551ce7a04bb
+guide/decision-rules	validate	1	81d9ca83c7c1ae21
+guide/decision-rules	check	1	d8496318e0de3e24
+guide/decision-rules	graph	1	e010c53ef8263967
+guide/decision-rules	stale	4	dd694f22797b7b87
+guide/decision-rules	status	0	b80c99582b215e5f
+guide/decision-rules	coverage --from '' --to ''	0	6adc19a82c8d03d7
+guide/decision-rules	mentions --all	0	ef099b36a1d5b52f
+guide/decision-rules	lock	1	94e7a1dcd111b5cc
+guide/decision-rules	guide	0	d006c4bca7f4cdcf
+guide/decision-rules	hook claude post-edit	0	af63bd4c8601b7df
+guide/decision-rules	hook codex post-edit	0	c735a31983dc6cdf
+guide/decision-rules	hook gemini post-edit	0	c735a31983dc6cdf
+guide/decision-rules	hook copilot post-edit (claude)	0	af63bd4c8601b7df
+guide/decision-rules	hook cursor post-edit (claude)	0	af63bd4c8601b7df
+guide/decision-rules	hook claude stop	0	96fe3b2cecb1b0cd
+guide/decision-rules	hook codex stop	0	96fe3b2cecb1b0cd
+guide/decision-rules	hook gemini stop	0	91446628253d3a08
+guide/decision-rules	hook copilot stop	0	96fe3b2cecb1b0cd
+guide/decision-rules	hook cursor stop	0	8d078280e379a7d6
+guide/decision-rules/no-hard	validate	1	66d9e9a25aa4975b
+guide/decision-rules/no-hard	check	1	30590f0e147f1a6d
+guide/decision-rules/no-hard	graph	1	7fdf2cef6df04df0
+guide/decision-rules/no-hard	stale	4	dd694f22797b7b87
+guide/decision-rules/no-hard	status	0	f0f41c750f86844f
+guide/decision-rules/no-hard	coverage --from '' --to ''	0	083e49605c8d8006
+guide/decision-rules/no-hard	mentions --all	0	847020b1a9a277dc
+guide/decision-rules/no-hard	lock	1	61f003d6e9478ce1
+guide/decision-rules/no-hard	guide	0	a0e2f38d03a65b3f
+guide/decision-rules/no-hard	hook claude post-edit	0	337c284292ee2678
+guide/decision-rules/no-hard	hook codex post-edit	0	337c284292ee2678
+guide/decision-rules/no-hard	hook gemini post-edit	0	8a4ad562ec78c265
+guide/decision-rules/no-hard	hook copilot post-edit (claude)	0	337c284292ee2678
+guide/decision-rules/no-hard	hook cursor post-edit (claude)	0	337c284292ee2678
+guide/decision-rules/no-hard	hook claude stop	0	314cf272c35202c5
+guide/decision-rules/no-hard	hook codex stop	0	314cf272c35202c5
+guide/decision-rules/no-hard	hook gemini stop	0	abfd825ace9fbe76
+guide/decision-rules/no-hard	hook copilot stop	0	314cf272c35202c5
+guide/decision-rules/no-hard	hook cursor stop	0	93d65973a05eae98
+guide/example	validate	1	586c2cf760ef9c0e
+guide/example	check	1	44b10b27ae614882
+guide/example	graph	1	5c61aa40f6dd3ae1
+guide/example	stale	4	dd694f22797b7b87
+guide/example	status	0	474a194436a07812
+guide/example	coverage --from '' --to ''	0	8bbb4a0dcec14c2a
+guide/example	mentions --all	0	847020b1a9a277dc
+guide/example	lock	1	d6adb88c50642122
+guide/example	guide	0	d006c4bca7f4cdcf
+guide/example	hook claude post-edit	0	337c284292ee2678
+guide/example	hook codex post-edit	0	337c284292ee2678
+guide/example	hook gemini post-edit	0	8a4ad562ec78c265
+guide/example	hook copilot post-edit (claude)	0	337c284292ee2678
+guide/example	hook cursor post-edit (claude)	0	337c284292ee2678
+guide/example	hook claude stop	0	1ea0fd61f733c048
+guide/example	hook codex stop	0	1ea0fd61f733c048
+guide/example	hook gemini stop	0	f361221dc6d2e291
+guide/example	hook copilot stop	0	1ea0fd61f733c048
+guide/example	hook cursor stop	0	875b381c5c946977
+guide/kinds	validate	0	709d2f9305dc433a
+guide/kinds	check	0	7f8231daf8ac628f
+guide/kinds	graph	0	3e30485bf0480d1c
+guide/kinds	stale	4	dd694f22797b7b87
+guide/kinds	status	0	766d99e3d072fade
+guide/kinds	coverage --from '' --to ''	0	751eed8032bc50e8
+guide/kinds	mentions --all	0	32d67b63af66b75a
+guide/kinds	lock	0	ca9d0d65d465650b
+guide/kinds	guide	0	89bc93cebeee53a0
+guide/kinds	hook claude post-edit	0	af63bd4c8601b7df
+guide/kinds	hook codex post-edit	0	c735a31983dc6cdf
+guide/kinds	hook gemini post-edit	0	c735a31983dc6cdf
+guide/kinds	hook copilot post-edit (claude)	0	af63bd4c8601b7df
+guide/kinds	hook cursor post-edit (claude)	0	af63bd4c8601b7df
+guide/kinds	hook claude stop	0	efbf7378dd7457bb
+guide/kinds	hook codex stop	0	d1954551ce7a04bb
+guide/kinds	hook gemini stop	0	d1954551ce7a04bb
+guide/kinds	hook copilot stop	0	d1954551ce7a04bb
+guide/kinds	hook cursor stop	0	d1954551ce7a04bb
+guide/mentions	validate	1	586c2cf760ef9c0e
+guide/mentions	check	1	44b10b27ae614882
+guide/mentions	graph	1	5c61aa40f6dd3ae1
+guide/mentions	stale	4	dd694f22797b7b87
+guide/mentions	status	0	474a194436a07812
+guide/mentions	coverage --from '' --to ''	0	8bbb4a0dcec14c2a
+guide/mentions	mentions --all	0	1628d35b95701645
+guide/mentions	lock	1	d6adb88c50642122
+guide/mentions	guide	0	4122abb618bf91b3
+guide/mentions	hook claude post-edit	0	337c284292ee2678
+guide/mentions	hook codex post-edit	0	337c284292ee2678
+guide/mentions	hook gemini post-edit	0	8a4ad562ec78c265
+guide/mentions	hook copilot post-edit (claude)	0	337c284292ee2678
+guide/mentions	hook cursor post-edit (claude)	0	337c284292ee2678
+guide/mentions	hook claude stop	0	1ea0fd61f733c048
+guide/mentions	hook codex stop	0	1ea0fd61f733c048
+guide/mentions	hook gemini stop	0	f361221dc6d2e291
+guide/mentions	hook copilot stop	0	1ea0fd61f733c048
+guide/mentions	hook cursor stop	0	875b381c5c946977
+harness-smoke	validate	0	60148a1fc27954c6
+harness-smoke	check	0	7f8231daf8ac628f
+harness-smoke	graph	0	2c62d9d36c6d277f
+harness-smoke	stale	4	dd694f22797b7b87
+harness-smoke	status	0	766d99e3d072fade
+harness-smoke	coverage --from '' --to ''	0	3935e3f318bc3c01
+harness-smoke	mentions --all	0	32d67b63af66b75a
+harness-smoke	lock	0	9ccd2a4d00d1a341
+harness-smoke	guide	0	d006c4bca7f4cdcf
+harness-smoke	hook claude post-edit	0	31c5926023133da9
+harness-smoke	hook codex post-edit	0	31c5926023133da9
+harness-smoke	hook gemini post-edit	0	7faa1c5604068676
+harness-smoke	hook copilot post-edit (claude)	0	31c5926023133da9
+harness-smoke	hook cursor post-edit (claude)	0	31c5926023133da9
+harness-smoke	hook claude stop	0	2793b3cec06d1b56
+harness-smoke	hook codex stop	0	75289a31dafb8056
+harness-smoke	hook gemini stop	0	75289a31dafb8056
+harness-smoke	hook copilot stop	0	75289a31dafb8056
+harness-smoke	hook cursor stop	0	75289a31dafb8056
+heading-levels	validate	1	a474a605aeba0d67
+heading-levels	check	1	165e95a3efba3af9
+heading-levels	graph	1	6c19e032af73ec18
+heading-levels	stale	4	dd694f22797b7b87
+heading-levels	status	0	10125b1b53fe3010
+heading-levels	coverage --from '' --to ''	0	f344a09bd9e0f982
+heading-levels	mentions --all	0	b8f5d8f79a8f4b0e
+heading-levels	lock	1	f7a584b76fc373bd
+heading-levels	guide	0	d006c4bca7f4cdcf
+heading-levels	hook claude post-edit	0	f2f7095504c663a4
+heading-levels	hook codex post-edit	0	f2f7095504c663a4
+heading-levels	hook gemini post-edit	0	27824141bf2ae15f
+heading-levels	hook copilot post-edit (claude)	0	f2f7095504c663a4
+heading-levels	hook cursor post-edit (claude)	0	f2f7095504c663a4
+heading-levels	hook claude stop	0	779d667e4f7b7113
+heading-levels	hook codex stop	0	779d667e4f7b7113
+heading-levels	hook gemini stop	0	47a8fefdc03653cc
+heading-levels	hook copilot stop	0	779d667e4f7b7113
+heading-levels	hook cursor stop	0	58bd9c969a5aafe6
+hooks/base	validate	1	3c5334f4f4014c2e
+hooks/base	check	0	e87bd3cabcdd0e4a
+hooks/base	graph	1	3861137d3b191be8
+hooks/base	stale	0	a87d535522f3dc2a
+hooks/base	status	0	bb7ed7c1baff4553
+hooks/base	coverage --from '' --to ''	0	85e4872dec7c2b00
+hooks/base	mentions --all	0	32d67b63af66b75a
+hooks/base	lock	0	4c90e7375ba0f3c0
+hooks/base	guide	0	d006c4bca7f4cdcf
+hooks/base	hook claude post-edit	0	d65a14c82d777560
+hooks/base	hook codex post-edit	0	d65a14c82d777560
+hooks/base	hook gemini post-edit	0	a445621424271f61
+hooks/base	hook copilot post-edit (claude)	0	d65a14c82d777560
+hooks/base	hook cursor post-edit (claude)	0	d65a14c82d777560
+hooks/base	hook claude stop	0	1c1639ef6fc0e732
+hooks/base	hook codex stop	0	1c1639ef6fc0e732
+hooks/base	hook gemini stop	0	e221f8d90436a6f9
+hooks/base	hook copilot stop	0	1c1639ef6fc0e732
+hooks/base	hook cursor stop	0	7c4e202f5cf35d7b
+hooks/changes/invalid-schema/files	validate	3	33b2f6cae148a1b7
+hooks/changes/invalid-schema/files	check	3	01bf18c41fd35e39
+hooks/changes/invalid-schema/files	graph	3	43dfd4557ea99691
+hooks/changes/invalid-schema/files	stale	3	14d4bca97a6ae330
+hooks/changes/invalid-schema/files	status	3	de0fba56a5c5ebc7
+hooks/changes/invalid-schema/files	coverage --from '' --to ''	3	008ea2577a876a83
+hooks/changes/invalid-schema/files	mentions --all	3	bdb015a22d1ad922
+hooks/changes/invalid-schema/files	lock	3	6d01f41e017774b2
+hooks/changes/invalid-schema/files	guide	3	e853154cfd4e00fb
+hooks/changes/invalid-schema/files	hook claude post-edit	0	f8c8fca498b036af
+hooks/changes/invalid-schema/files	hook codex post-edit	0	f8c8fca498b036af
+hooks/changes/invalid-schema/files	hook gemini post-edit	0	8060ea9ae1d6b11e
+hooks/changes/invalid-schema/files	hook copilot post-edit (claude)	0	f8c8fca498b036af
+hooks/changes/invalid-schema/files	hook cursor post-edit (claude)	0	f8c8fca498b036af
+hooks/changes/invalid-schema/files	hook claude stop	0	cb9f221d29cb2f05
+hooks/changes/invalid-schema/files	hook codex stop	0	cb9f221d29cb2f05
+hooks/changes/invalid-schema/files	hook gemini stop	0	11d129a25f5c8cc0
+hooks/changes/invalid-schema/files	hook copilot stop	0	cb9f221d29cb2f05
+hooks/changes/invalid-schema/files	hook cursor stop	0	c1ec92cc44b624da
+hooks-broken/base	validate	0	78e6ec5daf9b026f
+hooks-broken/base	check	0	7f8231daf8ac628f
+hooks-broken/base	graph	0	c112b4ef5bc04ba8
+hooks-broken/base	stale	0	a87d535522f3dc2a
+hooks-broken/base	status	0	bb7ed7c1baff4553
+hooks-broken/base	coverage --from '' --to ''	0	12889df1596085fb
+hooks-broken/base	mentions --all	0	32d67b63af66b75a
+hooks-broken/base	lock	0	13538ba2a4a871fb
+hooks-broken/base	guide	0	d006c4bca7f4cdcf
+hooks-broken/base	hook claude post-edit	0	d65a14c82d777560
+hooks-broken/base	hook codex post-edit	0	d65a14c82d777560
+hooks-broken/base	hook gemini post-edit	0	a445621424271f61
+hooks-broken/base	hook copilot post-edit (claude)	0	d65a14c82d777560
+hooks-broken/base	hook cursor post-edit (claude)	0	d65a14c82d777560
+hooks-broken/base	hook claude stop	0	1c1639ef6fc0e732
+hooks-broken/base	hook codex stop	0	1c1639ef6fc0e732
+hooks-broken/base	hook gemini stop	0	e221f8d90436a6f9
+hooks-broken/base	hook copilot stop	0	1c1639ef6fc0e732
+hooks-broken/base	hook cursor stop	0	7c4e202f5cf35d7b
+impact-cycles	validate	1	8a56850258615a1a
+impact-cycles	check	1	1ed51ce55f798ef1
+impact-cycles	graph	1	3fe5817c8e280f50
+impact-cycles	stale	4	dd694f22797b7b87
+impact-cycles	status	0	5f1596cc83911c44
+impact-cycles	coverage --from '' --to ''	0	fc784164cc5887d8
+impact-cycles	mentions --all	0	32d67b63af66b75a
+impact-cycles	lock	1	e811bd549381249d
+impact-cycles	guide	0	d006c4bca7f4cdcf
+impact-cycles	hook claude post-edit	0	9cf6a117da426082
+impact-cycles	hook codex post-edit	0	9cf6a117da426082
+impact-cycles	hook gemini post-edit	0	cc819ded549b328b
+impact-cycles	hook copilot post-edit (claude)	0	9cf6a117da426082
+impact-cycles	hook cursor post-edit (claude)	0	9cf6a117da426082
+impact-cycles	hook claude stop	0	d059ddc8d2d592c9
+impact-cycles	hook codex stop	0	d059ddc8d2d592c9
+impact-cycles	hook gemini stop	0	4b2518d3923d6760
+impact-cycles	hook copilot stop	0	d059ddc8d2d592c9
+impact-cycles	hook cursor stop	0	061b49fd75d0c576
+impact-errors	validate	1	89b8de00df218ae0
+impact-errors	check	1	f4c106270f4b09ee
+impact-errors	graph	1	ac367ebe328f4c35
+impact-errors	stale	0	810df24be950cd2c
+impact-errors	status	0	d0713cdc27d68c7c
+impact-errors	coverage --from '' --to ''	0	df86d3639d3e5ad6
+impact-errors	mentions --all	0	a40d1ec18a28e5c0
+impact-errors	lock	1	a3a351d5e5dfa970
+impact-errors	guide	0	d006c4bca7f4cdcf
+impact-errors	hook claude post-edit	0	08c3be59f50e257e
+impact-errors	hook codex post-edit	0	08c3be59f50e257e
+impact-errors	hook gemini post-edit	0	81f7ac626bff3c83
+impact-errors	hook copilot post-edit (claude)	0	08c3be59f50e257e
+impact-errors	hook cursor post-edit (claude)	0	08c3be59f50e257e
+impact-errors	hook claude stop	0	9f12a65f84282570
+impact-errors	hook codex stop	0	9f12a65f84282570
+impact-errors	hook gemini stop	0	55c0596249c57455
+impact-errors	hook copilot stop	0	9f12a65f84282570
+impact-errors	hook cursor stop	0	296cbcf8a24be4af
+impact-graph	validate	0	5d42fd4b66c42dc2
+impact-graph	check	0	7f8231daf8ac628f
+impact-graph	graph	0	26ca855405e36c37
+impact-graph	stale	4	dd694f22797b7b87
+impact-graph	status	0	766d99e3d072fade
+impact-graph	coverage --from '' --to ''	0	36d8ed3f9c18da21
+impact-graph	mentions --all	0	32d67b63af66b75a
+impact-graph	lock	0	945e4ca1b58b1ff8
+impact-graph	guide	0	d006c4bca7f4cdcf
+impact-graph	hook claude post-edit	0	063f61643b4046ad
+impact-graph	hook codex post-edit	0	063f61643b4046ad
+impact-graph	hook gemini post-edit	0	c86a8ea360e549b4
+impact-graph	hook copilot post-edit (claude)	0	063f61643b4046ad
+impact-graph	hook cursor post-edit (claude)	0	063f61643b4046ad
+impact-graph	hook claude stop	0	37dd9f0ed2f553af
+impact-graph	hook codex stop	0	5b8140f1793692af
+impact-graph	hook gemini stop	0	5b8140f1793692af
+impact-graph	hook copilot stop	0	5b8140f1793692af
+impact-graph	hook cursor stop	0	5b8140f1793692af
+impact-via	validate	0	2c23895761652ce9
+impact-via	check	0	7f8231daf8ac628f
+impact-via	graph	0	2d1a8d689ed9361c
+impact-via	stale	4	dd694f22797b7b87
+impact-via	status	0	766d99e3d072fade
+impact-via	coverage --from '' --to ''	0	8f4c594022445197
+impact-via	mentions --all	0	32d67b63af66b75a
+impact-via	lock	0	099aebed5dc34edc
+impact-via	guide	0	d006c4bca7f4cdcf
+impact-via	hook claude post-edit	0	3f3b64bec9526cb1
+impact-via	hook codex post-edit	0	3f3b64bec9526cb1
+impact-via	hook gemini post-edit	0	0b489d79077f3ad8
+impact-via	hook copilot post-edit (claude)	0	3f3b64bec9526cb1
+impact-via	hook cursor post-edit (claude)	0	3f3b64bec9526cb1
+impact-via	hook claude stop	0	0c2f90ddef5e179d
+impact-via	hook codex stop	0	4cc59c462916869d
+impact-via	hook gemini stop	0	4cc59c462916869d
+impact-via	hook copilot stop	0	4cc59c462916869d
+impact-via	hook cursor stop	0	4cc59c462916869d
+instruction-files	validate	0	f3ed82ed57dfea1d
+instruction-files	check	0	7f8231daf8ac628f
+instruction-files	graph	0	0b4257e5432d8517
+instruction-files	stale	4	dd694f22797b7b87
+instruction-files	status	0	206f2d85bdcefb14
+instruction-files	coverage --from '' --to ''	0	0f9f884807f14930
+instruction-files	mentions --all	0	643e3f66ce8e0379
+instruction-files	lock	0	f957df12560922aa
+instruction-files	guide	0	d006c4bca7f4cdcf
+instruction-files	hook claude post-edit	0	2f619d66657257a1
+instruction-files	hook codex post-edit	0	2f619d66657257a1
+instruction-files	hook gemini post-edit	0	a2a0f48cd091e436
+instruction-files	hook copilot post-edit (claude)	0	2f619d66657257a1
+instruction-files	hook cursor post-edit (claude)	0	2f619d66657257a1
+instruction-files	hook claude stop	0	e195155667d4b342
+instruction-files	hook codex stop	0	955be574c4991042
+instruction-files	hook gemini stop	0	955be574c4991042
+instruction-files	hook copilot stop	0	955be574c4991042
+instruction-files	hook cursor stop	0	955be574c4991042
+invoicing	validate	0	b51ec70899fcb1ba
+invoicing	check	0	7f8231daf8ac628f
+invoicing	graph	0	36521d003922d38d
+invoicing	stale	0	a87d535522f3dc2a
+invoicing	status	0	65446caa4a7f0b5e
+invoicing	coverage --from '' --to ''	0	758f853edb937b57
+invoicing	mentions --all	0	79f17dcf76257854
+invoicing	lock	0	d96b46651505929e
+invoicing	guide	0	d006c4bca7f4cdcf
+invoicing	hook claude post-edit	0	beeb2c162772f72e
+invoicing	hook codex post-edit	0	beeb2c162772f72e
+invoicing	hook gemini post-edit	0	60d2fcf496eb6a9b
+invoicing	hook copilot post-edit (claude)	0	beeb2c162772f72e
+invoicing	hook cursor post-edit (claude)	0	beeb2c162772f72e
+invoicing	hook claude stop	0	63a200ae90d0c954
+invoicing	hook codex stop	0	be03c6f9e5329054
+invoicing	hook gemini stop	0	be03c6f9e5329054
+invoicing	hook copilot stop	0	be03c6f9e5329054
+invoicing	hook cursor stop	0	be03c6f9e5329054
+lock-lifecycle/base	validate	1	01b62740e3039e36
+lock-lifecycle/base	check	1	4c455b7593abc608
+lock-lifecycle/base	graph	1	3c1c2f5cc1a75a7f
+lock-lifecycle/base	stale	4	dd694f22797b7b87
+lock-lifecycle/base	status	0	ebedb7e8467207ce
+lock-lifecycle/base	coverage --from '' --to ''	0	60c55064ccad3cdf
+lock-lifecycle/base	mentions --all	0	32d67b63af66b75a
+lock-lifecycle/base	lock	1	279306f41fc4ec68
+lock-lifecycle/base	guide	0	d006c4bca7f4cdcf
+lock-lifecycle/base	hook claude post-edit	0	1b963b8f0f326ba0
+lock-lifecycle/base	hook codex post-edit	0	1b963b8f0f326ba0
+lock-lifecycle/base	hook gemini post-edit	0	87dfd03a5e930ba1
+lock-lifecycle/base	hook copilot post-edit (claude)	0	1b963b8f0f326ba0
+lock-lifecycle/base	hook cursor post-edit (claude)	0	1b963b8f0f326ba0
+lock-lifecycle/base	hook claude stop	0	de2d1cd74676e8a7
+lock-lifecycle/base	hook codex stop	0	de2d1cd74676e8a7
+lock-lifecycle/base	hook gemini stop	0	f876a9d151ddd682
+lock-lifecycle/base	hook copilot stop	0	de2d1cd74676e8a7
+lock-lifecycle/base	hook cursor stop	0	12039ac4cdeb6a70
+lock-merge/base	validate	0	b0f25bd8b96231cc
+lock-merge/base	check	0	7f8231daf8ac628f
+lock-merge/base	graph	0	7fa2dc3fa81fb1af
+lock-merge/base	stale	4	dd694f22797b7b87
+lock-merge/base	status	0	766d99e3d072fade
+lock-merge/base	coverage --from '' --to ''	0	08f22957a3e8411a
+lock-merge/base	mentions --all	0	32d67b63af66b75a
+lock-merge/base	lock	0	d036e5f8da63e962
+lock-merge/base	guide	0	d006c4bca7f4cdcf
+lock-merge/base	hook claude post-edit	0	58def67e79237c7a
+lock-merge/base	hook codex post-edit	0	58def67e79237c7a
+lock-merge/base	hook gemini post-edit	0	31681915a70c1ac5
+lock-merge/base	hook copilot post-edit (claude)	0	58def67e79237c7a
+lock-merge/base	hook cursor post-edit (claude)	0	58def67e79237c7a
+lock-merge/base	hook claude stop	0	64e00b7614d3a3fa
+lock-merge/base	hook codex stop	0	4b49c4b60f60a0fa
+lock-merge/base	hook gemini stop	0	4b49c4b60f60a0fa
+lock-merge/base	hook copilot stop	0	4b49c4b60f60a0fa
+lock-merge/base	hook cursor stop	0	4b49c4b60f60a0fa
+managed-block-broken	validate	1	ebc70ea723020448
+managed-block-broken	check	1	439f940ada0b0f09
+managed-block-broken	graph	1	fecdc27b41cdb30b
+managed-block-broken	stale	4	dd694f22797b7b87
+managed-block-broken	status	0	2c25688036c37fdc
+managed-block-broken	coverage --from '' --to ''	0	14473ac77ca8735b
+managed-block-broken	mentions --all	0	32d67b63af66b75a
+managed-block-broken	lock	1	4ec209be4c08c7fd
+managed-block-broken	guide	0	d006c4bca7f4cdcf
+managed-block-broken	hook claude post-edit	0	441e780e130c79c6
+managed-block-broken	hook codex post-edit	0	441e780e130c79c6
+managed-block-broken	hook gemini post-edit	0	e9116cdd4b2d238d
+managed-block-broken	hook copilot post-edit (claude)	0	441e780e130c79c6
+managed-block-broken	hook cursor post-edit (claude)	0	441e780e130c79c6
+managed-block-broken	hook claude stop	0	6216bd7f3385f457
+managed-block-broken	hook codex stop	0	6216bd7f3385f457
+managed-block-broken	hook gemini stop	0	8c476044f514a54e
+managed-block-broken	hook copilot stop	0	6216bd7f3385f457
+managed-block-broken	hook cursor stop	0	35629b23c31edcf0
+markers-in-code	validate	0	4a787c3170dd09c3
+markers-in-code	check	0	7f8231daf8ac628f
+markers-in-code	graph	0	c188ac12975a6958
+markers-in-code	stale	4	dd694f22797b7b87
+markers-in-code	status	0	766d99e3d072fade
+markers-in-code	coverage --from '' --to ''	0	8bcfe2487d95c52a
+markers-in-code	mentions --all	0	32d67b63af66b75a
+markers-in-code	lock	0	883afa2df2f225a3
+markers-in-code	guide	0	d006c4bca7f4cdcf
+markers-in-code	hook claude post-edit	0	0a8a0152b43b435e
+markers-in-code	hook codex post-edit	0	0a8a0152b43b435e
+markers-in-code	hook gemini post-edit	0	1d2990db9e32f52b
+markers-in-code	hook copilot post-edit (claude)	0	0a8a0152b43b435e
+markers-in-code	hook cursor post-edit (claude)	0	0a8a0152b43b435e
+markers-in-code	hook claude stop	0	3f81b536fcc194e5
+markers-in-code	hook codex stop	0	c8231a1f983b59e5
+markers-in-code	hook gemini stop	0	c8231a1f983b59e5
+markers-in-code	hook copilot stop	0	c8231a1f983b59e5
+markers-in-code	hook cursor stop	0	c8231a1f983b59e5
+mentions-basic	validate	1	225d61410fc46c13
+mentions-basic	check	1	cb23dac799387e8d
+mentions-basic	graph	1	0534f506de7d3a00
+mentions-basic	stale	4	dd694f22797b7b87
+mentions-basic	status	0	a35d3484d7691169
+mentions-basic	coverage --from '' --to ''	0	bf704aac3a3d62f3
+mentions-basic	mentions --all	0	f8610e138db5dc9f
+mentions-basic	lock	1	e06c1896d4ae5849
+mentions-basic	guide	0	0e8af1bdeb7cf54b
+mentions-basic	hook claude post-edit	0	20b33580449e0e6a
+mentions-basic	hook codex post-edit	0	20b33580449e0e6a
+mentions-basic	hook gemini post-edit	0	d9eab6dc3a3e8ccd
+mentions-basic	hook copilot post-edit (claude)	0	20b33580449e0e6a
+mentions-basic	hook cursor post-edit (claude)	0	20b33580449e0e6a
+mentions-basic	hook claude stop	0	38667818f7947b5e
+mentions-basic	hook codex stop	0	38667818f7947b5e
+mentions-basic	hook gemini stop	0	1938a031533e44b1
+mentions-basic	hook copilot stop	0	38667818f7947b5e
+mentions-basic	hook cursor stop	0	e0e9c6b8fe4d0623
+mentions-markers	validate	1	e10676e38ee16fa5
+mentions-markers	check	1	8818f08df808f5a1
+mentions-markers	graph	1	f9f3271d946d8a8f
+mentions-markers	stale	4	dd694f22797b7b87
+mentions-markers	status	0	8e0751976f6a782d
+mentions-markers	coverage --from '' --to ''	0	02f393e0b5137222
+mentions-markers	mentions --all	0	e032063480c7b427
+mentions-markers	lock	1	843a4dac3e6461f5
+mentions-markers	guide	0	d006c4bca7f4cdcf
+mentions-markers	hook claude post-edit	0	de4c969bbce5d642
+mentions-markers	hook codex post-edit	0	de4c969bbce5d642
+mentions-markers	hook gemini post-edit	0	09581370405b33cf
+mentions-markers	hook copilot post-edit (claude)	0	de4c969bbce5d642
+mentions-markers	hook cursor post-edit (claude)	0	de4c969bbce5d642
+mentions-markers	hook claude stop	0	52453626c7c0a725
+mentions-markers	hook codex stop	0	52453626c7c0a725
+mentions-markers	hook gemini stop	0	fe058796cea15a36
+mentions-markers	hook copilot stop	0	52453626c7c0a725
+mentions-markers	hook cursor stop	0	26f49040f3b34364
+mentions-names	validate	0	5d42fd4b66c42dc2
+mentions-names	check	0	7f8231daf8ac628f
+mentions-names	graph	0	ed4e514767d9c807
+mentions-names	stale	4	dd694f22797b7b87
+mentions-names	status	0	a97391c3f0151d5e
+mentions-names	coverage --from '' --to ''	0	0f0b680e0fec01be
+mentions-names	mentions --all	0	ac5c1ec338d31d8c
+mentions-names	lock	0	e7457dea3a7c1dd0
+mentions-names	guide	0	e1e25da41b6a59ef
+mentions-names	hook claude post-edit	0	9fb44d67e71872b2
+mentions-names	hook codex post-edit	0	9fb44d67e71872b2
+mentions-names	hook gemini post-edit	0	6d2a5306beefb973
+mentions-names	hook copilot post-edit (claude)	0	9fb44d67e71872b2
+mentions-names	hook cursor post-edit (claude)	0	9fb44d67e71872b2
+mentions-names	hook claude stop	0	a10b4e89812a33c6
+mentions-names	hook codex stop	0	6c57eccf8cc9e8c6
+mentions-names	hook gemini stop	0	6c57eccf8cc9e8c6
+mentions-names	hook copilot stop	0	6c57eccf8cc9e8c6
+mentions-names	hook cursor stop	0	6c57eccf8cc9e8c6
+mentions-schema-errors/bad-case	validate	3	4b5db3181ca34d90
+mentions-schema-errors/bad-case	check	3	fd1e4cf2899e9b6e
+mentions-schema-errors/bad-case	graph	3	c2a8c4da883ee066
+mentions-schema-errors/bad-case	stale	3	86f4a5aca5064571
+mentions-schema-errors/bad-case	status	3	74a269bb6dd522e0
+mentions-schema-errors/bad-case	coverage --from '' --to ''	3	beeab61c158d0dbc
+mentions-schema-errors/bad-case	mentions --all	3	207f4bb25f5241a7
+mentions-schema-errors/bad-case	lock	3	c5f19ab6af5c067f
+mentions-schema-errors/bad-case	guide	3	e4347d75849f534a
+mentions-schema-errors/bad-case	hook claude post-edit	0	033d992a0ea3a2b7
+mentions-schema-errors/bad-case	hook codex post-edit	0	033d992a0ea3a2b7
+mentions-schema-errors/bad-case	hook gemini post-edit	0	8c9bb604598d3d3e
+mentions-schema-errors/bad-case	hook copilot post-edit (claude)	0	033d992a0ea3a2b7
+mentions-schema-errors/bad-case	hook cursor post-edit (claude)	0	033d992a0ea3a2b7
+mentions-schema-errors/bad-case	hook claude stop	0	1b2a3b726a864fc5
+mentions-schema-errors/bad-case	hook codex stop	0	1b2a3b726a864fc5
+mentions-schema-errors/bad-case	hook gemini stop	0	453e127246d861c0
+mentions-schema-errors/bad-case	hook copilot stop	0	1b2a3b726a864fc5
+mentions-schema-errors/bad-case	hook cursor stop	0	a3c402191b5eec4a
+mentions-schema-errors/duplicate-name-field	validate	3	c834af71a968632b
+mentions-schema-errors/duplicate-name-field	check	3	86c99c71d641da31
+mentions-schema-errors/duplicate-name-field	graph	3	994950a66e3044b9
+mentions-schema-errors/duplicate-name-field	stale	3	29142e5ed261c99c
+mentions-schema-errors/duplicate-name-field	status	3	c2b473261a203dbb
+mentions-schema-errors/duplicate-name-field	coverage --from '' --to ''	3	91822c09fb80a92f
+mentions-schema-errors/duplicate-name-field	mentions --all	3	1ff5593bac899d3a
+mentions-schema-errors/duplicate-name-field	lock	3	aa76efe5858afa0a
+mentions-schema-errors/duplicate-name-field	guide	3	8406115cf41973a3
+mentions-schema-errors/duplicate-name-field	hook claude post-edit	0	0e9eed2944b5780d
+mentions-schema-errors/duplicate-name-field	hook codex post-edit	0	0e9eed2944b5780d
+mentions-schema-errors/duplicate-name-field	hook gemini post-edit	0	89ebca2f00bbb2a8
+mentions-schema-errors/duplicate-name-field	hook copilot post-edit (claude)	0	0e9eed2944b5780d
+mentions-schema-errors/duplicate-name-field	hook cursor post-edit (claude)	0	0e9eed2944b5780d
+mentions-schema-errors/duplicate-name-field	hook claude stop	0	3a5ff8586292de7f
+mentions-schema-errors/duplicate-name-field	hook codex stop	0	3a5ff8586292de7f
+mentions-schema-errors/duplicate-name-field	hook gemini stop	0	b476745dece48046
+mentions-schema-errors/duplicate-name-field	hook copilot stop	0	3a5ff8586292de7f
+mentions-schema-errors/duplicate-name-field	hook cursor stop	0	05284c2718e09994
+mentions-schema-errors/duplicate-name-table	validate	3	c834af71a968632b
+mentions-schema-errors/duplicate-name-table	check	3	86c99c71d641da31
+mentions-schema-errors/duplicate-name-table	graph	3	994950a66e3044b9
+mentions-schema-errors/duplicate-name-table	stale	3	29142e5ed261c99c
+mentions-schema-errors/duplicate-name-table	status	3	c2b473261a203dbb
+mentions-schema-errors/duplicate-name-table	coverage --from '' --to ''	3	91822c09fb80a92f
+mentions-schema-errors/duplicate-name-table	mentions --all	3	1ff5593bac899d3a
+mentions-schema-errors/duplicate-name-table	lock	3	aa76efe5858afa0a
+mentions-schema-errors/duplicate-name-table	guide	3	8406115cf41973a3
+mentions-schema-errors/duplicate-name-table	hook claude post-edit	0	0e9eed2944b5780d
+mentions-schema-errors/duplicate-name-table	hook codex post-edit	0	0e9eed2944b5780d
+mentions-schema-errors/duplicate-name-table	hook gemini post-edit	0	89ebca2f00bbb2a8
+mentions-schema-errors/duplicate-name-table	hook copilot post-edit (claude)	0	0e9eed2944b5780d
+mentions-schema-errors/duplicate-name-table	hook cursor post-edit (claude)	0	0e9eed2944b5780d
+mentions-schema-errors/duplicate-name-table	hook claude stop	0	3a5ff8586292de7f
+mentions-schema-errors/duplicate-name-table	hook codex stop	0	3a5ff8586292de7f
+mentions-schema-errors/duplicate-name-table	hook gemini stop	0	b476745dece48046
+mentions-schema-errors/duplicate-name-table	hook copilot stop	0	3a5ff8586292de7f
+mentions-schema-errors/duplicate-name-table	hook cursor stop	0	05284c2718e09994
+mentions-schema-errors/empty-scope	validate	3	fae5aba3f9260564
+mentions-schema-errors/empty-scope	check	3	109e96bd70f8a236
+mentions-schema-errors/empty-scope	graph	3	5cb34761b3f05a6e
+mentions-schema-errors/empty-scope	stale	3	4747ae52d4d582c3
+mentions-schema-errors/empty-scope	status	3	b243f096089c49b4
+mentions-schema-errors/empty-scope	coverage --from '' --to ''	3	e0251492dffa83e8
+mentions-schema-errors/empty-scope	mentions --all	3	72e57c15854521cd
+mentions-schema-errors/empty-scope	lock	3	51dfbf47cd3fc315
+mentions-schema-errors/empty-scope	guide	3	dc863d57cc402d22
+mentions-schema-errors/empty-scope	hook claude post-edit	0	45be5106ff9d37fc
+mentions-schema-errors/empty-scope	hook codex post-edit	0	45be5106ff9d37fc
+mentions-schema-errors/empty-scope	hook gemini post-edit	0	607a06a8a29239ef
+mentions-schema-errors/empty-scope	hook copilot post-edit (claude)	0	45be5106ff9d37fc
+mentions-schema-errors/empty-scope	hook cursor post-edit (claude)	0	45be5106ff9d37fc
+mentions-schema-errors/empty-scope	hook claude stop	0	6640e49d6f0537d8
+mentions-schema-errors/empty-scope	hook codex stop	0	6640e49d6f0537d8
+mentions-schema-errors/empty-scope	hook gemini stop	0	29fc4e44d538c2cf
+mentions-schema-errors/empty-scope	hook copilot stop	0	6640e49d6f0537d8
+mentions-schema-errors/empty-scope	hook cursor stop	0	617a814c54c7832d
+mentions-schema-errors/reserved-name	validate	3	c8a033c016390aff
+mentions-schema-errors/reserved-name	check	3	edf55662e8729071
+mentions-schema-errors/reserved-name	graph	3	bd9363fd3d9d9329
+mentions-schema-errors/reserved-name	stale	3	8d1b476d2d7b2ffa
+mentions-schema-errors/reserved-name	status	3	7f4fc16c6c34004f
+mentions-schema-errors/reserved-name	coverage --from '' --to ''	3	2b8adc94b411427b
+mentions-schema-errors/reserved-name	mentions --all	3	9c28f1a11abc433c
+mentions-schema-errors/reserved-name	lock	3	13e621749508475c
+mentions-schema-errors/reserved-name	guide	3	102ba44a03e76223
+mentions-schema-errors/reserved-name	hook claude post-edit	0	1f26b28264565b6b
+mentions-schema-errors/reserved-name	hook codex post-edit	0	1f26b28264565b6b
+mentions-schema-errors/reserved-name	hook gemini post-edit	0	0ab2f9156468e18e
+mentions-schema-errors/reserved-name	hook copilot post-edit (claude)	0	1f26b28264565b6b
+mentions-schema-errors/reserved-name	hook cursor post-edit (claude)	0	1f26b28264565b6b
+mentions-schema-errors/reserved-name	hook claude stop	0	e9f83922e06ff569
+mentions-schema-errors/reserved-name	hook codex stop	0	e9f83922e06ff569
+mentions-schema-errors/reserved-name	hook gemini stop	0	c9be5091c20c82b8
+mentions-schema-errors/reserved-name	hook copilot stop	0	e9f83922e06ff569
+mentions-schema-errors/reserved-name	hook cursor stop	0	7986bca6b2b65226
+mentions-schema-errors/terms-without-terms	validate	3	36227a8d46cb089d
+mentions-schema-errors/terms-without-terms	check	3	a90a80323f509597
+mentions-schema-errors/terms-without-terms	graph	3	4ea2578ed3db2bef
+mentions-schema-errors/terms-without-terms	stale	3	f5efd95f0c507f70
+mentions-schema-errors/terms-without-terms	status	3	824c438e0420854d
+mentions-schema-errors/terms-without-terms	coverage --from '' --to ''	3	9616c2929d0aabd9
+mentions-schema-errors/terms-without-terms	mentions --all	3	b06eb5a5521e3212
+mentions-schema-errors/terms-without-terms	lock	3	476e88e0089720a2
+mentions-schema-errors/terms-without-terms	guide	3	b5c41d3e40debd75
+mentions-schema-errors/terms-without-terms	hook claude post-edit	0	f47ce58338c5655f
+mentions-schema-errors/terms-without-terms	hook codex post-edit	0	f47ce58338c5655f
+mentions-schema-errors/terms-without-terms	hook gemini post-edit	0	663c4198a2a3f48a
+mentions-schema-errors/terms-without-terms	hook copilot post-edit (claude)	0	f47ce58338c5655f
+mentions-schema-errors/terms-without-terms	hook cursor post-edit (claude)	0	f47ce58338c5655f
+mentions-schema-errors/terms-without-terms	hook claude stop	0	d8a1777c45b89b81
+mentions-schema-errors/terms-without-terms	hook codex stop	0	d8a1777c45b89b81
+mentions-schema-errors/terms-without-terms	hook gemini stop	0	f5a2d50db2852de0
+mentions-schema-errors/terms-without-terms	hook copilot stop	0	d8a1777c45b89b81
+mentions-schema-errors/terms-without-terms	hook cursor stop	0	4aabb5d74a6b07a2
+mentions-schema-errors/unknown-field	validate	3	2bf8e24aa8b0214b
+mentions-schema-errors/unknown-field	check	3	de86891a77dedc45
+mentions-schema-errors/unknown-field	graph	3	a874e8aa7c01978d
+mentions-schema-errors/unknown-field	stale	3	71cba0a911aa4320
+mentions-schema-errors/unknown-field	status	3	58a766dedb4770db
+mentions-schema-errors/unknown-field	coverage --from '' --to ''	3	5dd7c4012071853f
+mentions-schema-errors/unknown-field	mentions --all	3	89986171ae233e72
+mentions-schema-errors/unknown-field	lock	3	dea1a838c59e6082
+mentions-schema-errors/unknown-field	guide	3	f7a839afb8645f9f
+mentions-schema-errors/unknown-field	hook claude post-edit	0	5c406cf6edafef66
+mentions-schema-errors/unknown-field	hook codex post-edit	0	5c406cf6edafef66
+mentions-schema-errors/unknown-field	hook gemini post-edit	0	c7e2d1c296288373
+mentions-schema-errors/unknown-field	hook copilot post-edit (claude)	0	5c406cf6edafef66
+mentions-schema-errors/unknown-field	hook cursor post-edit (claude)	0	5c406cf6edafef66
+mentions-schema-errors/unknown-field	hook claude stop	0	7a8e45df62fe1531
+mentions-schema-errors/unknown-field	hook codex stop	0	7a8e45df62fe1531
+mentions-schema-errors/unknown-field	hook gemini stop	0	dc6b8a432e375d90
+mentions-schema-errors/unknown-field	hook copilot stop	0	7a8e45df62fe1531
+mentions-schema-errors/unknown-field	hook cursor stop	0	af4b91c7996d9db6
+mentions-schema-errors/unknown-key	validate	3	637ee7c25c0d4d86
+mentions-schema-errors/unknown-key	check	3	fda24a6a0fa253dc
+mentions-schema-errors/unknown-key	graph	3	e7acf401e0912044
+mentions-schema-errors/unknown-key	stale	3	40374daf4dbd8d95
+mentions-schema-errors/unknown-key	status	3	34850eb83e233fb6
+mentions-schema-errors/unknown-key	coverage --from '' --to ''	3	9c79cb1aef556cfa
+mentions-schema-errors/unknown-key	mentions --all	3	8249e9b0cb0b43db
+mentions-schema-errors/unknown-key	lock	3	cb38f3318374b653
+mentions-schema-errors/unknown-key	guide	3	9798d0be43926034
+mentions-schema-errors/unknown-key	hook claude post-edit	0	55de988f56653ef8
+mentions-schema-errors/unknown-key	hook codex post-edit	0	55de988f56653ef8
+mentions-schema-errors/unknown-key	hook gemini post-edit	0	ac82ea55ab2fcc97
+mentions-schema-errors/unknown-key	hook copilot post-edit (claude)	0	55de988f56653ef8
+mentions-schema-errors/unknown-key	hook cursor post-edit (claude)	0	55de988f56653ef8
+mentions-schema-errors/unknown-key	hook claude stop	0	fcc2754ece50ce64
+mentions-schema-errors/unknown-key	hook codex stop	0	fcc2754ece50ce64
+mentions-schema-errors/unknown-key	hook gemini stop	0	7a3a5d70cd3c9c8f
+mentions-schema-errors/unknown-key	hook copilot stop	0	fcc2754ece50ce64
+mentions-schema-errors/unknown-key	hook cursor stop	0	6cacf514df7d9bc1
+mentions-schema-errors/unknown-name-key	validate	3	c25d7d80e6d7b8ff
+mentions-schema-errors/unknown-name-key	check	3	f7ace30fddcdf0e9
+mentions-schema-errors/unknown-name-key	graph	3	a84bc35573046eb1
+mentions-schema-errors/unknown-name-key	stale	3	691d0c60c69b0260
+mentions-schema-errors/unknown-name-key	status	3	bad68b6d43a6052f
+mentions-schema-errors/unknown-name-key	coverage --from '' --to ''	3	19b3adac4c0584e3
+mentions-schema-errors/unknown-name-key	mentions --all	3	6387e5f24aa91f8a
+mentions-schema-errors/unknown-name-key	lock	3	4178995df66d165a
+mentions-schema-errors/unknown-name-key	guide	3	c5e2c2b7dcb65a4b
+mentions-schema-errors/unknown-name-key	hook claude post-edit	0	86100bd5a89b4651
+mentions-schema-errors/unknown-name-key	hook codex post-edit	0	86100bd5a89b4651
+mentions-schema-errors/unknown-name-key	hook gemini post-edit	0	a02685b33051d702
+mentions-schema-errors/unknown-name-key	hook copilot post-edit (claude)	0	86100bd5a89b4651
+mentions-schema-errors/unknown-name-key	hook cursor post-edit (claude)	0	86100bd5a89b4651
+mentions-schema-errors/unknown-name-key	hook claude stop	0	052728c0c6e78add
+mentions-schema-errors/unknown-name-key	hook codex stop	0	052728c0c6e78add
+mentions-schema-errors/unknown-name-key	hook gemini stop	0	60029ff9975cdbf2
+mentions-schema-errors/unknown-name-key	hook copilot stop	0	052728c0c6e78add
+mentions-schema-errors/unknown-name-key	hook cursor stop	0	45c289a0601c82d8
+mentions-schema-errors/unknown-ref-type	validate	3	006b97c229a2294d
+mentions-schema-errors/unknown-ref-type	check	3	3601a1736c6de69b
+mentions-schema-errors/unknown-ref-type	graph	3	518a232447d87533
+mentions-schema-errors/unknown-ref-type	stale	3	5d4d07a6bff7bdb6
+mentions-schema-errors/unknown-ref-type	status	3	9bee2660202d85fd
+mentions-schema-errors/unknown-ref-type	coverage --from '' --to ''	3	81caf82866babe69
+mentions-schema-errors/unknown-ref-type	mentions --all	3	6fc910e528b2211c
+mentions-schema-errors/unknown-ref-type	lock	3	78f0de8b7ad1b6bc
+mentions-schema-errors/unknown-ref-type	guide	3	7117a07a1dbb9d01
+mentions-schema-errors/unknown-ref-type	hook claude post-edit	0	eba773aed3370d74
+mentions-schema-errors/unknown-ref-type	hook codex post-edit	0	eba773aed3370d74
+mentions-schema-errors/unknown-ref-type	hook gemini post-edit	0	d5cff81b88f46d2b
+mentions-schema-errors/unknown-ref-type	hook copilot post-edit (claude)	0	eba773aed3370d74
+mentions-schema-errors/unknown-ref-type	hook cursor post-edit (claude)	0	eba773aed3370d74
+mentions-schema-errors/unknown-ref-type	hook claude stop	0	ad052690a4fd5b6d
+mentions-schema-errors/unknown-ref-type	hook codex stop	0	ad052690a4fd5b6d
+mentions-schema-errors/unknown-ref-type	hook gemini stop	0	c94c720bf53593ae
+mentions-schema-errors/unknown-ref-type	hook copilot stop	0	ad052690a4fd5b6d
+mentions-schema-errors/unknown-ref-type	hook cursor stop	0	722cb3a30f1fd6ac
+mentions-schema-errors/unknown-scope-type	validate	3	7b10876f357660f0
+mentions-schema-errors/unknown-scope-type	check	3	4603a1e2729b1342
+mentions-schema-errors/unknown-scope-type	graph	3	a730bc655ba9f36a
+mentions-schema-errors/unknown-scope-type	stale	3	0e1a72c9da6f703d
+mentions-schema-errors/unknown-scope-type	status	3	39f533999f0f1920
+mentions-schema-errors/unknown-scope-type	coverage --from '' --to ''	3	d3c66f0a878cbe2c
+mentions-schema-errors/unknown-scope-type	mentions --all	3	de0f6130e28bca5f
+mentions-schema-errors/unknown-scope-type	lock	3	432f57a1fbce04f7
+mentions-schema-errors/unknown-scope-type	guide	3	287f0c588ccb2786
+mentions-schema-errors/unknown-scope-type	hook claude post-edit	0	6d3204b79fbdc286
+mentions-schema-errors/unknown-scope-type	hook codex post-edit	0	6d3204b79fbdc286
+mentions-schema-errors/unknown-scope-type	hook gemini post-edit	0	b77c883a019cb209
+mentions-schema-errors/unknown-scope-type	hook copilot post-edit (claude)	0	6d3204b79fbdc286
+mentions-schema-errors/unknown-scope-type	hook cursor post-edit (claude)	0	6d3204b79fbdc286
+mentions-schema-errors/unknown-scope-type	hook claude stop	0	dcc547fdd2f722be
+mentions-schema-errors/unknown-scope-type	hook codex stop	0	dcc547fdd2f722be
+mentions-schema-errors/unknown-scope-type	hook gemini stop	0	6ee3c27d120c585d
+mentions-schema-errors/unknown-scope-type	hook copilot stop	0	dcc547fdd2f722be
+mentions-schema-errors/unknown-scope-type	hook cursor stop	0	6976890995eadd43
+mentions-schema-errors/valid	validate	0	709d2f9305dc433a
+mentions-schema-errors/valid	check	0	7f8231daf8ac628f
+mentions-schema-errors/valid	graph	0	3e30485bf0480d1c
+mentions-schema-errors/valid	stale	4	dd694f22797b7b87
+mentions-schema-errors/valid	status	0	766d99e3d072fade
+mentions-schema-errors/valid	coverage --from '' --to ''	0	81a89b091c886379
+mentions-schema-errors/valid	mentions --all	0	48128ad4d8e122c4
+mentions-schema-errors/valid	lock	0	ca9d0d65d465650b
+mentions-schema-errors/valid	guide	0	df6db6c525e4e6a4
+mentions-schema-errors/valid	hook claude post-edit	0	af63bd4c8601b7df
+mentions-schema-errors/valid	hook codex post-edit	0	c735a31983dc6cdf
+mentions-schema-errors/valid	hook gemini post-edit	0	c735a31983dc6cdf
+mentions-schema-errors/valid	hook copilot post-edit (claude)	0	af63bd4c8601b7df
+mentions-schema-errors/valid	hook cursor post-edit (claude)	0	af63bd4c8601b7df
+mentions-schema-errors/valid	hook claude stop	0	efbf7378dd7457bb
+mentions-schema-errors/valid	hook codex stop	0	d1954551ce7a04bb
+mentions-schema-errors/valid	hook gemini stop	0	d1954551ce7a04bb
+mentions-schema-errors/valid	hook copilot stop	0	d1954551ce7a04bb
+mentions-schema-errors/valid	hook cursor stop	0	d1954551ce7a04bb
+moved-files	validate	0	b64ccf9fe2dd492d
+moved-files	check	0	7f8231daf8ac628f
+moved-files	graph	0	f02a2fdd9bb07bf5
+moved-files	stale	0	ec00fa0431f51f20
+moved-files	status	0	479884be8e2df3a1
+moved-files	coverage --from '' --to ''	0	eba6c4d1a8c75bfc
+moved-files	mentions --all	0	32d67b63af66b75a
+moved-files	lock	0	1125cd5f885f1be3
+moved-files	guide	0	d006c4bca7f4cdcf
+moved-files	hook claude post-edit	0	3ce8d39d34de600d
+moved-files	hook codex post-edit	0	3ce8d39d34de600d
+moved-files	hook gemini post-edit	0	583d1e64abc58bf4
+moved-files	hook copilot post-edit (claude)	0	3ce8d39d34de600d
+moved-files	hook cursor post-edit (claude)	0	3ce8d39d34de600d
+moved-files	hook claude stop	0	678aefaf44a7ad55
+moved-files	hook codex stop	0	d0ce980824a3cc55
+moved-files	hook gemini stop	0	d0ce980824a3cc55
+moved-files	hook copilot stop	0	d0ce980824a3cc55
+moved-files	hook cursor stop	0	d0ce980824a3cc55
+moved-sections	validate	1	41141af68edca86c
+moved-sections	check	1	2338909b5a02e24b
+moved-sections	graph	1	12b6d9aba3d7b072
+moved-sections	stale	4	dd694f22797b7b87
+moved-sections	status	0	65554d687da21377
+moved-sections	coverage --from '' --to ''	0	0d0dbc17ea71ff9a
+moved-sections	mentions --all	0	847020b1a9a277dc
+moved-sections	lock	1	18e187a1e5909167
+moved-sections	guide	0	d006c4bca7f4cdcf
+moved-sections	hook claude post-edit	0	02d358d28b48ade4
+moved-sections	hook codex post-edit	0	02d358d28b48ade4
+moved-sections	hook gemini post-edit	0	3df01e191529f853
+moved-sections	hook copilot post-edit (claude)	0	02d358d28b48ade4
+moved-sections	hook cursor post-edit (claude)	0	02d358d28b48ade4
+moved-sections	hook claude stop	0	b852413c033ab141
+moved-sections	hook codex stop	0	b852413c033ab141
+moved-sections	hook gemini stop	0	c322c458627744bc
+moved-sections	hook copilot stop	0	b852413c033ab141
+moved-sections	hook cursor stop	0	c5f0f0969c9d10aa
+names-scoped	validate	0	2bf41b8681fca64b
+names-scoped	check	0	7f8231daf8ac628f
+names-scoped	graph	0	68a94c6990a93708
+names-scoped	stale	4	dd694f22797b7b87
+names-scoped	status	0	d3acbd59c44dd7d4
+names-scoped	coverage --from '' --to ''	0	24c4543b07ddd752
+names-scoped	mentions --all	0	8e150ce5ae75177b
+names-scoped	lock	0	f10f892153a7cf3e
+names-scoped	guide	0	bc2df8c3e08aaa77
+names-scoped	hook claude post-edit	0	568a0f2b023aaf22
+names-scoped	hook codex post-edit	0	568a0f2b023aaf22
+names-scoped	hook gemini post-edit	0	a4fa25f2793fc8d9
+names-scoped	hook copilot post-edit (claude)	0	568a0f2b023aaf22
+names-scoped	hook cursor post-edit (claude)	0	568a0f2b023aaf22
+names-scoped	hook claude stop	0	b309ac0995e22521
+names-scoped	hook codex stop	0	fb96b9c1cae0da21
+names-scoped	hook gemini stop	0	fb96b9c1cae0da21
+names-scoped	hook copilot stop	0	fb96b9c1cae0da21
+names-scoped	hook cursor stop	0	fb96b9c1cae0da21
+new-root-dir	validate	0	4a787c3170dd09c3
+new-root-dir	check	0	7f8231daf8ac628f
+new-root-dir	graph	0	a9787581dd75c1a5
+new-root-dir	stale	4	dd694f22797b7b87
+new-root-dir	status	0	766d99e3d072fade
+new-root-dir	coverage --from '' --to ''	0	ff4e76e851fd7842
+new-root-dir	mentions --all	0	32d67b63af66b75a
+new-root-dir	lock	0	78602b8409d7194d
+new-root-dir	guide	0	d006c4bca7f4cdcf
+new-root-dir	hook claude post-edit	0	557f464f24414996
+new-root-dir	hook codex post-edit	0	557f464f24414996
+new-root-dir	hook gemini post-edit	0	13642eff26094f8f
+new-root-dir	hook copilot post-edit (claude)	0	557f464f24414996
+new-root-dir	hook cursor post-edit (claude)	0	557f464f24414996
+new-root-dir	hook claude stop	0	f6bf6d0e6f3b1c70
+new-root-dir	hook codex stop	0	ffb7779681d6a170
+new-root-dir	hook gemini stop	0	ffb7779681d6a170
+new-root-dir	hook copilot stop	0	ffb7779681d6a170
+new-root-dir	hook cursor stop	0	ffb7779681d6a170
+nist-slice	validate	0	a49621955699c346
+nist-slice	check	0	7f8231daf8ac628f
+nist-slice	graph	0	06b2a39b12576dac
+nist-slice	stale	0	a87d535522f3dc2a
+nist-slice	status	0	10d7dd9725686be1
+nist-slice	coverage --from '' --to ''	0	c813766f061d1e34
+nist-slice	mentions --all	0	729b1d268257ed33
+nist-slice	lock	0	9f4381aca160b1bf
+nist-slice	guide	0	9b785324624af257
+nist-slice	hook claude post-edit	0	783a7e2696be64d4
+nist-slice	hook codex post-edit	0	783a7e2696be64d4
+nist-slice	hook gemini post-edit	0	bd48d495968d6bf7
+nist-slice	hook copilot post-edit (claude)	0	783a7e2696be64d4
+nist-slice	hook cursor post-edit (claude)	0	783a7e2696be64d4
+nist-slice	hook claude stop	0	fbeefe7903df9eb7
+nist-slice	hook codex stop	0	fbeefe7903df9eb7
+nist-slice	hook gemini stop	0	c26f9065a6be495a
+nist-slice	hook copilot stop	0	fbeefe7903df9eb7
+nist-slice	hook cursor stop	0	6503b674ab559164
+nist-slice-wrong-enhances	validate	0	a49621955699c346
+nist-slice-wrong-enhances	check	0	7f8231daf8ac628f
+nist-slice-wrong-enhances	graph	0	5db70b3925e3bf4d
+nist-slice-wrong-enhances	stale	0	a87d535522f3dc2a
+nist-slice-wrong-enhances	status	0	10d7dd9725686be1
+nist-slice-wrong-enhances	coverage --from '' --to ''	0	59abc4ea6c438bf7
+nist-slice-wrong-enhances	mentions --all	0	3d69321eaac9f512
+nist-slice-wrong-enhances	lock	0	fc6f789c2d73b044
+nist-slice-wrong-enhances	guide	0	9b785324624af257
+nist-slice-wrong-enhances	hook claude post-edit	0	33c54c2afe842d6f
+nist-slice-wrong-enhances	hook codex post-edit	0	33c54c2afe842d6f
+nist-slice-wrong-enhances	hook gemini post-edit	0	126d5c461c3e9fda
+nist-slice-wrong-enhances	hook copilot post-edit (claude)	0	33c54c2afe842d6f
+nist-slice-wrong-enhances	hook cursor post-edit (claude)	0	33c54c2afe842d6f
+nist-slice-wrong-enhances	hook claude stop	0	dc589eac905d31ce
+nist-slice-wrong-enhances	hook codex stop	0	dc589eac905d31ce
+nist-slice-wrong-enhances	hook gemini stop	0	873f5c1e29f5a9c1
+nist-slice-wrong-enhances	hook copilot stop	0	dc589eac905d31ce
+nist-slice-wrong-enhances	hook cursor stop	0	2c6c2a92c6f3ef1b
+notlinks-basic	validate	0	78e6ec5daf9b026f
+notlinks-basic	check	0	7f8231daf8ac628f
+notlinks-basic	graph	0	ad0fb55c878c2303
+notlinks-basic	stale	4	dd694f22797b7b87
+notlinks-basic	status	0	206f2d85bdcefb14
+notlinks-basic	coverage --from '' --to ''	0	58341ce15ef70278
+notlinks-basic	mentions --all	0	b767c7e988561b47
+notlinks-basic	lock	0	9fc2e3a817aae1ef
+notlinks-basic	guide	0	9a102c23b55c7140
+notlinks-basic	hook claude post-edit	0	983d478e035fc330
+notlinks-basic	hook codex post-edit	0	983d478e035fc330
+notlinks-basic	hook gemini post-edit	0	2f5d2240f9077695
+notlinks-basic	hook copilot post-edit (claude)	0	983d478e035fc330
+notlinks-basic	hook cursor post-edit (claude)	0	983d478e035fc330
+notlinks-basic	hook claude stop	0	56b92b14f4d78ca5
+notlinks-basic	hook codex stop	0	c56e51bcd12a61a5
+notlinks-basic	hook gemini stop	0	c56e51bcd12a61a5
+notlinks-basic	hook copilot stop	0	c56e51bcd12a61a5
+notlinks-basic	hook cursor stop	0	c56e51bcd12a61a5
+notlinks-malformed	validate	0	78e6ec5daf9b026f
+notlinks-malformed	check	0	7f8231daf8ac628f
+notlinks-malformed	graph	0	ad0fb55c878c2303
+notlinks-malformed	stale	4	dd694f22797b7b87
+notlinks-malformed	status	5	407c6b8c41aaea86
+notlinks-malformed	coverage --from '' --to ''	0	58341ce15ef70278
+notlinks-malformed	mentions --all	5	71ca5cffa427646e
+notlinks-malformed	lock	0	9fc2e3a817aae1ef
+notlinks-malformed	guide	0	9a102c23b55c7140
+notlinks-malformed	hook claude post-edit	0	a2da6aee946df2d4
+notlinks-malformed	hook codex post-edit	0	a2da6aee946df2d4
+notlinks-malformed	hook gemini post-edit	0	a057026aa84f9531
+notlinks-malformed	hook copilot post-edit (claude)	0	a2da6aee946df2d4
+notlinks-malformed	hook cursor post-edit (claude)	0	a2da6aee946df2d4
+notlinks-malformed	hook claude stop	0	56b92b14f4d78ca5
+notlinks-malformed	hook codex stop	0	c56e51bcd12a61a5
+notlinks-malformed	hook gemini stop	0	c56e51bcd12a61a5
+notlinks-malformed	hook copilot stop	0	c56e51bcd12a61a5
+notlinks-malformed	hook cursor stop	0	c56e51bcd12a61a5
+notlinks-union-merge	validate	0	78e6ec5daf9b026f
+notlinks-union-merge	check	0	7f8231daf8ac628f
+notlinks-union-merge	graph	0	ad0fb55c878c2303
+notlinks-union-merge	stale	4	dd694f22797b7b87
+notlinks-union-merge	status	0	adddede36e831a6d
+notlinks-union-merge	coverage --from '' --to ''	0	58341ce15ef70278
+notlinks-union-merge	mentions --all	0	88dac7a1fa0756bd
+notlinks-union-merge	lock	0	9fc2e3a817aae1ef
+notlinks-union-merge	guide	0	9a102c23b55c7140
+notlinks-union-merge	hook claude post-edit	0	550b8a9bbc064e8f
+notlinks-union-merge	hook codex post-edit	0	550b8a9bbc064e8f
+notlinks-union-merge	hook gemini post-edit	0	c7a3cda19b62c3a4
+notlinks-union-merge	hook copilot post-edit (claude)	0	550b8a9bbc064e8f
+notlinks-union-merge	hook cursor post-edit (claude)	0	550b8a9bbc064e8f
+notlinks-union-merge	hook claude stop	0	56b92b14f4d78ca5
+notlinks-union-merge	hook codex stop	0	c56e51bcd12a61a5
+notlinks-union-merge	hook gemini stop	0	c56e51bcd12a61a5
+notlinks-union-merge	hook copilot stop	0	c56e51bcd12a61a5
+notlinks-union-merge	hook cursor stop	0	c56e51bcd12a61a5
+numbering	validate	1	71864a4b842b6c61
+numbering	check	1	e30d923933884f4b
+numbering	graph	1	3575424aff589f4d
+numbering	stale	4	dd694f22797b7b87
+numbering	status	0	87aa3ce4087ccc1c
+numbering	coverage --from '' --to ''	0	56340b20e64a503f
+numbering	mentions --all	0	d19bd2e77d29542b
+numbering	lock	1	f91bee438d879f87
+numbering	guide	0	15b888900b449c24
+numbering	hook claude post-edit	0	3cecbb4d24f6cc30
+numbering	hook codex post-edit	0	3cecbb4d24f6cc30
+numbering	hook gemini post-edit	0	be945a292314c151
+numbering	hook copilot post-edit (claude)	0	3cecbb4d24f6cc30
+numbering	hook cursor post-edit (claude)	0	3cecbb4d24f6cc30
+numbering	hook claude stop	0	004f2af408e79cf9
+numbering	hook codex stop	0	004f2af408e79cf9
+numbering	hook gemini stop	0	99cf7f8298fa30b4
+numbering	hook copilot stop	0	004f2af408e79cf9
+numbering	hook cursor stop	0	2fe2003c7c0cf1ba
+numbering-schema-errors/empty-scope	validate	3	10adb5410433a818
+numbering-schema-errors/empty-scope	check	3	036a33faa3677e3a
+numbering-schema-errors/empty-scope	graph	3	eec39e7306be1232
+numbering-schema-errors/empty-scope	stale	3	c7c5a35f54d56d1f
+numbering-schema-errors/empty-scope	status	3	efe59b8c66493f28
+numbering-schema-errors/empty-scope	coverage --from '' --to ''	3	cefa2f6a907b12fc
+numbering-schema-errors/empty-scope	mentions --all	3	9250d6596df15189
+numbering-schema-errors/empty-scope	lock	3	3312d78a366c41b1
+numbering-schema-errors/empty-scope	guide	3	6daec55c7c5d3b6e
+numbering-schema-errors/empty-scope	hook claude post-edit	0	574b25a2123f84b0
+numbering-schema-errors/empty-scope	hook codex post-edit	0	574b25a2123f84b0
+numbering-schema-errors/empty-scope	hook gemini post-edit	0	78a38092bd78e14b
+numbering-schema-errors/empty-scope	hook copilot post-edit (claude)	0	574b25a2123f84b0
+numbering-schema-errors/empty-scope	hook cursor post-edit (claude)	0	574b25a2123f84b0
+numbering-schema-errors/empty-scope	hook claude stop	0	eb6b80657252a674
+numbering-schema-errors/empty-scope	hook codex stop	0	eb6b80657252a674
+numbering-schema-errors/empty-scope	hook gemini stop	0	5c1e1197e8051713
+numbering-schema-errors/empty-scope	hook copilot stop	0	eb6b80657252a674
+numbering-schema-errors/empty-scope	hook cursor stop	0	a30db1476f78a339
+numbering-schema-errors/entries-key-alphabet	validate	3	34dc969d978a8541
+numbering-schema-errors/entries-key-alphabet	check	3	4705bce16f176f8b
+numbering-schema-errors/entries-key-alphabet	graph	3	233f6dfa98071e23
+numbering-schema-errors/entries-key-alphabet	stale	3	866851260bc56e02
+numbering-schema-errors/entries-key-alphabet	status	3	12c46f8aea019af1
+numbering-schema-errors/entries-key-alphabet	coverage --from '' --to ''	3	baeef772f973d68d
+numbering-schema-errors/entries-key-alphabet	mentions --all	3	97af745bc4733b94
+numbering-schema-errors/entries-key-alphabet	lock	3	bf02488c5135fbf4
+numbering-schema-errors/entries-key-alphabet	guide	3	2efb8fb411228651
+numbering-schema-errors/entries-key-alphabet	hook claude post-edit	0	fb1b3f8744cf55b7
+numbering-schema-errors/entries-key-alphabet	hook codex post-edit	0	fb1b3f8744cf55b7
+numbering-schema-errors/entries-key-alphabet	hook gemini post-edit	0	77bb4e34a2a463f6
+numbering-schema-errors/entries-key-alphabet	hook copilot post-edit (claude)	0	fb1b3f8744cf55b7
+numbering-schema-errors/entries-key-alphabet	hook cursor post-edit (claude)	0	fb1b3f8744cf55b7
+numbering-schema-errors/entries-key-alphabet	hook claude stop	0	e4e1642b14d87fe5
+numbering-schema-errors/entries-key-alphabet	hook codex stop	0	e4e1642b14d87fe5
+numbering-schema-errors/entries-key-alphabet	hook gemini stop	0	33d61ae5b7cbc100
+numbering-schema-errors/entries-key-alphabet	hook copilot stop	0	e4e1642b14d87fe5
+numbering-schema-errors/entries-key-alphabet	hook cursor stop	0	71dfc74325d4aafa
+numbering-schema-errors/invalid-name	validate	3	34c2a0465c631090
+numbering-schema-errors/invalid-name	check	3	69dc10ef3f160e1e
+numbering-schema-errors/invalid-name	graph	3	7dffcc6f4d7189e6
+numbering-schema-errors/invalid-name	stale	3	5b38948d21dfd92d
+numbering-schema-errors/invalid-name	status	3	2654bea66a86e9e0
+numbering-schema-errors/invalid-name	coverage --from '' --to ''	3	beea4a2fa8205dc4
+numbering-schema-errors/invalid-name	mentions --all	3	b5ba6b68f8685ce3
+numbering-schema-errors/invalid-name	lock	3	7b06324e624ca51b
+numbering-schema-errors/invalid-name	guide	3	3c59ab59038174da
+numbering-schema-errors/invalid-name	hook claude post-edit	0	c2c33c16348d47e7
+numbering-schema-errors/invalid-name	hook codex post-edit	0	c2c33c16348d47e7
+numbering-schema-errors/invalid-name	hook gemini post-edit	0	d4d2fdf435a40616
+numbering-schema-errors/invalid-name	hook copilot post-edit (claude)	0	c2c33c16348d47e7
+numbering-schema-errors/invalid-name	hook cursor post-edit (claude)	0	c2c33c16348d47e7
+numbering-schema-errors/invalid-name	hook claude stop	0	e75b7ee4a66720a8
+numbering-schema-errors/invalid-name	hook codex stop	0	e75b7ee4a66720a8
+numbering-schema-errors/invalid-name	hook gemini stop	0	0cf40a50cb8a1dfd
+numbering-schema-errors/invalid-name	hook copilot stop	0	e75b7ee4a66720a8
+numbering-schema-errors/invalid-name	hook cursor stop	0	b95476ae66c0563b
+numbering-schema-errors/invalid-pattern	validate	3	99373a43b19338bb
+numbering-schema-errors/invalid-pattern	check	3	cf7eb7b8b247d02d
+numbering-schema-errors/invalid-pattern	graph	3	a6507d03a2f6f885
+numbering-schema-errors/invalid-pattern	stale	3	8e42fbd8457f2d64
+numbering-schema-errors/invalid-pattern	status	3	e6582a4d27af126b
+numbering-schema-errors/invalid-pattern	coverage --from '' --to ''	3	014408fed5e60ee7
+numbering-schema-errors/invalid-pattern	mentions --all	3	274069152aa4b836
+numbering-schema-errors/invalid-pattern	lock	3	f437bdfb67822f66
+numbering-schema-errors/invalid-pattern	guide	3	b266a06d7d788117
+numbering-schema-errors/invalid-pattern	hook claude post-edit	0	28bedd3882fc31e6
+numbering-schema-errors/invalid-pattern	hook codex post-edit	0	28bedd3882fc31e6
+numbering-schema-errors/invalid-pattern	hook gemini post-edit	0	7d843417aea32a5d
+numbering-schema-errors/invalid-pattern	hook copilot post-edit (claude)	0	28bedd3882fc31e6
+numbering-schema-errors/invalid-pattern	hook cursor post-edit (claude)	0	28bedd3882fc31e6
+numbering-schema-errors/invalid-pattern	hook claude stop	0	f4a04ff2b012aa21
+numbering-schema-errors/invalid-pattern	hook codex stop	0	f4a04ff2b012aa21
+numbering-schema-errors/invalid-pattern	hook gemini stop	0	7d92819f893835fe
+numbering-schema-errors/invalid-pattern	hook copilot stop	0	f4a04ff2b012aa21
+numbering-schema-errors/invalid-pattern	hook cursor stop	0	1225fc064e522b4c
+numbering-schema-errors/invalid-value	validate	3	bc38500e3abb368b
+numbering-schema-errors/invalid-value	check	3	8ead44e6fe0b10b1
+numbering-schema-errors/invalid-value	graph	3	7477080dfafd7f59
+numbering-schema-errors/invalid-value	stale	3	e0cf7879a868e9bc
+numbering-schema-errors/invalid-value	status	3	5d11cb3714d7301b
+numbering-schema-errors/invalid-value	coverage --from '' --to ''	3	309cc1f452828857
+numbering-schema-errors/invalid-value	mentions --all	3	007076fd64fc9942
+numbering-schema-errors/invalid-value	lock	3	3dbfe377c500e052
+numbering-schema-errors/invalid-value	guide	3	c28aa2d95d3a86e3
+numbering-schema-errors/invalid-value	hook claude post-edit	0	bd15041a9992d6b7
+numbering-schema-errors/invalid-value	hook codex post-edit	0	bd15041a9992d6b7
+numbering-schema-errors/invalid-value	hook gemini post-edit	0	1a275c551b46aa4a
+numbering-schema-errors/invalid-value	hook copilot post-edit (claude)	0	bd15041a9992d6b7
+numbering-schema-errors/invalid-value	hook cursor post-edit (claude)	0	bd15041a9992d6b7
+numbering-schema-errors/invalid-value	hook claude stop	0	802da57579587d4a
+numbering-schema-errors/invalid-value	hook codex stop	0	802da57579587d4a
+numbering-schema-errors/invalid-value	hook gemini stop	0	33e56f1edbec976b
+numbering-schema-errors/invalid-value	hook copilot stop	0	802da57579587d4a
+numbering-schema-errors/invalid-value	hook cursor stop	0	55cbfc20ec2cdad1
+numbering-schema-errors/missing-description	validate	3	869572ebd23c4e20
+numbering-schema-errors/missing-description	check	3	1f154b2e1d149042
+numbering-schema-errors/missing-description	graph	3	dab31144d849536a
+numbering-schema-errors/missing-description	stale	3	0dc7d9ceeb44bdb9
+numbering-schema-errors/missing-description	status	3	71eab5f8c70f0c90
+numbering-schema-errors/missing-description	coverage --from '' --to ''	3	42d2121deaa71d3c
+numbering-schema-errors/missing-description	mentions --all	3	f364a96c5c7ebf93
+numbering-schema-errors/missing-description	lock	3	d2e37716455b434b
+numbering-schema-errors/missing-description	guide	3	159223f566ba0886
+numbering-schema-errors/missing-description	hook claude post-edit	0	2e0ac32d8f3c7bc1
+numbering-schema-errors/missing-description	hook codex post-edit	0	2e0ac32d8f3c7bc1
+numbering-schema-errors/missing-description	hook gemini post-edit	0	ed3dd17c50b0506c
+numbering-schema-errors/missing-description	hook copilot post-edit (claude)	0	2e0ac32d8f3c7bc1
+numbering-schema-errors/missing-description	hook cursor post-edit (claude)	0	2e0ac32d8f3c7bc1
+numbering-schema-errors/missing-description	hook claude stop	0	ca75ee722583873a
+numbering-schema-errors/missing-description	hook codex stop	0	ca75ee722583873a
+numbering-schema-errors/missing-description	hook gemini stop	0	e8746e96b3ff87c7
+numbering-schema-errors/missing-description	hook copilot stop	0	ca75ee722583873a
+numbering-schema-errors/missing-description	hook cursor stop	0	348aaf2f317d0559
+numbering-schema-errors/missing-key	validate	3	d4e60fb388078464
+numbering-schema-errors/missing-key	check	3	2235e657aab5d2be
+numbering-schema-errors/missing-key	graph	3	9aae470e5e9cc1c6
+numbering-schema-errors/missing-key	stale	3	09df4b15017084fd
+numbering-schema-errors/missing-key	status	3	15abea5b6fa46574
+numbering-schema-errors/missing-key	coverage --from '' --to ''	3	390bf6a4fa3dc2f0
+numbering-schema-errors/missing-key	mentions --all	3	68963df77efcda5f
+numbering-schema-errors/missing-key	lock	3	04c248cb8ae67f77
+numbering-schema-errors/missing-key	guide	3	fbceeb5df427aeba
+numbering-schema-errors/missing-key	hook claude post-edit	0	05c5b0e2e1fdb5f2
+numbering-schema-errors/missing-key	hook codex post-edit	0	05c5b0e2e1fdb5f2
+numbering-schema-errors/missing-key	hook gemini post-edit	0	01163c8975116539
+numbering-schema-errors/missing-key	hook copilot post-edit (claude)	0	05c5b0e2e1fdb5f2
+numbering-schema-errors/missing-key	hook cursor post-edit (claude)	0	05c5b0e2e1fdb5f2
+numbering-schema-errors/missing-key	hook claude stop	0	e6d4d8a49208d9ed
+numbering-schema-errors/missing-key	hook codex stop	0	e6d4d8a49208d9ed
+numbering-schema-errors/missing-key	hook gemini stop	0	22593d2e6b037542
+numbering-schema-errors/missing-key	hook copilot stop	0	e6d4d8a49208d9ed
+numbering-schema-errors/missing-key	hook cursor stop	0	ca184de03f847220
+numbering-schema-errors/pattern-matches-empty	validate	3	fd03f9d9f84a6488
+numbering-schema-errors/pattern-matches-empty	check	3	27ddbb8b723410e2
+numbering-schema-errors/pattern-matches-empty	graph	3	35ef3f47302631da
+numbering-schema-errors/pattern-matches-empty	stale	3	1c9a9e49baa9d675
+numbering-schema-errors/pattern-matches-empty	status	3	6d073a2c754be1f8
+numbering-schema-errors/pattern-matches-empty	coverage --from '' --to ''	3	6ee8f4b4fe1cd25c
+numbering-schema-errors/pattern-matches-empty	mentions --all	3	21edbe9ac7dfa51f
+numbering-schema-errors/pattern-matches-empty	lock	3	1b95fc2fed0c56b7
+numbering-schema-errors/pattern-matches-empty	guide	3	1a5dc7adf04ab566
+numbering-schema-errors/pattern-matches-empty	hook claude post-edit	0	969d412f0194d5db
+numbering-schema-errors/pattern-matches-empty	hook codex post-edit	0	969d412f0194d5db
+numbering-schema-errors/pattern-matches-empty	hook gemini post-edit	0	a962c4a2f430fc2e
+numbering-schema-errors/pattern-matches-empty	hook copilot post-edit (claude)	0	969d412f0194d5db
+numbering-schema-errors/pattern-matches-empty	hook cursor post-edit (claude)	0	969d412f0194d5db
+numbering-schema-errors/pattern-matches-empty	hook claude stop	0	d192f9025b889348
+numbering-schema-errors/pattern-matches-empty	hook codex stop	0	d192f9025b889348
+numbering-schema-errors/pattern-matches-empty	hook gemini stop	0	d70be88e3fa88115
+numbering-schema-errors/pattern-matches-empty	hook copilot stop	0	d192f9025b889348
+numbering-schema-errors/pattern-matches-empty	hook cursor stop	0	68b292a220039687
+numbering-schema-errors/unknown-doc-type	validate	3	c3556924581a6e7d
+numbering-schema-errors/unknown-doc-type	check	3	dc64b97baa37cb1f
+numbering-schema-errors/unknown-doc-type	graph	3	163ff13c64e031d7
+numbering-schema-errors/unknown-doc-type	stale	3	f91e51b6faebb5fe
+numbering-schema-errors/unknown-doc-type	status	3	f1755a10ed17c6ed
+numbering-schema-errors/unknown-doc-type	coverage --from '' --to ''	3	4bfdd90b5a62b379
+numbering-schema-errors/unknown-doc-type	mentions --all	3	b2343922fea68558
+numbering-schema-errors/unknown-doc-type	lock	3	c5708ff3eb333cd8
+numbering-schema-errors/unknown-doc-type	guide	3	107fb52bd5f70e4d
+numbering-schema-errors/unknown-doc-type	hook claude post-edit	0	2999da784a5a7b9a
+numbering-schema-errors/unknown-doc-type	hook codex post-edit	0	2999da784a5a7b9a
+numbering-schema-errors/unknown-doc-type	hook gemini post-edit	0	2b1819b425546d31
+numbering-schema-errors/unknown-doc-type	hook copilot post-edit (claude)	0	2999da784a5a7b9a
+numbering-schema-errors/unknown-doc-type	hook cursor post-edit (claude)	0	2999da784a5a7b9a
+numbering-schema-errors/unknown-doc-type	hook claude stop	0	c777c8db6891e93b
+numbering-schema-errors/unknown-doc-type	hook codex stop	0	c777c8db6891e93b
+numbering-schema-errors/unknown-doc-type	hook gemini stop	0	417653abb018a650
+numbering-schema-errors/unknown-doc-type	hook copilot stop	0	c777c8db6891e93b
+numbering-schema-errors/unknown-doc-type	hook cursor stop	0	2934fd830bb3459a
+numbering-schema-errors/unknown-key	validate	3	692e0207345ecae3
+numbering-schema-errors/unknown-key	check	3	479b4c35d1f82f59
+numbering-schema-errors/unknown-key	graph	3	fc4f8096d40a9d71
+numbering-schema-errors/unknown-key	stale	3	9d107a71da03e74c
+numbering-schema-errors/unknown-key	status	3	e54840505a85a093
+numbering-schema-errors/unknown-key	coverage --from '' --to ''	3	a1741ba2260911a7
+numbering-schema-errors/unknown-key	mentions --all	3	a5c520a4339b58b2
+numbering-schema-errors/unknown-key	lock	3	32624984f45d5cc2
+numbering-schema-errors/unknown-key	guide	3	6559a3b2d640c71b
+numbering-schema-errors/unknown-key	hook claude post-edit	0	b24c8289d33ceec9
+numbering-schema-errors/unknown-key	hook codex post-edit	0	b24c8289d33ceec9
+numbering-schema-errors/unknown-key	hook gemini post-edit	0	037242a88462c4ca
+numbering-schema-errors/unknown-key	hook copilot post-edit (claude)	0	b24c8289d33ceec9
+numbering-schema-errors/unknown-key	hook cursor post-edit (claude)	0	b24c8289d33ceec9
+numbering-schema-errors/unknown-key	hook claude stop	0	92f7e814b4e45971
+numbering-schema-errors/unknown-key	hook codex stop	0	92f7e814b4e45971
+numbering-schema-errors/unknown-key	hook gemini stop	0	81db7f49bd3a7e66
+numbering-schema-errors/unknown-key	hook copilot stop	0	92f7e814b4e45971
+numbering-schema-errors/unknown-key	hook cursor stop	0	4bbddeab1d947b70
+numbering-schema-errors/unknown-register	validate	1	80c382d431a47967
+numbering-schema-errors/unknown-register	check	1	34452e2d537816dd
+numbering-schema-errors/unknown-register	graph	1	f75d763389439aa2
+numbering-schema-errors/unknown-register	stale	4	dd694f22797b7b87
+numbering-schema-errors/unknown-register	status	0	73b0f56cfc233c32
+numbering-schema-errors/unknown-register	coverage --from '' --to ''	0	fa4e2c235b8c754d
+numbering-schema-errors/unknown-register	mentions --all	0	32d67b63af66b75a
+numbering-schema-errors/unknown-register	lock	1	675acbc7e83ce9f9
+numbering-schema-errors/unknown-register	guide	0	8e1a01af84e9d494
+numbering-schema-errors/unknown-register	hook claude post-edit	0	30fc5d5e6b6d200b
+numbering-schema-errors/unknown-register	hook codex post-edit	0	30fc5d5e6b6d200b
+numbering-schema-errors/unknown-register	hook gemini post-edit	0	7746b973b17f1b8e
+numbering-schema-errors/unknown-register	hook copilot post-edit (claude)	0	30fc5d5e6b6d200b
+numbering-schema-errors/unknown-register	hook cursor post-edit (claude)	0	30fc5d5e6b6d200b
+numbering-schema-errors/unknown-register	hook claude stop	0	a017aca107a830ba
+numbering-schema-errors/unknown-register	hook codex stop	0	a017aca107a830ba
+numbering-schema-errors/unknown-register	hook gemini stop	0	2bf6cbe65f354fe1
+numbering-schema-errors/unknown-register	hook copilot stop	0	a017aca107a830ba
+numbering-schema-errors/unknown-register	hook cursor stop	0	dad481ab08290ccb
+onboarding	validate	0	45ecc97f12ac8ebd
+onboarding	check	0	7f8231daf8ac628f
+onboarding	graph	0	72c868baca08d872
+onboarding	stale	0	a87d535522f3dc2a
+onboarding	status	0	f71bb6abde357e42
+onboarding	coverage --from '' --to ''	0	55521bfe8c886b9d
+onboarding	mentions --all	0	59e0e029f1853811
+onboarding	lock	0	a77c68f0aa921f76
+onboarding	guide	0	383194cc994fa16c
+onboarding	hook claude post-edit	0	9e2ab5c1446445bc
+onboarding	hook codex post-edit	0	9e2ab5c1446445bc
+onboarding	hook gemini post-edit	0	0a3f5be65f3c40b7
+onboarding	hook copilot post-edit (claude)	0	9e2ab5c1446445bc
+onboarding	hook cursor post-edit (claude)	0	9e2ab5c1446445bc
+onboarding	hook claude stop	0	76f7f0d44e8c1582
+onboarding	hook codex stop	0	6d63c8e7e901c282
+onboarding	hook gemini stop	0	6d63c8e7e901c282
+onboarding	hook copilot stop	0	6d63c8e7e901c282
+onboarding	hook cursor stop	0	6d63c8e7e901c282
+ordinary-links	validate	1	54613d146a0be234
+ordinary-links	check	1	c76bcc796331ee46
+ordinary-links	graph	1	f0ed12b3dd54177e
+ordinary-links	stale	4	dd694f22797b7b87
+ordinary-links	status	0	9678f0d272cd6848
+ordinary-links	coverage --from '' --to ''	0	e158acc0ebf3686a
+ordinary-links	mentions --all	0	e2beb8c0ff26ef88
+ordinary-links	lock	1	e233f3250895a2f6
+ordinary-links	guide	0	d006c4bca7f4cdcf
+ordinary-links	hook claude post-edit	0	376cde796f206bd9
+ordinary-links	hook codex post-edit	0	376cde796f206bd9
+ordinary-links	hook gemini post-edit	0	21f1f87e50e0aa56
+ordinary-links	hook copilot post-edit (claude)	0	376cde796f206bd9
+ordinary-links	hook cursor post-edit (claude)	0	376cde796f206bd9
+ordinary-links	hook claude stop	0	b21c42f22e306daa
+ordinary-links	hook codex stop	0	b21c42f22e306daa
+ordinary-links	hook gemini stop	0	bbc3136d328e11c7
+ordinary-links	hook copilot stop	0	b21c42f22e306daa
+ordinary-links	hook cursor stop	0	c9963157fb9cc96d
+orphan-refs	validate	1	f09ecb6c3edc86f2
+orphan-refs	check	1	98a657262880d073
+orphan-refs	graph	1	7a81c264ef1755f7
+orphan-refs	stale	4	dd694f22797b7b87
+orphan-refs	status	0	0fd0182ac387eac6
+orphan-refs	coverage --from '' --to ''	0	506c86c7af988b10
+orphan-refs	mentions --all	0	0070ec5f243105e6
+orphan-refs	lock	1	75edb8a91cb5f6f7
+orphan-refs	guide	0	d006c4bca7f4cdcf
+orphan-refs	hook claude post-edit	0	1adcf48f62f6de56
+orphan-refs	hook codex post-edit	0	1adcf48f62f6de56
+orphan-refs	hook gemini post-edit	0	939be5c83dcc24f3
+orphan-refs	hook copilot post-edit (claude)	0	1adcf48f62f6de56
+orphan-refs	hook cursor post-edit (claude)	0	1adcf48f62f6de56
+orphan-refs	hook claude stop	0	7fe3f1c3c7ad2b52
+orphan-refs	hook codex stop	0	7fe3f1c3c7ad2b52
+orphan-refs	hook gemini stop	0	b66a42e76a6df597
+orphan-refs	hook copilot stop	0	7fe3f1c3c7ad2b52
+orphan-refs	hook cursor stop	0	034364c247df69d1
+passed-on-chain/base	validate	0	60148a1fc27954c6
+passed-on-chain/base	check	0	7f8231daf8ac628f
+passed-on-chain/base	graph	0	bcebafc3336aed74
+passed-on-chain/base	stale	4	dd694f22797b7b87
+passed-on-chain/base	status	0	766d99e3d072fade
+passed-on-chain/base	coverage --from '' --to ''	0	7d1348422d4f8c58
+passed-on-chain/base	mentions --all	0	32d67b63af66b75a
+passed-on-chain/base	lock	0	54c8668d21fa5df5
+passed-on-chain/base	guide	0	dad17afa2f129c7e
+passed-on-chain/base	hook claude post-edit	0	887d839b959b72a7
+passed-on-chain/base	hook codex post-edit	0	887d839b959b72a7
+passed-on-chain/base	hook gemini post-edit	0	f4662011edd8aefc
+passed-on-chain/base	hook copilot post-edit (claude)	0	887d839b959b72a7
+passed-on-chain/base	hook cursor post-edit (claude)	0	887d839b959b72a7
+passed-on-chain/base	hook claude stop	0	af05c80a10de3c64
+passed-on-chain/base	hook codex stop	0	416c4ea0ed905b64
+passed-on-chain/base	hook gemini stop	0	416c4ea0ed905b64
+passed-on-chain/base	hook copilot stop	0	416c4ea0ed905b64
+passed-on-chain/base	hook cursor stop	0	416c4ea0ed905b64
+passed-on-cycle/base	validate	0	6f03f9a3e9b0b01e
+passed-on-cycle/base	check	0	7f8231daf8ac628f
+passed-on-cycle/base	graph	0	542f2e6260738260
+passed-on-cycle/base	stale	4	dd694f22797b7b87
+passed-on-cycle/base	status	0	766d99e3d072fade
+passed-on-cycle/base	coverage --from '' --to ''	0	7d1348422d4f8c58
+passed-on-cycle/base	mentions --all	0	32d67b63af66b75a
+passed-on-cycle/base	lock	0	484bb2a19196a8df
+passed-on-cycle/base	guide	0	dad17afa2f129c7e
+passed-on-cycle/base	hook claude post-edit	0	8fc7d0471eaee3bc
+passed-on-cycle/base	hook codex post-edit	0	8fc7d0471eaee3bc
+passed-on-cycle/base	hook gemini post-edit	0	ccf641c6c37f187f
+passed-on-cycle/base	hook copilot post-edit (claude)	0	8fc7d0471eaee3bc
+passed-on-cycle/base	hook cursor post-edit (claude)	0	8fc7d0471eaee3bc
+passed-on-cycle/base	hook claude stop	0	2f253461ba8f6830
+passed-on-cycle/base	hook codex stop	0	6e55d7f95c396f30
+passed-on-cycle/base	hook gemini stop	0	6e55d7f95c396f30
+passed-on-cycle/base	hook copilot stop	0	6e55d7f95c396f30
+passed-on-cycle/base	hook cursor stop	0	6e55d7f95c396f30
+passed-on-origins/base	validate	0	60148a1fc27954c6
+passed-on-origins/base	check	0	7f8231daf8ac628f
+passed-on-origins/base	graph	0	a871cacea5fefaa8
+passed-on-origins/base	stale	4	dd694f22797b7b87
+passed-on-origins/base	status	0	766d99e3d072fade
+passed-on-origins/base	coverage --from '' --to ''	0	9bfaef03c86e112d
+passed-on-origins/base	mentions --all	0	32d67b63af66b75a
+passed-on-origins/base	lock	0	3f717695e70a3728
+passed-on-origins/base	guide	0	dad17afa2f129c7e
+passed-on-origins/base	hook claude post-edit	0	6f7fddf1e85a38fb
+passed-on-origins/base	hook codex post-edit	0	6f7fddf1e85a38fb
+passed-on-origins/base	hook gemini post-edit	0	9b254252ce2fe5ca
+passed-on-origins/base	hook copilot post-edit (claude)	0	6f7fddf1e85a38fb
+passed-on-origins/base	hook cursor post-edit (claude)	0	6f7fddf1e85a38fb
+passed-on-origins/base	hook claude stop	0	5190f9226712ed68
+passed-on-origins/base	hook codex stop	0	e501c37d76f0b268
+passed-on-origins/base	hook gemini stop	0	e501c37d76f0b268
+passed-on-origins/base	hook copilot stop	0	e501c37d76f0b268
+passed-on-origins/base	hook cursor stop	0	e501c37d76f0b268
+passed-on-scope/base	validate	0	b64ccf9fe2dd492d
+passed-on-scope/base	check	0	7f8231daf8ac628f
+passed-on-scope/base	graph	0	5691baafcfe0765b
+passed-on-scope/base	stale	4	dd694f22797b7b87
+passed-on-scope/base	status	0	766d99e3d072fade
+passed-on-scope/base	coverage --from '' --to ''	0	c07bcc767ffad8c5
+passed-on-scope/base	mentions --all	0	32d67b63af66b75a
+passed-on-scope/base	lock	0	9fbce99356df33bc
+passed-on-scope/base	guide	0	dad17afa2f129c7e
+passed-on-scope/base	hook claude post-edit	0	a392bd3e8dcb4bec
+passed-on-scope/base	hook codex post-edit	0	a392bd3e8dcb4bec
+passed-on-scope/base	hook gemini post-edit	0	e699f24d134284fd
+passed-on-scope/base	hook copilot post-edit (claude)	0	a392bd3e8dcb4bec
+passed-on-scope/base	hook cursor post-edit (claude)	0	a392bd3e8dcb4bec
+passed-on-scope/base	hook claude stop	0	bb2967e136f82833
+passed-on-scope/base	hook codex stop	0	c8637170990b2733
+passed-on-scope/base	hook gemini stop	0	c8637170990b2733
+passed-on-scope/base	hook copilot stop	0	c8637170990b2733
+passed-on-scope/base	hook cursor stop	0	c8637170990b2733
+path-mentions	validate	0	5d42fd4b66c42dc2
+path-mentions	check	0	7f8231daf8ac628f
+path-mentions	graph	0	933995cd71730b49
+path-mentions	stale	4	dd694f22797b7b87
+path-mentions	status	0	38a1dbb903c6f18e
+path-mentions	coverage --from '' --to ''	0	853edc05a2a7e5e4
+path-mentions	mentions --all	0	30ba6ec61a3a1e31
+path-mentions	lock	0	9ae4c82ecf2c5efd
+path-mentions	guide	0	b0fbd64568416a29
+path-mentions	hook claude post-edit	0	fe52f3a38b4f233c
+path-mentions	hook codex post-edit	0	fe52f3a38b4f233c
+path-mentions	hook gemini post-edit	0	d839a91206de5463
+path-mentions	hook copilot post-edit (claude)	0	fe52f3a38b4f233c
+path-mentions	hook cursor post-edit (claude)	0	fe52f3a38b4f233c
+path-mentions	hook claude stop	0	73ae7f85caccbae8
+path-mentions	hook codex stop	0	3b00f5ef8c21e9e8
+path-mentions	hook gemini stop	0	3b00f5ef8c21e9e8
+path-mentions	hook copilot stop	0	3b00f5ef8c21e9e8
+path-mentions	hook cursor stop	0	3b00f5ef8c21e9e8
+register-precision	validate	0	face671576fdb7ad
+register-precision	check	0	7f8231daf8ac628f
+register-precision	graph	0	a68e25266714e515
+register-precision	stale	4	dd694f22797b7b87
+register-precision	status	0	b0ec6a330f8e5b1a
+register-precision	coverage --from '' --to ''	0	514ba9f096b28aeb
+register-precision	mentions --all	0	5936944c4475524c
+register-precision	lock	0	955f6ce77bf33447
+register-precision	guide	0	7a6555c026d15608
+register-precision	hook claude post-edit	0	f6973b916f4a59e0
+register-precision	hook codex post-edit	0	f6973b916f4a59e0
+register-precision	hook gemini post-edit	0	c9a756642c6292ad
+register-precision	hook copilot post-edit (claude)	0	f6973b916f4a59e0
+register-precision	hook cursor post-edit (claude)	0	f6973b916f4a59e0
+register-precision	hook claude stop	0	bf591f5ebe5e1e0e
+register-precision	hook codex stop	0	13418307bdd3b50e
+register-precision	hook gemini stop	0	13418307bdd3b50e
+register-precision	hook copilot stop	0	13418307bdd3b50e
+register-precision	hook cursor stop	0	13418307bdd3b50e
+register-precision-errors	validate	1	162dc0275393dcde
+register-precision-errors	check	1	2ab27dd3ef578882
+register-precision-errors	graph	1	471f9434e9abeec3
+register-precision-errors	stale	4	dd694f22797b7b87
+register-precision-errors	status	0	bc2552592cfeffba
+register-precision-errors	coverage --from '' --to ''	0	e0ed784ab8e78b93
+register-precision-errors	mentions --all	0	4e6be0a0028eff59
+register-precision-errors	lock	1	7319443b436052aa
+register-precision-errors	guide	0	5d6c2ddb224287f4
+register-precision-errors	hook claude post-edit	0	446ea1ea50248d21
+register-precision-errors	hook codex post-edit	0	446ea1ea50248d21
+register-precision-errors	hook gemini post-edit	0	e3ed7e11681f839a
+register-precision-errors	hook copilot post-edit (claude)	0	446ea1ea50248d21
+register-precision-errors	hook cursor post-edit (claude)	0	446ea1ea50248d21
+register-precision-errors	hook claude stop	0	53770ed4859b8e9a
+register-precision-errors	hook codex stop	0	53770ed4859b8e9a
+register-precision-errors	hook gemini stop	0	50ad23ceb4824fe9
+register-precision-errors	hook copilot stop	0	53770ed4859b8e9a
+register-precision-errors	hook cursor stop	0	f14ce02606a98753
+register-precision-titles	validate	0	b0f25bd8b96231cc
+register-precision-titles	check	0	7f8231daf8ac628f
+register-precision-titles	graph	0	c7e93858abcc6eed
+register-precision-titles	stale	4	dd694f22797b7b87
+register-precision-titles	status	0	f0ed9ff7749826c2
+register-precision-titles	coverage --from '' --to ''	0	7ae97bd80bf0f689
+register-precision-titles	mentions --all	0	be92dc03220edc68
+register-precision-titles	lock	0	b5342da8f370adb7
+register-precision-titles	guide	0	9b5042877adf0064
+register-precision-titles	hook claude post-edit	0	e9f4b5e239bf9a93
+register-precision-titles	hook codex post-edit	0	e9f4b5e239bf9a93
+register-precision-titles	hook gemini post-edit	0	2b568b6c39d820d4
+register-precision-titles	hook copilot post-edit (claude)	0	e9f4b5e239bf9a93
+register-precision-titles	hook cursor post-edit (claude)	0	e9f4b5e239bf9a93
+register-precision-titles	hook claude stop	0	b97d97e8a76893a9
+register-precision-titles	hook codex stop	0	81d72eb871f538a9
+register-precision-titles	hook gemini stop	0	81d72eb871f538a9
+register-precision-titles	hook copilot stop	0	81d72eb871f538a9
+register-precision-titles	hook cursor stop	0	81d72eb871f538a9
+renames	validate	0	78e6ec5daf9b026f
+renames	check	0	7f8231daf8ac628f
+renames	graph	0	9154acbfd4124180
+renames	stale	4	dd694f22797b7b87
+renames	status	0	766d99e3d072fade
+renames	coverage --from '' --to ''	0	4eccdb4a1eff2e88
+renames	mentions --all	0	624cabf0323bef1f
+renames	lock	0	c6d0018c9f489575
+renames	guide	0	d006c4bca7f4cdcf
+renames	hook claude post-edit	0	cebd875a1a186b90
+renames	hook codex post-edit	0	cebd875a1a186b90
+renames	hook gemini post-edit	0	871ff0b952ac621b
+renames	hook copilot post-edit (claude)	0	cebd875a1a186b90
+renames	hook cursor post-edit (claude)	0	cebd875a1a186b90
+renames	hook claude stop	0	7378b7bfd45bce5f
+renames	hook codex stop	0	a45f48acc702dd5f
+renames	hook gemini stop	0	a45f48acc702dd5f
+renames	hook copilot stop	0	a45f48acc702dd5f
+renames	hook cursor stop	0	a45f48acc702dd5f
+requirements	validate	1	84ecacf5219cf7a8
+requirements	check	1	aed54b7dc59e87ac
+requirements	graph	1	96bd848346e83e21
+requirements	stale	0	1d1c72dd179e116b
+requirements	status	0	409bee4e23f8af01
+requirements	coverage --from '' --to ''	0	34d3f89d80268a6b
+requirements	mentions --all	0	847020b1a9a277dc
+requirements	lock	1	001b29598fac3760
+requirements	guide	0	dad17afa2f129c7e
+requirements	hook claude post-edit	0	2b4655662ef52b06
+requirements	hook codex post-edit	0	2b4655662ef52b06
+requirements	hook gemini post-edit	0	7118b0cf35e52161
+requirements	hook copilot post-edit (claude)	0	2b4655662ef52b06
+requirements	hook cursor post-edit (claude)	0	2b4655662ef52b06
+requirements	hook claude stop	0	d7eba64ed8338cc3
+requirements	hook codex stop	0	d7eba64ed8338cc3
+requirements	hook gemini stop	0	12e6e398897051c6
+requirements	hook copilot stop	0	d7eba64ed8338cc3
+requirements	hook cursor stop	0	3e6ca7fd0e9da8e4
+resolution-keys	validate	0	2c23895761652ce9
+resolution-keys	check	0	7f8231daf8ac628f
+resolution-keys	graph	0	58e80b5ce685500b
+resolution-keys	stale	4	dd694f22797b7b87
+resolution-keys	status	0	74c35a975283d28c
+resolution-keys	coverage --from '' --to ''	0	368344f19964509a
+resolution-keys	mentions --all	0	aaaf0bc848427067
+resolution-keys	lock	0	0305655efb4f7dd5
+resolution-keys	guide	0	9b869789fecb431e
+resolution-keys	hook claude post-edit	0	bc2e33f4fc621e64
+resolution-keys	hook codex post-edit	0	bc2e33f4fc621e64
+resolution-keys	hook gemini post-edit	0	b53a77ee695587c3
+resolution-keys	hook copilot post-edit (claude)	0	bc2e33f4fc621e64
+resolution-keys	hook cursor post-edit (claude)	0	bc2e33f4fc621e64
+resolution-keys	hook claude stop	0	9e317c8b0d115fb0
+resolution-keys	hook codex stop	0	57612dc39c2614b0
+resolution-keys	hook gemini stop	0	57612dc39c2614b0
+resolution-keys	hook copilot stop	0	57612dc39c2614b0
+resolution-keys	hook cursor stop	0	57612dc39c2614b0
+resolution-keys-errors	validate	1	919cef5b9b9d2773
+resolution-keys-errors	check	1	e6a2e2dccf60e4ef
+resolution-keys-errors	graph	1	248f30ce6caf06f7
+resolution-keys-errors	stale	4	dd694f22797b7b87
+resolution-keys-errors	status	0	956588ee05096289
+resolution-keys-errors	coverage --from '' --to ''	0	f6de92dbd9d1fdd2
+resolution-keys-errors	mentions --all	0	aedc6194ff859a46
+resolution-keys-errors	lock	1	8deb7a32368752eb
+resolution-keys-errors	guide	0	907f9304eb89af08
+resolution-keys-errors	hook claude post-edit	0	bc2e33f4fc621e64
+resolution-keys-errors	hook codex post-edit	0	bc2e33f4fc621e64
+resolution-keys-errors	hook gemini post-edit	0	b53a77ee695587c3
+resolution-keys-errors	hook copilot post-edit (claude)	0	bc2e33f4fc621e64
+resolution-keys-errors	hook cursor post-edit (claude)	0	bc2e33f4fc621e64
+resolution-keys-errors	hook claude stop	0	73ccc715adb1eee9
+resolution-keys-errors	hook codex stop	0	73ccc715adb1eee9
+resolution-keys-errors	hook gemini stop	0	83ac7f52c38bc3c0
+resolution-keys-errors	hook copilot stop	0	73ccc715adb1eee9
+resolution-keys-errors	hook cursor stop	0	9adf8e32f53b296a
+resolution-paths	validate	1	f95f0a5550cf34b5
+resolution-paths	check	1	28301afbdf429960
+resolution-paths	graph	1	e623ca299d7fc31f
+resolution-paths	stale	4	dd694f22797b7b87
+resolution-paths	status	0	e9f31cccc863d0a9
+resolution-paths	coverage --from '' --to ''	0	eef724d4cf45624a
+resolution-paths	mentions --all	0	f27a13be02052cba
+resolution-paths	lock	1	6469975bc1bf00b0
+resolution-paths	guide	0	2315600c5bd2fffd
+resolution-paths	hook claude post-edit	0	bfd2cbe3e5b115ea
+resolution-paths	hook codex post-edit	0	bfd2cbe3e5b115ea
+resolution-paths	hook gemini post-edit	0	9ebf4b4fd71fe2db
+resolution-paths	hook copilot post-edit (claude)	0	bfd2cbe3e5b115ea
+resolution-paths	hook cursor post-edit (claude)	0	bfd2cbe3e5b115ea
+resolution-paths	hook claude stop	0	29e7e1a3c0bd0ecd
+resolution-paths	hook codex stop	0	29e7e1a3c0bd0ecd
+resolution-paths	hook gemini stop	0	45cd267e47a553cc
+resolution-paths	hook copilot stop	0	29e7e1a3c0bd0ecd
+resolution-paths	hook cursor stop	0	3205dd9561edc2be
+resolution-titles	validate	0	72e0b927e420a864
+resolution-titles	check	0	7f8231daf8ac628f
+resolution-titles	graph	0	d63d3b86ef446684
+resolution-titles	stale	4	dd694f22797b7b87
+resolution-titles	status	0	806bf76855ee8b42
+resolution-titles	coverage --from '' --to ''	0	8bb8764f5f7f4e4a
+resolution-titles	mentions --all	0	53299664a1608053
+resolution-titles	lock	0	27ab5d05465f47f3
+resolution-titles	guide	0	446d6cc661ef971b
+resolution-titles	hook claude post-edit	0	07a396a1a64655f0
+resolution-titles	hook codex post-edit	0	07a396a1a64655f0
+resolution-titles	hook gemini post-edit	0	d657e52f5e2f9fff
+resolution-titles	hook copilot post-edit (claude)	0	07a396a1a64655f0
+resolution-titles	hook cursor post-edit (claude)	0	07a396a1a64655f0
+resolution-titles	hook claude stop	0	7e804ffcf5f74d83
+resolution-titles	hook codex stop	0	c34662dd7952f283
+resolution-titles	hook gemini stop	0	c34662dd7952f283
+resolution-titles	hook copilot stop	0	c34662dd7952f283
+resolution-titles	hook cursor stop	0	c34662dd7952f283
+review-apply	validate	0	2c23895761652ce9
+review-apply	check	0	7f8231daf8ac628f
+review-apply	graph	0	d119ac67ef598404
+review-apply	stale	4	dd694f22797b7b87
+review-apply	status	0	bc7739c207cc5a8e
+review-apply	coverage --from '' --to ''	0	9b939ca2110484b7
+review-apply	mentions --all	0	1b86cd137ad545b1
+review-apply	lock	0	b349b7f04dfbdf57
+review-apply	guide	0	cfff9a4846d1ebe9
+review-apply	hook claude post-edit	0	3a1685a064679fc1
+review-apply	hook codex post-edit	0	3a1685a064679fc1
+review-apply	hook gemini post-edit	0	803af6bb02da1402
+review-apply	hook copilot post-edit (claude)	0	3a1685a064679fc1
+review-apply	hook cursor post-edit (claude)	0	3a1685a064679fc1
+review-apply	hook claude stop	0	c71110a2e20f8ed7
+review-apply	hook codex stop	0	c6519e10474c5dd7
+review-apply	hook gemini stop	0	c6519e10474c5dd7
+review-apply	hook copilot stop	0	c6519e10474c5dd7
+review-apply	hook cursor stop	0	c6519e10474c5dd7
+scaffold	validate	0	78e6ec5daf9b026f
+scaffold	check	0	7f8231daf8ac628f
+scaffold	graph	0	02cc7092d7952286
+scaffold	stale	4	dd694f22797b7b87
+scaffold	status	0	766d99e3d072fade
+scaffold	coverage --from '' --to ''	0	e3d162550e0ae8e1
+scaffold	mentions --all	0	32d67b63af66b75a
+scaffold	lock	0	1f436d2356768c03
+scaffold	guide	0	d0a72be3766e3f83
+scaffold	hook claude post-edit	0	cebd875a1a186b90
+scaffold	hook codex post-edit	0	cebd875a1a186b90
+scaffold	hook gemini post-edit	0	871ff0b952ac621b
+scaffold	hook copilot post-edit (claude)	0	cebd875a1a186b90
+scaffold	hook cursor post-edit (claude)	0	cebd875a1a186b90
+scaffold	hook claude stop	0	dda4f8235efc1379
+scaffold	hook codex stop	0	76922e4554f71079
+scaffold	hook gemini stop	0	76922e4554f71079
+scaffold	hook copilot stop	0	76922e4554f71079
+scaffold	hook cursor stop	0	76922e4554f71079
+schema-errors/constraint-shape	validate	3	5f21d57cdfe471ea
+schema-errors/constraint-shape	check	3	1edd3c8553a15b40
+schema-errors/constraint-shape	graph	3	afd3125190b4d358
+schema-errors/constraint-shape	stale	3	7b15be221975f5b9
+schema-errors/constraint-shape	status	3	69de1a7720d2c01a
+schema-errors/constraint-shape	coverage --from '' --to ''	3	25dae6e9120c0da6
+schema-errors/constraint-shape	mentions --all	3	79733954f8bac2cf
+schema-errors/constraint-shape	lock	3	c82dc7ad9326a167
+schema-errors/constraint-shape	guide	3	7d2bacad57eb4820
+schema-errors/constraint-shape	hook claude post-edit	0	fc2c9544bcc355bf
+schema-errors/constraint-shape	hook codex post-edit	0	fc2c9544bcc355bf
+schema-errors/constraint-shape	hook gemini post-edit	0	d07dc0dd91347f8c
+schema-errors/constraint-shape	hook copilot post-edit (claude)	0	fc2c9544bcc355bf
+schema-errors/constraint-shape	hook cursor post-edit (claude)	0	fc2c9544bcc355bf
+schema-errors/constraint-shape	hook claude stop	0	9f96f88e3a04096e
+schema-errors/constraint-shape	hook codex stop	0	9f96f88e3a04096e
+schema-errors/constraint-shape	hook gemini stop	0	85bb7e34fd337ca1
+schema-errors/constraint-shape	hook copilot stop	0	9f96f88e3a04096e
+schema-errors/constraint-shape	hook cursor stop	0	bbfc9e7f19d18547
+schema-errors/dir-escapes	validate	3	24544d3831191062
+schema-errors/dir-escapes	check	3	148ac98a68a1b084
+schema-errors/dir-escapes	graph	3	615e10637b48c8fc
+schema-errors/dir-escapes	stale	3	2e3b17f02d0ecf17
+schema-errors/dir-escapes	status	3	9ced7aadd921c712
+schema-errors/dir-escapes	coverage --from '' --to ''	3	b92c4e06007c6696
+schema-errors/dir-escapes	mentions --all	3	dd9c67d00ed6a389
+schema-errors/dir-escapes	lock	3	7b7f3a82a61f26b1
+schema-errors/dir-escapes	guide	3	3ffdd2657c518bac
+schema-errors/dir-escapes	hook claude post-edit	0	1e905aef0bd3ae41
+schema-errors/dir-escapes	hook codex post-edit	0	1e905aef0bd3ae41
+schema-errors/dir-escapes	hook gemini post-edit	0	e4613571a2516380
+schema-errors/dir-escapes	hook copilot post-edit (claude)	0	1e905aef0bd3ae41
+schema-errors/dir-escapes	hook cursor post-edit (claude)	0	1e905aef0bd3ae41
+schema-errors/dir-escapes	hook claude stop	0	a23f45ad6cfaf952
+schema-errors/dir-escapes	hook codex stop	0	a23f45ad6cfaf952
+schema-errors/dir-escapes	hook gemini stop	0	1782fe8b4c1a4cf3
+schema-errors/dir-escapes	hook copilot stop	0	a23f45ad6cfaf952
+schema-errors/dir-escapes	hook cursor stop	0	dc8ad8e807ca2b95
+schema-errors/duplicate-prefix	validate	3	73aa168d120cbe51
+schema-errors/duplicate-prefix	check	3	105b9cd453e6285b
+schema-errors/duplicate-prefix	graph	3	9ace8a574ea323b3
+schema-errors/duplicate-prefix	stale	3	ba1669799c2b5784
+schema-errors/duplicate-prefix	status	3	8cb39bab70623441
+schema-errors/duplicate-prefix	coverage --from '' --to ''	3	ffc2ce1efeb810c5
+schema-errors/duplicate-prefix	mentions --all	3	8232594826e07216
+schema-errors/duplicate-prefix	lock	3	3932f2cdeffbed46
+schema-errors/duplicate-prefix	guide	3	925eb191cc1b5101
+schema-errors/duplicate-prefix	hook claude post-edit	0	7f81cde47eedc2d4
+schema-errors/duplicate-prefix	hook codex post-edit	0	7f81cde47eedc2d4
+schema-errors/duplicate-prefix	hook gemini post-edit	0	877f17fd2ff64929
+schema-errors/duplicate-prefix	hook copilot post-edit (claude)	0	7f81cde47eedc2d4
+schema-errors/duplicate-prefix	hook cursor post-edit (claude)	0	7f81cde47eedc2d4
+schema-errors/duplicate-prefix	hook claude stop	0	f9a745ecb8e91b61
+schema-errors/duplicate-prefix	hook codex stop	0	f9a745ecb8e91b61
+schema-errors/duplicate-prefix	hook gemini stop	0	e6a7d5e2bdff1d40
+schema-errors/duplicate-prefix	hook copilot stop	0	f9a745ecb8e91b61
+schema-errors/duplicate-prefix	hook cursor stop	0	729a5ff3a6cea80a
+schema-errors/field-kinds	validate	3	8ead442e64916986
+schema-errors/field-kinds	check	3	c2739725d852e8f4
+schema-errors/field-kinds	graph	3	5984b646745f5cbc
+schema-errors/field-kinds	stale	3	a4e0852fb1676861
+schema-errors/field-kinds	status	3	61fbe9d5bb57f3f6
+schema-errors/field-kinds	coverage --from '' --to ''	3	0b243cc0d15d507a
+schema-errors/field-kinds	mentions --all	3	db3efb8ef3c56e07
+schema-errors/field-kinds	lock	3	0ea5651a037900df
+schema-errors/field-kinds	guide	3	0cb54f86709ea9bc
+schema-errors/field-kinds	hook claude post-edit	0	62f3887f330ff138
+schema-errors/field-kinds	hook codex post-edit	0	62f3887f330ff138
+schema-errors/field-kinds	hook gemini post-edit	0	a0decf8c73e997a1
+schema-errors/field-kinds	hook copilot post-edit (claude)	0	62f3887f330ff138
+schema-errors/field-kinds	hook cursor post-edit (claude)	0	62f3887f330ff138
+schema-errors/field-kinds	hook claude stop	0	2f405297e6fa217f
+schema-errors/field-kinds	hook codex stop	0	2f405297e6fa217f
+schema-errors/field-kinds	hook gemini stop	0	2676f1d8173172de
+schema-errors/field-kinds	hook copilot stop	0	2f405297e6fa217f
+schema-errors/field-kinds	hook cursor stop	0	2c1c1a4075975a70
+schema-errors/invalid-id-prefix	validate	3	b5e06f8873f01fb9
+schema-errors/invalid-id-prefix	check	3	06009653bd827983
+schema-errors/invalid-id-prefix	graph	3	c37258915ee3f74b
+schema-errors/invalid-id-prefix	stale	3	d2c034a8f7eea3a2
+schema-errors/invalid-id-prefix	status	3	de3b1782a94a0d69
+schema-errors/invalid-id-prefix	coverage --from '' --to ''	3	f85adb6d75589c05
+schema-errors/invalid-id-prefix	mentions --all	3	a925b7b32d007c7c
+schema-errors/invalid-id-prefix	lock	3	8078c1f40be4649c
+schema-errors/invalid-id-prefix	guide	3	5bb55e926a50a1f9
+schema-errors/invalid-id-prefix	hook claude post-edit	0	dd5a4944a1c737ac
+schema-errors/invalid-id-prefix	hook codex post-edit	0	dd5a4944a1c737ac
+schema-errors/invalid-id-prefix	hook gemini post-edit	0	009f7b82de38bb61
+schema-errors/invalid-id-prefix	hook copilot post-edit (claude)	0	dd5a4944a1c737ac
+schema-errors/invalid-id-prefix	hook cursor post-edit (claude)	0	dd5a4944a1c737ac
+schema-errors/invalid-id-prefix	hook claude stop	0	dfceb5db3a95acba
+schema-errors/invalid-id-prefix	hook codex stop	0	dfceb5db3a95acba
+schema-errors/invalid-id-prefix	hook gemini stop	0	8d6f7de5d66ff7d3
+schema-errors/invalid-id-prefix	hook copilot stop	0	dfceb5db3a95acba
+schema-errors/invalid-id-prefix	hook cursor stop	0	da238422ce0be86d
+schema-errors/invalid-ref-type-name	validate	3	aca072f0d05fc6a2
+schema-errors/invalid-ref-type-name	check	3	a0b74d2bf76f33e0
+schema-errors/invalid-ref-type-name	graph	3	8f7d2cf9465b1c68
+schema-errors/invalid-ref-type-name	stale	3	802abffea3d93b79
+schema-errors/invalid-ref-type-name	status	3	af4f0919c00be5d2
+schema-errors/invalid-ref-type-name	coverage --from '' --to ''	3	897880a7a6827cbe
+schema-errors/invalid-ref-type-name	mentions --all	3	3a79e1848fee6ce7
+schema-errors/invalid-ref-type-name	lock	3	b54e159fe81ad93f
+schema-errors/invalid-ref-type-name	guide	3	257e541477575940
+schema-errors/invalid-ref-type-name	hook claude post-edit	0	1c0f71e5167d5dd7
+schema-errors/invalid-ref-type-name	hook codex post-edit	0	1c0f71e5167d5dd7
+schema-errors/invalid-ref-type-name	hook gemini post-edit	0	a1bc7ffdb6581d3e
+schema-errors/invalid-ref-type-name	hook copilot post-edit (claude)	0	1c0f71e5167d5dd7
+schema-errors/invalid-ref-type-name	hook cursor post-edit (claude)	0	1c0f71e5167d5dd7
+schema-errors/invalid-ref-type-name	hook claude stop	0	1b3ccef420f4e2e1
+schema-errors/invalid-ref-type-name	hook codex stop	0	1b3ccef420f4e2e1
+schema-errors/invalid-ref-type-name	hook gemini stop	0	3e0ef0a05ea261dc
+schema-errors/invalid-ref-type-name	hook copilot stop	0	1b3ccef420f4e2e1
+schema-errors/invalid-ref-type-name	hook cursor stop	0	b8f876d1e7985cfa
+schema-errors/invalid-toml	validate	3	c33751a4f4b5d237
+schema-errors/invalid-toml	check	3	7586f8f39a5e6775
+schema-errors/invalid-toml	graph	3	03ed2c03f96c5b5d
+schema-errors/invalid-toml	stale	3	8452eabbf91ac806
+schema-errors/invalid-toml	status	3	d188b190ab29af87
+schema-errors/invalid-toml	coverage --from '' --to ''	3	238e62e40888e36b
+schema-errors/invalid-toml	mentions --all	3	b5f4a077184f36bc
+schema-errors/invalid-toml	lock	3	6c796365cf16ccdc
+schema-errors/invalid-toml	guide	3	e9e925d717cb88af
+schema-errors/invalid-toml	hook claude post-edit	0	dc772c244ad4c7cd
+schema-errors/invalid-toml	hook codex post-edit	0	dc772c244ad4c7cd
+schema-errors/invalid-toml	hook gemini post-edit	0	810cc98ba430bc62
+schema-errors/invalid-toml	hook copilot post-edit (claude)	0	dc772c244ad4c7cd
+schema-errors/invalid-toml	hook cursor post-edit (claude)	0	dc772c244ad4c7cd
+schema-errors/invalid-toml	hook claude stop	0	cb9703d8f2b33dad
+schema-errors/invalid-toml	hook codex stop	0	cb9703d8f2b33dad
+schema-errors/invalid-toml	hook gemini stop	0	d89397f31eebc8be
+schema-errors/invalid-toml	hook copilot stop	0	cb9703d8f2b33dad
+schema-errors/invalid-toml	hook cursor stop	0	555b2572190a0dec
+schema-errors/missing-description	validate	3	49652b9f38f9f0a3
+schema-errors/missing-description	check	3	3eb4a3af2bf66d59
+schema-errors/missing-description	graph	3	44ba4f8d51e3e5b1
+schema-errors/missing-description	stale	3	6bfe0d719f3b1712
+schema-errors/missing-description	status	3	39650272b354bc93
+schema-errors/missing-description	coverage --from '' --to ''	3	6b2188bcc70f4c37
+schema-errors/missing-description	mentions --all	3	c94385cd4cb1fc50
+schema-errors/missing-description	lock	3	776b2319b2e30f10
+schema-errors/missing-description	guide	3	a0ac3fb584661e5b
+schema-errors/missing-description	hook claude post-edit	0	26962ea5754a5394
+schema-errors/missing-description	hook codex post-edit	0	26962ea5754a5394
+schema-errors/missing-description	hook gemini post-edit	0	2297e92f79884531
+schema-errors/missing-description	hook copilot post-edit (claude)	0	26962ea5754a5394
+schema-errors/missing-description	hook cursor post-edit (claude)	0	26962ea5754a5394
+schema-errors/missing-description	hook claude stop	0	eeced5c8fa5cad8a
+schema-errors/missing-description	hook codex stop	0	eeced5c8fa5cad8a
+schema-errors/missing-description	hook gemini stop	0	2a96f70de3b38d6b
+schema-errors/missing-description	hook copilot stop	0	eeced5c8fa5cad8a
+schema-errors/missing-description	hook cursor stop	0	4c495dcd69481fed
+schema-errors/reserved-names	validate	3	a7b1f6023e033934
+schema-errors/reserved-names	check	3	4c35a61c599e53b6
+schema-errors/reserved-names	graph	3	7e5dbaa9508a77fe
+schema-errors/reserved-names	stale	3	99668f56e460ab73
+schema-errors/reserved-names	status	3	f8e15cd163624f64
+schema-errors/reserved-names	coverage --from '' --to ''	3	c656a5bd36f9a9d8
+schema-errors/reserved-names	mentions --all	3	f76ea3707cb2237d
+schema-errors/reserved-names	lock	3	cdc2274583df72c5
+schema-errors/reserved-names	guide	3	cd154be77ebd2d62
+schema-errors/reserved-names	hook claude post-edit	0	cf76f17d22e9fb94
+schema-errors/reserved-names	hook codex post-edit	0	cf76f17d22e9fb94
+schema-errors/reserved-names	hook gemini post-edit	0	78d74633758bd395
+schema-errors/reserved-names	hook copilot post-edit (claude)	0	cf76f17d22e9fb94
+schema-errors/reserved-names	hook cursor post-edit (claude)	0	cf76f17d22e9fb94
+schema-errors/reserved-names	hook claude stop	0	4f0ccea9b5fec54b
+schema-errors/reserved-names	hook codex stop	0	4f0ccea9b5fec54b
+schema-errors/reserved-names	hook gemini stop	0	8373594e5e91453e
+schema-errors/reserved-names	hook copilot stop	0	4f0ccea9b5fec54b
+schema-errors/reserved-names	hook cursor stop	0	d5bde67e90a7cbb4
+schema-errors/unknown-key	validate	3	e4f91a337af9747d
+schema-errors/unknown-key	check	3	766d0bfe02323b1b
+schema-errors/unknown-key	graph	3	2d590da76e942563
+schema-errors/unknown-key	stale	3	38c32fbe92d929ea
+schema-errors/unknown-key	status	3	e10c8fb6827df12d
+schema-errors/unknown-key	coverage --from '' --to ''	3	5ca4a32a6e3a9a21
+schema-errors/unknown-key	mentions --all	3	6582be40f41ddf20
+schema-errors/unknown-key	lock	3	6b8e9445700038e0
+schema-errors/unknown-key	guide	3	2b22b0a5f39ad841
+schema-errors/unknown-key	hook claude post-edit	0	3ee8ad4e1bb49ca8
+schema-errors/unknown-key	hook codex post-edit	0	3ee8ad4e1bb49ca8
+schema-errors/unknown-key	hook gemini post-edit	0	0ef20cdd7b8bdd8f
+schema-errors/unknown-key	hook copilot post-edit (claude)	0	3ee8ad4e1bb49ca8
+schema-errors/unknown-key	hook cursor post-edit (claude)	0	3ee8ad4e1bb49ca8
+schema-errors/unknown-key	hook claude stop	0	ed0e525b754e92e1
+schema-errors/unknown-key	hook codex stop	0	ed0e525b754e92e1
+schema-errors/unknown-key	hook gemini stop	0	d570609166864d4a
+schema-errors/unknown-key	hook copilot stop	0	ed0e525b754e92e1
+schema-errors/unknown-key	hook cursor stop	0	f487b25a1dab4fc8
+schema-errors/version-and-empty	validate	3	c6ef7f37e12de9da
+schema-errors/version-and-empty	check	3	ea80ec26b19f2450
+schema-errors/version-and-empty	graph	3	7ae0b875c53fe2e8
+schema-errors/version-and-empty	stale	3	dc8063379db8e6ff
+schema-errors/version-and-empty	status	3	3abbc41bc42dcaaa
+schema-errors/version-and-empty	coverage --from '' --to ''	3	6f95673ec815917e
+schema-errors/version-and-empty	mentions --all	3	9ea425fb1ef6ce65
+schema-errors/version-and-empty	lock	3	574e0f0810884b6d
+schema-errors/version-and-empty	guide	3	34298a8e380c67d0
+schema-errors/version-and-empty	hook claude post-edit	0	9037282e111c18db
+schema-errors/version-and-empty	hook codex post-edit	0	9037282e111c18db
+schema-errors/version-and-empty	hook gemini post-edit	0	8da0a4aa03677608
+schema-errors/version-and-empty	hook copilot post-edit (claude)	0	9037282e111c18db
+schema-errors/version-and-empty	hook cursor post-edit (claude)	0	9037282e111c18db
+schema-errors/version-and-empty	hook claude stop	0	0e72551dacdb37fa
+schema-errors/version-and-empty	hook codex stop	0	0e72551dacdb37fa
+schema-errors/version-and-empty	hook gemini stop	0	232af80b0e92df59
+schema-errors/version-and-empty	hook copilot stop	0	0e72551dacdb37fa
+schema-errors/version-and-empty	hook cursor stop	0	5b9c7f393760bd83
+snapshot-baseline/pr	validate	0	b0f25bd8b96231cc
+snapshot-baseline/pr	check	0	7f8231daf8ac628f
+snapshot-baseline/pr	graph	0	b7b0a20490b853ef
+snapshot-baseline/pr	stale	0	a87d535522f3dc2a
+snapshot-baseline/pr	status	0	bb7ed7c1baff4553
+snapshot-baseline/pr	coverage --from '' --to ''	0	688919703534626d
+snapshot-baseline/pr	mentions --all	0	32d67b63af66b75a
+snapshot-baseline/pr	lock	0	6d5ef4b3c2dfb146
+snapshot-baseline/pr	guide	0	d006c4bca7f4cdcf
+snapshot-baseline/pr	hook claude post-edit	0	c9e809e4c1d86031
+snapshot-baseline/pr	hook codex post-edit	0	c9e809e4c1d86031
+snapshot-baseline/pr	hook gemini post-edit	0	c46cb279f6d91c8e
+snapshot-baseline/pr	hook copilot post-edit (claude)	0	c9e809e4c1d86031
+snapshot-baseline/pr	hook cursor post-edit (claude)	0	c9e809e4c1d86031
+snapshot-baseline/pr	hook claude stop	0	1f2a51dfd0954e21
+snapshot-baseline/pr	hook codex stop	0	6849745770ef3521
+snapshot-baseline/pr	hook gemini stop	0	6849745770ef3521
+snapshot-baseline/pr	hook copilot stop	0	6849745770ef3521
+snapshot-baseline/pr	hook cursor stop	0	6849745770ef3521
+snapshot-basic/base	validate	0	b0f25bd8b96231cc
+snapshot-basic/base	check	0	7f8231daf8ac628f
+snapshot-basic/base	graph	0	b7b0a20490b853ef
+snapshot-basic/base	stale	0	a87d535522f3dc2a
+snapshot-basic/base	status	0	bb7ed7c1baff4553
+snapshot-basic/base	coverage --from '' --to ''	0	688919703534626d
+snapshot-basic/base	mentions --all	0	32d67b63af66b75a
+snapshot-basic/base	lock	0	819745f8b38839ff
+snapshot-basic/base	guide	0	d006c4bca7f4cdcf
+snapshot-basic/base	hook claude post-edit	0	bbaae674ad97aae8
+snapshot-basic/base	hook codex post-edit	0	bbaae674ad97aae8
+snapshot-basic/base	hook gemini post-edit	0	372e92ce46e6b4d9
+snapshot-basic/base	hook copilot post-edit (claude)	0	bbaae674ad97aae8
+snapshot-basic/base	hook cursor post-edit (claude)	0	bbaae674ad97aae8
+snapshot-basic/base	hook claude stop	0	1242ff28699a2ff3
+snapshot-basic/base	hook codex stop	0	5b6221a009f416f3
+snapshot-basic/base	hook gemini stop	0	5b6221a009f416f3
+snapshot-basic/base	hook copilot stop	0	5b6221a009f416f3
+snapshot-basic/base	hook cursor stop	0	5b6221a009f416f3
+snapshot-deleted-dependency/base	validate	0	b0f25bd8b96231cc
+snapshot-deleted-dependency/base	check	0	7f8231daf8ac628f
+snapshot-deleted-dependency/base	graph	0	b7b0a20490b853ef
+snapshot-deleted-dependency/base	stale	0	a87d535522f3dc2a
+snapshot-deleted-dependency/base	status	0	bb7ed7c1baff4553
+snapshot-deleted-dependency/base	coverage --from '' --to ''	0	688919703534626d
+snapshot-deleted-dependency/base	mentions --all	0	32d67b63af66b75a
+snapshot-deleted-dependency/base	lock	0	819745f8b38839ff
+snapshot-deleted-dependency/base	guide	0	d006c4bca7f4cdcf
+snapshot-deleted-dependency/base	hook claude post-edit	0	bbaae674ad97aae8
+snapshot-deleted-dependency/base	hook codex post-edit	0	bbaae674ad97aae8
+snapshot-deleted-dependency/base	hook gemini post-edit	0	372e92ce46e6b4d9
+snapshot-deleted-dependency/base	hook copilot post-edit (claude)	0	bbaae674ad97aae8
+snapshot-deleted-dependency/base	hook cursor post-edit (claude)	0	bbaae674ad97aae8
+snapshot-deleted-dependency/base	hook claude stop	0	1242ff28699a2ff3
+snapshot-deleted-dependency/base	hook codex stop	0	5b6221a009f416f3
+snapshot-deleted-dependency/base	hook gemini stop	0	5b6221a009f416f3
+snapshot-deleted-dependency/base	hook copilot stop	0	5b6221a009f416f3
+snapshot-deleted-dependency/base	hook cursor stop	0	5b6221a009f416f3
+snapshot-file-target/base	validate	0	b0f25bd8b96231cc
+snapshot-file-target/base	check	0	7f8231daf8ac628f
+snapshot-file-target/base	graph	0	de114b0583db5ce4
+snapshot-file-target/base	stale	0	a87d535522f3dc2a
+snapshot-file-target/base	status	0	bb7ed7c1baff4553
+snapshot-file-target/base	coverage --from '' --to ''	0	25d3cab35d4d0c62
+snapshot-file-target/base	mentions --all	0	32d67b63af66b75a
+snapshot-file-target/base	lock	0	c291fb923116fb94
+snapshot-file-target/base	guide	0	d006c4bca7f4cdcf
+snapshot-file-target/base	hook claude post-edit	0	d236e9e71daebf38
+snapshot-file-target/base	hook codex post-edit	0	d236e9e71daebf38
+snapshot-file-target/base	hook gemini post-edit	0	52641fbc56bd3c5b
+snapshot-file-target/base	hook copilot post-edit (claude)	0	d236e9e71daebf38
+snapshot-file-target/base	hook cursor post-edit (claude)	0	d236e9e71daebf38
+snapshot-file-target/base	hook claude stop	0	5f409fd460b3b26e
+snapshot-file-target/base	hook codex stop	0	c4a23dfb4128016e
+snapshot-file-target/base	hook gemini stop	0	c4a23dfb4128016e
+snapshot-file-target/base	hook copilot stop	0	c4a23dfb4128016e
+snapshot-file-target/base	hook cursor stop	0	c4a23dfb4128016e
+snapshot-malformed/base	validate	0	b0f25bd8b96231cc
+snapshot-malformed/base	check	0	7f8231daf8ac628f
+snapshot-malformed/base	graph	0	b7b0a20490b853ef
+snapshot-malformed/base	stale	0	810df24be950cd2c
+snapshot-malformed/base	status	0	b6a389a612e90490
+snapshot-malformed/base	coverage --from '' --to ''	0	688919703534626d
+snapshot-malformed/base	mentions --all	0	32d67b63af66b75a
+snapshot-malformed/base	lock	0	819745f8b38839ff
+snapshot-malformed/base	guide	0	d006c4bca7f4cdcf
+snapshot-malformed/base	hook claude post-edit	0	bbaae674ad97aae8
+snapshot-malformed/base	hook codex post-edit	0	bbaae674ad97aae8
+snapshot-malformed/base	hook gemini post-edit	0	372e92ce46e6b4d9
+snapshot-malformed/base	hook copilot post-edit (claude)	0	bbaae674ad97aae8
+snapshot-malformed/base	hook cursor post-edit (claude)	0	bbaae674ad97aae8
+snapshot-malformed/base	hook claude stop	0	cb796b9e8d4c9ee3
+snapshot-malformed/base	hook codex stop	0	fe9abfb745e97be3
+snapshot-malformed/base	hook gemini stop	0	fe9abfb745e97be3
+snapshot-malformed/base	hook copilot stop	0	fe9abfb745e97be3
+snapshot-malformed/base	hook cursor stop	0	fe9abfb745e97be3
+snapshot-mismatch/base	validate	0	b0f25bd8b96231cc
+snapshot-mismatch/base	check	0	7f8231daf8ac628f
+snapshot-mismatch/base	graph	0	b7b0a20490b853ef
+snapshot-mismatch/base	stale	0	a87d535522f3dc2a
+snapshot-mismatch/base	status	0	b6a389a612e90490
+snapshot-mismatch/base	coverage --from '' --to ''	0	688919703534626d
+snapshot-mismatch/base	mentions --all	0	32d67b63af66b75a
+snapshot-mismatch/base	lock	0	819745f8b38839ff
+snapshot-mismatch/base	guide	0	d006c4bca7f4cdcf
+snapshot-mismatch/base	hook claude post-edit	0	bbaae674ad97aae8
+snapshot-mismatch/base	hook codex post-edit	0	bbaae674ad97aae8
+snapshot-mismatch/base	hook gemini post-edit	0	372e92ce46e6b4d9
+snapshot-mismatch/base	hook copilot post-edit (claude)	0	bbaae674ad97aae8
+snapshot-mismatch/base	hook cursor post-edit (claude)	0	bbaae674ad97aae8
+snapshot-mismatch/base	hook claude stop	0	cb796b9e8d4c9ee3
+snapshot-mismatch/base	hook codex stop	0	fe9abfb745e97be3
+snapshot-mismatch/base	hook gemini stop	0	fe9abfb745e97be3
+snapshot-mismatch/base	hook copilot stop	0	fe9abfb745e97be3
+snapshot-mismatch/base	hook cursor stop	0	fe9abfb745e97be3
+snapshot-missing/base	validate	0	b0f25bd8b96231cc
+snapshot-missing/base	check	0	7f8231daf8ac628f
+snapshot-missing/base	graph	0	b7b0a20490b853ef
+snapshot-missing/base	stale	0	810df24be950cd2c
+snapshot-missing/base	status	0	b6a389a612e90490
+snapshot-missing/base	coverage --from '' --to ''	0	688919703534626d
+snapshot-missing/base	mentions --all	0	32d67b63af66b75a
+snapshot-missing/base	lock	0	819745f8b38839ff
+snapshot-missing/base	guide	0	d006c4bca7f4cdcf
+snapshot-missing/base	hook claude post-edit	0	bbaae674ad97aae8
+snapshot-missing/base	hook codex post-edit	0	bbaae674ad97aae8
+snapshot-missing/base	hook gemini post-edit	0	372e92ce46e6b4d9
+snapshot-missing/base	hook copilot post-edit (claude)	0	bbaae674ad97aae8
+snapshot-missing/base	hook cursor post-edit (claude)	0	bbaae674ad97aae8
+snapshot-missing/base	hook claude stop	0	cb796b9e8d4c9ee3
+snapshot-missing/base	hook codex stop	0	fe9abfb745e97be3
+snapshot-missing/base	hook gemini stop	0	fe9abfb745e97be3
+snapshot-missing/base	hook copilot stop	0	fe9abfb745e97be3
+snapshot-missing/base	hook cursor stop	0	fe9abfb745e97be3
+stale-basic/base	validate	0	78e6ec5daf9b026f
+stale-basic/base	check	0	7f8231daf8ac628f
+stale-basic/base	graph	0	c112b4ef5bc04ba8
+stale-basic/base	stale	4	dd694f22797b7b87
+stale-basic/base	status	0	766d99e3d072fade
+stale-basic/base	coverage --from '' --to ''	0	12889df1596085fb
+stale-basic/base	mentions --all	0	32d67b63af66b75a
+stale-basic/base	lock	0	13538ba2a4a871fb
+stale-basic/base	guide	0	d006c4bca7f4cdcf
+stale-basic/base	hook claude post-edit	0	f4f4447a624f44df
+stale-basic/base	hook codex post-edit	0	f4f4447a624f44df
+stale-basic/base	hook gemini post-edit	0	8eed3e5619ffd838
+stale-basic/base	hook copilot post-edit (claude)	0	f4f4447a624f44df
+stale-basic/base	hook cursor post-edit (claude)	0	f4f4447a624f44df
+stale-basic/base	hook claude stop	0	9cfc9be219895155
+stale-basic/base	hook codex stop	0	ba3b42a620b5f655
+stale-basic/base	hook gemini stop	0	ba3b42a620b5f655
+stale-basic/base	hook copilot stop	0	ba3b42a620b5f655
+stale-basic/base	hook cursor stop	0	ba3b42a620b5f655
+stale-ci/base	validate	0	b0f25bd8b96231cc
+stale-ci/base	check	0	7f8231daf8ac628f
+stale-ci/base	graph	0	7fa2dc3fa81fb1af
+stale-ci/base	stale	4	dd694f22797b7b87
+stale-ci/base	status	0	766d99e3d072fade
+stale-ci/base	coverage --from '' --to ''	0	08f22957a3e8411a
+stale-ci/base	mentions --all	0	32d67b63af66b75a
+stale-ci/base	lock	0	d036e5f8da63e962
+stale-ci/base	guide	0	d006c4bca7f4cdcf
+stale-ci/base	hook claude post-edit	0	58def67e79237c7a
+stale-ci/base	hook codex post-edit	0	58def67e79237c7a
+stale-ci/base	hook gemini post-edit	0	31681915a70c1ac5
+stale-ci/base	hook copilot post-edit (claude)	0	58def67e79237c7a
+stale-ci/base	hook cursor post-edit (claude)	0	58def67e79237c7a
+stale-ci/base	hook claude stop	0	64e00b7614d3a3fa
+stale-ci/base	hook codex stop	0	4b49c4b60f60a0fa
+stale-ci/base	hook gemini stop	0	4b49c4b60f60a0fa
+stale-ci/base	hook copilot stop	0	4b49c4b60f60a0fa
+stale-ci/base	hook cursor stop	0	4b49c4b60f60a0fa
+stale-ci/pr	validate	0	b0f25bd8b96231cc
+stale-ci/pr	check	0	7f8231daf8ac628f
+stale-ci/pr	graph	0	7fa2dc3fa81fb1af
+stale-ci/pr	stale	4	dd694f22797b7b87
+stale-ci/pr	status	0	766d99e3d072fade
+stale-ci/pr	coverage --from '' --to ''	0	08f22957a3e8411a
+stale-ci/pr	mentions --all	0	32d67b63af66b75a
+stale-ci/pr	lock	0	80b83208d280ed50
+stale-ci/pr	guide	0	d006c4bca7f4cdcf
+stale-ci/pr	hook claude post-edit	0	0de1a4e1c04fccda
+stale-ci/pr	hook codex post-edit	0	0de1a4e1c04fccda
+stale-ci/pr	hook gemini post-edit	0	f8d01b0c7d814489
+stale-ci/pr	hook copilot post-edit (claude)	0	0de1a4e1c04fccda
+stale-ci/pr	hook cursor post-edit (claude)	0	0de1a4e1c04fccda
+stale-ci/pr	hook claude stop	0	36a2ac39dacf4580
+stale-ci/pr	hook codex stop	0	1d0c6579d55c4280
+stale-ci/pr	hook gemini stop	0	1d0c6579d55c4280
+stale-ci/pr	hook copilot stop	0	1d0c6579d55c4280
+stale-ci/pr	hook cursor stop	0	1d0c6579d55c4280
+terms/broken	validate	1	c15e1d2296a55e12
+terms/broken	check	1	fadcf7c51a796ca5
+terms/broken	graph	1	3b86f84830ea7abf
+terms/broken	stale	4	dd694f22797b7b87
+terms/broken	status	0	f4c46deb9a767d71
+terms/broken	coverage --from '' --to ''	0	9af1b6ec9d0c077f
+terms/broken	mentions --all	0	32d67b63af66b75a
+terms/broken	lock	1	399c0da642823d71
+terms/broken	guide	0	d006c4bca7f4cdcf
+terms/broken	hook claude post-edit	0	2f808cc273ba00bb
+terms/broken	hook codex post-edit	0	2f808cc273ba00bb
+terms/broken	hook gemini post-edit	0	f1537c346bbe8ede
+terms/broken	hook copilot post-edit (claude)	0	2f808cc273ba00bb
+terms/broken	hook cursor post-edit (claude)	0	2f808cc273ba00bb
+terms/broken	hook claude stop	0	97e1073d1e23af85
+terms/broken	hook codex stop	0	97e1073d1e23af85
+terms/broken	hook gemini stop	0	fc25c3d8d72ba748
+terms/broken	hook copilot stop	0	97e1073d1e23af85
+terms/broken	hook cursor stop	0	f537da0ed292f19a
+terms/clean	validate	0	60148a1fc27954c6
+terms/clean	check	0	7f8231daf8ac628f
+terms/clean	graph	0	2b79b40599edda63
+terms/clean	stale	4	dd694f22797b7b87
+terms/clean	status	0	766d99e3d072fade
+terms/clean	coverage --from '' --to ''	0	b33965bab13274aa
+terms/clean	mentions --all	0	32d67b63af66b75a
+terms/clean	lock	0	e437f740acaf579a
+terms/clean	guide	0	d006c4bca7f4cdcf
+terms/clean	hook claude post-edit	0	cebd875a1a186b90
+terms/clean	hook codex post-edit	0	cebd875a1a186b90
+terms/clean	hook gemini post-edit	0	871ff0b952ac621b
+terms/clean	hook copilot post-edit (claude)	0	cebd875a1a186b90
+terms/clean	hook cursor post-edit (claude)	0	cebd875a1a186b90
+terms/clean	hook claude stop	0	690108b0c41432a7
+terms/clean	hook codex stop	0	70cf9902240441a7
+terms/clean	hook gemini stop	0	70cf9902240441a7
+terms/clean	hook copilot stop	0	70cf9902240441a7
+terms/clean	hook cursor stop	0	70cf9902240441a7
+terms/mentions	validate	0	60148a1fc27954c6
+terms/mentions	check	0	7f8231daf8ac628f
+terms/mentions	graph	0	801e81eac15acb4e
+terms/mentions	stale	4	dd694f22797b7b87
+terms/mentions	status	0	21ac872a7024c6bc
+terms/mentions	coverage --from '' --to ''	0	7ea43f601c6067fb
+terms/mentions	mentions --all	0	d333b12e27fc6ceb
+terms/mentions	lock	0	d08ab61463e5e46d
+terms/mentions	guide	0	b85b49bfac0e3651
+terms/mentions	hook claude post-edit	0	0ddd00726030f28a
+terms/mentions	hook codex post-edit	0	0ddd00726030f28a
+terms/mentions	hook gemini post-edit	0	b3fb8d93bab1ef9b
+terms/mentions	hook copilot post-edit (claude)	0	0ddd00726030f28a
+terms/mentions	hook cursor post-edit (claude)	0	0ddd00726030f28a
+terms/mentions	hook claude stop	0	3ceb650a1e1719e3
+terms/mentions	hook codex stop	0	3d8c5f36e16f2ee3
+terms/mentions	hook gemini stop	0	3d8c5f36e16f2ee3
+terms/mentions	hook copilot stop	0	3d8c5f36e16f2ee3
+terms/mentions	hook cursor stop	0	3d8c5f36e16f2ee3
+validate-broken	validate	1	eb843e20dbe08193
+validate-broken	check	1	206d3a87e139f5ab
+validate-broken	graph	1	a3a95f40485e2bb2
+validate-broken	stale	0	95bd5873c4dceb81
+validate-broken	status	0	ef52de09d23331f2
+validate-broken	coverage --from '' --to ''	0	faeeade0a85502c3
+validate-broken	mentions --all	0	a14654baff313dac
+validate-broken	lock	1	4ee3e11a8fd3ee5d
+validate-broken	guide	0	cdfaa98d1d9701e6
+validate-broken	hook claude post-edit	0	d6071d6f6db37305
+validate-broken	hook codex post-edit	0	d6071d6f6db37305
+validate-broken	hook gemini post-edit	0	91e9c8b1bbb0f13c
+validate-broken	hook copilot post-edit (claude)	0	d6071d6f6db37305
+validate-broken	hook cursor post-edit (claude)	0	d6071d6f6db37305
+validate-broken	hook claude stop	0	a5f81e3e7d7ddb06
+validate-broken	hook codex stop	0	a5f81e3e7d7ddb06
+validate-broken	hook gemini stop	0	30065a57834b9459
+validate-broken	hook copilot stop	0	a5f81e3e7d7ddb06
+validate-broken	hook cursor stop	0	96257e1d16ada11b
+validate-clean	validate	0	60148a1fc27954c6
+validate-clean	check	0	7f8231daf8ac628f
+validate-clean	graph	0	bf63cfde425534e1
+validate-clean	stale	4	dd694f22797b7b87
+validate-clean	status	0	766d99e3d072fade
+validate-clean	coverage --from '' --to ''	0	66e85572f2df4294
+validate-clean	mentions --all	0	b8d77caf4ce37f3a
+validate-clean	lock	0	e375619a306dcbd1
+validate-clean	guide	0	d006c4bca7f4cdcf
+validate-clean	hook claude post-edit	0	31c5926023133da9
+validate-clean	hook codex post-edit	0	31c5926023133da9
+validate-clean	hook gemini post-edit	0	7faa1c5604068676
+validate-clean	hook copilot post-edit (claude)	0	31c5926023133da9
+validate-clean	hook cursor post-edit (claude)	0	31c5926023133da9
+validate-clean	hook claude stop	0	91865a9d4b0f7e0f
+validate-clean	hook codex stop	0	afbb62d354cc1d0f
+validate-clean	hook gemini stop	0	afbb62d354cc1d0f
+validate-clean	hook copilot stop	0	afbb62d354cc1d0f
+validate-clean	hook cursor stop	0	afbb62d354cc1d0f
+view-edge	validate	1	dfcc00a9a7693fed
+view-edge	check	1	42fb86f0a5432feb
+view-edge	graph	1	604a6bdbeb438ce5
+view-edge	stale	4	dd694f22797b7b87
+view-edge	status	0	e81fa69516e70753
+view-edge	coverage --from '' --to ''	0	173cff069e85a039
+view-edge	mentions --all	0	32d67b63af66b75a
+view-edge	lock	1	db0dc311c5e64397
+view-edge	guide	0	af64272ec833227d
+view-edge	hook claude post-edit	0	9be8096a30ef967c
+view-edge	hook codex post-edit	0	9be8096a30ef967c
+view-edge	hook gemini post-edit	0	8dd29bb9c3164c79
+view-edge	hook copilot post-edit (claude)	0	9be8096a30ef967c
+view-edge	hook cursor post-edit (claude)	0	9be8096a30ef967c
+view-edge	hook claude stop	0	f8be790c54ffd243
+view-edge	hook codex stop	0	f8be790c54ffd243
+view-edge	hook gemini stop	0	bc7952560c817bae
+view-edge	hook copilot stop	0	f8be790c54ffd243
+view-edge	hook cursor stop	0	fcab365ed47dffa0
+view-errors/duplicate	validate	3	ec2b703a7a5e2ed7
+view-errors/duplicate	check	3	7ba329cc975d0621
+view-errors/duplicate	graph	3	48f84172f40ccf79
+view-errors/duplicate	stale	3	75470a2c655a12e0
+view-errors/duplicate	status	3	b6b64fc72f9dc7e7
+view-errors/duplicate	coverage --from '' --to ''	3	6bd1394bfab6cf33
+view-errors/duplicate	mentions --all	3	79dc9611f3a4eeaa
+view-errors/duplicate	lock	3	1e7ae9e33d1d157a
+view-errors/duplicate	guide	3	b3c38059b69dcfb3
+view-errors/duplicate	hook claude post-edit	0	dbae58014a81ff92
+view-errors/duplicate	hook codex post-edit	0	dbae58014a81ff92
+view-errors/duplicate	hook gemini post-edit	0	975435c06f9fef99
+view-errors/duplicate	hook copilot post-edit (claude)	0	dbae58014a81ff92
+view-errors/duplicate	hook cursor post-edit (claude)	0	dbae58014a81ff92
+view-errors/duplicate	hook claude stop	0	f435ff6d5a75ea3b
+view-errors/duplicate	hook codex stop	0	f435ff6d5a75ea3b
+view-errors/duplicate	hook gemini stop	0	9b399aab532e4aa8
+view-errors/duplicate	hook copilot stop	0	f435ff6d5a75ea3b
+view-errors/duplicate	hook cursor stop	0	baeaabfe727ee07a
+view-errors/invalid-exclude-entry	validate	3	855c99826bd98a37
+view-errors/invalid-exclude-entry	check	3	c21d8d123489b015
+view-errors/invalid-exclude-entry	graph	3	9cab2eab303019dd
+view-errors/invalid-exclude-entry	stale	3	f286987ade17bc8c
+view-errors/invalid-exclude-entry	status	3	8b25c8a2ce5898a7
+view-errors/invalid-exclude-entry	coverage --from '' --to ''	3	3457d31ef87c1743
+view-errors/invalid-exclude-entry	mentions --all	3	317973a3e71ef9e2
+view-errors/invalid-exclude-entry	lock	3	2fc23fbbb710bd72
+view-errors/invalid-exclude-entry	guide	3	dc51931ec80e578f
+view-errors/invalid-exclude-entry	hook claude post-edit	0	fef8802fd2dcd3c4
+view-errors/invalid-exclude-entry	hook codex post-edit	0	fef8802fd2dcd3c4
+view-errors/invalid-exclude-entry	hook gemini post-edit	0	b80bd8fdca84a4ad
+view-errors/invalid-exclude-entry	hook copilot post-edit (claude)	0	fef8802fd2dcd3c4
+view-errors/invalid-exclude-entry	hook cursor post-edit (claude)	0	fef8802fd2dcd3c4
+view-errors/invalid-exclude-entry	hook claude stop	0	063b8bb1d328fb0f
+view-errors/invalid-exclude-entry	hook codex stop	0	063b8bb1d328fb0f
+view-errors/invalid-exclude-entry	hook gemini stop	0	b5e2eea7d3a5d416
+view-errors/invalid-exclude-entry	hook copilot stop	0	063b8bb1d328fb0f
+view-errors/invalid-exclude-entry	hook cursor stop	0	46227e9658c9eb34
+view-errors/invalid-exclude-type	validate	3	23c4a63b7e6fd59e
+view-errors/invalid-exclude-type	check	3	be81e90241eeeee4
+view-errors/invalid-exclude-type	graph	3	d3b6a489ef2862bc
+view-errors/invalid-exclude-type	stale	3	3392776ab7f244d9
+view-errors/invalid-exclude-type	status	3	e318d6001a8b7e6e
+view-errors/invalid-exclude-type	coverage --from '' --to ''	3	6ffd7ce8ae7b3a4a
+view-errors/invalid-exclude-type	mentions --all	3	ed4fd9192da35037
+view-errors/invalid-exclude-type	lock	3	27294d29c3381f0f
+view-errors/invalid-exclude-type	guide	3	b67cf717b26609cc
+view-errors/invalid-exclude-type	hook claude post-edit	0	5d764f13c10c73c9
+view-errors/invalid-exclude-type	hook codex post-edit	0	5d764f13c10c73c9
+view-errors/invalid-exclude-type	hook gemini post-edit	0	6a4d5522615ee0b2
+view-errors/invalid-exclude-type	hook copilot post-edit (claude)	0	5d764f13c10c73c9
+view-errors/invalid-exclude-type	hook cursor post-edit (claude)	0	5d764f13c10c73c9
+view-errors/invalid-exclude-type	hook claude stop	0	37fd7b5e9f61e7a9
+view-errors/invalid-exclude-type	hook codex stop	0	37fd7b5e9f61e7a9
+view-errors/invalid-exclude-type	hook gemini stop	0	d1d1a985feba383e
+view-errors/invalid-exclude-type	hook copilot stop	0	37fd7b5e9f61e7a9
+view-errors/invalid-exclude-type	hook cursor stop	0	8db24ad778396a70
+view-errors/invalid-group-by-empty	validate	3	76052bd5de68c60d
+view-errors/invalid-group-by-empty	check	3	4a5071c0243a1997
+view-errors/invalid-group-by-empty	graph	3	0e1b38b01258993f
+view-errors/invalid-group-by-empty	stale	3	9220949042f5cd14
+view-errors/invalid-group-by-empty	status	3	bded322a2d01abfd
+view-errors/invalid-group-by-empty	coverage --from '' --to ''	3	439939aa9a6b09a1
+view-errors/invalid-group-by-empty	mentions --all	3	a5e68476ad7a336e
+view-errors/invalid-group-by-empty	lock	3	cd4ae8536a62025e
+view-errors/invalid-group-by-empty	guide	3	59f5cc890c514835
+view-errors/invalid-group-by-empty	hook claude post-edit	0	2a6f4a2300dec51a
+view-errors/invalid-group-by-empty	hook codex post-edit	0	2a6f4a2300dec51a
+view-errors/invalid-group-by-empty	hook gemini post-edit	0	b8c8a62583294e0b
+view-errors/invalid-group-by-empty	hook copilot post-edit (claude)	0	2a6f4a2300dec51a
+view-errors/invalid-group-by-empty	hook cursor post-edit (claude)	0	2a6f4a2300dec51a
+view-errors/invalid-group-by-empty	hook claude stop	0	e3faf11bcf3c795c
+view-errors/invalid-group-by-empty	hook codex stop	0	e3faf11bcf3c795c
+view-errors/invalid-group-by-empty	hook gemini stop	0	37297bfd2c56e081
+view-errors/invalid-group-by-empty	hook copilot stop	0	e3faf11bcf3c795c
+view-errors/invalid-group-by-empty	hook cursor stop	0	9b302bf1169f2ab7
+view-errors/invalid-group-by-type	validate	3	a65101a7bab18332
+view-errors/invalid-group-by-type	check	3	4b64df2b1bbedbec
+view-errors/invalid-group-by-type	graph	3	bf24ed39b4d9aad4
+view-errors/invalid-group-by-type	stale	3	284ff458909dfe6b
+view-errors/invalid-group-by-type	status	3	4cc782c40f420422
+view-errors/invalid-group-by-type	coverage --from '' --to ''	3	7981f8d93c2be8fe
+view-errors/invalid-group-by-type	mentions --all	3	facf7b9420c2e18d
+view-errors/invalid-group-by-type	lock	3	23617756dbd22dd5
+view-errors/invalid-group-by-type	guide	3	aeec29f2564adaa4
+view-errors/invalid-group-by-type	hook claude post-edit	0	bd3bfe612a990f95
+view-errors/invalid-group-by-type	hook codex post-edit	0	bd3bfe612a990f95
+view-errors/invalid-group-by-type	hook gemini post-edit	0	10cdbd8fcdac4514
+view-errors/invalid-group-by-type	hook copilot post-edit (claude)	0	bd3bfe612a990f95
+view-errors/invalid-group-by-type	hook cursor post-edit (claude)	0	bd3bfe612a990f95
+view-errors/invalid-group-by-type	hook claude stop	0	66a237bdc76e232b
+view-errors/invalid-group-by-type	hook codex stop	0	66a237bdc76e232b
+view-errors/invalid-group-by-type	hook gemini stop	0	1b6563de75e1fe76
+view-errors/invalid-group-by-type	hook copilot stop	0	66a237bdc76e232b
+view-errors/invalid-group-by-type	hook cursor stop	0	42f212589c77e934
+view-errors/invalid-hide-ref-types-type	validate	3	6c388d6b09a95898
+view-errors/invalid-hide-ref-types-type	check	3	243e72dc52384212
+view-errors/invalid-hide-ref-types-type	graph	3	4e8e31efa2f6a96a
+view-errors/invalid-hide-ref-types-type	stale	3	274db3995abe39b1
+view-errors/invalid-hide-ref-types-type	status	3	8dc24dffb78a88c8
+view-errors/invalid-hide-ref-types-type	coverage --from '' --to ''	3	d9901db9fb14a364
+view-errors/invalid-hide-ref-types-type	mentions --all	3	9f3e3eb3357f5fbb
+view-errors/invalid-hide-ref-types-type	lock	3	f84184255aa44eb3
+view-errors/invalid-hide-ref-types-type	guide	3	35829a31f299c4f6
+view-errors/invalid-hide-ref-types-type	hook claude post-edit	0	ad9fdd4857712527
+view-errors/invalid-hide-ref-types-type	hook codex post-edit	0	ad9fdd4857712527
+view-errors/invalid-hide-ref-types-type	hook gemini post-edit	0	b7e55b97e6beea3e
+view-errors/invalid-hide-ref-types-type	hook copilot post-edit (claude)	0	ad9fdd4857712527
+view-errors/invalid-hide-ref-types-type	hook cursor post-edit (claude)	0	ad9fdd4857712527
+view-errors/invalid-hide-ref-types-type	hook claude stop	0	7e096a9744f0e9f9
+view-errors/invalid-hide-ref-types-type	hook codex stop	0	7e096a9744f0e9f9
+view-errors/invalid-hide-ref-types-type	hook gemini stop	0	1fbf61d0792ffb4c
+view-errors/invalid-hide-ref-types-type	hook copilot stop	0	7e096a9744f0e9f9
+view-errors/invalid-hide-ref-types-type	hook cursor stop	0	99bb57248630286a
+view-errors/invalid-title-empty	validate	3	fde9f5f5926177a4
+view-errors/invalid-title-empty	check	3	fc4fdaa935f71a9e
+view-errors/invalid-title-empty	graph	3	05684074b8c5a0e6
+view-errors/invalid-title-empty	stale	3	0c452612848d9d2b
+view-errors/invalid-title-empty	status	3	b5b755b1afd116d4
+view-errors/invalid-title-empty	coverage --from '' --to ''	3	c7a85084e6f75af0
+view-errors/invalid-title-empty	mentions --all	3	af2b72a5e8f44825
+view-errors/invalid-title-empty	lock	3	d1c858597f68dfad
+view-errors/invalid-title-empty	guide	3	375540d43c0ec8da
+view-errors/invalid-title-empty	hook claude post-edit	0	6d578e64e6e4b513
+view-errors/invalid-title-empty	hook codex post-edit	0	6d578e64e6e4b513
+view-errors/invalid-title-empty	hook gemini post-edit	0	1d1f77b2a3f20ee8
+view-errors/invalid-title-empty	hook copilot post-edit (claude)	0	6d578e64e6e4b513
+view-errors/invalid-title-empty	hook cursor post-edit (claude)	0	6d578e64e6e4b513
+view-errors/invalid-title-empty	hook claude stop	0	4a38b063078c8fcf
+view-errors/invalid-title-empty	hook codex stop	0	4a38b063078c8fcf
+view-errors/invalid-title-empty	hook gemini stop	0	ea1b14472c343530
+view-errors/invalid-title-empty	hook copilot stop	0	4a38b063078c8fcf
+view-errors/invalid-title-empty	hook cursor stop	0	486c56e083fe030e
+view-errors/invalid-title-type	validate	3	783c454ab218696c
+view-errors/invalid-title-type	check	3	ddfb0090a9405dda
+view-errors/invalid-title-type	graph	3	c66e58f7db6ff0f2
+view-errors/invalid-title-type	stale	3	3b7f6e903612b4cd
+view-errors/invalid-title-type	status	3	ddc533cc8ec3efdc
+view-errors/invalid-title-type	coverage --from '' --to ''	3	69c6c696a61eb078
+view-errors/invalid-title-type	mentions --all	3	cb86826666c2644b
+view-errors/invalid-title-type	lock	3	30cf0b15428895c3
+view-errors/invalid-title-type	guide	3	6b2a3c54ad6be44e
+view-errors/invalid-title-type	hook claude post-edit	0	a1f7a8a9d3d552fb
+view-errors/invalid-title-type	hook codex post-edit	0	a1f7a8a9d3d552fb
+view-errors/invalid-title-type	hook gemini post-edit	0	ff4bd68e7540186a
+view-errors/invalid-title-type	hook copilot post-edit (claude)	0	a1f7a8a9d3d552fb
+view-errors/invalid-title-type	hook cursor post-edit (claude)	0	a1f7a8a9d3d552fb
+view-errors/invalid-title-type	hook claude stop	0	79dbdaf41852a729
+view-errors/invalid-title-type	hook codex stop	0	79dbdaf41852a729
+view-errors/invalid-title-type	hook gemini stop	0	add3b3eb9503fd4c
+view-errors/invalid-title-type	hook copilot stop	0	79dbdaf41852a729
+view-errors/invalid-title-type	hook cursor stop	0	a0b339853f26cb66
+view-errors/list-field	validate	3	12ca2b0b33e93efd
+view-errors/list-field	check	3	2418005119e99c9f
+view-errors/list-field	graph	3	2ad1e715db5aa6c7
+view-errors/list-field	stale	3	0f75073d11b1e16a
+view-errors/list-field	status	3	9aefdaa3a81ca68d
+view-errors/list-field	coverage --from '' --to ''	3	9adef9bafd1e3821
+view-errors/list-field	mentions --all	3	11f82dba17563b4c
+view-errors/list-field	lock	3	17fe03b3be50986c
+view-errors/list-field	guide	3	329c14a6a511548d
+view-errors/list-field	hook claude post-edit	0	dbf2f8de954da8d4
+view-errors/list-field	hook codex post-edit	0	dbf2f8de954da8d4
+view-errors/list-field	hook gemini post-edit	0	16f0d2f085976a2f
+view-errors/list-field	hook copilot post-edit (claude)	0	dbf2f8de954da8d4
+view-errors/list-field	hook cursor post-edit (claude)	0	dbf2f8de954da8d4
+view-errors/list-field	hook claude stop	0	f14a46d8f2d61591
+view-errors/list-field	hook codex stop	0	f14a46d8f2d61591
+view-errors/list-field	hook gemini stop	0	2efcb588714609ea
+view-errors/list-field	hook copilot stop	0	f14a46d8f2d61591
+view-errors/list-field	hook cursor stop	0	23b49a1a7490c044
+view-errors/not-a-table	validate	3	8ca17dce7d6e0d01
+view-errors/not-a-table	check	3	0f31885d6559829b
+view-errors/not-a-table	graph	3	25897d2c76adb343
+view-errors/not-a-table	stale	3	7fdc3bbaafef542a
+view-errors/not-a-table	status	3	c2ac6f2f2df2dfd1
+view-errors/not-a-table	coverage --from '' --to ''	3	3493b1296a3dcf3d
+view-errors/not-a-table	mentions --all	3	db700b6f05230cec
+view-errors/not-a-table	lock	3	7562e266f25f3d0c
+view-errors/not-a-table	guide	3	d87ba26835377841
+view-errors/not-a-table	hook claude post-edit	0	b2876d4d29241426
+view-errors/not-a-table	hook codex post-edit	0	b2876d4d29241426
+view-errors/not-a-table	hook gemini post-edit	0	ddbadbdd101ca2d9
+view-errors/not-a-table	hook copilot post-edit (claude)	0	b2876d4d29241426
+view-errors/not-a-table	hook cursor post-edit (claude)	0	b2876d4d29241426
+view-errors/not-a-table	hook claude stop	0	610032b2edfed6c6
+view-errors/not-a-table	hook codex stop	0	610032b2edfed6c6
+view-errors/not-a-table	hook gemini stop	0	00928f2881060f75
+view-errors/not-a-table	hook copilot stop	0	610032b2edfed6c6
+view-errors/not-a-table	hook cursor stop	0	0db89911a0493f03
+view-errors/several	validate	3	4bfd55ae918f97cc
+view-errors/several	check	3	fc62b6597cea5f46
+view-errors/several	graph	3	300f6b2f7cf4ce8e
+view-errors/several	stale	3	a1920ac92599b92b
+view-errors/several	status	3	4a615f3598f1585c
+view-errors/several	coverage --from '' --to ''	3	11df85d56cbcf7f0
+view-errors/several	mentions --all	3	05816ff4a2f5e255
+view-errors/several	lock	3	7c564a80d3ebd75d
+view-errors/several	guide	3	4d4361da0cee5a92
+view-errors/several	hook claude post-edit	0	976f7f300240cb2e
+view-errors/several	hook codex post-edit	0	976f7f300240cb2e
+view-errors/several	hook gemini post-edit	0	ce7ecb71c7649003
+view-errors/several	hook copilot post-edit (claude)	0	976f7f300240cb2e
+view-errors/several	hook cursor post-edit (claude)	0	976f7f300240cb2e
+view-errors/several	hook claude stop	0	bf329ad900436bdb
+view-errors/several	hook codex stop	0	bf329ad900436bdb
+view-errors/several	hook gemini stop	0	e06bf382a54b7492
+view-errors/several	hook copilot stop	0	bf329ad900436bdb
+view-errors/several	hook cursor stop	0	b6379013dd6ad700
+view-errors/unknown-field	validate	3	40bc549024f22bae
+view-errors/unknown-field	check	3	dc0176d9b2e40ab4
+view-errors/unknown-field	graph	3	cbec70df875ea94c
+view-errors/unknown-field	stale	3	c7578122c147bb9f
+view-errors/unknown-field	status	3	36a87ebfb64e821e
+view-errors/unknown-field	coverage --from '' --to ''	3	51dd0b2942135d72
+view-errors/unknown-field	mentions --all	3	83cab22db263d195
+view-errors/unknown-field	lock	3	472988476e76061d
+view-errors/unknown-field	guide	3	5b3e5acbe8f9017c
+view-errors/unknown-field	hook claude post-edit	0	87c17193c2ccf4f3
+view-errors/unknown-field	hook codex post-edit	0	87c17193c2ccf4f3
+view-errors/unknown-field	hook gemini post-edit	0	b9b59cca217aaa5a
+view-errors/unknown-field	hook copilot post-edit (claude)	0	87c17193c2ccf4f3
+view-errors/unknown-field	hook cursor post-edit (claude)	0	87c17193c2ccf4f3
+view-errors/unknown-field	hook claude stop	0	5cbc7946385fca3c
+view-errors/unknown-field	hook codex stop	0	5cbc7946385fca3c
+view-errors/unknown-field	hook gemini stop	0	eb02f9c420f84ac1
+view-errors/unknown-field	hook copilot stop	0	5cbc7946385fca3c
+view-errors/unknown-field	hook cursor stop	0	7dcaeca265fd70cf
+view-errors/unknown-key	validate	3	2cea1f063e2f4773
+view-errors/unknown-key	check	3	d2ea48d03205b9fd
+view-errors/unknown-key	graph	3	c492d9e479f73575
+view-errors/unknown-key	stale	3	fcc42f46c054efb0
+view-errors/unknown-key	status	3	0a0ffa73881c1803
+view-errors/unknown-key	coverage --from '' --to ''	3	c42943a433cec5ff
+view-errors/unknown-key	mentions --all	3	74a9bed2890587ea
+view-errors/unknown-key	lock	3	8ffd15abedaff63a
+view-errors/unknown-key	guide	3	5da9383cf5248a07
+view-errors/unknown-key	hook claude post-edit	0	452da8bb9ef44b2e
+view-errors/unknown-key	hook codex post-edit	0	452da8bb9ef44b2e
+view-errors/unknown-key	hook gemini post-edit	0	c0fb80523455d36d
+view-errors/unknown-key	hook copilot post-edit (claude)	0	452da8bb9ef44b2e
+view-errors/unknown-key	hook cursor post-edit (claude)	0	452da8bb9ef44b2e
+view-errors/unknown-key	hook claude stop	0	65ad1b237f64010f
+view-errors/unknown-key	hook codex stop	0	65ad1b237f64010f
+view-errors/unknown-key	hook gemini stop	0	f886e4212779b5dc
+view-errors/unknown-key	hook copilot stop	0	65ad1b237f64010f
+view-errors/unknown-key	hook cursor stop	0	fa541274339acb76
+view-errors/unknown-ref-type	validate	3	fd20ab91e2e10609
+view-errors/unknown-ref-type	check	3	aa283201fc94ba87
+view-errors/unknown-ref-type	graph	3	9ee560cf2c1a107f
+view-errors/unknown-ref-type	stale	3	c494274a2a1a2f18
+view-errors/unknown-ref-type	status	3	8dd9df870a6db8d9
+view-errors/unknown-ref-type	coverage --from '' --to ''	3	3568c17c4088f855
+view-errors/unknown-ref-type	mentions --all	3	b13267f0e9d1129e
+view-errors/unknown-ref-type	lock	3	c2ec30917500ba8e
+view-errors/unknown-ref-type	guide	3	6c9441282135dfc5
+view-errors/unknown-ref-type	hook claude post-edit	0	2280999fb040596a
+view-errors/unknown-ref-type	hook codex post-edit	0	2280999fb040596a
+view-errors/unknown-ref-type	hook gemini post-edit	0	3364e8b4ea0a1341
+view-errors/unknown-ref-type	hook copilot post-edit (claude)	0	2280999fb040596a
+view-errors/unknown-ref-type	hook cursor post-edit (claude)	0	2280999fb040596a
+view-errors/unknown-ref-type	hook claude stop	0	3011c0e3a0d6b2a2
+view-errors/unknown-ref-type	hook codex stop	0	3011c0e3a0d6b2a2
+view-errors/unknown-ref-type	hook gemini stop	0	683b88fa80e524ed
+view-errors/unknown-ref-type	hook copilot stop	0	3011c0e3a0d6b2a2
+view-errors/unknown-ref-type	hook cursor stop	0	3b9d2b3579d2835f
+view-errors/unknown-value	validate	3	dbb838d8bdec1b65
+view-errors/unknown-value	check	3	fbfdf844be044b63
+view-errors/unknown-value	graph	3	e977e48f7078957b
+view-errors/unknown-value	stale	3	9fb23fd8a6ad516c
+view-errors/unknown-value	status	3	fee71c462cd20795
+view-errors/unknown-value	coverage --from '' --to ''	3	aaa2c12b4c8a6c19
+view-errors/unknown-value	mentions --all	3	19a452c042f6b622
+view-errors/unknown-value	lock	3	f7e1905094497232
+view-errors/unknown-value	guide	3	3cfb1eac691b7a19
+view-errors/unknown-value	hook claude post-edit	0	e92e6c90ab6011b6
+view-errors/unknown-value	hook codex post-edit	0	e92e6c90ab6011b6
+view-errors/unknown-value	hook gemini post-edit	0	5a7c109238d4e507
+view-errors/unknown-value	hook copilot post-edit (claude)	0	e92e6c90ab6011b6
+view-errors/unknown-value	hook cursor post-edit (claude)	0	e92e6c90ab6011b6
+view-errors/unknown-value	hook claude stop	0	ec05c391554f77c3
+view-errors/unknown-value	hook codex stop	0	ec05c391554f77c3
+view-errors/unknown-value	hook gemini stop	0	464f497015a5cb32
+view-errors/unknown-value	hook copilot stop	0	ec05c391554f77c3
+view-errors/unknown-value	hook cursor stop	0	c18cf4f429a4e788
+view-errors/valid	validate	0	709d2f9305dc433a
+view-errors/valid	check	0	7f8231daf8ac628f
+view-errors/valid	graph	0	3e30485bf0480d1c
+view-errors/valid	stale	4	dd694f22797b7b87
+view-errors/valid	status	0	766d99e3d072fade
+view-errors/valid	coverage --from '' --to ''	0	81a89b091c886379
+view-errors/valid	mentions --all	0	32d67b63af66b75a
+view-errors/valid	lock	0	ca9d0d65d465650b
+view-errors/valid	guide	0	7ee129c83c38dba4
+view-errors/valid	hook claude post-edit	0	af63bd4c8601b7df
+view-errors/valid	hook codex post-edit	0	c735a31983dc6cdf
+view-errors/valid	hook gemini post-edit	0	c735a31983dc6cdf
+view-errors/valid	hook copilot post-edit (claude)	0	af63bd4c8601b7df
+view-errors/valid	hook cursor post-edit (claude)	0	af63bd4c8601b7df
+view-errors/valid	hook claude stop	0	efbf7378dd7457bb
+view-errors/valid	hook codex stop	0	d1954551ce7a04bb
+view-errors/valid	hook gemini stop	0	d1954551ce7a04bb
+view-errors/valid	hook copilot stop	0	d1954551ce7a04bb
+view-errors/valid	hook cursor stop	0	d1954551ce7a04bb
+view-errors/valid-string-group-by	validate	0	709d2f9305dc433a
+view-errors/valid-string-group-by	check	0	7f8231daf8ac628f
+view-errors/valid-string-group-by	graph	0	3e30485bf0480d1c
+view-errors/valid-string-group-by	stale	4	dd694f22797b7b87
+view-errors/valid-string-group-by	status	0	766d99e3d072fade
+view-errors/valid-string-group-by	coverage --from '' --to ''	0	81a89b091c886379
+view-errors/valid-string-group-by	mentions --all	0	32d67b63af66b75a
+view-errors/valid-string-group-by	lock	0	ca9d0d65d465650b
+view-errors/valid-string-group-by	guide	0	7ee129c83c38dba4
+view-errors/valid-string-group-by	hook claude post-edit	0	af63bd4c8601b7df
+view-errors/valid-string-group-by	hook codex post-edit	0	c735a31983dc6cdf
+view-errors/valid-string-group-by	hook gemini post-edit	0	c735a31983dc6cdf
+view-errors/valid-string-group-by	hook copilot post-edit (claude)	0	af63bd4c8601b7df
+view-errors/valid-string-group-by	hook cursor post-edit (claude)	0	af63bd4c8601b7df
+view-errors/valid-string-group-by	hook claude stop	0	efbf7378dd7457bb
+view-errors/valid-string-group-by	hook codex stop	0	d1954551ce7a04bb
+view-errors/valid-string-group-by	hook gemini stop	0	d1954551ce7a04bb
+view-errors/valid-string-group-by	hook copilot stop	0	d1954551ce7a04bb
+view-errors/valid-string-group-by	hook cursor stop	0	d1954551ce7a04bb
+view-hostile	validate	0	78e6ec5daf9b026f
+view-hostile	check	0	7f8231daf8ac628f
+view-hostile	graph	0	f6ff333969cf380e
+view-hostile	stale	4	dd694f22797b7b87
+view-hostile	status	0	766d99e3d072fade
+view-hostile	coverage --from '' --to ''	0	0c4d402569015537
+view-hostile	mentions --all	0	32d67b63af66b75a
+view-hostile	lock	0	fcc8e7678479040f
+view-hostile	guide	0	c486478d1777afbe
+view-hostile	hook claude post-edit	0	2888bd997dbb0f38
+view-hostile	hook codex post-edit	0	2888bd997dbb0f38
+view-hostile	hook gemini post-edit	0	7e1703379ab09aa5
+view-hostile	hook copilot post-edit (claude)	0	2888bd997dbb0f38
+view-hostile	hook cursor post-edit (claude)	0	2888bd997dbb0f38
+view-hostile	hook claude stop	0	4f7c6fcfbf2cffa8
+view-hostile	hook codex stop	0	0e100e231674dea8
+view-hostile	hook gemini stop	0	0e100e231674dea8
+view-hostile	hook copilot stop	0	0e100e231674dea8
+view-hostile	hook cursor stop	0	0e100e231674dea8
+view-nist	validate	0	a49621955699c346
+view-nist	check	0	7f8231daf8ac628f
+view-nist	graph	0	06b2a39b12576dac
+view-nist	stale	4	dd694f22797b7b87
+view-nist	status	0	38ab5547fccb5a72
+view-nist	coverage --from '' --to ''	0	c813766f061d1e34
+view-nist	mentions --all	0	729b1d268257ed33
+view-nist	lock	0	9f4381aca160b1bf
+view-nist	guide	0	9b785324624af257
+view-nist	hook claude post-edit	0	a7d557970547a04e
+view-nist	hook codex post-edit	0	a7d557970547a04e
+view-nist	hook gemini post-edit	0	9a5e2f8fd3679815
+view-nist	hook copilot post-edit (claude)	0	a7d557970547a04e
+view-nist	hook cursor post-edit (claude)	0	a7d557970547a04e
+view-nist	hook claude stop	0	86cfea7d23174817
+view-nist	hook codex stop	0	9379e1e566d94717
+view-nist	hook gemini stop	0	9379e1e566d94717
+view-nist	hook copilot stop	0	9379e1e566d94717
+view-nist	hook cursor stop	0	9379e1e566d94717
