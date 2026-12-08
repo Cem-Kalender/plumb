@@ -928,3 +928,42 @@ fn limit_cuts_and_counts_omitted() {
     assert_eq!((all.pairs.len(), all.omitted), (5, 17));
     assert!(all.all);
 }
+
+/// R34 (FR-032, owner 2026-12-08): shared words that are not distinctive (df² > N, yet not stop
+/// words) make no candidate; with one distinctive shared word more, the candidate is listed and
+/// the common words add to its score. Nine one-segment notes (N = 9: distinctive means df ≤ 3,
+/// stop word df ≥ 5); `ledger` and `quill` are in four (16 > 9), `marten` in two.
+#[test]
+fn r34_only_non_distinctive_shared_words_is_no_lexical_evidence() {
+    let root = fixture();
+    let schema = parse_schema(&std::fs::read_to_string(root.join("plumb.toml")).unwrap()).unwrap();
+    let mut c = Corpus::new(schema);
+    let notes = [
+        ("subject", "Ledger quill marten."),
+        ("common", "Ledger quill heron."),
+        ("common2", "Quill ledger wren."),
+        ("distinct", "Marten ledger quill otter."),
+        ("f1", "Anvil brook."),
+        ("f2", "Cobalt drum."),
+        ("f3", "Ember flute."),
+        ("f4", "Garnet harp."),
+        ("f5", "Iris jetty."),
+    ];
+    for (name, prose) in notes {
+        let text = format!("---\nid: note-{name}\ntype: note\ntitle: {name}\n---\n\n{prose}\n");
+        c.insert_file(RelPath::new(&format!("notes/{name}.md")).unwrap(), &text);
+    }
+    let r = list(&c, "note-subject");
+    assert_eq!(
+        paths(&r),
+        BTreeSet::from(["notes/distinct.md"]),
+        "{:#?}",
+        r.entries
+    );
+    let e = by_address(&r, "note-distinct").unwrap();
+    assert_eq!(family_names(e), ["lexical"]);
+    assert_eq!(
+        reasons(e, "lexical").unwrap(),
+        ["marten", "ledger", "quill"]
+    );
+}

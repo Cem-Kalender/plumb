@@ -26,7 +26,7 @@ step equals the fixture's committed goldens (related/sections change nothing).
 Evaluation (US5):
 
 ```sh
-cargo test -p plumb --test semantic_eval -- --nocapture   # per-layer table; asserts SC-005 recall and precision@5
+cargo test -p plumb --test semantic_eval -- --nocapture   # per-layer table; asserts SC-005 recall, MRR and decoy order
 PLUMB_EVAL_EMBEDDINGS=hits.json cargo test -p plumb --test semantic_eval -- --nocapture  # adds L2
 ```
 

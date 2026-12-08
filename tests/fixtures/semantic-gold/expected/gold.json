@@ -1,0 +1,29 @@
+{
+  "planted": [
+    { "subject": "proc-cell-refill", "target": "rule-veil-purity", "class": "E1" },
+    { "subject": "note-mast-icing", "target": "proc-mast-deicing", "class": "E1" },
+    { "subject": "bul-storm-cutoff", "target": "rule-lightning-grounding", "class": "E1" },
+    { "subject": "proc-crate-lashing", "target": "rule-lashing-strength#ratchets", "class": "E1" },
+    { "subject": "note-galley-stores", "target": "rule-galley-rations", "class": "E1" },
+    { "subject": "note-propeller-wobble", "target": "proc-propeller-balancing", "class": "E1" },
+    { "subject": "proc-acid-stowage", "target": "note-battery-leak", "class": "E2" },
+    { "subject": "bul-flare-carriage", "target": "proc-firework-consignments", "class": "E2" },
+    { "subject": "note-goat-escape", "target": "rule-livestock-pens", "class": "E2" },
+    { "subject": "proc-tower-approach", "target": "rule-tower-curfew", "class": "E2" },
+    { "subject": "proc-hull-varnish", "target": "rule-drying-sheds", "class": "E2" },
+    { "subject": "note-herder-complaints", "target": "rule-quiet-hours", "class": "E3" },
+    { "subject": "proc-ballast-release", "target": "rule-falling-objects", "class": "E3" },
+    { "subject": "note-sickbay-log", "target": "rule-altitude-ceiling", "class": "E3" },
+    { "subject": "note-recruit-mentoring", "target": "rule-novice-supervision", "class": "E3" }
+  ],
+  "decoys": [
+    { "subject": "proc-cell-refill", "candidate": "note-battery-cells", "class": "E4" },
+    { "subject": "note-mast-icing", "candidate": "note-chandler", "class": "E4" },
+    { "subject": "bul-storm-cutoff", "candidate": "note-crew-discharge", "class": "E4" },
+    { "subject": "proc-crate-lashing", "candidate": "note-crew-discipline", "class": "E4" },
+    { "subject": "note-goat-escape", "candidate": "proc-hull-varnish", "class": "E5" },
+    { "subject": "bul-flare-carriage", "candidate": "bul-storm-cutoff", "class": "E5" },
+    { "subject": "proc-crate-lashing", "candidate": "note-sickbay-log", "class": "E5" },
+    { "subject": "note-propeller-wobble", "candidate": "note-harbour-charter", "class": "E5" }
+  ]
+}

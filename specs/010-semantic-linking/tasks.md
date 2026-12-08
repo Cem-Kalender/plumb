@@ -223,11 +223,16 @@ FR-030–FR-037 and rows R1–R28; merge only after it passes.
   each, no planted link declared; reviewed by hand (FR-050).
 - [ ] T027 [US5] After T021: `crates/plumb/tests/semantic_eval.rs` (research R10): one test per
   row E1–E5 asserting the class expectation, the per-layer table printed, SC-005 floors asserted
-  (L1 recall@10 for E1 and E2, and L1 precision@5 ≥ 60% over the E1 and E2 subjects with a listed
-  E4 decoy a miss; a must-fail check that lowering either below its floor fails, US5 scenario 3),
+  (L1 recall@10 for E1 and E2; over the E1 and E2 subjects every planted target above every
+  listed E4 decoy and MRR ≥ 0.8, owner 2026-12-08; precision@5/@10 recorded; a must-fail check
+  that a drop of any of them fails, US5 scenario 3),
   optional L2 from `PLUMB_EVAL_EMBEDDINGS`, agent judgments scored from `judgments.json` when
   present (FR-051).
-- [ ] T028 [US5] `docs/semantic-linking.md`: the measured L0/L1 table (recall@10 and precision@5)
+- [ ] T033 [US3] (owner 2026-12-08) FR-032 distinctive words: row R34 test first
+  (`crates/plumb-related/tests/related.rs`), then `index.rs`: lexical evidence needs a shared
+  word with df² ≤ N; research R7.
+- [ ] T028 [US5] `docs/semantic-linking.md`: the measured L0/L1 table (recall@5/@10, precision@5/@10
+  recorded, MRR, decoy order)
   with plumb version; the
   owner-run agent evaluation procedure (FR-052).
 
