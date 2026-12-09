@@ -56,7 +56,7 @@ fn summary(e: &Export) -> String {
     let r = &e.result;
     let files = r.nodes.iter().filter(|n| n.kind == "file").count();
     let hard = r.edges.iter().filter(|x| x.class == "hard").count();
-    format!(
+    let mut s = format!(
         "plumb graph: {} ({}, {}), {} ({} hard, {} soft), {}",
         plural(r.nodes.len(), "node", "nodes"),
         plural(files, "file", "files"),
@@ -65,7 +65,20 @@ fn summary(e: &Export) -> String {
         hard,
         r.edges.len() - hard,
         plural(r.cycles.len(), "cycle component", "cycle components"),
-    )
+    );
+    // 012 FR-053: the nodes with `superseded_by` (only when there are any).
+    let superseded = r
+        .nodes
+        .iter()
+        .filter(|n| !n.superseded_by.is_empty())
+        .count();
+    if superseded > 0 {
+        s.push_str(&format!(
+            ", {}",
+            plural(superseded, "superseded node", "superseded nodes")
+        ));
+    }
+    s
 }
 
 fn incomplete(e: &Export) -> String {

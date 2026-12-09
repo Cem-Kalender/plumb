@@ -51,7 +51,7 @@ format 1 additive only (contracts/json.md); no word lists, no inference from wor
 V).
 **Scale/Scope**: FR-001–FR-009, FR-010–FR-014, FR-020–FR-025, FR-030–FR-034, FR-040–FR-046,
 FR-050–FR-055, FR-060–FR-063 (42 FRs); rows D1–D26, H1–H23, K1–K25, PA1–PA23, G1–G20,
-S1–S17 (132 rows); four validation rules, one refusal code, three schema error codes, one unused
+S1–S19 (136 rows); four validation rules, one refusal code, three schema error codes, one unused
 reason.
 
 No NEEDS CLARIFICATION remains: the ten answers are in spec.md; plan-time decisions are research

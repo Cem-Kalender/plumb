@@ -15,6 +15,7 @@ pub mod path_roots;
 pub mod paths;
 pub mod refs;
 pub mod suggest;
+pub mod superseded;
 pub mod terms;
 
 use std::collections::BTreeMap;
@@ -44,6 +45,8 @@ pub enum Hint {
     },
     /// A suggestion that is computed exactly (corrected format, rename command).
     Exact(String),
+    /// 012 FR-052: the first of these (in order) that is acceptable in the slot.
+    FirstOf(Vec<String>),
     /// The closest document ID for an unknown target, written as `<id>#<anchor>` when that is
     /// an acceptable target, otherwise as `<id>`.
     ClosestTarget {
@@ -159,6 +162,8 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
         &mut pending,
     );
     constraints::check(docs, schema, &parsed.graph, &mut pending);
+    // 012 FR-052.
+    superseded::check(parsed, schema, &mut pending);
     acks::check(corpus.acks.as_deref(), &mut pending);
     escalations::check(corpus.escalations.as_deref(), &mut pending);
     let cycles = parsed.graph.cycle_components(schema);
@@ -202,6 +207,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
             f.suggestion = match &p.hint {
                 Hint::None => None,
                 Hint::Exact(s) => fin(s),
+                Hint::FirstOf(c) => c.iter().find_map(|s| fin(s)),
                 Hint::Closest { value, candidates } => {
                     hints::NearIndex::new(candidates.iter().cloned())
                         .near(value)

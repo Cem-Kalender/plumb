@@ -131,6 +131,13 @@
           "items": {
             "$ref": "#/$defs/NotlinksProblem"
           }
+        },
+        "superseded_by": {
+          "description": "012 FR-053 (additive): the replacements of the queried target (a plain `impact`) or of the\nfile (`--changed`) when it is superseded, sorted; omitted when empty or refused.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
         }
       },
       "required": [
@@ -174,6 +181,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Location"
+          }
+        },
+        "superseded_by": {
+          "description": "012 FR-053 (additive): the replacements of this item when it is superseded (a\n`replaces = true` reference to it or to a node containing it), sorted; omitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
           }
         }
       },

@@ -323,6 +323,25 @@ impl Graph {
         v
     }
 
+    /// 012 US6: every reference edge as (from, to, kind), in no particular order: callers
+    /// that let the order reach output sort themselves (R7). Containment is left out.
+    pub fn ref_edges(&self) -> impl Iterator<Item = (NodeIndex, NodeIndex, &EdgeKind)> {
+        self.graph
+            .edge_references()
+            .filter(|e| matches!(e.weight(), EdgeKind::Ref { .. }))
+            .map(|e| (e.source(), e.target(), e.weight()))
+    }
+
+    /// 012 US6: the node containing `n` (its enclosing section or file; for an entry its owner
+    /// section, or the nearest unambiguous ancestor, as the graph's containment edges); `None`
+    /// for a file.
+    pub fn container(&self, n: NodeIndex) -> Option<NodeIndex> {
+        self.graph
+            .edges_directed(n, Direction::Incoming)
+            .find(|e| matches!(e.weight(), EdgeKind::Contains))
+            .map(|e| e.source())
+    }
+
     pub fn node(&self, addr: &Address) -> Option<NodeIndex> {
         self.index.get(addr).copied()
     }

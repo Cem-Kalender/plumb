@@ -160,6 +160,21 @@ api/orders.md is generated ([corpus] generated in plumb.toml): a regeneration ov
 `not-a-candidate` markers of the edited file are listed after its unresolved paths. Requirement
 and dependent lines of superseded items end with ` (superseded by <addresses>)`.
 
+## `impact`, `requirements`, `graph` (US6)
+
+The same suffix ends every `direct`, `transitive` and `soft` line of `impact` and `requirements`
+(and the requirement lines of `stale`, `status` and the hook) whose item is superseded, the
+addresses comma-separated. A superseded queried target gets a line of its own after the
+`queried`/`changed` lines of `impact` and the `item` lines of `requirements` (the result's
+`superseded_by`; amended at US6: the first draft named no text for it):
+
+```text
+target reg-dec@B1 (superseded by reg-dec@B3)
+```
+
+`plumb graph`'s summary line ends with `, <n> superseded node(s)` when any node has
+`superseded_by` (nothing is added otherwise).
+
 ## Findings
 
 | Rule | Where | Value |

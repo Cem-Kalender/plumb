@@ -44,6 +44,10 @@ pub struct ExportNode {
     /// scalar nor a list of scalars, are omitted. `null` for a section (sections share their
     /// file's fields). Added in 003 (FR-028, research R10).
     pub fields: Option<BTreeMap<String, FieldValue>>,
+    /// 012 FR-053 (additive): the node's replacements when it is superseded (a `replaces = true`
+    /// reference to it or to a node containing it), sorted; omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub superseded_by: Vec<Address>,
 }
 
 /// A frontmatter field value in the export (003 data-model.md `ExportNode.fields`).
@@ -219,6 +223,7 @@ pub fn export_parsed(corpus: &Corpus, parsed: &crate::Parsed) -> Export {
                 } else {
                     None
                 },
+                superseded_by: parsed.superseded.of(graph, a),
             })
         })
         .collect();

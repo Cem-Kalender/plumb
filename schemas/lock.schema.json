@@ -479,6 +479,13 @@
             "string",
             "null"
           ]
+        },
+        "superseded_by": {
+          "description": "012 FR-053 (additive): the replacements of this item when it is superseded (a\n`replaces = true` reference to it or to a node containing it), sorted; omitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
         }
       },
       "required": [

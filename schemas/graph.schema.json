@@ -116,6 +116,13 @@
           "additionalProperties": {
             "$ref": "#/$defs/FieldValue"
           }
+        },
+        "superseded_by": {
+          "description": "012 FR-053 (additive): the node's replacements when it is superseded (a `replaces = true`\nreference to it or to a node containing it), sorted; omitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
         }
       },
       "required": [

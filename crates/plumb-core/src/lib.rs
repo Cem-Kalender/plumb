@@ -39,6 +39,7 @@ pub mod skills;
 pub mod snapshot;
 pub mod stale;
 pub mod status;
+pub mod superseded;
 pub mod text_change;
 pub mod textdiff;
 pub mod validate;
@@ -247,10 +248,12 @@ impl Corpus {
             (a.id.is_none(), a.id.as_ref(), &a.path).cmp(&(b.id.is_none(), b.id.as_ref(), &b.path))
         });
         let graph = graph::Graph::build(&documents, &self.schema);
+        let superseded = superseded::Superseded::build(&graph, &self.schema);
         Parsed {
             documents,
             graph,
             plumb_owned_files,
+            superseded,
         }
     }
 }
@@ -263,6 +266,8 @@ pub struct Parsed {
     /// 006 data-model.md `Parsed.plumb_owned_files` (FR-006): corpus files holding only plumb's
     /// managed block and whitespace, which are not documents.
     pub plumb_owned_files: usize,
+    /// 012 US6 (FR-051): the targets of resolved `replaces` references and their replacements.
+    pub superseded: superseded::Superseded,
 }
 
 /// Normalize file content: `\r\n` → `\n` and a leading UTF-8 byte order mark removed. All

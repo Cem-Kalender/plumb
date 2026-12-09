@@ -59,6 +59,14 @@ never writes into them: on a `generated.file` refusal, change the generator's so
 regenerate (run `rename-id` after regenerating). `generated.marker` is a plumb marker in such a
 file; `generated.unknown` is a glob that matches no corpus file.
 
+## Superseded items
+
+A reference type with `replaces = true` in `plumb.toml` states that its source replaces its
+target; plumb reads the status from nothing else. Declare it from the new item to the old one
+(and from the item that withdrew an item without a successor). Every hard reference to the old
+item, or to anything inside it, is then `ref.superseded`: point it to the replacement the
+finding suggests, or remove it.
+
 ## Renaming
 
 `plumb rename-id <old> <new>` renames an ID or a section address in every reference and record

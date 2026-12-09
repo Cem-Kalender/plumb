@@ -107,6 +107,17 @@ forbid = true
 # Optional: files another tool generates (read like every corpus file, never written by plumb;
 # 0.1.10). Uncomment under [corpus] above; see docs/onboarding.md.
 # generated = ["api/**"]
+
+# Optional: a reference type that states replacement (`replaces = true`, default false). A
+# reference of this type states that its source replaces its target; the target, and everything
+# inside it, is superseded: a hard reference to it is the error `ref.superseded` naming the
+# replacement, and `impact`, `requirements` and `graph` show `superseded_by`. Keep it soft, so
+# the replaced item stays readable without making anything stale. plumb never infers the status
+# from words ("replaced by", "withdrawn") or table columns. Uncomment to enable.
+# [ref_types.supersedes]
+# description = "The source replaces the target; the target is no longer in force."
+# class = "soft"
+# replaces = true
 ```
 
 ## Keys
@@ -120,7 +131,7 @@ forbid = true
 | `terms.field`, `terms.description` | no | Enables duplicate-definition checks (FR-036). |
 | `doc_types.<name>` | ≥1 | `description`, `id_prefix` (unique; must match `[a-z0-9]+(-[a-z0-9]+)*`, because IDs are `<id_prefix>-<slug>` and must be valid addresses), `dir` (where `plumb new` puts files; a relative path with `/` separators that stays inside the corpus: not empty, no leading `/`, no drive letter or `\`, no `..` segment), `fields`. Doc-type names have no grammar rule. |
 | `doc_types.<name>.fields.<field>` | no | `description`, `required` (default false), `kind` (required): `string`, `string-list`, `date` (`YYYY-MM-DD`), `enum` with `values`. Field names have no grammar rule beyond the reserved keys. |
-| `ref_types.<name>` | ≥1 | `description`, `class` (`hard`/`soft`), `allow_cycles` (default `false`). Names must match the marker keyword grammar `[a-z0-9]+(-[a-z0-9]+)*`; `anchor` is reserved. |
+| `ref_types.<name>` | ≥1 | `description`, `class` (`hard`/`soft`), `allow_cycles` (default `false`), `replaces` (default `false`; 012 FR-050: a reference of this type states that its source replaces its target; the target and everything inside it are superseded, a hard reference to them is `ref.superseded`, and `impact`, `requirements` and `graph` show `superseded_by`; any value but a boolean is `invalid-value`). Names must match the marker keyword grammar `[a-z0-9]+(-[a-z0-9]+)*`; `anchor` is reserved. |
 | `[[constraints]]` | no | `description`, `from`, `to`, `selector` (`<ref-type>` or `class:hard`/`class:soft`), and exactly one of `min`, `max` or `forbid = true`. |
 
 Reserved frontmatter keys: `id`, `type`, `refs`, and the terms field.
@@ -134,4 +145,5 @@ Reserved frontmatter keys: `id`, `type`, `refs`, and the terms field.
 | `plumb link` | `ref_types`. |
 | Graph and impact | `ref_types.*.class`. |
 | Cycle check | `ref_types.*.allow_cycles`. |
+| `ref.superseded`, `superseded_by` (012) | `ref_types.*.replaces`. |
 | `plumb guide` | Every `description`, plus the marker and frontmatter syntax. |

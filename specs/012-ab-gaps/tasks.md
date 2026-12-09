@@ -543,10 +543,10 @@ it passes.
 
 ## Phase 8: User Story 6 — superseded items (P2)
 
-**Goal**: spec FR-050–FR-055. **Independent test**: rows S1–S17. Starts after US5's
+**Goal**: spec FR-050–FR-055. **Independent test**: rows S1–S19 (S18, S19 added at US6). Starts after US5's
 checkpoint.
 
-- [ ] T042 [P] [US6] Fixture `tests/fixtures/ab012-superseded/` (`[ref_types.supersedes]
+- [X] T042 [P] [US6] Fixture `tests/fixtures/ab012-superseded/` (`[ref_types.supersedes]
   class = "soft"`, `replaces = true`; `requires` hard, `see-also` soft; `reg-dec` with B1–B5 as
   entries, `note-old` with an anchored `## Scope` (`note-old#scope`, S5), `note-new`,
   `note-ferry`, `note-quay` with the S-row references),
@@ -554,32 +554,32 @@ checkpoint.
   S12 and S15, in-memory variants: the S5 variant (`note-new` declares `supersedes` `note-old`)
   for S5 and S8, S7's hard `supersedes`, S10, S11 and S16 (the mutual soft `supersedes`, no
   cycle), `README.md` locating each row and naming each variant, excluded by `plumb.toml`.
-- [ ] T043 [P] [US6] `crates/plumb-core/tests/superseded.rs`: one test per row S1–S16 (S17 in
-  T044), failing first.
-- [ ] T044 [P] [US6] `crates/plumb/tests/cli_superseded.rs`: `validate`, `impact`,
+- [X] T043 [P] [US6] `crates/plumb-core/tests/superseded.rs`: one test per row S1–S16, S18, S19
+  (S17 in T044), failing first.
+- [X] T044 [P] [US6] `crates/plumb/tests/cli_superseded.rs`: `validate`, `impact`,
   `requirements` and `graph` text and JSON goldens (the `(superseded by …)` suffix), the
   post-edit hook for `notes/ferry.md` (S17), S13 by running the guarded commands on the fixture
   with `replaces` removed and asserting no `superseded_by` member; failing first.
-- [ ] T045 [US6] `crates/plumb-core/src/superseded.rs` (new, `Superseded::build`, `of`;
+- [X] T045 [US6] `crates/plumb-core/src/superseded.rs` (new, `Superseded::build`, `of`;
   data-model.md `Superseded`) and `validate/superseded.rs` (new, `ref.superseded` with FR-052's
   exemptions; data-model.md "Finding `ref.superseded`": at `EdgeKind::Ref.loc`, `value` the
   target address, `message` naming every replacement, `suggestion` the first replacement,
   error) wired in `validate/mod.rs`. Rows S1, S5–S12, S15, S16 green.
-- [ ] T046 [US6] `superseded_by` on `ImpactEntry`/`ImpactResult` (`impact.rs`),
+- [X] T046 [US6] `superseded_by` on `ImpactEntry`/`ImpactResult` (`impact.rs`),
   `RequirementEntry` (`output.rs`) and `RequirementsResult` (`requirements.rs`), `ExportNode`
   (`export.rs`) (data-model.md `superseded_by`: addresses, the union over the node and its
   containers, sorted, each once, omitted when empty, so S13's schema without `replaces` shows
   no member); `render.rs` `entry_line`/`requirement_line` suffix (used by the hook);
   schemas regenerated (`impact`, `requirements`, `graph`). Rows S2–S4, S13, S14, S17 green.
-- [ ] T047 [US6] `guide.rs` `ref_type` (the replacing role named), `examples/schema/plumb.toml`
+- [X] T047 [US6] `guide.rs` `ref_type` (the replacing role named), `examples/schema/plumb.toml`
   (a `[ref_types.supersedes]` with `replaces = true`), `docs/` reference-type section (FR-055),
   the `maintain` and `edit` skills (`replaces`; a hard reference to a superseded item:
   `ref.superseded`, point it to a replacement), within research R14's budgets (`maintain`
   ≤ 6,973, `edit` ≤ 8,190 after all of 012), bodies measured before and after, numbers in the
   commit message.
 
-**Checkpoint (build-review)**: T043/T044 green (S1–S17), T001/T003/T004 green; phase exit gate
-green; independent review of the US6 diff against FR-050–FR-055 and S1–S17; Polish starts only
+**Checkpoint (build-review)**: T043/T044 green (S1–S19), T001/T003/T004 green; phase exit gate
+green; independent review of the US6 diff against FR-050–FR-055 and S1–S19; Polish starts only
 after it passes.
 
 ---

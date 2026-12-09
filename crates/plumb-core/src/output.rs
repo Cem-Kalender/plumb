@@ -161,6 +161,10 @@ pub struct RequirementEntry {
     /// Current normalized source text, for distance-1 entries only: a section from its heading,
     /// a file without its frontmatter (from the first non-blank line after it).
     pub text: Option<String>,
+    /// 012 FR-053 (additive): the replacements of this item when it is superseded (a
+    /// `replaces = true` reference to it or to a node containing it), sorted; omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub superseded_by: Vec<Address>,
 }
 
 /// A reference that reached a requirement entry.

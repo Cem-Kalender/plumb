@@ -137,7 +137,19 @@ fn example_schema_matches_contract() {
 /// Fixture schemas (relative to `tests/fixtures`) that deliberately do not extend the example
 /// schema, with the reason. Each must exist and must really deviate (checked below), so this
 /// list cannot hide drift or go stale.
-const DELIBERATE_DEVIATIONS: [(&str, &str); 21] = [
+const DELIBERATE_DEVIATIONS: [(&str, &str); 24] = [
+    (
+        "ab012-superseded/plumb.toml",
+        "a small schema (register, note; requires, see-also, supersedes with `replaces = true`; numbering `dec` with entries) whose files plant the hand-written rows S1-S19 (012 T042)",
+    ),
+    (
+        "ab012-superseded-errors/not-a-bool/plumb.toml",
+        "the ab012-superseded schema with `replaces = \"yes\"` for row S12 (012 T042)",
+    ),
+    (
+        "ab012-superseded-errors/unknown-target/plumb.toml",
+        "the ab012-superseded schema for row S15 (012 T042)",
+    ),
     (
         "ab012-generated/plumb.toml",
         "a small schema (api, note, see-also) with `[corpus] generated = [\"api/**\"]` whose files plant the hand-written rows G1-G20 (012 T036)",

@@ -1176,6 +1176,19 @@ fn ref_type(s: &mut String, r: &RefType) {
              that does not allow cycles is still an error.\n",
         ),
     }
+    // 012 FR-055: the replacing role.
+    if r.replaces {
+        let _ = writeln!(
+            s,
+            "- Replaces: a {} reference states that its source replaces its target. The target, \
+             and everything inside it, is superseded: a hard reference to it is the error \
+             `ref.superseded` (point the reference to a replacement, or remove it); `impact`, \
+             `requirements` and `graph` list its replacements as `superseded_by`. A withdrawn \
+             item without a successor is declared by this reference from the item that \
+             withdrew it; plumb reads no status from words or table columns.",
+            code(&r.name)
+        );
+    }
 }
 
 fn constraint(s: &mut String, c: &Constraint) {

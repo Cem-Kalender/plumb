@@ -32,6 +32,8 @@ step with its command. Finish what it lists before you start new work.
   `./`, or put the printed mention marker in the same block (a marker may name any file whose
   path ends with the written path). A `not-a-candidate` marker names no file its paths can name:
   fix the marker or the path.
+- `ref.superseded`: a hard reference to an item another item replaces. Point the reference
+  to the replacement it names (`superseded_by` in `impact` and `requirements`), or remove it.
 - Never edit a generated file (`[corpus] generated`; the post-edit hook says so): a
   regeneration overwrites the edit. Change the source it is generated from, then regenerate.
 - A new document: create it with `plumb new <type> --title "<title>"`, then link it to what it

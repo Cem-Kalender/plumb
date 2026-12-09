@@ -122,13 +122,31 @@ pub fn entry_line(list: &str, e: &ImpactEntry) -> String {
         .iter()
         .map(|l| format!("{}:{}", esc(l.path.as_str()), l.line))
         .collect();
-    format!(
+    let mut s = format!(
         "{list} {} {} ({}) via {}",
         e.distance,
         e.address,
         e.class,
         via.join(", ")
-    )
+    );
+    s.push_str(&superseded_suffix(&e.superseded_by));
+    s
+}
+
+/// 012 FR-053 (contracts/cli.md "Post-edit hook"): ` (superseded by <addresses>)` at the end of
+/// a requirement or dependent line of a superseded item; empty otherwise.
+pub fn superseded_suffix(by: &[plumb_core::model::Address]) -> String {
+    if by.is_empty() {
+        return String::new();
+    }
+    let names: Vec<&str> = by.iter().map(|a| a.as_str()).collect();
+    format!(" (superseded by {})", names.join(", "))
+}
+
+/// 012 FR-053: the line naming the status of a superseded queried target of `impact` or
+/// `requirements` (`target <target> (superseded by …)`); `None` when it is not superseded.
+fn superseded_target_line(target: &str, by: &[plumb_core::model::Address]) -> Option<String> {
+    (!by.is_empty()).then(|| format!("target {}{}", esc(target), superseded_suffix(by)))
 }
 
 /// The `impact` result, one line per item: the refusal, or the changed items, the direct,
@@ -144,6 +162,7 @@ pub fn impact_lines(r: &ImpactResult) -> Vec<String> {
     for c in &r.changed {
         lines.push(format!("{label} {c}"));
     }
+    lines.extend(superseded_target_line(&r.target, &r.superseded_by));
     for e in &r.direct {
         lines.push(entry_line("direct", e));
     }
@@ -719,6 +738,7 @@ pub fn requirement_body(e: &RequirementEntry) -> String {
     if let Some(t) = &e.text {
         s.push_str(&format!(" — text: {}", esc(t)));
     }
+    s.push_str(&superseded_suffix(&e.superseded_by));
     s
 }
 
@@ -729,6 +749,7 @@ pub fn requirements_lines(r: &RequirementsResult) -> Vec<String> {
         return vec![target_error_line(e)];
     }
     let mut lines: Vec<String> = r.items.iter().map(|a| format!("item {a}")).collect();
+    lines.extend(superseded_target_line(&r.target, &r.superseded_by));
     lines.extend(r.direct.iter().map(|e| requirement_line("direct", e)));
     lines.extend(
         r.transitive
