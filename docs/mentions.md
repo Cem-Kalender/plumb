@@ -521,7 +521,8 @@ To cite a register's key in such a document, bind the document in the numbering'
 ```
 
 **`binds` wins.** Inside a region a matching numbering binds (see [Key bindings](#key-bindings)),
-a key is read by the binding rule and never taken for a local label. That is the fix for the one
+a key is read by the binding rule and never taken for a local label, and a defining block there
+defines no label for the rest of the document either. That is the fix for the one
 case the structural rule gets wrong: a trace matrix that cites the register row by row
 (`| B1 | done |` in a status document) starts its rows with the keys exactly as a list of the
 document's own labels does, so its keys become local labels and stop being citations. The

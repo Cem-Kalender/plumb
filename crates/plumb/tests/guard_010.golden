@@ -253,7 +253,7 @@ entries	status	0	ad56fb07c5a05380
 entries	coverage --from '' --to ''	0	a18c3fe8f363f58a
 entries	mentions --all	0	06a00970e8c85b1d
 entries	lock	0	b705219dd3724b14
-entries	guide	0	8c4a871769d30941
+entries	guide	0	42a1f83a3ca6a22e
 entries	hook claude post-edit	0	74a9b92f7f845dd3
 entries	hook codex post-edit	0	74a9b92f7f845dd3
 entries	hook gemini post-edit	0	e97c799d77c351bc
@@ -272,7 +272,7 @@ entries-errors	status	0	c92377b07e9b9900
 entries-errors	coverage --from '' --to ''	0	ff1837f2876544ee
 entries-errors	mentions --all	0	87f9a556a7addcd1
 entries-errors	lock	1	eae6957e26c49f9d
-entries-errors	guide	0	8c4a871769d30941
+entries-errors	guide	0	42a1f83a3ca6a22e
 entries-errors	hook claude post-edit	0	460dcf4a1d36d777
 entries-errors	hook codex post-edit	0	460dcf4a1d36d777
 entries-errors	hook gemini post-edit	0	6cd831ece7b3dfa2
@@ -1165,7 +1165,7 @@ numbering	status	0	74005d4dfb92b340
 numbering	coverage --from '' --to ''	0	958c6726b86694eb
 numbering	mentions --all	0	9e93ae1e618d8cf9
 numbering	lock	1	ce851c5d575ee509
-numbering	guide	0	8c3169ab5d120aae
+numbering	guide	0	c31ca63d0b5416d0
 numbering	hook claude post-edit	0	b02b905c670149ce
 numbering	hook codex post-edit	0	b02b905c670149ce
 numbering	hook gemini post-edit	0	eeace3d1423c80db
@@ -1374,7 +1374,7 @@ numbering-schema-errors/unknown-register	status	0	ece0d218ef38ab74
 numbering-schema-errors/unknown-register	coverage --from '' --to ''	0	4435fa37573627dd
 numbering-schema-errors/unknown-register	mentions --all	0	849013941fda8eca
 numbering-schema-errors/unknown-register	lock	1	6edf47da21f1bb31
-numbering-schema-errors/unknown-register	guide	0	108b75f368c084a4
+numbering-schema-errors/unknown-register	guide	0	7f35d5ff5c479df0
 numbering-schema-errors/unknown-register	hook claude post-edit	0	ff40e0c57b35992a
 numbering-schema-errors/unknown-register	hook codex post-edit	0	ff40e0c57b35992a
 numbering-schema-errors/unknown-register	hook gemini post-edit	0	9a31b9fd3c56ce65
@@ -1393,7 +1393,7 @@ onboarding	status	0	d1322ed63d53d238
 onboarding	coverage --from '' --to ''	0	5a28e7ec65448b07
 onboarding	mentions --all	0	7ed0950739f7efd5
 onboarding	lock	0	48961b804087e03a
-onboarding	guide	0	6b52ffdc2edb1f61
+onboarding	guide	0	2b82e615393f7972
 onboarding	hook claude post-edit	0	e57251354c4bbb70
 onboarding	hook codex post-edit	0	e57251354c4bbb70
 onboarding	hook gemini post-edit	0	256156eacafddd15
@@ -1545,7 +1545,7 @@ register-precision	status	0	14d804db005dc800
 register-precision	coverage --from '' --to ''	0	028e6dbe9bf0e6b3
 register-precision	mentions --all	0	ed31ab31a9a96d58
 register-precision	lock	0	b10b89ccf8fa5203
-register-precision	guide	0	4231ee41c271edcc
+register-precision	guide	0	da0ebb328701e9cc
 register-precision	hook claude post-edit	0	cec38a462ac2d6e3
 register-precision	hook codex post-edit	0	cec38a462ac2d6e3
 register-precision	hook gemini post-edit	0	f0c972b3d8c97006
@@ -1564,7 +1564,7 @@ register-precision-errors	status	0	a6854572ecb074d4
 register-precision-errors	coverage --from '' --to ''	0	0a63c8f113faba53
 register-precision-errors	mentions --all	0	d68d241a8ae63cfb
 register-precision-errors	lock	1	879a2fc39c98959e
-register-precision-errors	guide	0	2915fa465bfe9a84
+register-precision-errors	guide	0	bfaa68a7b055e56c
 register-precision-errors	hook claude post-edit	0	10b72bd851cb3462
 register-precision-errors	hook codex post-edit	0	10b72bd851cb3462
 register-precision-errors	hook gemini post-edit	0	51e533c21850dbd9
@@ -1583,7 +1583,7 @@ register-precision-titles	status	0	dc68f39b10786f18
 register-precision-titles	coverage --from '' --to ''	0	3616eec6ecb6124d
 register-precision-titles	mentions --all	0	0bed7c1a09fefaee
 register-precision-titles	lock	0	bb70ed5840f5485b
-register-precision-titles	guide	0	4832207e50a42653
+register-precision-titles	guide	0	4b50486d9c41f7de
 register-precision-titles	hook claude post-edit	0	ce5b8b39e41d62ed
 register-precision-titles	hook codex post-edit	0	ce5b8b39e41d62ed
 register-precision-titles	hook gemini post-edit	0	919bf8d2974e75fe
@@ -1640,7 +1640,7 @@ resolution-keys	status	0	41c65dc63bec687a
 resolution-keys	coverage --from '' --to ''	0	b321076423a510ea
 resolution-keys	mentions --all	0	414532ecb7414881
 resolution-keys	lock	0	f25257f07ff7f619
-resolution-keys	guide	0	0909062fe0af47b2
+resolution-keys	guide	0	c07b76bc9070cd6a
 resolution-keys	hook claude post-edit	0	b1ea1f79a3b3857f
 resolution-keys	hook codex post-edit	0	b1ea1f79a3b3857f
 resolution-keys	hook gemini post-edit	0	db80b6bf738191ac
@@ -1659,7 +1659,7 @@ resolution-keys-errors	status	0	5651ce851161f27d
 resolution-keys-errors	coverage --from '' --to ''	0	a123d813c130fcf6
 resolution-keys-errors	mentions --all	0	66e8ba929cb61020
 resolution-keys-errors	lock	1	36ad5ed47bf1fa59
-resolution-keys-errors	guide	0	598438e3767120e4
+resolution-keys-errors	guide	0	04a1855d36410f9c
 resolution-keys-errors	hook claude post-edit	0	b1ea1f79a3b3857f
 resolution-keys-errors	hook codex post-edit	0	b1ea1f79a3b3857f
 resolution-keys-errors	hook gemini post-edit	0	db80b6bf738191ac
@@ -1697,7 +1697,7 @@ resolution-titles	status	0	799bc412c01aaba4
 resolution-titles	coverage --from '' --to ''	0	ee0d5ac2ad60ea00
 resolution-titles	mentions --all	0	1457d60a0e2efe3f
 resolution-titles	lock	0	e42dc5f331b89547
-resolution-titles	guide	0	239395066676bb6d
+resolution-titles	guide	0	b2e3ba794e4711e5
 resolution-titles	hook claude post-edit	0	b49912d7e9dbc169
 resolution-titles	hook codex post-edit	0	b49912d7e9dbc169
 resolution-titles	hook gemini post-edit	0	1ead8b11f76d14f2

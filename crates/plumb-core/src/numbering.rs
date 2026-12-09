@@ -982,8 +982,15 @@ pub struct LocalLabel {
 /// non-header table row, a top-level list item, a heading of level 2–6; never an emphasis line),
 /// whatever `n`'s `forms` and `sections` (they restrict registers), whose rendered text starts
 /// with a key of `n` by 006's definition rule ([`defined_key`]). The caller decides where labels
-/// apply: only in a document that is a register of no numbering (spec FR-020).
-pub fn local_labels(n: &CompiledNumbering<'_>, doc: &Document, content: &str) -> Vec<LocalLabel> {
+/// apply: only in a document that is a register of no numbering (spec FR-020). `bound(key, at)`
+/// says whether the defining key `key` at source offset `at` lies in a region a matching
+/// numbering binds: such a block is a citation there (FR-022) and defines no label (FR-020).
+pub fn local_labels(
+    n: &CompiledNumbering<'_>,
+    doc: &Document,
+    content: &str,
+    bound: impl Fn(&str, usize) -> bool,
+) -> Vec<LocalLabel> {
     let mut lines: Option<LineIndex> = None;
     let mut out: Vec<LocalLabel> = Vec::new();
     for (bi, block) in doc.text_blocks.iter().enumerate() {
@@ -993,6 +1000,9 @@ pub fn local_labels(n: &CompiledNumbering<'_>, doc: &Document, content: &str) ->
         let Some((key, at)) = defined_key(&n.matcher, doc, bi, block, form) else {
             continue;
         };
+        if bound(&key, at) {
+            continue;
+        }
         let folded_key = fold_key(&key, n.numbering.case);
         if out.iter().any(|l| l.folded_key == folded_key) {
             continue;
@@ -1437,7 +1447,7 @@ mod tests {
             .iter()
             .find(|n| n.numbering.name == "dec")
             .unwrap();
-        local_labels(dec, &parsed.documents[0], &text)
+        local_labels(dec, &parsed.documents[0], &text, |_, _| false)
             .into_iter()
             .map(|l| (l.key, l.line))
             .collect()

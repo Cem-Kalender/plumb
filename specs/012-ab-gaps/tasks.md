@@ -309,7 +309,7 @@ FR-010–FR-014 and H1–H24; US3 starts only after it passes.
 
 ## Phase 5: User Story 3 — local key labels (P1)
 
-**Goal**: spec FR-020–FR-025. **Independent test**: rows K1–K24. Starts after US2's checkpoint.
+**Goal**: spec FR-020–FR-025. **Independent test**: rows K1–K25. Starts after US2's checkpoint.
 
 - [X] T023 [P] [US3] Fixture `tests/fixtures/ab012-keys/` (numbering `dec` (`B[1-9][0-9]*`) with
   `reg-dec`, numbering `opt` (`O[1-9]`) with its register `notes/opts.md` (`note-opts`, K10,
@@ -317,13 +317,14 @@ FR-010–FR-014 and H1–H24; US3 starts only after it passes.
   `notes/other.md` (K15, K19), `notes/trace.md` (K22's trace matrix) with the K-row blocks),
   `expected/mentions.json` by hand; in-memory variants built by the tests: K5, K6, K8 and K17
   (`notes/plan.md` without K1's "- B1." item, holding the row's block: the header row, the
-  nested item, the paragraph, "- B12." with prose "B1"), K11 and K22 (`binds`), K12/K13
+  nested item, the paragraph, "- B12." with prose "B1"), K11, K22 and K25 (`binds`), K12/K13
   (`undefined`/`ambiguous = "finding"`), K14 (`case = "ignore"`, K1's item replaced by
   "- b1. …"), K16 (`scope`), K20 (`code_spans`), K23 (`note-plan` without "see B2"); K24 on
   the base; `README.md` locating each row, excluded by `plumb.toml`.
 - [X] T024 [P] [US3] `crates/plumb-core/tests/local_keys.rs`: one test per row K1–K17, K19, K20,
-  K22, K24 (K24 through the `mentions` of `impact::impact` and
-  `requirements::requirements`; K18, K21 and K23 in T025), failing first.
+  K22, K24, K25 (K25 added at the US3 follow-ups, build review 012-us3-1 L1; K24 through the
+  `mentions` of `impact::impact` and `requirements::requirements`; K18, K21 and K23 in T025),
+  failing first.
 - [X] T025 [P] [US3] `crates/plumb/tests/cli_local_keys.rs`: `plumb mentions` text and JSON
   goldens (the `Local key` lines; contracts/cli.md), `plumb status` counts and the post-edit
   hook for `notes/plan.md` (K21; extended: `plumb_core::mentions::matched_ranges` on K1's
@@ -344,7 +345,7 @@ FR-010–FR-014 and H1–H24; US3 starts only after it passes.
   the anchor report's `local_keys` list (spec FR-004): in
   `crates/plumb-core/src/mention_changes.rs` the list enum gains `local_keys` and its elements
   are matched by place (`path`, `key`) (data-model.md `MentionChanges`, "Place of an element"),
-  `schemas/anchor.schema.json` regenerated. Rows K1–K24 green.
+  `schemas/anchor.schema.json` regenerated. Rows K1–K25 green.
 - [X] T028 [US3] `crates/plumb-core/src/guide.rs` `numbered_items` (FR-025), `docs/mentions.md`
   "Keys" (local labels, the trace-matrix trade-off, `binds` as the override). Skills (research
   R14): `maintain` (within its ≤ 6,973: a document listed in `local_keys` that cites the register
@@ -355,9 +356,9 @@ FR-010–FR-014 and H1–H24; US3 starts only after it passes.
   goldens of `guard_012.expected` updated and reviewed; `guard_012.golden` re-blessed for the US3
   lines; older guards re-blessed with moved pairs listed.
 
-**Checkpoint (build-review)**: T024/T025 green (K1–K24), T010's property test green on
+**Checkpoint (build-review)**: T024/T025 green (K1–K25), T010's property test green on
 `ab012-keys`, T001/T003/T004 green; phase exit gate green; independent review of the US3 diff
-against FR-020–FR-025 and K1–K24; US4 starts only after
+against FR-020–FR-025 and K1–K25; US4 starts only after
 it passes.
 
 ---

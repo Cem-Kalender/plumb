@@ -351,7 +351,7 @@ entries	requirements register-standards	0	b3812399a5b030ba
 entries	impact rule-logging	0	d4d6b2bc78bf77a0
 entries	requirements rule-logging	0	cd77b02e15084312
 entries	lock	0	b705219dd3724b14
-entries	guide	0	8c4a871769d30941
+entries	guide	0	42a1f83a3ca6a22e
 entries	hook claude post-edit	0	30baca9215bfaf29
 entries	hook codex post-edit	0	30baca9215bfaf29
 entries	hook gemini post-edit	0	77b610605e900f7c
@@ -382,7 +382,7 @@ entries-errors	requirements register-standards	0	b3812399a5b030ba
 entries-errors	impact rule-logging	0	188ec6fe568aed60
 entries-errors	requirements rule-logging	0	cd77b02e15084312
 entries-errors	lock	1	eae6957e26c49f9d
-entries-errors	guide	0	8c4a871769d30941
+entries-errors	guide	0	42a1f83a3ca6a22e
 entries-errors	hook claude post-edit	0	3da6d004e1a9ffd5
 entries-errors	hook codex post-edit	0	3da6d004e1a9ffd5
 entries-errors	hook gemini post-edit	0	28ddb91317d96cce
@@ -1991,7 +1991,7 @@ numbering	requirements rule-access	0	17f6e670d26d6c24
 numbering	impact std-encryption	0	e63fa450c22d27f0
 numbering	requirements std-encryption	0	59cfc9c72371ae82
 numbering	lock	1	ce851c5d575ee509
-numbering	guide	0	8c3169ab5d120aae
+numbering	guide	0	c31ca63d0b5416d0
 numbering	hook claude post-edit	0	7d307015cf79d52a
 numbering	hook codex post-edit	0	7d307015cf79d52a
 numbering	hook gemini post-edit	0	eab488e69c279d09
@@ -2202,7 +2202,7 @@ numbering-schema-errors/unknown-register	mentions --all	0	849013941fda8eca
 numbering-schema-errors/unknown-register	impact register-decisions	0	2c701ead8163d7d0
 numbering-schema-errors/unknown-register	requirements register-decisions	0	bed66cac5966a384
 numbering-schema-errors/unknown-register	lock	1	6edf47da21f1bb31
-numbering-schema-errors/unknown-register	guide	0	108b75f368c084a4
+numbering-schema-errors/unknown-register	guide	0	7f35d5ff5c479df0
 numbering-schema-errors/unknown-register	hook claude post-edit	0	a9de4e708a5c1fbb
 numbering-schema-errors/unknown-register	hook codex post-edit	0	a9de4e708a5c1fbb
 numbering-schema-errors/unknown-register	hook gemini post-edit	0	2c26b1969adef2b0
@@ -2821,7 +2821,7 @@ onboarding	requirements rule-travel-vendor-0031	0	38659b60060374d0
 onboarding	impact rule-vendor-payroll-0058	0	b3c34fcc392eb2b2
 onboarding	requirements rule-vendor-payroll-0058	0	f7f0bd0e51162d6a
 onboarding	lock	0	48961b804087e03a
-onboarding	guide	0	6b52ffdc2edb1f61
+onboarding	guide	0	2b82e615393f7972
 onboarding	hook claude post-edit	0	2448c8620cdd657c
 onboarding	hook codex post-edit	0	2448c8620cdd657c
 onboarding	hook gemini post-edit	0	f857d7ff73a49f4d
@@ -3077,7 +3077,7 @@ register-precision	requirements policy-retention	0	92c912a503f294ef
 register-precision	impact policy-vendors	0	595684f05521bee2
 register-precision	requirements policy-vendors	0	958c0a3dd9a32432
 register-precision	lock	0	b10b89ccf8fa5203
-register-precision	guide	0	4231ee41c271edcc
+register-precision	guide	0	da0ebb328701e9cc
 register-precision	hook claude post-edit	0	4d7614201b73973a
 register-precision	hook codex post-edit	0	4d7614201b73973a
 register-precision	hook gemini post-edit	0	09c87d376b625c5d
@@ -3106,7 +3106,7 @@ register-precision-errors	requirements decisions-blog	0	a472a4538f398da0
 register-precision-errors	impact decisions-log	0	3e0fe62d2df63aa3
 register-precision-errors	requirements decisions-log	0	bca54f3b2c478176
 register-precision-errors	lock	1	879a2fc39c98959e
-register-precision-errors	guide	0	2915fa465bfe9a84
+register-precision-errors	guide	0	bfaa68a7b055e56c
 register-precision-errors	hook claude post-edit	0	6c6846262dfeef79
 register-precision-errors	hook codex post-edit	0	6c6846262dfeef79
 register-precision-errors	hook gemini post-edit	0	6beed593ed6fbf14
@@ -3129,7 +3129,7 @@ register-precision-titles	requirements decisions-log	0	89090cf60e303ac2
 register-precision-titles	impact doc-guide	0	4622be993489d792
 register-precision-titles	requirements doc-guide	0	ad6a025a33494472
 register-precision-titles	lock	0	bb70ed5840f5485b
-register-precision-titles	guide	0	4832207e50a42653
+register-precision-titles	guide	0	4b50486d9c41f7de
 register-precision-titles	hook claude post-edit	0	4a8d9e6820b08763
 register-precision-titles	hook codex post-edit	0	4a8d9e6820b08763
 register-precision-titles	hook gemini post-edit	0	7c1b58e64a2e7546
@@ -3224,7 +3224,7 @@ resolution-keys	requirements policy-escalation	0	cea658f5ab302f5d
 resolution-keys	impact procedure-intake	0	867dc7f39c2edbce
 resolution-keys	requirements procedure-intake	0	307c0b602a2f0313
 resolution-keys	lock	0	f25257f07ff7f619
-resolution-keys	guide	0	0909062fe0af47b2
+resolution-keys	guide	0	c07b76bc9070cd6a
 resolution-keys	hook claude post-edit	0	248c4948daa850f6
 resolution-keys	hook codex post-edit	0	248c4948daa850f6
 resolution-keys	hook gemini post-edit	0	4803891cfc728ff3
@@ -3253,7 +3253,7 @@ resolution-keys-errors	requirements policy-billing	0	6e0fefdface66ece
 resolution-keys-errors	impact procedure-intake	0	26675a0277e9f150
 resolution-keys-errors	requirements procedure-intake	0	6162c16d8e50f191
 resolution-keys-errors	lock	1	36ad5ed47bf1fa59
-resolution-keys-errors	guide	0	598438e3767120e4
+resolution-keys-errors	guide	0	04a1855d36410f9c
 resolution-keys-errors	hook claude post-edit	0	248c4948daa850f6
 resolution-keys-errors	hook codex post-edit	0	248c4948daa850f6
 resolution-keys-errors	hook gemini post-edit	0	4803891cfc728ff3
@@ -3349,7 +3349,7 @@ resolution-titles	requirements spec-network	0	41e06d9236cf1402
 resolution-titles	impact spec-storage	0	9fbdc94f86c09b3c
 resolution-titles	requirements spec-storage	0	5526536797f8859a
 resolution-titles	lock	0	e42dc5f331b89547
-resolution-titles	guide	0	239395066676bb6d
+resolution-titles	guide	0	b2e3ba794e4711e5
 resolution-titles	hook claude post-edit	0	4170e0ad89a0e66a
 resolution-titles	hook codex post-edit	0	4170e0ad89a0e66a
 resolution-titles	hook gemini post-edit	0	671c6a7d0b09bde7

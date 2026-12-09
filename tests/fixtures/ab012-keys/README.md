@@ -1,6 +1,6 @@
 # ab012-keys
 
-012 US3 (spec FR-020–FR-025, rows K1–K24): in a document that is a register of no numbering, a
+012 US3 (spec FR-020–FR-025, rows K1–K25): in a document that is a register of no numbering, a
 key written in a defining shape (a top-level non-header table row, a top-level list item's first
 text, a heading of level 2–6) is the document's own label, and no occurrence of it in that
 document is a citation; an explicit `binds` wins. `plumb mentions` lists such labels in
@@ -50,3 +50,4 @@ Changes to the base:
 | K20 | "Also `B1`." added to `note-plan`; `code_spans = true` in `[mentions]` |
 | K22 | `binds = ["doc:note-trace"]` on `dec` |
 | K23 | `note-plan` without "When in doubt, see B2." |
+| K25 | "Also B3." (plan.md:15:6) and an anchored `## Later` section (`#later`) holding "- B3. Bound step" (plan.md:20:3) appended to `note-plan`; `binds = ["doc:note-plan#later"]` on `dec`: `B3` is no local label (its only defining block is bound), both `B3` are key mentions of `reg-dec` |

@@ -61,7 +61,7 @@ New text lines, after the counts and the common-term lines:
 Common name `Layout` (#heading of note-a#layout): open mentions in 4 of 9 documents (5 mentions); too common to review one by one.
 To stop reporting their mentions, set in plumb.toml under [mentions]:
 quiet_names = ["Layout"]
-Local key `B1` in notes/plan.md:7 (note-plan's own label): 2 occurrences not read as citations of dec.
+Local key `B1` in notes/plan.md:8 (note-plan's own label): 2 occurrences not read as citations of dec.
 Local key `B3` in notes/options.md:10 (note-options's own label): 1 occurrence not read as a citation of dec.
 To cite a register's key in such a document, bind the document in the numbering's `binds`.
 Marker <!-- plumb:mention note-ferry --> at docs/ops.md:12 names no file its paths can name (`README.md`: README.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).

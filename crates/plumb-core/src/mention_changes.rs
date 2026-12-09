@@ -223,7 +223,8 @@ enum Place {
     /// An unused marker: (path, line, target), and its order among those markers on the line
     /// (source order).
     Marker(RelPath, u32, String, usize),
-    /// 012 US3: a local key: (path, key).
+    /// 012 US3: a local key: (path, key under its numberings' case rule, so a recased first
+    /// defining block is a change, not a removal and an addition).
     Key(RelPath, String),
     /// The whole element (ambiguous keys and names, unused records).
     Whole(String),
@@ -305,6 +306,7 @@ fn parts(index: &MentionIndex<'_>, docs: &BTreeSet<usize>) -> Parts {
 fn keyed(
     elements: Vec<(MentionList, MentionElement, usize)>,
     shift: Option<(&RelPath, u32)>,
+    index: &MentionIndex<'_>,
 ) -> Side {
     let mut placed: Vec<(MentionList, Place, MentionElement, usize)> = Vec::new();
     for (list, mut e, at) in elements {
@@ -323,7 +325,7 @@ fn keyed(
             MentionElement::UnusedMarker(u) => {
                 Place::Marker(u.path.clone(), u.line, u.target.clone(), 0)
             }
-            MentionElement::LocalKey(k) => Place::Key(k.path.clone(), k.key.clone()),
+            MentionElement::LocalKey(k) => Place::Key(k.path.clone(), index.folded_local_key(k)),
             other => Place::Whole(other.to_value().to_string()),
         };
         placed.push((list, place, e, at));
@@ -491,7 +493,7 @@ pub(crate) fn anchor_changes(
                     )
                 }),
         );
-        keyed(el, shift)
+        keyed(el, shift, index)
     };
     let before = side(b, &bi, Some((file, marker_line)));
     let after = side(a, &ai, None);

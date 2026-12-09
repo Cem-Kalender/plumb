@@ -2081,7 +2081,9 @@ impl<'a> MentionIndex<'a> {
     /// 012 FR-020 (research R5): the local labels of document `di`: none in a register of any
     /// numbering; otherwise, for each numbering with `di` in its scope (one that only binds a
     /// region of `di` is read only inside it, where the binding wins, FR-022), the keys `di`
-    /// writes in a defining shape ([`crate::numbering::local_labels`]).
+    /// writes in a defining shape ([`crate::numbering::local_labels`]) outside every region a
+    /// numbering matching the key binds (such a block is a citation, FR-022, and defines no
+    /// label).
     fn locals_of(&self, di: usize) -> &[(usize, crate::numbering::LocalLabel)] {
         self.locals[di].get_or_init(|| {
             let doc = &self.parsed.documents[di];
@@ -2092,11 +2094,22 @@ impl<'a> MentionIndex<'a> {
             let Some(content) = self.corpus.files().get(&doc.path) else {
                 return out;
             };
+            // FR-020, FR-022: a defining block inside a region a numbering matching its key
+            // binds is a citation there and defines no label.
+            let bound = |key: &str, at: usize| {
+                if self.bindings.is_empty() {
+                    return false;
+                }
+                let matching: Vec<usize> = (0..self.numberings.len())
+                    .filter(|&k| self.numberings[k].matcher.match_at(key, 0).is_some())
+                    .collect();
+                self.bindings.read_at(di, at, &matching).is_some()
+            };
             for (k, n) in self.numberings.iter().enumerate() {
                 crate::work::step(1);
                 if self.num_membership.contains(di, k) {
                     out.extend(
-                        crate::numbering::local_labels(n, doc, content)
+                        crate::numbering::local_labels(n, doc, content, bound)
                             .into_iter()
                             .map(|l| (k, l)),
                     );
@@ -2115,6 +2128,21 @@ impl<'a> MentionIndex<'a> {
             .binary_search_by(|(lk, l)| (*lk, l.folded_key.as_str()).cmp(&(k, folded.as_str())))
             .ok()
             .map(|i| &locals[i].1)
+    }
+
+    /// A `local_keys` element's key as compared: folded (ASCII-lowercased) when one of its
+    /// numberings has `case = "ignore"`, as written otherwise (the identity of the label in
+    /// `mention_changes`, 012 FR-004).
+    pub(crate) fn folded_local_key(&self, k: &LocalKey) -> String {
+        let ignore = self.numberings.iter().any(|n| {
+            n.numbering.case == crate::schema::CaseRule::Ignore
+                && k.numberings.contains(&n.numbering.name)
+        });
+        if ignore {
+            k.key.to_ascii_lowercase()
+        } else {
+            k.key.clone()
+        }
     }
 
     fn is_local(&self, di: usize, k: usize, key: &str) -> bool {

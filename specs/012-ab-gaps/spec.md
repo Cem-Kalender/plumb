@@ -496,7 +496,9 @@ entry restores every citation; the opposite error cost the trial over 130 reject
   006's definition rule (`numbering::defined_key`: the rendered text, trimmed, starts with a
   match of n's pattern followed by a token boundary; emphasis and a code span around the key are
   fine), K compared under n's case rule. The numbering's `forms` and `sections` do not apply (they
-  restrict registers).
+  restrict registers). A block that lies inside a region a numbering whose pattern matches K
+  binds (008 `binds`) defines no label: there K is a citation (FR-022), so it cannot make a
+  label for the rest of the document (build review 012-us3-1 L1, row K25).
   Replaces: 006 FR-033's resolution for an occurrence of a local label in its document (it was
   a defined, ambiguous or undefined citation by the registers whose numbering has the document in
   scope; FR-021 makes it none), with 006 FR-034/FR-036's listing of such undefined citations and
@@ -565,6 +567,7 @@ in-memory variants stating their change.
 | K22 | `notes/trace.md` (`note-trace`, no register): a trace matrix with header `\| Decision \| Status \|` and rows `\| B1 \| done \|`, `\| B2 \| open \|`; then `binds = ["doc:note-trace"]` on `dec` | without `binds`: no key mention of `B1`, `B2` in `note-trace`; `local_keys` lists both (one occurrence each) and the text line says to bind the document in `binds`; with `binds`: both key mentions of `reg-dec`, no `local_keys` entry for `note-trace` |
 | K23 | K1 without K2's "see B2"; `plumb related note-plan` | `Signals.mentioned` has no pair `note-plan`–`reg-dec` (0.1.9: the `B1` key mentions paired them, `excluded.mentioned`); K18's vocabulary rule unchanged |
 | K24 | K2's `note-plan` ("- B1. Gather data", "after B1 we merge", "see B2"); `plumb impact reg-dec` and `plumb requirements note-plan` | `requirements`' `mentions`: exactly one, the key mention `note-plan` → `reg-dec` with text `B2`; `impact`'s `mentions`: of `note-plan` only that one (other documents' mentions, such as K15's `note-other`, unchanged); no `B1` occurrence of `note-plan` in either (0.1.9: also its two `B1` occurrences, at the item's and the paragraph's lines; observed) |
+| K25 | `binds = ["doc:note-plan#later"]` on `dec`; "Also B3." in `note-plan` outside `#later`, "- B3. Bound step" inside it | `B3` is no local label of `note-plan` (its only defining block is bound): both `B3` key mentions of `reg-dec` (inside by the binding, outside as 0.1.9); `local_keys` of `note-plan` only `B1` (2 occurrences) |
 
 ### US4: other files a path can name; markers in rows; naming the meant file
 

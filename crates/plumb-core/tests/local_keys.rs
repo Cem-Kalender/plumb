@@ -1,4 +1,4 @@
-//! 012 T024 (US3; spec FR-020–FR-024, rows K1–K17, K19, K20, K22, K24; data-model.md
+//! 012 T024 (US3; spec FR-020–FR-024, rows K1–K17, K19, K20, K22, K24, K25; data-model.md
 //! `LocalKey`; research R5): one test per row of the spec's US3 table, named after the row, on
 //! in-memory copies of `tests/fixtures/ab012-keys` (the variants built here as its README lists
 //! them; every added file is one the fixture's `[corpus]` includes). Every expectation is written
@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 
 use common::{corpus_from_files, fixture_dir, layered_files};
 use plumb_core::Corpus;
+use plumb_core::edit::anchor::{AnchorRequest, anchor};
 use plumb_core::impact::{ImpactRequest, impact};
 use plumb_core::mentions::{MentionsRequest, mentions};
 use plumb_core::requirements::{RequirementsRequest, requirements};
@@ -590,4 +591,74 @@ fn k11_binds_wins_inside_a_bound_section() {
         local_keys_of(&r, "notes/plan.md"),
         [local("notes/plan.md", "note-plan", "B1", 8, 2)]
     );
+}
+
+/// K25 (FR-020, FR-022; build review 012-us3-1 L1): a defining block inside a region a matching
+/// numbering binds defines no local label. With `binds = ["doc:note-plan#later"]`,
+/// "- B3. Bound step" inside `#later` is a key mention (the binding), and "Also B3." outside it is
+/// no label occurrence: B3 is no local label of `note-plan`, so it is read as 0.1.9 reads it, a
+/// key mention of `reg-dec`. `B1` (defined outside the region) stays a label.
+#[test]
+fn k25_defining_block_in_a_bound_region_defines_no_label() {
+    let c = Fx::base()
+        .append(
+            "notes/plan.md",
+            "\nAlso B3.\n\n## Later\n<!-- plumb:anchor later -->\n\n- B3. Bound step\n",
+        )
+        .dec("binds = [\"doc:note-plan#later\"]\n")
+        .corpus();
+    let r = run(&c);
+    assert_eq!(
+        keys_in(&r, "notes/plan.md"),
+        [key(13, 20, "B2"), key(15, 6, "B3"), key(20, 3, "B3")]
+    );
+    assert_eq!(
+        local_keys_of(&r, "notes/plan.md"),
+        [local("notes/plan.md", "note-plan", "B1", 8, 2)]
+    );
+}
+
+/// Build review 012-us3-1 N2 (FR-004, FR-023): under `case = "ignore"` a local key's place in
+/// `mention_changes` is its folded key, so a label whose first defining block changes case is
+/// one changed element, not removed + added. Anchoring `## Later` binds it (`binds =
+/// ["doc:note-plan#later"]`, K25): its "- b1." item stops defining the label, whose first block
+/// becomes "- B1. Gather data" (key `b1` → `B1`, line 10 → 15).
+#[test]
+fn local_key_recased_by_an_anchor_is_changed() {
+    let c = Fx::base()
+        .plan_block("## Later\n\n- b1. Early step\n\n## Rest\n\n- B1. Gather data\n")
+        .dec("case = \"ignore\"\nbinds = [\"doc:note-plan#later\"]\n")
+        .corpus();
+    assert_eq!(
+        local_keys_of(&run(&c), "notes/plan.md"),
+        [local("notes/plan.md", "note-plan", "b1", 10, 3)]
+    );
+    let run = anchor(
+        &c,
+        &AnchorRequest {
+            scope: "note-plan",
+            heading: "Later",
+            ..AnchorRequest::default()
+        },
+    );
+    assert!(run.result.refused.is_none(), "{:?}", run.result.refused);
+    let r = serde_json::to_value(&run.result).unwrap()["mention_changes"].clone();
+    let of = |side: &str| -> Vec<Value> {
+        r[side]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["list"] == "local_keys")
+            .cloned()
+            .collect()
+    };
+    assert_eq!(of("added"), Vec::<Value>::new(), "{r}");
+    assert_eq!(of("removed"), Vec::<Value>::new(), "{r}");
+    let changed = of("changed");
+    assert_eq!(changed.len(), 1, "{r}");
+    assert_eq!(
+        (&changed[0]["before"]["key"], &changed[0]["after"]["key"]),
+        (&json!("b1"), &json!("B1"))
+    );
+    assert_eq!(changed[0]["after"]["line"], json!(15));
 }

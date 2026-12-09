@@ -92,7 +92,7 @@ forbid = true
 # terms = "uses-term"      # term mentions (needs [terms]); suggested type
 # quiet_terms = ["Batch"]  # declared terms whose mentions are not reported (needs terms)
 
-# 012 US3 (spec FR-020–FR-025, rows K1–K24): a key written in a defining shape (a top-level
+# 012 US3 (spec FR-020–FR-025, rows K1–K25): a key written in a defining shape (a top-level
 # non-header table row, a top-level list item, a heading of level 2–6) of a document that is a
 # register of no numbering is that document's own label, and no occurrence of it there is a
 # citation. The example schema plus one `note` type, the numberings `dec` (defined by the table

@@ -315,7 +315,7 @@ fn k12_k13_validate_exit_codes() {
 /// FR-025: the guide states the local-label rule in each numbering's section.
 #[test]
 fn guide_states_the_local_label_rule_per_numbering() {
-    const RULE: &str = "- Own labels: in a document that is a register of no numbering, a key that starts a table row (not a header row), a top-level list item or a heading of level 2 to 6 is that document's own label, and no occurrence of it in that document is a citation (`plumb mentions` lists it in `local_keys`); to cite this numbering's keys there, bind the document in `binds`.";
+    const RULE: &str = "- Own labels: in a document that is a register of no numbering and in this numbering's scope, a key that starts a top-level table row (not a header row), a top-level list item or a heading of level 2 to 6 is that document's own label, and no occurrence of it in that document is a citation (`plumb mentions` lists it in `local_keys`); to cite this numbering's keys there, bind the document in `binds`.";
     let (_t, kb) = project(&[]);
     let out = kb.join("guide.md");
     let o = plumb(&kb, false, &["guide", "--out", out.to_str().unwrap()]);

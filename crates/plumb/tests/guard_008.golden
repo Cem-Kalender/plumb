@@ -81,13 +81,13 @@ entries	graph	0	123860e554daf94f
 entries	mentions --all	0	06a00970e8c85b1d
 entries	status	0	ad56fb07c5a05380
 entries	lock	0	b705219dd3724b14
-entries	guide	0	8c4a871769d30941
+entries	guide	0	42a1f83a3ca6a22e
 entries-errors	validate	1	1865cbadf8c67a1a
 entries-errors	graph	1	80add9782dd727cc
 entries-errors	mentions --all	0	87f9a556a7addcd1
 entries-errors	status	0	c92377b07e9b9900
 entries-errors	lock	1	eae6957e26c49f9d
-entries-errors	guide	0	8c4a871769d30941
+entries-errors	guide	0	42a1f83a3ca6a22e
 escalate-s5/base	validate	0	0fcdde4a5f7d231c
 escalate-s5/base	graph	0	40c64aff80444985
 escalate-s5/base	mentions --all	0	849013941fda8eca
@@ -369,7 +369,7 @@ numbering	graph	1	8ca0564ea758ccfd
 numbering	mentions --all	0	9e93ae1e618d8cf9
 numbering	status	0	74005d4dfb92b340
 numbering	lock	1	ce851c5d575ee509
-numbering	guide	0	8c3169ab5d120aae
+numbering	guide	0	c31ca63d0b5416d0
 numbering-schema-errors/empty-scope	validate	3	6eed775497967280
 numbering-schema-errors/empty-scope	graph	3	f3ffc7a3f6c19c46
 numbering-schema-errors/empty-scope	mentions --all	3	b0dc0caf2e587ed3
@@ -435,13 +435,13 @@ numbering-schema-errors/unknown-register	graph	1	74c706520375c68c
 numbering-schema-errors/unknown-register	mentions --all	0	849013941fda8eca
 numbering-schema-errors/unknown-register	status	0	ece0d218ef38ab74
 numbering-schema-errors/unknown-register	lock	1	6edf47da21f1bb31
-numbering-schema-errors/unknown-register	guide	0	108b75f368c084a4
+numbering-schema-errors/unknown-register	guide	0	7f35d5ff5c479df0
 onboarding	validate	0	8d69cd828ec810e5
 onboarding	graph	0	30a7dca9f46ec8e8
 onboarding	mentions --all	0	d036be4a444caeb6
 onboarding	status	0	592a143f121c5070
 onboarding	lock	0	48961b804087e03a
-onboarding	guide	0	6b52ffdc2edb1f61
+onboarding	guide	0	2b82e615393f7972
 ordinary-links	validate	1	f6e841372f8752bc
 ordinary-links	graph	1	57b8cdeb7aba656a
 ordinary-links	mentions --all	0	b139e7db38bfc25c
@@ -489,19 +489,19 @@ register-precision	graph	0	b8996df7e5238d21
 register-precision	mentions --all	0	ed31ab31a9a96d58
 register-precision	status	0	14d804db005dc800
 register-precision	lock	0	b10b89ccf8fa5203
-register-precision	guide	0	4231ee41c271edcc
+register-precision	guide	0	da0ebb328701e9cc
 register-precision-errors	validate	1	9b8687ac8299abe0
 register-precision-errors	graph	1	91c1d9a23f6ceaad
 register-precision-errors	mentions --all	0	d68d241a8ae63cfb
 register-precision-errors	status	0	a6854572ecb074d4
 register-precision-errors	lock	1	879a2fc39c98959e
-register-precision-errors	guide	0	2915fa465bfe9a84
+register-precision-errors	guide	0	bfaa68a7b055e56c
 register-precision-titles	validate	0	734c4a260cbaf40a
 register-precision-titles	graph	0	eac8f9a541f28d37
 register-precision-titles	mentions --all	0	0bed7c1a09fefaee
 register-precision-titles	status	0	dc68f39b10786f18
 register-precision-titles	lock	0	bb70ed5840f5485b
-register-precision-titles	guide	0	4832207e50a42653
+register-precision-titles	guide	0	4b50486d9c41f7de
 renames	validate	0	13a554f035c6f093
 renames	graph	0	d34b14adf77a1ea6
 renames	mentions --all	0	03dcf7b7b9e01b37

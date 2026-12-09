@@ -138,7 +138,9 @@ a `[mentions] names` source carries, or remove the entry"), `suggestion` the clo
 (document, numbering, folded key) → key as written at its first defining block, that block's
 line. Only for documents that are a register of no numbering and numberings with the document
 in their scope (a numbering that only binds a region of the document reads its keys there by the
-binding rule, FR-022, so it has no labels there).
+binding rule, FR-022, so it has no labels there). A defining block inside a region a numbering
+matching its key binds defines no label (it is a citation there, FR-022; spec FR-020, row K25):
+the first defining block outside every such region is the label's block.
 
 ### `LocalKey` (`MentionsResult.local_keys`, FR-023)
 
