@@ -641,7 +641,8 @@ fn s22_rename_hint_checked_for_every_rewritten_reference() {
         files.insert("plumb.lock".to_string(), lock);
         corpus_from_files(&files)
     };
-    let deleted = |c: &Corpus| -> Vec<Value> {
+    // `new_line`: the marker's line in `notes/new.md` (the S5 variant's frontmatter adds 3).
+    let deleted = |c: &Corpus, new_line: u64| -> Vec<Value> {
         let v = run_validate(c);
         let d = findings(&v, "ref.deleted-target");
         assert_eq!(d.len(), 2, "{v}");
@@ -649,16 +650,16 @@ fn s22_rename_hint_checked_for_every_rewritten_reference() {
             d.iter()
                 .map(|f| (f["path"].as_str().unwrap(), f["line"].as_u64().unwrap()))
                 .collect::<Vec<_>>(),
-            [(FERRY, 8), ("notes/new.md", 13)],
+            [(FERRY, 8), ("notes/new.md", new_line)],
             "{v}"
         );
         d
     };
-    for f in deleted(&build(Fx::s5())) {
+    for f in deleted(&build(Fx::s5()), 13) {
         assert!(f.get("suggestion").is_none(), "{f}");
     }
     // Positive control: with `note-old` not superseded, both suggest the rename.
-    for f in deleted(&build(Fx::base())) {
+    for f in deleted(&build(Fx::base()), 10) {
         assert_eq!(
             f["suggestion"], "plumb rename-id note-mid#scope note-old#scope",
             "{f}"

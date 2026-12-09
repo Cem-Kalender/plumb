@@ -12,7 +12,8 @@ use crate::schema::Schema;
 
 /// FR-052: every hard reference (a graph edge) from A to a superseded node T is `ref.superseded`
 /// at the reference's declaration, value T's address, the message naming T's replacements and
-/// the suggestion the first replacement a reference from A may name: the slot check
+/// the suggestion the first replacement outside A's document that a reference from A may name:
+/// the slot check
 /// (`suggest::Checker::finalize`) rejects a replacement that is itself superseded, so applying
 /// the suggestion never causes another `ref.superseded` there (R14's local rule). Exempt: a
 /// reference whose own type has `replaces = true`, a superseded A, and an A that is, or lies
@@ -63,7 +64,14 @@ pub fn check(parsed: &Parsed, schema: &Schema, out: &mut Vec<Pending>) {
         out.push(
             Pending::new(
                 issue.at(&loc.path),
-                Hint::FirstOf(by.iter().map(|a| a.as_str().to_string()).collect()),
+                // A replacement inside the source's own document adds nothing a reader of the
+                // source lacks: removing the reference is the fix (review 012-us6-2 N1).
+                Hint::FirstOf(
+                    by.iter()
+                        .filter(|a| a.doc_id() != source.doc_id())
+                        .map(|a| a.as_str().to_string())
+                        .collect(),
+                ),
             )
             .in_slot(Slot::Target {
                 doc: doc_of.get(source.doc_id()).copied(),
