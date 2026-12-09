@@ -2926,8 +2926,9 @@ impl<'a> MentionIndex<'a> {
             // 012 FR-012 (research R4, review 012-us2-1): quietness is per value. A quiet value
             // competes at this length, consuming its text and reporting nothing, where one of its
             // own carriers is in scope for this document or carries the item the length
-            // resolved to (ambiguous included); a non-quiet value of the same length is
-            // unaffected by it.
+            // resolved to (ambiguous included). It then wins over every non-quiet value of the
+            // same length, even one of the same item (a quiet `code` value and a non-quiet title
+            // that name one merged section): nothing is reported for the text.
             let quiet = group.iter().any(|m| m.1.quiet) && {
                 let item = resolved.as_ref().and_then(|a| self.item_of(a));
                 group.iter().any(|m| {

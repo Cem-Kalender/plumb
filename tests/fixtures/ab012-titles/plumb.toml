@@ -92,7 +92,7 @@ forbid = true
 # terms = "uses-term"      # term mentions (needs [terms]); suggested type
 # quiet_terms = ["Batch"]  # declared terms whose mentions are not reported (needs terms)
 
-# 012 US2 (spec FR-010–FR-014, rows H1–H23): heading titles that cannot flood the corpus with
+# 012 US2 (spec FR-010–FR-014, rows H1–H24): heading titles that cannot flood the corpus with
 # name mentions. The example schema plus one `note` type, the numbering `dec` (defined by the
 # headings of the register `reg-dec`) and `[mentions]` (the last table: the row tests append
 # `quiet_names` to it). N = 9 documents with usable IDs (notes/a.md … notes/h.md and

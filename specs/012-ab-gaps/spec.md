@@ -413,7 +413,10 @@ common status in `title_name` (FR-013), its added mentions in `mention_changes` 
   where its value matches and at least one of its carriers is in scope for the mentioning
   document, it competes as a name match of that length (leftmost-longest, 006 FR-033's tie
   order) and, when it wins, consumes its text and is reported nowhere, whether its in-scope
-  carriers would make it a mention (one) or ambiguous (several). So no shorter name, term or key
+  carriers would make it a mention (one) or ambiguous (several). At equal length it wins over
+  every non-quiet value matching the same text, even a non-quiet value of the same item (a quiet
+  `code` value and a non-quiet title that name one merged section): the text is consumed and
+  reported nowhere. So no shorter name, term or key
   inside it is reported (H21, H22); a non-quiet ambiguous name keeps 008's rule (a shorter match
   inside it is tried). Schema errors (exit 3):
   not a list of strings or an entry empty after whitespace collapsing (`invalid-value`), the key
@@ -468,7 +471,7 @@ defining shape (Terms), which US3 would make a local label.
 | H16 | `quiet_names = ["Layout", "Layout"]` | schema error `duplicate-quiet-name`, exit 3 |
 | H17 | `quiet_names = ["Layuot", "Nope"]` | two findings `quiet-name.unknown` at the line of `quiet_names`: `Layuot` with suggestion `Layout` (`hints::closest`: distance 2, 3·2 ≤ 6), `Nope` with none (no carried value within distance: `Scope` is 2 away, 3·2 > 4); exit 1 |
 | H18 | `quiet_names = "Layout"`, `[1]`, `[""]`, `["  "]` | schema error `invalid-value`, exit 3 |
-| H19 | `plumb anchor note-a Layout --dry-run` in H10's corpus before `Layout` is anchored | `title_name` {`Layout`, `carries_name: true`, `headings: 1`, `documents: 4`, `scanned: 9`, `common: true`}; text has the `quiet_names` line |
+| H19 | `plumb anchor note-a Layout --dry-run` in H10's corpus before `Layout` is anchored | `title_name` {`Layout`, `carries_name: true`, `headings: 1`, `documents: 4`, `scanned: 9`, `common: true`, `quiet_names: ["Layout"]`}; text has the `quiet_names` line |
 | H20 | `plumb mentions notes/c.md` on the base (`note-c` holds no open mention of `Layout`) / on the H20 variant (one) | not listed / listed with corpus-wide D and N (5, 9) |
 | H21 | heading entry `case = "ignore"`; quiet name `Night fares` (title of `note-a#night-fares`) and title `Fares` of `note-b#fares`; text "Night fares" in `note-c` | no mention of either inside "Night fares" (the quiet match consumes it) |
 | H22 | heading entry `case = "ignore"`; quiet name `Night fares` carried by `code` of both `note-d` and `note-e` (ambiguous), title `Fares` of `note-b#fares`; text "Night fares" in `note-c` | no mention of `note-b#fares` inside "Night fares" (the ambiguous quiet match consumes it); `ambiguous_names` still lists `Night fares` with `note-d`, `note-e` |
