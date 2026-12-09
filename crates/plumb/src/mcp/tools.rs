@@ -1394,9 +1394,14 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
                 "The anchor call was refused: see `result.refused` (its `hint`, or the command per heading in `candidates`), then call anchor again.".into(),
                 None,
             ),
+            "anchor" if r["dry_run"] == true && r["already_anchored"] == true => (
+                "none",
+                "Dry run: the heading is already anchored; `result.address` is the section's address and nothing would be written.".into(),
+                None,
+            ),
             "anchor" if r["dry_run"] == true => (
                 "none",
-                "Dry run: nothing was written. Read `result.mention_changes` (every mention the anchor would add, remove or change); if the heading is not yet anchored, call anchor again without `dry_run` to write the marker.".into(),
+                "Dry run: nothing was written. Read `result.mention_changes` (every mention the anchor would add, remove or change), then call anchor again without `dry_run` to write the marker.".into(),
                 None,
             ),
             "anchor" if r["created"] == true => (

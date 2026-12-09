@@ -68,6 +68,10 @@
           "description": "`false` when the heading was already anchored (nothing written), on refusal, or with\n`--dry-run` (012 FR-005).",
           "type": "boolean"
         },
+        "already_anchored": {
+          "description": "012 FR-006 (review 012-us1-1): `true` when the heading already had its anchor (FR-003:\nreported, nothing written), dry run or not; `false` for a new anchor (written or, with\n`--dry-run`, planned) and on refusal. Always present.",
+          "type": "boolean"
+        },
         "dry_run": {
           "description": "012 FR-005: `true` with `--dry-run`; omitted when false.",
           "type": "boolean"
@@ -104,7 +108,8 @@
       },
       "required": [
         "address",
-        "created"
+        "created",
+        "already_anchored"
       ]
     },
     "RelPath": {

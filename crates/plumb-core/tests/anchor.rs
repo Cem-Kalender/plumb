@@ -129,6 +129,7 @@ fn check(id: &str) -> Outcome {
         assert!(o.run.plan.is_empty(), "{id}: a refusal writes nothing");
         assert_eq!(got["address"], Value::Null, "{id}: address");
         assert_eq!(got["created"], false, "{id}: created");
+        assert_eq!(got["already_anchored"], false, "{id}: already_anchored");
         assert!(
             got.get("path").is_none() && got.get("line").is_none(),
             "{id}"

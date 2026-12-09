@@ -3,6 +3,7 @@
   "path": "notes/ferry.md",
   "line": 11,
   "created": false,
+  "already_anchored": false,
   "dry_run": true,
   "mention_changes": {
     "added": [

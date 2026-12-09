@@ -5,7 +5,8 @@ Exit codes unchanged: 0 success, 1 refused or findings, 3 schema errors, 5 input
 ## `plumb anchor <scope> <heading> [--line <n>] [--anchor <name>] [--dry-run]`
 
 `--dry-run`: plan, validate and report; write nothing. MCP `anchor` gains `dry_run` (boolean,
-optional).
+optional). The first text line's choice ("anchored", "would anchor", "already anchored") is the
+JSON's `created`, `dry_run` and `already_anchored` (spec FR-006).
 
 Text output (created or dry run; `<verb>` is `anchored` or `would anchor`). The example is one
 run: row D15 on `ab012-anchor` (`names = [{ headings = true }]`; the four occurrences under

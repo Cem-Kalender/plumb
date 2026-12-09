@@ -974,13 +974,33 @@ fn d20_dry_run_of_an_anchored_heading_reports_nothing() {
     assert!(run.plan.is_empty());
     let r = result(&run);
     assert_eq!(
-        (&r["address"], &r["created"], &r["dry_run"], &r["line"]),
+        (
+            &r["address"],
+            &r["created"],
+            &r["already_anchored"],
+            &r["dry_run"],
+            &r["line"]
+        ),
         (
             &json!("note-ferry#fares"),
             &json!(false),
             &json!(true),
+            &json!(true),
             &json!(16)
         )
+    );
+    // Review 012-us1-1: the JSON itself tells a dry run on a new heading from one on an
+    // anchored heading (the text's "would anchor" versus "already anchored").
+    let new = result(&anchor(
+        &c,
+        &AnchorRequest {
+            dry_run: true,
+            ..request("note-ferry", "Crossing")
+        },
+    ));
+    assert_eq!(
+        (&new["created"], &new["already_anchored"], &new["dry_run"]),
+        (&json!(false), &json!(false), &json!(true))
     );
     let m = report(&run);
     assert_eq!(

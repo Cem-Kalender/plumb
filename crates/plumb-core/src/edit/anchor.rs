@@ -71,14 +71,13 @@ pub struct AnchorResult {
     /// `false` when the heading was already anchored (nothing written), on refusal, or with
     /// `--dry-run` (012 FR-005).
     pub created: bool,
+    /// 012 FR-006 (review 012-us1-1): `true` when the heading already had its anchor (FR-003:
+    /// reported, nothing written), dry run or not; `false` for a new anchor (written or, with
+    /// `--dry-run`, planned) and on refusal. Always present.
+    pub already_anchored: bool,
     /// 012 FR-005: `true` with `--dry-run`; omitted when false.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dry_run: bool,
-    /// The heading was already anchored (FR-003): for the text output's first line; not in
-    /// JSON (`created: false` without `dry_run` says it there).
-    #[serde(skip)]
-    #[cfg_attr(feature = "json-schema", schemars(skip))]
-    pub existing: bool,
     /// Why nothing was written (absent on success).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub refused: Option<AnchorRefusal>,
@@ -528,7 +527,7 @@ fn plan(
                 line: Some(s.anchor_line),
                 created: false,
                 dry_run: req.dry_run,
-                existing: true,
+                already_anchored: true,
                 refused: None,
                 // 012 FR-004: an existing anchor changes nothing.
                 mention_changes: Some(Default::default()),
@@ -673,7 +672,7 @@ fn plan(
             line: Some(marker_line),
             created: !req.dry_run,
             dry_run: req.dry_run,
-            existing: false,
+            already_anchored: false,
             refused: None,
             mention_changes: Some(report.changes),
             notlinks_problems: Vec::new(),

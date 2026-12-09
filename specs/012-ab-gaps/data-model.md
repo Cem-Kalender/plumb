@@ -30,6 +30,7 @@ A mention record `(from, to, text)` of `plumb.notlinks` **applies** to an occurr
 
 | Member | Type | Rule |
 |---|---|---|
+| `already_anchored` | bool | FR-006: `true` when the heading already had its anchor (dry run or not), `false` for a new anchor and on refusal; always present |
 | `dry_run` | bool | `true` with `--dry-run`; omitted when false |
 | `mention_changes` | `MentionChanges` | present whenever not refused (FR-004) |
 | `title_name` | `TitleName` | US2 FR-013: with `{ headings = true }`, a created or dry-run new anchor only |

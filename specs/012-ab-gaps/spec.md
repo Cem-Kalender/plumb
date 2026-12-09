@@ -277,7 +277,8 @@ state.
   Replaces: none (010 FR-007's result gains members).
 - **FR-005** `--dry-run` (CLI) and `dry_run: true` (MCP): plan, validate and report exactly as
   the write would, write nothing; the result has `created: false`, `dry_run: true`, the address
-  and marker line the write would give. Refusals are the same as without it.
+  and marker line the write would give, and `already_anchored` (FR-006). Refusals are the same
+  as without it.
 - **FR-006** The text output of `plumb anchor` adds, after the anchored line: the count line
   (always, zeros included, built from `mention_changes.counts`); one `added:` line per (list,
   mentioned item, kind, status) group of added occurrences, with its count and its number of
@@ -286,7 +287,10 @@ state.
   only in `source` and the commands built from it; `counts.moved`: moves are counted, not
   listed). An already anchored heading prints its 0.1.9 line, then the count line
   with zeros: `Mention changes: 0 added, 0 removed, 0 changed`. JSON carries every element
-  (contracts/cli.md uses the same wording).
+  (contracts/cli.md uses the same wording), and whatever the text tells: the result's
+  `already_anchored` (always present) is `true` when the heading already had its anchor (dry
+  run or not; the text's "already anchored" line), `false` for a new anchor (written, or with
+  `--dry-run` the text's "would anchor" line) and on refusal (review 012-us1-1, Principle IV).
 - **FR-007** `plumb anchor` reads `plumb.notlinks` as an advisory reader (006 FR-025 (b)): a
   malformed line makes the result incomplete (`complete: false`, a `notlinks_problems` entry),
   the exit code and the write unchanged (exit 0 when the marker is written or the heading is
@@ -361,8 +365,8 @@ base without the `## Crossing` occurrence of `note-quay`, so the only text `note
 | D16 | D15 plus `note-pier` with frontmatter `code: Crossing` (`names` includes `code`); `note-quay`'s "Crossing" before the anchor are name mentions of `note-pier` | after: `removed` holds the 3 `note-pier` mentions (`note-quay`'s two and the text of `note-ferry`'s own `## Crossing` heading, which `scan_document` scans before the anchor); `added` holds 2 `ambiguous_names` elements for the value `Crossing` (fields `#heading` and `code`, as `mentions --all` lists them after the write); counts `removed` 3 |
 | D17 | the base (no records): `note-quay` cites `B1` and `B2`, `note-ferry` cites `B2` under `## Crossing`; `plumb anchor reg-dec Log` | `changed`: exactly those 3 key mentions, each target `reg-dec` → `reg-dec#log`, status `unlinked` both; none is a move (the target differs), so each has a `changed:` line; `added`, `removed` empty; `counts.changed` 3, `counts.moved` 0 |
 | D18 | D18 variant: `note-quay` declares `see-also reg-dec#rules` and cites `B1`, `B2` (`linked`: the reference names a node inside the target `reg-dec`); anchor `Log` | `changed`: `note-quay`'s `B1` and `B2`, target `reg-dec` → `reg-dec#log`, status `linked` → `unlinked` (`reg-dec#rules` is not inside `reg-dec#log`); `note-ferry`'s `B2` as in D17; none is a move (the target differs); `counts.changed` 3, `counts.moved` 0 |
-| D19 | D15 with `--dry-run` | file bytes unchanged; `created: false`, `dry_run: true`, address `note-ferry#crossing`, the line the marker would have; `mention_changes` equal to D15's (`counts.changed` 4, `counts.moved` 4) |
-| D20 | `plumb anchor note-ferry Fares --dry-run` (already anchored) | `created: false`, `dry_run: true`, `mention_changes` with empty lists, exit 0 |
+| D19 | D15 with `--dry-run` | file bytes unchanged; `created: false`, `already_anchored: false`, `dry_run: true`, address `note-ferry#crossing`, the line the marker would have; `mention_changes` equal to D15's (`counts.changed` 4, `counts.moved` 4) |
+| D20 | `plumb anchor note-ferry Fares --dry-run` (already anchored) | `created: false`, `already_anchored: true` (D19's is `false`: the JSON differs where the text says "already anchored" versus "would anchor"), `dry_run: true`, `mention_changes` with empty lists, exit 0 |
 | D21 | D21 variant (two `## Crossing` in `note-ferry`); `plumb anchor note-ferry Crossing` | `anchor.ambiguous-heading`, exit 1, no `mention_changes` member |
 | D22 | D22 variant; `dec` with `sections = ["reg-dec#log"]` (before: `numbering.unknown-section`, no definitions, so the register's own rows are undefined citations too); `reg-dec` has `B1`, `B2` rows under `## Log` and a `B3` row under `## Pending` after it; `note-quay` cites `B1`, `B2`, `B3`; anchor `Log` | `removed`: the 4 undefined citations `B1`, `B2` of `note-quay` and of `reg-dec`'s rows; `added`: 2 key mentions `note-quay` → `reg-dec#log`; `changed`: the 2 undefined `B3` (in `note-quay` and `reg-dec`'s `## Pending` row), `hint` [] → [`B1`, `B2`], source unchanged, so changed but not moved; `counts.added.unlinked` 2, `counts.removed` 4, `counts.changed` 2, `counts.moved` 0 |
 | D23 | D1 with a malformed line in `plumb.notlinks` | marker written, exit 0, `complete: false`, `notlinks_problems` lists the line, `mention_changes` present |
@@ -794,7 +798,7 @@ S10, S11 and S16 run on in-memory variants adding the row's references (S7: `sup
 
 ### Cross-cutting
 
-- **FR-060** Every new JSON member is additive (format 1): `mention_changes`, `dry_run`,
+- **FR-060** Every new JSON member is additive (format 1): `mention_changes`, `already_anchored`, `dry_run`,
   `title_name`, `notlinks_problems` (anchor); `common_names`, `local_keys`, `config.quiet_names`,
   `UnusedMarker.paths`, `Mention.generated`, `Mention.other_candidates` (mentions); `generated`
   and `other_candidates` (review lines), `generated` (segments); `superseded_by` (impact,

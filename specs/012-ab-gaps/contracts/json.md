@@ -16,6 +16,7 @@ with `"..."`, line numbers as pinned by T008's fixture. State after US2: `title_
   "path": "notes/ferry.md",
   "line": 11,
   "created": false,
+  "already_anchored": false,
   "dry_run": true,
   "mention_changes": {
     "added": [
@@ -51,7 +52,9 @@ the example the four pairs under `## Crossing` differ only in `source` (`note-fe
 or `common_names`: the report
 leaves out those corpus-wide aggregates (spec FR-004). A malformed `plumb.notlinks` line:
 `notlinks_problems` lists it and the envelope's `complete` is `false`, exit unchanged.
-`dry_run` omitted when false; `mention_changes` absent on refusal; `title_name` absent unless
+`already_anchored` always present: `true` when the heading already had its anchor (nothing
+written, dry run or not), `false` for a new anchor and on refusal (spec FR-006, review
+012-us1-1). `dry_run` omitted when false; `mention_changes` absent on refusal; `title_name` absent unless
 `{ headings = true }` and a new anchor (created or dry run); `notlinks_problems` omitted when
 empty.
 

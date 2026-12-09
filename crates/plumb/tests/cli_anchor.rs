@@ -124,7 +124,7 @@ fn a01_text_and_json() {
     assert_eq!(
         json_of(&o),
         envelope(json!({"address": "policy-retention#retention-periods",
-            "path": "policies/retention.md", "line": 12, "created": true, "mention_changes": no_changes()}))
+            "path": "policies/retention.md", "line": 12, "created": true, "already_anchored": false, "mention_changes": no_changes()}))
     );
 }
 
@@ -143,7 +143,7 @@ fn a02_text_and_json() {
     assert_eq!(
         json_of(&o),
         envelope(json!({"address": "policy-retention#retention",
-            "path": "policies/retention.md", "line": 16, "created": false, "mention_changes": no_changes()}))
+            "path": "policies/retention.md", "line": 16, "created": false, "already_anchored": true, "mention_changes": no_changes()}))
     );
     assert_eq!(read(&kb, RETENTION), original, "nothing written");
 }
@@ -167,11 +167,13 @@ fn a06_text_and_json() {
     assert!(hint.as_str().is_some_and(|h| !h.is_empty()));
     assert_eq!(
         v,
-        envelope(json!({"address": null, "created": false, "refused": {
+        envelope(
+            json!({"address": null, "created": false, "already_anchored": false, "refused": {
             "rule": "anchor.ambiguous-heading", "path": "policies/retention.md", "line": 25,
             "value": "Exceptions", "hint": hint, "candidates": [
                 {"line": 25, "command": "plumb anchor --line 25 -- policy-retention Exceptions"},
-                {"line": 29, "command": "plumb anchor --line 29 -- policy-retention Exceptions"}]}}))
+                {"line": 29, "command": "plumb anchor --line 29 -- policy-retention Exceptions"}]}})
+        )
     );
     assert_eq!(read(&kb, RETENTION), original, "nothing written");
 }
@@ -195,9 +197,11 @@ fn a12_text_and_json() {
     assert_eq!(o.code, 1);
     assert_eq!(
         json_of(&o),
-        envelope(json!({"address": null, "created": false, "refused": {
+        envelope(
+            json!({"address": null, "created": false, "already_anchored": false, "refused": {
             "rule": "anchor.name-required", "path": "policies/retention.md", "line": 46,
-            "value": "Überprüfung", "hint": hint, "candidates": []}}))
+            "value": "Überprüfung", "hint": hint, "candidates": []}})
+        )
     );
     assert_eq!(read(&kb, RETENTION), original, "nothing written");
 

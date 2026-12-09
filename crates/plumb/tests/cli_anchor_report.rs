@@ -222,7 +222,7 @@ fn d20_dry_run_of_an_anchored_heading() {
     assert_eq!(
         json_of(&o)["result"],
         json!({"address": "note-ferry#fares", "path": FERRY, "line": 16, "created": false,
-               "dry_run": true, "mention_changes": empty})
+               "already_anchored": true, "dry_run": true, "mention_changes": empty})
     );
     let o = plumb(&kb, false, &["anchor", "note-ferry", "Fares", "--dry-run"]);
     assert_eq!(
@@ -233,6 +233,24 @@ fn d20_dry_run_of_an_anchored_heading() {
     assert_eq!(
         o.stdout,
         "already anchored: note-ferry#fares\nMention changes: 0 added, 0 removed, 0 changed\n"
+    );
+    // Review 012-us1-1: the JSON says it too, dry run or not; a new heading's dry run says
+    // `already_anchored: false`.
+    let o = plumb(&kb, true, &["anchor", "note-ferry", "Fares"]);
+    let r = &json_of(&o)["result"];
+    assert_eq!(
+        (&r["created"], &r["already_anchored"]),
+        (&json!(false), &json!(true))
+    );
+    let o = plumb(
+        &kb,
+        true,
+        &["anchor", "note-ferry", "Crossing", "--dry-run"],
+    );
+    let r = &json_of(&o)["result"];
+    assert_eq!(
+        (&r["created"], &r["already_anchored"], &r["dry_run"]),
+        (&json!(false), &json!(false), &json!(true))
     );
     assert_eq!(snapshot(&kb), before);
 }
@@ -368,6 +386,18 @@ fn d24_mcp_dry_run_equals_the_cli() {
     ));
     assert_eq!(sc["result"], cli["result"]);
     assert_eq!(snapshot(&kb), before, "dry_run writes nothing");
+    // Review 012-us1-1: the next-step sentence follows `already_anchored`.
+    let msg = sc["guidance"]["message"].as_str().unwrap().to_string();
+    assert!(msg.contains("without `dry_run`"), "{msg}");
+    let r = mcp_anchor(
+        tmp.path(),
+        json!({"scope": "note-ferry", "heading": "Fares", "dry_run": true}),
+    );
+    let sc = &r["structuredContent"];
+    assert_eq!(sc["result"]["already_anchored"], true, "{r}");
+    let other = sc["guidance"]["message"].as_str().unwrap();
+    assert!(other.contains("already anchored"), "{other}");
+    assert_ne!(other, msg);
 }
 
 /// D9–D11 through the CLI: the record is written from the containing document, a second one is

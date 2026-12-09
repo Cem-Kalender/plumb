@@ -948,7 +948,7 @@ pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult) -> Vec<String> {
     };
     if r.created {
         lines.push(format!("anchored {}{at}", esc(address)));
-    } else if r.dry_run && !r.existing {
+    } else if r.dry_run && !r.already_anchored {
         lines.push(format!("would anchor {}{at}", esc(address)));
     } else {
         lines.push(format!("already anchored: {}", esc(address)));
@@ -1140,6 +1140,12 @@ fn changed_text(
     };
     let (b, a) = (before.to_value(), after.to_value());
     let mut members = differing_members(before, after);
+    // The commands and the marker follow from the other members; named only when nothing
+    // else differs (review 012-us1-1: never a bare place).
+    let commands = members
+        .iter()
+        .any(|m| m == "link_command" || m == "notlink_command");
+    let marker = members.iter().any(|m| m == "marker");
     members.retain(|m| !["link_command", "notlink_command", "marker"].contains(&m.as_str()));
     // The mentioned item and the status first, unlabelled.
     members.sort_by_key(|m| match m.as_str() {
@@ -1159,7 +1165,13 @@ fn changed_text(
         })
         .collect();
     if parts.is_empty() {
-        place
+        let what = match (commands, marker) {
+            (true, true) => "commands and marker changed",
+            (true, false) => "commands changed",
+            (false, true) => "marker changed",
+            (false, false) => "changed",
+        };
+        format!("{place} {what}")
     } else {
         format!("{place} {}", parts.join(", "))
     }
@@ -2035,5 +2047,51 @@ mod tests {
         let line = finding_line(&f);
         assert!(!line.contains('\n'), "{line}");
         assert!(line.ends_with("; see b.md:2, c\\td.md:3"), "{line}");
+    }
+
+    /// Review 012-us1-1 nit: a changed pair that differs only in its commands or its marker
+    /// still says what changed, never just the place.
+    #[test]
+    fn changed_text_names_commands_or_marker_when_nothing_else_differs() {
+        use plumb_core::mention_changes::MentionElement;
+        use plumb_core::mentions::{Mention, MentionKind, MentionStatus};
+        let addr = |s: &str| plumb_core::model::Address::parse(s).unwrap();
+        let m = |link: &str, marker: &str| {
+            MentionElement::Mention(Mention {
+                path: RelPath::new("notes/a.md").unwrap(),
+                line: 3,
+                column: 5,
+                source: addr("note-a"),
+                target: addr("note-b"),
+                kind: MentionKind::Address,
+                text: "note-b".into(),
+                status: MentionStatus::Unlinked,
+                ref_type: None,
+                link_command: link.into(),
+                marker: marker.into(),
+                notlink_command: "plumb notlink x".into(),
+            })
+        };
+        assert_eq!(
+            changed_text(
+                &m("plumb link a", "<!-- m -->"),
+                &m("plumb link b", "<!-- m -->")
+            ),
+            "notes/a.md:3:5 note-b commands changed"
+        );
+        assert_eq!(
+            changed_text(
+                &m("plumb link a", "<!-- m -->"),
+                &m("plumb link a", "<!-- n -->")
+            ),
+            "notes/a.md:3:5 note-b marker changed"
+        );
+        assert_eq!(
+            changed_text(
+                &m("plumb link a", "<!-- m -->"),
+                &m("plumb link b", "<!-- n -->")
+            ),
+            "notes/a.md:3:5 note-b commands and marker changed"
+        );
     }
 }
