@@ -17,9 +17,10 @@ on:
     branches: [main]
   pull_request:
 
+# Superseded pull-request runs are cancelled; every push to main runs (its own group per commit).
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 
 env:
   RUST_VERSION: "1.100.0"
@@ -102,12 +103,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' || github.head_ref == 'ci-lean' }}
-      # Valgrind's packages and gungraun-runner, kept so every run counts with the same tools.
+      # Valgrind's packages and gungraun-runner, kept per runner image so every run counts with the
+      # same tools and `dpkg -i` never downgrades the image's own packages.
+      - id: image
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4.3.0
         id: tools
         with:
           path: ~/tools
-          key: bench-tools-ubuntu-24.04-gungraun-${{ env.GUNGRAUN_RUNNER_VERSION }}
+          key: bench-tools-${{ steps.image.outputs.version }}-gungraun-${{ env.GUNGRAUN_RUNNER_VERSION }}
       - name: Valgrind and gungraun-runner
         run: |
           if [ "${{ steps.tools.outputs.cache-hit }}" != true ]; then
@@ -224,7 +228,7 @@ jobs:
             tests/fixtures/hooks/stdin/post-edit.json > "$RUNNER_TEMP/post-edit.json"
           timed 800 0 "$scen" hook claude post-edit < "$RUNNER_TEMP/post-edit.json"
           timed 8000 0 "$ment" mentions
-          rule="$(sed -n 's/^id: //p' "$(ls "$ment"/rules/*.md | head -1)")"
+          rule="$(sed -n 's/^id: //p' "$(find "$ment/rules" -name '*.md' -print -quit)")"
           timed 800 0 "$ment" related "$rule"
           # One MCP round trip: initialize, then `tools/call status`.
           printf '%s\n' \

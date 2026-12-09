@@ -1051,8 +1051,8 @@ benchmark function.
 - **Cases** (`crates/plumb-core/benches/instructions.rs`, `crates/plumb-related/benches/instructions.rs`):
   the ten essential paths, on corpora of ~200 files (the view 500), seed 1. Instruction counts of
   linear code scale with the corpus, so a regression shows in the same proportion; a new
-  super-linear term shows weaker than at 2,000 files, which the nightly run and the smoke job
-  cover.
+  super-linear term shows about 10x weaker than at 2,000 files. Only the advisory smoke job runs
+  these paths at 2,000 files, and it warns above 4x the budget; this is an accepted risk.
 - **Rayon counted**: each argument first makes the global rayon pool one thread, the current
   one (`use_current_thread`), so all work runs on the benchmark's thread.
 - **`--cache-sim=no`**: the gate reads `ir` only.
@@ -1067,7 +1067,8 @@ benchmark function.
 - **Nightly** (`benches/nightly.rs` in both crates; `.github/workflows/nightly.yml`): cycle
   detection, `stale` with passed-on texts, coverage, the reference profile, the 1,500-decision
   apply, the emphasis-line register and `sections`, at 2,000 files, each compared with the
-  previous night's counts (3% `ir`).
+  previous night's counts (3% `ir`). The counts are saved even after a failure, so a regression
+  fails one night and then becomes the reference; steps under 3% per night are not flagged.
 - **Wall clock is never gated** (Principle VI): the CI job `smoke` runs `validate`, `view`,
   `status`, `impact --changed`, the post-edit hook, `mentions`, `related <id>` and one MCP
   round trip on generated 2,000-file corpora with a non-LTO release build and prints each time,

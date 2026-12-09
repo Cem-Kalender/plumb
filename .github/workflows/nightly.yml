@@ -84,11 +84,13 @@ jobs:
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
       - uses: Swatinem/rust-cache@v2.9.3
+      - id: image
+        run: echo "version=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4.3.0
         id: tools
         with:
           path: ~/tools
-          key: bench-tools-ubuntu-24.04-gungraun-${{ env.GUNGRAUN_RUNNER_VERSION }}
+          key: bench-tools-${{ steps.image.outputs.version }}-gungraun-${{ env.GUNGRAUN_RUNNER_VERSION }}
       - name: Valgrind and gungraun-runner
         run: |
           if [ "${{ steps.tools.outputs.cache-hit }}" != true ]; then
