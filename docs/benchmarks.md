@@ -1037,3 +1037,122 @@ JSON). The same method with the 0.1.8 binary (median of 15, load 3.6–4.9) for 
 | `plumb validate` | 80.2 ms (75.9–88.6) | 81.2 ms | 2 s |
 
 Result: **pass**. Every command is within its budget and within run-to-run noise of 0.1.8.
+
+## 0.1.10 gaps (012)
+
+### T048 — Polish: gungraun cases and wall clock (2026-12-09)
+
+**New gungraun cases** (`crates/plumb-core/benches/instructions.rs`, spec 012 FR-009, FR-062,
+research R12). Each case's comment names its budget class. The `anchor_*` arguments assert their
+affected set |A| once in setup, through `AnchorRun::affected`, which is not part of the JSON
+result. Single-file class (200 ms) while 10·|A| ≤ the number of documents, corpus class (2 s)
+above that:
+
+| Case | Corpus (built in the argument) | Class |
+|------|--------------------------------|-------|
+| `anchor_2000` (existing, now asserted) | `with_mentions(1, 2000)`, `## Retention window` appended to `rule-access-access-0293`; \|A\| = 2 | single-file |
+| `anchor_2000_titles` | `with_mentions(1, 1999)` plus `rule-harbour-clearance-2000` (2,000 documents), `names = ["code", { headings = true }]`, its `## Harbour clearance window` written in 199 other documents; \|A\| = 200, the bound | single-file |
+| `anchor_2000_whole` | the same corpus and rule, numbering `hc` with `binds = ["doc:rule-harbour-clearance-2000#harbour-clearance-window"]` (FR-009 (a)); \|A\| = 2,000 | corpus |
+| `anchor_2000_hub` | the same corpus and rule, its ID written in every other document (FR-009 (b)); \|A\| = 2,000 | corpus |
+| `mentions_full_local_keys` | `onboarding(1, 2000)`, a table of local labels (`B1`, `B2`, `ADR-1`) and a paragraph citing them appended to 30% of the files that are no register; `plumb mentions --all` as a whole run (at least 500 `local_keys`, asserted) | corpus |
+| `paths_other_candidates` | the `resolution_paths` corpus plus 25 files `policies/<t>` sharing the path of a target `<t>` that the `policies/` path indexes write from the corpus root; `plumb mentions --all` (at least 25 mentions with `other_candidates`, asserted) | corpus |
+| `validate_superseded` | `generate(1, 2000)` locked, `[ref_types.supersedes]` (soft, `replaces = true`) and 500 `supersedes` markers, each naming the first `requires` target of the next file that has one (so `ref.superseded` findings and their suggestion check are counted, asserted) | corpus |
+
+Valgrind does not run on macOS, the reference machine. There, `cargo bench --no-run -p
+plumb-core -p plumb-related` builds every case, and the setups were run once as a test with
+their assertions. The instruction counts, the 3% `ir` gate on the existing cases (`mentions_full`,
+the post-edit benches, `validate`, `crates/plumb-related/benches`) and the baselines of the new
+cases come from the CI `bench-gate` job (Linux), as in earlier releases. The merge base has no
+new case, so the first run records it.
+
+**Wall clock.** Release binaries at 2,000 files on disk: 0.1.9 (main at c1d5710, `base`) and
+this branch (`head`), alternated in every round (the order reversed every other round). There
+were 15 rounds after a dropped warm-up. Each cell gives the median and the minimum in
+parentheses. A command that writes runs on a fresh APFS clone each time, and the copy is not
+timed. Apple M5 Pro, 18 cores, rustc 1.100.0, load average 7–10 from other work on the machine:
+`plumb validate`, 80 ms at load 4 in 011's T027, took 168–171 ms here. Corpora:
+
+- `wm`: `plumb-fixtures generate --seed 1 --files 2000 --mentions` (locked).
+- The corpora of the new gungraun cases, written to disk from the same builders: `titles`,
+  `whole`, `hub`, `local_keys`, `other_candidates` and `superseded`.
+
+Arguments:
+
+- `anchor`: `rule-access-access-0293 'Retention window'` on `wm` with the heading appended, and
+  `rule-harbour-clearance-2000 'Harbour clearance window'` on the harbour corpora.
+- `notlink` and `link`: the first line of `mentions --review`.
+- `rename-id`: of that rule.
+- `adopt rule 'rules/raw-*.md'`: 50 files without frontmatter.
+- `init`: on a copy without `plumb.toml`.
+- `notlink --prune`: after one record.
+- `mentions --apply`: 200 accepts as `see-also`, including the per-file durable flush, which
+  006 FR-063 excludes from the budget.
+- The hooks: an edit of `rules/access-tax-0331.md` after the lock.
+
+0.1.9 has no `--dry-run` and rejects `replaces`, so those rows have no `base`.
+
+The four `anchor` cases, measured again on their own with the three variants alternated (15
+rounds, load average 7–8):
+
+| Command | \|A\| | base | head | head `--dry-run` | Budget |
+|---------|-----:|------|------|------------------|--------|
+| `anchor` (`anchor_2000`'s case) | 2 | 175.9 ms (153.5) | 180.6 ms (158.2) | 173.0 ms (157.1) | 200 ms |
+| `anchor` (`anchor_2000_titles`'s case) | 200 | 176.7 ms (149.0) | 206.0 ms (189.0) | 193.0 ms (185.6) | 200 ms |
+| `anchor` (`anchor_2000_whole`'s case) | 2,000 | 179.6 ms (145.6) | 343.0 ms (321.9) | 328.3 ms (304.1) | 2 s |
+| `anchor` (`anchor_2000_hub`'s case) | 2,000 | 178.3 ms (155.3) | 503.0 ms (472.0) | 498.7 ms (453.1) | 2 s |
+
+Every command of FR-062 (15 alternated rounds, load average 9–10):
+
+| Command | Class | base | head | Budget |
+|---------|-------|------|------|--------|
+| `notlink <from> <to>` | single-file | 173.2 ms (104.4) | 173.1 ms (109.3) | 200 ms |
+| `link` | single-file | 177.5 ms (156.1) | 184.7 ms (159.0) | 200 ms |
+| `new rule --title …` | single-file | 118.9 ms (103.7) | 120.2 ms (102.8) | 200 ms |
+| `impact rule-access-access-0293` | single-file | 169.0 ms (128.9) | 178.9 ms (142.6) | 200 ms |
+| `requirements rule-access-access-0293` | single-file | 106.3 ms (98.3) | 106.5 ms (96.4) | 200 ms |
+| `impact` of a superseded target (`superseded`, rerun) | single-file | — | 125.8 ms (116.2) | 200 ms |
+| `requirements` of a source with `ref.superseded` (`superseded`, rerun) | single-file | — | 100.0 ms (96.0) | 200 ms |
+| `related rule-access-access-0293` | single-file | 256.0 ms (210.4) | 311.8 ms (204.8) | 200 ms |
+| `hook claude post-edit` | single-file | 205.3 ms (127.5) | 200.1 ms (144.1) | 200 ms |
+| `rename-id` | corpus | 277.2 ms (217.7) | 260.1 ms (201.6) | 2 s |
+| `adopt` (50 files) | corpus | 286.3 ms (256.4) | 287.8 ms (262.5) | 2 s |
+| `plugin` | corpus | 37.2 ms (26.0) | 38.6 ms (26.5) | 2 s |
+| `guide` | corpus | 11.1 ms (8.8) | 10.9 ms (9.7) | 2 s |
+| `init` | corpus | 77.0 ms (61.9) | 75.6 ms (64.2) | 2 s |
+| `notlink --prune` | corpus | 196.0 ms (175.4) | 189.4 ms (166.8) | 2 s |
+| `mentions` | corpus | 238.7 ms (173.7) | 243.3 ms (173.8) | 2 s |
+| `mentions --all` | corpus | 197.1 ms (170.9) | 194.2 ms (173.9) | 2 s |
+| `mentions --review` | corpus | 190.4 ms (161.1) | 200.8 ms (161.8) | 2 s |
+| `mentions --apply` (200 accepts, flush included) | corpus | 678.3 ms (620.4) | 703.0 ms (597.6) | 2 s |
+| `mentions --all` (`local_keys` corpus) | corpus | 215.8 ms (159.3) | 214.8 ms (150.0) | 2 s |
+| `mentions --all` (`other_candidates` corpus) | corpus | 205.6 ms (160.3) | 228.0 ms (156.5) | 2 s |
+| `validate` | corpus | 168.0 ms (132.9) | 171.4 ms (142.5) | 2 s |
+| `validate` (`superseded` corpus, 500 `replaces` references) | corpus | — | 191.9 ms (165.2) | 2 s |
+| `check` | corpus | 215.6 ms (147.6) | 214.3 ms (154.6) | 2 s |
+| `status` | corpus | 233.9 ms (188.4) | 241.5 ms (195.7) | 2 s |
+| `lock` | corpus | 200.1 ms (156.1) | 222.2 ms (151.0) | 2 s |
+| `--format json graph` | corpus | 173.6 ms (130.7) | 179.1 ms (137.3) | 2 s |
+| `sections` | corpus | 253.0 ms (208.3) | 260.9 ms (219.2) | 2 s |
+| `related --all` | corpus | 367.1 ms (321.2) | 361.7 ms (327.6) | 2 s |
+| `hook claude stop` | corpus | 177.3 ms (143.1) | 178.2 ms (148.2) | 2 s |
+| `view` | corpus | 711.2 ms (654.8) | 707.5 ms (626.4) | 2 s (004 FR-035) |
+
+A second alternated run of the single-file commands at the same load gave `related <id>` 269.7
+ms (190.7) base and 283.9 ms (186.7) head, and the post-edit hook 223.2 ms (126.9) base and 180.2
+ms (135.4) head. In fixed order (one command after another, not alternated), `anchor --dry-run`
+showed about 50 ms more than `anchor` on this machine; alternated, the two take the same time.
+That difference was a position artifact.
+
+Results:
+
+- **Corpus class: pass.** Every corpus command is far within 2 s. The whole-corpus `anchor`
+  cases take 343 ms and 503 ms: the report scans every document twice.
+- **Single-file class at load 7–10.** Head equals base within noise for every command except
+  `anchor` at the 10% bound, which costs the report:
+  - `anchor` with |A| = 200: about +30 ms in the median and +40 ms in the minimum (189 ms;
+    `--dry-run` 186 ms). The minimum is under 200 ms; the median is at the budget at this load
+    (FR-009 estimated about +43 ms, about 180 ms at the bound).
+  - `anchor` with a small A: base's time (+5 ms).
+  - `related <id>` and the post-edit hook: base's times. They are near or over 200 ms at load
+    9–10 in both releases (011 measured them at 167 ms and 140 ms at load 4).
+- No new cost appears where the 012 features are not used.

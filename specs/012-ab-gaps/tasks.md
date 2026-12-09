@@ -587,7 +587,7 @@ after it passes.
 
 ## Phase 9: Polish & cross-cutting
 
-- [ ] T048 [P] Benchmarks (research R12): `crates/plumb-core/benches/instructions.rs`, each
+- [X] T048 [P] Benchmarks (research R12): `crates/plumb-core/benches/instructions.rs`, each
   bench's header comment naming its class and, for `anchor`, its |A| (asserted once in setup;
   spec FR-009's boundary: single-file while A holds at most 10% of the documents, 200 at
   2,000):
