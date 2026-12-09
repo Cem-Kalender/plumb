@@ -610,7 +610,7 @@ after it passes.
   `notlink --prune`, `mentions` (listing, `--all`, `--review`, `--apply` with the durable flush
   excluded as 006 FR-063 decided), `validate`, `check`, `status`, `lock`, `graph`, `sections`,
   `related --all`, the stop hook, `view` (unchanged from 004 FR-035).
-- [ ] T049 [P] `crates/plumb/tests/determinism.rs` `sweep_012` (research R13): shuffled file
+- [X] T049 [P] `crates/plumb/tests/determinism.rs` `sweep_012` (research R13): shuffled file
   order, 1 and 8 threads, byte-identical (FR-062).
 - [ ] T050 [P] `CHANGELOG.md` `## 0.1.10` (FR-061: containment and its upgrade effect, the anchor
   report and `--dry-run`, title uniqueness and the 008 rows H4/H5 it replaces, common names and
