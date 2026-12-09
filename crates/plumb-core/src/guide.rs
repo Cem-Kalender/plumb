@@ -47,12 +47,25 @@ pub struct GuideResult {
 
 /// 012 FR-042: `generated.file` when `path` (relative to the corpus root) is a corpus file of
 /// `schema` matching `[corpus] generated`; read from the schema's globs only, no corpus read.
-pub fn generated_target(schema: &Schema, path: &str) -> Option<crate::edit::Refusal> {
+/// `named_by_user`: the path came from `--out` (the fix then names another `--out`); otherwise
+/// it is [`DEFAULT_PATH`] and the fix says how to write the guide anyway.
+pub fn generated_target(
+    schema: &Schema,
+    path: &str,
+    named_by_user: bool,
+) -> Option<crate::edit::Refusal> {
     let rel = crate::model::RelPath::new(path).ok()?;
     let corpus_file = crate::scope::CorpusPatterns::compile(&schema.corpus)
         .is_ok_and(|p| p.contains(rel.as_str()));
     (corpus_file && crate::generated_globs(schema).is_match(rel.as_str())).then(|| {
-        let mut r = crate::edit::generated_file(&rel, "choose another --out");
+        let fix = if named_by_user {
+            "choose another --out".to_string()
+        } else {
+            format!(
+                "pass --out with a path that is not generated, or remove the glob matching {rel} from [corpus] generated"
+            )
+        };
+        let mut r = crate::edit::generated_file(&rel, &fix);
         r.message =
             format!("{rel} is a generated file ([corpus] generated): plumb never writes into it");
         r

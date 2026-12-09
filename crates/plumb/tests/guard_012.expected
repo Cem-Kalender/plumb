@@ -43,7 +43,8 @@
 #     element changes outcome (guard_012_paths: no `path` line).
 # (e) US4, plumb comments after a table row's last cell: none in any fixture.
 # (f) `generated`, `quiet_names` and `replaces` are new keys: no existing fixture uses them, so
-#     US5, US6 and FR-012 change no existing output.
+#     US5, US6 and FR-012 change no guarded run. (US5's init draft question, FR-046, changes the
+#     agent-ready init goldens, which are not guard pairs.)
 # (g) `related --all` on the related fixtures (followups-paths, followups-terms, semantic-anchor,
 #     semantic-gold, semantic-related): no record newly dismissing by containment (a), no
 #     `{ headings = true }` (b), no local label (c), no suffix-selecting marker (d): no pair
@@ -105,3 +106,4 @@ checked-in	US1
 checked-in	US2
 checked-in	US3
 checked-in	US4
+checked-in	US5

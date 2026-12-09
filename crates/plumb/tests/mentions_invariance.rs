@@ -273,7 +273,7 @@ fn inject(dir: &Path) -> (BTreeMap<String, String>, usize) {
                         == Some(e.text.as_str())
             })
         });
-        // 012 FR-044: a marker in a generated file is the finding `generated.marker` (a
+        // 012 FR-043: a marker in a generated file is the finding `generated.marker` (a
         // regeneration drops it), so generated files get none.
         if !untouched || !current || corpus.is_generated(&d.path) {
             continue;

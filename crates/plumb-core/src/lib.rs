@@ -132,7 +132,9 @@ pub struct Corpus {
     pub input_errors: Vec<InputError>,
     /// 012 FR-040: `schema.corpus.generated` compiled once, at the first
     /// [`Corpus::is_generated`] (the schema is set before files are read).
-    generated: std::sync::OnceLock<globset::GlobSet>,
+    /// With the corpus domain (`[corpus]` include/exclude), so a path outside the corpus is
+    /// never generated.
+    generated: std::sync::OnceLock<(globset::GlobSet, Option<scope::CorpusPatterns>)>,
 }
 
 /// 012 FR-040: the `[corpus] generated` globs of `schema` compiled as one set (`[corpus]`
@@ -167,17 +169,26 @@ impl Corpus {
         }
     }
 
-    /// 012 FR-040 (data-model.md `CorpusDef.generated`): whether the corpus file at `path`
-    /// matches a `[corpus] generated` glob (`[corpus]` syntax: `*` does not cross `/`, as
-    /// `scope::CompiledScope`). The globs are compiled once; a glob the schema check rejects
-    /// never reaches here (an invalid one would match nothing).
+    /// 012 FR-040 (data-model.md `CorpusDef.generated`): whether `path` is a corpus file
+    /// matching a `[corpus] generated` glob (`[corpus]` syntax: `*` does not cross `/`, as
+    /// `scope::CompiledScope`). A corpus file is one read into this corpus or, for a file a
+    /// writer is about to create (`plumb new`), a path in the corpus domain (`[corpus]` include
+    /// and exclude, `scope::CorpusPatterns::contains`); any other path is never generated. The
+    /// globs are compiled once; a glob the schema check rejects never reaches here (an invalid
+    /// one would match nothing).
     pub fn is_generated(&self, path: &model::RelPath) -> bool {
         if self.schema.corpus.generated.is_empty() {
             return false;
         }
-        self.generated
-            .get_or_init(|| generated_globs(&self.schema))
-            .is_match(path.as_str())
+        let (generated, domain) = self.generated.get_or_init(|| {
+            (
+                generated_globs(&self.schema),
+                scope::CorpusPatterns::compile(&self.schema.corpus).ok(),
+            )
+        });
+        generated.is_match(path.as_str())
+            && (self.files.contains_key(path)
+                || domain.as_ref().is_some_and(|d| d.contains(path.as_str())))
     }
 
     /// Add a file; its content is normalized (see [`normalize`]).

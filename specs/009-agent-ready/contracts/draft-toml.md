@@ -9,7 +9,7 @@ comma-separated and in byte order. Glob entries are escaped as FR-009 describes.
 | Where | `description` | `draft` |
 |-------|---------------|---------|
 | header comment (first lines) | `# Draft written by \`plumb init\`. Decide every \`draft\` entry, edit the table, then delete the` / `# \`draft\` line. \`plumb validate\` lists the open ones; \`plumb skill onboard\` has the steps.` | — |
-| `[corpus]` | (none) | `Confirm the scope: exclude generated, vendored and throw-away files; keep the knowledge to keep consistent.`, followed by the sentences below |
+| `[corpus]` | (none) | `Confirm the scope: exclude vendored and throw-away files; list files another tool generates in [corpus] generated (read, never written by plumb); keep the knowledge to keep consistent.` (012 FR-046; 0.1.9 and earlier: `Confirm the scope: exclude generated, vendored and throw-away files; keep the knowledge to keep consistent.`), followed by the sentences below |
 | folder type, not cut | `Markdown files in \`<dir>\` (<n> files).` | `Say what these documents are and when to use this type; rename, merge with another type, or exclude the folder.` |
 | folder type, cut at `--depth` | `Markdown files in \`<dir>\` and below (<n> files).` | as above |
 | root type `doc` | `Markdown files in the repository root (<n> files).` | as above |

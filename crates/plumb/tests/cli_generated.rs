@@ -522,6 +522,35 @@ fn g20_guide_and_view_out_refused() {
     assert_eq!(tree(&kb), before);
 }
 
+/// G20, the default path: when `.claude/skills/plumb/SKILL.md` is a generated corpus file and no
+/// `--out` is given, `plumb guide` is refused and its fix does not name another `--out` as if
+/// one had been given: it says to pass `--out` or to un-declare the file.
+#[test]
+fn g20_guide_default_path_refused_with_a_fitting_fix() {
+    let (_t, kb) = project(
+        &[(
+            "plumb.toml",
+            "exclude = [\"README.md\", \"drafts/**\", \"**/.*/**\"]\ngenerated = [\"api/**\"]",
+            "exclude = [\"README.md\", \"drafts/**\"]\ngenerated = [\"api/**\", \".claude/**\"]",
+        )],
+        &[],
+    );
+    let before = tree(&kb);
+    let t = plumb(&kb, false, &["guide"]);
+    assert_eq!(t.code, 1, "{}{}", t.stdout, t.stderr);
+    assert_eq!(
+        t.stdout.trim_end(),
+        "plumb guide: refused: generated.file: .claude/skills/plumb/SKILL.md is a generated file ([corpus] generated): plumb never writes into it [.claude/skills/plumb/SKILL.md] — fix: pass --out with a path that is not generated, or remove the glob matching .claude/skills/plumb/SKILL.md from [corpus] generated"
+    );
+    assert_eq!(tree(&kb), before);
+    let j = plumb(&kb, true, &["guide"]);
+    assert_eq!(j.code, 1);
+    let r = json_of(&j)["result"]["refused"].clone();
+    assert_eq!(r["path"], ".claude/skills/plumb/SKILL.md", "{r}");
+    assert!(!r["fix"].as_str().unwrap().contains("another --out"), "{r}");
+    assert_eq!(tree(&kb), before);
+}
+
 /// MCP parity of `link` (G1): the tool's `structuredContent.result` equals the CLI's JSON
 /// result, exit 1, nothing written.
 #[test]

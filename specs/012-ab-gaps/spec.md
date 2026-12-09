@@ -718,6 +718,8 @@ writes into it and reports plumb markers in it.
   derived name).
 - **FR-046** `plumb init`'s draft `[corpus]` question names the `generated` setting; plumb never
   detects generated files or sets the key itself.
+  **Replaces** 009 contracts/draft-toml.md's `[corpus]` draft text ("exclude generated,
+  vendored and throw-away files"), amended there.
 
 Fixture `ab012-generated`, base files (every one): `plumb.toml` (`[corpus] generated =
 ["api/**"]`; doc types `api` with `dir = "api"` and `note` with `dir = "notes"`;

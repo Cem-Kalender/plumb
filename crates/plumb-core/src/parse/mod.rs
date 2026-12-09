@@ -13,7 +13,7 @@ use rayon::prelude::*;
 
 use self::frontmatter::{YamlNode, parse_frontmatter};
 use self::lines::LineIndex;
-use self::markdown::parse_markdown;
+use self::markdown::parse_markdown_with;
 use self::markers::MarkerKind;
 use self::sections::{RejectedAnchor, Section, build_sections};
 use crate::model::{Address, DocId, Location, RelPath};
@@ -339,7 +339,8 @@ pub fn parse_document_with(
     other_numberings: &[crate::numbering::CompiledNumbering<'_>],
 ) -> Document {
     let lines = LineIndex::new(content);
-    let md = parse_markdown(content, &lines);
+    // 012 US5 review nit 6: markers are collected only for `generated.marker`.
+    let md = parse_markdown_with(content, &lines, !schema.corpus.generated.is_empty());
     let mut issues = md.issues;
     let mut rejected_anchors = Vec::new();
     let sections = build_sections(&md.headings, md.len, &mut issues, &mut rejected_anchors);

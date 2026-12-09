@@ -2183,12 +2183,14 @@ mod tests {
     fn corpus_is_generated() {
         let text = EXAMPLE.replacen(
             "[corpus]\n",
-            "[corpus]\ngenerated = [\"api/*.md\", \"AGENTS.md\"]\n",
+            "[corpus]\ngenerated = [\"api/*.md\", \"AGENTS.md\", \"drafts/*.md\"]\n",
             1,
         );
         let c = crate::Corpus::new(parse_schema(&text).unwrap());
         let gen_ = |p: &str| c.is_generated(&crate::model::RelPath::new(p).unwrap());
         assert!(gen_("api/orders.md") && gen_("AGENTS.md"));
+        // US5 review nit 7: only a corpus path is generated (`drafts/**` is excluded).
+        assert!(!gen_("drafts/a.md"));
         assert!(!gen_("api/v1/orders.md") && !gen_("notes/AGENTS.md") && !gen_("notes/a.md"));
         let none = crate::Corpus::new(parse_schema(EXAMPLE).unwrap());
         assert!(!none.is_generated(&crate::model::RelPath::new("api/orders.md").unwrap()));

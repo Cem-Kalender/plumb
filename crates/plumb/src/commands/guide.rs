@@ -82,9 +82,10 @@ fn generate_target_refusal(
     resolved: Option<&Path>,
     canonical_root: &Path,
     path: &str,
+    named_by_user: bool,
 ) -> Option<plumb_core::edit::Refusal> {
     resolved?.strip_prefix(canonical_root).ok()?;
-    plumb_core::guide::generated_target(schema, path)
+    plumb_core::guide::generated_target(schema, path, named_by_user)
 }
 
 /// The command that regenerates the guide, as typed (for the out-of-date message).
@@ -149,7 +150,15 @@ pub fn run(
     // 012 FR-042: never write the guide into a generated corpus file (`--check` writes nothing
     // and is unchanged). The schema's globs only; no corpus read.
     let refused = (!check_only && link_in_default.is_none())
-        .then(|| generate_target_refusal(&schema, resolved.as_deref(), &canonical_root, &path))
+        .then(|| {
+            generate_target_refusal(
+                &schema,
+                resolved.as_deref(),
+                &canonical_root,
+                &path,
+                out_arg.is_some(),
+            )
+        })
         .flatten();
     if refused.is_some() {
         // Nothing is written.

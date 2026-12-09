@@ -90,6 +90,9 @@ pub struct ParsedMarkdown {
     /// well-formed, misplaced or malformed; not those inside plumb's managed block), as (line,
     /// the comment as written), in source order.
     pub plumb_markers: Vec<(u32, String)>,
+    /// Whether [`ParsedMarkdown::plumb_markers`] is collected: only when the schema declares
+    /// `[corpus] generated` (its only reader, `validate/generated.rs`); otherwise it stays empty.
+    pub collect_plumb_markers: bool,
 }
 
 /// 006 US6: an inline reference marker outside a heading (see [`ParsedMarkdown::inline_refs`]).
@@ -957,6 +960,16 @@ fn join_pieces(pieces: &[HtmlPiece]) -> (String, impl Fn(usize) -> usize + '_) {
 }
 
 pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
+    parse_markdown_with(src, lines, true)
+}
+
+/// [`parse_markdown`]; `collect_plumb_markers` false leaves `plumb_markers` empty (no
+/// `[corpus] generated`: nothing reads them).
+pub fn parse_markdown_with(
+    src: &str,
+    lines: &LineIndex,
+    collect_plumb_markers: bool,
+) -> ParsedMarkdown {
     let mut out = ParsedMarkdown {
         frontmatter: None,
         headings: Vec::new(),
@@ -969,6 +982,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         managed: None,
         inline_refs: Vec::new(),
         plumb_markers: Vec::new(),
+        collect_plumb_markers,
     };
     match managed_block(src) {
         Ok(m) => out.managed = m,
@@ -1190,7 +1204,7 @@ fn inline_html(
     for c in plumb_comments(html) {
         let line = lines.line(start + c.range.start);
         let raw = &html[c.range.clone()];
-        if !matches!(c.class, LineClass::NotPlumb) {
+        if out.collect_plumb_markers && !matches!(c.class, LineClass::NotPlumb) {
             out.plumb_markers.push((line, raw.to_string()));
         }
         match c.class {
@@ -1260,7 +1274,7 @@ fn html_block_markers(
     for c in found {
         let line = line_of(c.range.start);
         let raw = &text[c.range.clone()];
-        if !matches!(c.class, LineClass::NotPlumb) {
+        if out.collect_plumb_markers && !matches!(c.class, LineClass::NotPlumb) {
             out.plumb_markers.push((line, raw.to_string()));
         }
         match c.class {

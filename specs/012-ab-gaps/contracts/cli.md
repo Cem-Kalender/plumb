@@ -144,6 +144,11 @@ file it would write is a generated file:
 plumb guide: refused: generated.file: api/orders.md is a generated file ([corpus] generated): plumb never writes into it [api/orders.md] — fix: choose another --out
 ```
 
+Without `--out` (the default path `.claude/skills/plumb/SKILL.md` matched by `generated`), the fix
+reads `pass --out with a path that is not generated, or remove the glob matching
+.claude/skills/plumb/SKILL.md from [corpus] generated` (amended after the US5 review: no `--out`
+was given, so "another --out" did not fit).
+
 ## Post-edit hook
 
 For an edited generated file, the file's block starts with:
