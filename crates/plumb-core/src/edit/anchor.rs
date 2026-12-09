@@ -50,6 +50,9 @@ pub struct AnchorRequest<'a> {
     pub line: Option<u32>,
     /// `--anchor`: the anchor to use as given (FR-005).
     pub anchor: Option<&'a str>,
+    /// 012 FR-005 `--dry-run`: plan, validate and report exactly as the write would; the plan
+    /// is returned but the result says nothing was written (`created: false`, `dry_run: true`).
+    pub dry_run: bool,
 }
 
 /// data-model.md `AnchorResult` (contracts/json.md `anchor`).
@@ -65,11 +68,28 @@ pub struct AnchorResult {
     /// The anchor marker's line (absent on refusal).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub line: Option<u32>,
-    /// `false` when the heading was already anchored (nothing written) or on refusal.
+    /// `false` when the heading was already anchored (nothing written), on refusal, or with
+    /// `--dry-run` (012 FR-005).
     pub created: bool,
+    /// 012 FR-005: `true` with `--dry-run`; omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dry_run: bool,
+    /// The heading was already anchored (FR-003): for the text output's first line; not in
+    /// JSON (`created: false` without `dry_run` says it there).
+    #[serde(skip)]
+    #[cfg_attr(feature = "json-schema", schemars(skip))]
+    pub existing: bool,
     /// Why nothing was written (absent on success).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub refused: Option<AnchorRefusal>,
+    /// 012 FR-004: the mention changes of the write (empty lists for an existing anchor);
+    /// absent on refusal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mention_changes: Option<crate::mention_changes::MentionChanges>,
+    /// 012 FR-007: the problems of `plumb.notlinks` (a malformed line makes the run incomplete;
+    /// the exit code and the write are unchanged); omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
 }
 
 /// data-model.md `AnchorResult.refused`: the rule, the location (`null` for an argument that
@@ -131,12 +151,17 @@ pub fn anchor(corpus: &Corpus, req: &AnchorRequest<'_>) -> AnchorRun {
     }
     let parsed = corpus.parse();
     match plan(corpus, &parsed, req) {
-        Ok((result, plan)) => AnchorRun {
-            result,
-            plan,
-            complete: true,
-            errors: Vec::new(),
-        },
+        Ok((mut result, plan)) => {
+            // 012 FR-007: `plumb.notlinks` is read as an advisory reader.
+            let (problems, ok) = crate::notlinks::advisory_state(corpus);
+            result.notlinks_problems = problems;
+            AnchorRun {
+                result,
+                plan,
+                complete: ok,
+                errors: Vec::new(),
+            }
+        }
         Err(r) => AnchorRun {
             result: AnchorResult {
                 refused: Some(*r),
@@ -502,7 +527,12 @@ fn plan(
                 path: Some(path.clone()),
                 line: Some(s.anchor_line),
                 created: false,
+                dry_run: req.dry_run,
+                existing: true,
                 refused: None,
+                // 012 FR-004: an existing anchor changes nothing.
+                mention_changes: Some(Default::default()),
+                notlinks_problems: Vec::new(),
             },
             EditPlan::default(),
         ));
@@ -627,13 +657,26 @@ fn plan(
         ));
     }
     let address = format!("{id}#{name}");
+    // 012 FR-004: the mention changes of the write.
+    let report = crate::mention_changes::anchor_changes(
+        (corpus, parsed),
+        (&applied, &applied_parsed),
+        path,
+        marker_line,
+        &Address::parse(&address).expect("a valid anchor makes an address"),
+        h.text.as_deref(),
+    );
     Ok((
         AnchorResult {
             address: Some(address),
             path: Some(path.clone()),
             line: Some(marker_line),
-            created: true,
+            created: !req.dry_run,
+            dry_run: req.dry_run,
+            existing: false,
             refused: None,
+            mention_changes: Some(report.changes),
+            notlinks_problems: Vec::new(),
         },
         plan,
     ))

@@ -7,6 +7,9 @@
 //! - `plumb validate` after each success reports no new finding (SC-001);
 //! - an anchor created by the command is renamed by `rename-id` like any other (FR-008);
 //! - row A19 on disk: the inserted line ends with the file's CRLF.
+//!
+//! 012 T014: every success now ends with the mention report (spec FR-004, FR-006); on this
+//! fixture no anchored heading is mentioned, so it is the zero count line and empty lists.
 
 mod common;
 mod mcp_session;
@@ -43,6 +46,13 @@ fn json_of(o: &common::Output) -> Value {
 /// The envelope of an `anchor` run with `result`.
 fn envelope(result: Value) -> Value {
     json!({"plumb_format": 1, "command": "anchor", "complete": true, "result": result, "errors": []})
+}
+
+/// 012 FR-004: the `mention_changes` of an anchor nobody mentions (or an existing one).
+fn no_changes() -> Value {
+    json!({"added": [], "removed": [], "changed": [],
+        "counts": {"added": {"unlinked": 0, "linked": 0, "marked": 0, "dismissed": 0, "other": 0},
+                   "removed": 0, "changed": 0, "moved": 0}})
 }
 
 /// The validation findings of `kb` as (rule, path, value), sorted.
@@ -94,7 +104,7 @@ fn a01_text_and_json() {
     assert_eq!(o.code, 0, "{}{}", o.stdout, o.stderr);
     assert_eq!(
         o.stdout,
-        "anchored policy-retention#retention-periods (policies/retention.md:12)\n"
+        "anchored policy-retention#retention-periods (policies/retention.md:12)\nMention changes: 0 added, 0 removed, 0 changed\n"
     );
     assert_eq!(o.stderr, "");
     let text = String::from_utf8(read(&kb, RETENTION)).unwrap();
@@ -114,7 +124,7 @@ fn a01_text_and_json() {
     assert_eq!(
         json_of(&o),
         envelope(json!({"address": "policy-retention#retention-periods",
-            "path": "policies/retention.md", "line": 12, "created": true}))
+            "path": "policies/retention.md", "line": 12, "created": true, "mention_changes": no_changes()}))
     );
 }
 
@@ -124,13 +134,16 @@ fn a02_text_and_json() {
     let original = read(&kb, RETENTION);
     let o = plumb(&kb, false, &["anchor", "policy-retention", "Retention"]);
     assert_eq!(o.code, 0, "{}{}", o.stdout, o.stderr);
-    assert_eq!(o.stdout, "already anchored: policy-retention#retention\n");
+    assert_eq!(
+        o.stdout,
+        "already anchored: policy-retention#retention\nMention changes: 0 added, 0 removed, 0 changed\n"
+    );
     let o = plumb(&kb, true, &["anchor", "policy-retention", "Retention"]);
     assert_eq!(o.code, 0);
     assert_eq!(
         json_of(&o),
         envelope(json!({"address": "policy-retention#retention",
-            "path": "policies/retention.md", "line": 16, "created": false}))
+            "path": "policies/retention.md", "line": 16, "created": false, "mention_changes": no_changes()}))
     );
     assert_eq!(read(&kb, RETENTION), original, "nothing written");
 }
@@ -203,7 +216,7 @@ fn a12_text_and_json() {
     assert_eq!(o.code, 0, "{}{}", o.stdout, o.stderr);
     assert_eq!(
         o.stdout,
-        "anchored policy-retention#ueberpruefung (policies/retention.md:47)\n"
+        "anchored policy-retention#ueberpruefung (policies/retention.md:47)\nMention changes: 0 added, 0 removed, 0 changed\n"
     );
     no_new_finding(&before, &findings(&kb));
 }
@@ -267,7 +280,7 @@ fn a19_crlf_file_keeps_crlf() {
     assert_eq!(o.code, 0, "{}{}", o.stdout, o.stderr);
     assert_eq!(
         o.stdout,
-        "anchored policy-crlf#scope (policies/crlf.md:10)\n"
+        "anchored policy-crlf#scope (policies/crlf.md:10)\nMention changes: 0 added, 0 removed, 0 changed\n"
     );
     let want = "---\r\nid: policy-crlf\r\ntype: policy\r\ntitle: Line endings\r\n---\r\n\r\n\
                 # Line endings\r\n\r\n## Scope\r\n<!-- plumb:anchor scope -->\r\n\r\n\
@@ -300,7 +313,7 @@ fn rename_id_renames_a_created_anchor() {
     let o = plumb(&kb, false, &["anchor", "policy-retention", "Legal basis"]);
     assert_eq!(
         o.stdout,
-        "already anchored: policy-retention#legal-grounds\n"
+        "already anchored: policy-retention#legal-grounds\nMention changes: 0 added, 0 removed, 0 changed\n"
     );
 }
 
@@ -529,7 +542,7 @@ fn a15_small_max_len_cuts_the_name_and_its_suffix() {
     assert_eq!(o.code, 0, "{}{}", o.stdout, o.stderr);
     assert_eq!(
         o.stdout,
-        "anchored policy-retention#retentio-2 (policies/retention.md:51)\n"
+        "anchored policy-retention#retentio-2 (policies/retention.md:51)\nMention changes: 0 added, 0 removed, 0 changed\n"
     );
     assert_eq!(
         String::from_utf8(read(&kb, RETENTION))

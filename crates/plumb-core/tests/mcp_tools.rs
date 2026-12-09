@@ -326,14 +326,15 @@ fn expected_inputs() -> Value {
         },
         {
             "name": "anchor",
-            "description": "Gives a section an address: the heading with this text in the scope gets an anchor marker, its name derived from the heading text (or `anchor`). Call before linking to or from a section that has no anchor, instead of writing the marker by hand. An existing anchor is reported, never changed; when several headings in the scope have the text, the call is refused with one command per heading (`line`).",
+            "description": "Gives a section an address: the heading with this text in the scope gets an anchor marker, its name derived from the heading text (or `anchor`). Call before linking to or from a section that has no anchor, instead of writing the marker by hand. An existing anchor is reported, never changed; when several headings in the scope have the text, the call is refused with one command per heading (`line`). The result's `mention_changes` lists every mention the anchor adds, removes or changes; not-a-link decisions are kept.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "scope": {"type": "string", "description": "A corpus file path, a document ID or a section address `<id>#<anchor>` that contains the heading."},
                     "heading": {"type": "string", "description": "The heading text, byte for byte (a code span as its content)."},
                     "line": {"type": "integer", "minimum": 1, "description": "The line the heading starts on, when several headings in the scope have the text."},
-                    "anchor": {"type": "string", "description": "The anchor to use as given (needed when the heading has a letter or digit outside ASCII, or none at all)."}
+                    "anchor": {"type": "string", "description": "The anchor to use as given (needed when the heading has a letter or digit outside ASCII, or none at all)."},
+                    "dry_run": {"type": "boolean", "description": "Plan, validate and report the mention changes, but write nothing."}
                 },
                 "required": ["scope", "heading"],
                 "additionalProperties": false

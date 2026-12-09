@@ -286,13 +286,39 @@ one JSON line per record after a header line, sorted by key and deduplicated:
 The key is (`from`, `to`, `text`): the mentioning item, the mentioned item and the mention's
 text exactly as `plumb mentions` shows it (for a path mention the path as written). For an
 undefined citation `to` is `<numbering>:<key>`, for an unresolved path `path:` (0.1.7; 0.1.6
-reports such a record as malformed). A record
-applies while an unlinked mention with its key exists, whatever else changes in the mentioning
-item; the mention is then **dismissed**: not listed without `--all`, not shown by the hooks,
-`impact`, `requirements` or MCP, and not counted as unlinked by `status`. A record whose mention
-is gone (the text was removed, or a reference or mention marker now covers it) is **unused**:
-`plumb mentions --all` lists it in `unused_notlinks`, and `plumb notlink --prune` removes exactly
-the unused records. `plumb notlink` refuses a key that is not a current unlinked mention.
+reports such a record as malformed).
+
+A record **applies by containment** (0.1.10): it applies to every occurrence with its `text`
+whose mentioning item `from` contains (`from` itself, or a section or entry inside it) and whose
+mentioned item `to` contains (for an undefined citation or an unresolved path, `to` must be equal).
+So a decision survives every new anchor: after `plumb anchor` (or an anchor written by hand,
+`rename-id` of a section, a merge) the occurrence now in a section of `from`, or now naming a
+section or entry of `to`, is still covered; a section does not contain its sibling. An
+occurrence a record applies to, neither linked nor marked, is **dismissed**: not listed without
+`--all`, not shown by the hooks, `impact`, `requirements` or MCP, and not counted as unlinked by
+`status`. A record is **used** when it dismisses at least one current occurrence (two records
+applying to one occurrence are both used); otherwise it is **unused** (the text was removed, or a
+reference or mention marker now covers it): `plumb mentions --all` lists it in
+`unused_notlinks`, and `plumb notlink --prune` removes exactly the unused records. Two
+occurrences are never dismissed, so a record applying only to them is unused: an undefined
+citation of a numbering with `undefined = "finding"` and a path under `unresolved_paths =
+"finding"`.
+
+`plumb notlink <from> <to> --text <x>` considers the occurrences with text `x` the record would
+apply to: it writes the record when one of them is unlinked, and otherwise refuses with
+`notlink.already-dismissed` (one is dismissed), `notlink.not-unlinked` (all are linked or marked)
+or `notlink.no-mention` (there are none). So `from` may be a document whose sections hold the
+occurrences. `--review` lines and `--apply` keep exact keys.
+
+**Upgrade effect** (0.1.10): a record written by 0.1.9 keyed on a document now also dismisses the
+occurrences with its text in that document's anchored sections, and one whose `to` is a document
+those naming its sections and entries. Such occurrences leave the unlinked lists; nothing else
+changes.
+
+**Anchoring reports the change.** `plumb anchor` (and `--dry-run`, which writes nothing) returns
+`mention_changes`: every element of `plumb mentions --all` the anchor adds, removes or changes
+(`common_terms` and `common_names` excepted), with `counts`; a change whose only difference is
+the mentioning item and the commands built from it is counted as `moved` (the decision is kept).
 
 Only `plumb notlink` (`--prune`, `--normalize`) and `plumb rename-id` write the file, always in
 canonical form. Add `plumb.notlinks merge=union` to `.gitattributes`; after a union merge,
@@ -300,8 +326,8 @@ canonical form. Add `plumb.notlinks merge=union` to `.gitattributes`; after a un
 `notlinks_problems` (`notlinks.not-canonical`, `notlinks.conflict`, `notlinks.malformed`),
 never as validation findings: a malformed line is an input error (exit 5, the result still
 printed) for `plumb mentions`, `plumb status` and `plumb notlink`, and only makes the mention
-lists of `impact`, `requirements` and the post-edit hook incomplete (`complete: false`, exit code
-unchanged). `validate`, `lock`, `stale`, `check` and the stop hook never read the file, so a
+lists of `impact`, `requirements`, `anchor` (0.1.10) and the post-edit hook incomplete
+(`complete: false`, exit code unchanged). `validate`, `lock`, `stale`, `check` and the stop hook never read the file, so a
 record never changes their results. `rename-id` rewrites the records and keeps malformed lines as
 they are.
 

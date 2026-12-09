@@ -158,7 +158,7 @@ phase exit gate green.
   plumb-related) with `d13_related_record_survives_anchor` and
   `d25_dismissed_by_containment_excludes_nothing` (`Signals.mentioned` and the listing); failing
   first.
-- [ ] T011 [US1] `crates/plumb-core/src/mentions.rs`: `RecordIndex` replacing
+- [X] T011 [US1] `crates/plumb-core/src/mentions.rs`: `RecordIndex` replacing
   `MentionIndex.dismissals`, `MentionIndex::applying`, used at `statuses_doc`,
   `undefined_status` and `path_status`; `dismissed()` → `used_records()`;
   `citation_state`/`unresolved_state` containment; `status_of` → `covered_statuses`
@@ -167,7 +167,7 @@ phase exit gate green.
   (FR-003), `unused` and `prune` on `used_records` (FR-002). Rows D3–D6, D8–D13 and D25 green,
   and the record part of D1, D2 and D7 (status, `unused_notlinks`, `--prune`); their `changed`
   part needs T012's report.
-- [ ] T012 [US1] `crates/plumb-core/src/mention_changes.rs` (new) and `pub(crate)` entry points
+- [X] T012 [US1] `crates/plumb-core/src/mention_changes.rs` (new) and `pub(crate)` entry points
   in `mentions.rs` (`scan_doc`/`classify_doc` per document, inbound scan of a node set):
   `MentionChanges` (data-model.md), affected documents (including the whole-corpus case) and
   matching by list and place, any member difference a `changed` pair, counted in `moved` only
@@ -186,7 +186,7 @@ phase exit gate green.
   check outside A, research R2 step 2).
   Rows D14–D23 and D26 green (D15, D16 and D19 without `title_name`, as T008 writes them), D1,
   D2 and D7 now in full; T010's property green.
-- [ ] T013 [US1] `crates/plumb/src/cli.rs` (`--dry-run`), `commands/anchor.rs` (non-strict
+- [X] T013 [US1] `crates/plumb/src/cli.rs` (`--dry-run`), `commands/anchor.rs` (non-strict
   `load_notlinks`, no `apply_plan` on dry run), `crates/plumb/src/mcp/tools.rs` (`dry_run`
   param, next-step text), `crates/plumb-core/src/mcp_tools.rs` (tool schema),
   `crates/plumb/src/render.rs` `anchor_lines` (spec FR-006 and contracts/cli.md, same wording:
@@ -200,12 +200,12 @@ phase exit gate green.
   adds); `schemas/anchor.schema.json` regenerated (no `title_name` yet). T010 green, D24's MCP
   golden included, all without `title_name`: the goldens of D15, D19 and D24 hold the US1
   state.
-- [ ] T014 [US1] Existing goldens whose fixture's output moves by containment (class (a) and US1's
+- [X] T014 [US1] Existing goldens whose fixture's output moves by containment (class (a) and US1's
   class (g) lines of `guard_012.expected`, and the anchor goldens of `semantic-anchor` that gain
   `mention_changes`): updated, each diff only the records' new reach or the new member, checked by
   the reviewer; older guards whose hash moved re-blessed with the moved (fixture, command) pairs
   in the commit message; `guard_012.golden` re-blessed for the US1 lines only.
-- [ ] T015 [US1] `crates/plumb-core/src/skills/discover.md` (research R14 budget: expanded body
+- [X] T015 [US1] `crates/plumb-core/src/skills/discover.md` (research R14 budget: expanded body
   4,454 characters at c1d5710, at most 700 added in 012, so ≤ 5,154; FR-008: anchoring keeps
   decisions, read `mention_changes`, `--dry-run` first when unsure, a whole-document rejection
   with document addresses; US2's T022 adds the `title_name`/`quiet_names` sentence within the

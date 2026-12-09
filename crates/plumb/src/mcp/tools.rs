@@ -266,6 +266,7 @@ const SPECS: [Spec; 20] = [
             ("heading", Kind::Str, true),
             ("line", Kind::Count, false),
             ("anchor", Kind::Str, false),
+            ("dry_run", Kind::Bool, false),
         ],
         write: true,
         lists: &[],
@@ -894,6 +895,9 @@ fn command_line(spec: &Spec, a: &Args<'_>) -> (Vec<String>, String) {
             if let Some(x) = a.str("anchor") {
                 argv.push(format!("--anchor={x}"));
             }
+            if a.flag("dry_run") {
+                argv.push("--dry-run".to_string());
+            }
             argv.extend(["--".to_string(), s("scope"), s("heading")]);
             (argv, vec!["validate".into()])
         }
@@ -1388,6 +1392,11 @@ fn guidance(spec: &Spec, code: i32, envelope: &Value) -> (&'static str, String, 
             "anchor" if code == 1 => (
                 "fix-error",
                 "The anchor call was refused: see `result.refused` (its `hint`, or the command per heading in `candidates`), then call anchor again.".into(),
+                None,
+            ),
+            "anchor" if r["dry_run"] == true => (
+                "none",
+                "Dry run: nothing was written. Read `result.mention_changes` (every mention the anchor would add, remove or change); if the heading is not yet anchored, call anchor again without `dry_run` to write the marker.".into(),
                 None,
             ),
             "anchor" if r["created"] == true => (

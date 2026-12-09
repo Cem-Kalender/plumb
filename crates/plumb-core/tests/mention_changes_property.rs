@@ -3,15 +3,16 @@
 //!
 //! For every unanchored heading (level 2–6, outside containers) of every `ab012-*` fixture
 //! present, of the `ab012-anchor` variants of the spec's fixture paragraph (with records), and of
-//! `semantic-anchor`, the anchor is planned (headings the anchor refuses are skipped) and its
+//! `semantic-anchor`, the anchor is planned as a dry run (headings the anchor refuses are skipped)
+//! and its
 //! `mention_changes` is compared with a diff computed here, independently, from the public
 //! `mentions::mentions` with `MentionsRequest { targets: &[], touched: false, all: true }` on the
 //! corpus before and after the applied plan: every list of `plumb mentions --all` except the
 //! corpus-wide aggregates `common_terms` and `common_names`; positions of the anchored file at or
 //! below the marker line one line down; elements matched by list and place ((path, line, column)
 //! for occurrences, (path, line, target) and their order on the line for unused markers, (path,
-//! key) for local keys, the whole element otherwise); every member compared. The report's
-//! (FR-005) equality with its `--dry-run` form is checked through the CLI (row D19).
+//! key) for local keys, the whole element otherwise); every member compared. The dry run's plan is
+//! the write's (FR-005); rows D19 and D24 compare the two reports.
 
 mod common;
 
@@ -202,6 +203,7 @@ fn check(name: &str, c: &Corpus) -> usize {
                 scope: &path,
                 heading: &heading,
                 line: Some(line),
+                dry_run: true,
                 ..AnchorRequest::default()
             },
         );

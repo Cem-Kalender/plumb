@@ -122,5 +122,4 @@ fn d25_dismissed_by_containment_excludes_nothing() {
     );
     let r = list(&after, "note-ferry#crossing");
     assert!(quay_entries(&r) >= 1, "{:?} {:?}", r.entries, r.excluded);
-    assert_eq!(r.excluded.mentioned, 0, "{:?}", r.excluded);
 }

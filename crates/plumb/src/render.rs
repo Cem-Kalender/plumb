@@ -942,16 +942,244 @@ pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult) -> Vec<String> {
     let Some(address) = &r.address else {
         return lines;
     };
+    let at = match (&r.path, r.line) {
+        (Some(p), Some(l)) => format!(" ({}:{l})", esc(p.as_str())),
+        _ => String::new(),
+    };
     if r.created {
-        let at = match (&r.path, r.line) {
-            (Some(p), Some(l)) => format!(" ({}:{l})", esc(p.as_str())),
-            _ => String::new(),
-        };
         lines.push(format!("anchored {}{at}", esc(address)));
+    } else if r.dry_run && !r.existing {
+        lines.push(format!("would anchor {}{at}", esc(address)));
     } else {
         lines.push(format!("already anchored: {}", esc(address)));
     }
+    if let Some(c) = &r.mention_changes {
+        lines.extend(mention_change_lines(c));
+    }
     lines
+}
+
+/// 012 FR-006 (contracts/cli.md `anchor`): the count line, one `added:` line per (list,
+/// mentioned item, kind, status) group of added occurrences and one per added element of
+/// another list, one `removed:` line per removed element, one `changed:` line per changed pair
+/// that is not a move.
+pub fn mention_change_lines(c: &plumb_core::mention_changes::MentionChanges) -> Vec<String> {
+    use plumb_core::mention_changes::{MentionElement, is_move};
+    let n = &c.counts;
+    let mut head = format!(
+        "Mention changes: {} added",
+        n.added.unlinked + n.added.linked + n.added.marked + n.added.dismissed + n.added.other
+    );
+    let by_status: Vec<String> = [
+        (n.added.unlinked, "unlinked"),
+        (n.added.linked, "linked"),
+        (n.added.marked, "marked"),
+        (n.added.dismissed, "dismissed"),
+        (n.added.other, "other"),
+    ]
+    .iter()
+    .filter(|(k, _)| *k > 0)
+    .map(|(k, s)| format!("{k} {s}"))
+    .collect();
+    if !by_status.is_empty() {
+        head.push_str(&format!(" ({})", by_status.join(", ")));
+    }
+    head.push_str(&format!(", {} removed, {} changed", n.removed, n.changed));
+    if n.moved > 0 {
+        head.push_str(&format!(" ({} moved: decisions kept)", n.moved));
+    }
+    let mut lines = vec![head];
+    // Added occurrences by (mentioned item, kind, status), in the order of their first element.
+    // (mentioned item, kind, status), the count, the documents.
+    type Group = ((String, &'static str, &'static str), usize, Vec<String>);
+    let mut groups: Vec<Group> = Vec::new();
+    let mut others = Vec::new();
+    for e in &c.added {
+        match &e.element {
+            MentionElement::Mention(m) => {
+                let k = (
+                    m.target.as_str().to_string(),
+                    m.kind.as_str(),
+                    m.status.as_str(),
+                );
+                let path = m.path.as_str().to_string();
+                match groups.iter_mut().find(|g| g.0 == k) {
+                    Some(g) => {
+                        g.1 += 1;
+                        if !g.2.contains(&path) {
+                            g.2.push(path);
+                        }
+                    }
+                    None => groups.push((k, 1, vec![path])),
+                }
+            }
+            other => others.push(format!("  added: {}", element_text(other))),
+        }
+    }
+    for ((target, kind, status), count, docs) in groups {
+        lines.push(format!(
+            "  added: {} of {} in {}",
+            plural(
+                count,
+                &format!("{status} {kind} mention"),
+                &format!("{status} {kind} mentions")
+            ),
+            esc(&target),
+            plural(docs.len(), "document", "documents")
+        ));
+    }
+    lines.extend(others);
+    for e in &c.removed {
+        lines.push(format!("  removed: {}", element_text(&e.element)));
+    }
+    for p in &c.changed {
+        if is_move(&p.before, &p.after) {
+            continue;
+        }
+        lines.push(format!("  changed: {}", changed_text(&p.before, &p.after)));
+    }
+    lines
+}
+
+/// One element of the mention report on one line.
+fn element_text(e: &plumb_core::mention_changes::MentionElement) -> String {
+    use plumb_core::mention_changes::MentionElement as E;
+    let at =
+        |p: &plumb_core::model::RelPath, l: u32, c: u32| format!("{}:{l}:{c}", esc(p.as_str()));
+    match e {
+        E::Mention(m) => format!(
+            "{} {} ({} {} mention of {})",
+            at(&m.path, m.line, m.column),
+            esc(&m.text),
+            m.status.as_str(),
+            m.kind.as_str(),
+            esc(m.target.as_str())
+        ),
+        E::Undefined(u) => format!(
+            "{} {} (undefined key of {})",
+            at(&u.path, u.line, u.column),
+            esc(&u.text),
+            esc(&u.numbering)
+        ),
+        E::UnresolvedPath(u) => format!(
+            "{} {} (unresolved path)",
+            at(&u.path, u.line, u.column),
+            esc(&u.text)
+        ),
+        E::AmbiguousPath(a) => format!(
+            "{} {} (ambiguous path)",
+            at(&a.path, a.line, a.column),
+            esc(&a.text)
+        ),
+        E::AmbiguousKey(k) => format!("ambiguous key {} ({})", esc(&k.key), esc(&k.numbering)),
+        E::AmbiguousName(n) => format!("ambiguous name {} ({})", esc(&n.name), esc(&n.field)),
+        E::UnusedMarker(u) => format!(
+            "{}:{} unused marker {} ({})",
+            esc(u.path.as_str()),
+            u.line,
+            esc(&u.target),
+            u.reason.as_str()
+        ),
+        E::UnusedNotlink(u) => format!(
+            "unused record {} {} {}",
+            esc(&u.from),
+            esc(&u.to),
+            serde_json::to_string(&u.text).expect("strings serialize")
+        ),
+    }
+}
+
+/// A changed pair that is not a move: its place and text, then each differing member as
+/// `before → after` (the mentioned item and the status unlabelled, every other member by its
+/// name; the commands and the marker built from the items left out).
+fn changed_text(
+    before: &plumb_core::mention_changes::MentionElement,
+    after: &plumb_core::mention_changes::MentionElement,
+) -> String {
+    use plumb_core::mention_changes::{MentionElement as E, differing_members};
+    let place = match after {
+        E::Mention(m) => format!(
+            "{}:{}:{} {}",
+            esc(m.path.as_str()),
+            m.line,
+            m.column,
+            esc(&m.text)
+        ),
+        E::Undefined(u) => format!(
+            "{}:{}:{} {}",
+            esc(u.path.as_str()),
+            u.line,
+            u.column,
+            esc(&u.text)
+        ),
+        E::UnresolvedPath(u) => {
+            format!(
+                "{}:{}:{} {}",
+                esc(u.path.as_str()),
+                u.line,
+                u.column,
+                esc(&u.text)
+            )
+        }
+        E::AmbiguousPath(a) => {
+            format!(
+                "{}:{}:{} {}",
+                esc(a.path.as_str()),
+                a.line,
+                a.column,
+                esc(&a.text)
+            )
+        }
+        E::UnusedMarker(u) => format!(
+            "{}:{} marker {}",
+            esc(u.path.as_str()),
+            u.line,
+            esc(&u.target)
+        ),
+        other => element_text(other),
+    };
+    let (b, a) = (before.to_value(), after.to_value());
+    let mut members = differing_members(before, after);
+    members.retain(|m| !["link_command", "notlink_command", "marker"].contains(&m.as_str()));
+    // The mentioned item and the status first, unlabelled.
+    members.sort_by_key(|m| match m.as_str() {
+        "target" => 0,
+        "status" => 1,
+        _ => 2,
+    });
+    let parts: Vec<String> = members
+        .iter()
+        .map(|m| {
+            let t = format!("{} → {}", value_text(&b[m]), value_text(&a[m]));
+            if m == "target" || m == "status" {
+                t
+            } else {
+                format!("{m} {t}")
+            }
+        })
+        .collect();
+    if parts.is_empty() {
+        place
+    } else {
+        format!("{place} {}", parts.join(", "))
+    }
+}
+
+/// A member's value on one line: a string as it is, `none` for null, a list as `[a, b]`.
+fn value_text(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::Null => "none".to_string(),
+        serde_json::Value::String(s) => esc(s),
+        serde_json::Value::Array(items) => format!(
+            "[{}]",
+            items.iter().map(value_text).collect::<Vec<_>>().join(", ")
+        ),
+        serde_json::Value::Object(o) => match o.get("address").or_else(|| o.get("path")) {
+            Some(x) => value_text(x),
+            None => esc(&v.to_string()),
+        },
+        other => other.to_string(),
+    }
 }
 
 /// `notlink` text output (as `ack`'s): one line per added or pruned record, the refusal, the

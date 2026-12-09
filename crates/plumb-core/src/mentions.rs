@@ -574,17 +574,6 @@ struct PathHit {
     text: String,
 }
 
-impl PathHit {
-    /// 008 FR-013: its not-a-link key (source, `path:`, text), as [`path_key`].
-    fn key(&self) -> crate::notlinks::OwnedKey {
-        (
-            self.source.as_str().to_string(),
-            crate::notlinks::PATH_TARGET.to_string(),
-            self.text.clone(),
-        )
-    }
-}
-
 /// 008 FR-025 (contracts/schema-toml.md `citation.ambiguous`): an ambiguous key occurrence
 /// with a candidate of a numbering with `ambiguous = "finding"`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -742,6 +731,66 @@ struct IdEntry<'a> {
     entries: BTreeSet<&'a str>,
 }
 
+/// 012 FR-001 (research R1; data-model.md "Record coverage"): one mention record of
+/// `plumb.notlinks`, its `from` and `to` as written and parsed.
+#[derive(Clone, Debug)]
+struct Record {
+    key: crate::notlinks::OwnedKey,
+    /// `from` parsed (`None`: not an address, so the record applies to nothing).
+    from: Option<Address>,
+    /// `to` parsed when it is an address; `None` for `<numbering>:<key>` and `path:` (compared
+    /// as written) and for a `to` that is no address.
+    to: Option<Address>,
+}
+
+/// The target of an occurrence a record may apply to: a node (a mention's mentioned item), or
+/// the literal `to` of an undefined citation (`<numbering>:<key>`) or an unresolved path
+/// (`path:`).
+#[derive(Clone, Copy, Debug)]
+enum RecordTarget<'t> {
+    Node(&'t Address),
+    Literal(&'t str),
+}
+
+impl Record {
+    fn new(key: crate::notlinks::OwnedKey) -> Record {
+        Record {
+            from: Address::parse(&key.0),
+            to: Address::parse(&key.1),
+            key,
+        }
+    }
+}
+
+/// 012 FR-001 (research R1): the mention records of `plumb.notlinks` by text (replaces 006's
+/// exact-key set). A record `(from, to, text)` applies to an occurrence `(source, target,
+/// text')` when `text == text'`, `from` contains `source` (`from == source` or `from` is one
+/// of `Document::containers(source)`), and `to` contains `target` (an address) or equals it
+/// (`<numbering>:<key>`, `path:`).
+#[derive(Clone, Debug, Default)]
+struct RecordIndex {
+    by_text: BTreeMap<String, Vec<Record>>,
+}
+
+impl RecordIndex {
+    /// The valid mention records of the corpus (conflicting records included: the key still
+    /// dismisses); empty when the file is absent or not loaded.
+    fn new(corpus: &Corpus) -> RecordIndex {
+        let mut by_text: BTreeMap<String, Vec<Record>> = BTreeMap::new();
+        for key in crate::notlinks::keys(corpus) {
+            by_text
+                .entry(key.2.clone())
+                .or_default()
+                .push(Record::new(key));
+        }
+        RecordIndex { by_text }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.by_text.is_empty()
+    }
+}
+
 /// The per-run lookup tables (research R2): addresses, names and terms.
 pub struct MentionIndex<'a> {
     corpus: &'a Corpus,
@@ -792,8 +841,8 @@ pub struct MentionIndex<'a> {
     pub ambiguous_names: Vec<AmbiguousName>,
     /// The placeholder for the reference type in a link command without a suggested type.
     placeholder: String,
-    /// 006 FR-022: the keys of the not-a-link records (from, to, text).
-    dismissals: BTreeSet<crate::notlinks::OwnedKey>,
+    /// 006 FR-022, 012 FR-001: the not-a-link mention records, applied by containment.
+    records: RecordIndex,
     /// 006 FR-030: the schema's numberings, in name order.
     numberings: Vec<CompiledNumbering<'a>>,
     /// 006 research R9: each document's membership in each numbering's scope.
@@ -1606,7 +1655,7 @@ impl<'a> MentionIndex<'a> {
             terms,
             ambiguous_names,
             placeholder: format!("<{}>", types.join("|")),
-            dismissals: crate::notlinks::keys(corpus),
+            records: RecordIndex::new(corpus),
             numberings,
             num_membership,
             keys,
@@ -1669,10 +1718,13 @@ impl<'a> MentionIndex<'a> {
     /// 008 FR-013, FR-014: `dismissed` when a not-a-link record `(source, path:, text)` applies
     /// (never under `unresolved_paths = "finding"`).
     fn path_status(&self, u: &PathHit) -> CitationStatus {
-        let dismissed = !self.strict_paths && !self.dismissals.is_empty() && {
-            crate::work::lookup(self.dismissals.len());
-            self.dismissals.contains(&u.key())
-        };
+        let dismissed = !self.strict_paths
+            && self.applies_any(
+                u.doc,
+                &u.source,
+                RecordTarget::Literal(crate::notlinks::PATH_TARGET),
+                &u.text,
+            );
         if dismissed {
             CitationStatus::Dismissed
         } else {
@@ -1956,17 +2008,76 @@ impl<'a> MentionIndex<'a> {
             .collect()
     }
 
+    /// 012 FR-001: whether `r` applies to the occurrence of text `text` in document `di` with
+    /// mentioning item `source` and target `target`.
+    fn record_applies(
+        &self,
+        r: &Record,
+        di: usize,
+        source: &Address,
+        target: RecordTarget<'_>,
+        text: &str,
+    ) -> bool {
+        if r.key.2 != text {
+            return false;
+        }
+        let Some(from) = &r.from else {
+            return false;
+        };
+        let contains = |doc: &Document, outer: &Address, inner: &Address| {
+            outer == inner || doc.containers(inner).contains(outer)
+        };
+        if !contains(&self.parsed.documents[di], from, source) {
+            return false;
+        }
+        match target {
+            RecordTarget::Literal(to) => r.key.1 == to,
+            RecordTarget::Node(t) => match &r.to {
+                None => false,
+                Some(to) if to == t => true,
+                Some(to) => self
+                    .doc_of(t)
+                    .is_some_and(|td| contains(&self.parsed.documents[td], to, t)),
+            },
+        }
+    }
+
+    /// 012 FR-001: the records that apply to the occurrence ([`Self::record_applies`]).
+    fn applying<'s>(
+        &'s self,
+        di: usize,
+        source: &'s Address,
+        target: RecordTarget<'s>,
+        text: &'s str,
+    ) -> impl Iterator<Item = &'s Record> + 's {
+        let cands = if self.records.is_empty() {
+            None
+        } else {
+            crate::work::lookup(self.records.by_text.len());
+            self.records.by_text.get(text)
+        };
+        cands.into_iter().flatten().filter(move |r| {
+            crate::work::step(1);
+            self.record_applies(r, di, source, target, text)
+        })
+    }
+
+    /// 012 FR-001: whether a record applies to the occurrence.
+    fn applies_any(
+        &self,
+        di: usize,
+        source: &Address,
+        target: RecordTarget<'_>,
+        text: &str,
+    ) -> bool {
+        self.applying(di, source, target, text).next().is_some()
+    }
+
     /// The status of an undefined citation whose `to` is `to` (`<numbering>:<key>`).
     fn undefined_status(&self, u: &UHit, to: &str) -> CitationStatus {
         let strict = self.numberings[u.numbering].numbering.undefined == UndefinedRule::Finding;
-        let dismissed = !strict && !self.dismissals.is_empty() && {
-            crate::work::lookup(self.dismissals.len());
-            self.dismissals.contains(&(
-                u.source.as_str().to_string(),
-                to.to_string(),
-                u.text.clone(),
-            ))
-        };
+        let dismissed =
+            !strict && self.applies_any(u.doc, &u.source, RecordTarget::Literal(to), &u.text);
         if dismissed {
             CitationStatus::Dismissed
         } else {
@@ -2737,9 +2848,24 @@ impl<'a> MentionIndex<'a> {
     /// file name of a target's document; that prefilter only skips documents that cannot contain a match,
     /// so the result equals the full scan restricted to the targets.
     fn inbound_hits(&self, targets: &BTreeSet<Address>) -> Vec<Hit> {
+        let mut out = Vec::new();
+        self.inbound_scans(targets, |_, found| {
+            out.extend(found.hits.into_iter().filter(|h| {
+                crate::work::lookup(targets.len());
+                targets.contains(&h.target)
+            }));
+        });
+        out
+    }
+
+    /// The scan of every document [`Self::inbound_hits`]' prefilter keeps for `targets` (in
+    /// document order), given to `f`: a superset of the documents holding an occurrence whose
+    /// target is one of `targets`, or an ambiguous path with a candidate there, or an ambiguous
+    /// key with a definition in a target document.
+    fn inbound_scans(&self, targets: &BTreeSet<Address>, mut f: impl FnMut(usize, Scan)) {
         let target_docs: BTreeSet<usize> = targets.iter().filter_map(|t| self.doc_of(t)).collect();
         if target_docs.is_empty() {
-            return Vec::new();
+            return;
         }
         let mut needles: BTreeSet<&str> = BTreeSet::new();
         let mut lower_needles: BTreeSet<String> = BTreeSet::new();
@@ -2797,7 +2923,6 @@ impl<'a> MentionIndex<'a> {
             })
             .collect();
         let code_spans = self.corpus.schema.mentions.code_spans;
-        let mut out = Vec::new();
         for (i, doc) in self.parsed.documents.iter().enumerate() {
             crate::work::step(1);
             let named = |p: &str| {
@@ -2845,12 +2970,8 @@ impl<'a> MentionIndex<'a> {
             };
             let mut found = Scan::default();
             self.scan_document(i, content, Parts::ALL, &mut found);
-            out.extend(found.hits.into_iter().filter(|h| {
-                crate::work::lookup(targets.len());
-                targets.contains(&h.target)
-            }));
+            f(i, found);
         }
-        out
     }
 
     /// How a mention marker resolves: its node, or why it names none.
@@ -2974,14 +3095,7 @@ impl<'a> MentionIndex<'a> {
                 MentionStatus::Linked
             } else if marked {
                 MentionStatus::Marked
-            } else if !self.dismissals.is_empty() && {
-                crate::work::lookup(self.dismissals.len());
-                self.dismissals.contains(&(
-                    h.source.as_str().to_string(),
-                    h.target.as_str().to_string(),
-                    h.text.clone(),
-                ))
-            } {
+            } else if self.applies_any(di, &h.source, RecordTarget::Node(&h.target), &h.text) {
                 MentionStatus::Dismissed
             } else {
                 MentionStatus::Unlinked
@@ -3205,31 +3319,189 @@ fn undefined_key(u: &UndefinedCitation) -> (&RelPath, u32, u32, &str) {
     (&u.path, u.line, u.column, u.numbering.as_str())
 }
 
-/// The keys of the dismissed mentions and undefined citations (the records in use).
-fn dismissed(index: &MentionIndex<'_>, e: &Everything) -> BTreeSet<crate::notlinks::OwnedKey> {
-    e.mentions
-        .iter()
-        .filter(|(m, _)| m.status == MentionStatus::Dismissed)
-        .map(|(m, _)| {
-            (
-                m.source.as_str().to_string(),
-                m.target.as_str().to_string(),
-                m.text.clone(),
-            )
-        })
-        .chain(
-            e.undefined
-                .iter()
-                .filter(|(u, _)| u.status == CitationStatus::Dismissed)
-                .map(|(u, _)| citation_key(u)),
-        )
-        .chain(
-            e.unresolved_paths
-                .iter()
-                .filter(|u| index.path_status(u) == CitationStatus::Dismissed)
-                .map(PathHit::key),
-        )
-        .collect()
+/// 012 research R2: one document's part of the mention state, each list in its
+/// `plumb mentions --all` form (unused markers with their source offsets, ambiguous keys as
+/// the document's scan finds them), and the keys of the records its dismissed occurrences use.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct DocPart {
+    pub(crate) entries: Vec<Mention>,
+    pub(crate) undefined: Vec<UndefinedCitation>,
+    pub(crate) unresolved_paths: Vec<UnresolvedPath>,
+    pub(crate) ambiguous_paths: Vec<AmbiguousPath>,
+    pub(crate) ambiguous_keys: Vec<AmbiguousKey>,
+    pub(crate) unused_markers: Vec<(UnusedMarker, usize)>,
+    pub(crate) used_records: BTreeSet<crate::notlinks::OwnedKey>,
+}
+
+impl MentionIndex<'_> {
+    /// 012 research R2: document `di`'s part of the state [`mentions`] lists with `all`
+    /// (exactly what [`Self::everything`] and [`mentions`] derive from the document).
+    pub(crate) fn doc_part(&self, di: usize) -> DocPart {
+        let doc = &self.parsed.documents[di];
+        let scan = self.scan_doc(di);
+        let (entries, mut used) = self.classify_doc(di, &scan.hits);
+        for &(bi, j) in &scan.self_selected {
+            used[self.marker_index(di, bi, j)] = Some(true);
+        }
+        let unused_markers = self
+            .unused(di, &used)
+            .into_iter()
+            .filter(|(_, at)| {
+                self.mentioning_item(doc, *at, innermost(doc, *at))
+                    .is_some()
+            })
+            .collect();
+        let undefined: Vec<UndefinedCitation> = scan
+            .undefined
+            .iter()
+            .map(|u| self.undefined_citation(u))
+            .collect();
+        let mut used_records = BTreeSet::new();
+        self.used_by_occurrences(
+            entries.iter().map(|m| (m, di)),
+            undefined.iter().map(|u| (u, di)),
+            scan.unresolved.iter(),
+            &mut used_records,
+        );
+        DocPart {
+            unresolved_paths: self.unresolved_listing(scan.unresolved.iter()),
+            entries,
+            undefined,
+            ambiguous_paths: scan.ambiguous_paths,
+            ambiguous_keys: scan.ambiguous,
+            unused_markers,
+            used_records,
+        }
+    }
+
+    /// 012 research R2 step 1: the documents holding an occurrence whose target is one of
+    /// `targets`, an ambiguous path with a candidate among them, or an ambiguous key with a
+    /// definition among them.
+    pub(crate) fn inbound_documents(&self, targets: &BTreeSet<Address>) -> BTreeSet<usize> {
+        let mut out = BTreeSet::new();
+        self.inbound_scans(targets, |di, found| {
+            let hit = found.hits.iter().any(|h| targets.contains(&h.target))
+                || found
+                    .ambiguous_paths
+                    .iter()
+                    .any(|a| a.candidates.iter().any(|c| targets.contains(&c.address)))
+                || found
+                    .ambiguous
+                    .iter()
+                    .any(|k| k.definitions.iter().any(|d| targets.contains(d)));
+            if hit {
+                out.insert(di);
+            }
+        });
+        out
+    }
+
+    /// 012 research R2 step 2: the ambiguous keys document `di`'s scan finds.
+    pub(crate) fn ambiguous_keys_in(&self, di: usize) -> Vec<AmbiguousKey> {
+        self.scan_doc(di).ambiguous
+    }
+
+    /// 012 research R2 step 1: whether document `di`'s text blocks (and, with `code_spans`, its
+    /// code spans) may contain `text`, read through [`fold_lower`] with whitespace runs as one
+    /// space (a superset of where a name with that value can match, under either case rule).
+    pub(crate) fn may_contain(&self, di: usize, text: &str) -> bool {
+        let needle = fold_ws(&fold_lower(text));
+        let doc = &self.parsed.documents[di];
+        let spans: &[crate::parse::markdown::CodeSpan] = if self.corpus.schema.mentions.code_spans {
+            &doc.code_spans
+        } else {
+            &[]
+        };
+        doc.text_blocks
+            .iter()
+            .map(|b| b.text.as_str())
+            .chain(spans.iter().map(|s| s.text.as_str()))
+            .any(|x| {
+                crate::work::step(1);
+                fold_ws(&fold_lower(x)).contains(&needle)
+            })
+    }
+
+    /// 012 research R2 step 2: whether document `di`'s text blocks (or code spans) contain
+    /// `key` as written, or folded (any case).
+    pub(crate) fn may_cite(&self, di: usize, key: &str) -> bool {
+        let lower = fold_lower(key);
+        let doc = &self.parsed.documents[di];
+        doc.text_blocks
+            .iter()
+            .map(|b| b.text.as_str())
+            .chain(doc.code_spans.iter().map(|s| s.text.as_str()))
+            .any(|x| x.contains(key) || fold_lower(x).contains(&lower))
+    }
+
+    /// 012 research R2: the records of `plumb.notlinks` unused by `used`, as [`mentions`]
+    /// lists them, whose `from` names a document in `docs`.
+    pub(crate) fn unused_records_in(
+        &self,
+        used: &BTreeSet<crate::notlinks::OwnedKey>,
+        docs: &BTreeSet<usize>,
+    ) -> Vec<crate::notlinks::UnusedNotlink> {
+        crate::notlinks::unused(self.corpus, used)
+            .into_iter()
+            .filter(|u| {
+                Address::parse(&u.from)
+                    .and_then(|f| self.doc_of(&f))
+                    .is_some_and(|d| docs.contains(&d))
+            })
+            .collect()
+    }
+}
+
+/// 012 FR-002 (research R1): the keys of the records by which at least one occurrence of `e`
+/// is dismissed (the record applies and the occurrence is `dismissed`); replaces 006's keys of
+/// the dismissed occurrences.
+fn used_in(index: &MentionIndex<'_>, e: &Everything) -> BTreeSet<crate::notlinks::OwnedKey> {
+    let mut used = BTreeSet::new();
+    index.used_by_occurrences(
+        e.mentions.iter().map(|(m, di)| (m, *di)),
+        e.undefined.iter().map(|(u, di)| (u, *di)),
+        e.unresolved_paths.iter(),
+        &mut used,
+    );
+    used
+}
+
+impl MentionIndex<'_> {
+    /// 012 FR-002: add to `used` the keys of the records applying to the dismissed occurrences
+    /// given (mentions and undefined citations with their document index, unresolved paths).
+    fn used_by_occurrences<'m>(
+        &self,
+        mentions: impl Iterator<Item = (&'m Mention, usize)>,
+        undefined: impl Iterator<Item = (&'m UndefinedCitation, usize)>,
+        paths: impl Iterator<Item = &'m PathHit>,
+        used: &mut BTreeSet<crate::notlinks::OwnedKey>,
+    ) {
+        if self.records.is_empty() {
+            return;
+        }
+        for (m, di) in mentions.filter(|(m, _)| m.status == MentionStatus::Dismissed) {
+            let target = RecordTarget::Node(&m.target);
+            used.extend(
+                self.applying(di, &m.source, target, &m.text)
+                    .map(|r| r.key.clone()),
+            );
+        }
+        for (u, di) in undefined.filter(|(u, _)| u.status == CitationStatus::Dismissed) {
+            let to = format!("{}:{}", u.numbering, u.key);
+            let target = RecordTarget::Literal(&to);
+            used.extend(
+                self.applying(di, &u.source, target, &u.text)
+                    .map(|r| r.key.clone()),
+            );
+        }
+        for u in paths.filter(|u| self.path_status(u) == CitationStatus::Dismissed) {
+            let target = RecordTarget::Literal(crate::notlinks::PATH_TARGET);
+            used.extend(
+                self.applying(u.doc, &u.source, target, &u.text)
+                    .map(|r| r.key.clone()),
+            );
+        }
+    }
 }
 
 /// 006 data-model.md suggestion key of an undefined citation: (source, `<numbering>:<key>`,
@@ -3249,66 +3521,6 @@ pub fn path_key(u: &UnresolvedPath) -> crate::notlinks::OwnedKey {
         crate::notlinks::PATH_TARGET.to_string(),
         u.text.clone(),
     )
-}
-
-/// 008 FR-013: the state of the unresolved path with key `(from, path:, text)` (open when one
-/// of its occurrences is open), `None` when no current unresolved path has the key. Scans only
-/// the mentioning item's document.
-pub fn unresolved_state(
-    corpus: &Corpus,
-    parsed: &Parsed,
-    key: &crate::notlinks::OwnedKey,
-) -> Option<CitationStatus> {
-    let index = MentionIndex::new(corpus, parsed);
-    let from = Address::parse(&key.0)?;
-    let di = index.doc_of(&from)?;
-    index
-        .scan_doc(di)
-        .unresolved
-        .iter()
-        .filter(|u| u.source.as_str() == key.0 && u.text == key.2)
-        .map(|u| index.path_status(u))
-        .min()
-}
-
-/// 006 FR-024/FR-035: the state of the undefined citation with key `(from, to, text)` (`to`
-/// is `<numbering>:<key>`), `None` when no current undefined citation has the key. Scans only
-/// the mentioning item's document.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CitationState {
-    Open,
-    Dismissed,
-    /// An undefined citation of a numbering with `undefined = "finding"` (cannot be dismissed).
-    Strict,
-}
-
-pub fn citation_state(
-    corpus: &Corpus,
-    parsed: &Parsed,
-    key: &crate::notlinks::OwnedKey,
-) -> Option<CitationState> {
-    let index = MentionIndex::new(corpus, parsed);
-    let from = Address::parse(&key.0)?;
-    let di = index.doc_of(&from)?;
-    let scan = index.scan_doc(di);
-    scan.undefined
-        .iter()
-        .map(|u| (u, index.undefined_citation(u)))
-        .filter(|(_, c)| &citation_key(c) == key)
-        .map(|(u, c)| {
-            if index.numberings[u.numbering].numbering.undefined == UndefinedRule::Finding {
-                CitationState::Strict
-            } else if c.status == CitationStatus::Dismissed {
-                CitationState::Dismissed
-            } else {
-                CitationState::Open
-            }
-        })
-        .min_by_key(|s| match s {
-            CitationState::Strict => 0,
-            CitationState::Open => 1,
-            CitationState::Dismissed => 2,
-        })
 }
 
 /// Validation's strict checks (006 FR-034, 008 FR-014, FR-025): what `citation.undefined`,
@@ -3342,39 +3554,87 @@ pub fn strict_findings(corpus: &Corpus, parsed: &Parsed) -> StrictFindings {
         return StrictFindings::default();
     }
     let mut index = MentionIndex::build(corpus, parsed, keys || schema.mentions.code_spans);
-    index.dismissals.clear();
+    index.records = RecordIndex::default();
     index.strict_findings()
 }
 
-/// 006 FR-023: the keys of the records of `plumb.notlinks` that dismiss a current mention
-/// (`notlink --prune` keeps exactly these).
-pub fn dismissed_keys(corpus: &Corpus, parsed: &Parsed) -> BTreeSet<crate::notlinks::OwnedKey> {
+/// 012 FR-002: the keys of the records of `plumb.notlinks` by which a current occurrence is
+/// dismissed (`unused_notlinks` lists the others; `notlink --prune` keeps exactly these).
+pub fn used_records(corpus: &Corpus, parsed: &Parsed) -> BTreeSet<crate::notlinks::OwnedKey> {
     let index = MentionIndex::new(corpus, parsed);
-    dismissed(&index, &index.everything())
+    used_in(&index, &index.everything())
 }
 
-/// 006 FR-024: the status of the mention with key `(from, to, text)` (the best one when the
-/// mentioning item mentions the same text several times: unlinked first), `None` when no
-/// current mention has the key. Scans only the mentioning item's document.
-pub fn status_of(
+/// 012 FR-003: the state of an occurrence a record `(from, to, text)` would apply to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Covered {
+    /// An undefined citation of a numbering with `undefined = "finding"` (006 FR-035): never
+    /// dismissed.
+    Strict,
+    /// An unlinked mention, an open undefined citation or an open unresolved path.
+    Open,
+    Dismissed,
+    /// A linked or marked mention.
+    Settled,
+}
+
+/// 012 FR-003 (research R1): the states of every current occurrence the record with key
+/// `(from, to, text)` would apply to (FR-001: `from` contains the mentioning item, `to` contains
+/// the mentioned item or equals the `<numbering>:<key>` or `path:` target, the text is equal).
+/// Scans only the document of `from`, the only one that can hold such occurrences.
+pub fn covered_statuses(
     corpus: &Corpus,
     parsed: &Parsed,
     key: &crate::notlinks::OwnedKey,
-) -> Option<MentionStatus> {
+) -> Vec<Covered> {
     let index = MentionIndex::new(corpus, parsed);
-    let from = Address::parse(&key.0)?;
-    let di = index.doc_of(&from)?;
-    let hits = index.scan_doc_hits(di);
-    let (ms, _) = index.classify_doc(di, &hits);
-    ms.into_iter()
-        .filter(|m| m.source.as_str() == key.0 && m.target.as_str() == key.1 && m.text == key.2)
-        .map(|m| m.status)
-        .min_by_key(|s| match s {
-            MentionStatus::Unlinked => 0,
-            MentionStatus::Dismissed => 1,
-            MentionStatus::Marked => 2,
-            MentionStatus::Linked => 3,
-        })
+    let record = Record::new(key.clone());
+    let Some(di) = record.from.as_ref().and_then(|f| index.doc_of(f)) else {
+        return Vec::new();
+    };
+    let scan = index.scan_doc(di);
+    let mut out = Vec::new();
+    let (statuses, _) = index.statuses_doc(di, &scan.hits);
+    for (h, status) in scan.hits.iter().zip(statuses) {
+        if index.record_applies(
+            &record,
+            di,
+            &h.source,
+            RecordTarget::Node(&h.target),
+            &h.text,
+        ) {
+            out.push(match status {
+                MentionStatus::Unlinked => Covered::Open,
+                MentionStatus::Dismissed => Covered::Dismissed,
+                MentionStatus::Linked | MentionStatus::Marked => Covered::Settled,
+            });
+        }
+    }
+    for u in &scan.undefined {
+        let n = index.numberings[u.numbering].numbering;
+        let to = format!("{}:{}", n.name, u.text);
+        if index.record_applies(&record, di, &u.source, RecordTarget::Literal(&to), &u.text) {
+            out.push(if n.undefined == UndefinedRule::Finding {
+                Covered::Strict
+            } else {
+                match index.undefined_status(u, &to) {
+                    CitationStatus::Open => Covered::Open,
+                    CitationStatus::Dismissed => Covered::Dismissed,
+                }
+            });
+        }
+    }
+    for u in &scan.unresolved {
+        let target = RecordTarget::Literal(crate::notlinks::PATH_TARGET);
+        if index.record_applies(&record, di, &u.source, target, &u.text) {
+            out.push(match index.path_status(u) {
+                CitationStatus::Open => Covered::Open,
+                CitationStatus::Dismissed => Covered::Dismissed,
+            });
+        }
+    }
+    out.sort();
+    out
 }
 
 /// The byte length of the text at the start of `text` that matches the normalized `term`
@@ -3621,7 +3881,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
     let everything = index.everything();
     // 006 FR-023: the records that dismiss no current mention (whole corpus), narrowed below.
     let unused_notlinks = if req.all {
-        crate::notlinks::unused(corpus, &dismissed(&index, &everything))
+        crate::notlinks::unused(corpus, &used_in(&index, &everything))
     } else {
         Vec::new()
     };

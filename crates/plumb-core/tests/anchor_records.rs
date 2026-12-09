@@ -1,12 +1,12 @@
-//! 012 T009 (US1; spec FR-001–FR-007, rows D1–D23 and D26 except D13 and D19–D20, SC-001;
+//! 012 T009 (US1; spec FR-001–FR-007, rows D1–D23 and D26 except D13, SC-001;
 //! data-model.md "Record coverage", `MentionChanges`; research R1, R2): one test per row of the
 //! spec's US1 table, named after the row, on in-memory copies of `tests/fixtures/ab012-anchor`
 //! (the variants built here as the spec's fixture paragraph lists them). Every expectation is
 //! written by hand from the spec table and the fixture's line numbers (its README).
 //!
 //! Rows D13 and D25 are in `crates/plumb-related/tests/related_012.rs` (plumb-core cannot
-//! depend on plumb-related); D19, D20 and D24 (dry run, MCP) and the CLI side of D9–D11 in
-//! `crates/plumb/tests/cli_anchor_report.rs`.
+//! depend on plumb-related); D24 (MCP), the text output and the CLI side of D9–D11, D19 and D20
+//! in `crates/plumb/tests/cli_anchor_report.rs`.
 //!
 //! Records are written with `notlinks::notlink` (the 0.1.10 `plumb notlink`) before the anchor,
 //! unless the row says the record is an existing (0.1.9) one, written as a file line.
@@ -944,4 +944,51 @@ fn sc001_anchoring_every_heading_keeps_decisions() {
         assert_eq!(after.notlinks, c.notlinks, "anchor writes no record");
         c = after;
     }
+}
+
+#[test]
+fn d19_dry_run_reports_d15_and_writes_nothing() {
+    let c = Fx::d15().corpus();
+    let run = anchor(
+        &c,
+        &AnchorRequest {
+            dry_run: true,
+            ..request("note-ferry", "Crossing")
+        },
+    );
+    assert_eq!(result(&run), expected("d19.json"));
+    let (write, _) = anchored(&c, "note-ferry", "Crossing");
+    assert_eq!(report(&run), report(&write));
+}
+
+#[test]
+fn d20_dry_run_of_an_anchored_heading_reports_nothing() {
+    let c = Fx::base().corpus();
+    let run = anchor(
+        &c,
+        &AnchorRequest {
+            dry_run: true,
+            ..request("note-ferry", "Fares")
+        },
+    );
+    assert!(run.plan.is_empty());
+    let r = result(&run);
+    assert_eq!(
+        (&r["address"], &r["created"], &r["dry_run"], &r["line"]),
+        (
+            &json!("note-ferry#fares"),
+            &json!(false),
+            &json!(true),
+            &json!(16)
+        )
+    );
+    let m = report(&run);
+    assert_eq!(
+        (&m["added"], &m["removed"], &m["changed"]),
+        (&json!([]), &json!([]), &json!([]))
+    );
+    assert_eq!(
+        counts(&m),
+        json!({"added": added_counts(0, 0, 0, 0, 0), "removed": 0, "changed": 0, "moved": 0})
+    );
 }

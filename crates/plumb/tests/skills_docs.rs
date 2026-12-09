@@ -416,3 +416,37 @@ fn discover_leaves_textual_traces_to_mentions() {
     let n = body.chars().count();
     assert!(n < 9_000, "discover is {n} characters");
 }
+
+/// 012 T015 (spec FR-008; research R14): `discover` says that anchoring keeps every decision,
+/// to read `mention_changes` or run `--dry-run` first, and that a whole-document rejection is
+/// recorded with document addresses; its expanded body grows by at most 700 characters in 012
+/// (4,454 at 0.1.9, so at most 5,154).
+#[test]
+fn discover_states_anchoring_keeps_decisions() {
+    let body = skill("discover");
+    in_order(
+        "discover",
+        &body,
+        &[
+            "Anchoring keeps every decision",
+            "`mention_changes`",
+            "`--dry-run`",
+            "with the two document addresses",
+        ],
+    );
+    let n = plumb_core::skills::body("discover")
+        .unwrap()
+        .chars()
+        .count();
+    assert!(n <= 5_154, "discover is {n} characters");
+}
+
+/// 012 research R14: `relate` and `onboard` do not grow in 012 (their expanded bodies at most
+/// 8,995 and 8,999 characters, under the 9,000-character cap).
+#[test]
+fn relate_and_onboard_do_not_grow_in_012() {
+    let relate = plumb_core::skills::body("relate").unwrap().chars().count();
+    assert!(relate <= 8_995, "relate is {relate} characters");
+    let onboard = plumb_core::skills::body("onboard").unwrap().chars().count();
+    assert!(onboard <= 8_999, "onboard is {onboard} characters");
+}

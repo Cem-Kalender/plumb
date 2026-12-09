@@ -65,7 +65,11 @@
           "minimum": 0
         },
         "created": {
-          "description": "`false` when the heading was already anchored (nothing written) or on refusal.",
+          "description": "`false` when the heading was already anchored (nothing written), on refusal, or with\n`--dry-run` (012 FR-005).",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "description": "012 FR-005: `true` with `--dry-run`; omitted when false.",
           "type": "boolean"
         },
         "refused": {
@@ -78,6 +82,24 @@
               "type": "null"
             }
           ]
+        },
+        "mention_changes": {
+          "description": "012 FR-004: the mention changes of the write (empty lists for an existing anchor);\nabsent on refusal.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MentionChanges"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notlinks_problems": {
+          "description": "012 FR-007: the problems of `plumb.notlinks` (a malformed line makes the run incomplete;\nthe exit code and the write are unchanged); omitted when empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NotlinksProblem"
+          }
         }
       },
       "required": [
@@ -152,6 +174,707 @@
       "required": [
         "line",
         "command"
+      ]
+    },
+    "MentionChanges": {
+      "description": "data-model.md `MentionChanges` (spec FR-004): `added` and `removed` sorted by (list, the\nlist's own order), `changed` by (list, `after`'s order).",
+      "type": "object",
+      "properties": {
+        "added": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangedElement"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangedElement"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangedPair"
+          }
+        },
+        "counts": {
+          "$ref": "#/$defs/MentionChangeCounts"
+        }
+      },
+      "required": [
+        "added",
+        "removed",
+        "changed",
+        "counts"
+      ]
+    },
+    "ChangedElement": {
+      "description": "data-model.md `ChangedElement`: an element added or removed, tagged with its list.",
+      "type": "object",
+      "properties": {
+        "list": {
+          "$ref": "#/$defs/MentionList"
+        },
+        "element": {
+          "$ref": "#/$defs/MentionElement"
+        }
+      },
+      "required": [
+        "list",
+        "element"
+      ]
+    },
+    "MentionList": {
+      "description": "The list of `plumb mentions --all` an element belongs to (spec FR-004), in name order.",
+      "type": "string",
+      "enum": [
+        "ambiguous_keys",
+        "ambiguous_names",
+        "ambiguous_paths",
+        "entries",
+        "undefined",
+        "unresolved_paths",
+        "unused_markers",
+        "unused_notlinks"
+      ]
+    },
+    "MentionElement": {
+      "description": "An element of a list, exactly as `plumb mentions --all --format json` prints it there.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Mention"
+        },
+        {
+          "$ref": "#/$defs/UndefinedCitation"
+        },
+        {
+          "$ref": "#/$defs/UnresolvedPath"
+        },
+        {
+          "$ref": "#/$defs/AmbiguousPath"
+        },
+        {
+          "$ref": "#/$defs/AmbiguousKey"
+        },
+        {
+          "$ref": "#/$defs/AmbiguousName"
+        },
+        {
+          "$ref": "#/$defs/UnusedMarker"
+        },
+        {
+          "$ref": "#/$defs/UnusedNotlink"
+        }
+      ]
+    },
+    "Mention": {
+      "description": "One mention (data-model.md `Mention`; contracts/output-json.md). Sorted by (`path`, `line`,\n`column`, `target`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "File of the occurrence.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "description": "1-based line of the occurrence's first character.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "column": {
+          "description": "1-based column of the occurrence's first character, in Unicode scalar values.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The mentioning item: the innermost anchored section containing the occurrence, or the\nfile.",
+          "$ref": "#/$defs/Address"
+        },
+        "target": {
+          "description": "The mentioned item: the section or file the address names, the document carrying the\nname, or the file declaring the term.",
+          "$ref": "#/$defs/Address"
+        },
+        "kind": {
+          "$ref": "#/$defs/MentionKind"
+        },
+        "text": {
+          "description": "The matched text, with every whitespace run (a line break, several spaces) as one\nspace; for a `path` mention the path as written (a link destination without its\n`#fragment`, not percent-decoded).",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/MentionStatus"
+        },
+        "ref_type": {
+          "description": "The suggested reference type: `[mentions].addresses` for address, key, name and path\nmentions, `[mentions].terms` for term mentions; `null` when not configured.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "link_command": {
+          "description": "Resolution 1: the `plumb link` command that declares the reference (with the suggested\ntype, or a placeholder naming the hard and soft reference types), shell-quoted.",
+          "type": "string"
+        },
+        "marker": {
+          "description": "Resolution 2: the mention marker stating that the mention is not a reference.",
+          "type": "string"
+        },
+        "notlink_command": {
+          "description": "006 resolution 3: the `plumb notlink` command that records that the text is not a link\n(with a placeholder for the reason), shell-quoted.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "column",
+        "source",
+        "target",
+        "kind",
+        "text",
+        "status",
+        "link_command",
+        "marker",
+        "notlink_command"
+      ]
+    },
+    "Address": {
+      "description": "`<doc-id>`, `<doc-id>#<anchor-id>` or (006 US6) the entry form `<doc-id>@<key>`. Total order:\nbyte order of the string, so a file sorts directly before its own sections (data-model.md\n`Address`). Entries are not contiguous with them: `@` (0x40) is above `-` (0x2d), so\n`rule-a@K` sorts after `rule-a-x`; nothing relies on an ID's addresses being adjacent.",
+      "type": "string"
+    },
+    "MentionKind": {
+      "description": "data-model.md `Mention.kind`. The order is the tie-break order at equal start and length.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "address",
+            "name",
+            "term",
+            "path"
+          ]
+        },
+        {
+          "description": "006 FR-033: a citation of a key defined in a register (its definition's innermost\naddressable item is the mentioned item).",
+          "type": "string",
+          "const": "key"
+        }
+      ]
+    },
+    "MentionStatus": {
+      "description": "data-model.md `Mention.status`.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "unlinked",
+            "linked",
+            "marked"
+          ]
+        },
+        {
+          "description": "006 FR-022: an unlinked mention whose key has a record in `plumb.notlinks`.",
+          "type": "string",
+          "const": "dismissed"
+        }
+      ]
+    },
+    "UndefinedCitation": {
+      "description": "006 data-model.md `UndefinedCitation` (FR-034; contracts/cli.md): a citation of a key that\nno register of its numbering defines for the citing file. Sorted by (`path`, `line`,\n`column`, `numbering`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "column": {
+          "description": "1-based column, in Unicode scalar values.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The mentioning item: the innermost anchored section containing the citation, or the\nfile.",
+          "$ref": "#/$defs/Address"
+        },
+        "numbering": {
+          "type": "string"
+        },
+        "key": {
+          "description": "The cited key as written (the not-a-link record's `to` is `<numbering>:<key>`).",
+          "type": "string"
+        },
+        "text": {
+          "description": "The matched text as written.",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/CitationStatus"
+        },
+        "hint": {
+          "description": "Up to two defined keys of the numbering immediately before K and up to two immediately\nafter it, in (length, byte) order of the keys under the numbering's case rule; each as\nwritten at its first definition.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notlink_command": {
+          "description": "The `plumb notlink` command that records the citation as intentional (a reserved\nnumber), with a placeholder for the reason; `null` for a numbering with `undefined =\n\"finding\"`, whose undefined citations cannot be dismissed (FR-035).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "column",
+        "source",
+        "numbering",
+        "key",
+        "text",
+        "status",
+        "hint"
+      ]
+    },
+    "CitationStatus": {
+      "description": "006 data-model.md `UndefinedCitation.status`.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "open"
+          ]
+        },
+        {
+          "description": "A not-a-link record (`to = <numbering>:<key>`) applies (advisory numberings only).",
+          "type": "string",
+          "const": "dismissed"
+        }
+      ]
+    },
+    "UnresolvedPath": {
+      "description": "008 data-model.md `UnresolvedPath` (FR-011, FR-012; contracts/cli.md \"US2: unresolved\npaths\"): a path that names no corpus file under any reading while every reading lies in the\ncorpus domain. Never a mention; sorted by (`path`, `line`, `column`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "File of the occurrence.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "column": {
+          "description": "1-based column, in Unicode scalar values.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The mentioning item.",
+          "$ref": "#/$defs/Address"
+        },
+        "text": {
+          "description": "The path as written (a link destination without its `#fragment`); the not-a-link\nrecord's `text` (its `to` is `path:`).",
+          "type": "string"
+        },
+        "status": {
+          "description": "`dismissed` when a not-a-link record applies (advisory only, FR-013).",
+          "$ref": "#/$defs/CitationStatus"
+        },
+        "hint": {
+          "description": "Advisory: the one corpus file (other than the mentioning file) whose trailing path\ncomponents are the decoded written path's, normalised as a reading is (011 FR-010);\notherwise the closest corpus path to the decoded path as written (`hints::closest`, which\nmay be the mentioning file), or `null`. Under `unresolved_paths = \"finding\"` it is the\n`path.unresolved` finding's `suggestion` (011 FR-011).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "matches": {
+          "description": "Advisory (011 FR-010): when 2 or 3 corpus files other than the mentioning file end with\nthe written path's components, those files, sorted by path, in addition to `hint`;\nomitted otherwise. Never in a finding.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notlink_command": {
+          "description": "The `plumb notlink` command that records the path as intentional, with a placeholder for\nthe reason; `null` under `unresolved_paths = \"finding\"` (FR-014).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "column",
+        "source",
+        "text",
+        "status"
+      ]
+    },
+    "AmbiguousPath": {
+      "description": "008 data-model.md `AmbiguousPath` (FR-004, FR-005): a path whose nearest-ranked file is the\nmentioning file while a farther reading names another candidate (a self tie). Never a\nmention; sorted by (`path`, `line`, `column`).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "File of the occurrence.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "column": {
+          "description": "1-based column, in Unicode scalar values.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The mentioning item.",
+          "$ref": "#/$defs/Address"
+        },
+        "text": {
+          "description": "The path as written (a link destination without its `#fragment`).",
+          "type": "string"
+        },
+        "candidates": {
+          "description": "Every candidate, sorted by path.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PathCandidate"
+          }
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "column",
+        "source",
+        "text",
+        "candidates"
+      ]
+    },
+    "PathCandidate": {
+      "description": "008 data-model.md `PathCandidate`: one file an ambiguous path names.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The candidate's corpus path.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "address": {
+          "description": "The item the path names in it: the file, or its section for a destination whose\nfragment is one of its anchors.",
+          "$ref": "#/$defs/Address"
+        },
+        "link_command": {
+          "description": "The `plumb link` command declaring the reference to it, shell-quoted; `null` for the\nmentioning file itself.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "address"
+      ]
+    },
+    "AmbiguousKey": {
+      "description": "006 data-model.md `AmbiguousKey`: a key defined in several registers whose numberings have\nthe citing file in scope (never a mention). Listed once per (numbering, key, candidate\nset), sorted.",
+      "type": "object",
+      "properties": {
+        "numbering": {
+          "description": "The first numbering (name order) with one of the definitions.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The key as written at its first definition.",
+          "type": "string"
+        },
+        "definitions": {
+          "description": "The innermost addressable items containing the definitions, sorted.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
+        }
+      },
+      "required": [
+        "numbering",
+        "key",
+        "definitions"
+      ]
+    },
+    "AmbiguousName": {
+      "description": "data-model.md `AmbiguousName`: a name value carried by more than one document (never\nmatched). Sorted by (`name`, `field`).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "documents": {
+          "description": "The documents carrying it, sorted.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
+        },
+        "sections": {
+          "description": "008 FR-031: the heading source's entry (`field` `#heading`): the sections whose\nheading title it is, sorted; omitted when empty (field sources' entries).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Address"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "field",
+        "documents"
+      ]
+    },
+    "UnusedMarker": {
+      "description": "data-model.md `UnusedMarker`: a mention marker that marks nothing (never a finding).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/RelPath"
+        },
+        "line": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "target": {
+          "description": "The marker's address as written.",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/MarkerScope"
+        },
+        "reason": {
+          "$ref": "#/$defs/UnusedReason"
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "target",
+        "scope",
+        "reason"
+      ]
+    },
+    "MarkerScope": {
+      "description": "data-model.md `UnusedMarker.scope`.",
+      "oneOf": [
+        {
+          "description": "Inline form: the mentions of its text block.",
+          "type": "string",
+          "const": "block"
+        },
+        {
+          "description": "Marker-block form: the mentions of its heading's section and subsections.",
+          "type": "string",
+          "const": "section"
+        }
+      ]
+    },
+    "UnusedReason": {
+      "description": "data-model.md `UnusedMarker.reason`.",
+      "oneOf": [
+        {
+          "description": "The marker names no existing node.",
+          "type": "string",
+          "const": "unknown-target"
+        },
+        {
+          "description": "The marker names an ID or anchor declared more than once.",
+          "type": "string",
+          "const": "ambiguous-target"
+        },
+        {
+          "description": "No mention in its scope names the marker's target or a node inside it.",
+          "type": "string",
+          "const": "covers-nothing"
+        },
+        {
+          "description": "Every mention it covers is linked by a declared reference.",
+          "type": "string",
+          "const": "redundant"
+        }
+      ]
+    },
+    "UnusedNotlink": {
+      "description": "contracts/cli.md `unused_notlinks`: a record that applies to no current mention.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "line": {
+          "description": "The record's 1-based line in `plumb.notlinks` (its first line when repeated).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "text",
+        "reason",
+        "line"
+      ]
+    },
+    "ChangedPair": {
+      "description": "data-model.md `ChangedPair`: the element of one list at one place before (in after-write\ncoordinates) and after the write.",
+      "type": "object",
+      "properties": {
+        "list": {
+          "$ref": "#/$defs/MentionList"
+        },
+        "before": {
+          "$ref": "#/$defs/MentionElement"
+        },
+        "after": {
+          "$ref": "#/$defs/MentionElement"
+        }
+      },
+      "required": [
+        "list",
+        "before",
+        "after"
+      ]
+    },
+    "MentionChangeCounts": {
+      "description": "data-model.md `MentionChangeCounts`.",
+      "type": "object",
+      "properties": {
+        "added": {
+          "$ref": "#/$defs/AddedCounts"
+        },
+        "removed": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "changed": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "moved": {
+          "description": "The changed pairs whose only differing members are `source` (the mentioning item) and\nthe commands built from it (`link_command`, `notlink_command`).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "added",
+        "removed",
+        "changed",
+        "moved"
+      ]
+    },
+    "AddedCounts": {
+      "description": "data-model.md `MentionChangeCounts.added`: added `entries` by status, and the added elements\nof the other lists.",
+      "type": "object",
+      "properties": {
+        "unlinked": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "linked": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "marked": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "dismissed": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "other": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "unlinked",
+        "linked",
+        "marked",
+        "dismissed",
+        "other"
+      ]
+    },
+    "NotlinksProblem": {
+      "description": "contracts/cli.md `notlinks_problems`: one problem of `plumb.notlinks`.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "`notlinks.not-canonical`, `notlinks.conflict` or `notlinks.malformed`.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The 1-based line (the first line of a conflict); absent only when the file could not be\nread at all.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "lines": {
+          "description": "A conflict's lines.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
       ]
     },
     "OutputError": {

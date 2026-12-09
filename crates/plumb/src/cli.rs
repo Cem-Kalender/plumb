@@ -260,7 +260,8 @@ pub enum Command {
     /// Give a section an address (010): the heading with this text in the scope gets an anchor
     /// marker, its name derived from the heading text (or --anchor). An existing anchor is
     /// reported, never changed; several headings with the text are refused with one command per
-    /// heading (--line)
+    /// heading (--line). Reports the mention changes of the write (012): not-a-link decisions
+    /// are kept
     Anchor {
         /// A corpus file path, a document ID or a section address `<id>#<anchor>`.
         scope: String,
@@ -273,6 +274,9 @@ pub enum Command {
         /// ASCII, or none at all).
         #[arg(long)]
         anchor: Option<String>,
+        /// Plan, validate and report the mention changes; write nothing.
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Rank where to read (010): the sections of other documents most related to a subject
     /// (shared rare words, keys and terms, shared references, schema constraints), excluding

@@ -956,6 +956,7 @@ fn anchor_2000((c, id): (Corpus, String)) -> usize {
             heading: "Retention window",
             line: None,
             anchor: None,
+            dry_run: false,
         },
     );
     assert!(run.result.created, "{:?}", run.result.refused);

@@ -40,6 +40,7 @@ fn request(step: &Value) -> AnchorRequest<'_> {
         heading: step["heading"].as_str().unwrap(),
         line: step["line"].as_u64().map(|n| n as u32),
         anchor: step["anchor"].as_str(),
+        dry_run: false,
     }
 }
 
