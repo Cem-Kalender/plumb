@@ -318,10 +318,11 @@ changes.
 **Anchoring reports the change.** `plumb anchor` (and `--dry-run`, which writes nothing) returns
 `mention_changes`: every element of `plumb mentions --all` the anchor adds, removes or changes
 (`common_terms` and `common_names` excepted), with `counts`; a change whose only difference is
-the mentioning item and the commands built from it is counted as `moved` (the decision is kept). With `{ headings = true }` it adds `title_name`: the
-title, whether it is a name (`carries_name`: no other heading has it) and how many headings have
-it, and for a name the documents with an open mention of it after the write, N and whether it is
-common (see [Common names](#common-names)).
+the mentioning item and the commands built from it is counted as `moved` (the decision is kept).
+With `{ headings = true }` it adds `title_name`: the title, whether it is a name (`carries_name`:
+no other heading has it) and how many headings have it, and for a name the documents with an
+open mention of it after the write, N and whether it is common (see
+[Common names](#common-names)); when common, `quiet_names` holds the setting the text prints.
 
 Only `plumb notlink` (`--prune`, `--normalize`) and `plumb rename-id` write the file, always in
 canonical form. Add `plumb.notlinks merge=union` to `.gitattributes`; after a union merge,

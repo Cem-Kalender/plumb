@@ -33,7 +33,7 @@ hand.
 | H5 | `## SCOPE` added to `note-b`; heading entry `case = "ignore"`, and the default `exact` |
 | H6 | `> ## Scope` (in a blockquote) added to `note-b` |
 | H7 | `# Scope` (level 1) added to `note-b` |
-| H9 | `drafts/x.md` without frontmatter, holding `## Scope`, inserted into the in-memory corpus directly (the example schema's `exclude` keeps `drafts/**` from discovery, not from a corpus built in memory) |
+| H9 | `misc/x.md` without frontmatter, holding `## Scope` (included by `[corpus]`; the CLI test writes it to disk, since the example schema excludes `drafts/**`) |
 | H11 | `note-e` without "Layout" (3 documents) |
 | H13 | `quiet_names = ["Layout"]` |
 | H14 | `quiet_names = ["layout"]`, heading entry `case = "ignore"`, and the default `exact` |
@@ -43,7 +43,9 @@ hand.
 | H21 | heading entry `case = "ignore"`; `## Night fares` anchored in `note-a`, `## Fares` anchored in `note-b`, "Night fares" in `note-c`; `quiet_names = ["Night fares"]` |
 | H22 | heading entry `case = "ignore"`; `code: Night fares` on `note-d` and `note-e`, `## Fares` anchored in `note-b`, "Night fares" in `note-c`; `quiet_names = ["Night fares"]` |
 | H23 | H1 (anchored); H13 |
+| H24 | heading entry `{ headings = true, case = "ignore", scope = [a, d, e, g, h] }`; `code: Layout` on `note-c`; "The Layout is tall." in `note-b`; `quiet_names = ["layout"]` |
 
 H21 and H22 set the heading entry's `case = "ignore"` so that the shorter title `Fares` matches
 the text "fares" inside "Night fares" (under `exact` it never would, and the rows would hold
-trivially). H15, H16 and H18 are in `../ab012-titles-errors/`.
+trivially); H24 sets it so that the quiet entry `layout` quiets the folded title only, not the
+exact `code` value `Layout`. H15, H16 and H18 are in `../ab012-titles-errors/`.

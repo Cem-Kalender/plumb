@@ -71,7 +71,7 @@ pub fn run(cli: &Cli, env: &Env<'_>, req: &AnchorRequest<'_>, out: &mut dyn Writ
         || Envelope::new("anchor", complete, &result, errors).to_json(),
         |out| {
             if no_errors || result.refused.is_some() {
-                for line in render::anchor_lines(&result, &corpus.schema.mentions.quiet_names) {
+                for line in render::anchor_lines(&result) {
                     let _ = writeln!(out, "{line}");
                 }
             }

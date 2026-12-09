@@ -100,6 +100,7 @@ documents with a usable, unambiguous ID. A section is a title carrier iff its co
 | `documents` | usize | with `carries_name`: D computed from the after state (documents with an open name mention of the title after the write), never from the `added` list; exact over A, since each such mention names the new section, a node of the anchored file (research R4); omitted otherwise |
 | `scanned` | usize | with `carries_name`: N; omitted otherwise |
 | `common` | bool | with `carries_name`: D·D > N; omitted otherwise |
+| `quiet_names` | [String] | with `common`: the setting the text prints, the `quiet_names` entries in force (as written, in their order), then the title unless listed (review 012-us2-1); omitted otherwise |
 
 ### `CommonName` (`MentionsResult.common_names`, FR-011)
 
@@ -112,7 +113,9 @@ documents with a usable, unambiguous ID. A section is a title carrier iff its co
 | `scanned` | usize | N |
 | `mentions` | usize | open name mentions, corpus-wide |
 
-Sorted by (`documents` desc, `name`, `names`); omitted when empty.
+Sorted by (`documents` desc, `name`, `names`); omitted when empty. An item carrying the matched
+value through two name sources counts its mentions under the first of them (`names` order, the
+heading source last), so no mention is counted twice.
 
 ### `MentionsConfig.quiet_names` (schema, FR-012)
 

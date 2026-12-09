@@ -115,6 +115,11 @@ pub struct TitleName {
     /// With `carries_name`: D² > N (FR-011); omitted otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub common: Option<bool>,
+    /// With `common`: the `quiet_names` setting that would quiet the title, as the text prints
+    /// it: the entries in force (as written, in their order), then the title unless listed
+    /// (review 012-us2-1, Principle IV); omitted otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quiet_names: Vec<String>,
 }
 
 /// data-model.md `AnchorResult.refused`: the rule, the location (`null` for an argument that

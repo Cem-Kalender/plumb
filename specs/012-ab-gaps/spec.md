@@ -424,8 +424,10 @@ common status in `title_name` (FR-013), its added mentions in `mention_changes` 
 - **FR-013** `plumb anchor` with `{ headings = true }` adds `title_name` to a created or dry-run
   result: `title` (the title), `carries_name` (FR-010), `headings` (the number of headings with
   that title, this one included), and when it carries a name, `documents`, `scanned` and
-  `common` (FR-011 after the write); the text adds one line, and the `quiet_names` line when
-  `common`. `documents` is exact over the affected set A (FR-009): every open name mention of
+  `common` (FR-011 after the write), and when `common`, `quiet_names` (the setting the text
+  prints: the entries in force as written, in their order, then the title unless listed; review
+  012-us2-1, Principle IV); the text adds one line, and the two `quiet_names` lines built from
+  that member when `common`. `documents` is exact over the affected set A (FR-009): every open name mention of
   the new title after the write names the new section, a node of the anchored file, so the
   after inbound scan puts its document in A (research R4); N needs no scan.
 - **FR-014** `plumb guide` states FR-010 in the mentions section when headings are on and lists
@@ -438,8 +440,9 @@ N = 9 documents with usable IDs are `notes/a.md`…`notes/h.md` (`note-a`…`not
 base fixture holds rows H1, H2, H4, H8, H10, H12 and an
 anchored `## Scope` in `note-a` only. Rows H3, H5, H6, H7, H9, H11, H13, H14, H17, H19, H21, H22
 run on in-memory variants of it built by their tests (the row states the change: a heading added
-to `note-b`, `drafts/x.md` added without frontmatter, one mentioning document's text removed, a
-`quiet_names` line, a `case`); N stays 9 in each. H15, H16, H18 are `ab012-titles-errors/`
+to `note-b`, `misc/x.md` (included by `[corpus]`) added without frontmatter, one mentioning
+document's text removed, a `quiet_names` line, a `case`; H21, H22 and H24 set the heading entry's
+`case = "ignore"`); N stays 9 in each. H15, H16, H18 are `ab012-titles-errors/`
 schemas. In the base, H10's four documents with an open "Layout" are `note-d`, `note-e`, `note-g`
 and `note-h` (`note-c` holds none); H20's second case runs on a variant (in memory) adding one
 "Layout" to `note-c`. Every key citation outside `reg-dec` is written in prose, never in a
@@ -455,11 +458,11 @@ defining shape (Terms), which US3 would make a local label.
 | H6 | anchored `## Scope` in `note-a`; `> ## Scope` (in a blockquote) in `note-b` | name (a nested heading is not counted) |
 | H7 | anchored `## Scope` in `note-a`; `# Scope` (level 1) in `note-b` | name (level 1 is not counted) |
 | H8 | anchored unique `## Ferry` in `note-a`; `note-b` has `code: Ferry` | 008 rule 3 unchanged: ambiguous between `note-b` and `note-a#ferry`, listed as in 0.1.9 |
-| H9 | anchored `## Scope` in `note-a`; `drafts/x.md` without frontmatter has `## Scope` | name (a file without a usable ID is not counted) |
-| H10 | unique anchored `## Layout`; "Layout" open-mentioned in 4 documents (5 mentions) | `common_names` [`Layout`, `#heading`, `note-a#layout`, 4, 9, 5]; text lines and `quiet_names = ["Layout"]` |
+| H9 | anchored `## Scope` in `note-a`; `misc/x.md` (included by `[corpus]`, read from disk) without frontmatter has `## Scope` | name (a file without a usable ID is not counted) |
+| H10 | unique anchored `## Layout`; "Layout" open-mentioned in 4 documents (5 mentions) | `common_names` holds [`Layout`, `#heading`, `note-a#layout`, 4, 9, 5], after H12's `Harbour` (equal D, then name); text lines and `quiet_names = ["Harbour", "Layout"]` |
 | H11 | as H10 in 3 documents | not common (9 = 9) |
 | H12 | `note-f` `code: Harbour`, "Harbour" open-mentioned in 4 documents | `common_names` entry with `field` `code`, `names` `note-f` |
-| H13 | H10 with `quiet_names = ["Layout"]` | no mention of `note-a#layout` in any status; no `common_names`; a mention marker covering only those occurrences is unused (`covers-nothing`) |
+| H13 | H10 with `quiet_names = ["Layout"]` | no mention of `note-a#layout` in any status; no `common_names` entry for `Layout`; a mention marker covering only those occurrences is unused (`covers-nothing`) |
 | H14 | `quiet_names = ["layout"]`, heading entry `case = "ignore"` / `exact` | `ignore`: quiets `Layout`; `exact`: no carrier, finding `quiet-name.unknown`, suggestion `Layout`, exit 1 |
 | H15 | `quiet_names` with `names = []` or no `names` | schema error `quiet-names-without-names`, exit 3 |
 | H16 | `quiet_names = ["Layout", "Layout"]` | schema error `duplicate-quiet-name`, exit 3 |
@@ -467,9 +470,10 @@ defining shape (Terms), which US3 would make a local label.
 | H18 | `quiet_names = "Layout"`, `[1]`, `[""]`, `["  "]` | schema error `invalid-value`, exit 3 |
 | H19 | `plumb anchor note-a Layout --dry-run` in H10's corpus before `Layout` is anchored | `title_name` {`Layout`, `carries_name: true`, `headings: 1`, `documents: 4`, `scanned: 9`, `common: true`}; text has the `quiet_names` line |
 | H20 | `plumb mentions notes/c.md` on the base (`note-c` holds no open mention of `Layout`) / on the H20 variant (one) | not listed / listed with corpus-wide D and N (5, 9) |
-| H21 | quiet name `Night fares` (title of `note-a#night-fares`) and title `Fares` of `note-b#fares`; text "Night fares" in `note-c` | no mention of either inside "Night fares" (the quiet match consumes it) |
-| H22 | quiet name `Night fares` carried by `code` of both `note-d` and `note-e` (ambiguous), title `Fares` of `note-b#fares`; text "Night fares" in `note-c` | no mention of `note-b#fares` inside "Night fares" (the ambiguous quiet match consumes it); `ambiguous_names` still lists `Night fares` with `note-d`, `note-e` |
+| H21 | heading entry `case = "ignore"`; quiet name `Night fares` (title of `note-a#night-fares`) and title `Fares` of `note-b#fares`; text "Night fares" in `note-c` | no mention of either inside "Night fares" (the quiet match consumes it) |
+| H22 | heading entry `case = "ignore"`; quiet name `Night fares` carried by `code` of both `note-d` and `note-e` (ambiguous), title `Fares` of `note-b#fares`; text "Night fares" in `note-c` | no mention of `note-b#fares` inside "Night fares" (the ambiguous quiet match consumes it); `ambiguous_names` still lists `Night fares` with `note-d`, `note-e` |
 | H23 | H1; and H13 | `plumb related note-a#requirements`: `Signals.mentioned` pairs `note-a#requirements` with none of the 5 notes (0.1.9: their name mentions excluded them, `excluded.mentioned`); with H13's `quiet_names`, `plumb related note-a#layout`: no pair with H10's 4 documents |
+| H24 | heading entry `{ headings = true, case = "ignore", scope = ["notes/a.md", "notes/d.md", "notes/e.md", "notes/g.md", "notes/h.md"] }`; `note-c` has `code: Layout` (exact); "The Layout is tall." in `note-b`; `quiet_names = ["layout"]` (review 012-us2-1) | quietness is per value: only the folded title of `note-a#layout` is quiet, and its carrier is out of scope in `note-b`, so `notes/b.md` "Layout" is still an `unlinked` name mention of `note-c`; no `quiet-name.unknown` |
 
 ### US3: a document's own key labels
 

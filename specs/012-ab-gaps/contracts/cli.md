@@ -43,7 +43,7 @@ the target differs, so none of its 3 changed pairs is a move: the count line is
 - JSON carries every element (spec FR-006, same wording);
 - the title line only with `{ headings = true }`; for a shared title:
   ``Title `Requirements` is no name: 2 headings have it.``; when common, then the two
-  `quiet_names` lines of `plumb mentions` (below).
+  `quiet_names` lines of `plumb mentions` (below), the setting from `title_name.quiet_names`.
 
 An already anchored heading prints its 0.1.9 line, then the count line with zeros:
 `Mention changes: 0 added, 0 removed, 0 changed` (spec FR-006, same wording). A refusal prints

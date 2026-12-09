@@ -2922,29 +2922,27 @@ impl<'a> MentionIndex<'a> {
             let len = matched[i].0;
             let j = i + matched[i..].iter().take_while(|m| m.0 == len).count();
             let group = &matched[i..j];
-            // 012 FR-012 (research R4): a length group holding a quiet value competes and
-            // consumes its text, reporting nothing, when it names an item or has a carrier in
-            // scope for this document (ambiguous included); otherwise it is skipped as any.
-            let quiet = group.iter().any(|m| m.1.quiet);
-            if let Some(file) = self.resolve_names(di, group.iter().map(|m| m.1)) {
-                offer_cited(
-                    p + len,
-                    MentionKind::Name,
-                    if quiet {
-                        Cited::Nothing
-                    } else {
-                        Cited::Item(file)
-                    },
-                );
+            let resolved = self.resolve_names(di, group.iter().map(|m| m.1));
+            // 012 FR-012 (research R4, review 012-us2-1): quietness is per value. A quiet value
+            // competes at this length, consuming its text and reporting nothing, where one of its
+            // own carriers is in scope for this document or carries the item the length
+            // resolved to (ambiguous included); a non-quiet value of the same length is
+            // unaffected by it.
+            let quiet = group.iter().any(|m| m.1.quiet) && {
+                let item = resolved.as_ref().and_then(|a| self.item_of(a));
+                group.iter().any(|m| {
+                    m.1.quiet
+                        && m.1.carriers.iter().any(|&(d, si, sec)| {
+                            self.membership.contains(di, si) || item == Some((d, sec))
+                        })
+                })
+            };
+            if quiet {
+                offer_cited(p + len, MentionKind::Name, Cited::Nothing);
                 break;
             }
-            if quiet
-                && group
-                    .iter()
-                    .flat_map(|m| &m.1.carriers)
-                    .any(|&(_, si, _)| self.membership.contains(di, si))
-            {
-                offer_cited(p + len, MentionKind::Name, Cited::Nothing);
+            if let Some(file) = resolved {
+                offer_cited(p + len, MentionKind::Name, Cited::Item(file));
                 break;
             }
             i = j;

@@ -508,6 +508,7 @@ fn title_name(
         documents: None,
         scanned: None,
         common: None,
+        quiet_names: Vec::new(),
     };
     if carries_name {
         let docs: BTreeSet<&RelPath> = parts
@@ -528,6 +529,13 @@ fn title_name(
         out.documents = Some(d);
         out.scanned = Some(n);
         out.common = Some(d * d > n);
+        if d * d > n {
+            let mut q = corpus.schema.mentions.quiet_names.clone();
+            if !q.contains(&t.title) {
+                q.push(t.title.clone());
+            }
+            out.quiet_names = q;
+        }
     }
     Some(out)
 }

@@ -224,7 +224,7 @@ FR-001–FR-009 and D1–D26; US2 starts only after it passes.
 
 ## Phase 4: User Story 2 — heading titles cannot flood (P1)
 
-**Goal**: spec FR-010–FR-014. **Independent test**: rows H1–H23. Starts after US1's checkpoint.
+**Goal**: spec FR-010–FR-014. **Independent test**: rows H1–H24. Starts after US1's checkpoint.
 
 - [X] T016 [P] [US2] Fixture `tests/fixtures/ab012-titles/` (`names = ["code", { headings = true
   }]`, heading entry `case` default `exact`; numbering `dec` with `forms` including `heading` and
@@ -243,7 +243,8 @@ FR-001–FR-009 and D1–D26; US2 starts only after it passes.
   and text). Every key citation outside `reg-dec` in prose, never in a defining shape.
   `ab012-titles-errors/` schemas for H15, H16, H18 (expected schema errors by hand).
 - [X] T017 [P] [US2] `crates/plumb-core/tests/heading_titles.rs`: one test per row H1–H18, H21
-  and H22 (H19, H20 in T018, H23 in T018), failing first.
+  and H22 (H19, H20 in T018, H23 in T018), failing first; H24 added by the rework of review
+  012-us2-1 (fails on 895d909).
 - [X] T018 [P] [US2] `crates/plumb/tests/cli_heading_titles.rs`: text and JSON goldens of
   `plumb mentions` (the `Common name` and `quiet_names` lines), `plumb anchor … --dry-run` with
   `title_name` (H1, H19), narrowing by document (H20), `validate` with `quiet-name.unknown`
@@ -300,9 +301,9 @@ FR-001–FR-009 and D1–D26; US2 starts only after it passes.
   heading has it; the clause "the mentioning document's own sections first" goes), paid for by
   tightening other text of at least equal length without losing meaning.
 
-**Checkpoint (build-review)**: T017/T018 green (H1–H23), T010's `ab012-titles` case enabled and
+**Checkpoint (build-review)**: T017/T018 green (H1–H24), T010's `ab012-titles` case enabled and
 green, T001/T003/T004 green; phase exit gate green; independent review of the US2 diff against
-FR-010–FR-014 and H1–H23; US3 starts only after it passes.
+FR-010–FR-014 and H1–H24; US3 starts only after it passes.
 
 ---
 

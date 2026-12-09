@@ -952,8 +952,8 @@ pub fn refusal_line(r: &Refusal) -> String {
 /// `already anchored: <address>`, or `refused: <rule> <path>:<line> "<value>"` followed by the
 /// candidate commands (`anchor.ambiguous-heading`) or the hint, each indented by two spaces.
 /// 012: then the mention changes (FR-006) and the title line (FR-013); when the title is common,
-/// the two setting lines of `plumb mentions` with `quiet` (the `quiet_names` in force) first.
-pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult, quiet: &[String]) -> Vec<String> {
+/// the two setting lines of `plumb mentions`, from `title_name.quiet_names`.
+pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(x) = &r.refused {
         let mut head = format!("refused: {}", x.rule);
@@ -990,19 +990,16 @@ pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult, quiet: &[String]
         lines.extend(mention_change_lines(c));
     }
     if let Some(t) = &r.title_name {
-        lines.extend(title_name_lines(t, address, quiet));
+        lines.extend(title_name_lines(t, address));
     }
     lines
 }
 
 /// 012 FR-013 (contracts/cli.md `anchor`): the title line, built from `TitleName` only; when
-/// `common`, the line naming `[mentions]` and the setting `quiet_names = [...]` (the entries
-/// in force, then the title), as `plumb mentions` prints them.
-fn title_name_lines(
-    t: &plumb_core::edit::anchor::TitleName,
-    address: &str,
-    quiet: &[String],
-) -> Vec<String> {
+/// `common`, the line naming `[mentions]` and the setting `quiet_names = [...]` from
+/// `TitleName.quiet_names` (the entries in force, then the title), as `plumb mentions` prints
+/// them.
+fn title_name_lines(t: &plumb_core::edit::anchor::TitleName, address: &str) -> Vec<String> {
     if !t.carries_name {
         return vec![format!(
             "Title `{}` is no name: {} have it.",
@@ -1019,7 +1016,7 @@ fn title_name_lines(
         t.scanned.unwrap_or(0)
     )];
     if t.common == Some(true) {
-        lines.extend(quiet_setting_lines(quiet, [t.title.as_str()]));
+        lines.extend(quiet_setting_lines(&t.quiet_names, []));
     }
     lines
 }

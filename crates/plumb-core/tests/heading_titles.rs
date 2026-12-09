@@ -20,7 +20,6 @@ use common::{corpus_from_files, fixture_dir, layered_files};
 use plumb_core::Corpus;
 use plumb_core::edit::anchor::{AnchorRequest, anchor};
 use plumb_core::mentions::{MentionsRequest, mentions};
-use plumb_core::model::RelPath;
 use plumb_core::schema::parse_schema;
 use plumb_core::validate::validate;
 use serde_json::{Value, json};
@@ -49,6 +48,15 @@ impl Fx {
     /// `text` appended to `path`.
     fn append(mut self, path: &str, text: &str) -> Fx {
         self.0.get_mut(path).unwrap().push_str(text);
+        self
+    }
+
+    /// A new file `path` with `text`.
+    fn add(mut self, path: &str, text: &str) -> Fx {
+        assert!(
+            self.0.insert(path.to_string(), text.to_string()).is_none(),
+            "{path}"
+        );
         self
     }
 
@@ -347,14 +355,14 @@ fn h08_title_and_field_value_stay_ambiguous() {
 /// H9: a heading in a file without a usable ID is not counted.
 #[test]
 fn h09_file_without_usable_id_is_not_counted() {
-    let mut c = Fx::base().corpus();
-    c.insert_file(
-        RelPath::new("drafts/x.md").unwrap(),
-        "# Draft\n\n## Scope\n\nA draft.\n",
-    );
+    // `misc/x.md` is included by `[corpus]` (the example schema excludes `drafts/**`), so plumb
+    // reads it from disk too (cli_heading_titles `h09_…`).
+    let c = Fx::base()
+        .add("misc/x.md", "# Draft\n\n## Scope\n\nA draft.\n")
+        .corpus();
     // The file is in the corpus (its missing frontmatter is a finding), with no usable ID.
     assert!(
-        findings(&c).iter().any(|f| f["path"] == "drafts/x.md"),
+        findings(&c).iter().any(|f| f["path"] == "misc/x.md"),
         "{:?}",
         findings(&c)
     );
@@ -587,4 +595,36 @@ fn h22_ambiguous_quiet_name_consumes_its_text() {
     let r = run(&codes(Fx::base()).quiet("[\"Night fares\"]").corpus());
     assert_eq!(naming(&r, "note-b#fares"), [], "{}", r["entries"]);
     assert_eq!(json!(ambiguous_named(&r, "Night fares")), night);
+}
+
+/// H24 (review 012-us2-1): quietness is decided per value, under its own source's case. `note-c`
+/// carries `code: Layout` (exact, whole corpus); the heading entry (`case = "ignore"`) is scoped
+/// to `note-a`, `note-d`, `note-e`, `note-g`, `note-h`; `notes/b.md` writes "Layout". With
+/// `quiet_names = ["layout"]` only the folded title of `note-a#layout` is quiet (its carrier is
+/// out of scope in `note-b`); the exact value `Layout` is not, so `note-b`'s occurrence still
+/// names `note-c`.
+#[test]
+fn h24_quiet_value_does_not_hide_another_value_of_its_length() {
+    let variant = |fx: Fx| {
+        fx.edit(
+            "plumb.toml",
+            NAMES,
+            "names = [\"code\", { headings = true, case = \"ignore\", scope = [\"notes/a.md\", \"notes/d.md\", \"notes/e.md\", \"notes/g.md\", \"notes/h.md\"] }]\n",
+        )
+        .edit("notes/c.md", "title: Charlie notes\n", "title: Charlie notes\ncode: Layout\n")
+        .append("notes/b.md", "\nThe Layout is tall.\n")
+    };
+    let b_layout = |r: &Value| -> Vec<(String, u64, u64, String, String, String)> {
+        naming(r, "note-c")
+            .into_iter()
+            .filter(|m| m.0 == "notes/b.md" && m.4 == "Layout")
+            .collect()
+    };
+    let loud = run(&variant(Fx::base()).corpus());
+    assert_eq!(b_layout(&loud).len(), 1, "{}", loud["entries"]);
+    let fx = variant(Fx::base()).quiet("[\"layout\"]");
+    let c = fx.corpus();
+    let r = run(&c);
+    assert_eq!(b_layout(&r), b_layout(&loud), "{}", r["entries"]);
+    assert_eq!(findings_of(&c, "quiet-name.unknown"), Vec::<Value>::new());
 }

@@ -55,8 +55,10 @@ leaves out those corpus-wide aggregates (spec FR-004). A malformed `plumb.notlin
 `already_anchored` always present: `true` when the heading already had its anchor (nothing
 written, dry run or not), `false` for a new anchor and on refusal (spec FR-006, review
 012-us1-1). `dry_run` omitted when false; `mention_changes` absent on refusal; `title_name` absent unless
-`{ headings = true }` and a new anchor (created or dry run); `notlinks_problems` omitted when
-empty.
+`{ headings = true }` and a new anchor (created or dry run); `title_name.quiet_names` (when
+`common`): the setting the text prints, the entries in force then the title (row H19:
+`["Layout"]`, with `quiet_names = ["Harbour"]` set: `["Harbour", "Layout"]`);
+`notlinks_problems` omitted when empty.
 
 ## `mentions`
 

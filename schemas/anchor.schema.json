@@ -897,6 +897,13 @@
             "boolean",
             "null"
           ]
+        },
+        "quiet_names": {
+          "description": "With `common`: the `quiet_names` setting that would quiet the title, as the text prints\nit: the entries in force (as written, in their order), then the title unless listed\n(review 012-us2-1, Principle IV); omitted otherwise.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [

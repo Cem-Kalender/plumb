@@ -214,7 +214,7 @@ quiet_names = [\"Layout\"]
     assert_eq!(
         v["result"]["title_name"],
         json!({"title": "Layout", "carries_name": true, "headings": 1,
-            "documents": 4, "scanned": 9, "common": true})
+            "documents": 4, "scanned": 9, "common": true, "quiet_names": ["Layout"]})
     );
     assert_eq!(
         v["result"]["mention_changes"]["counts"]["added"]["unlinked"],
@@ -384,4 +384,79 @@ fn guide_states_the_title_rule_and_the_quiet_names() {
             None => assert!(!text.contains("quiet_names"), "{tail}"),
         }
     }
+}
+
+/// H19 with an entry already in force (review 012-us2-1, Principle IV): `title_name.quiet_names`
+/// holds the setting the text prints, the existing entry first; MCP gives the same result.
+#[test]
+fn h19_setting_keeps_the_entries_in_force() {
+    let (_t, kb) = project(&[H19], "quiet_names = [\"Harbour\"]\n");
+    let o = plumb(&kb, false, &["anchor", "note-a", "Layout", "--dry-run"]);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    let lines: Vec<&str> = o.stdout.lines().collect();
+    assert_eq!(
+        lines[lines.len() - 3..],
+        [
+            "Title `Layout` is a name of note-a#layout (1 heading): open mentions in 4 of 9 documents.",
+            HEAD,
+            "quiet_names = [\"Harbour\", \"Layout\"]",
+        ],
+        "{}",
+        o.stdout
+    );
+    let v = json_of(&plumb(
+        &kb,
+        true,
+        &["anchor", "note-a", "Layout", "--dry-run"],
+    ));
+    assert_eq!(
+        v["result"]["title_name"],
+        json!({"title": "Layout", "carries_name": true, "headings": 1,
+            "documents": 4, "scanned": 9, "common": true,
+            "quiet_names": ["Harbour", "Layout"]})
+    );
+    let r = mcp_call(
+        &kb,
+        "anchor",
+        json!({"scope": "note-a", "heading": "Layout", "dry_run": true}),
+    );
+    assert_eq!(r["structuredContent"]["result"], v["result"]);
+    assert_eq!(
+        r["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .lines()
+            .filter(|l| l.starts_with("quiet_names = "))
+            .collect::<Vec<_>>(),
+        ["quiet_names = [\"Harbour\", \"Layout\"]"]
+    );
+}
+
+/// H9 through discovery: a file the corpus includes but without frontmatter (no usable ID)
+/// holding `## Scope` is not counted, so `Scope` stays a name of `note-a#scope`.
+#[test]
+fn h09_file_without_usable_id_read_from_disk() {
+    let (_t, kb) = project(&[], "");
+    std::fs::create_dir_all(kb.join("misc")).unwrap();
+    std::fs::write(kb.join("misc/x.md"), "# Draft\n\n## Scope\n\nA draft.\n").unwrap();
+    let v = json_of(&plumb(&kb, true, &["validate"]));
+    assert!(
+        v["result"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["path"] == "misc/x.md"),
+        "{}",
+        v["result"]["findings"]
+    );
+    let m = json_of(&plumb(&kb, true, &["mentions", "--all"]));
+    assert!(
+        m["result"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["path"] == "notes/h.md" && e["line"] == 12 && e["target"] == "note-a#scope"),
+        "{}",
+        m["result"]["entries"]
+    );
 }
