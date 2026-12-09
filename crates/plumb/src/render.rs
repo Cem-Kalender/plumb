@@ -311,12 +311,13 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
         .iter()
         .flat_map(|m| mention_lines(None, m))
         .collect();
-    // 012 FR-033: `not-a-candidate` markers get their own line in the summary.
-    for u in r
-        .unused_markers
-        .iter()
-        .filter(|u| u.reason != plumb_core::mentions::UnusedReason::NotACandidate)
-    {
+    // 012 FR-033: a `not-a-candidate` marker gets its own line, in the list's place (one line
+    // per element, so MCP's entry blocks stay aligned with `unused_markers`).
+    for u in &r.unused_markers {
+        if u.reason == plumb_core::mentions::UnusedReason::NotACandidate {
+            lines.push(not_a_candidate_line(u));
+            continue;
+        }
         lines.push(format!(
             "unused mention marker {}:{}  {} ({} scope): {}",
             esc(u.path.as_str()),
@@ -525,12 +526,6 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun, strict_paths: boo
     lines.extend(common_term_lines(r));
     lines.extend(common_name_lines(r));
     lines.extend(local_key_lines(r));
-    lines.extend(
-        r.unused_markers
-            .iter()
-            .filter(|u| u.reason == plumb_core::mentions::UnusedReason::NotACandidate)
-            .map(not_a_candidate_line),
-    );
     lines
 }
 

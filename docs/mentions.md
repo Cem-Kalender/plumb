@@ -97,9 +97,10 @@ unambiguous ID that the readings name, each at its nearest reading's rank. Then:
    names `deploy/runbook.md` even when no reading reaches it, and so resolves a path that would
    otherwise be unresolved. The mention is then marked (or linked, when a reference also covers
    it), and the marker counts as used, also when it selects the mentioning file itself (a self
-   mention). Markers in one block that select different files select none. A marker naming a
-   node inside the file (`dep-readme#steps` for `README.md`) selects nothing. Declared references
-   never select.
+   mention). A marker naming a suffix match that is no candidate selects only when no marker of
+   the block names a candidate. Markers in one block that select different files select none. A
+   marker naming a node inside the file (`dep-readme#steps` for `README.md`) selects nothing.
+   Declared references never select.
 2. Otherwise the **nearest-ranked candidate** wins.
 3. **Self tie**: when that nearest candidate is the mentioning file and a farther reading names
    another candidate, the path is an **ambiguous path**: not a mention, not dropped, listed in

@@ -599,7 +599,10 @@ without a marker.
   normalised as 011 FR-010 does (decoded; the leading `/` and `.` components dropped, `..`
   resolved or dropped). A selected suffix match
   makes the occurrence a marked (or linked, 003) mention of it, also when no reading names any
-  file (the path is then not unresolved). Markers selecting different files select none and 008
+  file (the path is then not unresolved). A marker naming a candidate selects it as in 0.1.9;
+  a marker naming a suffix match that is no candidate selects only when no marker of the block
+  names a candidate (so such a marker, for example one meant for a name mention in the block,
+  never undoes a candidate's selection). Markers selecting different files select none and 008
   FR-004 applies (008 row P25, unchanged).
   Replaces: 008 FR-003's "a marker naming no candidate selects nothing and keeps 003's
   behaviour" (a suffix match is selected) and 008 FR-011's "A marker never makes it resolve"
@@ -607,7 +610,9 @@ without a marker.
 - **FR-032** A plumb marker after the last cell of a table row, on the row's own line, belongs to
   that row as if written at the end of its last cell: a mention marker is an inline marker of the
   row; a reference or anchor marker there is read as inside the row (an entry's marker in an
-  entry row, else `marker.misplaced`). Nothing after a row's last cell is dropped silently.
+  entry row, else `marker.misplaced`). Only plumb comments after a row's last cell are read
+  this way; any other content there (an excess cell beyond the header's count, for example) is
+  handled as in 0.1.9.
   (0.1.9 dropped such comments without a stated rule; no earlier requirement changes.)
 - **FR-033** A mention marker inline in a block that holds a path occurrence, whose named node is
   in no candidate and no suffix match of any path occurrence of that block, and which covers no
@@ -631,7 +636,7 @@ Fixture `ab012-paths`: `CLAUDE.md` (`agent-root`), `svc/CLAUDE.md` (`agent-svc`)
 `deploy/runbook.md` (`dep-runbook`), `docs/ops.md` (`doc-ops`), `notes/ferry.md`
 (`note-ferry`); every file is in the corpus and has an ID. The row map is `ROWS.md`, excluded by
 `plumb.toml` (the fixture's `README.md` is `doc-root`'s file). Rows PA5, PA6 (`path_roots`), PA8
-(`svc/svc/guide.md` added), PA14 (`reg` register), PA17 (strict) and PA22 run on variants (in
+(`svc/svc/guide.md` added), PA14 (`reg` register), PA17 (strict), PA22 and PA23 (`deploy/CLAUDE.md` added) run on variants (in
 memory or `ab012-paths-<row>/`). Every "0.1.9" outcome below was observed with plumb 0.1.9.
 
 | Row | Situation | Expected |
@@ -658,6 +663,7 @@ memory or `ab012-paths-<row>/`). Every "0.1.9" outcome below was observed with p
 | PA20 | post-edit hook after editing `docs/ops.md` of PA12 | lists the `not-a-candidate` marker |
 | PA21 | post-edit hook after editing `svc/guide.md` of PA1 | the mention entry of `` `CLAUDE.md` `` carries the `other_candidates` line naming `CLAUDE.md` and its marker |
 | PA22 | PA10's row as the only path of `docs/ops.md`; `plumb related doc-ops` | `Signals.mentioned` pairs `doc-ops` with `dep-readme` (the marked mention, 011 FR-001), not with `doc-root` (0.1.9: the unlinked mention of `doc-root`); `other_candidates` never adds or removes a pair |
+| PA23 | PA1 with `deploy/CLAUDE.md` (`dep-agent`, a suffix match no reading names) added and markers naming `agent-root` and `dep-agent` in one paragraph | `marked` mention of `agent-root` (the marker naming a candidate selects, as 0.1.9); no `other_candidates`; the `dep-agent` marker `covers-nothing` |
 
 ### US5: generated files
 

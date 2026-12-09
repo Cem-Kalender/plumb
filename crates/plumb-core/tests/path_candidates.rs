@@ -1,4 +1,4 @@
-//! 012 T030 (US4; spec FR-030–FR-034, rows PA1–PA19; data-model.md `Mention.other_candidates`,
+//! 012 T030 (US4; spec FR-030–FR-034, rows PA1–PA19, PA23; data-model.md `Mention.other_candidates`,
 //! "Marker selection", `UnusedReason::NotACandidate`; research R6, R7): one test per row of the
 //! spec's US4 table, named after the row, on in-memory copies of `tests/fixtures/ab012-paths`
 //! loaded as discovery loads them (its `[corpus]` patterns: `ROWS.md` excluded, `README.md` in
@@ -602,6 +602,40 @@ fn pa19_marker_without_a_path_covers_nothing() {
         })]
     );
     assert_eq!(unused_at(&run_all(&c, false), OPS, 18), Vec::<Value>::new());
+}
+
+/// PA23: one paragraph with a marker naming candidate `agent-root` and another naming a suffix
+/// match (`deploy/CLAUDE.md`, `dep-agent`, added; no reading names it) of the same path: the
+/// marker naming the candidate selects it, as in 0.1.9 (008 FR-003); the suffix match's marker
+/// selects only when no marker of the block names a candidate (FR-031), so it covers nothing.
+#[test]
+fn pa23_marker_naming_a_candidate_wins_over_a_suffix_match() {
+    let c = Fx::base()
+        .add(
+            "deploy/CLAUDE.md",
+            &doc(
+                "dep-agent",
+                "deploy",
+                "Deploy agent notes",
+                "What agents do in deploy.\n",
+            ),
+        )
+        .pa1_with(" <!-- plumb:mention agent-root --> <!-- plumb:mention dep-agent -->")
+        .corpus();
+    let r = run(&c);
+    let e = entry(&r, GUIDE, 8, 14);
+    assert_eq!(what(&e), path_mention("agent-root", "marked", "CLAUDE.md"));
+    assert_eq!(others(&e), &Value::Null);
+    assert_eq!(
+        unused_at(&r, GUIDE, 8),
+        [json!({
+            "path": GUIDE,
+            "line": 8,
+            "target": "dep-agent",
+            "scope": "block",
+            "reason": "covers-nothing",
+        })]
+    );
 }
 
 /// FR-030: `other_candidates` never changes a status, a count or a finding: the base's counts.

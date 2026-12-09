@@ -60,6 +60,10 @@ enum TextMap {
     /// 006: the entries follow one first line when the list is not empty (the review file's
     /// header, the refusal line of `mentions --apply`).
     AfterHeader,
+    /// As `Always`, but advisory: over the text cap, these entries are dropped (from the end)
+    /// before any entry of the other lists (012: `mentions` entries, so the unresolved and
+    /// ambiguous paths and undefined citations after them stay in the text).
+    Advisory,
 }
 
 /// A list inside `result` that may be narrowed and cut: `result.<parent…>.<key>`.
@@ -328,7 +332,8 @@ const SPECS: [Spec; 20] = [
         ],
         write: false,
         lists: &[
-            list("entries", TextMap::Always),
+            // 012: open mentions are advisory; over the text cap they go before the other lists.
+            list("entries", TextMap::Advisory),
             list("unused_markers", TextMap::Always),
             list("ambiguous_names", TextMap::Always),
             list("undefined", TextMap::Always),
@@ -1926,7 +1931,7 @@ fn text_rendering(
             TextMap::Always => true,
             TextMap::WhenNoErrors => no_errors,
             TextMap::Never => false,
-            TextMap::AfterHeader => true,
+            TextMap::AfterHeader | TextMap::Advisory => true,
         })
         .collect();
     // 006: a non-empty `AfterHeader` list's entries follow the text's first line, which stays.
@@ -1960,17 +1965,23 @@ fn text_rendering(
         }
         blocks.push(b);
     }
-    let (mut entries, tail): (Vec<Vec<String>>, Vec<String>) = if blocks.len() == n {
+    // Each entry block with whether its list is advisory (`TextMap::Advisory`).
+    let (mut entries, tail): (Vec<(bool, Vec<String>)>, Vec<String>) = if blocks.len() == n {
         let mut entries = Vec::new();
         let mut first = 0;
-        for ((l, k), m) in lists.iter().zip(kept).zip(&mapped) {
+        for (((l, k), m), r) in lists.iter().zip(kept).zip(&mapped).zip(spec.lists) {
             if !m {
                 continue;
             }
+            let advisory = r.text == TextMap::Advisory;
             if cut {
-                entries.extend(k.iter().map(|&i| blocks[first + i].clone()));
+                entries.extend(k.iter().map(|&i| (advisory, blocks[first + i].clone())));
             } else {
-                entries.extend(blocks[first..first + l.len()].iter().cloned());
+                entries.extend(
+                    blocks[first..first + l.len()]
+                        .iter()
+                        .map(|b| (advisory, b.clone())),
+                );
             }
             first += l.len();
         }
@@ -1983,7 +1994,7 @@ fn text_rendering(
         (
             lines[head.len()..]
                 .iter()
-                .map(|s| vec![s.to_string()])
+                .map(|s| (false, vec![s.to_string()]))
                 .collect(),
             Vec::new(),
         )
@@ -1996,9 +2007,9 @@ fn text_rendering(
     if let Some(c) = guidance["command"].as_str() {
         next.push_str(&format!(" (`{c}`)"));
     }
-    let compose = |entries: &[Vec<String>], omitted: usize| {
+    let compose = |entries: &[(bool, Vec<String>)], omitted: usize| {
         let mut all: Vec<String> = head.clone();
-        all.extend(entries.concat());
+        all.extend(entries.iter().flat_map(|e| e.1.iter().cloned()));
         all.extend(tail.iter().cloned());
         if omitted > 0 {
             all.push(notice(omitted, full_command));
@@ -2010,7 +2021,9 @@ fn text_rendering(
     if whole.chars().count() <= cap {
         return whole;
     }
-    // Over the cap: every line clipped, whole entries (blocks) kept in order while they fit.
+    // Over the cap: every line clipped, whole entries (blocks) kept in order while they fit,
+    // the entries of advisory lists only after every other entry fits (012); kept entries stay
+    // in text order.
     let fixed: Vec<String> = tail.iter().map(|t| clip(t)).collect();
     let head: Vec<String> = head.iter().map(|t| clip(t)).collect();
     let next = clip(&next);
@@ -2023,17 +2036,36 @@ fn text_rendering(
         .sum::<usize>()
         + next.chars().count()
         + reserve;
-    let mut kept_lines = head;
-    let mut kept_entries = 0;
-    for e in entries.drain(..) {
-        let e: Vec<String> = e.iter().map(|l| clip(l)).collect();
-        let cost: usize = e.iter().map(|l| l.chars().count() + 1).sum();
-        if used + cost > cap {
+    let clipped: Vec<(bool, Vec<String>)> = entries
+        .drain(..)
+        .map(|(a, e)| (a, e.iter().map(|l| clip(l)).collect()))
+        .collect();
+    let mut keep = vec![false; clipped.len()];
+    for pass in [false, true] {
+        let mut fits = true;
+        for (i, (a, e)) in clipped.iter().enumerate() {
+            if *a != pass {
+                continue;
+            }
+            let cost: usize = e.iter().map(|l| l.chars().count() + 1).sum();
+            if used + cost > cap {
+                fits = false;
+                break;
+            }
+            used += cost;
+            keep[i] = true;
+        }
+        if !fits {
             break;
         }
-        used += cost;
-        kept_lines.extend(e);
-        kept_entries += 1;
+    }
+    let mut kept_lines = head;
+    let mut kept_entries = 0;
+    for ((_, e), k) in clipped.into_iter().zip(keep) {
+        if k {
+            kept_lines.extend(e);
+            kept_entries += 1;
+        }
     }
     let dropped = total - omitted - kept_entries;
     let mut all = kept_lines;

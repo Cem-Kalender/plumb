@@ -64,8 +64,22 @@ quiet_names = ["Layout"]
 Local key `B1` in notes/plan.md:8 (note-plan's own label): 2 occurrences not read as citations of dec.
 Local key `B3` in notes/options.md:10 (note-options's own label): 1 occurrence not read as a citation of dec.
 To cite a register's key in such a document, bind the document in the numbering's `binds`.
-Marker <!-- plumb:mention note-ferry --> at docs/ops.md:12 names no file its paths can name (`README.md`: README.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).
 ```
+
+A `not-a-candidate` marker (spec FR-033) is printed in the unused markers' place (after the
+mention entries, one line per element of `unused_markers`, in its order), not after the counts:
+
+```text
+Marker <!-- plumb:mention note-ferry --> at docs/ops.md:10 names no file its paths can name (`README.md`: README.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).
+```
+
+Amended in US4's review (L1): the first draft put this line after the counts. MCP's `content[0]`
+reads the text as one block per list element, in list order (002 contracts/mcp.md), so a line
+outside its list's place shifted every later block. Over the 9,000-character MCP text cap, the
+`mentions` tool drops its mention entries (advisory, `entries`) from the end before any element
+of its other lists (amends 002 contracts/mcp.md "whole entries dropped from the end" for this
+tool), so unresolved and ambiguous paths, undefined citations and unused markers stay in the
+text; the truncation notice counts the dropped entries as before.
 
 A mention in a generated file ends its line with ` (generated file: record it as not a link or
 declare the reference in its source)`.

@@ -71,6 +71,8 @@ services/billing/docs/guide/invoicing.md:38:43  doc-billing-invoicing#reference 
   link:  plumb link doc-billing-invoicing#reference see-also doc-billing-decisions
   or mark as a plain mention:  <!-- plumb:mention doc-billing-decisions -->
   or record as not a link:  plumb notlink doc-billing-invoicing#reference doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'
+Marker <!-- plumb:mention doc-policies --> at docs/missing.md:19 names no file its paths can name (`docs/retired.md`: no file); name one, or write the path from the corpus root (/…) or this file's directory (./…).
+Marker <!-- plumb:mention doc-policies --> at services/billing/docs/guide/invoicing.md:21 names no file its paths can name (`docs/decisions.md`: docs/decisions.md, services/billing/docs/decisions.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).
 unused mention marker services/billing/docs/guide/invoicing.md:28  doc-decisions (block scope): covers-nothing
 Ambiguous path services/billing/CLAUDE.md:11:7 CLAUDE.md (agent-billing#layout): CLAUDE.md, services/billing/CLAUDE.md
 Ambiguous path services/billing/CLAUDE.md:13:37 CLAUDE.md (agent-billing#layout): CLAUDE.md, services/billing/CLAUDE.md
@@ -83,5 +85,3 @@ Unresolved path docs/missing.md:24:8 docs/retired.md (doc-missing#twice)
 Unresolved path docs/missing.md:24:32 docs/retired.md (doc-missing#twice)
 Unresolved path services/billing/docs/guide/invoicing.md:44:29 ./docs/policies.md (doc-billing-invoicing#missing); closest: docs/policies.md
 14 unlinked mentions (0 linked, 4 marked). Mentions are advisory: they never fail validate, check, lock or CI.
-Marker <!-- plumb:mention doc-policies --> at docs/missing.md:19 names no file its paths can name (`docs/retired.md`: no file); name one, or write the path from the corpus root (/…) or this file's directory (./…).
-Marker <!-- plumb:mention doc-policies --> at services/billing/docs/guide/invoicing.md:21 names no file its paths can name (`docs/decisions.md`: docs/decisions.md, services/billing/docs/decisions.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).

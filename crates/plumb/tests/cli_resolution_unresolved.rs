@@ -190,13 +190,20 @@ fn mcp_mentions_equals_the_cli() {
         assert_eq!(sc, cli, "{args:?}");
         assert!(unresolved(&sc).len() >= 6);
         let text = r["content"][0]["text"].as_str().unwrap();
-        // 012 FR-030: the `another reading names …` lines make the unnarrowed lists exceed the
-        // 9,000-character MCP text cap, which drops whole entries from the end; the narrowed
-        // list keeps the unresolved path in the text, a truncated one names the omission.
-        let narrowed = args.contains(&"doc-missing");
+        // 012: over the 9,000-character MCP text cap (the `another reading names …` lines of
+        // FR-030 push the unnarrowed lists past it), the advisory mention entries are dropped
+        // first: every unresolved path stays in the text, and so do the counts line and the
+        // `not-a-candidate` marker lines.
+        for u in unresolved(&sc) {
+            let at: Vec<&str> = u.split(' ').take(2).collect();
+            assert!(
+                text.contains(&format!("Unresolved path {} {}", at[0], at[1])),
+                "{u}: {text}"
+            );
+        }
+        assert!(text.contains(" unlinked mention"), "{text}");
         assert!(
-            text.contains("Unresolved path docs/missing.md:11:18 docs/retired.md")
-                || (!narrowed && text.contains("plumb: list truncated")),
+            text.contains("Marker <!-- plumb:mention doc-policies --> at docs/missing.md:19"),
             "{text}"
         );
     }

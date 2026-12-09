@@ -1,6 +1,6 @@
 # ab012-paths
 
-012 US4 (spec FR-030–FR-034, rows PA1–PA22): a path names the file the released ranking
+012 US4 (spec FR-030–FR-034, rows PA1–PA23): a path names the file the released ranking
 chooses (006's directory-first rule, 007's `path_roots`, 008's ranking and self tie, all
 unchanged); when other readings of the written path name other corpus files, the mention lists
 them in `other_candidates`, and only a mention marker changes the choice. A marker selects a
@@ -58,3 +58,4 @@ Positions are `line:column` of the path's first character.
 | PA20 | PA12; post-edit hook for `docs/ops.md` |
 | PA21 | the base; post-edit hook for `svc/guide.md` |
 | PA22 | `docs/ops.md` with PA10's row as its only path (the `runbook.md` paragraph removed); `plumb related doc-ops` |
+| PA23 | `deploy/CLAUDE.md` (`dep-agent`) added; PA1's paragraph with markers naming `agent-root` (a candidate) and `dep-agent` (a suffix match only): the candidate's marker selects |

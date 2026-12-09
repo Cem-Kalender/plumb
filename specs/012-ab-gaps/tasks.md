@@ -365,7 +365,7 @@ it passes.
 
 ## Phase 6: User Story 4 — paths: other candidates shown, markers that count (P2)
 
-**Goal**: spec FR-030–FR-034. **Independent test**: rows PA1–PA22. Starts after US3's
+**Goal**: spec FR-030–FR-034. **Independent test**: rows PA1–PA23. Starts after US3's
 checkpoint.
 
 - [X] T029 [P] [US4] Fixture `tests/fixtures/ab012-paths/` (`CLAUDE.md` with ID `agent-root`,
@@ -377,7 +377,7 @@ checkpoint.
   row as its only path for PA22), `expected/mentions.json` by hand, the row map in `ROWS.md`
   (excluded by `plumb.toml`; the fixture's own `README.md` is `doc-root`'s file).
 - [X] T030 [P] [US4] `crates/plumb-core/tests/path_candidates.rs`: one test per row PA1–PA19
-  (PA20, PA21 in T031, PA22 in T031), failing first; `crates/plumb-core/src/parse/markdown.rs`
+  and PA23 (PA20, PA21 in T031, PA22 in T031), failing first; `crates/plumb-core/src/parse/markdown.rs`
   unit tests pinning the source range pulldown-cmark reports for a row with cells beyond the
   header count and for a marker after the closing `|` (research R7).
 - [X] T031 [P] [US4] `crates/plumb/tests/cli_paths_012.rs`: `plumb mentions` text and JSON
@@ -442,9 +442,9 @@ checkpoint.
   `relate`, net zero (≤ 8,995): its ambiguous-paths paragraph also names `other_candidates` and
   a marker naming the meant file, paid for by tightening.
 
-**Checkpoint (build-review)**: T030/T031 green (PA1–PA22), T001/T003/T004 green (T004: only the
+**Checkpoint (build-review)**: T030/T031 green (PA1–PA23), T001/T003/T004 green (T004: only the
 US4 elements T002 lists differ); phase exit gate green; independent review of the US4 diff against
-FR-030–FR-034 and PA1–PA22, with the earlier expectation changes listed; US5 starts only after it
+FR-030–FR-034 and PA1–PA23, with the earlier expectation changes listed; US5 starts only after it
 passes.
 
 ---

@@ -24,7 +24,7 @@ svc/guide.md:14:17  svc-guide names agent-svc (path), no declared reference
   link:  plumb link svc-guide see-also agent-svc
   or mark as a plain mention:  <!-- plumb:mention agent-svc -->
   or record as not a link:  plumb notlink svc-guide agent-svc --text CLAUDE.md --reason '<why it is not a link>'
+Marker <!-- plumb:mention note-ferry --> at docs/ops.md:10 names no file its paths can name (`README.md`: README.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).
 Ambiguous path svc/CLAUDE.md:8:28 CLAUDE.md (agent-svc): CLAUDE.md, svc/CLAUDE.md
 plumb mentions: 1 declared document, section or reference is missing from the graph, so mentions of them may be missing: run `plumb validate`
 5 unlinked mentions (0 linked, 1 marked). Mentions are advisory: they never fail validate, check, lock or CI.
-Marker <!-- plumb:mention note-ferry --> at docs/ops.md:10 names no file its paths can name (`README.md`: README.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).

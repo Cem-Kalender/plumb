@@ -2928,6 +2928,11 @@ impl<'a> MentionIndex<'a> {
                     }
                 }
             }
+            // FR-031: a marker naming a candidate selects as in 0.1.9 (008 FR-003); a marker
+            // naming a suffix match selects only when no marker of the block names a candidate.
+            if selectors.iter().any(|s| s.1 < cands.len()) {
+                selectors.retain(|s| s.1 < cands.len());
+            }
             if !doc
                 .text_blocks
                 .get(block)

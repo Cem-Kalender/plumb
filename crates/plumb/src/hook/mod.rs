@@ -739,7 +739,7 @@ fn file_text(
     if !not_a_candidate.is_empty() {
         blocks.push(Block {
             head: Some(
-                "Mention markers that name no file their block's paths can name (advisory; name one of the files the paths can name, or write the path from the corpus root with `/` or relative to this file with `./`):"
+                "Mention markers that name no file their block's paths can name (advisory):"
                     .to_string(),
             ),
             entries: not_a_candidate
