@@ -354,3 +354,51 @@ fn pa22_selected_suffix_match_moves_the_pair() {
     )]);
     assert_eq!(mentioned_with(&without_root, "svc-guide"), ["agent-svc"]);
 }
+
+/// `tests/fixtures/ab012-generated` as discovery loads it, with `adds` as (path, text).
+fn generated_kb(adds: &[(&str, &str)]) -> Corpus {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/ab012-generated");
+    let schema = parse_schema(&std::fs::read_to_string(root.join("plumb.toml")).unwrap()).unwrap();
+    let patterns = plumb_core::scope::CorpusPatterns::compile(&schema.corpus).unwrap();
+    let mut c = Corpus::new(schema);
+    for path in ["README.md", "api/orders.md", "notes/ferry.md"] {
+        if patterns.contains(path) {
+            let text = std::fs::read_to_string(root.join(path)).unwrap();
+            c.insert_file(RelPath::new(path).unwrap(), &text);
+        }
+    }
+    for (path, text) in adds {
+        c.insert_file(RelPath::new(path).unwrap(), text);
+    }
+    c
+}
+
+/// G19 (spec FR-045; data-model.md "Flags"): in the G19 variant (`notes/quay.md` sharing the
+/// rare words of `api-orders`' `## Fields`, no mention to or from `api-orders`), `related
+/// note-quay` lists the `## Fields` segment of the generated file with `generated: true`, no
+/// `anchor_command` member (`None`; 0.1.9 gives one, the title is ASCII), no
+/// `anchor_name_required` member (false) and no `anchor_hint`.
+#[test]
+fn g19_generated_segment_has_no_anchor_command() {
+    let c = generated_kb(&[(
+        "notes/quay.md",
+        "---\nid: note-quay\ntype: note\ntitle: Quay checks\n---\n# Quay checks\n\nAt the quay each crate is checked: its quantity, its unit price and its berth code.\n",
+    )]);
+    let r = list(&c, "note-quay");
+    let fields: Vec<_> = r
+        .entries
+        .iter()
+        .filter(|e| e.candidate.heading.as_deref() == Some("Fields"))
+        .collect();
+    assert_eq!(fields.len(), 1, "{:?}", r.entries);
+    let f = &fields[0].candidate;
+    assert_eq!(f.path.as_str(), "api/orders.md");
+    assert_eq!(f.anchor_command, None);
+    assert!(!f.anchor_name_required);
+    assert_eq!(f.anchor_hint, None);
+    let j = serde_json::to_value(f).unwrap();
+    let o = j.as_object().unwrap();
+    assert_eq!(o.get("generated"), Some(&serde_json::json!(true)), "{j}");
+    assert!(!o.contains_key("anchor_command"), "{j}");
+    assert!(!o.contains_key("anchor_name_required"), "{j}");
+}

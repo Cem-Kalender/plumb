@@ -1,0 +1,41 @@
+schema_version = 1
+
+# 012 US5 (spec FR-040–FR-046, rows G1–G20): files matched by `[corpus] generated` are read like
+# every corpus file and never written by plumb. Synthetic content only. README.md locates each
+# row (excluded here); the variants are built by the row tests
+# (crates/plumb-core/tests/generated.rs, crates/plumb/tests/cli_generated.rs,
+# crates/plumb-related/tests/related_012.rs).
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "drafts/**", "**/.*/**"]
+generated = ["apix/**"]
+
+[terms]
+field = "defines"
+description = "Terms this document is the single authoritative definition of."
+
+[doc_types.api]
+description = "API reference pages, generated from the service's schema; never edited by hand."
+id_prefix = "api"
+dir = "api"
+[doc_types.api.fields.title]
+description = "The endpoint group."
+required = true
+kind = "string"
+
+[doc_types.note]
+description = "Working notes."
+id_prefix = "note"
+dir = "notes"
+[doc_types.note.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"
+
+[mentions]
+addresses = "see-also"
+terms = "see-also"

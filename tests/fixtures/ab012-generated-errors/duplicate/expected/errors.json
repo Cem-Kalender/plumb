@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "corpus.generated",
+    "code": "duplicate-generated",
+    "message": "glob `api/**` is listed more than once",
+    "cwd": null,
+    "resolved": null
+  }
+]
