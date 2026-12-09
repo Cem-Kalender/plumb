@@ -7,8 +7,8 @@
 #       `--list`, sorts the list and takes every <count>-th entry starting at <index>. Each taken
 #       benchmark is run on the merge base (`--save-baseline=base`) and then on the pull request
 #       (`--baseline=base --callgrind-limits=$THRESHOLD`), in this job, so both counts come from
-#       the same machine. Benchmarks run in parallel up to the number of CPUs (instruction counts
-#       do not depend on load). A benchmark the merge base does not have records its first
+#       the same machine. Benchmarks run in parallel up to the number of CPUs (with one rayon thread
+#       per run, counts do not depend on load). A benchmark the merge base does not have records its first
 #       baseline (a notice). Writes <out-dir>/all.tsv (the full list) and <out-dir>/ran.tsv
 #       (crate, benchmark, result, comparison, seconds) and fails if any benchmark failed.
 #
@@ -21,6 +21,13 @@
 set -euo pipefail
 
 bench_suffix=': benchmark'
+
+# rayon's pool (one thread per CPU by default) makes the count of a run depend on how its
+# threads are scheduled, which depends on the load of the machine: three concurrent runs of
+# related::sections_all counted 474.6M, 486.6M and 494.7M instructions. With one rayon thread the
+# same work is counted exactly (498,265,705 in all three), so base and head are compared on the
+# work itself. gungraun clears the environment of a benchmark; --envs sets it.
+single_thread=(--envs=RAYON_NUM_THREADS=1)
 
 # The gungraun filter matches a pattern against the whole `module::function::id` path; `*`, `?`,
 # `[` and `]` are wildcards and `\` escapes. Escaping them makes the filter an exact name.
@@ -51,14 +58,15 @@ run_one() {
     elif [ "$in_base" = yes ]; then
       echo "-- merge base"
       (cd "$base" && cargo bench -p "$crate" --bench instructions -- \
-        --save-baseline=base "$filter") || status=failed
+        --save-baseline=base "${single_thread[@]}" "$filter") || status=failed
     else
       echo "::notice title=bench-gate::the merge base has no $crate benchmark $name; this run records its first baseline"
     fi
     if [ "$status" = ok ]; then
       echo "-- pull request against the merge base (limit $THRESHOLD)"
       cargo bench -p "$crate" --bench instructions -- \
-        --baseline=base --callgrind-limits="$THRESHOLD" "$filter" || status=failed
+        --baseline=base --callgrind-limits="$THRESHOLD" "${single_thread[@]}" "$filter" \
+        || status=failed
     fi
   } >"$log" 2>&1
   # A compared run prints `Instructions: <new>|<base>`; a first baseline `<new>|N/A`.
