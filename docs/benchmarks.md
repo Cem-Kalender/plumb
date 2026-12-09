@@ -170,7 +170,11 @@ one component of 30 rules with many overlapping cycles) at 1,000 and 2,000 files
   base and the pull request, lists the pull request's benchmarks with gungraun's `--list`
   (every `crates/*/benches/instructions.rs`), sorts the list and takes every `SHARDS`-th entry,
   and runs each taken benchmark on the merge base and then on the pull request with an exact
-  name filter, several benchmarks at a time (one per CPU). Base and head of a benchmark are
+  name filter, several benchmarks at a time (one per CPU). The gate runs each benchmark with
+  `RAYON_NUM_THREADS=1` (gungraun `--envs`): with rayon's default pool the count depends on
+  thread scheduling and so on machine load (three concurrent runs of `related::sections_all`
+  counted 474.6M, 486.6M and 494.7M instructions, a spread above the 3% threshold), while with
+  one thread the same work is counted exactly (498,265,705 in all three). Base and head of a benchmark are
   always measured in the same job on the same machine, since counts can differ between runner
   CPUs (SIMD dispatch). A benchmark the merge base lacks records its first baseline (a notice).
   The `bench-gate` job, the pull request check, fails unless every shard and the MCP budget job
