@@ -386,7 +386,7 @@ checkpoint.
   post-edit hook for `docs/ops.md` (PA20) and `svc/guide.md` (PA21);
   `crates/plumb-related/tests/related_012.rs` `pa22_selected_suffix_match_moves_the_pair`;
   failing first.
-- [ ] T032 [US4] `crates/plumb-core/src/mentions.rs` `scan_paths`: when `decide` (unchanged)
+- [X] T032 [US4] `crates/plumb-core/src/mentions.rs` `scan_paths`: when `decide` (unchanged)
   returns `Mention(i)` with no selecting marker, the other candidates as
   `Hit.other_candidates` → `Mention.other_candidates` (FR-030, research R6; data-model.md
   `Mention.other_candidates`: `{ path, address }` per other candidate, the mentioning file
@@ -396,11 +396,11 @@ checkpoint.
   `crates/plumb/src/render.rs` `mention_lines` and `crates/plumb/src/hook/mod.rs` mention
   entries (the `another reading names …` line). `path_resolution.rs` unchanged. Rows PA1–PA9,
   PA16, PA17, PA21 green.
-- [ ] T033 [US4] `crates/plumb-core/src/parse/markdown.rs`: plumb comments after a table row's
+- [X] T033 [US4] `crates/plumb-core/src/parse/markdown.rs`: plumb comments after a table row's
   last emitted cell, at `End(TableRow | TableHead)`, through `inline_html` with
   `entry_place = true` and into the row block's `inline_markers` (FR-032). Rows PA13, PA14
   green (PA10, PA11 also need T034's suffix selection).
-- [ ] T034 [US4] `mentions.rs` `scan_paths`: suffix selection through `suffix_hints`, selection
+- [X] T034 [US4] `mentions.rs` `scan_paths`: suffix selection through `suffix_hints`, selection
   before `is_unresolved` (FR-031; data-model.md Marker selection; the `cands.is_empty()` branch
   and its 008 FR-011 comment);
   `Scan.block_paths`; `unused()` with `UnusedReason::NotACandidate` and `UnusedMarker.paths`
@@ -411,7 +411,7 @@ checkpoint.
   `post_edit_block` (FR-033); `render.rs` and
   `hook/mod.rs` lines; `schemas/mentions.schema.json` and the review-line docs regenerated.
   Rows PA10–PA12, PA15, PA18–PA20, PA22 green.
-- [ ] T035 [US4] Every earlier expectation, golden and help text US4 changes, updated by hand,
+- [X] T035 [US4] Every earlier expectation, golden and help text US4 changes, updated by hand,
   each change named in the commit message with the FR or row that justifies it:
   - 008 rows P17 and U10 (FR-033 replaces them): `crates/plumb-core/tests/resolution_paths.rs`
     `p17_marker_naming_no_candidate_selects_nothing` (reason `not-a-candidate`, `paths`

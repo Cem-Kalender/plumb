@@ -90,7 +90,7 @@
     "terms": null,
     "names": []
   },
-  "graph_findings": 0,
+  "graph_findings": 1,
   "refused": null,
   "unused_notlinks": [],
   "notlinks_problems": [],
@@ -116,6 +116,5 @@
         }
       ]
     }
-  ],
-  "unresolved_paths": []
+  ]
 }

@@ -448,7 +448,8 @@ fn pa13_reference_marker_after_a_row_is_misplaced() {
     );
 }
 
-/// PA14: in a register with `entries = true`, a reference marker after an entry row's last cell
+/// PA14: in a register (`reg-log`, the example schema's `regulation` type, `id_prefix =
+/// "reg"`) with `entries = true`, a reference marker after an entry row's last cell
 /// is a reference of that entry.
 #[test]
 fn pa14_reference_marker_after_an_entry_row() {
@@ -456,13 +457,13 @@ fn pa14_reference_marker_after_an_entry_row() {
         .edit(
             "plumb.toml",
             "[ref_types.see-also]",
-            "[doc_types.register]\ndescription = \"A register of numbered items.\"\nid_prefix = \"reg\"\ndir = \"regs\"\n[doc_types.register.fields.title]\ndescription = \"Register title.\"\nrequired = true\nkind = \"string\"\n\n[numberings.log]\ndescription = \"Log items, one table row each.\"\npattern = \"B[1-9]\"\nregisters = [\"reg-log\"]\nforms = [\"table-row\"]\nentries = true\n\n[ref_types.see-also]",
+            "[numberings.log]\ndescription = \"Log items, one table row each.\"\npattern = \"B[1-9]\"\nregisters = [\"reg-log\"]\nforms = [\"table-row\"]\nentries = true\n\n[ref_types.see-also]",
         )
         .add(
             "regs/log.md",
             &doc(
                 "reg-log",
-                "register",
+                "regulation",
                 "Log",
                 "| Key | Text |\n|-----|------|\n| B1 | text | <!-- plumb:see-also note-ferry -->\n",
             ),

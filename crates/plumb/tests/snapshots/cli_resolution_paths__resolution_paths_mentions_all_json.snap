@@ -39,7 +39,13 @@ expression: json.stdout
         "ref_type": "see-also",
         "link_command": "plumb link agent-billing#layout see-also doc-billing-decisions",
         "marker": "<!-- plumb:mention doc-billing-decisions -->",
-        "notlink_command": "plumb notlink agent-billing#layout doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+        "notlink_command": "plumb notlink agent-billing#layout doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'",
+        "other_candidates": [
+          {
+            "path": "docs/decisions.md",
+            "address": "doc-decisions"
+          }
+        ]
       },
       {
         "path": "services/billing/docs/guide/invoicing.md",
@@ -53,7 +59,13 @@ expression: json.stdout
         "ref_type": "see-also",
         "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
         "marker": "<!-- plumb:mention doc-billing-decisions -->",
-        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'",
+        "other_candidates": [
+          {
+            "path": "docs/decisions.md",
+            "address": "doc-decisions"
+          }
+        ]
       },
       {
         "path": "services/billing/docs/guide/invoicing.md",
@@ -123,7 +135,13 @@ expression: json.stdout
         "ref_type": "see-also",
         "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-services-shared",
         "marker": "<!-- plumb:mention doc-services-shared -->",
-        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-services-shared --text docs/shared.md --reason '<why it is not a link>'"
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-services-shared --text docs/shared.md --reason '<why it is not a link>'",
+        "other_candidates": [
+          {
+            "path": "docs/shared.md",
+            "address": "doc-shared"
+          }
+        ]
       },
       {
         "path": "services/billing/docs/guide/invoicing.md",
@@ -137,7 +155,17 @@ expression: json.stdout
         "ref_type": "see-also",
         "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-common",
         "marker": "<!-- plumb:mention doc-billing-common -->",
-        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-common --text docs/common.md --reason '<why it is not a link>'"
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-common --text docs/common.md --reason '<why it is not a link>'",
+        "other_candidates": [
+          {
+            "path": "docs/common.md",
+            "address": "doc-common"
+          },
+          {
+            "path": "services/docs/common.md",
+            "address": "doc-services-common"
+          }
+        ]
       },
       {
         "path": "services/billing/docs/guide/invoicing.md",
@@ -165,7 +193,13 @@ expression: json.stdout
         "ref_type": "see-also",
         "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
         "marker": "<!-- plumb:mention doc-billing-decisions -->",
-        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'",
+        "other_candidates": [
+          {
+            "path": "docs/decisions.md",
+            "address": "doc-decisions"
+          }
+        ]
       },
       {
         "path": "services/billing/docs/guide/invoicing.md",
@@ -179,7 +213,13 @@ expression: json.stdout
         "ref_type": "see-also",
         "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
         "marker": "<!-- plumb:mention doc-billing-decisions -->",
-        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'",
+        "other_candidates": [
+          {
+            "path": "docs/decisions.md",
+            "address": "doc-decisions"
+          }
+        ]
       },
       {
         "path": "services/billing/docs/guide/invoicing.md",
@@ -249,7 +289,13 @@ expression: json.stdout
         "ref_type": "see-also",
         "link_command": "plumb link doc-billing-invoicing#decisions see-also doc-billing-decisions",
         "marker": "<!-- plumb:mention doc-billing-decisions -->",
-        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+        "notlink_command": "plumb notlink doc-billing-invoicing#decisions doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'",
+        "other_candidates": [
+          {
+            "path": "docs/decisions.md",
+            "address": "doc-decisions"
+          }
+        ]
       },
       {
         "path": "services/billing/docs/guide/invoicing.md",
@@ -263,7 +309,13 @@ expression: json.stdout
         "ref_type": "see-also",
         "link_command": "plumb link doc-billing-invoicing#reference see-also doc-billing-decisions",
         "marker": "<!-- plumb:mention doc-billing-decisions -->",
-        "notlink_command": "plumb notlink doc-billing-invoicing#reference doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'"
+        "notlink_command": "plumb notlink doc-billing-invoicing#reference doc-billing-decisions --text docs/decisions.md --reason '<why it is not a link>'",
+        "other_candidates": [
+          {
+            "path": "docs/decisions.md",
+            "address": "doc-decisions"
+          }
+        ]
       }
     ],
     "unused_markers": [
@@ -272,14 +324,29 @@ expression: json.stdout
         "line": 19,
         "target": "doc-policies",
         "scope": "block",
-        "reason": "covers-nothing"
+        "reason": "not-a-candidate",
+        "paths": [
+          {
+            "text": "docs/retired.md",
+            "candidates": []
+          }
+        ]
       },
       {
         "path": "services/billing/docs/guide/invoicing.md",
         "line": 21,
         "target": "doc-policies",
         "scope": "block",
-        "reason": "covers-nothing"
+        "reason": "not-a-candidate",
+        "paths": [
+          {
+            "text": "docs/decisions.md",
+            "candidates": [
+              "docs/decisions.md",
+              "services/billing/docs/decisions.md"
+            ]
+          }
+        ]
       },
       {
         "path": "services/billing/docs/guide/invoicing.md",

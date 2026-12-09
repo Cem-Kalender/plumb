@@ -219,7 +219,12 @@ fn skills_state_the_008_mention_rules() {
         assert!(more.contains(key), "relate lacks {key}");
     }
     let unlinked = section(&relate, "Unlinked mentions");
-    assert!(unlinked.contains("write the path from the root with `/` or from the file with `./`, or put a\nmention marker in the same block"));
+    // 012 FR-034 (research R14): relate's paths paragraph, tightened, also names
+    // `other_candidates` and a marker naming the meant file.
+    assert!(unlinked.contains(
+        "write the path from the root (`/`) or the file (`./`), or mark it in the same block"
+    ));
+    assert!(unlinked.contains("`other_candidates`"));
     assert!(onboard.contains(
         "Resolve an ambiguous path with\n`/`, `./` or a mention marker in the same block."
     ));

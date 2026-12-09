@@ -51,7 +51,7 @@ Positions are `line:column` of the path's first character.
 | PA9 | PA1's paragraph with `<!-- plumb:mention agent-root -->` |
 | PA11 | PA10's marker inside the row's last cell |
 | PA12 | PA10's marker naming `note-ferry` |
-| PA14 | a doc type `register` (`reg`), a numbering `log` (`B[1-9]`, `registers = ["reg-log"]`, `forms = ["table-row"]`, `entries = true`), `regs/log.md` (`reg-log`) with `\| B1 \| text \| <!-- plumb:see-also note-ferry -->` |
+| PA14 | a numbering `log` (`B[1-9]`, `registers = ["reg-log"]`, `forms = ["table-row"]`, `entries = true`), `regs/log.md` (`reg-log`, type `regulation`, `id_prefix = "reg"`) with `\| B1 \| text \| <!-- plumb:see-also note-ferry -->` |
 | PA16 | PA1's paragraph with markers naming `agent-root` and `agent-svc` |
 | PA17 | `[mentions] unresolved_paths = "finding"` |
 | PA18 | PA10's marker naming `dep-readme#steps` |

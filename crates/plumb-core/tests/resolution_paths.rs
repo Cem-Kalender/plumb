@@ -298,6 +298,9 @@ fn p16_marker_selects_the_outer_root_file() {
     assert_eq!(unused_at(F, 20), []);
 }
 
+/// P17, replaced by 012 FR-033 (row PA12): the marker names `doc-policies`, which is no
+/// candidate and no suffix match of the block's path, so it selects nothing and is
+/// `not-a-candidate`, with the block's path and its candidates' paths.
 #[test]
 fn p17_marker_naming_no_candidate_selects_nothing() {
     assert_eq!(
@@ -311,7 +314,20 @@ fn p17_marker_naming_no_candidate_selects_nothing() {
     );
     assert_eq!(
         unused_at(F, 21),
-        [("doc-policies".to_string(), "covers-nothing".to_string())]
+        [("doc-policies".to_string(), "not-a-candidate".to_string())]
+    );
+    let marker: Vec<&Value> = result()["unused_markers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|u| u["path"] == F && u["line"] == 21)
+        .collect();
+    assert_eq!(
+        marker[0]["paths"],
+        json!([{
+            "text": "docs/decisions.md",
+            "candidates": ["docs/decisions.md", "services/billing/docs/decisions.md"],
+        }])
     );
 }
 

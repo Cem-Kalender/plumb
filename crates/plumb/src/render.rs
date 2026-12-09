@@ -210,6 +210,7 @@ pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> 
         first = format!("{l} {first}");
     }
     let mut lines = vec![first];
+    lines.extend(other_candidate_lines(m));
     if m.status == MentionStatus::Unlinked {
         lines.push(format!("  link:  {}", esc(&m.link_command)));
         lines.push(format!("  or mark as a plain mention:  {}", m.marker));
@@ -219,6 +220,52 @@ pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> 
         ));
     }
     lines
+}
+
+/// 012 FR-030 (contracts/cli.md "`plumb mentions`"): one line per other candidate of a path
+/// mention, built from its `other_candidates` members: `  another reading names <path>
+/// (<address>); if that file is meant: <!-- plumb:mention <address> -->`.
+pub fn other_candidate_lines(m: &plumb_core::mentions::Mention) -> Vec<String> {
+    m.other_candidates
+        .iter()
+        .map(|c| {
+            format!(
+                "  another reading names {} ({}); if that file is meant: <!-- plumb:mention {} -->",
+                esc(c.path.as_str()),
+                c.address,
+                c.address
+            )
+        })
+        .collect()
+}
+
+/// 012 FR-033 (contracts/cli.md "`plumb mentions`"): a `not-a-candidate` marker, built from its
+/// `UnusedMarker` members: the marker, where it is, and each path of its block with its
+/// candidates' paths (`no file` for none), then how to name the meant file.
+pub fn not_a_candidate_line(u: &plumb_core::mentions::UnusedMarker) -> String {
+    let paths: Vec<String> = u
+        .paths
+        .iter()
+        .map(|p| {
+            let cands: Vec<String> = p.candidates.iter().map(|c| esc(c.as_str())).collect();
+            format!(
+                "`{}`: {}",
+                esc(&p.text),
+                if cands.is_empty() {
+                    "no file".to_string()
+                } else {
+                    cands.join(", ")
+                }
+            )
+        })
+        .collect();
+    format!(
+        "Marker <!-- plumb:mention {} --> at {}:{} names no file its paths can name ({}); name one, or write the path from the corpus root (/…) or this file's directory (./…).",
+        esc(&u.target),
+        esc(u.path.as_str()),
+        u.line,
+        paths.join("; ")
+    )
 }
 
 /// One ambiguous name of `plumb mentions` (text). 008 FR-031: the heading source's entry is
@@ -264,7 +311,12 @@ pub fn mentions_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
         .iter()
         .flat_map(|m| mention_lines(None, m))
         .collect();
-    for u in &r.unused_markers {
+    // 012 FR-033: `not-a-candidate` markers get their own line in the summary.
+    for u in r
+        .unused_markers
+        .iter()
+        .filter(|u| u.reason != plumb_core::mentions::UnusedReason::NotACandidate)
+    {
         lines.push(format!(
             "unused mention marker {}:{}  {} ({} scope): {}",
             esc(u.path.as_str()),
@@ -473,6 +525,12 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun, strict_paths: boo
     lines.extend(common_term_lines(r));
     lines.extend(common_name_lines(r));
     lines.extend(local_key_lines(r));
+    lines.extend(
+        r.unused_markers
+            .iter()
+            .filter(|u| u.reason == plumb_core::mentions::UnusedReason::NotACandidate)
+            .map(not_a_candidate_line),
+    );
     lines
 }
 
@@ -2195,6 +2253,7 @@ mod tests {
                 link_command: link.into(),
                 marker: marker.into(),
                 notlink_command: "plumb notlink x".into(),
+                other_candidates: Vec::new(),
             })
         };
         assert_eq!(

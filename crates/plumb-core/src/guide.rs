@@ -635,9 +635,17 @@ fn file_paths(s: &mut String, schema: &Schema) {
          this file itself first and another file further out (`path.ambiguous`), is a \
          validation error. Correct the path, write it from the root with `/` or relative to the \
          file with `./`, or name the meant document with a mention marker in the same block: \
-         `<!-- plumb:mention <id> -->`.\n\n",
+         `<!-- plumb:mention <id> -->`. ",
     );
+    s.push_str(PATH_CHOICE);
+    s.push_str("\n\n");
 }
+
+/// 012 FR-034: how a path's other readings are shown and how a marker chooses (the guide's
+/// "File paths" and "Paths in sub-projects" sections).
+const PATH_CHOICE: &str = "A path mention lists the other files its readings name \
+     (`other_candidates`); a mention marker in the same block naming one of them, or any file \
+     whose path ends with the written path, selects it (this also resolves an unresolved path).";
 
 /// 007 FR-032 (research R8; contracts/cli.md "Guide text"): only when `[mentions] path_roots`
 /// is declared, how a path in a sub-project resolves and the roots (sorted by `dir`, the
@@ -652,8 +660,10 @@ fn paths_in_sub_projects(s: &mut String, schema: &Schema) {
          A file path written in a file below one of these directories is resolved relative to \
          the file's own directory first, then relative to the directory listed below, then relative \
          to the knowledge base root (a leading `/` means the root only). Write paths the way \
-         the sub-project's own files do.\n\n",
+         the sub-project's own files do. ",
     );
+    s.push_str(PATH_CHOICE);
+    s.push_str("\n\n");
     for r in roots {
         let _ = writeln!(s, "- {}: {}", code(&r.dir), item_text(&r.description, 2));
     }

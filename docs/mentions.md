@@ -89,12 +89,17 @@ Two readings with the same path are one. The **candidates** are the corpus files
 unambiguous ID that the readings name, each at its nearest reading's rank. Then:
 
 1. An **occurrence marker** selects: a mention marker inline in the path's own block (the same
-   paragraph, heading, list item or table row) that names one candidate's target (the file, or
-   its section for a destination with a fragment) or a node enclosing it selects that candidate,
-   whatever its rank. The mention is then marked (or linked, when a reference also covers it),
-   and the marker counts as used, also when it selects the mentioning file itself (a self
-   mention). Markers in one block that select different candidates select none. A marker naming
-   no candidate selects nothing and keeps its usual meaning. Declared references never select.
+   paragraph, heading, list item or table row) that names the target of a candidate or of a
+   **suffix match** (the file, or its section for a destination with a fragment) or a node
+   enclosing it selects that file, whatever its rank. A suffix match (0.1.10, spec 012 US4) is a
+   corpus file with a usable, unambiguous ID whose path ends with the written path's components,
+   as the hint below compares them: `` `runbook.md` `` with `<!-- plumb:mention dep-runbook -->`
+   names `deploy/runbook.md` even when no reading reaches it, and so resolves a path that would
+   otherwise be unresolved. The mention is then marked (or linked, when a reference also covers
+   it), and the marker counts as used, also when it selects the mentioning file itself (a self
+   mention). Markers in one block that select different files select none. A marker naming a
+   node inside the file (`dep-readme#steps` for `README.md`) selects nothing. Declared references
+   never select.
 2. Otherwise the **nearest-ranked candidate** wins.
 3. **Self tie**: when that nearest candidate is the mentioning file and a farther reading names
    another candidate, the path is an **ambiguous path**: not a mention, not dropped, listed in
@@ -123,6 +128,39 @@ Examples, with path roots `services` and `services/billing`, written in
 To resolve an ambiguous path, write it from the corpus root with `/`, relative to the file with
 `./`, or put a mention marker naming the meant document in the same block.
 
+**Other candidates** (0.1.10, spec 012 US4). The ranking above is unchanged, so no path that names
+a file changes its target; but when the nearest reading wins (no marker selected) and other
+readings name other candidates, the mention lists them in `other_candidates`, one
+`{ path, address }` each, sorted by path, the mentioning file included (omitted when there are
+none: always for a marker-selected or self mention and for an ambiguous path). The `--review` line
+of the mention's key carries the union over its locations, and the text output and the post-edit
+hook print one line per other candidate under the mention:
+
+```text
+svc/guide.md:8:14  svc-guide names agent-svc (path), no declared reference
+  another reading names CLAUDE.md (agent-root); if that file is meant: <!-- plumb:mention agent-root -->
+```
+
+The list is advisory: it never changes a status, a count, a finding (only the self tie is
+`path.ambiguous` under strict paths), `--apply` or `lock`. Read it before accepting a path
+mention; if the other file is meant, write `/CLAUDE.md` (the corpus root) or `./…` (this file's
+directory), or put the printed marker in the same block.
+
+**Markers in table rows** (0.1.10). A plumb comment after a table row's last cell, on the row's own
+line (`` | `README.md` | deploy notes | <!-- plumb:mention dep-readme --> ``), belongs to that row
+as if written at the end of its last cell: a mention marker is an inline marker of the row, a
+reference marker is the row's (an entry's reference in an entry row, else `marker.misplaced`).
+Before 0.1.10 such comments were dropped silently.
+
+**A marker that names no candidate** (0.1.10). An inline mention marker in a block with a path,
+that covers no mention and names a file that is no candidate and no suffix match of any path in
+that block, is an unused marker with reason `not-a-candidate`, with `paths` (each path of the
+block: `text` and its candidates' paths). Unlike other unused markers it is listed in every
+listing mode of `plumb mentions` (not only `--all`) and by the post-edit hook for the edited file,
+with the line
+`Marker <!-- plumb:mention note-ferry --> at docs/ops.md:10 names no file its paths can name (`README.md`: README.md); name one, or write the path from the corpus root (/…) or this file's directory (./…).`
+It stays advisory: never a finding, never a reason for `lock` to refuse.
+
 ### Missing files
 
 A path whose readings name no candidate is an **unresolved path** (0.1.7, spec 008 US2) when no
@@ -131,8 +169,8 @@ reading names a corpus file at all (with or without an ID) and every reading lie
 (the paths discovery would load if a file existed there). Otherwise it is silent: plumb never
 reports a path to an excluded or non-corpus file, or one leaving the corpus root, since it
 cannot know whether that file exists. A path that names nothing by the decoding rule above is
-silent too, a mention marker never makes a path resolve, and a file without a usable ID reports
-nothing. With `[mentions] code_spans = true`, a code span matched as a whole as an address, key,
+silent too, only a marker selecting a suffix match (above) makes a path resolve, and a file
+without a usable ID reports nothing. With `[mentions] code_spans = true`, a code span matched as a whole as an address, key,
 name or term (see [Code spans](#section-titles-and-code-spans)) is that mention and never an
 unresolved path.
 

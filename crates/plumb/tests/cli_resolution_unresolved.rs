@@ -190,8 +190,13 @@ fn mcp_mentions_equals_the_cli() {
         assert_eq!(sc, cli, "{args:?}");
         assert!(unresolved(&sc).len() >= 6);
         let text = r["content"][0]["text"].as_str().unwrap();
+        // 012 FR-030: the `another reading names …` lines make the unnarrowed lists exceed the
+        // 9,000-character MCP text cap, which drops whole entries from the end; the narrowed
+        // list keeps the unresolved path in the text, a truncated one names the omission.
+        let narrowed = args.contains(&"doc-missing");
         assert!(
-            text.contains("Unresolved path docs/missing.md:11:18 docs/retired.md"),
+            text.contains("Unresolved path docs/missing.md:11:18 docs/retired.md")
+                || (!narrowed && text.contains("plumb: list truncated")),
             "{text}"
         );
     }
@@ -700,7 +705,8 @@ fn guide_file_paths_section() {
         )
         .unwrap()
     };
-    let text = "## File paths\n\nA file path that names no file of the knowledge base (`path.unresolved`), or that names this file itself first and another file further out (`path.ambiguous`), is a validation error. Correct the path, write it from the root with `/` or relative to the file with `./`, or name the meant document with a mention marker in the same block: `<!-- plumb:mention <id> -->`.\n\n";
+    // 012 FR-034: the section adds how other candidates are shown and how a marker selects.
+    let text = "## File paths\n\nA file path that names no file of the knowledge base (`path.unresolved`), or that names this file itself first and another file further out (`path.ambiguous`), is a validation error. Correct the path, write it from the root with `/` or relative to the file with `./`, or name the meant document with a mention marker in the same block: `<!-- plumb:mention <id> -->`. A path mention lists the other files its readings name (`other_candidates`); a mention marker in the same block naming one of them, or any file whose path ends with the written path, selects it (this also resolves an unresolved path).\n\n";
     for access in [Access::Cli, Access::Mcp] {
         let strict = generate_for(
             &read("variants/strict.toml"),
@@ -777,7 +783,14 @@ fn corpus_patterns_agree_with_discovery() {
 fn mentions_footer_names_strict_paths() {
     const ADVISORY: &str = "Mentions are advisory: they never fail validate, check, lock or CI.";
     let out = plumb(&["mentions"], &fixture_dir("resolution-paths"));
-    let last = out.stdout.lines().last().unwrap().to_string();
+    // 012 FR-033 (contracts/cli.md): the `not-a-candidate` marker lines (P17, U10) follow the
+    // counts line, so the footer is the counts line, no longer the last line.
+    let last = out
+        .stdout
+        .lines()
+        .find(|l| l.contains("Mentions are advisory"))
+        .unwrap()
+        .to_string();
     assert!(last.ends_with(ADVISORY), "{last}");
     let dir = corpus(true);
     let out = plumb(&["mentions"], dir.path());

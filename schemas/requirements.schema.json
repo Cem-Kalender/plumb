@@ -431,6 +431,13 @@
         "notlink_command": {
           "description": "006 resolution 3: the `plumb notlink` command that records that the text is not a link\n(with a placeholder for the reason), shell-quoted.",
           "type": "string"
+        },
+        "other_candidates": {
+          "description": "012 FR-030 (advisory): on a path mention the ranking resolved without a selecting\nmarker, every other file its readings name (the mentioning file included), sorted by\n`path`; a mention marker in the same block naming one selects it. Omitted when empty:\nalways for other kinds, marker-selected and self mentions. Never read by a status, a\ncount, a finding, `--apply` or `lock`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OtherCandidate"
+          }
         }
       },
       "required": [
@@ -482,6 +489,24 @@
           "type": "string",
           "const": "dismissed"
         }
+      ]
+    },
+    "OtherCandidate": {
+      "description": "012 data-model.md `Mention.other_candidates` (FR-030): another file the readings of a\nmention's written path name.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The file's corpus path.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "address": {
+          "description": "The item the path would name in it (006 FR-013's fragment rule): the file, or its\nsection.",
+          "$ref": "#/$defs/Address"
+        }
+      },
+      "required": [
+        "path",
+        "address"
       ]
     },
     "NotlinksProblem": {

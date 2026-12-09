@@ -192,13 +192,16 @@ fn u09_two_occurrences_two_entries_one_record_dismisses_both() {
     assert_eq!(r["counts"]["unresolved_dismissed"], 2);
 }
 
+/// U10, replaced by 012 FR-033: the marker names `doc-policies`, no suffix match of
+/// `docs/retired.md` (no candidate), so the path stays unresolved and the marker is
+/// `not-a-candidate` with the path and no candidate.
 #[test]
 fn u10_marker_never_rescues_an_unresolved_path() {
     assert_eq!(
         unresolved(M, 19, 12),
         open(RETIRED, "docs/retired.md", None)
     );
-    let unused: Vec<(String, u64, String)> = result()["unused_markers"]
+    let unused: Vec<(String, u64, String, Value)> = result()["unused_markers"]
         .as_array()
         .unwrap()
         .iter()
@@ -207,10 +210,19 @@ fn u10_marker_never_rescues_an_unresolved_path() {
                 u["path"].as_str().unwrap().into(),
                 u["line"].as_u64().unwrap(),
                 u["reason"].as_str().unwrap().into(),
+                u["paths"].clone(),
             )
         })
         .collect();
-    assert!(unused.contains(&(M.into(), 19, "covers-nothing".into())));
+    assert!(
+        unused.contains(&(
+            M.into(),
+            19,
+            "not-a-candidate".into(),
+            json!([{ "text": "docs/retired.md", "candidates": [] }])
+        )),
+        "{unused:?}"
+    );
 }
 
 #[test]

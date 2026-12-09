@@ -1524,7 +1524,7 @@ path-mentions	graph	0	6115f63fec78bb13
 path-mentions	stale	4	1c6b05cb32a1f953
 path-mentions	status	0	5c0291a3871b836e
 path-mentions	coverage --from '' --to ''	0	f46e00c30b869dc6
-path-mentions	mentions --all	0	7ef4db8648002e72
+path-mentions	mentions --all	0	eb3a1b99f28beb5a
 path-mentions	lock	0	9bb27d72bd9628b1
 path-mentions	guide	0	49e575b125d56c19
 path-mentions	hook claude post-edit	0	4447581645bad740
@@ -1543,14 +1543,14 @@ register-precision	graph	0	b8996df7e5238d21
 register-precision	stale	4	1c6b05cb32a1f953
 register-precision	status	0	14d804db005dc800
 register-precision	coverage --from '' --to ''	0	028e6dbe9bf0e6b3
-register-precision	mentions --all	0	ed31ab31a9a96d58
+register-precision	mentions --all	0	4e96ef55e587da0f
 register-precision	lock	0	b10b89ccf8fa5203
-register-precision	guide	0	da0ebb328701e9cc
-register-precision	hook claude post-edit	0	cec38a462ac2d6e3
-register-precision	hook codex post-edit	0	cec38a462ac2d6e3
-register-precision	hook gemini post-edit	0	f0c972b3d8c97006
-register-precision	hook copilot post-edit (claude)	0	cec38a462ac2d6e3
-register-precision	hook cursor post-edit (claude)	0	cec38a462ac2d6e3
+register-precision	guide	0	fad24cfc1276e266
+register-precision	hook claude post-edit	0	3385a432578594d6
+register-precision	hook codex post-edit	0	3385a432578594d6
+register-precision	hook gemini post-edit	0	7a9a9646ca611a0f
+register-precision	hook copilot post-edit (claude)	0	3385a432578594d6
+register-precision	hook cursor post-edit (claude)	0	3385a432578594d6
 register-precision	hook claude stop	0	a0ebaa08d8e7d78a
 register-precision	hook codex stop	0	f4d40db1d85d6e8a
 register-precision	hook gemini stop	0	f4d40db1d85d6e8a
@@ -1564,7 +1564,7 @@ register-precision-errors	status	0	a6854572ecb074d4
 register-precision-errors	coverage --from '' --to ''	0	0a63c8f113faba53
 register-precision-errors	mentions --all	0	d68d241a8ae63cfb
 register-precision-errors	lock	1	879a2fc39c98959e
-register-precision-errors	guide	0	bfaa68a7b055e56c
+register-precision-errors	guide	0	a8ffdefc1d332cfe
 register-precision-errors	hook claude post-edit	0	10b72bd851cb3462
 register-precision-errors	hook codex post-edit	0	10b72bd851cb3462
 register-precision-errors	hook gemini post-edit	0	51e533c21850dbd9
@@ -1676,14 +1676,14 @@ resolution-paths	graph	1	40c9af6d3add89bb
 resolution-paths	stale	4	1c6b05cb32a1f953
 resolution-paths	status	0	fc2ef2adf54944df
 resolution-paths	coverage --from '' --to ''	0	5c026d1c57449fa4
-resolution-paths	mentions --all	0	42af921b33eb6f61
+resolution-paths	mentions --all	0	341cd8aaa64498d1
 resolution-paths	lock	1	e7876b977992e28a
-resolution-paths	guide	0	5c257c3ac930cb8d
-resolution-paths	hook claude post-edit	0	76242f5dcbe6a8c9
-resolution-paths	hook codex post-edit	0	76242f5dcbe6a8c9
-resolution-paths	hook gemini post-edit	0	221bede75b46af20
-resolution-paths	hook copilot post-edit (claude)	0	76242f5dcbe6a8c9
-resolution-paths	hook cursor post-edit (claude)	0	76242f5dcbe6a8c9
+resolution-paths	guide	0	932b391b2a6f1867
+resolution-paths	hook claude post-edit	0	ab97018641bee7b8
+resolution-paths	hook codex post-edit	0	ab97018641bee7b8
+resolution-paths	hook gemini post-edit	0	22574799c6b66739
+resolution-paths	hook copilot post-edit (claude)	0	ab97018641bee7b8
+resolution-paths	hook cursor post-edit (claude)	0	ab97018641bee7b8
 resolution-paths	hook claude stop	0	29e7e1a3c0bd0ecd
 resolution-paths	hook codex stop	0	29e7e1a3c0bd0ecd
 resolution-paths	hook gemini stop	0	45cd267e47a553cc

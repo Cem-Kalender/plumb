@@ -136,15 +136,19 @@ pub enum Command {
     /// further out (write the path from the corpus root with `/` or relative to the file with
     /// `./`, or put a mention marker in the same block), and unresolved paths, which name no file
     /// (correct the path, or `plumb notlink <from> path: --text <path> --reason <why>`); with
-    /// `[mentions] unresolved_paths = "finding"` both are validation errors. Targets narrow to the
-    /// mentioning items in a file path, document ID or section address.
+    /// `[mentions] unresolved_paths = "finding"` both are validation errors. A path mention lists
+    /// the other files its readings name (`other_candidates`); a mention marker in the same block
+    /// naming one of them, or any file whose path ends with the written path, selects it (this
+    /// also resolves an unresolved path), and a marker naming a file no path there can name is
+    /// listed as `not-a-candidate`. Targets narrow to the mentioning items in a file path,
+    /// document ID or section address.
     Mentions {
         targets: Vec<String>,
         /// Only mentioning items in files changed since the baseline lock.
         #[arg(long)]
         touched: bool,
-        /// Also list linked, marked and dismissed mentions, unused mention markers and unused
-        /// not-a-link records.
+        /// Also list linked, marked and dismissed mentions, unused mention markers (those naming
+        /// no file their block's paths can name are listed always) and unused not-a-link records.
         #[arg(long, conflicts_with_all = ["review", "apply"])]
         all: bool,
         /// Write the unlinked mentions as a review file (JSON Lines) to stdout, one line per

@@ -998,6 +998,8 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     // Headings inside containers are not sections (contracts/markers.md, FR-007c).
     let mut containers: usize = 0;
     let mut first = true;
+    // 012 FR-032: where the current table row's last emitted cell ends.
+    let mut cell_end: usize = 0;
 
     for (event, range) in Parser::new_ext(src, options()).into_offset_iter() {
         let is_first = std::mem::replace(&mut first, false);
@@ -1057,6 +1059,22 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
                 _ => {}
             }
             continue;
+        }
+        match &event {
+            Event::Start(Tag::TableHead | Tag::TableRow) => cell_end = range.start,
+            Event::End(TagEnd::TableCell) => cell_end = range.end,
+            // 012 FR-032 (research R7): a plumb comment after the row's last emitted cell (the
+            // excess cells pulldown-cmark drops, or text after the closing `|`) is read as if
+            // written at the end of that cell: a mention marker of the row's block, a reference
+            // marker an inline reference (an entry's, else `marker.misplaced`).
+            Event::End(TagEnd::TableHead | TagEnd::TableRow) => {
+                for (html, at) in excess_comments(src, cell_end.max(range.start)..range.end) {
+                    let r = at..at + html.len();
+                    collector.event(&Event::InlineHtml(html.as_str().into()), &r, src, lines);
+                    inline_html(&html, at, lines, &mut out, true);
+                }
+            }
+            _ => {}
         }
         collector.event(&event, &range, src, lines);
         if let Some((h, _)) = in_heading.as_mut() {
@@ -1124,6 +1142,33 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
     out.code_spans = code_spans;
     out.link_dests = link_dests;
     out
+}
+
+/// 012 FR-032 (research R7): the plumb comments in `range`, the source after a table row's last
+/// emitted cell, as (comment HTML, source offset): the slice read as inline Markdown, so a
+/// comment inside a code span there stays content. Other HTML is ignored, as in a cell.
+fn excess_comments(src: &str, range: Range<usize>) -> Vec<(String, usize)> {
+    let Some(text) = src.get(range.clone()) else {
+        return Vec::new();
+    };
+    if !text.contains("<!--") {
+        return Vec::new();
+    }
+    // Leading spaces would read the slice as an indented code block.
+    let lead = text.len() - text.trim_start().len();
+    let start = range.start + lead;
+    Parser::new_ext(&text[lead..], options())
+        .into_offset_iter()
+        .filter_map(|(e, r)| match e {
+            Event::InlineHtml(h) | Event::Html(h) => Some((h.into_string(), start + r.start)),
+            _ => None,
+        })
+        .filter(|(h, _)| {
+            plumb_comments(h)
+                .iter()
+                .any(|c| !matches!(c.class, LineClass::NotPlumb))
+        })
+        .collect()
 }
 
 /// Plumb comments inside a paragraph or heading text (inline HTML): never markers, except a

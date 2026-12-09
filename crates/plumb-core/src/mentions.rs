@@ -155,6 +155,37 @@ pub struct Mention {
     /// 006 resolution 3: the `plumb notlink` command that records that the text is not a link
     /// (with a placeholder for the reason), shell-quoted.
     pub notlink_command: String,
+    /// 012 FR-030 (advisory): on a path mention the ranking resolved without a selecting
+    /// marker, every other file its readings name (the mentioning file included), sorted by
+    /// `path`; a mention marker in the same block naming one selects it. Omitted when empty:
+    /// always for other kinds, marker-selected and self mentions. Never read by a status, a
+    /// count, a finding, `--apply` or `lock`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub other_candidates: Vec<OtherCandidate>,
+}
+
+/// 012 data-model.md `Mention.other_candidates` (FR-030): another file the readings of a
+/// mention's written path name.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct OtherCandidate {
+    /// The file's corpus path.
+    pub path: RelPath,
+    /// The item the path would name in it (006 FR-013's fragment rule): the file, or its
+    /// section.
+    pub address: Address,
+}
+
+/// 012 data-model.md `UnusedMarker.paths` (FR-033): a path occurrence of a `not-a-candidate`
+/// marker's block.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct MarkerPath {
+    /// The path as written (a link destination without its `#fragment`).
+    pub text: String,
+    /// The corpus paths of its candidates (the files its readings name), sorted; empty for an
+    /// unresolved path.
+    pub candidates: Vec<RelPath>,
 }
 
 /// data-model.md `UnusedMarker.scope`.
@@ -190,6 +221,10 @@ pub enum UnusedReason {
     CoversNothing,
     /// Every mention it covers is linked by a declared reference.
     Redundant,
+    /// 012 FR-033: an inline marker in a block with a path occurrence that covers no mention
+    /// and names a file that is no candidate and no suffix match of any path of the block.
+    /// Listed in every listing mode.
+    NotACandidate,
 }
 
 impl UnusedReason {
@@ -199,6 +234,7 @@ impl UnusedReason {
             UnusedReason::AmbiguousTarget => "ambiguous-target",
             UnusedReason::CoversNothing => "covers-nothing",
             UnusedReason::Redundant => "redundant",
+            UnusedReason::NotACandidate => "not-a-candidate",
         }
     }
 }
@@ -213,6 +249,10 @@ pub struct UnusedMarker {
     pub target: String,
     pub scope: MarkerScope,
     pub reason: UnusedReason,
+    /// 012 FR-033: for a `not-a-candidate` marker, each path occurrence of its block; omitted
+    /// when empty (every other reason).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<MarkerPath>,
 }
 
 /// data-model.md `AmbiguousName`: a name value carried by more than one document (never
@@ -564,6 +604,8 @@ struct Hit {
     /// 008 FR-003: the inline markers of the block (indices into its `inline_markers`) that
     /// selected this path's candidate; they count as used whatever the status.
     selectors: Vec<usize>,
+    /// 012 FR-030: the other candidates of a path mention resolved without a selecting marker.
+    other_candidates: Vec<OtherCandidate>,
 }
 
 /// 006 FR-034: an undefined citation found by the scanner, before its status is decided.
@@ -596,6 +638,19 @@ struct Scan {
     strict_ambiguous: Vec<StrictAmbiguous>,
     /// 012 FR-021: the occurrences of local labels (consumed, no citation).
     shadowed: Vec<Shadowed>,
+    /// 012 FR-033 (research R7): per text block holding inline mention markers, its path
+    /// occurrences.
+    block_paths: BTreeMap<usize, Vec<BlockPath>>,
+}
+
+/// 012 FR-033: a path occurrence of a block with inline markers: its text, its candidates
+/// (document indices, ranked) and every file a marker there could select (candidates and
+/// suffix matches).
+#[derive(Clone, Debug)]
+struct BlockPath {
+    text: String,
+    candidates: Vec<usize>,
+    files: BTreeSet<usize>,
 }
 
 /// 012 FR-021 (research R5): an occurrence of a local label: the numberings whose label it is
@@ -2671,6 +2726,7 @@ impl<'a> MentionIndex<'a> {
                     kind,
                     text: collapse_ws(&text[p..end]),
                     selectors: Vec::new(),
+                    other_candidates: Vec::new(),
                 });
             }
         }
@@ -2759,6 +2815,7 @@ impl<'a> MentionIndex<'a> {
                         kind,
                         text: collapse_ws(&span.text),
                         selectors: Vec::new(),
+                        other_candidates: Vec::new(),
                     });
                 }
                 Cited::Nothing => {}
@@ -2835,10 +2892,62 @@ impl<'a> MentionIndex<'a> {
                 continue;
             };
             let cands = crate::path_resolution::candidates(&self.paths, &readings);
-            if cands.is_empty() {
-                // 008 FR-011: no candidate; unresolved when nothing exists under any reading
-                // and every reading lies in the corpus domain, else silent. A marker never
-                // makes it resolve. FR-033: a code span matched as a whole (`code_spans =
+            // 008 FR-003, 012 FR-031: the occurrence markers (inline in the path's block) that
+            // resolve; a marker selects a candidate or a suffix match whose target it names
+            // (or a node enclosing it). Suffix matches are looked up only for a block with a
+            // resolving marker.
+            let nodes: Vec<(usize, Address)> = doc
+                .text_blocks
+                .get(block)
+                .map(|b| {
+                    b.inline_markers
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(j, m)| {
+                            crate::work::step(1);
+                            self.resolve_marker(m).ok().map(|a| (j, a))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let mut files: Vec<usize> = cands.clone();
+            if !nodes.is_empty() {
+                files.extend(
+                    self.suffix_matches(text)
+                        .into_iter()
+                        .filter(|c| !cands.contains(c)),
+                );
+            }
+            let targets: Vec<Address> =
+                files.iter().map(|&c| self.path_item(c, fragment)).collect();
+            let mut selectors: Vec<(usize, usize)> = Vec::new();
+            for (j, node) in &nodes {
+                for (ci, t) in targets.iter().enumerate() {
+                    if within(&self.parsed.documents[files[ci]], t, node) {
+                        selectors.push((*j, ci));
+                    }
+                }
+            }
+            if !doc
+                .text_blocks
+                .get(block)
+                .is_none_or(|b| b.inline_markers.is_empty())
+            {
+                out.block_paths.entry(block).or_default().push(BlockPath {
+                    text: text.clone(),
+                    candidates: cands.clone(),
+                    files: files.iter().copied().collect(),
+                });
+            }
+            let chosen: BTreeSet<usize> = selectors.iter().map(|s| s.1).collect();
+            let selected = match chosen.len() {
+                1 => chosen.first().copied(),
+                _ => None,
+            };
+            if cands.is_empty() && selected.is_none() {
+                // 008 FR-011: no candidate and no selected suffix match (012 FR-031); unresolved
+                // when nothing exists under any reading and every reading lies in the corpus
+                // domain, else silent. FR-033: a code span matched as a whole (`code_spans =
                 // true`) is that mention, never an unresolved path.
                 if self.is_unresolved(&readings)
                     && !(code_spans && span.is_some_and(|s| self.span_match(di, s).is_some()))
@@ -2854,32 +2963,14 @@ impl<'a> MentionIndex<'a> {
                 }
                 continue;
             }
-            let targets: Vec<Address> =
-                cands.iter().map(|&c| self.path_item(c, fragment)).collect();
-            // FR-003: the occurrence markers (inline in the path's block) and the candidates
-            // they select (a marker naming a candidate's target or a node enclosing it).
-            let mut selectors: Vec<(usize, usize)> = Vec::new();
-            if let Some(b) = doc.text_blocks.get(block) {
-                for (j, m) in b.inline_markers.iter().enumerate() {
-                    crate::work::step(1);
-                    let Ok(node) = self.resolve_marker(m) else {
-                        continue;
-                    };
-                    for (ci, t) in targets.iter().enumerate() {
-                        if within(&self.parsed.documents[cands[ci]], t, &node) {
-                            selectors.push((j, ci));
-                        }
-                    }
-                }
-            }
-            let chosen: BTreeSet<usize> = selectors.iter().map(|s| s.1).collect();
-            let selected = match chosen.len() {
-                1 => chosen.first().copied(),
-                _ => None,
-            };
             let markers = || selectors.iter().map(|s| s.0).collect::<Vec<usize>>();
-            let outcome = crate::path_resolution::decide(&cands, &di, selected);
-            let target = match outcome {
+            // The ranking (008, unchanged) over the candidates; a selected file (a candidate or
+            // a suffix match) decides by 008 FR-003's rule.
+            let outcome = match selected {
+                Some(_) => crate::path_resolution::decide(&files, &di, selected),
+                None => crate::path_resolution::decide(&cands, &di, None),
+            };
+            let (target, other_candidates) = match outcome {
                 crate::path_resolution::PathOutcome::NoCandidate => continue,
                 crate::path_resolution::PathOutcome::SelfMention => {
                     // FR-003: a marker that selected the file itself counts as used.
@@ -2889,7 +2980,25 @@ impl<'a> MentionIndex<'a> {
                     }
                     continue;
                 }
-                crate::path_resolution::PathOutcome::Mention(i) => targets[i].clone(),
+                // 012 FR-030: chosen by the ranking (no selecting marker): the other
+                // candidates, sorted by path.
+                crate::path_resolution::PathOutcome::Mention(i) => {
+                    let mut others: Vec<OtherCandidate> = Vec::new();
+                    if selected.is_none() {
+                        others = cands
+                            .iter()
+                            .zip(&targets)
+                            .enumerate()
+                            .filter(|(k, _)| *k != i)
+                            .map(|(_, (&c, t))| OtherCandidate {
+                                path: self.parsed.documents[c].path.clone(),
+                                address: t.clone(),
+                            })
+                            .collect();
+                        others.sort();
+                    }
+                    (targets[i].clone(), others)
+                }
                 crate::path_resolution::PathOutcome::Ambiguous => {
                     let Some(source) = self.mentioning_item(doc, at, owner) else {
                         continue;
@@ -2944,8 +3053,28 @@ impl<'a> MentionIndex<'a> {
                 } else {
                     Vec::new()
                 },
+                other_candidates,
             });
         }
+    }
+
+    /// 012 FR-031: the corpus files with a usable, unambiguous ID whose path ends with the
+    /// components of the written path `text` (011 FR-010's suffix rule: decoded, the leading `/`
+    /// and `.` components dropped, `..` resolved or dropped), as document indices sorted by path;
+    /// the mentioning file is not excluded.
+    fn suffix_matches(&self, text: &str) -> Vec<usize> {
+        let Some(d) = crate::path_resolution::decoded(text) else {
+            return Vec::new();
+        };
+        self.suffix_hints
+            .get_or_init(|| crate::hints::SuffixIndex::new(self.corpus_files.iter().copied()))
+            .matches(&d, "")
+            .into_iter()
+            .filter_map(|p| {
+                crate::work::lookup(self.paths.len());
+                self.paths.get(p).copied()
+            })
+            .collect()
     }
 
     /// FR-012, FR-013: the item a path names in candidate document `di` (a document with a
@@ -3522,6 +3651,7 @@ impl<'a> MentionIndex<'a> {
             status,
             ref_type,
             link_command,
+            other_candidates: h.other_candidates.clone(),
             marker: format!("<!-- plumb:mention {} -->", h.target),
             notlink_command: {
                 let mut c = command(
@@ -3538,15 +3668,51 @@ impl<'a> MentionIndex<'a> {
 
     /// The unused markers of document `di` (with their source offsets), given the `used`
     /// flags of [`Self::classify_doc`] over every occurrence of the document.
-    fn unused(&self, di: usize, used: &[Option<bool>]) -> Vec<(UnusedMarker, usize)> {
+    fn unused(
+        &self,
+        di: usize,
+        used: &[Option<bool>],
+        block_paths: &BTreeMap<usize, Vec<BlockPath>>,
+    ) -> Vec<(UnusedMarker, usize)> {
         let doc = &self.parsed.documents[di];
         self.markers(di)
             .into_iter()
             .zip(used)
-            .filter_map(|((m, _), u)| {
+            .filter_map(|((m, block), u)| {
+                let mut paths = Vec::new();
                 let reason = match (self.resolve_marker(m), u) {
                     (Err(r), _) => r,
-                    (Ok(_), None) => UnusedReason::CoversNothing,
+                    (Ok(node), None) => {
+                        // 012 FR-033: in a block with a path occurrence, a marker whose node's
+                        // document is no candidate and no suffix match of any of them.
+                        let bps = block.and_then(|b| block_paths.get(&b));
+                        let named = self.doc_of(&node);
+                        match bps {
+                            Some(bps)
+                                if !bps
+                                    .iter()
+                                    .any(|bp| named.is_some_and(|d| bp.files.contains(&d))) =>
+                            {
+                                paths = bps
+                                    .iter()
+                                    .map(|bp| {
+                                        let mut candidates: Vec<RelPath> = bp
+                                            .candidates
+                                            .iter()
+                                            .map(|&c| self.parsed.documents[c].path.clone())
+                                            .collect();
+                                        candidates.sort();
+                                        MarkerPath {
+                                            text: bp.text.clone(),
+                                            candidates,
+                                        }
+                                    })
+                                    .collect();
+                                UnusedReason::NotACandidate
+                            }
+                            _ => UnusedReason::CoversNothing,
+                        }
+                    }
                     (Ok(_), Some(false)) => UnusedReason::Redundant,
                     (Ok(_), Some(true)) => return None,
                 };
@@ -3560,6 +3726,7 @@ impl<'a> MentionIndex<'a> {
                             MentionScope::Section { .. } => MarkerScope::Section,
                         },
                         reason,
+                        paths,
                     },
                     m.range.start,
                 ))
@@ -3611,7 +3778,7 @@ impl<'a> MentionIndex<'a> {
             }
             ambiguous_paths.extend(scan.ambiguous_paths.into_iter().map(|a| (a, di)));
             mentions.extend(ms.into_iter().map(|m| (m, di)));
-            unused.extend(self.unused(di, &used));
+            unused.extend(self.unused(di, &used, &scan.block_paths));
             undefined.extend(
                 scan.undefined
                     .iter()
@@ -3744,7 +3911,7 @@ impl MentionIndex<'_> {
             used[self.marker_index(di, bi, j)] = Some(true);
         }
         let unused_markers = self
-            .unused(di, &used)
+            .unused(di, &used, &scan.block_paths)
             .into_iter()
             .filter(|(_, at)| {
                 self.mentioning_item(doc, *at, innermost(doc, *at))
@@ -4385,14 +4552,20 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
     }
     result.common_terms = common_terms(&parsed, index.ids.len(), term_counts, &terms_in_scope);
     result.common_names = common_names(&index, name_counts, &names_in_scope);
-    if req.all {
+    // 003 FR-009: unused markers with `all`; 012 FR-033: `not-a-candidate` ones in every mode.
+    let listed_unused: Vec<(UnusedMarker, usize)> = everything
+        .unused
+        .into_iter()
+        .filter(|(u, _)| req.all || u.reason == UnusedReason::NotACandidate)
+        .collect();
+    if !listed_unused.is_empty() {
         let by_path: BTreeMap<&RelPath, usize> = parsed
             .documents
             .iter()
             .enumerate()
             .map(|(i, d)| (&d.path, i))
             .collect();
-        for (u, at) in everything.unused {
+        for (u, at) in listed_unused {
             crate::work::lookup(by_path.len());
             let Some(&di) = by_path.get(&u.path) else {
                 continue;
@@ -4405,6 +4578,8 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
                 result.unused_markers.push(u);
             }
         }
+    }
+    if req.all {
         let narrowed = touched.is_some() || !narrow.is_empty();
         for u in unused_notlinks {
             // With narrowing: only records whose mentioning item is a current item in scope.
@@ -4584,6 +4759,8 @@ pub struct PostEditMentions {
     pub ambiguous_paths: Vec<AmbiguousPath>,
     /// 008 FR-012: the open unresolved paths in the edited file itself, sorted.
     pub unresolved_paths: Vec<UnresolvedPath>,
+    /// 012 FR-033: the `not-a-candidate` markers of the edited file itself, sorted.
+    pub not_a_candidate: Vec<UnusedMarker>,
 }
 
 /// [`post_edit`] plus the open undefined citations of the edited file (FR-036).
@@ -4594,10 +4771,26 @@ pub fn post_edit_block(
     items: &BTreeSet<Address>,
 ) -> PostEditMentions {
     let index = MentionIndex::new(corpus, parsed);
+    let mut not_a_candidate: Vec<UnusedMarker> = Vec::new();
     let (outbound, mut undefined, mut ambiguous_paths, mut unresolved_paths) =
         match parsed.documents.iter().position(|d| &d.path == path) {
             Some(di) => {
                 let mut scan = index.scan_doc(di);
+                // 012 FR-033: the edited file's `not-a-candidate` markers (the statuses decide
+                // which markers cover a mention).
+                if !scan.block_paths.is_empty() {
+                    let (_, mut used) = index.statuses_doc(di, &scan.hits);
+                    for &(bi, j) in &scan.self_selected {
+                        used[index.marker_index(di, bi, j)] = Some(true);
+                    }
+                    not_a_candidate = index
+                        .unused(di, &used, &scan.block_paths)
+                        .into_iter()
+                        .map(|(u, _)| u)
+                        .filter(|u| u.reason == UnusedReason::NotACandidate)
+                        .collect();
+                    not_a_candidate.sort();
+                }
                 let ambiguous_paths = std::mem::take(&mut scan.ambiguous_paths);
                 let undefined: Vec<UndefinedCitation> = scan
                     .undefined
@@ -4635,6 +4828,7 @@ pub fn post_edit_block(
         undefined,
         ambiguous_paths,
         unresolved_paths,
+        not_a_candidate,
     }
 }
 

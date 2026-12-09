@@ -2994,10 +2994,10 @@ path-mentions	graph	0	6115f63fec78bb13
 path-mentions	stale	4	1c6b05cb32a1f953
 path-mentions	status	0	5c0291a3871b836e
 path-mentions	coverage --from '' --to ''	0	f46e00c30b869dc6
-path-mentions	mentions --all	0	7ef4db8648002e72
+path-mentions	mentions --all	0	eb3a1b99f28beb5a
 path-mentions	impact agent-claude	0	f205124696d93bee
 path-mentions	requirements agent-claude	0	09ffc145526a1996
-path-mentions	impact def-checklist-docs	0	d41b3d1d8a35b5ac
+path-mentions	impact def-checklist-docs	0	84d0dcb8bcec5f4e
 path-mentions	requirements def-checklist-docs	0	d1ce2af5f60721ce
 path-mentions	impact def-checklist-root	0	27652b97853a3c31
 path-mentions	requirements def-checklist-root	0	f703cf55be6facb4
@@ -3006,7 +3006,7 @@ path-mentions	requirements def-decisions	0	c219c98627a45920
 path-mentions	impact def-my-file	0	8eff0ac37301bdb4
 path-mentions	requirements def-my-file	0	c4b5a0d0971d27a4
 path-mentions	impact def-overview	0	42b5923e80e373d1
-path-mentions	requirements def-overview	0	8294be0a2a346d03
+path-mentions	requirements def-overview	0	4d1aeea16207fe19
 path-mentions	impact rule-archive	0	3bd5042cc3e50716
 path-mentions	requirements rule-archive	0	34800b63f8637bb4
 path-mentions	impact rule-retention	0	f2b1df53bdd0a76c
@@ -3029,30 +3029,30 @@ register-precision	graph	0	b8996df7e5238d21
 register-precision	stale	4	1c6b05cb32a1f953
 register-precision	status	0	14d804db005dc800
 register-precision	coverage --from '' --to ''	0	028e6dbe9bf0e6b3
-register-precision	mentions --all	0	ed31ab31a9a96d58
-register-precision	impact agent-billing	0	92e0c6950c4bb008
-register-precision	requirements agent-billing	0	811d6675f9943213
+register-precision	mentions --all	0	4e96ef55e587da0f
+register-precision	impact agent-billing	0	e033e19225792719
+register-precision	requirements agent-billing	0	8293d79d340500bb
 register-precision	impact agent-root	0	368e5d6b3d2dafa2
 register-precision	requirements agent-root	0	8ad71fe5667fae29
-register-precision	impact billing-decisions	0	bbb506170a771b1b
+register-precision	impact billing-decisions	0	c1bab8c7f52213f1
 register-precision	requirements billing-decisions	0	224b19a8fc0275fc
-register-precision	impact billing-glossary	0	18c88743e1c4c83f
+register-precision	impact billing-glossary	0	4befca14528736f3
 register-precision	requirements billing-glossary	0	b3aee6fe2b642dde
 register-precision	impact billing-guide-credits	0	c0b706785735116a
 register-precision	requirements billing-guide-credits	0	040336f2a12d6910
 register-precision	impact billing-guide-dunning	0	0894de0a3455bcc8
-register-precision	requirements billing-guide-dunning	0	21d3b4615227ad5d
+register-precision	requirements billing-guide-dunning	0	23aa500034423735
 register-precision	impact billing-guide-exports	0	02f41f49bf9b47b4
-register-precision	requirements billing-guide-exports	0	1f00af499a9da943
+register-precision	requirements billing-guide-exports	0	5327a946a2eb05e4
 register-precision	impact billing-guide-invoicing	0	44b2962b73ad5c60
-register-precision	requirements billing-guide-invoicing	0	442c9d2cea57ced4
+register-precision	requirements billing-guide-invoicing	0	445dfa7e0bddae8c
 register-precision	impact billing-guide-refunds	0	c9b6005a792bde64
-register-precision	requirements billing-guide-refunds	0	9e02d1b4638b3f44
-register-precision	impact billing-overview	0	6755ea06f1e2c122
+register-precision	requirements billing-guide-refunds	0	345f20088522473c
+register-precision	impact billing-overview	0	5e39944992b97cbc
 register-precision	requirements billing-overview	0	fd76eef727169acc
-register-precision	impact billing-retention	0	63f31bf50270c888
+register-precision	impact billing-retention	0	1ce7811e361f733a
 register-precision	requirements billing-retention	0	d285e6774e5fe50c
-register-precision	impact billing-runbook	0	9ffa17b40b4ae882
+register-precision	impact billing-runbook	0	ec3fb6db7cb014fe
 register-precision	requirements billing-runbook	0	5a68cf76997f4bb0
 register-precision	impact billing-tariffs	0	00b196d9c68cf764
 register-precision	requirements billing-tariffs	0	8782bcbb4c1c9384
@@ -3077,12 +3077,12 @@ register-precision	requirements policy-retention	0	92c912a503f294ef
 register-precision	impact policy-vendors	0	595684f05521bee2
 register-precision	requirements policy-vendors	0	958c0a3dd9a32432
 register-precision	lock	0	b10b89ccf8fa5203
-register-precision	guide	0	da0ebb328701e9cc
-register-precision	hook claude post-edit	0	4d7614201b73973a
-register-precision	hook codex post-edit	0	4d7614201b73973a
-register-precision	hook gemini post-edit	0	09c87d376b625c5d
-register-precision	hook copilot post-edit (claude)	0	4d7614201b73973a
-register-precision	hook cursor post-edit (claude)	0	4d7614201b73973a
+register-precision	guide	0	fad24cfc1276e266
+register-precision	hook claude post-edit	0	b3f52a3ffc13bbad
+register-precision	hook codex post-edit	0	b3f52a3ffc13bbad
+register-precision	hook gemini post-edit	0	cba196fc8e164966
+register-precision	hook copilot post-edit (claude)	0	b3f52a3ffc13bbad
+register-precision	hook cursor post-edit (claude)	0	b3f52a3ffc13bbad
 register-precision	hook claude stop	0	a0559783a4564c52
 register-precision	hook codex stop	0	3a09acfcd7a1592a
 register-precision	hook gemini stop	0	3a09acfcd7a1592a
@@ -3106,7 +3106,7 @@ register-precision-errors	requirements decisions-blog	0	a472a4538f398da0
 register-precision-errors	impact decisions-log	0	3e0fe62d2df63aa3
 register-precision-errors	requirements decisions-log	0	bca54f3b2c478176
 register-precision-errors	lock	1	879a2fc39c98959e
-register-precision-errors	guide	0	bfaa68a7b055e56c
+register-precision-errors	guide	0	a8ffdefc1d332cfe
 register-precision-errors	hook claude post-edit	0	6c6846262dfeef79
 register-precision-errors	hook codex post-edit	0	6c6846262dfeef79
 register-precision-errors	hook gemini post-edit	0	6beed593ed6fbf14
@@ -3270,19 +3270,19 @@ resolution-paths	graph	1	40c9af6d3add89bb
 resolution-paths	stale	4	1c6b05cb32a1f953
 resolution-paths	status	0	fc2ef2adf54944df
 resolution-paths	coverage --from '' --to ''	0	5c026d1c57449fa4
-resolution-paths	mentions --all	0	42af921b33eb6f61
+resolution-paths	mentions --all	0	341cd8aaa64498d1
 resolution-paths	impact agent-billing	0	3c762f0df5106d67
-resolution-paths	requirements agent-billing	0	7bb3e9ee4a19e758
+resolution-paths	requirements agent-billing	0	46757853c1c69920
 resolution-paths	impact agent-docs	0	44045eba2f55dc37
 resolution-paths	requirements agent-docs	0	e663e0eaf8e7c7c4
 resolution-paths	impact agent-root	0	f9bf68a675436e1f
 resolution-paths	requirements agent-root	0	8733a52e572d4dda
-resolution-paths	impact doc-billing-common	0	5376642a118cdf99
+resolution-paths	impact doc-billing-common	0	5b065196f9e075a2
 resolution-paths	requirements doc-billing-common	0	49afded4e2d4041a
-resolution-paths	impact doc-billing-decisions	0	122fbd6e2e33d0f2
+resolution-paths	impact doc-billing-decisions	0	4be31a36a7c976a0
 resolution-paths	requirements doc-billing-decisions	0	5c03b675f8fc695d
 resolution-paths	impact doc-billing-invoicing	0	1201e9ca625d175b
-resolution-paths	requirements doc-billing-invoicing	0	6648594c14b6a607
+resolution-paths	requirements doc-billing-invoicing	0	24981db1e06aa06e
 resolution-paths	impact doc-billing-notes	0	df7ca6392fa11c45
 resolution-paths	requirements doc-billing-notes	0	b772c54e60a781f8
 resolution-paths	impact doc-common	0	cb3f723e514399e7
@@ -3299,17 +3299,17 @@ resolution-paths	impact doc-policies	0	3090f019a7111a1c
 resolution-paths	requirements doc-policies	0	6c9f64f8288530f4
 resolution-paths	impact doc-services-common	0	bd8d95a7c3691107
 resolution-paths	requirements doc-services-common	0	a38aa01593336c84
-resolution-paths	impact doc-services-shared	0	9d9306116dc56974
+resolution-paths	impact doc-services-shared	0	2e93bf0548a514be
 resolution-paths	requirements doc-services-shared	0	c3ef8b24f947f794
 resolution-paths	impact doc-shared	0	f9c9946bee57b03b
 resolution-paths	requirements doc-shared	0	1be89bb31d136cee
 resolution-paths	lock	1	e7876b977992e28a
-resolution-paths	guide	0	5c257c3ac930cb8d
-resolution-paths	hook claude post-edit	0	a424623f4bcb5d04
-resolution-paths	hook codex post-edit	0	a424623f4bcb5d04
-resolution-paths	hook gemini post-edit	0	dedb6faa8b1d272b
-resolution-paths	hook copilot post-edit (claude)	0	a424623f4bcb5d04
-resolution-paths	hook cursor post-edit (claude)	0	a424623f4bcb5d04
+resolution-paths	guide	0	932b391b2a6f1867
+resolution-paths	hook claude post-edit	0	9a15a895c396a0d3
+resolution-paths	hook codex post-edit	0	9a15a895c396a0d3
+resolution-paths	hook gemini post-edit	0	16b98aefac035fb4
+resolution-paths	hook copilot post-edit (claude)	0	9a15a895c396a0d3
+resolution-paths	hook cursor post-edit (claude)	0	9a15a895c396a0d3
 resolution-paths	hook claude stop	0	f1f13a40812346bd
 resolution-paths	hook codex stop	0	f1f13a40812346bd
 resolution-paths	hook gemini stop	0	410e3093be0a433e

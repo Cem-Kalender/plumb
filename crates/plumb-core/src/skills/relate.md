@@ -2,10 +2,10 @@
 
 {{preamble}}
 
-Use this skill to connect documents: when a document is new, when text names another without
-a reference, after an import, and to find gaps. plumb never infers a relation. Every reference
-is a decision you declare; plumb then keeps both sides consistent. For relations the text does
-not state, follow `plumb skill discover`.
+Use this skill to connect documents: a new document, text naming another without a reference,
+an import, or to find gaps. plumb never infers a relation. Every reference is a decision you
+declare; plumb keeps both sides consistent. For relations the text does not state, follow
+`plumb skill discover`.
 
 ## Hard or soft
 
@@ -38,10 +38,11 @@ code span or link, and what the next section configures) without a reference;
 - not a link: `plumb notlink <from> <to> --text <text> --reason <why>`, with `from`, `to` and
   `text` as `plumb mentions` shows them, when the match is not a relation at all.
 
-`plumb mentions` also lists ambiguous paths, which name the mentioning file first and another
-file further out (write the path from the root with `/` or from the file with `./`, or put a
-mention marker in the same block), and unresolved paths, which name no file (correct the path,
-or `plumb notlink <from> path: --text <text> --reason <why>`).
+`plumb mentions` also lists a path's `other_candidates` (other files it can name), ambiguous
+paths (this file first, another further out) and unresolved ones (no file). For the meant file,
+write the path from the root (`/`) or the file (`./`), or mark it in the same block (any file
+ending with the path); else correct it or
+`plumb notlink <from> path: --text <text> --reason <why>`.
 
 Never mark or reject a mention to silence a real dependency. Mentions are advisory: they never
 block, unless `unresolved_paths = "finding"` (below). For many mentions at once (onboarding,

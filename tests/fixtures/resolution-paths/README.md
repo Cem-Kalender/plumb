@@ -62,7 +62,7 @@ every row and the unused markers.
 | P14 | F 18:17 | `` `docs/shared.md` `` | mention of `doc-services-shared` (outer root) |
 | P15 | F 19:11 | `` `docs/common.md` `` | mention of `doc-billing-common` |
 | P16 | F 20:20 | P15 + marker `doc-services-common` | marked mention of `doc-services-common` |
-| P17 | F 21:29 | P1 + marker `doc-policies` | mention of `doc-billing-decisions`; marker unused (covers-nothing) |
+| P17 | F 21:29 | P1 + marker `doc-policies` | mention of `doc-billing-decisions`; marker unused (`not-a-candidate` since 0.1.10, 012 FR-033; covers-nothing in 0.1.9) |
 | P18 | F 22:24 | `[log](docs/decisions.md)` | mention of `doc-billing-decisions` |
 | P19 | F 23:32 | `[log](../decisions.md#adr-log)` | mention of `doc-billing-decisions#adr-log` |
 | P20 | F 24:11 | `` `my%20notes.md` `` | mention of `doc-billing-notes` |
@@ -88,7 +88,7 @@ core test on an inline corpus.
 | U7 | M 17:19 | `` `a%2Fb.md` `` | nothing (a decoded `/`) |
 | U8 | F 44:29 | `` `./docs/policies.md` `` (only the root has it) | unresolved, hint `docs/policies.md` |
 | U9 | M 24:8, 24:32 | U1 twice in section `twice` | two entries; one record dismisses both |
-| U10 | M 19:12 | U1 + marker `doc-policies` | unresolved; marker unused (covers-nothing) |
+| U10 | M 19:12 | U1 + marker `doc-policies` | unresolved; marker unused (`not-a-candidate` since 0.1.10, 012 FR-033; covers-nothing in 0.1.9) |
 | U11 | M 18:19 | `` `services/billing/docs/notes.md` `` (ID-less corpus file) | nothing |
 | U12 | `services/billing/docs/notes.md` 5:18 | U1 in a file without an ID | nothing |
 | U13 | as U1, strict | | `path.unresolved`; `plumb notlink` refuses (`notlink.strict-paths`) |
