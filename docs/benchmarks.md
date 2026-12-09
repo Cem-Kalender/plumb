@@ -159,11 +159,23 @@ single-file `impact --changed`, `stale`, and cycle detection on the cycle-heavy 
 one component of 30 rules with many overlapping cycles) at 1,000 and 2,000 files; the
 2,000-file count should be about twice the 1,000-file count (SC-015).
 
-- **Threshold: 3% of total instructions (`ir`) per benchmark.** The CI job `bench-gate` in
+- **Threshold: 3% of total instructions (`ir`) per benchmark.** The CI gate in
   `.github/workflows/ci.yml` benchmarks the merge base (`--save-baseline=base`) and the pull
-  request (`--baseline=base --callgrind-limits='ir=3%'`) in the same job on the same runner;
-  gungraun exits non-zero on a regression above the limit. Changing the threshold is a change
-  to this file and to `THRESHOLD` in the workflow, reviewed like any other.
+  request (`--baseline=base --callgrind-limits='ir=3%'`); gungraun exits non-zero on a
+  regression above the limit. Changing the threshold is a change to this file and to
+  `THRESHOLD` in the workflow, reviewed like any other.
+- **Sharded by benchmark (2026-12-09).** Run serially, the gate took about 2 hours (about 35
+  benchmarks of 1 to 4 minutes each under Callgrind, run twice). It now runs as `bench-shard`
+  matrix jobs (`SHARDS`, 10) and `.github/scripts/bench-gate.sh`: each shard builds the merge
+  base and the pull request, lists the pull request's benchmarks with gungraun's `--list`
+  (every `crates/*/benches/instructions.rs`), sorts the list and takes every `SHARDS`-th entry,
+  and runs each taken benchmark on the merge base and then on the pull request with an exact
+  name filter, several benchmarks at a time (one per CPU). Base and head of a benchmark are
+  always measured in the same job on the same machine, since counts can differ between runner
+  CPUs (SIMD dispatch). A benchmark the merge base lacks records its first baseline (a notice).
+  The `bench-gate` job, the pull request check, fails unless every shard and the MCP budget job
+  (`bench-mcp`) passed and every listed benchmark ran in exactly one shard. New benchmarks are
+  picked up without editing the workflow; add shards when a shard grows past about 15 minutes.
 - **Not executed locally.** The reference machine (Apple M5 Pro, macOS arm64) has no Valgrind,
   so the instruction counts have not been measured yet, and it has not been checked that the
   threshold is met on the main branch. `cargo bench --no-run` confirms the benchmarks build.
@@ -260,7 +272,8 @@ temporary directory; the server is the release-profile `plumb mcp` process:
 | (m) cold: process start, `initialize`, `tools/call status`, end of input | 195.00 ms | < 2 s |
 
 Before criterion runs, the benchmark itself checks the median of 5 warm round trips (here
-177.0 ms) against the 2 s budget and fails above it; CI runs it in the `bench-gate` job. A
+177.0 ms) against the 2 s budget and fails above it; CI runs it in the `bench-mcp` job, which
+`bench-gate` requires. A
 read-only tool runs its command twice (JSON, then text; `crates/plumb/src/mcp/tools.rs`), which
 is why a round trip costs about twice the CLI's `status`.
 
