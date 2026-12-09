@@ -205,3 +205,88 @@ fn h23_shared_title_and_quiet_name_exclude_nothing() {
     let r = list(&titles("quiet_names = [\"Layout\"]\n"), "note-a#layout");
     assert_eq!(r.excluded.mentioned, 0, "{:?}", r.excluded);
 }
+
+/// The `ab012-keys` fixture (012 US3), with `edits` applied as (path, from, to), each `from`
+/// occurring exactly once.
+fn keys(edits: &[(&str, &str, &str)]) -> Corpus {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/ab012-keys");
+    let toml = std::fs::read_to_string(root.join("plumb.toml")).unwrap();
+    let mut c = Corpus::new(parse_schema(&toml).unwrap());
+    for dir in ["notes", "regs"] {
+        let mut names: Vec<_> = std::fs::read_dir(root.join(dir))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        for n in names {
+            let path = format!("{dir}/{n}");
+            let mut text = std::fs::read_to_string(root.join(dir).join(&n)).unwrap();
+            for (p, from, to) in edits {
+                if *p == path {
+                    assert_eq!(text.matches(from).count(), 1, "{p}: {from:?}");
+                    text = text.replacen(from, to, 1);
+                }
+            }
+            c.insert_file(RelPath::new(&path).unwrap(), &text);
+        }
+    }
+    c
+}
+
+/// The segments citing or defining the vocabulary key `key`, as the paths of their documents.
+fn key_citers(c: &Corpus, key: &str) -> Vec<String> {
+    let parsed = c.parse();
+    let ctx = Context::build(c, &parsed);
+    let s = &ctx.signals;
+    let Some(i) = (0..s.item_names.len()).find(|&i| s.item_is_key[i] && s.item_names[i] == key)
+    else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = s.item_segs[i]
+        .iter()
+        .map(|&seg| ctx.segs[seg as usize].path.as_str().to_string())
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// K18 (spec FR-024): `note-plan`'s local label `B1` is no vocabulary citation of `B1`;
+/// `note-other`'s citation and `reg-dec`'s definition still are.
+#[test]
+fn k18_local_label_is_no_vocabulary_citation() {
+    let c = keys(&[]);
+    let citers = key_citers(&c, "B1");
+    assert!(!citers.iter().any(|p| p == "notes/plan.md"), "{citers:?}");
+    assert!(citers.iter().any(|p| p == "notes/other.md"), "{citers:?}");
+    assert!(
+        citers.iter().any(|p| p == "regs/decisions.md"),
+        "{citers:?}"
+    );
+    let parsed = c.parse();
+    let ctx = Context::build(&c, &parsed);
+    let plan_b1 = ctx
+        .signals
+        .occurrences
+        .iter()
+        .any(|o| ctx.segs[o.seg as usize].path.as_str() == "notes/plan.md" && o.text == "B1");
+    assert!(!plan_b1);
+}
+
+/// K23 (spec FR-061): without "see B2", `note-plan` holds no mention of `reg-dec`, so
+/// `Signals.mentioned` pairs them no more (0.1.9: the `B1` key mentions did); K18's rule holds.
+#[test]
+fn k23_local_label_excludes_no_pair() {
+    let c = keys(&[("notes/plan.md", "When in doubt, see B2.\n", "")]);
+    let paired = mentioned_with(&c, "note-plan");
+    assert!(!paired.iter().any(|p| p == "reg-dec"), "{paired:?}");
+    let r = list(&c, "note-plan");
+    assert_eq!(r.excluded.mentioned, 0, "{:?}", r.excluded);
+    assert!(!key_citers(&c, "B1").iter().any(|p| p == "notes/plan.md"));
+    // The witness: `note-other`'s `B1` still pairs it with `reg-dec`.
+    assert!(
+        mentioned_with(&c, "note-other")
+            .iter()
+            .any(|p| p == "reg-dec")
+    );
+}
