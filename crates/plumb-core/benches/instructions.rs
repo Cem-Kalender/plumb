@@ -127,6 +127,12 @@ fn cyclic(files: usize) -> Corpus {
 #[library_benchmark]
 #[bench::files_2000(locked(2000))]
 fn validate(c: Corpus) -> usize {
+    // DO NOT MERGE: regression probe for the bench gate (about +10% instructions).
+    let mut x = 0u64;
+    for i in 0..black_box(8_000_000u64) {
+        x = black_box(x.wrapping_add(i));
+    }
+    black_box(x);
     black_box(
         plumb_core::validate::validate(black_box(&c))
             .result
