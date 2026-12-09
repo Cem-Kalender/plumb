@@ -8,14 +8,16 @@ use super::suggest::Slot;
 use super::{Hint, Pending};
 use crate::Parsed;
 use crate::graph::EdgeKind;
-use crate::schema::{RefClass, Schema};
+use crate::schema::Schema;
 
 /// FR-052: every hard reference (a graph edge) from A to a superseded node T is `ref.superseded`
 /// at the reference's declaration, value T's address, the message naming T's replacements and
-/// the suggestion the first replacement a reference from A may name (a suggestion is never
-/// itself a finding: R14's local rule). Exempt: a reference whose own type has
-/// `replaces = true`, a superseded A, and an A that is one of T's replacements. Soft references
-/// are never findings.
+/// the suggestion the first replacement a reference from A may name: the slot check
+/// (`suggest::Checker::finalize`) rejects a replacement that is itself superseded, so applying
+/// the suggestion never causes another `ref.superseded` there (R14's local rule). Exempt: a
+/// reference whose own type has `replaces = true`, a superseded A, and an A that is, or lies
+/// inside, one of T's replacements ([`crate::superseded::Superseded::violation`]). Soft
+/// references are never findings.
 pub fn check(parsed: &Parsed, schema: &Schema, out: &mut Vec<Pending>) {
     let sup = &parsed.superseded;
     if sup.is_empty() {
@@ -32,30 +34,20 @@ pub fn check(parsed: &Parsed, schema: &Schema, out: &mut Vec<Pending>) {
     // In (location, type, target) order, so equal-looking findings keep one order (R7).
     let mut edges: Vec<_> = g
         .ref_edges()
-        .filter(|(_, to, kind)| kind.propagates() && !sup.of_node(g, *to).is_empty())
+        .filter_map(|(from, to, kind)| match kind {
+            EdgeKind::Ref { ref_type, loc, .. } => {
+                let by = sup.violation(g, schema, ref_type, Some(from), to);
+                (!by.is_empty()).then_some((from, to, ref_type, loc, by))
+            }
+            EdgeKind::Contains => None,
+        })
         .collect();
-    edges.sort_by_key(|(from, to, kind)| match kind {
-        EdgeKind::Ref { ref_type, loc, .. } => (loc, ref_type, g.address(*to), g.address(*from)),
-        EdgeKind::Contains => unreachable!("ref_edges yields references only"),
+    edges.sort_by(|a, b| {
+        (a.3, a.2, g.address(a.1), g.address(a.0)).cmp(&(b.3, b.2, g.address(b.1), g.address(b.0)))
     });
-    for (from, to, kind) in edges {
+    for (from, to, ref_type, loc, by) in edges {
         crate::work::step(1);
-        let EdgeKind::Ref {
-            ref_type,
-            class: RefClass::Hard,
-            loc,
-        } = kind
-        else {
-            continue;
-        };
-        if schema.ref_types.get(ref_type).is_some_and(|t| t.replaces) {
-            continue;
-        }
-        let by = sup.of_node(g, to);
         let source = g.address(from);
-        if by.is_empty() || by.contains(source) || !sup.of_node(g, from).is_empty() {
-            continue;
-        }
         let target = g.address(to);
         let named: Vec<String> = by.iter().map(|a| format!("`{a}`")).collect();
         let issue = Issue::new(

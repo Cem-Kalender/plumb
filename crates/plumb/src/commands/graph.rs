@@ -82,9 +82,20 @@ fn summary(e: &Export) -> String {
 }
 
 fn incomplete(e: &Export) -> String {
+    let findings = &e.result.findings;
+    // 012 FR-052: a `ref.superseded` reference is an edge of the graph; when it is the only kind
+    // of finding, nothing is missing (review 012-us6-1).
+    let kept = |f: &plumb_core::validate::finding::Finding| {
+        f.rule == plumb_core::validate::finding::RuleCode::RefSuperseded
+    };
+    let what = if !findings.is_empty() && findings.iter().all(kept) {
+        "every reference with a finding (ref.superseded) is in the graph"
+    } else {
+        "references and documents with findings are missing from the graph"
+    };
     let mut s = format!(
-        "plumb graph: incomplete: {}; references and documents with findings are missing from the graph",
-        plural(e.result.findings.len(), "finding", "findings")
+        "plumb graph: incomplete: {}; {what}",
+        plural(findings.len(), "finding", "findings")
     );
     if !e.errors.is_empty() {
         s.push_str("; some input could not be processed");

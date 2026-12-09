@@ -1,0 +1,4 @@
+[
+  {"rule": "ref.superseded", "path": "notes/ferry.md", "line": 7, "value": "reg-dec@B1", "suggestion": "reg-dec@B3"},
+  {"rule": "ref.unknown-target", "path": "notes/ferry.md", "line": 8, "value": "note-olx", "suggestion": null}
+]

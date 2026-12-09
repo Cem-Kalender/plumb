@@ -173,7 +173,11 @@ target reg-dec@B1 (superseded by reg-dec@B3)
 ```
 
 `plumb graph`'s summary line ends with `, <n> superseded node(s)` when any node has
-`superseded_by` (nothing is added otherwise).
+`superseded_by` (nothing is added otherwise). When every finding of an incomplete export is `ref.superseded`
+(its reference is an edge), the last line reads `plumb graph: incomplete: <n> finding(s); every
+reference with a finding (ref.superseded) is in the graph` instead of "references and documents
+with findings are missing from the graph" (amended at review 012-us6-1; any other mix keeps the
+003 wording).
 
 ## Findings
 

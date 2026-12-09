@@ -342,7 +342,8 @@ fn s09_replacement_source_is_exempt() {
 }
 
 /// S10: also `reg-dec@B4 supersedes reg-dec@B3`: S1's finding names `reg-dec@B3` only (direct
-/// replacements); B3 is itself superseded by B4.
+/// replacements); B3 is itself superseded by B4, so there is no suggestion (applying it would be
+/// a new `ref.superseded` at the same reference; review 012-us6-1).
 #[test]
 fn s10_chain_names_direct_replacements_only() {
     let c = Fx::base()
@@ -353,7 +354,7 @@ fn s10_chain_names_direct_replacements_only() {
     assert_eq!(s.len(), 1, "{v}");
     assert_eq!(s[0]["value"], "reg-dec@B1");
     assert_eq!(s[0]["message"], message("reg-dec@B1", &["reg-dec@B3"]));
-    assert_eq!(s[0]["suggestion"], "reg-dec@B3");
+    assert!(s[0].get("suggestion").is_none(), "{}", s[0]);
     let g = run_graph(&c);
     assert_eq!(
         superseded_nodes(&g),
@@ -480,7 +481,8 @@ fn s15_unresolved_replacing_reference_supersedes_nothing() {
 
 /// S16: `reg-dec@B1 supersedes reg-dec@B3` too (`supersedes` is soft): no `cycle` finding; both
 /// superseded, each by the other; no `ref.superseded` for the two `supersedes` references;
-/// S1's finding names `reg-dec@B3`, itself superseded.
+/// S1's finding names `reg-dec@B3`, itself superseded, so it has no suggestion (the suggestion
+/// would flip between the two forever; review 012-us6-1).
 #[test]
 fn s16_mutual_replacement_no_cycle() {
     let c = Fx::base()
@@ -493,6 +495,7 @@ fn s16_mutual_replacement_no_cycle() {
     assert_eq!(s.len(), 1, "{v}");
     assert_eq!(s[0]["path"], FERRY);
     assert_eq!(s[0]["message"], message("reg-dec@B1", &["reg-dec@B3"]));
+    assert!(s[0].get("suggestion").is_none(), "{}", s[0]);
     let g = run_graph(&c);
     assert_eq!(
         superseded_nodes(&g),
@@ -504,10 +507,10 @@ fn s16_mutual_replacement_no_cycle() {
 }
 
 /// S18: S5 variant; `note-new#plan` (a section of the replacing document) requires `note-old`:
-/// `ref.superseded` naming `note-new` (only the replacement itself is exempt), with no
-/// suggestion (`note-new` is the source's own file: `ref.self`).
+/// no finding, the source is inside the replacement `note-new` (FR-052 exempts by containment;
+/// review 012-us6-1).
 #[test]
-fn s18_section_inside_replacement_is_not_exempt() {
+fn s18_source_inside_replacement_is_exempt() {
     let c = Fx::s5()
         .edit(
             "notes/new.md",
@@ -516,15 +519,76 @@ fn s18_section_inside_replacement_is_not_exempt() {
         )
         .corpus();
     let v = run_validate(&c);
+    assert!(
+        superseded(&v).iter().all(|f| f["path"] != "notes/new.md"),
+        "{v}"
+    );
+    // The edge exists: note-new#plan is a hard dependent of note-old.
+    let r = run_impact(&c, "note-old", false);
+    entry(&r, "direct", "note-new#plan");
+    // S1's finding stays.
+    assert_eq!(superseded(&v).len(), 1, "{v}");
+}
+
+/// S20: S5 variant; `note-ferry requires note-olx` (`ab012-superseded-errors/hints/`):
+/// `ref.unknown-target` with no suggestion: the closest ID `note-old` would be `ref.superseded`.
+#[test]
+fn s20_unknown_target_hint_never_names_superseded() {
+    let v = run_validate(&Fx::errors("hints").corpus());
+    let u = findings(&v, "ref.unknown-target");
+    assert_eq!(u.len(), 1, "{v}");
+    assert_eq!(u[0]["path"], FERRY);
+    assert_eq!(u[0]["line"], 8);
+    assert_eq!(u[0]["value"], "note-olx");
+    assert!(u[0].get("suggestion").is_none(), "{}", u[0]);
+    // The same corpus with `note-old` not superseded suggests it (the hint is not lost for
+    // other reasons).
+    let plain = Fx::errors("hints")
+        .edit("notes/new.md", "refs:\n  supersedes:\n    - note-old\n", "")
+        .corpus();
+    let v = run_validate(&plain);
+    let u = findings(&v, "ref.unknown-target");
+    assert_eq!(u[0]["suggestion"], "note-old", "{v}");
+}
+
+/// S21: only `note-new#plan supersedes note-old#scope`; `note-new requires note-old#scope`:
+/// `ref.superseded` naming `note-new#plan`: `note-new` contains the replacement but is not
+/// inside it, so it is not exempt.
+#[test]
+fn s21_container_of_replacement_is_not_exempt() {
+    let c = Fx::base()
+        .edit(
+            "notes/new.md",
+            "<!-- plumb:anchor plan -->\n",
+            "<!-- plumb:anchor plan -->\n<!-- plumb:supersedes note-old#scope -->\n",
+        )
+        .edit(
+            "notes/new.md",
+            "title: New harbour plan\n---",
+            "title: New harbour plan\nrefs:\n  requires:\n    - note-old#scope\n---",
+        )
+        .corpus();
+    let v = run_validate(&c);
     let s: Vec<Value> = superseded(&v)
         .into_iter()
         .filter(|f| f["path"] == "notes/new.md")
         .collect();
     assert_eq!(s.len(), 1, "{v}");
-    assert_eq!(s[0]["line"], 13);
-    assert_eq!(s[0]["value"], "note-old");
-    assert_eq!(s[0]["message"], message("note-old", &["note-new"]));
-    assert!(s[0].get("suggestion").is_none(), "{}", s[0]);
+    assert_eq!(s[0]["line"], 7);
+    assert_eq!(s[0]["value"], "note-old#scope");
+    assert_eq!(
+        s[0]["message"],
+        message("note-old#scope", &["note-new#plan"])
+    );
+    // A file referencing one of its own sections is no `ref.self` (only the source and its
+    // containers are), so the replacement is the suggestion.
+    assert_eq!(s[0]["suggestion"], "note-new#plan", "{}", s[0]);
+    // `note-old` itself is not superseded.
+    assert!(
+        node(&run_graph(&c), "note-old")
+            .get("superseded_by")
+            .is_none()
+    );
 }
 
 /// S19: `reg-dec@B1 supersedes reg-dec@B1` (B3's marker removed) is `ref.self`, no edge: nothing

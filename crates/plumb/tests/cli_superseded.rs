@@ -279,6 +279,16 @@ fn s14_graph_json_and_text() {
         "{}",
         t.stdout
     );
+    // Only `ref.superseded` findings, whose references are edges: nothing is missing (review
+    // 012-us6-1).
+    assert_eq!(
+        t.stdout.lines().last(),
+        Some(
+            "plumb graph: incomplete: 1 finding; every reference with a finding (ref.superseded) is in the graph"
+        ),
+        "{}",
+        t.stdout
+    );
 }
 
 /// S17: the post-edit hook after editing `notes/ferry.md`: its requirements line for

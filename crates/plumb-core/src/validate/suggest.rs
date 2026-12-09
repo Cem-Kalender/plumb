@@ -70,10 +70,17 @@ pub struct Checker<'a> {
     /// Every target some reference names (when it parses), and their IDs.
     referenced: BTreeSet<Address>,
     referenced_ids: BTreeSet<String>,
+    /// 012 FR-052: a target that would be `ref.superseded` is never suggested.
+    superseded: &'a crate::superseded::Superseded,
 }
 
 impl<'a> Checker<'a> {
-    pub fn new(docs: &'a [Document], schema: &'a Schema, graph: &'a Graph) -> Checker<'a> {
+    pub fn new(
+        docs: &'a [Document],
+        schema: &'a Schema,
+        graph: &'a Graph,
+        superseded: &'a crate::superseded::Superseded,
+    ) -> Checker<'a> {
         let mut anchors: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
         let mut types: BTreeMap<&str, &str> = BTreeMap::new();
         let mut referenced = BTreeSet::new();
@@ -100,6 +107,7 @@ impl<'a> Checker<'a> {
             types,
             referenced,
             referenced_ids,
+            superseded,
         }
     }
 
@@ -235,6 +243,21 @@ impl<'a> Checker<'a> {
                 .is_some_and(|set| target.anchor().is_none_or(|a| set.contains(a)))
         };
         if !resolves || self.graph.is_ambiguous(&target) {
+            return false;
+        }
+        // 012 FR-052: never a target the reference would be `ref.superseded` for.
+        if let Some(t) = self.graph.node(&target)
+            && !self
+                .superseded
+                .violation(
+                    self.graph,
+                    self.schema,
+                    ref_type,
+                    source.and_then(|a| self.graph.node(a)),
+                    t,
+                )
+                .is_empty()
+        {
             return false;
         }
         let (Some(d), Some(src)) = (doc, source) else {

@@ -182,6 +182,7 @@ escalations that no longer apply are listed with `plumb escalate --prune` as the
 ## Documentation
 
 - [Exit codes](docs/exit-codes.md)
+- [Reference types and superseded items (`replaces = true`)](docs/reference-types.md)
 - [What counts as a change: canonicalization](docs/canonicalization.md)
 - [Corpus files: `plumb.lock`, `plumb.snapshot`, `plumb.acks`, `plumb.escalations`](docs/lock-format.md)
 - [Claude Code: plugin, MCP tools and guide](docs/claude-code.md),

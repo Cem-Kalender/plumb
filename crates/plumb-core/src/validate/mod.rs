@@ -196,7 +196,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     // an index that yields only those within the hint distance, best first; each is checked
     // against the local rule for its slot (suggest.rs) and the first acceptable one is used.
     // Cost: O(log n) index lookups plus the near candidates per finding (research R14).
-    let checker = suggest::Checker::new(docs, schema, &parsed.graph);
+    let checker = suggest::Checker::new(docs, schema, &parsed.graph, &parsed.superseded);
     let mut ids: Option<hints::NearIndex> = None;
     let mut anchors: BTreeMap<String, hints::NearIndex> = BTreeMap::new();
     let mut findings: Vec<Finding> = pending

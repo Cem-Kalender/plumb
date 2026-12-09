@@ -778,8 +778,12 @@ states replacement; soft references show the status but are never findings.
 - **FR-052** A hard reference from A to a superseded node T is the finding `ref.superseded`
   (error, at the reference's declaration line, value T's address; message naming the
   replacements; fix: point the reference to a replacement and remove this one, or remove it;
-  suggestion the first replacement), unless the reference's own type has `replaces = true`, A is
-  superseded, or A is one of T's replacements. Soft references are never findings.
+  suggestion the first replacement a reference from A may name that is not itself superseded,
+  none when every replacement is), unless the reference's own type has `replaces = true`, A is
+  superseded, or A is, or is inside, one of T's replacements (containment as FR-051; a node
+  that merely contains a replacement is not exempt). Soft references are never findings. No
+  suggestion of any finding (`ref.unknown-target` hints included) names a target the reference
+  would be `ref.superseded` for (001 R14's local rule; amended at the US6 review 012-us6-1).
 - **FR-053** `impact`, `requirements` and `graph` show the status: `superseded_by` (the
   replacements, omitted when empty) on every `ImpactEntry` and `RequirementEntry`, on the result
   for the queried target, and on every node of `graph`'s JSON; text lines append
@@ -799,8 +803,8 @@ on the S5 variant (in memory): `note-new`'s frontmatter declares `supersedes` `n
 `note-old` is superseded; S5 adds
 `note-ferry requires note-old#scope`, S8 adds `note-old requires reg-dec@B1`. S7's hard case,
 S10, S11 and S16 run on in-memory variants adding the row's references (S7: `supersedes` with
-`class = "hard"`); S12 and S15 on `ab012-superseded-errors/`. S18 (S5 variant) and S19 were
-added at US6 (see their rows).
+`class = "hard"`); S12 and S15 on `ab012-superseded-errors/`. S18 (S5 variant), S19, S20 and S21
+were added at US6 (see their rows).
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -813,16 +817,18 @@ added at US6 (see their rows).
 | S7 | the `supersedes` reference itself, also when its type is `hard` | no finding |
 | S8 | S5 variant; `note-old requires reg-dec@B1` (both superseded) | no finding (source superseded) |
 | S9 | `reg-dec@B3 requires reg-dec@B1` | no finding (source is a replacement) |
-| S10 | also `reg-dec@B4 supersedes reg-dec@B3`; `note-ferry requires reg-dec@B1` | finding names `reg-dec@B3` only (direct replacements) |
+| S10 | also `reg-dec@B4 supersedes reg-dec@B3`; `note-ferry requires reg-dec@B1` | finding names `reg-dec@B3` only (direct replacements); no suggestion: `reg-dec@B3` is itself superseded (FR-052; amended at review 012-us6-1, the first draft suggested it, which led to a new `ref.superseded`). On disk as `ab012-superseded-errors/chain/` |
 | S11 | `reg-dec@B4` and `reg-dec@B5` both supersede `reg-dec@B2`; `note-ferry requires reg-dec@B2` | `superseded_by` [`reg-dec@B4`, `reg-dec@B5`]; message names both; suggestion `reg-dec@B4` |
 | S12 | `replaces = "yes"` | schema error `invalid-value`, exit 3 |
 | S13 | a schema without `replaces` | every output unchanged (no `superseded_by` member) |
 | S14 | `plumb graph --format json` | node `reg-dec@B1` has `superseded_by` [`reg-dec@B3`]; nodes not superseded have none |
 | S15 | `reg-dec@B3 supersedes reg-dec@B9` (`ref.unknown-target`) | no node superseded by it |
-| S16 | `reg-dec@B1 supersedes reg-dec@B3` too (`supersedes` is soft) | no `cycle` finding (soft references do not propagate, so they form no cycle); both superseded: `reg-dec@B1` `superseded_by` [`reg-dec@B3`], `reg-dec@B3` `superseded_by` [`reg-dec@B1`]; no `ref.superseded` for the two `supersedes` references (FR-052: their type has `replaces = true`); S1's finding now names `reg-dec@B3`, itself superseded |
+| S16 | `reg-dec@B1 supersedes reg-dec@B3` too (`supersedes` is soft) | no `cycle` finding (soft references do not propagate, so they form no cycle); both superseded: `reg-dec@B1` `superseded_by` [`reg-dec@B3`], `reg-dec@B3` `superseded_by` [`reg-dec@B1`]; no `ref.superseded` for the two `supersedes` references (FR-052: their type has `replaces = true`); S1's finding now names `reg-dec@B3`, itself superseded; no suggestion (`reg-dec@B3` is superseded by `reg-dec@B1`; amended at review 012-us6-1). On disk as `ab012-superseded-errors/mutual/` |
 | S17 | post-edit hook after editing `notes/ferry.md` of S1 | its requirements line for `reg-dec@B1` ends "(superseded by reg-dec@B3)" |
-| S18 | S5 variant; `note-new#plan` (a section of the replacing document) `requires note-old` | `ref.superseded` naming `note-new`, no suggestion: FR-052 exempts a source that *is* one of T's replacements, not one inside it (added at US6: the spec was silent on a source contained in a replacement; decided conservatively, by the letter of FR-052); the first replacement is the source's own file, a target that would be `ref.self`, so it is not suggested (a suggestion is never itself a finding, 001 R14) |
+| S18 | S5 variant; `note-new#plan` (a section of the replacing document) `requires note-old` | no finding: the source is inside the replacement `note-new` (FR-052 exempts by containment, as FR-051 defines superseded; added at US6 and decided at review 012-us6-1) |
 | S19 | `reg-dec@B1 supersedes reg-dec@B1` instead of B3's marker | `ref.self`; a self-reference is no graph edge (FR-050), so nothing is superseded: no `ref.superseded`, no `superseded_by` (added at US6: self-replacement) |
+| S20 | S5 variant; `note-ferry requires note-olx` | `ref.unknown-target` with no suggestion: `note-old` (the closest ID) would be `ref.superseded` (FR-052; added at review 012-us6-1). On disk as `ab012-superseded-errors/hints/` |
+| S21 | `note-new#plan supersedes note-old#scope` only (no document-level `supersedes`); `note-new requires note-old#scope` | `ref.superseded` naming `note-new#plan`: `note-new` contains the replacement but is not inside it (FR-052; added at review 012-us6-1) |
 
 ### Cross-cutting
 

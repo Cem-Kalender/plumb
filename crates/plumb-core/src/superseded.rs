@@ -13,7 +13,7 @@ use petgraph::graph::NodeIndex;
 
 use crate::graph::{EdgeKind, Graph};
 use crate::model::Address;
-use crate::schema::Schema;
+use crate::schema::{RefClass, Schema};
 
 /// Target → the sorted, distinct sources of the `replaces` edges into it (direct targets only;
 /// [`Superseded::of`] adds the containers).
@@ -67,6 +67,50 @@ impl Superseded {
         graph
             .node(addr)
             .map_or_else(Vec::new, |n| self.of_node(graph, n))
+    }
+
+    /// FR-052: the replacements of `target` when a `ref_type` reference from `source` to it is
+    /// `ref.superseded`; empty when it is not: the type is soft or has `replaces = true`, the
+    /// target is not superseded, the source is superseded, or the source is, or lies inside, one
+    /// of the target's replacements. `source` is `None` for a reference without a source (no
+    /// exemption applies). Used by validation and by the suggestion check (a suggestion never
+    /// names a target that would itself be `ref.superseded`).
+    pub fn violation(
+        &self,
+        graph: &Graph,
+        schema: &Schema,
+        ref_type: &str,
+        source: Option<NodeIndex>,
+        target: NodeIndex,
+    ) -> Vec<Address> {
+        if self.by.is_empty() {
+            return Vec::new();
+        }
+        let hard_plain = schema
+            .ref_types
+            .get(ref_type)
+            .is_some_and(|t| t.class == RefClass::Hard && !t.replaces);
+        if !hard_plain {
+            return Vec::new();
+        }
+        let by = self.of_node(graph, target);
+        if by.is_empty() {
+            return by;
+        }
+        if let Some(a) = source {
+            if !self.of_node(graph, a).is_empty() {
+                return Vec::new();
+            }
+            // The source or a node containing it is a replacement.
+            let mut at = Some(a);
+            while let Some(c) = at {
+                if by.binary_search(graph.address(c)).is_ok() {
+                    return Vec::new();
+                }
+                at = graph.container(c);
+            }
+        }
+        by
     }
 
     /// [`Superseded::of`] for a node.

@@ -222,8 +222,12 @@ bool, default false; non-boolean `invalid-value`.
 
 ### `Superseded` (research R9)
 
-`BTreeMap<Address, Vec<Address>>` target → sorted sources of resolved `replaces` references;
-`of(addr)` = union over `addr` and its containers, sorted, deduplicated.
+`BTreeMap<Address, Vec<Address>>` target → sorted sources of resolved `replaces` references,
+built once per parse (`Parsed.superseded`); `of(&self, graph: &Graph, addr: &Address)` (and
+`of_node` for a `NodeIndex`) = union over `addr` and its containers (the graph's containment),
+sorted, deduplicated; `violation(&self, graph, schema, ref_type, source, target)` = the
+replacements when a reference would be `ref.superseded` (FR-052's exemptions applied), shared
+by validation and the suggestion slot check.
 
 ### `superseded_by` (FR-053)
 
@@ -233,4 +237,5 @@ bool, default false; non-boolean `invalid-value`.
 ### Finding `ref.superseded` (FR-052)
 
 At the reference's declaration (`EdgeKind::Ref.loc`), `value` the target address, `message`
-naming every replacement, `fix`, `suggestion` the first replacement, error.
+naming every replacement, `fix`, `suggestion` the first replacement that is not itself
+superseded (none when all are), error.

@@ -87,6 +87,8 @@ Rule codes `quiet-name.unknown`, `generated.marker`, `generated.unknown`, `ref.s
 ## `impact`, `requirements`
 
 `superseded_by: [address]` on the result (the target) and on each entry; omitted when empty.
+The same member is on every `RequirementEntry` wherever one appears: the `requirements` lists of
+the stale entries of `stale`, `status`, `check` and `lock` (their schemas were regenerated).
 
 ## `graph`
 

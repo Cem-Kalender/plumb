@@ -572,7 +572,8 @@ checkpoint.
   no member); `render.rs` `entry_line`/`requirement_line` suffix (used by the hook);
   schemas regenerated (`impact`, `requirements`, `graph`). Rows S2–S4, S13, S14, S17 green.
 - [X] T047 [US6] `guide.rs` `ref_type` (the replacing role named), `examples/schema/plumb.toml`
-  (a `[ref_types.supersedes]` with `replaces = true`), `docs/` reference-type section (FR-055),
+  (a `[ref_types.supersedes]` with `replaces = true`), `docs/` reference-type section (FR-055;
+  no such page existed: `docs/reference-types.md` added at review 012-us6-1, linked from README),
   the `maintain` and `edit` skills (`replaces`; a hard reference to a superseded item:
   `ref.superseded`, point it to a replacement), within research R14's budgets (`maintain`
   ≤ 6,973, `edit` ≤ 8,190 after all of 012), bodies measured before and after, numbers in the
