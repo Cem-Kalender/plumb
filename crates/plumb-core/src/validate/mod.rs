@@ -112,6 +112,14 @@ pub struct Validation {
 
 /// Validate the whole corpus.
 pub fn validate(corpus: &Corpus) -> Validation {
+    // DO NOT MERGE: regression probe for the bench gate (about +10% instructions).
+    {
+        let mut x = 0u64;
+        for i in 0..std::hint::black_box(8_000_000u64) {
+            x = std::hint::black_box(x.wrapping_mul(31).wrapping_add(i));
+        }
+        std::hint::black_box(x);
+    }
     validate_parsed(corpus, &corpus.parse())
 }
 
