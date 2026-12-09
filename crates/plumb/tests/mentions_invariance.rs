@@ -46,6 +46,7 @@ use common::fixture_dir;
 use plumb::Env;
 use plumb::fs::{WalkdirLister, load_corpus};
 use plumb_core::model::Address;
+use rayon::prelude::*;
 use serde_json::Value;
 
 /// Every fixture directory (at any depth) with a `plumb.toml` that parses, sorted.
@@ -549,9 +550,6 @@ fn mention_counts(dir: &Path) -> Counts {
 
 #[test]
 fn mentions_change_no_result_and_no_exit_code() {
-    let (mut fixtures_run, mut compared) = (0, 0);
-    let (mut more_with_table, mut marked_with_markers, mut marked_paths) = (0, 0, 0);
-    let mut dismissed_with_records = 0;
     // 006 (T027, FR-014): fixtures whose committed text has path mentions (code spans and link
     // destinations naming corpus files) are run as they are, so their path mentions are part
     // of every variant; the marker variant also marks path mentions.
@@ -565,88 +563,22 @@ fn mentions_change_no_result_and_no_exit_code() {
         fixture_dir("invoicing"),
         true,
     ));
-    for (name, root, drop_snapshot) in cases {
-        let mut original = read_tree(&root);
-        if drop_snapshot {
-            original.remove("plumb.snapshot");
-        }
-        let toml = String::from_utf8(original["plumb.toml"].clone()).unwrap();
-        let tomls = [without_mentions(&toml), with_mentions(&toml)];
-        // Inject with the table on (most mentions); the same files for both tables.
-        let mut on = original.clone();
-        on.insert("plumb.toml".into(), tomls[1].clone().into_bytes());
-        let probe = write_tree(&on);
-        let (injected_files, injected) = inject(probe.path());
-        let before = load_corpus(probe.path(), &WalkdirLister).unwrap();
-        let mut variants: Vec<(String, BTreeMap<String, Vec<u8>>)> = Vec::new();
-        for (ti, t) in tomls.iter().enumerate() {
-            let mut files = original.clone();
-            files.insert("plumb.toml".into(), t.clone().into_bytes());
-            variants.push((format!("table {ti} markers 0"), files.clone()));
-            if injected > 0 {
-                for (p, text) in &injected_files {
-                    files.insert(p.clone(), text.clone().into_bytes());
-                }
-                let after = write_tree(&files);
-                relock(&mut files, &before, &injected_files, after.path());
-                variants.push((format!("table {ti} markers 1"), files));
-            }
-        }
-        // 006 (US3 scenario 8): every unlinked mention recorded as not a link; scoped names.
-        let mut files = original.clone();
-        files.insert("plumb.toml".into(), tomls[1].clone().into_bytes());
-        let probe = write_tree(&files);
-        if let Some(text) = notlinks_for_all(probe.path()) {
-            files.insert("plumb.notlinks".into(), text.into_bytes());
-            variants.push(("table 1 notlinks".into(), files));
-        }
-        if plumb_core::schema::parse_schema(&with_scoped_mentions(&toml)).is_ok() {
-            let mut files = original.clone();
-            files.insert(
-                "plumb.toml".into(),
-                with_scoped_mentions(&toml).into_bytes(),
-            );
-            variants.push(("table 1 scoped".into(), files));
-        }
-        let mut base: Option<(String, Outputs, Counts)> = None;
-        for (label, files) in variants {
-            let dir = write_tree(&files);
-            let got = outputs(dir.path());
-            let counts = mention_counts(dir.path());
-            match &base {
-                None => base = Some((label, got, counts)),
-                Some((base_label, want, base_counts)) => {
-                    for (cmd, (code, value)) in &got {
-                        let (wcode, wvalue) = &want[cmd];
-                        let (value, wvalue) = &next_step_unless_link_mentions(value, wvalue);
-                        assert_eq!(
-                            code, wcode,
-                            "{name}: exit code of `{cmd}` differs ({label} vs {base_label})"
-                        );
-                        assert_eq!(
-                            value, wvalue,
-                            "{name}: result of `{cmd}` differs ({label} vs {base_label})"
-                        );
-                        compared += 1;
-                    }
-                    assert_eq!(got.len(), want.len(), "{name}");
-                    if label.starts_with("table 1") && counts.0 > base_counts.0 {
-                        more_with_table += 1;
-                    }
-                    if label.ends_with("markers 1") && counts.1 > base_counts.1 {
-                        marked_with_markers += 1;
-                    }
-                    if label.ends_with("markers 1") && counts.2 > base_counts.2 {
-                        marked_paths += 1;
-                    }
-                    if label.ends_with("notlinks") && counts.3 > 0 {
-                        dismissed_with_records += 1;
-                    }
-                }
-            }
-        }
-        fixtures_run += 1;
-    }
+    // The fixtures run in parallel; each returns its counts.
+    let per_case: Vec<[usize; 5]> = cases
+        .par_iter()
+        .map(|(name, root, drop_snapshot)| invariance(name, root, *drop_snapshot))
+        .collect();
+    let fixtures_run = per_case.len();
+    let [
+        compared,
+        more_with_table,
+        marked_with_markers,
+        marked_paths,
+        dismissed_with_records,
+    ] = per_case.iter().fold([0; 5], |mut a, c| {
+        a.iter_mut().zip(c).for_each(|(a, c)| *a += c);
+        a
+    });
     eprintln!(
         "{fixtures_run} fixtures, {compared} comparisons; more mentions with the table in {more_with_table}, marked mentions with the markers in {marked_with_markers}"
     );
@@ -657,6 +589,106 @@ fn mentions_change_no_result_and_no_exit_code() {
     assert!(marked_with_markers > 10, "{marked_with_markers}");
     assert!(marked_paths > 3, "{marked_paths}");
     assert!(dismissed_with_records > 10, "{dismissed_with_records}");
+}
+
+/// One case of [`mentions_change_no_result_and_no_exit_code`]: its variants compared; returns
+/// (comparisons, more mentions with the table, marked mentions with the markers, marked path
+/// mentions with the markers, dismissed mentions with the records).
+fn invariance(name: &str, root: &Path, drop_snapshot: bool) -> [usize; 5] {
+    let mut compared = 0;
+    let (mut more_with_table, mut marked_with_markers, mut marked_paths) = (0, 0, 0);
+    let mut dismissed_with_records = 0;
+    let mut original = read_tree(root);
+    if drop_snapshot {
+        original.remove("plumb.snapshot");
+    }
+    let toml = String::from_utf8(original["plumb.toml"].clone()).unwrap();
+    let tomls = [without_mentions(&toml), with_mentions(&toml)];
+    // Inject with the table on (most mentions); the same files for both tables.
+    let mut on = original.clone();
+    on.insert("plumb.toml".into(), tomls[1].clone().into_bytes());
+    let probe = write_tree(&on);
+    let (injected_files, injected) = inject(probe.path());
+    let before = load_corpus(probe.path(), &WalkdirLister).unwrap();
+    let mut variants: Vec<(String, BTreeMap<String, Vec<u8>>)> = Vec::new();
+    for (ti, t) in tomls.iter().enumerate() {
+        let mut files = original.clone();
+        files.insert("plumb.toml".into(), t.clone().into_bytes());
+        variants.push((format!("table {ti} markers 0"), files.clone()));
+        if injected > 0 {
+            for (p, text) in &injected_files {
+                files.insert(p.clone(), text.clone().into_bytes());
+            }
+            let after = write_tree(&files);
+            relock(&mut files, &before, &injected_files, after.path());
+            variants.push((format!("table {ti} markers 1"), files));
+        }
+    }
+    // 006 (US3 scenario 8): every unlinked mention recorded as not a link; scoped names.
+    let mut files = original.clone();
+    files.insert("plumb.toml".into(), tomls[1].clone().into_bytes());
+    let probe = write_tree(&files);
+    if let Some(text) = notlinks_for_all(probe.path()) {
+        files.insert("plumb.notlinks".into(), text.into_bytes());
+        variants.push(("table 1 notlinks".into(), files));
+    }
+    if plumb_core::schema::parse_schema(&with_scoped_mentions(&toml)).is_ok() {
+        let mut files = original.clone();
+        files.insert(
+            "plumb.toml".into(),
+            with_scoped_mentions(&toml).into_bytes(),
+        );
+        variants.push(("table 1 scoped".into(), files));
+    }
+    // The variants run in parallel too (the largest fixture would otherwise be the tail).
+    let runs: Vec<(String, Outputs, Counts)> = variants
+        .into_par_iter()
+        .map(|(label, files)| {
+            let dir = write_tree(&files);
+            (label, outputs(dir.path()), mention_counts(dir.path()))
+        })
+        .collect();
+    let mut base: Option<(String, Outputs, Counts)> = None;
+    for (label, got, counts) in runs {
+        match &base {
+            None => base = Some((label, got, counts)),
+            Some((base_label, want, base_counts)) => {
+                for (cmd, (code, value)) in &got {
+                    let (wcode, wvalue) = &want[cmd];
+                    let (value, wvalue) = &next_step_unless_link_mentions(value, wvalue);
+                    assert_eq!(
+                        code, wcode,
+                        "{name}: exit code of `{cmd}` differs ({label} vs {base_label})"
+                    );
+                    assert_eq!(
+                        value, wvalue,
+                        "{name}: result of `{cmd}` differs ({label} vs {base_label})"
+                    );
+                    compared += 1;
+                }
+                assert_eq!(got.len(), want.len(), "{name}");
+                if label.starts_with("table 1") && counts.0 > base_counts.0 {
+                    more_with_table += 1;
+                }
+                if label.ends_with("markers 1") && counts.1 > base_counts.1 {
+                    marked_with_markers += 1;
+                }
+                if label.ends_with("markers 1") && counts.2 > base_counts.2 {
+                    marked_paths += 1;
+                }
+                if label.ends_with("notlinks") && counts.3 > 0 {
+                    dismissed_with_records += 1;
+                }
+            }
+        }
+    }
+    [
+        compared,
+        more_with_table,
+        marked_with_markers,
+        marked_paths,
+        dismissed_with_records,
+    ]
 }
 
 /// The JSON entries of `v[key]` as comparable values.
@@ -673,74 +705,85 @@ fn entries(v: &Value) -> Vec<Value> {
 /// that lowercasing the whole text reads as `σ`).
 #[test]
 fn mentions_agree_with_impact_and_requirements() {
-    let (mut compared, mut nonempty) = (0, 0);
-    let mut sigma_seen = false;
-    for (name, root) in fixtures() {
-        let mut files = read_tree(&root);
-        let toml = String::from_utf8(files["plumb.toml"].clone()).unwrap();
-        files.insert("plumb.toml".into(), with_mentions(&toml).into_bytes());
-        let dir = write_tree(&files);
-        let dir = dir.path();
-        let (code, out) = run(dir, &["mentions"], "");
-        if code != 0 {
-            continue; // input or schema errors: nothing to compare
-        }
-        let all: Value = serde_json::from_str(&out).unwrap();
-        let all = entries(&all["result"]["entries"]);
-        let (_, graph) = run(dir, &["graph"], "");
-        let g: Value = serde_json::from_str(&graph).unwrap();
-        let addrs: Vec<String> = g["result"]["nodes"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|n| n["address"].as_str().map(str::to_string))
-            .collect();
-        for a in addrs.iter().take(40) {
-            for soft in [false, true] {
-                let mut args = vec!["impact"];
-                if soft {
-                    args.push("--soft");
-                }
-                args.extend(["--", a.as_str()]);
-                let (_, out) = run(dir, &args, "");
-                let r: Value = serde_json::from_str(&out).unwrap();
-                let r = &r["result"];
-                let changed = entries(&r["changed"]);
-                let deps: Vec<Value> = ["direct", "transitive", "soft"]
-                    .iter()
-                    .flat_map(|k| entries(&r[*k]))
-                    .collect();
-                let mut targets: Vec<&str> = changed.iter().filter_map(Value::as_str).collect();
-                targets.extend(deps.iter().filter_map(|e| e["address"].as_str()));
-                let want: Vec<Value> = all
-                    .iter()
-                    .filter(|m| targets.contains(&m["target"].as_str().unwrap()))
-                    .cloned()
-                    .collect();
-                let got = entries(&r["mentions"]);
-                assert_eq!(got, want, "{name}: {}", args.join(" "));
-                sigma_seen |= got.iter().any(|m| m["path"] == "rules/sigma-dot.md");
-                nonempty += usize::from(!got.is_empty());
-                compared += 1;
-            }
-            let (_, out) = run(dir, &["requirements", "--", a], "");
-            let r: Value = serde_json::from_str(&out).unwrap();
-            let (_, out) = run(dir, &["mentions", "--", a], "");
-            let m: Value = serde_json::from_str(&out).unwrap();
-            let got = entries(&r["result"]["mentions"]);
-            assert_eq!(
-                got,
-                entries(&m["result"]["entries"]),
-                "{name}: requirements {a}"
-            );
-            nonempty += usize::from(!got.is_empty());
-            compared += 1;
-        }
-    }
+    // The fixtures run in parallel; each returns (comparisons, non-empty, final sigma seen).
+    let per_fixture: Vec<(usize, usize, bool)> = fixtures()
+        .par_iter()
+        .map(|(name, root)| agreement(name, root))
+        .collect();
+    let compared: usize = per_fixture.iter().map(|f| f.0).sum();
+    let nonempty: usize = per_fixture.iter().map(|f| f.1).sum();
+    let sigma_seen = per_fixture.iter().any(|f| f.2);
     eprintln!("{compared} comparisons, {nonempty} with mentions");
     assert!(sigma_seen, "the final-sigma case is compared");
     assert!(compared > 1_000, "{compared}");
     assert!(nonempty > 50, "{nonempty}");
+}
+
+/// One fixture of [`mentions_agree_with_impact_and_requirements`].
+fn agreement(name: &str, root: &Path) -> (usize, usize, bool) {
+    let (mut compared, mut nonempty) = (0, 0);
+    let mut sigma_seen = false;
+    let mut files = read_tree(root);
+    let toml = String::from_utf8(files["plumb.toml"].clone()).unwrap();
+    files.insert("plumb.toml".into(), with_mentions(&toml).into_bytes());
+    let dir = write_tree(&files);
+    let dir = dir.path();
+    let (code, out) = run(dir, &["mentions"], "");
+    if code != 0 {
+        return (0, 0, false); // input or schema errors: nothing to compare
+    }
+    let all: Value = serde_json::from_str(&out).unwrap();
+    let all = entries(&all["result"]["entries"]);
+    let (_, graph) = run(dir, &["graph"], "");
+    let g: Value = serde_json::from_str(&graph).unwrap();
+    let addrs: Vec<String> = g["result"]["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|n| n["address"].as_str().map(str::to_string))
+        .collect();
+    for a in addrs.iter().take(40) {
+        for soft in [false, true] {
+            let mut args = vec!["impact"];
+            if soft {
+                args.push("--soft");
+            }
+            args.extend(["--", a.as_str()]);
+            let (_, out) = run(dir, &args, "");
+            let r: Value = serde_json::from_str(&out).unwrap();
+            let r = &r["result"];
+            let changed = entries(&r["changed"]);
+            let deps: Vec<Value> = ["direct", "transitive", "soft"]
+                .iter()
+                .flat_map(|k| entries(&r[*k]))
+                .collect();
+            let mut targets: Vec<&str> = changed.iter().filter_map(Value::as_str).collect();
+            targets.extend(deps.iter().filter_map(|e| e["address"].as_str()));
+            let want: Vec<Value> = all
+                .iter()
+                .filter(|m| targets.contains(&m["target"].as_str().unwrap()))
+                .cloned()
+                .collect();
+            let got = entries(&r["mentions"]);
+            assert_eq!(got, want, "{name}: {}", args.join(" "));
+            sigma_seen |= got.iter().any(|m| m["path"] == "rules/sigma-dot.md");
+            nonempty += usize::from(!got.is_empty());
+            compared += 1;
+        }
+        let (_, out) = run(dir, &["requirements", "--", a], "");
+        let r: Value = serde_json::from_str(&out).unwrap();
+        let (_, out) = run(dir, &["mentions", "--", a], "");
+        let m: Value = serde_json::from_str(&out).unwrap();
+        let got = entries(&r["result"]["mentions"]);
+        assert_eq!(
+            got,
+            entries(&m["result"]["entries"]),
+            "{name}: requirements {a}"
+        );
+        nonempty += usize::from(!got.is_empty());
+        compared += 1;
+    }
+    (compared, nonempty, sigma_seen)
 }
 
 /// `toml` without the `path_roots` key of `[mentions]` (a single-line key or a multi-line list).
