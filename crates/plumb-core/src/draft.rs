@@ -34,7 +34,7 @@ pub const NEXT_STEPS: [&str; 3] = ["plumb validate", "plumb status", "plumb skil
 /// The header comment of the draft (contracts/draft-toml.md).
 pub const HEADER: &str = "# Draft written by `plumb init`. Decide every `draft` entry, edit the table, then delete the\n# `draft` line. `plumb validate` lists the open ones; `plumb skill onboard` has the steps.\n";
 
-const CORPUS_Q: &str = "Confirm the scope: exclude generated, vendored and throw-away files; keep the knowledge to keep consistent.";
+const CORPUS_Q: &str = "Confirm the scope: exclude vendored and throw-away files; list files another tool generates in [corpus] generated (read, never written by plumb); keep the knowledge to keep consistent.";
 const TYPE_Q: &str = "Say what these documents are and when to use this type; rename, merge with another type, or exclude the folder.";
 const FALLBACK_Q: &str = "No markdown documents yet: say which kinds of documents this repository will hold, and add one type per kind.";
 const INSTRUCTIONS_Q: &str =

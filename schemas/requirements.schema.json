@@ -438,6 +438,10 @@
           "items": {
             "$ref": "#/$defs/OtherCandidate"
           }
+        },
+        "generated": {
+          "description": "012 FR-045: `true` when the mentioning item is in a generated file (`[corpus]\ngenerated`): plumb never writes there (`link` and `--apply` refuse), so record it as not\na link or declare the reference in the file's source. Omitted when false.",
+          "type": "boolean"
         }
       },
       "required": [

@@ -192,12 +192,14 @@ fn g04_apply_refused() {
         if i == 0 {
             file.push_str(l);
         } else {
+            // Only the accepted line: an undecided line would be refused on its own.
             let mut v: Value = serde_json::from_str(l).unwrap();
-            if v["from"] == "api-orders" && v["to"] == "note-ferry" {
-                assert_eq!(v["generated"], true, "{v}");
-                v["decision"] = json!("accept");
-                v["type"] = json!("see-also");
+            if v["from"] != "api-orders" || v["to"] != "note-ferry" {
+                continue;
             }
+            assert_eq!(v["generated"], true, "{v}");
+            v["decision"] = json!("accept");
+            v["type"] = json!("see-also");
             file.push_str(&v.to_string());
         }
         file.push('\n');

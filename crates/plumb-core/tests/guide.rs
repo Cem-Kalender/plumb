@@ -157,6 +157,7 @@ fn golden_json_result() {
             GuideResult {
                 path: DEFAULT_PATH.to_string(),
                 check,
+                refused: None,
             },
             vec![],
         )

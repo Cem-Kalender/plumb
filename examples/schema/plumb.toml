@@ -94,3 +94,7 @@ forbid = true
 # names = ["code", { headings = true }]  # field values and section titles that name their item;
 #                          # a title is a name only when no other heading has it
 # quiet_names = ["Layout"] # names whose mentions are not reported (needs names)
+
+# Optional: files another tool generates (read like every corpus file, never written by plumb;
+# 0.1.10). Uncomment under [corpus] above; see docs/onboarding.md.
+# generated = ["api/**"]

@@ -135,6 +135,19 @@ pub struct Corpus {
     generated: std::sync::OnceLock<globset::GlobSet>,
 }
 
+/// 012 FR-040: the `[corpus] generated` globs of `schema` compiled as one set (`[corpus]`
+/// syntax: `*` does not cross `/`). A glob the schema check rejects is left out (it would match
+/// nothing). For commands that read `plumb.toml` only (`plumb guide`, `plumb plugin`).
+pub fn generated_globs(schema: &Schema) -> globset::GlobSet {
+    let mut b = globset::GlobSetBuilder::new();
+    for g in &schema.corpus.generated {
+        if let Ok(glob) = globset::GlobBuilder::new(g).literal_separator(true).build() {
+            b.add(glob);
+        }
+    }
+    b.build().unwrap_or_else(|_| globset::GlobSet::empty())
+}
+
 impl Corpus {
     pub fn new(schema: Schema) -> Corpus {
         Corpus {
@@ -163,15 +176,7 @@ impl Corpus {
             return false;
         }
         self.generated
-            .get_or_init(|| {
-                let mut b = globset::GlobSetBuilder::new();
-                for g in &self.schema.corpus.generated {
-                    if let Ok(glob) = globset::GlobBuilder::new(g).literal_separator(true).build() {
-                        b.add(glob);
-                    }
-                }
-                b.build().unwrap_or_else(|_| globset::GlobSet::empty())
-            })
+            .get_or_init(|| generated_globs(&self.schema))
             .is_match(path.as_str())
     }
 

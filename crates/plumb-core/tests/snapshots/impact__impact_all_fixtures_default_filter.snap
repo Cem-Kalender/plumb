@@ -8,6 +8,13 @@ ab012-anchor note-pier 5a3f54a457d2fe52
 ab012-anchor note-quay 5c6304c7a8a30025
 ab012-anchor reg-dec a75a2dbbc571b31c
 ab012-anchor reg-dec#rules 6a13c16b3698aa85
+ab012-generated api-orders 0168011adbedea04
+ab012-generated note-ferry 96532dc77dfff67a
+ab012-generated-errors/markers api-orders b89a012b8800f1f5
+ab012-generated-errors/markers api-orders#fields 5fd3d68db4840b55
+ab012-generated-errors/markers note-ferry 2db565e5264b4f03
+ab012-generated-errors/unknown-glob api-orders 9b31a5046d52e9fb
+ab012-generated-errors/unknown-glob note-ferry 0add259e624a2fa9
 ab012-keys note-log 725a0650068f606d
 ab012-keys note-options 73f7cdc5b6834be5
 ab012-keys note-opts c39937113312b9d2

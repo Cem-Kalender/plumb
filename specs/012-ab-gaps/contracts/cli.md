@@ -120,15 +120,28 @@ replaces = true                 # 0.1.10
 
 ## Refusal `generated.file`
 
+Every refusal of a write into a generated file is an `edit::Refusal` with `rule`
+`generated.file`, `path` and `value` the file, `line` `null` (a file-level refusal), rendered by
+the shared refusal line of `link`, `new` and `rename-id` (`<rule>: <message> [<value>] — fix:
+<fix>`; amended at US5: the first draft of this example used another layout than the one every
+refusal already prints):
+
 ```text
-plumb link: refused: generated.file api/orders.md — api/orders.md is a generated file ([corpus] generated): plumb never writes into it, and a regeneration would drop the change — fix: declare the reference in the source the file is generated from, or record the mention as not a link (plumb notlink)
+plumb link: refused: generated.file: api/orders.md is a generated file ([corpus] generated): plumb never writes into it, and a regeneration would drop the change [api/orders.md] — fix: declare the reference in the source the file is generated from, or record the mention as not a link (plumb notlink)
 ```
+
+`rename-id` lists every generated file of its plan in `related` (path and the line of its first
+edit); its fix: change the source the file is generated from and regenerate it first, then
+rename. `anchor` refuses as its other refusals (`refused: generated.file api/orders.md
+"api/orders.md"`, then the message and fix as its hint line); `plugin` as its other refusals
+(`plumb plugin: refused (generated.file): AGENTS.md is a generated file …`); `adopt` prints
+`<path>: skipped (generated)`.
 
 `plumb guide` (with `--out <path>` or the default path) refuses the same way, exit 1, when the
 file it would write is a generated file:
 
 ```text
-plumb guide: refused: generated.file api/orders.md — api/orders.md is a generated file ([corpus] generated): plumb never writes into it — fix: choose another --out
+plumb guide: refused: generated.file: api/orders.md is a generated file ([corpus] generated): plumb never writes into it [api/orders.md] — fix: choose another --out
 ```
 
 ## Post-edit hook

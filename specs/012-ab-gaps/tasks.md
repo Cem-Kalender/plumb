@@ -454,7 +454,7 @@ passes.
 **Goal**: spec FR-040–FR-046. **Independent test**: rows G1–G20. Starts after US4's
 checkpoint.
 
-- [ ] T036 [P] [US5] Fixture `tests/fixtures/ab012-generated/` with exactly the spec's base
+- [X] T036 [P] [US5] Fixture `tests/fixtures/ab012-generated/` with exactly the spec's base
   files: `plumb.toml` (`generated = ["api/**"]`, doc types `api` and `note`, `[mentions]
   addresses` and `terms`, `[terms] field = "defines"`, `see-also`), `api/orders.md`
   (`api-orders`, `defines: [order line]`, no `refs`, `## Fields` unanchored so G3 can anchor it
@@ -472,11 +472,11 @@ checkpoint.
   anchor marker), `unknown-glob/` (G11), `not-a-list/`, `empty-entry/`, `bad-glob/`,
   `duplicate/` (G12); expected findings and schema errors, `duplicate-generated` included, by
   hand.
-- [ ] T037 [P] [US5] `crates/plumb-core/tests/generated.rs`: one test per row G1–G13, G15,
+- [X] T037 [P] [US5] `crates/plumb-core/tests/generated.rs`: one test per row G1–G13, G15,
   G17, G18 (G14, G16, G19, G20 in T038) on the core entry points (`link`, `anchor::plan`,
   `review::apply`, `rename_id`, `new_doc`, `adopt`, validation, `mentions`, `draft`, `guide`),
   failing first.
-- [ ] T038 [P] [US5] `crates/plumb/tests/cli_generated.rs`: CLI text and JSON goldens and exit
+- [X] T038 [P] [US5] `crates/plumb/tests/cli_generated.rs`: CLI text and JSON goldens and exit
   codes for G1–G8, G11, G13, nothing written (file bytes compared), the post-edit hook (G14),
   `plumb plugin` (G16), `plumb guide --out api/orders.md` refused and `plumb view --out
   api/orders.md` refused as before (G20, file bytes compared), MCP parity of `link`;
@@ -489,7 +489,7 @@ checkpoint.
   `api-orders`; the test asserts the segment is listed), with no `anchor:`
   line for it (`plumb sections` text prints no `anchor:` line for any segment);
   failing first.
-- [ ] T039 [US5] `crates/plumb-core/src/edit/mod.rs` `generated_refusal`; calls in
+- [X] T039 [US5] `crates/plumb-core/src/edit/mod.rs` `generated_refusal`; calls in
   `edit/link.rs`, `edit/rename.rs` (every generated file in `related`), `edit/new.rs`,
   `edit/anchor.rs` (`AnchorRefusal` rule `generated.file`), `edit/adopt.rs` (`Skipped` reason
   `generated`; data-model.md `AdoptResult.skipped[].reason`: the new value `generated`, checked
@@ -502,7 +502,7 @@ checkpoint.
   `generated` (schema globs only, no corpus read) refused before `write_guide`, exit 1,
   `GuideResult.refused` (data-model.md: present only when refused), `--check` unchanged
   (FR-042). Rows G1–G8, G16, G20 green.
-- [ ] T040 [US5] `crates/plumb-core/src/validate/markers.rs` `generated.marker`,
+- [X] T040 [US5] `crates/plumb-core/src/validate/markers.rs` `generated.marker`,
   `validate/generated.rs` (new) `generated.unknown` (FR-043, FR-044; data-model.md "Findings
   `generated.marker`, `generated.unknown`": `generated.marker` at the marker's line, `value` the
   marker as written; `generated.unknown` at `plumb.toml` on `generated_line`, `value` the glob); `Mention.generated`
@@ -519,7 +519,7 @@ checkpoint.
   segments carry it; schemas regenerated (`mentions`, `related`, `sections`, `adopt`, `guide`,
   refusal enums). Rows G9–G15, G19
   green.
-- [ ] T041 [US5] `crates/plumb-core/src/draft.rs` `CORPUS_Q` (FR-046); `guide.rs`: a new
+- [X] T041 [US5] `crates/plumb-core/src/draft.rs` `CORPUS_Q` (FR-046); `guide.rs`: a new
   `## Generated files` section directly after `## What plumb's results cover` (written in
   `scope_and_mentions`, before `## Unlinked mentions`), printed only when `[corpus] generated`
   is set: the globs and never to edit such files (G18; the other sections and their order

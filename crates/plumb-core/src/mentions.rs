@@ -162,6 +162,11 @@ pub struct Mention {
     /// count, a finding, `--apply` or `lock`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub other_candidates: Vec<OtherCandidate>,
+    /// 012 FR-045: `true` when the mentioning item is in a generated file (`[corpus]
+    /// generated`): plumb never writes there (`link` and `--apply` refuse), so record it as not
+    /// a link or declare the reference in the file's source. Omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub generated: bool,
 }
 
 /// 012 data-model.md `Mention.other_candidates` (FR-030): another file the readings of a
@@ -3657,6 +3662,7 @@ impl<'a> MentionIndex<'a> {
             ref_type,
             link_command,
             other_candidates: h.other_candidates.clone(),
+            generated: self.corpus.is_generated(&doc.path),
             marker: format!("<!-- plumb:mention {} -->", h.target),
             notlink_command: {
                 let mut c = command(

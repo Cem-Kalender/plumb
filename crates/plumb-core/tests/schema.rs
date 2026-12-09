@@ -137,7 +137,35 @@ fn example_schema_matches_contract() {
 /// Fixture schemas (relative to `tests/fixtures`) that deliberately do not extend the example
 /// schema, with the reason. Each must exist and must really deviate (checked below), so this
 /// list cannot hide drift or go stale.
-const DELIBERATE_DEVIATIONS: [(&str, &str); 14] = [
+const DELIBERATE_DEVIATIONS: [(&str, &str); 21] = [
+    (
+        "ab012-generated/plumb.toml",
+        "a small schema (api, note, see-also) with `[corpus] generated = [\"api/**\"]` whose files plant the hand-written rows G1-G20 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/markers/plumb.toml",
+        "the ab012-generated schema varied for row G9/G10 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/unknown-glob/plumb.toml",
+        "the ab012-generated schema varied for row G11 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/not-a-list/plumb.toml",
+        "the ab012-generated schema varied for row G12 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/empty-entry/plumb.toml",
+        "the ab012-generated schema varied for row G12 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/bad-glob/plumb.toml",
+        "the ab012-generated schema varied for row G12 (012 T036)",
+    ),
+    (
+        "ab012-generated-errors/duplicate/plumb.toml",
+        "the ab012-generated schema varied for row G12 (012 T036)",
+    ),
     (
         "ab012-paths/plumb.toml",
         "the example schema whose `[corpus] exclude` names `ROWS.md` instead of `README.md`: the \

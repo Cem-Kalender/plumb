@@ -209,6 +209,12 @@ pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> 
     if let Some(l) = label {
         first = format!("{l} {first}");
     }
+    // 012 FR-045 (contracts/cli.md): from `generated`.
+    if m.generated {
+        first.push_str(
+            " (generated file: record it as not a link or declare the reference in its source)",
+        );
+    }
     let mut lines = vec![first];
     lines.extend(other_candidate_lines(m));
     if m.status == MentionStatus::Unlinked {
@@ -2249,6 +2255,7 @@ mod tests {
                 marker: marker.into(),
                 notlink_command: "plumb notlink x".into(),
                 other_candidates: Vec::new(),
+                generated: false,
             })
         };
         assert_eq!(

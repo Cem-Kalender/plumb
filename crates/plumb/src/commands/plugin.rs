@@ -154,6 +154,25 @@ fn in_root(root_rel: &str, name: &str) -> String {
     }
 }
 
+/// 012 FR-042: the corpus-relative path of the first corpus block file this run would write
+/// (state `written`) that matches `[corpus] generated`.
+fn generated_block_file(
+    schema: &plumb_core::schema::Schema,
+    corpus_blocks: &BTreeMap<String, String>,
+    planned: &[(PluginPath, Option<String>, String)],
+) -> Option<String> {
+    if schema.corpus.generated.is_empty() {
+        return None;
+    }
+    let globs = plumb_core::generated_globs(schema);
+    planned
+        .iter()
+        .filter(|(p, _, _)| p.state == "written")
+        .filter_map(|(p, _, _)| corpus_blocks.get(&p.path))
+        .find(|rel| globs.is_match(rel.as_str()))
+        .cloned()
+}
+
 /// Plan the corpus batch (research R3). `plumb.lock` and `plumb.snapshot` are read only when a
 /// first block write into a corpus file is planned; one that exists but cannot be read or
 /// parsed then refuses the whole run (exit 5) before anything is written.
@@ -635,6 +654,15 @@ pub fn run(
         if args.check {
             result.check = Some(if mismatch { "mismatch" } else { "match" }.into());
             result.paths = planned.into_iter().map(|(p, _, _)| p).collect();
+        } else if let Some(rel) = generated_block_file(&schema, &corpus_blocks, &planned) {
+            // 012 FR-042: plumb never writes into a generated file, its block included.
+            result.refused = Some(refusal(
+                "generated.file",
+                format!(
+                    "{rel} is a generated file ([corpus] generated): plumb never writes into it, and a regeneration would drop plumb's block"
+                ),
+                "add plumb's block in the source the file is generated from, or remove the file from [corpus] generated".into(),
+            ));
         } else {
             // Every refusal check runs before any write: the corpus batch (and the state files
             // it refreshes) is planned first.

@@ -10,7 +10,7 @@ listed until it is decided, and `plumb status` names the next step at any point.
 
 Look at the repository before running anything: which folders hold markdown, which frontmatter
 the files already have, which instruction files exist (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`),
-and which folders are generated, vendored or throw-away.
+and which folders are vendored, throw-away or generated (`[corpus] generated`).
 
 ## 2. Draft the schema
 
@@ -44,7 +44,7 @@ At any point, run `plumb status`: it names the next step and its command.
 - Reference types: keep, rename or replace `requires` and `see-also`. A reference type is hard
   only when a change to the target may require changing the source.
 - `[corpus]`: confirm the scope. The question names the files whose frontmatter needs a fix
-  first (for example a `type` key from another tool that differs from the folder's type).
+  first (such as another tool's `type` key, not the folder's).
 
 Optional parts let plumb find more relations; `plumb skill relate` ("Make plumb find more
 relations") has their syntax: names and codes documents are cited by (`[mentions] names`,

@@ -183,6 +183,9 @@ pub struct Document {
     /// 012 data-model.md `HeadingTitle` (research R3): every top-level heading of level 2–6,
     /// anchored or not, in source order.
     pub headings: Vec<HeadingTitle>,
+    /// 012 FR-043: every plumb marker as parsing reads it, as (line, the comment as written),
+    /// sorted by line (`ParsedMarkdown::plumb_markers`).
+    pub plumb_markers: Vec<(u32, String)>,
 }
 
 /// 012 data-model.md `HeadingTitle`: one top-level heading of level 2–6 (anchored or not).
@@ -343,6 +346,8 @@ pub fn parse_document_with(
     let md_headings = md.headings;
     let text_blocks = assign_owners(md.text_blocks, &sections);
     let mention_markers = block_mention_markers(&md_headings, md.len, &sections);
+    let mut plumb_markers = md.plumb_markers;
+    plumb_markers.sort();
     let mut doc = Document {
         path: path.clone(),
         id: None,
@@ -403,6 +408,7 @@ pub fn parse_document_with(
                 text: h.text.clone(),
             })
             .collect(),
+        plumb_markers,
     };
     // 006 research R4: the mentioning item of a path mention source is the innermost section
     // containing it, by source offset (as for text blocks).

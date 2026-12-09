@@ -143,6 +143,10 @@
           "description": "`true` when the unanchored heading has no derived name (a non-ASCII letter or digit, or\nnone): run `plumb anchor --anchor <name>` with a chosen name. Absent otherwise.",
           "type": "boolean"
         },
+        "generated": {
+          "description": "012 FR-045: `true` when the segment is in a generated file (`[corpus] generated`): plumb\nnever writes there, so it has no `anchor_command`; change the generator's source instead.\nAbsent otherwise.",
+          "type": "boolean"
+        },
         "prose": {
           "description": "The text `plumb related` indexes (spec Terms \"Prose\"), its text blocks joined by `\\n`.",
           "type": "string"

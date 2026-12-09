@@ -86,6 +86,10 @@ pub struct ParsedMarkdown {
     /// row (not a heading), in source order. Document assembly makes the ones inside an entry
     /// references of that entry and reports the others as `marker.misplaced`.
     pub inline_refs: Vec<InlineRef>,
+    /// 012 FR-043: every plumb marker as parsing reads it (anchor, reference and mention markers,
+    /// well-formed, misplaced or malformed; not those inside plumb's managed block), as (line,
+    /// the comment as written), in source order.
+    pub plumb_markers: Vec<(u32, String)>,
 }
 
 /// 006 US6: an inline reference marker outside a heading (see [`ParsedMarkdown::inline_refs`]).
@@ -964,6 +968,7 @@ pub fn parse_markdown(src: &str, lines: &LineIndex) -> ParsedMarkdown {
         link_dests: Vec::new(),
         managed: None,
         inline_refs: Vec::new(),
+        plumb_markers: Vec::new(),
     };
     match managed_block(src) {
         Ok(m) => out.managed = m,
@@ -1185,6 +1190,9 @@ fn inline_html(
     for c in plumb_comments(html) {
         let line = lines.line(start + c.range.start);
         let raw = &html[c.range.clone()];
+        if !matches!(c.class, LineClass::NotPlumb) {
+            out.plumb_markers.push((line, raw.to_string()));
+        }
         match c.class {
             // 003: an inline mention marker is valid (recorded with its text block).
             LineClass::Marker(MarkerKind::Mention(_)) => {}
@@ -1252,6 +1260,9 @@ fn html_block_markers(
     for c in found {
         let line = line_of(c.range.start);
         let raw = &text[c.range.clone()];
+        if !matches!(c.class, LineClass::NotPlumb) {
+            out.plumb_markers.push((line, raw.to_string()));
+        }
         match c.class {
             LineClass::NotPlumb => {}
             LineClass::Malformed(reason) => {

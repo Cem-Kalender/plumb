@@ -416,6 +416,17 @@ pub fn rename_id(corpus: &Corpus, old: &str, new: &str) -> Edit {
             files.push(fe);
         }
     }
+    // 012 FR-042: a rename that would rewrite a generated file is refused, listing every such
+    // file; the generator's source is changed and the file regenerated first.
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    if let Some(r) = super::generated_refusal(
+        corpus,
+        &files,
+        "change the source the file is generated from and regenerate it first, then rename",
+        true,
+    ) {
+        return Edit::refused(r);
+    }
 
     // 006 US6: renaming an entry rewrites its key, which is content of the entry, its sections
     // and its file. Each of those nodes that matched the lock before keeps matching it: the lock

@@ -52,6 +52,13 @@ cites the register row by row (a trace matrix with one row per decision), add
 `binds = ["doc:<its id>"]` to that numbering in `plumb.toml`, so its keys are citations again;
 leave real labels alone.
 
+## Generated files
+
+Files another tool writes are listed as globs in `[corpus] generated`. plumb reads them and
+never writes into them: on a `generated.file` refusal, change the generator's source and
+regenerate (run `rename-id` after regenerating). `generated.marker` is a plumb marker in such a
+file; `generated.unknown` is a glob that matches no corpus file.
+
 ## Renaming
 
 `plumb rename-id <old> <new>` renames an ID or a section address in every reference and record

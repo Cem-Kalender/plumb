@@ -491,6 +491,14 @@ fn file_text(
     );
     let r = &run.result;
     let mut head = Vec::new();
+    // 012 FR-045 (contracts/cli.md "Post-edit hook"): an edited generated file's block starts by
+    // saying so.
+    if plumb_core::model::RelPath::new(rel).is_ok_and(|p| corpus.is_generated(&p)) {
+        head.push(format!(
+            "{} is generated ([corpus] generated in plumb.toml): a regeneration overwrites this edit; change the source it is generated from.",
+            render::esc(rel)
+        ));
+    }
     if r.changed_against == Some("none") {
         head.push("plumb: no lock yet — showing all dependents of this file.".to_string());
     }

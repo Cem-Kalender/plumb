@@ -485,6 +485,19 @@ fn plan(
 ) -> Result<(AnchorResult, EditPlan), Box<AnchorRefusal>> {
     let (d, range) = scope(corpus, parsed, req.scope)?;
     let path = &d.path;
+    // 012 FR-042: no heading of a generated file is anchored (also not with `--dry-run`).
+    if corpus.is_generated(path) {
+        return Err(refusal(
+            crate::validate::finding::RuleCode::GeneratedFile.as_str(),
+            Some(path),
+            None,
+            path.as_str(),
+            format!(
+                "{}; anchor the heading in the source the file is generated from",
+                super::generated_message(path)
+            ),
+        ));
+    }
     let text = &corpus.files()[path];
     let id = d.id.as_ref().expect("a usable document has an ID");
     let all = headings(text, d.managed.as_ref());

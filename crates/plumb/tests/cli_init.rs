@@ -92,7 +92,7 @@ fn read(dir: &Path, rel: &str) -> String {
 // ---- The fixed texts of contracts/draft-toml.md --------------------------------------------
 
 const HEADER: &str = "# Draft written by `plumb init`. Decide every `draft` entry, edit the table, then delete the\n# `draft` line. `plumb validate` lists the open ones; `plumb skill onboard` has the steps.\nschema_version = 1\n";
-const CORPUS_Q: &str = "Confirm the scope: exclude generated, vendored and throw-away files; keep the knowledge to keep consistent.";
+const CORPUS_Q: &str = "Confirm the scope: exclude vendored and throw-away files; list files another tool generates in [corpus] generated (read, never written by plumb); keep the knowledge to keep consistent.";
 const TYPE_Q: &str = "Say what these documents are and when to use this type; rename, merge with another type, or exclude the folder.";
 const FIELD_Q: &str = "Say what this field records.";
 const REF_TYPES: &str = "\n[ref_types.requires]\ndescription = \"The source depends on the target.\"\ndraft = \"Keep, rename or replace; hard means a change in the target may require changing the source.\"\nclass = \"hard\"\n\n[ref_types.see-also]\ndescription = \"Related reading.\"\ndraft = \"Keep, rename or replace; soft references never make anything stale.\"\nclass = \"soft\"\n";

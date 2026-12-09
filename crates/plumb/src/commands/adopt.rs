@@ -77,6 +77,8 @@ pub fn run(
                         ("plumb-owned", _) => {
                             "skipped (only plumb's managed block, not a document)".to_string()
                         }
+                        // 012 FR-042: plumb never writes into a generated file.
+                        ("generated", _) => "skipped (generated)".to_string(),
                         _ => "skipped (instruction file; adopt it with a pattern naming it)"
                             .to_string(),
                     };

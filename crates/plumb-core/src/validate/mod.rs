@@ -7,6 +7,7 @@ pub mod cycles;
 pub mod escalations;
 pub mod fields;
 pub mod finding;
+pub mod generated;
 pub mod markers;
 pub mod names;
 pub mod numbering;
@@ -147,6 +148,9 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     }
     fields::check(docs, schema, &mut pending);
     markers::check(docs, schema, &mut pending);
+    // 012 FR-043, FR-044.
+    generated::check_markers(corpus, docs, &mut pending);
+    generated::check_unknown(corpus, &mut pending);
     refs::check(
         docs,
         schema,

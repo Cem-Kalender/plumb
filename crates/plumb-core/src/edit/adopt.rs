@@ -47,8 +47,8 @@ pub struct Adopted {
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
 pub struct Skipped {
     pub path: RelPath,
-    /// `plumb-owned` (only plumb's managed block, not a document), `has-id` or
-    /// `instruction-file`.
+    /// `generated` (012: a `[corpus] generated` file, never written), `plumb-owned` (only
+    /// plumb's managed block, not a document), `has-id` or `instruction-file`.
     pub reason: &'static str,
     /// The file's `id` (`has-id` only; `null` for an `id` that is not a single value).
     pub id: Option<String>,
@@ -247,6 +247,15 @@ pub fn adopt(corpus: &Corpus, doc_type: &str, patterns: &[String]) -> AdoptRun {
             continue;
         }
         matched_any.extend(hits.iter().map(|p| p.as_str()));
+        // 012 FR-042: a generated file is never written; before every other reason.
+        if corpus.is_generated(path) {
+            result.skipped.push(Skipped {
+                path: path.clone(),
+                reason: "generated",
+                id: None,
+            });
+            continue;
+        }
         // 006 FR-006: a file that holds only plumb's managed block is not a document.
         if crate::parse::markdown::plumb_owned(text) {
             result.skipped.push(Skipped {

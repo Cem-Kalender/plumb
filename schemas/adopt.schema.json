@@ -112,7 +112,7 @@
           "$ref": "#/$defs/RelPath"
         },
         "reason": {
-          "description": "`plumb-owned` (only plumb's managed block, not a document), `has-id` or\n`instruction-file`.",
+          "description": "`generated` (012: a `[corpus] generated` file, never written), `plumb-owned` (only\nplumb's managed block, not a document), `has-id` or `instruction-file`.",
           "type": "string"
         },
         "id": {

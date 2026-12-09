@@ -61,6 +61,11 @@ pub struct ReviewLine {
     /// when empty. A mention marker naming one of them selects it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub other_candidates: Vec<crate::mentions::OtherCandidate>,
+    /// 012 FR-045: `true` when the mentioning item is in a generated file (`[corpus]
+    /// generated`): an accept is refused (`review.link-refused`, rule `generated.file`); reject
+    /// it, or declare the reference in the file's source. Omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub generated: bool,
     /// Always `null`: the agent fills in `"accept"` (with `type`) or `"reject"` (with `reason`).
     pub decision: (),
 }
@@ -135,6 +140,7 @@ pub fn review(corpus: &Corpus, targets: &[String], touched: bool) -> ReviewRun {
             suggested_type: e.ref_type.clone(),
             locations: Vec::new(),
             other_candidates: Vec::new(),
+            generated: false,
             decision: (),
         });
         line.locations.push(ReviewLocation {
@@ -144,6 +150,7 @@ pub fn review(corpus: &Corpus, targets: &[String], touched: bool) -> ReviewRun {
         });
         line.other_candidates
             .extend(e.other_candidates.iter().cloned());
+        line.generated |= e.generated;
     }
     // 006 FR-035, FR-040: open undefined citations of advisory numberings (reject-only; a strict
     // numbering's have no `notlink_command` and get no line).
@@ -160,6 +167,7 @@ pub fn review(corpus: &Corpus, targets: &[String], touched: bool) -> ReviewRun {
             suggested_type: None,
             locations: Vec::new(),
             other_candidates: Vec::new(),
+            generated: false,
             decision: (),
         });
         line.locations.push(ReviewLocation {
@@ -183,6 +191,7 @@ pub fn review(corpus: &Corpus, targets: &[String], touched: bool) -> ReviewRun {
             suggested_type: None,
             locations: Vec::new(),
             other_candidates: Vec::new(),
+            generated: false,
             decision: (),
         });
         line.locations.push(ReviewLocation {
@@ -752,6 +761,13 @@ pub fn apply(corpus: &Corpus, text: &str) -> ApplyRun {
     for (key, ty, ls) in &accepts {
         let edit = syntax_checks(corpus, &key.0, ty, &key.1).and_then(|src| {
             let d = source_document(&parsed, &corpus.schema, &src, &key.0)?;
+            // 012 FR-042: `link` would refuse a write into a generated file; so does the line.
+            if corpus.is_generated(&d.path) {
+                return Err(Box::new(crate::edit::generated_file(
+                    &d.path,
+                    crate::edit::GENERATED_LINK_FIX,
+                )));
+            }
             let current = texts
                 .get(&d.path)
                 .cloned()
