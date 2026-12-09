@@ -220,7 +220,7 @@ fn stop_input_error_blocks() {
 }
 
 const OLD: &[&str] = &["--root", "kb", "--expect-version", "0.0.1"];
-const NOTICE: &str = "plumb: version mismatch — plugin generated for 0.0.1, running 0.1.9; install 0.0.1 or run plumb plugin again.";
+const NOTICE: &str = "plumb: version mismatch — plugin generated for 0.0.1, running 0.1.10; install 0.0.1 or run plumb plugin again.";
 
 #[test]
 fn version_mismatch_post_edit() {

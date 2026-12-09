@@ -53,6 +53,11 @@
 #     mentions section of resolution-titles (US2, FR-014); the "Paths in sub-projects" section
 #     where `path_roots` is set (US4, FR-034); no corpus sets `unresolved_paths = "finding"`
 #     among the guard corpora ("File paths": none).
+# T051 check (Polish): every listed hash moved in its story's commit and no other hash moved.
+#     The survey's line `register-precision impact billing-tariffs` (US4) was removed: the
+#     occurrence it named (invoicing.md:20:58) is a mention of billing-decisions#rfc-log (listed
+#     under `impact billing-decisions`); billing-tariffs' own mention there (20:19) has no other
+#     candidate, so that output did not change. US6 changes no guarded run ((f)).
 run	resolution-titles	mentions --all	US2	(b) ambiguous_names loses `Archive rules` and `Exceptions` (#heading; 008 H4, H5)
 run	resolution-titles	guide	US2	(h) mentions section: FR-010 sentence (headings = true)
 run	entries	guide	US3	(h) "Numbered items": local-label rule per numbering (FR-025)
@@ -84,7 +89,6 @@ run	register-precision	impact billing-glossary	US4	(d) other_candidates on servi
 run	register-precision	impact billing-overview	US4	(d) other_candidates on services/billing/docs/guide/exports.md:15:23, services/billing/docs/guide/invoicing.md:14:28
 run	register-precision	impact billing-retention	US4	(d) other_candidates on services/billing/docs/guide/exports.md:16:35, services/billing/docs/guide/refunds.md:14:33
 run	register-precision	impact billing-runbook	US4	(d) other_candidates on services/billing/docs/guide/dunning.md:13:31, services/billing/docs/guide/refunds.md:16:41
-run	register-precision	impact billing-tariffs	US4	(d) other_candidates on services/billing/docs/guide/invoicing.md:20:58
 run	register-precision	mentions --all	US4	(d) other_candidates on services/billing/CLAUDE.md:10:15, services/billing/docs/guide/dunning.md:13:31, services/billing/docs/guide/dunning.md:15:40, services/billing/docs/guide/exports.md:15:23, services/billing/docs/guide/exports.md:16:35, services/billing/docs/guide/invoicing.md:13:24, services/billing/docs/guide/invoicing.md:14:28, services/billing/docs/guide/invoicing.md:20:58, services/billing/docs/guide/refunds.md:13:27, services/billing/docs/guide/refunds.md:14:33, services/billing/docs/guide/refunds.md:15:24, services/billing/docs/guide/refunds.md:16:41
 run	register-precision	requirements agent-billing	US4	(d) other_candidates on services/billing/CLAUDE.md:10:15
 run	register-precision	requirements billing-guide-dunning	US4	(d) other_candidates on services/billing/docs/guide/dunning.md:13:31, services/billing/docs/guide/dunning.md:15:40
@@ -107,3 +111,4 @@ checked-in	US2
 checked-in	US3
 checked-in	US4
 checked-in	US5
+checked-in	US6

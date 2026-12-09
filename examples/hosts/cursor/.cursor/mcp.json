@@ -5,7 +5,7 @@
       "command": "plumb",
       "args": [
         "--expect-version",
-        "0.1.9",
+        "0.1.10",
         "--project-dir",
         "${workspaceFolder}",
         "--root",

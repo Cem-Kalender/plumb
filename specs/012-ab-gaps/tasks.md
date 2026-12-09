@@ -623,7 +623,7 @@ after it passes.
   once; every skill's expanded body (`skills::body()`, `plumb skill <name>`) within its R14
   budget, `relate` ≤ 8,995 and `onboard` ≤ 8,999 (net zero), every body under 9,000;
   `relate_and_onboard_do_not_grow_in_012` (T015) green.
-- [ ] T051 Version 0.1.10 in `Cargo.toml` (`[workspace.package]`) and `Cargo.lock`; full phase
+- [X] T051 Version 0.1.10 in `Cargo.toml` (`[workspace.package]`) and `Cargo.lock`; full phase
   exit gate; quickstart.md run on fixture copies; `guard_012.expected` checked: every listed
   hash moved by its story and no other; `guard_012_paths` green with only its listed elements
   differing; final independent review of the whole diff against every
