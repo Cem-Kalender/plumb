@@ -30,7 +30,7 @@ replaces = true
   **superseded**; its replacements are the sources of those references, sorted.
 - A hard reference to a superseded item is the error `ref.superseded` at the reference, naming
   the replacements. Fix it by pointing the reference to a replacement (the finding suggests the
-  first one that is not itself superseded) or by removing it. A reference whose own type has
+  first one that is not itself superseded and not in the referencing document) or by removing it. A reference whose own type has
   `replaces = true`, a reference from a superseded item, and a reference from a replacement or
   from inside one are no findings. Soft references to superseded items are never findings.
 - `impact`, `requirements` and `graph --format json` show the status as `superseded_by` (on the

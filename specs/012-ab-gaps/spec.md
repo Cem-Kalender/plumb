@@ -778,12 +778,14 @@ states replacement; soft references show the status but are never findings.
 - **FR-052** A hard reference from A to a superseded node T is the finding `ref.superseded`
   (error, at the reference's declaration line, value T's address; message naming the
   replacements; fix: point the reference to a replacement and remove this one, or remove it;
-  suggestion the first replacement a reference from A may name that is not itself superseded,
-  none when every replacement is), unless the reference's own type has `replaces = true`, A is
+  suggestion the first replacement a reference from A may name that is not itself superseded
+  and does not lie in A's own document, none when no replacement qualifies), unless the reference's own type has `replaces = true`, A is
   superseded, or A is, or is inside, one of T's replacements (containment as FR-051; a node
   that merely contains a replacement is not exempt). Soft references are never findings. No
   suggestion of any finding (`ref.unknown-target` hints included) names a target the reference
-  would be `ref.superseded` for (001 R14's local rule; amended at the US6 review 012-us6-1).
+  would be `ref.superseded` for (001 R14's local rule; amended at the US6 review 012-us6-1); a
+  `plumb rename-id` suggestion is checked for every reference the command would rewrite, not
+  only the reported one (amended at review 012-us6-2).
 - **FR-053** `impact`, `requirements` and `graph` show the status: `superseded_by` (the
   replacements, omitted when empty) on every `ImpactEntry` and `RequirementEntry`, on the result
   for the queried target, and on every node of `graph`'s JSON; text lines append
@@ -804,7 +806,7 @@ on the S5 variant (in memory): `note-new`'s frontmatter declares `supersedes` `n
 `note-ferry requires note-old#scope`, S8 adds `note-old requires reg-dec@B1`. S7's hard case,
 S10, S11 and S16 run on in-memory variants adding the row's references (S7: `supersedes` with
 `class = "hard"`); S12 and S15 on `ab012-superseded-errors/`. S18 (S5 variant), S19, S20 and S21
-were added at US6 (see their rows).
+were added at US6, S22 (S5 variant) at review 012-us6-2 (see their rows).
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -828,7 +830,8 @@ were added at US6 (see their rows).
 | S18 | S5 variant; `note-new#plan` (a section of the replacing document) `requires note-old` | no finding: the source is inside the replacement `note-new` (FR-052 exempts by containment, as FR-051 defines superseded; added at US6 and decided at review 012-us6-1) |
 | S19 | `reg-dec@B1 supersedes reg-dec@B1` instead of B3's marker | `ref.self`; a self-reference is no graph edge (FR-050), so nothing is superseded: no `ref.superseded`, no `superseded_by` (added at US6: self-replacement) |
 | S20 | S5 variant; `note-ferry requires note-olx` | `ref.unknown-target` with no suggestion: `note-old` (the closest ID) would be `ref.superseded` (FR-052; added at review 012-us6-1). On disk as `ab012-superseded-errors/hints/` |
-| S21 | `note-new#plan supersedes note-old#scope` only (no document-level `supersedes`); `note-new requires note-old#scope` | `ref.superseded` naming `note-new#plan`: `note-new` contains the replacement but is not inside it (FR-052; added at review 012-us6-1) |
+| S21 | `note-new#plan supersedes note-old#scope` only (no document-level `supersedes`); `note-new requires note-old#scope` | `ref.superseded` naming `note-new#plan`: `note-new` contains the replacement but is not inside it (FR-052; added at review 012-us6-1); no suggestion: the only replacement lies inside the source's own document, so naming it adds nothing (FR-052; amended at review 012-us6-2, the first draft suggested `note-new#plan`) |
+| S22 | S5 variant; `note-mid` (anchored `## Scope`) required as `note-mid#scope` by `note-ferry` and from `note-new#plan`, locked, then deleted (`#scope` now held only by `note-old`) | `ref.deleted-target` at both references, neither with a suggestion: `plumb rename-id note-mid#scope note-old#scope` rewrites every reference to `note-mid#scope`, and `note-ferry`'s would become `ref.superseded`; without the `supersedes`, both suggest that command (FR-052; added at review 012-us6-2) |
 
 ### Cross-cutting
 

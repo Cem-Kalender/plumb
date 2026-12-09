@@ -1,4 +1,4 @@
-//! 012 T043 (US6; spec FR-050–FR-054, rows S1–S16, S18, S19; data-model.md "US6";
+//! 012 T043 (US6; spec FR-050–FR-054, rows S1–S16, S18–S22; data-model.md "US6";
 //! contracts/json.md `impact`, `requirements`, `graph`): one test per row of the spec's US6
 //! table, named after the row, on in-memory copies of `tests/fixtures/ab012-superseded` and
 //! `tests/fixtures/ab012-superseded-errors/*`, loaded as discovery loads them (their `[corpus]`
@@ -19,6 +19,7 @@ use common::{corpus_from_files, fixture_dir, layered_files};
 use plumb_core::Corpus;
 use plumb_core::export::export;
 use plumb_core::impact::{ImpactRequest, impact};
+use plumb_core::lockfile::render;
 use plumb_core::requirements::{RequirementsRequest, requirements};
 use plumb_core::schema::parse_schema;
 use plumb_core::validate::validate;
@@ -553,7 +554,8 @@ fn s20_unknown_target_hint_never_names_superseded() {
 
 /// S21: only `note-new#plan supersedes note-old#scope`; `note-new requires note-old#scope`:
 /// `ref.superseded` naming `note-new#plan`: `note-new` contains the replacement but is not
-/// inside it, so it is not exempt.
+/// inside it, so it is not exempt; no suggestion: the replacement lies in the source's own
+/// document.
 #[test]
 fn s21_container_of_replacement_is_not_exempt() {
     let c = Fx::base()
@@ -580,9 +582,10 @@ fn s21_container_of_replacement_is_not_exempt() {
         s[0]["message"],
         message("note-old#scope", &["note-new#plan"])
     );
-    // A file referencing one of its own sections is no `ref.self` (only the source and its
-    // containers are), so the replacement is the suggestion.
-    assert_eq!(s[0]["suggestion"], "note-new#plan", "{}", s[0]);
+    // The only replacement lies inside the source's own document: pointing there adds nothing
+    // a reader of `note-new` lacks, so there is no suggestion (removing the reference is the
+    // fix; Polish, review 012-us6-2 N1).
+    assert!(s[0].get("suggestion").is_none(), "{}", s[0]);
     // `note-old` itself is not superseded.
     assert!(
         node(&run_graph(&c), "note-old")
@@ -606,4 +609,59 @@ fn s19_self_replacement_supersedes_nothing() {
     assert_eq!(selfs[0]["line"], 10);
     assert!(superseded(&v).is_empty(), "{v}");
     assert!(superseded_nodes(&run_graph(&c)).is_empty());
+}
+
+/// S22: S5 variant plus `note-mid` (`notes/mid.md`, anchored `## Scope`), required as
+/// `note-mid#scope` by `note-ferry` and from `note-new#plan`, locked, then deleted. `#scope` is
+/// now held only by `note-old`, which is superseded by `note-new`. `plumb rename-id
+/// note-mid#scope note-old#scope` would rewrite both references, and `note-ferry`'s would become
+/// `ref.superseded`; so neither `ref.deleted-target` suggests it, also not the one from inside the
+/// replacement (rename-id rewrites every reference to the old target; review 012-us6-2 L1).
+#[test]
+fn s22_rename_hint_checked_for_every_rewritten_reference() {
+    let build = |fx: Fx| -> Corpus {
+        let fx = fx
+            .edit(
+                FERRY,
+                "    - reg-dec@B1\n",
+                "    - reg-dec@B1\n    - note-mid#scope\n",
+            )
+            .edit(
+                "notes/new.md",
+                "<!-- plumb:anchor plan -->\n",
+                "<!-- plumb:anchor plan -->\n<!-- plumb:requires note-mid#scope -->\n",
+            );
+        let mut files = fx.0;
+        files.insert(
+            "notes/mid.md".to_string(),
+            "---\nid: note-mid\ntype: note\ntitle: Middle harbour plan\n---\n# Middle harbour plan\n\n## Scope\n<!-- plumb:anchor scope -->\n\nThe plan covered the middle pier.\n".to_string(),
+        );
+        let lock = render(&corpus_from_files(&files));
+        files.remove("notes/mid.md");
+        files.insert("plumb.lock".to_string(), lock);
+        corpus_from_files(&files)
+    };
+    let deleted = |c: &Corpus| -> Vec<Value> {
+        let v = run_validate(c);
+        let d = findings(&v, "ref.deleted-target");
+        assert_eq!(d.len(), 2, "{v}");
+        assert_eq!(
+            d.iter()
+                .map(|f| (f["path"].as_str().unwrap(), f["line"].as_u64().unwrap()))
+                .collect::<Vec<_>>(),
+            [(FERRY, 8), ("notes/new.md", 13)],
+            "{v}"
+        );
+        d
+    };
+    for f in deleted(&build(Fx::s5())) {
+        assert!(f.get("suggestion").is_none(), "{f}");
+    }
+    // Positive control: with `note-old` not superseded, both suggest the rename.
+    for f in deleted(&build(Fx::base())) {
+        assert_eq!(
+            f["suggestion"], "plumb rename-id note-mid#scope note-old#scope",
+            "{f}"
+        );
+    }
 }

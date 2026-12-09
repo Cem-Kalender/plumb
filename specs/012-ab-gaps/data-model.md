@@ -238,4 +238,5 @@ by validation and the suggestion slot check.
 
 At the reference's declaration (`EdgeKind::Ref.loc`), `value` the target address, `message`
 naming every replacement, `fix`, `suggestion` the first replacement that is not itself
-superseded (none when all are), error.
+superseded and does not lie in the source's own document (none when no replacement qualifies;
+review 012-us6-2 N1), error.

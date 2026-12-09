@@ -1,6 +1,6 @@
 # ab012-superseded
 
-012 US6 (spec FR-050–FR-055, rows S1–S19): a reference type with `replaces = true`
+012 US6 (spec FR-050–FR-055, rows S1–S22): a reference type with `replaces = true`
 (`supersedes`, soft) states that its source replaces its target. The target, and everything
 inside it, is superseded; a hard reference to it is the finding `ref.superseded` naming the
 replacements; `impact`, `requirements` and `graph` show `superseded_by`. Synthetic content only.
@@ -33,6 +33,11 @@ This file is excluded by `plumb.toml`. The base validates with exit 1 (S1's find
   requires `reg-dec@B2`.
 - **S13**: `replaces = true` removed from `plumb.toml`.
 - **S16**: B1's row holds `<!-- plumb:supersedes reg-dec@B3 -->`.
+- **S21**: no document-level `supersedes`; under `note-new`'s `## Plan`
+  `<!-- plumb:supersedes note-old#scope -->`; `note-new`'s frontmatter `requires: note-old#scope`.
+- **S22**: S5 variant; a `notes/mid.md` (`note-mid`, anchored `## Scope`) required as
+  `note-mid#scope` by `note-ferry` (line 8) and under `note-new`'s `## Plan` (line 13); locked,
+  then deleted.
 - **S19**: B3's marker removed; B1's row holds `<!-- plumb:supersedes reg-dec@B1 -->`.
 
 ## Rows
@@ -56,5 +61,7 @@ This file is excluded by `plumb.toml`. The base validates with exit 1 (S1's find
 | S15 | `../ab012-superseded-errors/unknown-target/` | `ref.unknown-target`; nothing superseded |
 | S16 | S16 | no `cycle`; both superseded; no `ref.superseded` for the `supersedes` references |
 | S17 | post-edit hook for `notes/ferry.md` | requirements line for `reg-dec@B1` ends "(superseded by reg-dec@B3)" |
-| S18 | S5 variant + S18 | `ref.superseded` at `notes/new.md` for `note-old`, naming `note-new`, no suggestion |
+| S18 | S5 variant + S18 | no finding at `notes/new.md` (the source is inside the replacement `note-new`) |
 | S19 | S19 | `ref.self` at `regs/decisions.md:10`; nothing superseded, no `ref.superseded` |
+| S21 | S21 | `ref.superseded` at `notes/new.md:7` naming `note-new#plan`, no suggestion (inside the source's own document) |
+| S22 | S22 | `ref.deleted-target` at `notes/ferry.md:8` and `notes/new.md:13`, neither with a suggestion |
