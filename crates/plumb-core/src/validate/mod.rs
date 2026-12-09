@@ -8,6 +8,7 @@ pub mod escalations;
 pub mod fields;
 pub mod finding;
 pub mod markers;
+pub mod names;
 pub mod numbering;
 pub mod path_roots;
 pub mod paths;
@@ -160,6 +161,7 @@ pub fn validate_parsed(corpus: &Corpus, parsed: &Parsed) -> Validation {
     cycles::check(docs, &cycles, &mut pending);
     terms::check(docs, &mut pending);
     terms::check_quiet(docs, schema, &mut pending);
+    names::check_quiet(corpus, parsed, &mut pending);
     // The strict checks of numberings and paths share one scan (Principle VI, FR-044).
     let strict = crate::mentions::strict_findings(corpus, parsed);
     numbering::check(corpus, parsed, &strict, &mut pending);

@@ -91,3 +91,6 @@ forbid = true
 # addresses = "see-also"   # suggested type for address, name, key and path mentions
 # terms = "uses-term"      # term mentions (needs [terms]); suggested type
 # quiet_terms = ["Batch"]  # declared terms whose mentions are not reported (needs terms)
+# names = ["code", { headings = true }]  # field values and section titles that name their item;
+#                          # a title is a name only when no other heading has it
+# quiet_names = ["Layout"] # names whose mentions are not reported (needs names)

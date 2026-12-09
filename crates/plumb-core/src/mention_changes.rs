@@ -406,6 +406,8 @@ pub struct AnchorReport {
     pub changes: MentionChanges,
     /// |A|: the number of affected documents.
     pub affected: usize,
+    /// 012 FR-013: the anchored title's name status, with `{ headings = true }`.
+    pub title_name: Option<crate::edit::anchor::TitleName>,
 }
 
 /// Spec FR-004 (research R2): the mention changes of anchoring `address` (marker on
@@ -426,6 +428,7 @@ pub(crate) fn anchor_changes(
     let docs = affected((&bi, &ai), (bp, ap), bc, file, address, title);
     let mut b = parts(&bi, &docs);
     let mut a = parts(&ai, &docs);
+    let title_name = title_name(&ai, &a, ac, address);
     // Step 2: an ambiguous key found in A on one side only may be cited outside A too.
     let outside: Vec<usize> = (0..bp.documents.len())
         .filter(|d| !docs.contains(d))
@@ -479,7 +482,54 @@ pub(crate) fn anchor_changes(
     AnchorReport {
         changes: diff(before, after),
         affected: docs.len(),
+        title_name,
     }
+}
+
+/// 012 FR-013 (research R4): the new section's title, whether it carries a name (no other
+/// heading has it, FR-010), the number of headings with it, and when it carries one, D (the
+/// documents holding an open name mention of the new section after the write), N and whether
+/// it is common (D² > N, FR-011). D is read from the after state of A, never from the added
+/// list: every open name mention of the title names the new section, a node of the anchored
+/// file, so its document is in A (the after inbound scan).
+fn title_name(
+    after: &MentionIndex<'_>,
+    parts: &Parts,
+    corpus: &Corpus,
+    address: &Address,
+) -> Option<crate::edit::anchor::TitleName> {
+    corpus.schema.mentions.headings.as_ref()?;
+    let t = after.section_title(address)?;
+    let carries_name = t.headings == 1;
+    let mut out = crate::edit::anchor::TitleName {
+        title: t.title.clone(),
+        carries_name,
+        headings: t.headings,
+        documents: None,
+        scanned: None,
+        common: None,
+    };
+    if carries_name {
+        let docs: BTreeSet<&RelPath> = parts
+            .elements
+            .iter()
+            .filter_map(|(list, e, _)| match (list, e) {
+                (MentionList::Entries, MentionElement::Mention(m))
+                    if m.kind == crate::mentions::MentionKind::Name
+                        && m.status == MentionStatus::Unlinked
+                        && m.target == *address =>
+                {
+                    Some(&m.path)
+                }
+                _ => None,
+            })
+            .collect();
+        let (d, n) = (docs.len(), after.scanned());
+        out.documents = Some(d);
+        out.scanned = Some(n);
+        out.common = Some(d * d > n);
+    }
+    Some(out)
 }
 
 /// The report of two sides (research R2 step 3).

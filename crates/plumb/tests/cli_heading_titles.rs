@@ -352,3 +352,36 @@ fn mcp_mentions_equals_the_cli() {
         assert!(!common_lines(text).is_empty());
     }
 }
+
+/// FR-014: the guide's mentions section states FR-010 with `{ headings = true }` and lists the
+/// quiet names when set.
+#[test]
+fn guide_states_the_title_rule_and_the_quiet_names() {
+    const RULE: &str = "A section title names its section only when no other heading of the corpus (anchored or not) has the same title; a title that several headings share names nothing.";
+    for (tail, quiet) in [
+        ("", None),
+        (
+            "quiet_names = [\"Layout\"]\n",
+            Some(
+                "Mentions of the name `Layout` are not reported (`[mentions] quiet_names`); it remains a name.",
+            ),
+        ),
+        (
+            "quiet_names = [\"Layout\", \"Harbour\", \"Scope\"]\n",
+            Some(
+                "Mentions of the names `Layout`, `Harbour` and `Scope` are not reported (`[mentions] quiet_names`); they remain names.",
+            ),
+        ),
+    ] {
+        let (_t, kb) = project(&[], tail);
+        let out = kb.join("guide.md");
+        let o = plumb(&kb, false, &["guide", "--out", out.to_str().unwrap()]);
+        assert_eq!(o.code, 0, "{}{}", o.stdout, o.stderr);
+        let text = std::fs::read_to_string(&out).unwrap();
+        assert_eq!(text.matches(RULE).count(), 1, "{tail}");
+        match quiet {
+            Some(q) => assert_eq!(text.matches(q).count(), 1, "{tail}"),
+            None => assert!(!text.contains("quiet_names"), "{tail}"),
+        }
+    }
+}

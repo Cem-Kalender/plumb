@@ -94,8 +94,8 @@ registers = ["docs-rules"]
   (`binds = ["doc:procedure-intake"]`); the nearest binding wins. `ambiguous = "finding"` makes
   a citation with several definitions a validation error.
 - `{ headings = true }` as an entry of `names`: an anchored section's heading title names that
-  section, the mentioning document's own sections first. A section number is a key of a
-  numbering whose `forms` include `heading`.
+  section when no other heading has that title. A section number is a key of a numbering whose
+  `forms` include `heading`.
 - `code_spans = true`: a code span that holds exactly an ID, a key, a name or a term is a
   mention of it.
 - `path_roots`: files below `dir` write paths relative to it (`docs/api.md` for

@@ -318,7 +318,10 @@ changes.
 **Anchoring reports the change.** `plumb anchor` (and `--dry-run`, which writes nothing) returns
 `mention_changes`: every element of `plumb mentions --all` the anchor adds, removes or changes
 (`common_terms` and `common_names` excepted), with `counts`; a change whose only difference is
-the mentioning item and the commands built from it is counted as `moved` (the decision is kept).
+the mentioning item and the commands built from it is counted as `moved` (the decision is kept). With `{ headings = true }` it adds `title_name`: the
+title, whether it is a name (`carries_name`: no other heading has it) and how many headings have
+it, and for a name the documents with an open mention of it after the write, N and whether it is
+common (see [Common names](#common-names)).
 
 Only `plumb notlink` (`--prune`, `--normalize`) and `plumb rename-id` write the file, always in
 canonical form. Add `plumb.notlinks merge=union` to `.gitattributes`; after a union merge,
@@ -657,12 +660,14 @@ code_spans = true          # a code span holding exactly an ID, key, name or ter
                            # (optional; 0.1.7)
 quiet_terms = ["Ledger"]   # declared terms whose mentions are not reported (optional; 0.1.9;
                            # needs `terms`)
+quiet_names = ["Layout"]   # names whose mentions are not reported (optional; 0.1.10; needs
+                           # `names`)
 ```
 
 Without the table only address mentions are reported, with no suggested type. An unknown
 reference type or field, `terms` without `[terms]`, a duplicate or the terms field in `names`,
 or an unknown key is a schema error (exit 3). `quiet_terms` is described under
-[Common terms](#common-terms). `path_roots` is described under
+[Common terms](#common-terms), `quiet_names` under [Common names](#common-names). `path_roots` is described under
 [Path roots](#path-roots-sub-projects), `unresolved_paths` (any value other than `"advisory"` or
 `"finding"` is `invalid-value`) under [Missing files](#missing-files), `{ headings = true }` and
 `code_spans` under [Section titles and code spans](#section-titles-and-code-spans).
@@ -733,14 +738,54 @@ files, changes no scan. `plumb guide` names the quiet terms when the list is set
 | two entries equal after normalization | schema error, exit 3 | `mentions.quiet_terms` `duplicate-quiet-term` |
 | an entry that no document declares | finding (error), exit 1 | `quiet-term.unknown` at `plumb.toml`, on the line of the `quiet_terms` key, with the closest declared term (in its declared spelling) as suggestion |
 
+## Common names
+
+The same rule holds for names (0.1.10): a name, a field value of `[mentions] names` or a section
+title, is **common** when D² > N, with D the documents holding an open `name` mention of it and N
+the scanned documents, counted per mentioned item, carried value and name source. In JSON,
+`result.common_names` lists each with `name` (the value as carried: for a case-`ignore` source
+its smallest spelling as written), `field` (the field, or `#heading` for a title), `names` (the
+mentioned item), `documents` (D), `scanned` (N) and `mentions`, sorted by `documents`
+descending, then `name`, then `names`; omitted when empty; corpus-wide counts and narrowing as
+for common terms. The text output prints one line per common name after the common terms, then
+the setting:
+
+```text
+Common name `Layout` (#heading of note-a#layout): open mentions in 4 of 9 documents (5 mentions); too common to review one by one.
+To stop reporting their mentions, set in plumb.toml under [mentions]:
+quiet_names = ["Layout"]
+```
+
+The printed setting holds the existing `quiet_names` entries first, then each common name once.
+
+**The fix: `[mentions] quiet_names`.** An entry equal to a carried value under that value's
+source's `case` (`exact`: byte for byte; `ignore`: folded as names are) quiets it: the value
+produces no `name` mention in any status and is never common. It stays a name for every other
+rule (`ambiguous_names`, the resolution rules below), and the scanner still matches it: where at
+least one of its carriers is in scope for the mentioning file, it competes as a name match of its
+length and, when it wins, consumes its text and is reported nowhere, whether its carriers would
+make it a mention or ambiguous. So no shorter name, term or key inside it is reported (with
+`quiet_names = ["Night fares"]`, the title `Fares` inside "Night fares" is no mention), and a
+mention marker that covered only quiet occurrences covers nothing. `plumb anchor` reports, with
+`{ headings = true }`, whether the title it anchors is a name and whether it is common
+(`title_name`); when it is, the same setting line follows. `plumb guide` names the quiet names
+when the list is set.
+
+| Problem | Kind | Code or rule |
+|---|---|---|
+| not a list of strings, or an entry empty after whitespace collapsing | schema error, exit 3 | `mentions.quiet_names` `invalid-value` |
+| the key without a `names` entry | schema error, exit 3 | `mentions.quiet_names` `quiet-names-without-names` |
+| two byte-equal entries | schema error, exit 3 | `mentions.quiet_names` `duplicate-quiet-name` |
+| an entry that no item carries under any source's case rule | finding (error), exit 1 | `quiet-name.unknown` at `plumb.toml`, on the line of the `quiet_names` key, with the closest carried value as suggestion |
+
 ## Section titles and code spans
 
 Specification: `specs/008-resolution/` (spec.md FR-030–FR-033, contracts/syntax.md "US4"). Both
 are opt-in (0.1.7); a schema without them behaves as before.
 
 **Section titles.** An entry `{ headings = true }` in `[mentions] names` (with `scope` and
-`case` as for a field entry; at most one) lets every anchored section carry its heading title as
-a name:
+`case` as for a field entry; at most one) lets an anchored section carry its heading title as a
+name when no other heading of the corpus has that title (0.1.10):
 
 ```toml
 [mentions]
@@ -752,7 +797,17 @@ markers removed), whitespace runs as one space, trimmed. When the heading define
 numbering with the `heading` form, the key and the characters after it that are not letters or
 digits are removed: `## 8.2 Storage limits` is titled "Storage limits", `## ADR-12: Use one
 database` "Use one database", and `## ADR-12` carries no name. A heading without an anchor, or
-whose anchor is declared twice, carries none. A title is matched in text, where code spans are
+whose anchor is declared twice, carries none.
+
+**A title is a name only when it is unique.** Every top-level heading of level 2–6 (anchored or
+not) of every document with a usable, unambiguous ID counts, its title computed as above and
+compared under the entry's `case`; a title two or more headings have is no name of any of them:
+no mention and no `ambiguous_names` entry. So anchoring one of many `## Requirements` chapters
+never turns every "Requirements" in the corpus into a mention, and whether a title is a name
+does not depend on which of the headings happen to be anchored. Level-1 headings, headings
+nested in a blockquote or list, and files without a usable ID are not counted. (0.1.7–0.1.9 let
+every anchored section carry its title, so two anchored sections with one title were
+ambiguous.) A title is matched in text, where code spans are
 not read: a title holding inline code (``## The `retry` limit``) is matched only where it is
 written without backticks ("the retry limit").
 
@@ -770,11 +825,12 @@ sections through their titles:
 
 An ambiguous value is listed in `ambiguous_names` once per source and set of candidates; the
 heading source's entry has `field` `#heading`, `documents` `[]` and `sections`, the sections
-whose title it is:
+whose title it is. Since a title is unique among headings, such an entry pairs it with a
+document carrying the same value through a name field:
 
 ```json
-{ "name": "Archive rules", "field": "#heading", "documents": [],
-  "sections": ["policy-archive#rules", "policy-ledger#rules"] }
+{ "name": "Month-end close", "field": "#heading", "documents": [],
+  "sections": ["policy-ledger#close"] }
 ```
 
 At equal length an address still wins over a title (a title equal to a document ID is an

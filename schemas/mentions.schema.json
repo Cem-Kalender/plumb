@@ -132,6 +132,13 @@
           "items": {
             "$ref": "#/$defs/CommonTerm"
           }
+        },
+        "common_names": {
+          "description": "012 FR-011: the common names, sorted by (`documents` descending, `name`, `names`); in a\nnarrowed or `--touched` run only those with an `unlinked` mention in the scope; omitted\nwhen empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommonName"
+          }
         }
       },
       "required": [
@@ -482,6 +489,13 @@
         },
         "quiet_terms": {
           "description": "011 FR-024: `[mentions] quiet_terms` as written; omitted when empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "quiet_names": {
+          "description": "012 FR-012: `[mentions] quiet_names` as written; omitted when empty.",
           "type": "array",
           "items": {
             "type": "string"
@@ -924,6 +938,50 @@
       "required": [
         "term",
         "defined_in",
+        "documents",
+        "scanned",
+        "mentions"
+      ]
+    },
+    "CommonName": {
+      "description": "012 data-model.md `CommonName` (FR-011): a name (a field value or a section title) with an\nopen name mention in D of the N scanned documents, D² > N, counted per (mentioned item,\ncarried value, name source). Every count is corpus-wide, in every mode.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The value as carried (a folded value: its smallest spelling as written).",
+          "type": "string"
+        },
+        "field": {
+          "description": "The field name, or `#heading` for a section title.",
+          "type": "string"
+        },
+        "names": {
+          "description": "The mentioned item.",
+          "$ref": "#/$defs/Address"
+        },
+        "documents": {
+          "description": "D: the documents with a usable ID holding an `unlinked` name mention of it.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "scanned": {
+          "description": "N: the scanned documents (documents with a usable ID).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "mentions": {
+          "description": "The `unlinked` name mentions of it.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "field",
+        "names",
         "documents",
         "scanned",
         "mentions"

@@ -54,7 +54,9 @@ section an address. Then link with section addresses (`<id>#<anchor>`) where onl
 matters: a change elsewhere in the target document then makes nothing stale. Anchoring keeps
 every decision (a not-a-link record of the document still applies inside its sections); read
 the result's `mention_changes` for what the anchor added or changed, or run the command with
-`--dry-run` first when unsure.
+`--dry-run` first when unsure. When its `title_name` says `common`, the title is now a name
+mentioned in too many documents to review one by one: quiet it with `quiet_names` (see
+`plumb skill maintain`).
 
 ## Rejecting a candidate
 

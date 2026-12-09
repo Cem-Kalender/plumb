@@ -98,6 +98,17 @@
             }
           ]
         },
+        "title_name": {
+          "description": "012 FR-013: with `{ headings = true }`, on a created or dry-run new anchor: the title's\nname status; omitted otherwise.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TitleName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "notlinks_problems": {
           "description": "012 FR-007: the problems of `plumb.notlinks` (a malformed line makes the run incomplete;\nthe exit code and the write are unchanged); omitted when empty.",
           "type": "array",
@@ -842,6 +853,56 @@
         "marked",
         "dismissed",
         "other"
+      ]
+    },
+    "TitleName": {
+      "description": "data-model.md `TitleName` (012 FR-013): the anchored heading's title as a name.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "description": "The title (008 FR-030: the heading text, a counting `heading`-form key removed).",
+          "type": "string"
+        },
+        "carries_name": {
+          "description": "FR-010: no other heading has the title, so it names the new section.",
+          "type": "boolean"
+        },
+        "headings": {
+          "description": "The number of headings with that title, this one included.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "documents": {
+          "description": "With `carries_name`: D, the documents holding an open name mention of the new section\nafter the write; omitted otherwise.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "scanned": {
+          "description": "With `carries_name`: N, the scanned documents; omitted otherwise.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "common": {
+          "description": "With `carries_name`: D² > N (FR-011); omitted otherwise.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "title",
+        "carries_name",
+        "headings"
       ]
     },
     "NotlinksProblem": {

@@ -529,7 +529,7 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
          follows declared hard references only (soft references never make anything stale). \
          plumb never flags a dependency that nobody declared. Text that names {} without a \
          declared reference is listed by `plumb mentions`{tool}; never tell the user that plumb \
-         will flag an undeclared dependent.{}{}\n\n",
+         will flag an undeclared dependent.{}{}{}{}\n\n",
         mention_kinds(schema),
         // 008 US4 (contracts/cli.md "Guide text"): with `code_spans = true`.
         if schema.mentions.code_spans {
@@ -538,7 +538,16 @@ fn scope_and_mentions(s: &mut String, schema: &Schema, access: Access) {
         } else {
             ""
         },
-        quiet_terms_sentence(&schema.mentions.quiet_terms)
+        quiet_terms_sentence(&schema.mentions.quiet_terms),
+        // 012 FR-014: with `{ headings = true }`, FR-010's title rule.
+        if schema.mentions.headings.is_some() {
+            " A section title names its section only when no other heading of the corpus \
+             (anchored or not) has the same title; a title that several headings share names \
+             nothing."
+        } else {
+            ""
+        },
+        quiet_names_sentence(&schema.mentions.quiet_names)
     );
     let m = &schema.mentions;
     let mut usual = Vec::new();
@@ -590,6 +599,24 @@ fn quiet_terms_sentence(quiet: &[String]) -> String {
         [init @ .., last] => format!(
             " Mentions of the terms {} and {last} are not reported (`[mentions] quiet_terms`); they \
              remain defined terms.",
+            init.join(", ")
+        ),
+    }
+}
+
+/// 012 FR-014: the quiet names (`[mentions] quiet_names`), as written, each in backticks, joined
+/// with `, ` and ` and ` before the last; empty without any.
+fn quiet_names_sentence(quiet: &[String]) -> String {
+    let named: Vec<String> = quiet.iter().map(|q| code(q)).collect();
+    match named.as_slice() {
+        [] => String::new(),
+        [one] => format!(
+            " Mentions of the name {one} are not reported (`[mentions] quiet_names`); it remains a \
+             name."
+        ),
+        [init @ .., last] => format!(
+            " Mentions of the names {} and {last} are not reported (`[mentions] quiet_names`); \
+             they remain names.",
             init.join(", ")
         ),
     }

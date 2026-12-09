@@ -1,0 +1,22 @@
+---
+source: crates/plumb/tests/cli_heading_titles.rs
+expression: o.stdout
+---
+notes/c.md:8:5  note-c names note-a#retention-periods (name), no declared reference
+  link:  plumb link note-c see-also note-a#retention-periods
+  or mark as a plain mention:  <!-- plumb:mention note-a#retention-periods -->
+  or record as not a link:  plumb notlink note-c note-a#retention-periods --text 'Retention periods' --reason '<why it is not a link>'
+notes/c.md:10:33  note-c names note-a#layout (name), no declared reference
+  link:  plumb link note-c see-also note-a#layout
+  or mark as a plain mention:  <!-- plumb:mention note-a#layout -->
+  or record as not a link:  plumb notlink note-c note-a#layout --text Layout --reason '<why it is not a link>'
+notes/c.md:12:10  note-c names reg-dec#b1 (key), no declared reference
+  link:  plumb link note-c see-also reg-dec#b1
+  or mark as a plain mention:  <!-- plumb:mention reg-dec#b1 -->
+  or record as not a link:  plumb notlink note-c reg-dec#b1 --text B1 --reason '<why it is not a link>'
+ambiguous name `Ferry` (field #heading): carried by note-a#ferry and, through another name source, by note-b; never matched
+ambiguous name `Ferry` (field code): carried by note-b and, through another name source, by note-a#ferry; never matched
+3 unlinked mentions (0 linked, 0 marked). Mentions are advisory: they never fail validate, check, lock or CI.
+Common name `Layout` (#heading of note-a#layout): open mentions in 5 of 9 documents (6 mentions); too common to review one by one.
+To stop reporting their mentions, set in plumb.toml under [mentions]:
+quiet_names = ["Layout"]

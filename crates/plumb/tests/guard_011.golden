@@ -1695,9 +1695,9 @@ resolution-titles	graph	0	d63d3b86ef446684
 resolution-titles	stale	4	dd694f22797b7b87
 resolution-titles	status	0	806bf76855ee8b42
 resolution-titles	coverage --from '' --to ''	0	8bb8764f5f7f4e4a
-resolution-titles	mentions --all	0	53299664a1608053
+resolution-titles	mentions --all	0	9b2418fbe75501cf
 resolution-titles	lock	0	27ab5d05465f47f3
-resolution-titles	guide	0	446d6cc661ef971b
+resolution-titles	guide	0	5ad6c5ca165fb395
 resolution-titles	hook claude post-edit	0	07a396a1a64655f0
 resolution-titles	hook codex post-edit	0	07a396a1a64655f0
 resolution-titles	hook gemini post-edit	0	d657e52f5e2f9fff

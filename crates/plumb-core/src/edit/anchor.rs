@@ -85,10 +85,36 @@ pub struct AnchorResult {
     /// absent on refusal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mention_changes: Option<crate::mention_changes::MentionChanges>,
+    /// 012 FR-013: with `{ headings = true }`, on a created or dry-run new anchor: the title's
+    /// name status; omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_name: Option<TitleName>,
     /// 012 FR-007: the problems of `plumb.notlinks` (a malformed line makes the run incomplete;
     /// the exit code and the write are unchanged); omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notlinks_problems: Vec<crate::notlinks::NotlinksProblem>,
+}
+
+/// data-model.md `TitleName` (012 FR-013): the anchored heading's title as a name.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct TitleName {
+    /// The title (008 FR-030: the heading text, a counting `heading`-form key removed).
+    pub title: String,
+    /// FR-010: no other heading has the title, so it names the new section.
+    pub carries_name: bool,
+    /// The number of headings with that title, this one included.
+    pub headings: usize,
+    /// With `carries_name`: D, the documents holding an open name mention of the new section
+    /// after the write; omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub documents: Option<usize>,
+    /// With `carries_name`: N, the scanned documents; omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scanned: Option<usize>,
+    /// With `carries_name`: D² > N (FR-011); omitted otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub common: Option<bool>,
 }
 
 /// data-model.md `AnchorResult.refused`: the rule, the location (`null` for an argument that
@@ -531,6 +557,7 @@ fn plan(
                 refused: None,
                 // 012 FR-004: an existing anchor changes nothing.
                 mention_changes: Some(Default::default()),
+                title_name: None,
                 notlinks_problems: Vec::new(),
             },
             EditPlan::default(),
@@ -675,6 +702,7 @@ fn plan(
             already_anchored: false,
             refused: None,
             mention_changes: Some(report.changes),
+            title_name: report.title_name,
             notlinks_problems: Vec::new(),
         },
         plan,

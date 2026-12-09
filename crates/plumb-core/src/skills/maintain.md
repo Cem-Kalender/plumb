@@ -35,6 +35,14 @@ constraint):
    `plumb guide --check` exit 1 while the generated files are out of date.
 4. Run `plumb check`, then `plumb lock`.
 
+## Names too common to review
+
+`plumb mentions` lists a common term or name (open mentions in more than √N of the N
+documents) with the setting that quiets it: `quiet_terms` or `quiet_names` under `[mentions]`.
+Paste the printed line when the text names the item as a word rather than as a reference;
+existing entries come first, so nothing is lost. Then run `plumb validate`: `quiet-name.unknown`
+(or `quiet-term.unknown`) means an entry no item carries; take its suggestion or remove it.
+
 ## Renaming
 
 `plumb rename-id <old> <new>` renames an ID or a section address in every reference and record

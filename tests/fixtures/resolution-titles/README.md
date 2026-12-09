@@ -42,8 +42,8 @@ spec's table, not produced by plumb.
 | H1 | `notes/overview.md` 8 ("retention periods": only the case-`ignore` title matches) |
 | H2 | `policies/retention.md` 19 |
 | H3 | `policies/retention.md` 11 (the heading); `policies/ledger.md` 25 (the heading `Month-end close`, also the `code` value of `rule-close`: a name mention without `headings`, its own title with it) |
-| H4 | `notes/overview.md` 10 |
-| H5 | `policies/ledger.md` 8 |
+| H4 | `notes/overview.md` 10 (012 FR-010: the title of two sections is no name, so nothing; was ambiguous) |
+| H5 | `policies/ledger.md` 8 (012 FR-010: as H4; was ambiguous) |
 | H6 | `notes/overview.md` 11 |
 | H7 | `notes/overview.md` 12 (title "Storage limits") |
 | H8 | `notes/overview.md` 13 (title "Use one database") |

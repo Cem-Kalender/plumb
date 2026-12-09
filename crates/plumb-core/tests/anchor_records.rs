@@ -670,6 +670,13 @@ fn d16_new_title_makes_code_name_ambiguous() {
     assert_eq!(fields, vec!["#heading", "code"]);
     assert_eq!(counts(&r)["removed"], 3);
     assert_eq!(counts(&r)["added"], added_counts(0, 0, 0, 0, 2));
+    // T021 (US2, FR-010, FR-013): the title is unique among headings, so it carries a name; the
+    // name is ambiguous with `note-pier`'s `code` (008 rule 3), so no open mention names it.
+    assert_eq!(
+        result(&run)["title_name"],
+        json!({"title": "Crossing", "carries_name": true, "headings": 1,
+            "documents": 0, "scanned": 4, "common": false})
+    );
 }
 
 #[test]

@@ -1,9 +1,5 @@
 {
   "plumb": [
-    { "name": "Archive rules", "field": "#heading", "documents": [],
-      "sections": ["policy-archive#rules", "policy-ledger#rules"] },
-    { "name": "Exceptions", "field": "#heading", "documents": [],
-      "sections": ["policy-ledger#exceptions-close", "policy-ledger#exceptions-intake"] },
     { "name": "Month-end close", "field": "#heading", "documents": [],
       "sections": ["policy-ledger#close"] },
     { "name": "Month-end close", "field": "code", "documents": ["rule-close"] }

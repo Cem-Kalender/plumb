@@ -249,11 +249,11 @@ FR-001–FR-009 and D1–D26; US2 starts only after it passes.
   `title_name` (H1, H19), narrowing by document (H20), `validate` with `quiet-name.unknown`
   (H17), exit codes of the schema errors; `crates/plumb-related/tests/related_012.rs`
   `h23_shared_title_and_quiet_name_exclude_nothing`; failing first.
-- [ ] T019 [US2] `crates/plumb-core/src/mentions.rs` `name_tables`: title counts over
+- [X] T019 [US2] `crates/plumb-core/src/mentions.rs` `name_tables`: title counts over
   `Document.headings` of usable unambiguous IDs, under the heading entry's case (research R3;
   data-model.md Title count);
   a section carries its title only when the count is 1 (FR-010). Rows H1–H9 green.
-- [ ] T020 [US2] `mentions.rs`: per-(item, value, source) counts and `common_names()` beside
+- [X] T020 [US2] `mentions.rs`: per-(item, value, source) counts and `common_names()` beside
   `common_terms()` (FR-011); `NameCand.quiet` and, in `best_at`'s per-length name loop, a
   length group holding a quiet value offering `Cited::Nothing` when it resolves or has a carrier
   in scope, ambiguous included (FR-012, research R4); `carried_values()`;
@@ -265,7 +265,7 @@ FR-001–FR-009 and D1–D26; US2 starts only after it passes.
   `Layuot` gets `Layout` and `Nope` none) wired in `validate/mod.rs`; `render.rs`
   `mentions_summary` lines; `schemas/mentions.schema.json` regenerated. Rows H10–H18, H20–H23
   green.
-- [ ] T021 [US2] `crates/plumb-core/src/edit/anchor.rs` `title_name` (FR-013; data-model.md
+- [X] T021 [US2] `crates/plumb-core/src/edit/anchor.rs` `title_name` (FR-013; data-model.md
   `TitleName`: `title`, `carries_name` (count 1), `headings` (the count) always; `documents`,
   `scanned`, `common` only with `carries_name`, omitted otherwise; the member itself only with
   `{ headings = true }` on a created or dry-run new anchor) from the after index's count map,
@@ -276,7 +276,7 @@ FR-001–FR-009 and D1–D26; US2 starts only after it passes.
   goldens; contracts/cli.md and contracts/json.md show this state after US2). Rows H19, H1
   (anchor part), D15, D16, D19 and D24 green; T010's property test now also runs the
   `ab012-titles` case (the skip removed).
-- [ ] T022 [US2] `crates/plumb-core/src/guide.rs` `scope_and_mentions` (FR-014: the uniqueness
+- [X] T022 [US2] `crates/plumb-core/src/guide.rs` `scope_and_mentions` (FR-014: the uniqueness
   sentence, quiet names listed). The 008 expectations FR-010 replaces (008 FR-031 rows H4 and
   H5), updated by hand: the two `ambiguous_names` entries `Archive rules` (`#heading`,
   `policy-archive#rules`, `policy-ledger#rules`) and `Exceptions` (`#heading`,

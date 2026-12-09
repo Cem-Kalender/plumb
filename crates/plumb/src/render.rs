@@ -471,6 +471,37 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun, strict_paths: boo
         ));
     }
     lines.extend(common_term_lines(r));
+    lines.extend(common_name_lines(r));
+    lines
+}
+
+/// 012 FR-011 (contracts/cli.md "`plumb mentions`"): one line per common name, built from its
+/// `CommonName` members only, then the line naming `[mentions]` and the setting
+/// `quiet_names = [...]` (the entries in force, then every listed common name, each once).
+/// Nothing without common names.
+fn common_name_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
+    if r.common_names.is_empty() {
+        return Vec::new();
+    }
+    let mut lines: Vec<String> = r
+        .common_names
+        .iter()
+        .map(|c| {
+            format!(
+                "Common name `{}` ({} of {}): open mentions in {} of {} documents ({}); too common to review one by one.",
+                esc(&c.name),
+                esc(&c.field),
+                esc(c.names.as_str()),
+                c.documents,
+                c.scanned,
+                plural(c.mentions, "mention", "mentions")
+            )
+        })
+        .collect();
+    lines.extend(quiet_setting_lines(
+        &r.config.quiet_names,
+        r.common_names.iter().map(|c| c.name.as_str()),
+    ));
     lines
 }
 
@@ -920,7 +951,9 @@ pub fn refusal_line(r: &Refusal) -> String {
 /// 010 `anchor` text output (contracts/cli.md): `anchored <address> (<path>:<line>)`,
 /// `already anchored: <address>`, or `refused: <rule> <path>:<line> "<value>"` followed by the
 /// candidate commands (`anchor.ambiguous-heading`) or the hint, each indented by two spaces.
-pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult) -> Vec<String> {
+/// 012: then the mention changes (FR-006) and the title line (FR-013); when the title is common,
+/// the two setting lines of `plumb mentions` with `quiet` (the `quiet_names` in force) first.
+pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult, quiet: &[String]) -> Vec<String> {
     let mut lines = Vec::new();
     if let Some(x) = &r.refused {
         let mut head = format!("refused: {}", x.rule);
@@ -956,7 +989,59 @@ pub fn anchor_lines(r: &plumb_core::edit::anchor::AnchorResult) -> Vec<String> {
     if let Some(c) = &r.mention_changes {
         lines.extend(mention_change_lines(c));
     }
+    if let Some(t) = &r.title_name {
+        lines.extend(title_name_lines(t, address, quiet));
+    }
     lines
+}
+
+/// 012 FR-013 (contracts/cli.md `anchor`): the title line, built from `TitleName` only; when
+/// `common`, the line naming `[mentions]` and the setting `quiet_names = [...]` (the entries
+/// in force, then the title), as `plumb mentions` prints them.
+fn title_name_lines(
+    t: &plumb_core::edit::anchor::TitleName,
+    address: &str,
+    quiet: &[String],
+) -> Vec<String> {
+    if !t.carries_name {
+        return vec![format!(
+            "Title `{}` is no name: {} have it.",
+            esc(&t.title),
+            plural(t.headings, "heading", "headings")
+        )];
+    }
+    let mut lines = vec![format!(
+        "Title `{}` is a name of {} ({}): open mentions in {} of {} documents.",
+        esc(&t.title),
+        esc(address),
+        plural(t.headings, "heading", "headings"),
+        t.documents.unwrap_or(0),
+        t.scanned.unwrap_or(0)
+    )];
+    if t.common == Some(true) {
+        lines.extend(quiet_setting_lines(quiet, [t.title.as_str()]));
+    }
+    lines
+}
+
+/// The two lines of the `quiet_names` setting (012 FR-011, FR-013): the line naming
+/// `[mentions]`, then `quiet_names = [...]` as valid TOML: the entries in force (as written, in
+/// their order), then `names` not yet listed, each once.
+fn quiet_setting_lines<'n>(
+    quiet: &[String],
+    names: impl IntoIterator<Item = &'n str>,
+) -> Vec<String> {
+    let mut entries: Vec<&str> = quiet.iter().map(String::as_str).collect();
+    for n in names {
+        if !entries.contains(&n) {
+            entries.push(n);
+        }
+    }
+    let entries: Vec<String> = entries.into_iter().map(toml_basic_string).collect();
+    vec![
+        "To stop reporting their mentions, set in plumb.toml under [mentions]:".to_string(),
+        format!("quiet_names = [{}]", entries.join(", ")),
+    ]
 }
 
 /// 012 FR-006 (contracts/cli.md `anchor`): the count line, one `added:` line per (list,

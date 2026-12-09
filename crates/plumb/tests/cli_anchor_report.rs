@@ -1,5 +1,6 @@
 //! 012 T010 (US1; spec FR-003–FR-007, rows D9–D11, D15–D16, D18–D24; contracts/cli.md and
-//! contracts/json.md `anchor` as at US1: no title line and no `title_name`): `plumb anchor`'s
+//! contracts/json.md `anchor`; T021 (US2, FR-013) added the title line and `title_name` by hand to
+//! D15, D16, D19 and D24): `plumb anchor`'s
 //! mention report through the CLI and MCP on temporary copies of `tests/fixtures/ab012-anchor`
 //! (the variants written as the spec's fixture paragraph lists them). Text and JSON written by
 //! hand from the contracts and the fixture's line numbers (its README); D15's and D19's JSON are
@@ -110,6 +111,7 @@ const D15_TEXT: &str = "\
 anchored note-ferry#crossing (notes/ferry.md:11)
 Mention changes: 2 added (2 unlinked), 0 removed, 4 changed (4 moved: decisions kept)
   added: 2 unlinked name mentions of note-ferry#crossing in 1 document
+Title `Crossing` is a name of note-ferry#crossing (1 heading): open mentions in 1 of 4 documents.
 ";
 
 #[test]
@@ -151,6 +153,7 @@ Mention changes: 2 added (2 other), 3 removed, 4 changed (4 moved: decisions kep
   removed: notes/ferry.md:10:4 Crossing (unlinked name mention of note-pier)
   removed: notes/quay.md:7:12 Crossing (unlinked name mention of note-pier)
   removed: notes/quay.md:8:5 Crossing (unlinked name mention of note-pier)
+Title `Crossing` is a name of note-ferry#crossing (1 heading): open mentions in 0 of 4 documents.
 "
     );
 }

@@ -413,6 +413,29 @@ pub struct MentionsConfigView {
     /// 011 FR-024: `[mentions] quiet_terms` as written; omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub quiet_terms: Vec<String>,
+    /// 012 FR-012: `[mentions] quiet_names` as written; omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quiet_names: Vec<String>,
+}
+
+/// 012 data-model.md `CommonName` (FR-011): a name (a field value or a section title) with an
+/// open name mention in D of the N scanned documents, D² > N, counted per (mentioned item,
+/// carried value, name source). Every count is corpus-wide, in every mode.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct CommonName {
+    /// The value as carried (a folded value: its smallest spelling as written).
+    pub name: String,
+    /// The field name, or `#heading` for a section title.
+    pub field: String,
+    /// The mentioned item.
+    pub names: Address,
+    /// D: the documents with a usable ID holding an `unlinked` name mention of it.
+    pub documents: usize,
+    /// N: the scanned documents (documents with a usable ID).
+    pub scanned: usize,
+    /// The `unlinked` name mentions of it.
+    pub mentions: usize,
 }
 
 /// 011 data-model.md `CommonTerm` (FR-020, FR-021): a declared term with an open mention in D of
@@ -475,6 +498,11 @@ pub struct MentionsResult {
     /// omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub common_terms: Vec<CommonTerm>,
+    /// 012 FR-011: the common names, sorted by (`documents` descending, `name`, `names`); in a
+    /// narrowed or `--touched` run only those with an `unlinked` mention in the scope; omitted
+    /// when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub common_names: Vec<CommonName>,
 }
 
 /// What `plumb mentions` lists.
@@ -622,9 +650,20 @@ struct NameCand<'a> {
     /// 008 FR-031: for a value a section carries, its resolution per mentioning document,
     /// computed once ([`value_sets`]); `None`: 0.1.4's resolution.
     res: Option<Box<NameRes>>,
+    /// 012 FR-012: the value equals a `[mentions] quiet_names` entry under its source's case
+    /// rule: it competes as a name match, consumes its text and is reported nowhere.
+    quiet: bool,
+    /// For a folded value (case `ignore`): its smallest spelling as written (the carried value
+    /// `common_names` shows, 012 FR-011); `None` for an exact spelling (the value itself).
+    shown: Option<Box<str>>,
 }
 
 impl NameCand<'_> {
+    /// The carried value as written (012 FR-011, FR-012).
+    fn shown(&self) -> &str {
+        self.shown.as_deref().unwrap_or(&self.value)
+    }
+
     /// Whether an occurrence of this value can name an item of one of `docs` in another
     /// document ([`MentionIndex::inbound_hits`]' prefilter). Without section carriers: when one
     /// of `docs` carries it (0.1.4). With them (008 FR-031) the occurrence names what
@@ -839,6 +878,9 @@ pub struct MentionIndex<'a> {
     terms: BTreeMap<String, Vec<(String, usize, bool)>>,
     /// Name values carried by more than one document, sorted (never matched).
     pub ambiguous_names: Vec<AmbiguousName>,
+    /// 012 FR-010, FR-013: the title and title count of each anchored section that is a graph
+    /// node (with `{ headings = true }`).
+    titles: BTreeMap<Item, SectionTitle>,
     /// The placeholder for the reference type in a link command without a suggested type.
     placeholder: String,
     /// 006 FR-022, 012 FR-001: the not-a-link mention records, applied by containment.
@@ -1016,6 +1058,17 @@ struct NameTables<'a> {
     membership: ScopeMembership,
     groups: ScopeGroups,
     ambiguous_names: Vec<AmbiguousName>,
+    titles: BTreeMap<Item, SectionTitle>,
+}
+
+/// 012 FR-010, FR-013: the title of an anchored section that is a graph node (008 FR-030) and
+/// the number of top-level headings of level 2–6 with that title in the documents with a usable,
+/// unambiguous ID (compared under the heading entry's case rule; the section's own heading
+/// included). The section carries its title as a name only when `headings` is 1.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SectionTitle {
+    pub title: String,
+    pub headings: usize,
 }
 
 /// The `field` of the heading source's `ambiguous_names` entries (008 FR-031).
@@ -1214,8 +1267,11 @@ fn item_address(docs: &[Document], (d, sec): (usize, Option<usize>)) -> Option<A
 /// The name tables of the unambiguous documents `ids` (006 FR-027, FR-028): value → carriers
 /// per case rule, and the ambiguous values. With `{ headings = true }` (008 FR-030) each
 /// anchored section that is a graph node carries its heading title through the heading source
-/// (index `config.names.len()`); a heading that is a counting `heading`-form definition (in
-/// `keys`) drops its key from the title.
+/// (index `config.names.len()`) when no other heading has that title (012 FR-010: every
+/// top-level heading of level 2–6 of the documents of `ids`, anchored or not, counted under the
+/// heading entry's case rule, research R3); a heading that is a counting `heading`-form
+/// definition (in `keys`) drops its key from the title. 012 FR-012: values equal to a
+/// `quiet_names` entry under their source's case rule are flagged quiet.
 fn name_tables<'a>(
     parsed: &'a Parsed,
     config: &'a crate::schema::MentionsConfig,
@@ -1279,6 +1335,25 @@ fn name_tables<'a>(
             }
         }
     }
+    // 012 FR-010 (research R3): the title counts over every top-level heading of level 2–6 of
+    // the documents with a usable, unambiguous ID, keyed under the heading entry's case rule.
+    let title_key = |t: &str, case: CaseRule| match case {
+        CaseRule::Exact => t.to_string(),
+        CaseRule::Ignore => fold_name(t),
+    };
+    let mut title_counts: BTreeMap<String, usize> = BTreeMap::new();
+    if let Some(h) = &config.headings {
+        for entry in ids.values() {
+            for heading in &docs[entry.doc].headings {
+                crate::work::step(1);
+                let key = heading_keys.get(&(entry.doc, heading.start)).copied();
+                if let Some(t) = crate::heading_names::title(&heading.text, key) {
+                    *title_counts.entry(title_key(&t, h.case)).or_default() += 1;
+                }
+            }
+        }
+    }
+    let mut titles: BTreeMap<Item, SectionTitle> = BTreeMap::new();
     for entry in ids.values() {
         let doc = &docs[entry.doc];
         for (si, src) in config.names.iter().enumerate() {
@@ -1297,7 +1372,22 @@ fn name_tables<'a>(
                 }
                 let key = heading_keys.get(&(entry.doc, s.range.start)).copied();
                 if let Some(t) = crate::heading_names::title(&s.heading_text, key) {
-                    add(Cow::Owned(t), h.case, (entry.doc, heading_source, Some(i)));
+                    crate::work::lookup(title_counts.len());
+                    let headings = title_counts
+                        .get(&title_key(&t, h.case))
+                        .copied()
+                        .unwrap_or(0);
+                    titles.insert(
+                        (entry.doc, Some(i)),
+                        SectionTitle {
+                            title: t.clone(),
+                            headings,
+                        },
+                    );
+                    // 012 FR-010: a title another heading has is no name.
+                    if headings <= 1 {
+                        add(Cow::Owned(t), h.case, (entry.doc, heading_source, Some(i)));
+                    }
                 }
             }
         }
@@ -1393,6 +1483,9 @@ fn name_tables<'a>(
         }
         has_section.then(|| Box::new(NameRes::new(&vs)))
     };
+    // 012 FR-012: the quiet entries, as written (exact sources) and folded (`ignore` sources).
+    let quiet_exact: BTreeSet<&str> = config.quiet_names.iter().map(String::as_str).collect();
+    let quiet_folded: BTreeSet<String> = config.quiet_names.iter().map(|q| fold_name(q)).collect();
     let mut names: BTreeMap<Cow<'a, str>, Vec<NameCand<'a>>> = BTreeMap::new();
     let mut punct_names: BTreeMap<char, Vec<NameCand<'a>>> = BTreeMap::new();
     for (value, carriers) in &exact {
@@ -1414,6 +1507,8 @@ fn name_tables<'a>(
             carriers: carriers.iter().copied().collect(),
             exact: true,
             res,
+            quiet: quiet_exact.contains(&**value),
+            shown: None,
         };
         let first = leading_token(value);
         if !first.is_empty() {
@@ -1430,11 +1525,14 @@ fn name_tables<'a>(
     for (value, (shown, carriers)) in folded {
         let res = ambiguity(&shown, &value, false, &carriers);
         if let Some(c) = value.chars().next() {
+            let quiet = quiet_folded.contains(&value);
             folded_first.entry(c).or_default().push(NameCand {
                 value: value.into(),
                 carriers: carriers.into_iter().collect(),
                 exact: false,
                 res,
+                quiet,
+                shown: Some(shown.into()),
             });
         }
     }
@@ -1483,6 +1581,7 @@ fn name_tables<'a>(
         membership,
         groups,
         ambiguous_names,
+        titles,
     }
 }
 
@@ -1625,6 +1724,7 @@ impl<'a> MentionIndex<'a> {
             membership,
             groups,
             ambiguous_names,
+            titles,
         } = name_tables(parsed, name_config, &ids, &keys);
         let bindings = crate::bindings::Bindings::new(&numberings, parsed);
         let addresses_only = names.is_empty()
@@ -1654,6 +1754,7 @@ impl<'a> MentionIndex<'a> {
             groups,
             terms,
             ambiguous_names,
+            titles,
             placeholder: format!("<{}>", types.join("|")),
             records: RecordIndex::new(corpus),
             numberings,
@@ -2116,6 +2217,82 @@ impl<'a> MentionIndex<'a> {
     /// The document an address belongs to, if its ID is known (unambiguous).
     fn doc_of(&self, addr: &Address) -> Option<usize> {
         self.ids.get(addr.doc_id()).map(|e| e.doc)
+    }
+
+    /// The candidate item of a document or section address (`None` for an entry or an unknown
+    /// address).
+    fn item_of(&self, addr: &Address) -> Option<Item> {
+        let d = self.doc_of(addr)?;
+        if addr.is_file() {
+            return Some((d, None));
+        }
+        let anchor = addr.anchor()?;
+        let sec = self.parsed.documents[d]
+            .sections
+            .iter()
+            .position(|s| s.anchor.as_str() == anchor)?;
+        Some((d, Some(sec)))
+    }
+
+    /// The name candidates whose value an occurrence with text `text` matched: exact spellings
+    /// equal to it, then folded values equal to its folded form.
+    fn cands_of_text<'s>(&'s self, text: &str) -> impl Iterator<Item = &'s NameCand<'a>> {
+        let token = leading_token(text);
+        let first = text.chars().next();
+        let exact = if token.is_empty() {
+            first.and_then(|c| self.punct_names.get(&c))
+        } else {
+            self.names.get(token)
+        };
+        let folded = fold_name(text);
+        let folded_bucket = folded
+            .chars()
+            .next()
+            .and_then(|c| self.folded_first.get(&c));
+        let text = text.to_string();
+        exact
+            .into_iter()
+            .flatten()
+            .filter(move |c| collapse_ws(&c.value) == text)
+            .chain(
+                folded_bucket
+                    .into_iter()
+                    .flatten()
+                    .filter(move |c| *c.value == folded),
+            )
+    }
+
+    /// 012 FR-011 (research R4): the carried value (as written) and name source of a name
+    /// mention: the value its text matched that its mentioned item carries, an exact spelling
+    /// first, then the first source (in `names` order, the heading source last) through which
+    /// the item carries it.
+    fn carried_of(&self, m: &Mention) -> Option<(String, usize)> {
+        let (d, sec) = self.item_of(&m.target)?;
+        self.cands_of_text(&m.text).find_map(|c| {
+            c.carriers
+                .iter()
+                .find(|&&(cd, _, cs)| cd == d && cs == sec)
+                .map(|&(_, si, _)| (c.shown().to_string(), si))
+        })
+    }
+
+    /// 012 FR-010, FR-013: the title of the anchored section `addr` and its title count, with
+    /// `{ headings = true }`.
+    pub(crate) fn section_title(&self, addr: &Address) -> Option<&SectionTitle> {
+        self.titles.get(&self.item_of(addr)?)
+    }
+
+    /// N: the scanned documents (documents with a usable, unambiguous ID).
+    pub(crate) fn scanned(&self) -> usize {
+        self.ids.len()
+    }
+
+    /// The field of name source `si` as `common_names` and `ambiguous_names` show it.
+    fn source_field(&self, si: usize) -> String {
+        let names = &self.corpus.schema.mentions.names;
+        names
+            .get(si)
+            .map_or_else(|| HEADING_FIELD.to_string(), |n| n.field.clone())
     }
 
     /// The mentioning item for a position in `doc` whose innermost section is `owner`: that
@@ -2744,8 +2921,30 @@ impl<'a> MentionIndex<'a> {
         while i < matched.len() {
             let len = matched[i].0;
             let j = i + matched[i..].iter().take_while(|m| m.0 == len).count();
-            if let Some(file) = self.resolve_names(di, matched[i..j].iter().map(|m| m.1)) {
-                offer(p + len, MentionKind::Name, file);
+            let group = &matched[i..j];
+            // 012 FR-012 (research R4): a length group holding a quiet value competes and
+            // consumes its text, reporting nothing, when it names an item or has a carrier in
+            // scope for this document (ambiguous included); otherwise it is skipped as any.
+            let quiet = group.iter().any(|m| m.1.quiet);
+            if let Some(file) = self.resolve_names(di, group.iter().map(|m| m.1)) {
+                offer_cited(
+                    p + len,
+                    MentionKind::Name,
+                    if quiet {
+                        Cited::Nothing
+                    } else {
+                        Cited::Item(file)
+                    },
+                );
+                break;
+            }
+            if quiet
+                && group
+                    .iter()
+                    .flat_map(|m| &m.1.carriers)
+                    .any(|&(_, si, _)| self.membership.contains(di, si))
+            {
+                offer_cited(p + len, MentionKind::Name, Cited::Nothing);
                 break;
             }
             i = j;
@@ -2767,7 +2966,7 @@ impl<'a> MentionIndex<'a> {
                             // does, and is reported nowhere (no hit, so no marker is used).
                             offer_cited(p + len, MentionKind::Term, Cited::Nothing);
                         } else {
-                            offer(p + len, MentionKind::Term, file);
+                            offer_cited(p + len, MentionKind::Term, Cited::Item(file));
                         }
                         break; // longest first
                     }
@@ -3830,6 +4029,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
             terms: config.terms.clone(),
             names: config.name_fields().map(str::to_string).collect(),
             quiet_terms: config.quiet_terms.clone(),
+            quiet_names: config.quiet_names.clone(),
         },
         graph_findings: crate::impact::dropped_declarations(corpus, &parsed),
         refused: None,
@@ -3840,6 +4040,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         ambiguous_paths: Vec::new(),
         unresolved_paths: Vec::new(),
         common_terms: Vec::new(),
+        common_names: Vec::new(),
     };
     let mut narrow: Vec<Address> = Vec::new();
     for t in req.targets {
@@ -3890,8 +4091,23 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
     // and the terms with an open mention in the scope.
     let mut term_counts: BTreeMap<(String, usize), (BTreeSet<usize>, usize)> = BTreeMap::new();
     let mut terms_in_scope: BTreeSet<(String, usize)> = BTreeSet::new();
+    // 012 FR-011 (research R4): the same per (mentioned item, carried value, name source).
+    let mut name_counts: NameCounts = BTreeMap::new();
+    let mut names_in_scope: BTreeSet<(Address, String, usize)> = BTreeSet::new();
     for (m, di) in everything.mentions {
         let scoped = in_scope(di, &m.source);
+        if m.kind == MentionKind::Name
+            && m.status == MentionStatus::Unlinked
+            && let Some((value, si)) = index.carried_of(&m)
+        {
+            let key = (m.target.clone(), value, si);
+            let (docs, count) = name_counts.entry(key.clone()).or_default();
+            docs.insert(di);
+            *count += 1;
+            if scoped {
+                names_in_scope.insert(key);
+            }
+        }
         if m.kind == MentionKind::Term
             && m.status == MentionStatus::Unlinked
             && let Some(td) = index.doc_of(&m.target)
@@ -3956,6 +4172,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
     }
     result.unresolved_paths = index.unresolved_listing(listed.into_iter());
     result.common_terms = common_terms(&parsed, index.ids.len(), term_counts, &terms_in_scope);
+    result.common_names = common_names(&index, name_counts, &names_in_scope);
     if req.all {
         let by_path: BTreeMap<&RelPath, usize> = parsed
             .documents
@@ -4029,6 +4246,76 @@ fn common_terms(
             .then_with(|| a.term.cmp(&b.term))
     });
     out
+}
+
+/// Per (mentioned item, carried value, name source): the documents with an open name mention
+/// and the mention count (012 FR-011).
+type NameCounts = BTreeMap<(Address, String, usize), (BTreeSet<usize>, usize)>;
+
+/// 012 FR-011 (research R4): the common names among `counts` (whole corpus): D² > N with N the
+/// scanned documents, listed when in `in_scope`, sorted by (D descending, name, mentioned item).
+fn common_names(
+    index: &MentionIndex<'_>,
+    counts: NameCounts,
+    in_scope: &BTreeSet<(Address, String, usize)>,
+) -> Vec<CommonName> {
+    let scanned = index.scanned();
+    let mut out: Vec<CommonName> = counts
+        .into_iter()
+        .filter(|(key, (docs, _))| docs.len() * docs.len() > scanned && in_scope.contains(key))
+        .map(|((names, name, si), (docs, mentions))| CommonName {
+            name,
+            field: index.source_field(si),
+            names,
+            documents: docs.len(),
+            scanned,
+            mentions,
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        b.documents
+            .cmp(&a.documents)
+            .then_with(|| a.name.cmp(&b.name))
+            .then_with(|| a.names.cmp(&b.names))
+    });
+    out
+}
+
+/// 012 FR-012 (research R4): every value a name source carries (field values of the documents
+/// with a usable, unambiguous ID, and the titles FR-010 lets carry a name), as written, each
+/// with whether its source compares it folded (case `ignore`).
+pub fn carried_values(corpus: &Corpus, parsed: &Parsed) -> Vec<(String, bool)> {
+    let index = MentionIndex::new(corpus, parsed);
+    let mut out: Vec<(String, bool)> = index
+        .names
+        .values()
+        .chain(index.punct_names.values())
+        .flatten()
+        .map(|c| (c.value.to_string(), false))
+        .chain(
+            index
+                .folded_first
+                .values()
+                .flatten()
+                .map(|c| (c.shown().to_string(), true)),
+        )
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// 012 FR-012: whether a `quiet_names` entry equals a carried value (as [`carried_values`] gives
+/// them) under that value's case rule.
+pub fn quiet_entry_known(entry: &str, carried: &[(String, bool)]) -> bool {
+    let folded = fold_name(entry);
+    carried.iter().any(|(v, ignore)| {
+        if *ignore {
+            fold_name(v) == folded
+        } else {
+            v == entry
+        }
+    })
 }
 
 /// FR-011 (impact): the unlinked mentions, in other documents, of exactly the addresses in
