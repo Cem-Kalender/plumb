@@ -226,7 +226,7 @@ FR-001–FR-009 and D1–D26; US2 starts only after it passes.
 
 **Goal**: spec FR-010–FR-014. **Independent test**: rows H1–H23. Starts after US1's checkpoint.
 
-- [ ] T016 [P] [US2] Fixture `tests/fixtures/ab012-titles/` (`names = ["code", { headings = true
+- [X] T016 [P] [US2] Fixture `tests/fixtures/ab012-titles/` (`names = ["code", { headings = true
   }]`, heading entry `case` default `exact`; numbering `dec` with `forms` including `heading` and
   register `reg-dec`): the N = 9 documents with usable IDs, pinned: `notes/a.md`…`notes/h.md`
   (`note-a`…`note-h`) and `regs/decisions.md` (`reg-dec`), holding rows H1, H2, H4, H8, H10, H12
@@ -242,9 +242,9 @@ FR-001–FR-009 and D1–D26; US2 starts only after it passes.
   `note-g`, `note-h` and `note-c` holds none), H21 and H22 (the `Night fares`/`Fares` carriers
   and text). Every key citation outside `reg-dec` in prose, never in a defining shape.
   `ab012-titles-errors/` schemas for H15, H16, H18 (expected schema errors by hand).
-- [ ] T017 [P] [US2] `crates/plumb-core/tests/heading_titles.rs`: one test per row H1–H18, H21
+- [X] T017 [P] [US2] `crates/plumb-core/tests/heading_titles.rs`: one test per row H1–H18, H21
   and H22 (H19, H20 in T018, H23 in T018), failing first.
-- [ ] T018 [P] [US2] `crates/plumb/tests/cli_heading_titles.rs`: text and JSON goldens of
+- [X] T018 [P] [US2] `crates/plumb/tests/cli_heading_titles.rs`: text and JSON goldens of
   `plumb mentions` (the `Common name` and `quiet_names` lines), `plumb anchor … --dry-run` with
   `title_name` (H1, H19), narrowing by document (H20), `validate` with `quiet-name.unknown`
   (H17), exit codes of the schema errors; `crates/plumb-related/tests/related_012.rs`

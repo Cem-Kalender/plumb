@@ -123,3 +123,85 @@ fn d25_dismissed_by_containment_excludes_nothing() {
     let r = list(&after, "note-ferry#crossing");
     assert!(quay_entries(&r) >= 1, "{:?} {:?}", r.entries, r.excluded);
 }
+
+/// The `ab012-titles` fixture (012 US2), with `tail` appended to its plumb.toml (`[mentions]` is
+/// its last table).
+fn titles(tail: &str) -> Corpus {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/ab012-titles");
+    let mut toml = std::fs::read_to_string(root.join("plumb.toml")).unwrap();
+    toml.push_str(tail);
+    let mut c = Corpus::new(parse_schema(&toml).unwrap());
+    for dir in ["notes", "regs"] {
+        let mut names: Vec<_> = std::fs::read_dir(root.join(dir))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        for n in names {
+            let text = std::fs::read_to_string(root.join(dir).join(&n)).unwrap();
+            c.insert_file(RelPath::new(&format!("{dir}/{n}")).unwrap(), &text);
+        }
+    }
+    c
+}
+
+/// The documents `item` is paired with in `Signals.mentioned` (either direction).
+fn mentioned_with(c: &Corpus, item: &str) -> Vec<String> {
+    let parsed = c.parse();
+    let ctx = Context::build(c, &parsed);
+    let a = Address::parse(item).unwrap();
+    let mut out: Vec<String> = ctx
+        .signals
+        .mentioned
+        .get(&a)
+        .into_iter()
+        .flatten()
+        .map(|b| b.as_str().to_string())
+        .collect();
+    for (b, set) in &ctx.signals.mentioned {
+        if set.contains(&a) {
+            out.push(b.as_str().to_string());
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// H23 (spec FR-010, FR-012 with 011 FR-002): a title two headings have, once anchored, and a
+/// quiet name make no name mentions, so they exclude no document from `plumb related` (0.1.9: the
+/// name mentions of `Requirements` paired `note-a#requirements` with its 5 notes).
+#[test]
+fn h23_shared_title_and_quiet_name_exclude_nothing() {
+    let c = titles("");
+    let run = anchor(
+        &c,
+        &AnchorRequest {
+            scope: "note-a",
+            heading: "Requirements",
+            ..AnchorRequest::default()
+        },
+    );
+    assert!(run.result.refused.is_none(), "{:?}", run.result.refused);
+    let after = run.plan.apply(&c);
+    let notes = ["note-c", "note-d", "note-e", "note-f", "note-g"];
+    let paired = mentioned_with(&after, "note-a#requirements");
+    assert!(
+        notes.iter().all(|n| !paired.iter().any(|p| p == n)),
+        "{paired:?}"
+    );
+    // H13's setting: `Layout` is quiet, so `note-a#layout` is paired with none of H10's 4.
+    let layout_docs = ["note-d", "note-e", "note-g", "note-h"];
+    let loud = mentioned_with(&titles(""), "note-a#layout");
+    assert!(
+        layout_docs.iter().all(|n| loud.iter().any(|p| p == n)),
+        "{loud:?}"
+    );
+    let quiet = mentioned_with(&titles("quiet_names = [\"Layout\"]\n"), "note-a#layout");
+    assert!(
+        layout_docs.iter().all(|n| !quiet.iter().any(|p| p == n)),
+        "{quiet:?}"
+    );
+    let r = list(&titles("quiet_names = [\"Layout\"]\n"), "note-a#layout");
+    assert_eq!(r.excluded.mentioned, 0, "{:?}", r.excluded);
+}

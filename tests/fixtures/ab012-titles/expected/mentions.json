@@ -1,0 +1,234 @@
+{
+  "scope": {
+    "targets": [],
+    "touched": false,
+    "all": false
+  },
+  "entries": [
+    {
+      "path": "notes/a.md",
+      "line": 8,
+      "column": 5,
+      "source": "note-a",
+      "target": "note-f",
+      "kind": "name",
+      "text": "Harbour",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-a see-also note-f",
+      "marker": "<!-- plumb:mention note-f -->",
+      "notlink_command": "plumb notlink note-a note-f --text Harbour --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/b.md",
+      "line": 9,
+      "column": 5,
+      "source": "note-b",
+      "target": "note-f",
+      "kind": "name",
+      "text": "Harbour",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-b see-also note-f",
+      "marker": "<!-- plumb:mention note-f -->",
+      "notlink_command": "plumb notlink note-b note-f --text Harbour --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/c.md",
+      "line": 8,
+      "column": 5,
+      "source": "note-c",
+      "target": "note-a#retention-periods",
+      "kind": "name",
+      "text": "Retention periods",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-c see-also note-a#retention-periods",
+      "marker": "<!-- plumb:mention note-a#retention-periods -->",
+      "notlink_command": "plumb notlink note-c note-a#retention-periods --text 'Retention periods' --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/c.md",
+      "line": 12,
+      "column": 10,
+      "source": "note-c",
+      "target": "reg-dec#b1",
+      "kind": "key",
+      "text": "B1",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-c see-also reg-dec#b1",
+      "marker": "<!-- plumb:mention reg-dec#b1 -->",
+      "notlink_command": "plumb notlink note-c reg-dec#b1 --text B1 --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/d.md",
+      "line": 10,
+      "column": 5,
+      "source": "note-d",
+      "target": "note-a#layout",
+      "kind": "name",
+      "text": "Layout",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-d see-also note-a#layout",
+      "marker": "<!-- plumb:mention note-a#layout -->",
+      "notlink_command": "plumb notlink note-d note-a#layout --text Layout --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/d.md",
+      "line": 10,
+      "column": 36,
+      "source": "note-d",
+      "target": "note-a#layout",
+      "kind": "name",
+      "text": "Layout",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-d see-also note-a#layout",
+      "marker": "<!-- plumb:mention note-a#layout -->",
+      "notlink_command": "plumb notlink note-d note-a#layout --text Layout --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/e.md",
+      "line": 10,
+      "column": 5,
+      "source": "note-e",
+      "target": "note-a#layout",
+      "kind": "name",
+      "text": "Layout",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-e see-also note-a#layout",
+      "marker": "<!-- plumb:mention note-a#layout -->",
+      "notlink_command": "plumb notlink note-e note-a#layout --text Layout --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/g.md",
+      "line": 10,
+      "column": 5,
+      "source": "note-g",
+      "target": "note-a#layout",
+      "kind": "name",
+      "text": "Layout",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-g see-also note-a#layout",
+      "marker": "<!-- plumb:mention note-a#layout -->",
+      "notlink_command": "plumb notlink note-g note-a#layout --text Layout --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/g.md",
+      "line": 12,
+      "column": 5,
+      "source": "note-g",
+      "target": "note-f",
+      "kind": "name",
+      "text": "Harbour",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-g see-also note-f",
+      "marker": "<!-- plumb:mention note-f -->",
+      "notlink_command": "plumb notlink note-g note-f --text Harbour --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/h.md",
+      "line": 8,
+      "column": 5,
+      "source": "note-h",
+      "target": "note-a#layout",
+      "kind": "name",
+      "text": "Layout",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-h see-also note-a#layout",
+      "marker": "<!-- plumb:mention note-a#layout -->",
+      "notlink_command": "plumb notlink note-h note-a#layout --text Layout --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/h.md",
+      "line": 10,
+      "column": 5,
+      "source": "note-h",
+      "target": "note-f",
+      "kind": "name",
+      "text": "Harbour",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-h see-also note-f",
+      "marker": "<!-- plumb:mention note-f -->",
+      "notlink_command": "plumb notlink note-h note-f --text Harbour --reason '<why it is not a link>'"
+    },
+    {
+      "path": "notes/h.md",
+      "line": 12,
+      "column": 5,
+      "source": "note-h",
+      "target": "note-a#scope",
+      "kind": "name",
+      "text": "Scope",
+      "status": "unlinked",
+      "ref_type": "see-also",
+      "link_command": "plumb link note-h see-also note-a#scope",
+      "marker": "<!-- plumb:mention note-a#scope -->",
+      "notlink_command": "plumb notlink note-h note-a#scope --text Scope --reason '<why it is not a link>'"
+    }
+  ],
+  "unused_markers": [],
+  "ambiguous_names": [
+    {
+      "name": "Ferry",
+      "field": "#heading",
+      "documents": [],
+      "sections": [
+        "note-a#ferry"
+      ]
+    },
+    {
+      "name": "Ferry",
+      "field": "code",
+      "documents": [
+        "note-b"
+      ]
+    }
+  ],
+  "counts": {
+    "unlinked": 12,
+    "linked": 0,
+    "marked": 0,
+    "dismissed": 0,
+    "undefined": 0,
+    "undefined_dismissed": 0
+  },
+  "config": {
+    "addresses": "see-also",
+    "terms": null,
+    "names": [
+      "code"
+    ]
+  },
+  "graph_findings": 0,
+  "refused": null,
+  "unused_notlinks": [],
+  "notlinks_problems": [],
+  "undefined": [],
+  "ambiguous_keys": [],
+  "common_names": [
+    {
+      "name": "Harbour",
+      "field": "code",
+      "names": "note-f",
+      "documents": 4,
+      "scanned": 9,
+      "mentions": 4
+    },
+    {
+      "name": "Layout",
+      "field": "#heading",
+      "names": "note-a#layout",
+      "documents": 4,
+      "scanned": 9,
+      "mentions": 5
+    }
+  ]
+}

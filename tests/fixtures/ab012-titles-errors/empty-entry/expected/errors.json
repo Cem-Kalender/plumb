@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "mentions.quiet_names",
+    "code": "invalid-value",
+    "message": "must not contain an entry that is empty after whitespace collapsing: list carried name values only",
+    "cwd": null,
+    "resolved": null
+  }
+]
