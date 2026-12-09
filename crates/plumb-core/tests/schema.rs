@@ -137,7 +137,12 @@ fn example_schema_matches_contract() {
 /// Fixture schemas (relative to `tests/fixtures`) that deliberately do not extend the example
 /// schema, with the reason. Each must exist and must really deviate (checked below), so this
 /// list cannot hide drift or go stale.
-const DELIBERATE_DEVIATIONS: [(&str, &str); 13] = [
+const DELIBERATE_DEVIATIONS: [(&str, &str); 14] = [
+    (
+        "ab012-paths/plumb.toml",
+        "the example schema whose `[corpus] exclude` names `ROWS.md` instead of `README.md`: the \
+         fixture's `README.md` is the corpus file of `doc-root` (012 US4, rows PA10-PA12)",
+    ),
     (
         "view-nist/plumb.toml",
         "a copy of nist-slice's schema plus `[view]` (004 T009)",

@@ -9,7 +9,21 @@ use std::path::{Path, PathBuf};
 use plumb_core::Corpus;
 use plumb_core::lockfile::read_lock;
 use plumb_core::model::RelPath;
-use plumb_core::schema::parse_schema;
+use plumb_core::schema::{Schema, parse_schema};
+use plumb_core::scope::CorpusPatterns;
+
+/// Whether discovery loads the fixture file `rel`: a `.md` file the schema's `[corpus]`
+/// patterns contain (as the CLI's discovery), and never under `drafts/`; when the patterns do not
+/// compile (schema-error fixtures), every `.md` file except `README.md`.
+pub fn discovered(schema: &Schema, rel: &str) -> bool {
+    if !rel.ends_with(".md") || rel.starts_with("drafts/") {
+        return false;
+    }
+    match CorpusPatterns::compile(&schema.corpus) {
+        Ok(p) => p.contains(rel),
+        Err(_) => rel != "README.md",
+    }
+}
 
 /// `tests/fixtures/<name>` at the repository root.
 pub fn fixture_dir(name: &str) -> PathBuf {
@@ -45,7 +59,7 @@ pub fn load_fixture(name: &str) -> Corpus {
     walk(&root, &root, &mut files);
     files.sort();
     for rel in files {
-        if !rel.ends_with(".md") || rel == "README.md" || rel.starts_with("drafts/") {
+        if !discovered(&corpus.schema, &rel) {
             continue;
         }
         let text = fs::read_to_string(root.join(&rel)).unwrap();
@@ -101,7 +115,7 @@ pub fn corpus_from_files(files: &std::collections::BTreeMap<String, String>) -> 
     let schema = parse_schema(&files["plumb.toml"]).unwrap();
     let mut corpus = Corpus::new(schema);
     for (rel, text) in files {
-        if rel.ends_with(".md") && rel != "README.md" && !rel.starts_with("drafts/") {
+        if discovered(&corpus.schema, rel) {
             corpus.insert_file(RelPath::new(rel).unwrap(), text);
         }
     }
@@ -159,7 +173,7 @@ pub fn corpora_with_schema() -> Vec<(String, Corpus)> {
         walk(&root, &root, &mut files);
         files.sort();
         for f in files {
-            if !f.ends_with(".md") || f == "README.md" || f.starts_with("drafts/") {
+            if !discovered(&corpus.schema, &f) {
                 continue;
             }
             // Nested fixture directories are their own corpora.

@@ -15,6 +15,15 @@ ab012-keys note-other 5b96a6011aaaa371
 ab012-keys note-plan c5287941a7839865
 ab012-keys note-trace 6f9d4f830ae6fdc9
 ab012-keys reg-dec 26bfbed43cd617a9
+ab012-paths agent-root 7bfbbe41f7f8105b
+ab012-paths agent-svc 12d59eb5e25b26da
+ab012-paths dep-readme cda3d0455822ba60
+ab012-paths dep-readme#steps 15d23aaba87d82b6
+ab012-paths dep-runbook 5d62ba208a14c716
+ab012-paths doc-ops e6c9e1e00e897fe6
+ab012-paths doc-root e2601b34210d488b
+ab012-paths note-ferry a6e9674dced19850
+ab012-paths svc-guide ca2d9a62022f516f
 ab012-titles note-a 1a1079b3cef45f58
 ab012-titles note-a#ferry c4df00055cbc6d2e
 ab012-titles note-a#layout 9cc631e81fa38241

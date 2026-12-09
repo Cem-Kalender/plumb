@@ -368,7 +368,7 @@ it passes.
 **Goal**: spec FR-030–FR-034. **Independent test**: rows PA1–PA22. Starts after US3's
 checkpoint.
 
-- [ ] T029 [P] [US4] Fixture `tests/fixtures/ab012-paths/` (`CLAUDE.md` with ID `agent-root`,
+- [X] T029 [P] [US4] Fixture `tests/fixtures/ab012-paths/` (`CLAUDE.md` with ID `agent-root`,
   `svc/CLAUDE.md` with `agent-svc`, `svc/guide.md` `svc-guide`, `docs/ops.md` `doc-ops` with the
   PA10–PA15 table rows, `README.md` `doc-root`, `deploy/README.md` `dep-readme` with `## Steps`
   anchored, `deploy/runbook.md` `dep-runbook`, `notes/ferry.md` `note-ferry`; variants: a
@@ -376,11 +376,11 @@ checkpoint.
   `entries = true` for PA14, `unresolved_paths = "finding"` for PA17, `docs/ops.md` with PA10's
   row as its only path for PA22), `expected/mentions.json` by hand, the row map in `ROWS.md`
   (excluded by `plumb.toml`; the fixture's own `README.md` is `doc-root`'s file).
-- [ ] T030 [P] [US4] `crates/plumb-core/tests/path_candidates.rs`: one test per row PA1–PA19
+- [X] T030 [P] [US4] `crates/plumb-core/tests/path_candidates.rs`: one test per row PA1–PA19
   (PA20, PA21 in T031, PA22 in T031), failing first; `crates/plumb-core/src/parse/markdown.rs`
   unit tests pinning the source range pulldown-cmark reports for a row with cells beyond the
   header count and for a marker after the closing `|` (research R7).
-- [ ] T031 [P] [US4] `crates/plumb/tests/cli_paths_012.rs`: `plumb mentions` text and JSON
+- [X] T031 [P] [US4] `crates/plumb/tests/cli_paths_012.rs`: `plumb mentions` text and JSON
   goldens (the `another reading names …` line, the `Marker … names no file` line), the
   `--review` line of PA1 with `other_candidates`, `validate` and `lock` for PA13/PA17, the
   post-edit hook for `docs/ops.md` (PA20) and `svc/guide.md` (PA21);

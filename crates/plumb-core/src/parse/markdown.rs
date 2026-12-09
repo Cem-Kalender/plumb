@@ -1644,4 +1644,65 @@ mod tests {
         let p = parse("# T\n\n---\nid: a\n---\n");
         assert!(p.frontmatter.is_none());
     }
+
+    /// 012 research R7 (T030): the source ranges pulldown-cmark reports for a table row with
+    /// text after its last cell. The row's range runs to the end of its line (the comment after
+    /// the closing `|` included), the last emitted cell ends before that `|`, and cells beyond
+    /// the header's count are not emitted: what follows the last emitted cell is the excess.
+    #[test]
+    fn table_row_ranges_with_text_after_the_last_cell() {
+        let src = "| a | b |\n|---|---|\n| x | y | <!-- plumb:see-also n -->\n| p | q | z | w\n";
+        let mut rows: Vec<Range<usize>> = Vec::new();
+        let mut cells: Vec<Vec<Range<usize>>> = Vec::new();
+        for (e, r) in Parser::new_ext(src, options()).into_offset_iter() {
+            match e {
+                Event::Start(Tag::TableHead | Tag::TableRow) => cells.push(Vec::new()),
+                Event::End(TagEnd::TableHead | TagEnd::TableRow) => rows.push(r),
+                Event::End(TagEnd::TableCell) => cells.last_mut().unwrap().push(r),
+                _ => {}
+            }
+        }
+        assert_eq!(rows.len(), 3);
+        // The second row: `| x | y | <!-- … -->`, its line break included.
+        assert_eq!(
+            &src[rows[1].clone()],
+            "| x | y | <!-- plumb:see-also n -->\n"
+        );
+        let last = cells[1].last().unwrap();
+        assert_eq!(cells[1].len(), 2);
+        assert_eq!(&src[last.end..rows[1].end], "| <!-- plumb:see-also n -->\n");
+        // The third row: two cells beyond the header's count are not emitted.
+        assert_eq!(cells[2].len(), 2);
+        let last = cells[2].last().unwrap();
+        assert_eq!(&src[last.end..rows[2].end], "| z | w\n");
+    }
+
+    /// 012 FR-032: a plumb comment after a table row's last cell belongs to the row as if
+    /// written at the end of its last cell: a mention marker is an inline marker of the row's
+    /// block, a reference marker an inline reference at its offset (an entry's reference or
+    /// `marker.misplaced` in document assembly); a comment in a code span there is content.
+    #[test]
+    fn plumb_comments_after_a_table_row() {
+        let src = "| a | b |\n|---|---|\n| x | y | <!-- plumb:mention n -->\n| p | q | <!-- plumb:see-also m -->\n| r | s | `<!-- plumb:mention k -->`\n";
+        let p = parse(src);
+        let rows: Vec<&TextBlock> = p
+            .text_blocks
+            .iter()
+            .filter(|b| b.form == BlockForm::TableRow { header: false })
+            .collect();
+        assert_eq!(rows.len(), 3);
+        let targets: Vec<Vec<&str>> = rows
+            .iter()
+            .map(|b| b.inline_markers.iter().map(|m| m.target.as_str()).collect())
+            .collect();
+        assert_eq!(targets, [vec!["n"], vec![], vec![]]);
+        assert_eq!(rows[0].inline_markers[0].line, 3);
+        let refs: Vec<(&str, &str, u32)> = p
+            .inline_refs
+            .iter()
+            .map(|r| (r.ref_type.as_str(), r.target.as_str(), r.line))
+            .collect();
+        assert_eq!(refs, [("see-also", "m", 4)]);
+        assert_eq!(issues(&p), []);
+    }
 }

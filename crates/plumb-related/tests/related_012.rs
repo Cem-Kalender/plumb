@@ -1,4 +1,5 @@
-//! 012 T010 (US1; spec FR-002, rows D13 and D25): records by containment and `plumb related` on
+//! 012 T010 (US1; spec FR-002, rows D13 and D25; later stories add H23, K18, K23 and PA22):
+//! records by containment and `plumb related` on
 //! `tests/fixtures/ab012-anchor` with `note-quay` sharing rare words with `## Crossing` (its
 //! line 7 rewritten). Written by hand from the spec table; plumb-core cannot depend on
 //! plumb-related, so the rows live here.
@@ -289,4 +290,67 @@ fn k23_local_label_excludes_no_pair() {
             .iter()
             .any(|p| p == "reg-dec")
     );
+}
+
+/// The `ab012-paths` fixture (012 US4), loaded as discovery loads it (its `[corpus]` patterns:
+/// `ROWS.md` excluded, `README.md` in the corpus), with `edits` applied as (path, from, to), each
+/// `from` occurring exactly once.
+fn paths(edits: &[(&str, &str, &str)]) -> Corpus {
+    fn walk(dir: &Path, rel: &str, out: &mut Vec<String>) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let e = e.unwrap();
+            let name = e.file_name().into_string().unwrap();
+            let r = if rel.is_empty() {
+                name.clone()
+            } else {
+                format!("{rel}/{name}")
+            };
+            if e.path().is_dir() {
+                walk(&e.path(), &r, out);
+            } else {
+                out.push(r);
+            }
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/ab012-paths");
+    let schema = parse_schema(&std::fs::read_to_string(root.join("plumb.toml")).unwrap()).unwrap();
+    let patterns = plumb_core::scope::CorpusPatterns::compile(&schema.corpus).unwrap();
+    let mut c = Corpus::new(schema);
+    let mut files = Vec::new();
+    walk(&root, "", &mut files);
+    files.sort();
+    for path in files {
+        if !path.ends_with(".md") || !patterns.contains(&path) {
+            continue;
+        }
+        let mut text = std::fs::read_to_string(root.join(&path)).unwrap();
+        for (p, from, to) in edits {
+            if *p == path {
+                assert_eq!(text.matches(from).count(), 1, "{p}: {from:?}");
+                text = text.replacen(from, to, 1);
+            }
+        }
+        c.insert_file(RelPath::new(&path).unwrap(), &text);
+    }
+    c
+}
+
+/// PA22 (spec FR-031, FR-061 with 011 FR-001): with PA10's row as the only path of `doc-ops`,
+/// the marked mention of the selected suffix match pairs `doc-ops` with `dep-readme`, not with
+/// `doc-root` (0.1.9: the unlinked mention of `doc-root`); `other_candidates` adds no pair
+/// (`svc-guide`'s `CLAUDE.md` lists `agent-root`, which only its `/CLAUDE.md` mention pairs).
+#[test]
+fn pa22_selected_suffix_match_moves_the_pair() {
+    let c = paths(&[(
+        "docs/ops.md",
+        "When a release fails, open `runbook.md`. <!-- plumb:mention dep-runbook -->\n\n",
+        "",
+    )]);
+    assert_eq!(mentioned_with(&c, "doc-ops"), ["dep-readme"]);
+    let without_root = paths(&[(
+        "svc/guide.md",
+        "The repository rules are in `/CLAUDE.md`.\n\n",
+        "",
+    )]);
+    assert_eq!(mentioned_with(&without_root, "svc-guide"), ["agent-svc"]);
 }
