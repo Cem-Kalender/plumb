@@ -82,21 +82,24 @@ conflicts. After a union merge, run `plumb ack --normalize`, `plumb escalate --n
 
 ## plumb's own CI
 
-The plumb repository's `.github/workflows/ci.yml` runs formatting, clippy and the tests on
-Linux, macOS and Windows, the JSON Schema drift check (`--features json-schema`), a build of
-every benchmark (`cargo bench --workspace --no-run`), and, on pull requests, the
-instruction-count benchmark gate: gungraun benchmarks of the merge base and of the pull request
-in one Linux job, failing on a regression above 3% of instructions per benchmark, plus the MCP
-round-trip budget (`tools/call status` under 2 s on the 2,000-file corpus;
-[benchmarks.md](benchmarks.md)). The CLI test suite needs neither the plugin nor an MCP client
-(002 FR-047). `.github/workflows/release.yml` builds the release
+The plumb repository's `.github/workflows/ci.yml` runs on every pull request and push to `main`,
+all jobs in parallel: fmt and clippy (all features; Linux and Windows); the tests with nextest
+and all features (Linux; Windows without the OS-independent heavy property tests) plus the doc
+tests; the instruction-count merge gate (the essential gungraun cases on ~200-file corpora,
+compared with the baseline stored by the last push to `main`, failing on a regression above 3%
+of instructions per benchmark; [benchmarks.md](benchmarks.md)); and a smoke job that builds
+`plumb` without LTO and runs the main commands and one MCP round trip on generated 2,000-file
+corpora, reporting their wall clock with a warning above four times the budget, never failing
+on time. The CLI test suite needs neither the plugin nor an MCP client (002 FR-047).
+`.github/workflows/nightly.yml` runs the full suite on macOS and Windows, every browser suite and
+the remaining benchmarks at full size. `.github/workflows/release.yml` builds the release
 binaries.
 
 The `browser` job runs the browser tests of the page `plumb view` writes
-([tests/browser/README.md](../tests/browser/README.md)): the `build` job builds `plumb` and
-`plumb-fixtures` in release mode and passes them on as an artifact; the `browser` job installs
-the pinned `puppeteer-core` with `npm ci` in `tests/browser`, gives the runner's installed Google
-Chrome as `PLUMB_CHROME` and runs `node run.mjs` (every suite, laptop and phone viewports). The
-frame-time bounds are the relaxed ones (`PLUMB_REFERENCE_HW` is not set on shared runners).
-Screenshots of a failing run are kept as the `browser-screenshots` artifact. These tests are
-not part of `cargo test`.
+([tests/browser/README.md](../tests/browser/README.md)) only when the view, its tests or the
+workflow changed: the smoke job's build of `plumb` and `plumb-fixtures` is passed on as an
+artifact; three shards install the pinned `puppeteer-core` with `npm ci` in `tests/browser`, give
+the runner's installed Google Chrome as `PLUMB_CHROME` and run their suites (`perf` and the
+generated 2,000-file view nightly only). The frame-time bounds are the relaxed ones
+(`PLUMB_REFERENCE_HW` is not set on shared runners). Screenshots of a failing run are kept as an
+artifact. These tests are not part of `cargo test`.

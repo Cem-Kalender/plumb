@@ -3,7 +3,8 @@
 //   PLUMB_BIN=<plumb binary> PLUMB_CHROME=<Chrome binary> node run.mjs [suite ...]
 //
 // Optional: PLUMB_FIXTURES_BIN (the `plumb-fixtures` binary; default: next to PLUMB_BIN),
-// PLUMB_SHOTS (a directory for screenshots), PLUMB_REFERENCE_HW=1 (strict frame-time bounds).
+// PLUMB_SHOTS (a directory for screenshots), PLUMB_REFERENCE_HW=1 (strict frame-time bounds),
+// PLUMB_LARGE=0 (`ui` leaves out the generated 2,000-file view; CI pull requests).
 //
 // Builds the view files of the test corpora into a temporary directory, launches headless Chrome
 // with scrollbars shown, and runs every suite module of this directory (or the named ones). A
@@ -223,7 +224,7 @@ for (const v of viewports) {
   await page.close();
 }
 
-const ctx = { browser, viewports, check, sleep, shot, newPage, view: buildView, corpora: Object.keys(corpora), tmp, repo, referenceHw: process.env.PLUMB_REFERENCE_HW === '1' };
+const ctx = { browser, viewports, check, sleep, shot, newPage, view: buildView, corpora: Object.keys(corpora), tmp, repo, referenceHw: process.env.PLUMB_REFERENCE_HW === '1', large: process.env.PLUMB_LARGE !== '0' };
 try {
   if (suites.length === 0) console.log('run.mjs: no suite modules found');
   for (const s of suites) {

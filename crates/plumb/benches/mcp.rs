@@ -7,7 +7,8 @@
 //! (m) cold: process start, `initialize`, `tools/call status`, end of input.
 //!
 //! Budget: < 2 s per round trip. Before criterion runs, the median of 5 warm round trips is
-//! checked against the budget and the benchmark fails above it, so CI (`bench-gate`) enforces it.
+//! checked against the budget and the benchmark fails above it. A local wall-clock benchmark;
+//! CI's `smoke` job times one cold round trip instead and never fails on time (Principle VI).
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
