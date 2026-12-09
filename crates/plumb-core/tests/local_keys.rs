@@ -568,3 +568,26 @@ fn k24_impact_and_requirements_mentions() {
         "{all:?}"
     );
 }
+
+/// K11 within a document (FR-022, FR-023): a binding of one anchored section of `note-plan`
+/// makes the `B1` inside it a key mention; the label still holds elsewhere in the document, and
+/// `occurrences` counts only the occurrences that are no citation.
+#[test]
+fn k11_binds_wins_inside_a_bound_section() {
+    let c = Fx::base()
+        .append(
+            "notes/plan.md",
+            "\n## Later\n<!-- plumb:anchor later -->\n\nB1 again.\n",
+        )
+        .dec("binds = [\"doc:note-plan#later\"]\n")
+        .corpus();
+    let r = run(&c);
+    assert_eq!(
+        keys_in(&r, "notes/plan.md"),
+        [key(13, 20, "B2"), key(18, 1, "B1")]
+    );
+    assert_eq!(
+        local_keys_of(&r, "notes/plan.md"),
+        [local("notes/plan.md", "note-plan", "B1", 8, 2)]
+    );
+}

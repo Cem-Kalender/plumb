@@ -24,8 +24,8 @@
 //!
 //! Elements are matched by list and place, in after-write coordinates (a line of the anchored
 //! file at or below the marker line is one more before the write): (path, line, column) for
-//! occurrences, (path, line, target) and the order on the line for unused markers, the whole
-//! element for ambiguous keys and names and records. A pair at one place that differs in any
+//! occurrences, (path, line, target) and the order on the line for unused markers, (path, key)
+//! for local keys (US3), the whole element for ambiguous keys and names and records. A pair at one place that differs in any
 //! member is `changed`, a move when its only differing members are `source` and the commands
 //! built from it.
 
@@ -36,8 +36,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::mentions::{
-    AmbiguousKey, AmbiguousName, AmbiguousPath, DocPart, Mention, MentionIndex, MentionStatus,
-    UndefinedCitation, UnresolvedPath, UnusedMarker,
+    AmbiguousKey, AmbiguousName, AmbiguousPath, DocPart, LocalKey, Mention, MentionIndex,
+    MentionStatus, UndefinedCitation, UnresolvedPath, UnusedMarker,
 };
 use crate::model::{Address, RelPath};
 use crate::notlinks::UnusedNotlink;
@@ -53,6 +53,7 @@ pub enum MentionList {
     AmbiguousNames,
     AmbiguousPaths,
     Entries,
+    LocalKeys,
     Undefined,
     UnresolvedPaths,
     UnusedMarkers,
@@ -66,6 +67,7 @@ impl MentionList {
             MentionList::AmbiguousNames => "ambiguous_names",
             MentionList::AmbiguousPaths => "ambiguous_paths",
             MentionList::Entries => "entries",
+            MentionList::LocalKeys => "local_keys",
             MentionList::Undefined => "undefined",
             MentionList::UnresolvedPaths => "unresolved_paths",
             MentionList::UnusedMarkers => "unused_markers",
@@ -87,6 +89,7 @@ pub enum MentionElement {
     AmbiguousName(AmbiguousName),
     UnusedMarker(UnusedMarker),
     UnusedNotlink(UnusedNotlink),
+    LocalKey(LocalKey),
 }
 
 /// data-model.md `ChangedElement`: an element added or removed, tagged with its list.
@@ -154,6 +157,7 @@ impl MentionElement {
             MentionElement::UnresolvedPath(u) => Some((&u.path, &mut u.line)),
             MentionElement::AmbiguousPath(a) => Some((&a.path, &mut a.line)),
             MentionElement::UnusedMarker(u) => Some((&u.path, &mut u.line)),
+            MentionElement::LocalKey(k) => Some((&k.path, &mut k.line)),
             _ => None,
         }
     }
@@ -177,6 +181,9 @@ impl MentionElement {
             (E::AmbiguousName(a), E::AmbiguousName(b)) => a.cmp(b),
             (E::UnusedMarker(a), E::UnusedMarker(b)) => a.cmp(b),
             (E::UnusedNotlink(a), E::UnusedNotlink(b)) => a.cmp(b),
+            (E::LocalKey(a), E::LocalKey(b)) => {
+                (&a.path, a.line, &a.key).cmp(&(&b.path, b.line, &b.key))
+            }
             _ => Ordering::Equal,
         }
     }
@@ -216,6 +223,8 @@ enum Place {
     /// An unused marker: (path, line, target), and its order among those markers on the line
     /// (source order).
     Marker(RelPath, u32, String, usize),
+    /// 012 US3: a local key: (path, key).
+    Key(RelPath, String),
     /// The whole element (ambiguous keys and names, unused records).
     Whole(String),
 }
@@ -246,6 +255,7 @@ fn parts(index: &MentionIndex<'_>, docs: &BTreeSet<usize>) -> Parts {
             ambiguous_keys,
             unused_markers,
             used_records,
+            local_keys,
         } = index.doc_part(di);
         let el = &mut out.elements;
         el.extend(
@@ -279,6 +289,11 @@ fn parts(index: &MentionIndex<'_>, docs: &BTreeSet<usize>) -> Parts {
                 at,
             )
         }));
+        el.extend(
+            local_keys
+                .into_iter()
+                .map(|k| (MentionList::LocalKeys, MentionElement::LocalKey(k), 0)),
+        );
         out.ambiguous_keys.extend(ambiguous_keys);
         out.used_records.extend(used_records);
     }
@@ -308,6 +323,7 @@ fn keyed(
             MentionElement::UnusedMarker(u) => {
                 Place::Marker(u.path.clone(), u.line, u.target.clone(), 0)
             }
+            MentionElement::LocalKey(k) => Place::Key(k.path.clone(), k.key.clone()),
             other => Place::Whole(other.to_value().to_string()),
         };
         placed.push((list, place, e, at));

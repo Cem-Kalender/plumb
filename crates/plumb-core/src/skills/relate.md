@@ -2,10 +2,10 @@
 
 {{preamble}}
 
-Use this skill to connect the documents of a knowledge base: when a document is new, when text
-names another document without a reference, after importing material, and to find gaps. plumb
-never infers a relation. Every reference is a decision you declare; plumb then keeps both sides
-consistent. For relations the text does not state, follow `plumb skill discover`.
+Use this skill to connect documents: when a document is new, when text names another without
+a reference, after an import, and to find gaps. plumb never infers a relation. Every reference
+is a decision you declare; plumb then keeps both sides consistent. For relations the text does
+not state, follow `plumb skill discover`.
 
 ## Hard or soft
 
@@ -59,8 +59,8 @@ Delete `review.jsonl` once it is applied; it is not part of the knowledge base.
 Without configuration, plumb finds IDs, section addresses and corpus file paths in code spans
 and links. Where documents cite each other by name, by a section title, by a defined term or by
 a numbered key, add what applies to `plumb.toml` (one `[mentions]` table holds all its keys),
-then run `plumb validate` (exit 3 names a wrong key), `plumb mentions` to decide the new
-mentions, and `plumb plugin` or `plumb guide` again, so the repository's own skill describes them.
+then run `plumb validate` (exit 3 names a wrong key), `plumb mentions`, and `plumb plugin` or
+`plumb guide` again, so the repository's own skill describes them.
 
 ```toml
 [mentions]
@@ -68,7 +68,7 @@ addresses = "see-also"   # reference type suggested for ID, name, key and path m
 names = ["code"]         # fields whose values name their document
 terms = "see-also"       # find defined terms; the suggested reference type
 path_roots = [
-  { dir = "services/payments", description = "Payments sub-project; its files write paths relative to it." },
+  { dir = "services/payments", description = "Payments sub-project." },
 ]
 
 [terms]
@@ -88,7 +88,9 @@ registers = ["docs-rules"]
   (`defines: [late fee]`); the term elsewhere, in any case, mentions that document.
 - `[numberings.<name>]`: a register defines numbered keys that other files cite. `pattern` is
   the key, `registers` the IDs of the documents that define keys: a table row, list item or
-  heading that starts with the key. A cited key no register defines is listed as undefined.
+  heading that starts with the key. A cited key no register defines is listed as undefined. In
+  a non-register document, a key starting such a row, item or heading is its own label, no
+  citation (`local_keys`); `binds` makes it one.
 - `binds` in `[numberings.<name>]`: where several numberings match a key, the regions (globs,
   `type:<doc_type>`, `doc:<id>`, `doc:<id>#<anchor>`) in which this numbering's keys are meant
   (`binds = ["doc:procedure-intake"]`); the nearest binding wins. `ambiguous = "finding"` makes
@@ -109,8 +111,7 @@ registers = ["docs-rules"]
 - `plumb coverage --from <type> --to <type>` lists the documents of the first type whose hard
   references lead, directly or through other documents, to no document of the second type; with
   `--direction downstream`, the ones that no document of the second type depends on (for example
-  rules that no procedure implements). Use it for knowledge-base-wide questions instead of many
-  `plumb impact` calls.
+  rules that no procedure implements). It replaces many `plumb impact` calls.
 - `plumb ref-profile` shows, per reference type, which (source type → target type) pairs occur,
   with counts and examples, and suggests constraints. Look for pairs that should not exist and
   propose the suggested constraints to the user; plumb never adds them.

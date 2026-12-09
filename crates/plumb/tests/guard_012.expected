@@ -103,3 +103,4 @@ run	resolution-paths	requirements agent-billing	US4	(d) other_candidates on serv
 run	resolution-paths	requirements doc-billing-invoicing	US4	(d) other_candidates on services/billing/docs/guide/invoicing.md:11:9, services/billing/docs/guide/invoicing.md:18:17, services/billing/docs/guide/invoicing.md:19:11, services/billing/docs/guide/invoicing.md:21:29, services/billing/docs/guide/invoicing.md:38:43, services/billing/docs/guide/invoicing.md:22:24
 checked-in	US1
 checked-in	US2
+checked-in	US3

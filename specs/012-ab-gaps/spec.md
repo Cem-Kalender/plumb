@@ -514,8 +514,15 @@ entry restores every citation; the opposite error cost the trial over 130 reject
   (scope, binding or register, 006/008) and matches K: `path`, `document` (ID), `key` (as written
   at its first defining block), `line` (that block's line), `numberings` (those numberings'
   names, sorted), `occurrences` (the occurrences of K in the document, defining ones included);
-  sorted by (`path`, `line`, `key`). Text: one line per element, then one line saying how to cite
-  the register there instead (bind the document in the numbering's `binds`).
+  sorted by (`path`, `line`, `key`). A label changes a result only where FR-021 applies: an
+  occurrence inside a region a matching numbering binds is a citation (FR-022) and is not
+  counted, so `occurrences` counts the occurrences that are no citation, and a numbering that
+  only binds a region of the document (not in its scope, no register) reads its keys there only
+  by the binding rule, so it is never listed (build review 012-us3: K11 and K22's `binds`
+  variants list nothing; the rows are unchanged). Text: one line per element, then one line
+  saying how to cite the register there instead (bind the document in the numbering's `binds`);
+  one occurrence reads "1 occurrence not read as a citation of <numberings>", several "<n>
+  occurrences not read as citations of <numberings>", the names joined by ", ".
 - **FR-024** One rule everywhere: the scanner applies FR-021, so validation's strict findings
   (`citation.undefined`, `citation.ambiguous`), `status` counts, the hooks, `impact` and
   `requirements` mentions, `related` vocabulary, `view` and matched ranges agree.

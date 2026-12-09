@@ -136,7 +136,9 @@ a `[mentions] names` source carries, or remove the entry"), `suggestion` the clo
 ### `LocalLabel` (index; spec FR-020, research R5)
 
 (document, numbering, folded key) → key as written at its first defining block, that block's
-line. Only for documents that are a register of no numbering and numberings that apply there.
+line. Only for documents that are a register of no numbering and numberings with the document
+in their scope (a numbering that only binds a region of the document reads its keys there by the
+binding rule, FR-022, so it has no labels there).
 
 ### `LocalKey` (`MentionsResult.local_keys`, FR-023)
 
@@ -146,8 +148,8 @@ line. Only for documents that are a register of no numbering and numberings that
 | `document` | String | its ID |
 | `key` | String | as written at the first defining block |
 | `line` | u32 | that block's line |
-| `numberings` | [String] | names of the applying numberings that match it, sorted |
-| `occurrences` | usize | occurrences in the document, defining ones included |
+| `numberings` | [String] | names of the applying numberings whose label it is, sorted |
+| `occurrences` | usize | occurrences in the document that are no citation (FR-021), defining ones included; one inside a region a matching numbering binds is a citation (FR-022) and not counted |
 
 Sorted by (`path`, `line`, `key`); narrowed by mentioning document; omitted when empty.
 

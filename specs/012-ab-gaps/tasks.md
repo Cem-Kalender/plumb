@@ -311,7 +311,7 @@ FR-010–FR-014 and H1–H24; US3 starts only after it passes.
 
 **Goal**: spec FR-020–FR-025. **Independent test**: rows K1–K24. Starts after US2's checkpoint.
 
-- [ ] T023 [P] [US3] Fixture `tests/fixtures/ab012-keys/` (numbering `dec` (`B[1-9][0-9]*`) with
+- [X] T023 [P] [US3] Fixture `tests/fixtures/ab012-keys/` (numbering `dec` (`B[1-9][0-9]*`) with
   `reg-dec`, numbering `opt` (`O[1-9]`) with its register `notes/opts.md` (`note-opts`, K10,
   holding "- B1. …"), `notes/plan.md` (K1, K2), `notes/log.md` (K3), `notes/options.md` (K4),
   `notes/other.md` (K15, K19), `notes/trace.md` (K22's trace matrix) with the K-row blocks),
@@ -321,20 +321,20 @@ FR-010–FR-014 and H1–H24; US3 starts only after it passes.
   (`undefined`/`ambiguous = "finding"`), K14 (`case = "ignore"`, K1's item replaced by
   "- b1. …"), K16 (`scope`), K20 (`code_spans`), K23 (`note-plan` without "see B2"); K24 on
   the base; `README.md` locating each row, excluded by `plumb.toml`.
-- [ ] T024 [P] [US3] `crates/plumb-core/tests/local_keys.rs`: one test per row K1–K17, K19, K20,
+- [X] T024 [P] [US3] `crates/plumb-core/tests/local_keys.rs`: one test per row K1–K17, K19, K20,
   K22, K24 (K24 through the `mentions` of `impact::impact` and
   `requirements::requirements`; K18, K21 and K23 in T025), failing first.
-- [ ] T025 [P] [US3] `crates/plumb/tests/cli_local_keys.rs`: `plumb mentions` text and JSON
+- [X] T025 [P] [US3] `crates/plumb/tests/cli_local_keys.rs`: `plumb mentions` text and JSON
   goldens (the `Local key` lines; contracts/cli.md), `plumb status` counts and the post-edit
   hook for `notes/plan.md` (K21; extended: `plumb_core::mentions::matched_ranges` on K1's
   corpus holds no range for `note-plan`'s `B1`, research R5), `validate` exit codes for K12/K13;
   `crates/plumb-related/tests/related_012.rs` `k18_local_label_is_no_vocabulary_citation` and
   `k23_local_label_excludes_no_pair`; failing first.
-- [ ] T026 [US3] `crates/plumb-core/src/numbering.rs` `local_labels()` (data-model.md
+- [X] T026 [US3] `crates/plumb-core/src/numbering.rs` `local_labels()` (data-model.md
   `LocalLabel`; research R5:
   `block_form` of `TableRow`, `ListItem`, `Heading` only; `defined_key`); unit tests for K4–K8,
   K17 in the same file.
-- [ ] T027 [US3] `crates/plumb-core/src/mentions.rs`: `locals` in `MentionIndex::build` for
+- [X] T027 [US3] `crates/plumb-core/src/mentions.rs`: `locals` in `MentionIndex::build` for
   documents that are a register of no numbering (`is_register`), shadowing in `resolve_key` on
   the path without a binding (FR-021, FR-022), `Scan.shadowed`, `local_keys` in `mentions()`
   (FR-023, narrowed by document; data-model.md `LocalKey`: `path`, `document`, `key` as written
@@ -345,7 +345,7 @@ FR-010–FR-014 and H1–H24; US3 starts only after it passes.
   `crates/plumb-core/src/mention_changes.rs` the list enum gains `local_keys` and its elements
   are matched by place (`path`, `key`) (data-model.md `MentionChanges`, "Place of an element"),
   `schemas/anchor.schema.json` regenerated. Rows K1–K24 green.
-- [ ] T028 [US3] `crates/plumb-core/src/guide.rs` `numbered_items` (FR-025), `docs/mentions.md`
+- [X] T028 [US3] `crates/plumb-core/src/guide.rs` `numbered_items` (FR-025), `docs/mentions.md`
   "Keys" (local labels, the trace-matrix trade-off, `binds` as the override). Skills (research
   R14): `maintain` (within its ≤ 6,973: a document listed in `local_keys` that cites the register
   row by row, a trace matrix, is bound in the numbering's `binds`); `relate`, net zero (≤ 8,995):

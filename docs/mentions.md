@@ -494,6 +494,47 @@ with `undefined = "finding"` cannot be dismissed: `plumb notlink` refuses them
 for one is never applied and is listed as unused (validation never reads `plumb.notlinks`).
 `key` mentions of any numbering are linked, marked and recorded as not a link like any mention.
 
+**A document's own labels** (0.1.10, specification: `specs/012-ab-gaps/spec.md` User Story 3).
+Short keys such as `B1` are also used by ordinary documents for their own items: plan steps
+("- B1. Gather data"), log entries (`## B2 — Session two`), option tables (`| B3 | option C |`).
+In a document that is a register of no numbering, a key K of a numbering whose `scope` contains
+the document is the document's **own label** when one of its blocks of a defining shape starts
+with K: a top-level table row that is not a header row, a top-level list item, or a heading of
+level 2 to 6, by the definition rule above (emphasis and a code span around the key are fine; a
+paragraph, a nested item, a header row and an emphasized line never define a label, whatever the
+numbering's `forms` and `sections`, which only restrict registers). K is compared under the
+numbering's `case`. Then no occurrence of K in that document, the defining ones included, is a
+citation of that numbering: no `key` mention, no undefined citation, no ambiguous key, so no
+`citation.undefined` or `citation.ambiguous` finding either; the text is consumed as a citation
+would be (whole tokens: a label `B12` leaves `B1` a citation). Other keys and other documents are
+unchanged, and a register (of any numbering) has no own labels.
+
+`plumb mentions` lists each label that changes a result in `local_keys` (every listing mode,
+narrowed by document, omitted when empty): `path`, `document`, `key` (as written at its first
+defining block), `line` (that block's line), `numberings` (sorted) and `occurrences` (the
+occurrences of the key in the document that are no citation, the defining ones included). The
+text prints one line per label and then how to cite the register there instead:
+
+```text
+Local key `B1` in notes/plan.md:8 (note-plan's own label): 2 occurrences not read as citations of dec.
+To cite a register's key in such a document, bind the document in the numbering's `binds`.
+```
+
+**`binds` wins.** Inside a region a matching numbering binds (see [Key bindings](#key-bindings)),
+a key is read by the binding rule and never taken for a local label. That is the fix for the one
+case the structural rule gets wrong: a trace matrix that cites the register row by row
+(`| B1 | done |` in a status document) starts its rows with the keys exactly as a list of the
+document's own labels does, so its keys become local labels and stop being citations. The
+document is listed in `local_keys`; one entry, `binds = ["doc:<its id>"]` on the numbering,
+restores every citation. The opposite error, every plan step and log entry reported as a citation
+of the register, cost far more review: each had to be rejected one by one.
+
+**Upgrade effect** (0.1.10): occurrences of a document's own labels that 0.1.9 reported as `key`
+mentions, undefined citations or ambiguous keys are no longer reported (and no longer pair the
+document with the register in `plumb related`); a not-a-link record written for one becomes
+unused. The same rule holds in validation, `status`, the hooks, `impact` and `requirements`,
+`related` and `view`.
+
 ### Key bindings
 
 (0.1.7, specification: `specs/008-resolution/spec.md` User Story 3 and

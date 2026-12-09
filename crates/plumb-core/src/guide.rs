@@ -961,6 +961,15 @@ fn numbered_items(s: &mut String, schema: &Schema, access: Access) {
                 sections.join(", ")
             );
         }
+        // 012 FR-025: the local-label rule, in every numbering's section.
+        let _ = writeln!(
+            s,
+            "- Own labels: in a document that is a register of no numbering, a key that starts a \
+             table row (not a header row), a top-level list item or a heading of level 2 to 6 is \
+             that document's own label, and no occurrence of it in that document is a citation \
+             ({mentions} lists it in `local_keys`); to cite this numbering's keys there, bind \
+             the document in `binds`."
+        );
         // 008 FR-027: the numbering's last line, only with `binds`.
         if !n.binds.is_empty() {
             let mut binds: Vec<String> = n.binds.iter().map(|e| e.as_written()).collect();

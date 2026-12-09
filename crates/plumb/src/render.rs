@@ -472,6 +472,41 @@ pub fn mentions_summary(m: &plumb_core::mentions::MentionsRun, strict_paths: boo
     }
     lines.extend(common_term_lines(r));
     lines.extend(common_name_lines(r));
+    lines.extend(local_key_lines(r));
+    lines
+}
+
+/// 012 FR-023 (contracts/cli.md "`plumb mentions`"): one line per local key, built from its
+/// `LocalKey` members only, then the line saying how to cite a register there instead. Nothing
+/// without local keys.
+fn local_key_lines(r: &plumb_core::mentions::MentionsResult) -> Vec<String> {
+    if r.local_keys.is_empty() {
+        return Vec::new();
+    }
+    let mut lines: Vec<String> = r
+        .local_keys
+        .iter()
+        .map(|k| {
+            let of: Vec<String> = k.numberings.iter().map(|n| esc(n)).collect();
+            format!(
+                "Local key `{}` in {}:{} ({}'s own label): {} of {}.",
+                esc(&k.key),
+                esc(k.path.as_str()),
+                k.line,
+                esc(&k.document),
+                if k.occurrences == 1 {
+                    "1 occurrence not read as a citation".to_string()
+                } else {
+                    format!("{} occurrences not read as citations", k.occurrences)
+                },
+                of.join(", ")
+            )
+        })
+        .collect();
+    lines.push(
+        "To cite a register's key in such a document, bind the document in the numbering's `binds`."
+            .to_string(),
+    );
     lines
 }
 
@@ -1168,6 +1203,13 @@ fn element_text(e: &plumb_core::mention_changes::MentionElement) -> String {
             esc(&u.to),
             serde_json::to_string(&u.text).expect("strings serialize")
         ),
+        E::LocalKey(k) => format!(
+            "{}:{} local key {} ({})",
+            esc(k.path.as_str()),
+            k.line,
+            esc(&k.key),
+            plural(k.occurrences, "occurrence", "occurrences")
+        ),
     }
 }
 
@@ -1218,6 +1260,7 @@ fn changed_text(
             u.line,
             esc(&u.target)
         ),
+        E::LocalKey(k) => format!("{} local key {}", esc(k.path.as_str()), esc(&k.key)),
         other => element_text(other),
     };
     let (b, a) = (before.to_value(), after.to_value());

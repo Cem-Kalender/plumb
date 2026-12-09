@@ -249,6 +249,7 @@
         "ambiguous_names",
         "ambiguous_paths",
         "entries",
+        "local_keys",
         "undefined",
         "unresolved_paths",
         "unused_markers",
@@ -281,6 +282,9 @@
         },
         {
           "$ref": "#/$defs/UnusedNotlink"
+        },
+        {
+          "$ref": "#/$defs/LocalKey"
         }
       ]
     },
@@ -764,6 +768,51 @@
         "text",
         "reason",
         "line"
+      ]
+    },
+    "LocalKey": {
+      "description": "012 data-model.md `LocalKey` (spec FR-023): a key that a document which is a register of no\nnumbering writes in a defining shape, its own label (FR-020), with the occurrences of it in\nthat document that are therefore no citation (FR-021).",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The document's file.",
+          "$ref": "#/$defs/RelPath"
+        },
+        "document": {
+          "description": "The document's ID.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The key as written at its first defining block.",
+          "type": "string"
+        },
+        "line": {
+          "description": "That block's line.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "numberings": {
+          "description": "The numberings applying at the document whose key this is (names, sorted).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "occurrences": {
+          "description": "The occurrences of the key in the document that are no citation, the defining ones\nincluded (an occurrence in a region a matching numbering binds is a citation, FR-022).",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "document",
+        "key",
+        "line",
+        "numberings",
+        "occurrences"
       ]
     },
     "ChangedPair": {

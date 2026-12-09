@@ -456,6 +456,27 @@ pub struct CommonTerm {
     pub mentions: usize,
 }
 
+/// 012 data-model.md `LocalKey` (spec FR-023): a key that a document which is a register of no
+/// numbering writes in a defining shape, its own label (FR-020), with the occurrences of it in
+/// that document that are therefore no citation (FR-021).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub struct LocalKey {
+    /// The document's file.
+    pub path: RelPath,
+    /// The document's ID.
+    pub document: String,
+    /// The key as written at its first defining block.
+    pub key: String,
+    /// That block's line.
+    pub line: u32,
+    /// The numberings applying at the document whose key this is (names, sorted).
+    pub numberings: Vec<String>,
+    /// The occurrences of the key in the document that are no citation, the defining ones
+    /// included (an occurrence in a region a matching numbering binds is a citation, FR-022).
+    pub occurrences: usize,
+}
+
 /// The `result` of `plumb mentions` (data-model.md `MentionsResult`).
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
@@ -503,6 +524,10 @@ pub struct MentionsResult {
     /// when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub common_names: Vec<CommonName>,
+    /// 012 FR-023: the local labels that change a result, sorted by (`path`, `line`, `key`);
+    /// narrowed by document (every listing mode); omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub local_keys: Vec<LocalKey>,
 }
 
 /// What `plumb mentions` lists.
@@ -569,6 +594,16 @@ struct Scan {
     /// 008 FR-025: the occurrences of ambiguous keys with a candidate of a numbering with
     /// `ambiguous = "finding"`.
     strict_ambiguous: Vec<StrictAmbiguous>,
+    /// 012 FR-021: the occurrences of local labels (consumed, no citation).
+    shadowed: Vec<Shadowed>,
+}
+
+/// 012 FR-021 (research R5): an occurrence of a local label: the numberings whose label it is
+/// (indices into `MentionIndex::numberings`) and the key as written there.
+#[derive(Clone, Debug)]
+struct Shadowed {
+    numberings: Vec<usize>,
+    text: String,
 }
 
 /// The parts of a document's scan ([`MentionIndex::scan_document`]). The parts are independent:
@@ -628,6 +663,9 @@ enum Cited {
     /// Defined only in documents without a usable ID (no item to name), or (011 FR-024) a quiet
     /// term: consumed, reported nowhere.
     Nothing,
+    /// 012 FR-021: an occurrence of a local label of these numberings (indices into
+    /// `MentionIndex::numberings`): consumed, no citation; counted in `local_keys`.
+    Local(Vec<usize>),
 }
 
 /// The winning candidate at a position: (end, kind, what it names).
@@ -911,6 +949,9 @@ pub struct MentionIndex<'a> {
     strict_paths: bool,
     /// 008 US3: the regions of every numbering's `binds` (empty without the key).
     bindings: crate::bindings::Bindings,
+    /// 012 FR-020 (research R5): per document, its local labels (numbering, label), sorted by
+    /// (numbering, folded key); computed at the document's first scan.
+    locals: Vec<std::sync::OnceLock<Vec<(usize, crate::numbering::LocalLabel)>>>,
     /// The keys of [`Self::punct_names`], [`Self::folded_first`] and [`Self::folded_inner`],
     /// for the scanner's test at every character.
     punct_keys: CharKeys,
@@ -1784,6 +1825,9 @@ impl<'a> MentionIndex<'a> {
             suffix_hints: std::sync::OnceLock::new(),
             strict_paths: config.unresolved_paths == crate::schema::PathRule::Finding,
             bindings,
+            locals: (0..parsed.documents.len())
+                .map(|_| std::sync::OnceLock::new())
+                .collect(),
         }
     }
 
@@ -2007,7 +2051,114 @@ impl<'a> MentionIndex<'a> {
                 return self.resolve_among(di, text, p, &bound, |_| true);
             }
         }
-        self.resolve_among(di, text, p, cands, |k| self.num_membership.contains(di, k))
+        // 012 FR-021: outside every binding, a local label of the document is no citation.
+        let in_scope = |k: usize| self.num_membership.contains(di, k);
+        if !self.locals_of(di).is_empty() {
+            let end = cands
+                .iter()
+                .filter(|(k, _)| in_scope(*k))
+                .map(|(_, e)| *e)
+                .max()?;
+            let (local, rest): (Vec<_>, Vec<_>) = cands
+                .iter()
+                .copied()
+                .filter(|&(k, e)| e == end && in_scope(k))
+                .partition(|&(k, _)| self.is_local(di, k, &text[p..end]));
+            if !local.is_empty() {
+                if rest.is_empty() {
+                    return Some((
+                        end,
+                        Cited::Local(local.into_iter().map(|(k, _)| k).collect()),
+                    ));
+                }
+                // A numbering whose label it is not reads the token as before (FR-021).
+                return self.resolve_among(di, text, p, &rest, in_scope);
+            }
+        }
+        self.resolve_among(di, text, p, cands, in_scope)
+    }
+
+    /// 012 FR-020 (research R5): the local labels of document `di`: none in a register of any
+    /// numbering; otherwise, for each numbering with `di` in its scope (one that only binds a
+    /// region of `di` is read only inside it, where the binding wins, FR-022), the keys `di`
+    /// writes in a defining shape ([`crate::numbering::local_labels`]).
+    fn locals_of(&self, di: usize) -> &[(usize, crate::numbering::LocalLabel)] {
+        self.locals[di].get_or_init(|| {
+            let doc = &self.parsed.documents[di];
+            let mut out = Vec::new();
+            if self.numberings.is_empty() || self.numberings.iter().any(|n| n.is_register(doc)) {
+                return out;
+            }
+            let Some(content) = self.corpus.files().get(&doc.path) else {
+                return out;
+            };
+            for (k, n) in self.numberings.iter().enumerate() {
+                crate::work::step(1);
+                if self.num_membership.contains(di, k) {
+                    out.extend(
+                        crate::numbering::local_labels(n, doc, content)
+                            .into_iter()
+                            .map(|l| (k, l)),
+                    );
+                }
+            }
+            out.sort_by(|a, b| (a.0, &a.1.folded_key).cmp(&(b.0, &b.1.folded_key)));
+            out
+        })
+    }
+
+    /// The local label of numbering `k` in document `di` that `key` (as written) is, if any.
+    fn local_label(&self, di: usize, k: usize, key: &str) -> Option<&crate::numbering::LocalLabel> {
+        let folded = fold_key(key, self.numberings[k].numbering.case);
+        let locals = self.locals_of(di);
+        locals
+            .binary_search_by(|(lk, l)| (*lk, l.folded_key.as_str()).cmp(&(k, folded.as_str())))
+            .ok()
+            .map(|i| &locals[i].1)
+    }
+
+    fn is_local(&self, di: usize, k: usize, key: &str) -> bool {
+        self.local_label(di, k, key).is_some()
+    }
+
+    /// 012 FR-023: the `local_keys` elements of document `di` from the local-label occurrences
+    /// its scan found: one per label (the earliest-defined label of the occurrence's
+    /// numberings), with the numberings whose label it was and the number of occurrences;
+    /// sorted by (`line`, `key`).
+    fn local_keys_of(&self, di: usize, shadowed: &[Shadowed]) -> Vec<LocalKey> {
+        let doc = &self.parsed.documents[di];
+        let Some(id) = &doc.id else {
+            return Vec::new();
+        };
+        let mut by_label: BTreeMap<(u32, &str), (BTreeSet<&str>, usize)> = BTreeMap::new();
+        for s in shadowed {
+            let labels: Vec<(usize, &crate::numbering::LocalLabel)> = s
+                .numberings
+                .iter()
+                .filter_map(|&k| self.local_label(di, k, &s.text).map(|l| (k, l)))
+                .collect();
+            let Some(first) = labels.iter().map(|(_, l)| (l.line, l.key.as_str())).min() else {
+                continue;
+            };
+            let (names, count) = by_label.entry(first).or_default();
+            names.extend(
+                labels
+                    .iter()
+                    .map(|(k, _)| self.numberings[*k].numbering.name.as_str()),
+            );
+            *count += 1;
+        }
+        by_label
+            .into_iter()
+            .map(|((line, key), (names, occurrences))| LocalKey {
+                path: doc.path.clone(),
+                document: id.as_str().to_string(),
+                key: key.to_string(),
+                line,
+                numberings: names.into_iter().map(str::to_string).collect(),
+                occurrences,
+            })
+            .collect()
     }
 
     /// [`Self::resolve_key`] over `cands`: step 1 a register's own definition, step 2 the
@@ -2439,6 +2590,13 @@ impl<'a> MentionIndex<'a> {
                 let target = match cited {
                     Cited::Item(t) => t,
                     Cited::Nothing => continue,
+                    Cited::Local(numberings) => {
+                        out.shadowed.push(Shadowed {
+                            numberings,
+                            text: text[p..end].to_string(),
+                        });
+                        continue;
+                    }
                     Cited::Ambiguous(a, strict) => {
                         if strict {
                             let (line, column) =
@@ -2576,6 +2734,10 @@ impl<'a> MentionIndex<'a> {
                     });
                 }
                 Cited::Nothing => {}
+                Cited::Local(numberings) => out.shadowed.push(Shadowed {
+                    numberings,
+                    text: span.text.clone(),
+                }),
                 Cited::Ambiguous(a, strict) => {
                     if strict {
                         out.strict_ambiguous.push(StrictAmbiguous {
@@ -3406,8 +3568,14 @@ impl<'a> MentionIndex<'a> {
         let mut ambiguous = Vec::new();
         let mut ambiguous_paths = Vec::new();
         let mut unresolved_paths = Vec::new();
+        let mut local_keys = Vec::new();
         for di in 0..self.parsed.documents.len() {
             let mut scan = self.scan_doc(di);
+            local_keys.extend(
+                self.local_keys_of(di, &scan.shadowed)
+                    .into_iter()
+                    .map(|k| (k, di)),
+            );
             unresolved_paths.extend(std::mem::take(&mut scan.unresolved));
             let (ms, mut used) = self.classify_doc(di, &scan.hits);
             for &(bi, j) in &scan.self_selected {
@@ -3429,6 +3597,8 @@ impl<'a> MentionIndex<'a> {
         ambiguous.sort();
         ambiguous.dedup();
         ambiguous_paths.sort();
+        local_keys
+            .sort_by(|(a, _), (b, _)| (&a.path, a.line, &a.key).cmp(&(&b.path, b.line, &b.key)));
         Everything {
             mentions,
             unused,
@@ -3436,6 +3606,7 @@ impl<'a> MentionIndex<'a> {
             ambiguous,
             ambiguous_paths,
             unresolved_paths,
+            local_keys,
         }
     }
 
@@ -3511,6 +3682,8 @@ struct Everything {
     /// output form, with its hint, is built only where it is listed
     /// ([`MentionIndex::unresolved_listing`]).
     unresolved_paths: Vec<PathHit>,
+    /// 012 FR-023: every local key with its document index, sorted.
+    local_keys: Vec<(LocalKey, usize)>,
 }
 
 fn undefined_key(u: &UndefinedCitation) -> (&RelPath, u32, u32, &str) {
@@ -3529,6 +3702,7 @@ pub(crate) struct DocPart {
     pub(crate) ambiguous_keys: Vec<AmbiguousKey>,
     pub(crate) unused_markers: Vec<(UnusedMarker, usize)>,
     pub(crate) used_records: BTreeSet<crate::notlinks::OwnedKey>,
+    pub(crate) local_keys: Vec<LocalKey>,
 }
 
 impl MentionIndex<'_> {
@@ -3562,6 +3736,7 @@ impl MentionIndex<'_> {
             &mut used_records,
         );
         DocPart {
+            local_keys: self.local_keys_of(di, &scan.shadowed),
             unresolved_paths: self.unresolved_listing(scan.unresolved.iter()),
             entries,
             undefined,
@@ -4040,6 +4215,7 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         unresolved_paths: Vec::new(),
         common_terms: Vec::new(),
         common_names: Vec::new(),
+        local_keys: Vec::new(),
     };
     let mut narrow: Vec<Address> = Vec::new();
     for t in req.targets {
@@ -4170,6 +4346,15 @@ pub fn mentions(corpus: &Corpus, req: &MentionsRequest<'_>) -> MentionsRun {
         }
     }
     result.unresolved_paths = index.unresolved_listing(listed.into_iter());
+    // 012 FR-023: local keys narrowed by document (a narrowing target's document), every mode.
+    for (k, di) in everything.local_keys {
+        let doc = &parsed.documents[di];
+        let keep = touched.as_ref().is_none_or(|t| t.contains(&doc.path))
+            && (narrow.is_empty() || narrow.iter().any(|n| index.doc_of(n) == Some(di)));
+        if keep {
+            result.local_keys.push(k);
+        }
+    }
     result.common_terms = common_terms(&parsed, index.ids.len(), term_counts, &terms_in_scope);
     result.common_names = common_names(&index, name_counts, &names_in_scope);
     if req.all {
@@ -4675,7 +4860,7 @@ impl MentionIndex<'_> {
                 if !token_start && !word_start && !punct && !folded && here.is_empty() {
                     continue;
                 }
-                let Some((end, kind, _)) = self.best_at(
+                let Some((end, kind, cited)) = self.best_at(
                     di,
                     block,
                     p,
@@ -4693,7 +4878,10 @@ impl MentionIndex<'_> {
                 }) {
                     break;
                 }
-                if matches!(kind, MentionKind::Address | MentionKind::Key) {
+                // 012 FR-024: a local label is consumed but stays readable prose (no range).
+                if matches!(kind, MentionKind::Address | MentionKind::Key)
+                    && !matches!(cited, Cited::Local(_))
+                {
                     out.push(MatchedRange {
                         path: doc.path.clone(),
                         block: bi,
@@ -4713,8 +4901,11 @@ impl MentionIndex<'_> {
         let doc = &self.parsed.documents[di];
         let code_spans = self.corpus.schema.mentions.code_spans;
         for span in &doc.code_spans {
+            // 012 FR-024: a local label matched as a whole is consumed (never a path) but has
+            // no range.
             let whole = if code_spans {
-                self.span_match(di, span).map(|(kind, _)| kind)
+                self.span_match(di, span)
+                    .map(|(kind, cited)| (!matches!(cited, Cited::Local(_))).then_some(kind))
             } else {
                 None
             };
@@ -4728,7 +4919,7 @@ impl MentionIndex<'_> {
                     });
             let kind = match (path, whole) {
                 (true, _) => MentionKind::Path,
-                (false, Some(k @ (MentionKind::Address | MentionKind::Key))) => k,
+                (false, Some(Some(k @ (MentionKind::Address | MentionKind::Key)))) => k,
                 _ => continue,
             };
             // As the scan: a span without a mentioning item reports nothing.

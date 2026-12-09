@@ -43,6 +43,15 @@ Paste the printed line when the text names the item as a word rather than as a r
 existing entries come first, so nothing is lost. Then run `plumb validate`: `quiet-name.unknown`
 (or `quiet-term.unknown`) means an entry no item carries; take its suggestion or remove it.
 
+## A document's own key labels
+
+A key that starts a table row, top-level list item or heading of a document that is no register
+is that document's own label (a plan step, a log entry): none of its occurrences there cites the
+register, and `plumb mentions` lists it under `local_keys`. Read each listed document: when it
+cites the register row by row (a trace matrix with one row per decision), add
+`binds = ["doc:<its id>"]` to that numbering in `plumb.toml`, so its keys are citations again;
+leave real labels alone.
+
 ## Renaming
 
 `plumb rename-id <old> <new>` renames an ID or a section address in every reference and record
