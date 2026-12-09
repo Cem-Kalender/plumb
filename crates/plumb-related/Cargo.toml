@@ -21,7 +21,7 @@ schemars = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true
-# Instruction-count benchmarks (the merge gate; Linux with Valgrind only; 010 T029).
+# Instruction-count benchmarks (the merge gate and nightly; Linux with Valgrind only; 010 T029).
 gungraun.workspace = true
 plumb-fixtures.workspace = true
 
@@ -30,4 +30,9 @@ workspace = true
 
 [[bench]]
 name = "instructions"
+harness = false
+
+# Outside the merge gate: run nightly (.github/workflows/nightly.yml).
+[[bench]]
+name = "nightly"
 harness = false
