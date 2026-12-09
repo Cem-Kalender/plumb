@@ -30,9 +30,12 @@ replaces = true
   **superseded**; its replacements are the sources of those references, sorted.
 - A hard reference to a superseded item is the error `ref.superseded` at the reference, naming
   the replacements. Fix it by pointing the reference to a replacement (the finding suggests the
-  first one that is not itself superseded and not in the referencing document) or by removing it. A reference whose own type has
-  `replaces = true`, a reference from a superseded item, and a reference from a replacement or
-  from inside one are no findings. Soft references to superseded items are never findings.
+  first one that is not itself superseded and not in the referencing document) or by removing
+  it. A reference whose own type has `replaces = true`, a reference from a superseded item, and
+  a reference from a replacement or from inside one are no findings. Soft references to
+  superseded items are never findings. No suggestion of any finding makes a reference
+  `ref.superseded` (a `plumb rename-id` suggestion is checked for every reference it would
+  rewrite).
 - `impact`, `requirements` and `graph --format json` show the status as `superseded_by` (on the
   result for a superseded queried target, on each entry, on each graph node); text lines end with
   ` (superseded by <addresses>)`, also in the post-edit hook.

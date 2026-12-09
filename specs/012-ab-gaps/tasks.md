@@ -612,7 +612,7 @@ after it passes.
   `related --all`, the stop hook, `view` (unchanged from 004 FR-035).
 - [X] T049 [P] `crates/plumb/tests/determinism.rs` `sweep_012` (research R13): shuffled file
   order, 1 and 8 threads, byte-identical (FR-062).
-- [ ] T050 [P] `CHANGELOG.md` `## 0.1.10` (FR-061: containment and its upgrade effect, the anchor
+- [X] T050 [P] `CHANGELOG.md` `## 0.1.10` (FR-061: containment and its upgrade effect, the anchor
   report and `--dry-run`, title uniqueness and the 008 rows H4/H5 it replaces, common names and
   `quiet_names`, local labels and the `binds` override for trace matrices, `other_candidates`
   (no path outcome changes), suffix and table-row markers, `not-a-candidate` and the 008 rows
