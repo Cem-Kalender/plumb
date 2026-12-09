@@ -799,7 +799,8 @@ on the S5 variant (in memory): `note-new`'s frontmatter declares `supersedes` `n
 `note-old` is superseded; S5 adds
 `note-ferry requires note-old#scope`, S8 adds `note-old requires reg-dec@B1`. S7's hard case,
 S10, S11 and S16 run on in-memory variants adding the row's references (S7: `supersedes` with
-`class = "hard"`); S12 and S15 on `ab012-superseded-errors/`.
+`class = "hard"`); S12 and S15 on `ab012-superseded-errors/`. S18 (S5 variant) and S19 were
+added at US6 (see their rows).
 
 | Row | Situation | Expected |
 |-----|-----------|----------|
@@ -820,6 +821,8 @@ S10, S11 and S16 run on in-memory variants adding the row's references (S7: `sup
 | S15 | `reg-dec@B3 supersedes reg-dec@B9` (`ref.unknown-target`) | no node superseded by it |
 | S16 | `reg-dec@B1 supersedes reg-dec@B3` too (`supersedes` is soft) | no `cycle` finding (soft references do not propagate, so they form no cycle); both superseded: `reg-dec@B1` `superseded_by` [`reg-dec@B3`], `reg-dec@B3` `superseded_by` [`reg-dec@B1`]; no `ref.superseded` for the two `supersedes` references (FR-052: their type has `replaces = true`); S1's finding now names `reg-dec@B3`, itself superseded |
 | S17 | post-edit hook after editing `notes/ferry.md` of S1 | its requirements line for `reg-dec@B1` ends "(superseded by reg-dec@B3)" |
+| S18 | S5 variant; `note-new#plan` (a section of the replacing document) `requires note-old` | `ref.superseded` naming `note-new`, no suggestion: FR-052 exempts a source that *is* one of T's replacements, not one inside it (added at US6: the spec was silent on a source contained in a replacement; decided conservatively, by the letter of FR-052); the first replacement is the source's own file, a target that would be `ref.self`, so it is not suggested (a suggestion is never itself a finding, 001 R14) |
+| S19 | `reg-dec@B1 supersedes reg-dec@B1` instead of B3's marker | `ref.self`; a self-reference is no graph edge (FR-050), so nothing is superseded: no `ref.superseded`, no `superseded_by` (added at US6: self-replacement) |
 
 ### Cross-cutting
 

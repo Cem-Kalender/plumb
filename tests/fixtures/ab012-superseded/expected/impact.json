@@ -1,0 +1,33 @@
+{
+  "changed": [
+    "reg-dec",
+    "reg-dec@B1"
+  ],
+  "direct": [
+    {
+      "address": "note-ferry",
+      "distance": 1,
+      "class": "hard",
+      "via": [
+        {
+          "path": "notes/ferry.md",
+          "line": 7
+        }
+      ]
+    }
+  ],
+  "transitive": [],
+  "soft": [],
+  "cycles": [],
+  "target": "reg-dec@B1",
+  "soft_requested": false,
+  "validation_findings": 1,
+  "graph_findings": 0,
+  "refused": null,
+  "queried": true,
+  "mentions": [],
+  "covers": "declared",
+  "superseded_by": [
+    "reg-dec@B3"
+  ]
+}

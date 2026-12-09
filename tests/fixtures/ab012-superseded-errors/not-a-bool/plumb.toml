@@ -1,0 +1,47 @@
+schema_version = 1
+
+# 012 US6 (spec FR-050–FR-055, rows S1–S19): a reference type with `replaces = true` states that
+# its source replaces its target; a hard reference to a replaced (superseded) item is the finding
+# `ref.superseded`. Synthetic content only. README.md locates each row (excluded here); the
+# variants are built by the row tests (crates/plumb-core/tests/superseded.rs,
+# crates/plumb/tests/cli_superseded.rs).
+[corpus]
+include = ["**/*.md"]
+exclude = ["README.md", "drafts/**", "**/.*/**"]
+
+[doc_types.register]
+description = "A register of numbered decisions, one table row each."
+id_prefix = "reg"
+dir = "regs"
+[doc_types.register.fields.title]
+description = "The register's name."
+required = true
+kind = "string"
+
+[doc_types.note]
+description = "Working notes."
+id_prefix = "note"
+dir = "notes"
+[doc_types.note.fields.title]
+description = "Short title."
+required = true
+kind = "string"
+
+[ref_types.requires]
+description = "The source is only correct if the target stays as it is."
+class = "hard"
+
+[ref_types.see-also]
+description = "Related reading. Informational."
+class = "soft"
+
+[ref_types.supersedes]
+description = "The source replaces the target; the target is no longer in force."
+class = "soft"
+replaces = "yes"
+
+[numberings.dec]
+description = "Ferry decisions, one table row each. Address one decision as reg-dec@B3."
+pattern = "B[1-9][0-9]*"
+registers = ["reg-dec"]
+entries = true

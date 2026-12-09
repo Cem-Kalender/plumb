@@ -1,0 +1,32 @@
+{
+  "target": "note-ferry",
+  "items": [
+    "note-ferry"
+  ],
+  "direct": [
+    {
+      "address": "reg-dec@B1",
+      "distance": 1,
+      "class": "hard",
+      "via": [
+        {
+          "from": "note-ferry",
+          "type": "requires",
+          "path": "notes/ferry.md",
+          "line": 7
+        }
+      ],
+      "text": "| B1 | Ferries leave on the hour. |\n",
+      "superseded_by": [
+        "reg-dec@B3"
+      ]
+    }
+  ],
+  "transitive": [],
+  "soft": [],
+  "cycles": [],
+  "soft_requested": false,
+  "refused": null,
+  "mentions": [],
+  "covers": "declared"
+}

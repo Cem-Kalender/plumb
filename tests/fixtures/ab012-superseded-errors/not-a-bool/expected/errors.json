@@ -1,0 +1,12 @@
+[
+  {
+    "kind": "schema",
+    "path": "plumb.toml",
+    "line": null,
+    "key": "ref_types.supersedes.replaces",
+    "code": "invalid-value",
+    "message": "must be true or false",
+    "cwd": null,
+    "resolved": null
+  }
+]
