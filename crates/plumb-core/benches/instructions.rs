@@ -52,6 +52,15 @@
 //! `mentions_run_terms`, `plumb mentions` as a whole run on `plumb_fixtures::with_mentions(1,
 //! 2000)` (`[mentions] terms` on), the common terms included.
 //!
+//! 012 (T048, FR-009, FR-062, research R12): every bench names its budget class in its comment.
+//! `anchor` is single-file (under 200 ms wall clock at 2,000 files) while its report's affected
+//! set A holds at most 10% of the documents, and a corpus command (under 2 s) above that; the
+//! `anchor_*` arguments assert their |A| once in setup (`AnchorRun::affected`). Single-file:
+//! `anchor_2000` (a small A) and `anchor_2000_titles` (A = 200, the bound). Corpus:
+//! `anchor_2000_whole` (a numbering's `binds` names the new address, A = the whole corpus),
+//! `anchor_2000_hub` (every document mentions the anchored document, A = the whole corpus),
+//! `mentions_full_local_keys`, `paths_other_candidates` and `validate_superseded`.
+//!
 //! 004 (T064, SC-006): `view_2000`, the view build with layout, body trees and the data block, on
 //! `plumb_fixtures::generate(1, 2000)`.
 
@@ -946,8 +955,18 @@ fn mentions_run_terms(c: Corpus) -> usize {
     black_box(run.result.entries.len() + run.result.common_terms.len())
 }
 
+/// 012 T048: [`anchor_input`] with its affected set asserted (FR-009): |A| = 2, the anchored
+/// rule and one other document (a small A).
+fn anchor_input_small() -> (Corpus, String) {
+    let (c, id) = anchor_input();
+    assert_affected(&c, &id, "Retention window", 2);
+    (c, id)
+}
+
+// 010 T029, 012 T048: single-file class (FR-009: |A| = 2 of 2,000 documents); the report adds
+// the two mention-index builds, the inbound scans and the scans of A to the 010 work.
 #[library_benchmark]
-#[bench::files_2000(anchor_input())]
+#[bench::files_2000(anchor_input_small())]
 fn anchor_2000((c, id): (Corpus, String)) -> usize {
     let run = plumb_core::edit::anchor::anchor(
         black_box(&c),
@@ -961,6 +980,324 @@ fn anchor_2000((c, id): (Corpus, String)) -> usize {
     );
     assert!(run.result.created, "{:?}", run.result.refused);
     black_box(run.plan.files.len())
+}
+
+/// 012 T048 (FR-009): the anchored document of the `anchor_2000_*` benches, a rule that no
+/// generated document names (its ID, code and titles occur nowhere else), with an unanchored
+/// `## Harbour clearance window`.
+const HARBOUR_ID: &str = "rule-harbour-clearance-2000";
+const HARBOUR_TITLE: &str = "Harbour clearance window";
+
+/// `plumb_fixtures::with_mentions(1, 1999)` (lock and snapshot committed) under the schema
+/// `schema` makes of it, plus the harbour rule: 2,000 documents. `line` is appended to the first
+/// `count` generated files in path order.
+fn harbour_corpus(schema: impl FnOnce(&str) -> String, line: &str, count: usize) -> Corpus {
+    let g = plumb_fixtures::with_mentions(1, 1999);
+    let mut c = Corpus::new(parse_schema(&schema(&g.schema)).expect("harbour schema"));
+    assert!(
+        g.files.len() >= count,
+        "enough files to mention the harbour rule"
+    );
+    for (k, (p, t)) in g.files.iter().enumerate() {
+        let t = if k < count {
+            format!("{t}\n{line}\n")
+        } else {
+            t.clone()
+        };
+        c.insert_file(RelPath::new(p).expect("generated path"), &t);
+    }
+    c.insert_file(
+        RelPath::new("rules/harbour-clearance-2000.md").expect("harbour path"),
+        &format!(
+            "---\nid: {HARBOUR_ID}\ntype: rule\ntitle: Harbour clearance 2000\ncode: HARBOUR-2000\n---\n# Harbour clearance 2000\n\nKept for the benchmark.\n\n## {HARBOUR_TITLE}\n\nKept for the benchmark.\n"
+        ),
+    );
+    c.lock = Some(read_lock(&g.lock).0);
+    c.lock_text = Some(g.lock);
+    c.snapshot = Some(g.snapshot);
+    c
+}
+
+/// Asserts that anchoring `heading` of `id` plans the marker with |A| = `affected` (FR-009).
+fn assert_affected(c: &Corpus, id: &str, heading: &str, affected: usize) {
+    let run = plumb_core::edit::anchor::anchor(
+        c,
+        &plumb_core::edit::anchor::AnchorRequest {
+            scope: id,
+            heading,
+            line: None,
+            anchor: None,
+            dry_run: true,
+        },
+    );
+    assert!(run.result.refused.is_none(), "{:?}", run.result.refused);
+    let documents = c.parse().documents.len();
+    assert_eq!(documents, 2000, "2,000 documents");
+    assert_eq!(run.affected, Some(affected), "|A|");
+}
+
+/// 012 T048: `{ headings = true }`; 199 generated documents write the harbour section's title,
+/// so A holds 200 documents with the anchored file (FR-009's bound, 10% of 2,000).
+fn anchor_titles_input() -> (Corpus, String) {
+    let c = harbour_corpus(
+        |s| {
+            let with = s.replacen(
+                "names = [\"code\"]\n",
+                "names = [\"code\", { headings = true }]\n",
+                1,
+            );
+            assert_ne!(with, s, "the mentions schema declares names");
+            with
+        },
+        &format!("The {HARBOUR_TITLE} applies here."),
+        199,
+    );
+    assert_affected(&c, HARBOUR_ID, HARBOUR_TITLE, 200);
+    (c, HARBOUR_ID.to_string())
+}
+
+/// 012 T048: a numbering whose `binds` names the address being anchored, so every document's
+/// bound regions can change and A is the whole corpus (FR-009 (a)).
+fn anchor_whole_input() -> (Corpus, String) {
+    let c = harbour_corpus(
+        |s| {
+            format!(
+                "{s}\n[numberings.hc]\ndescription = \"Harbour clearance steps, cited in the clearance window.\"\npattern = \"HC-[1-9][0-9]*\"\nregisters = [\"{HARBOUR_ID}\"]\nbinds = [\"doc:{HARBOUR_ID}#harbour-clearance-window\"]\n"
+            )
+        },
+        "",
+        0,
+    );
+    assert_affected(&c, HARBOUR_ID, HARBOUR_TITLE, 2000);
+    (c, HARBOUR_ID.to_string())
+}
+
+/// 012 T048: every generated document names the harbour rule by its ID, so the inbound scans
+/// put the whole corpus in A (FR-009 (b), a hub).
+fn anchor_hub_input() -> (Corpus, String) {
+    let c = harbour_corpus(
+        |s| s.to_string(),
+        &format!("Coordinate with {HARBOUR_ID} before closing the request."),
+        1999,
+    );
+    assert_affected(&c, HARBOUR_ID, HARBOUR_TITLE, 2000);
+    (c, HARBOUR_ID.to_string())
+}
+
+fn anchor_harbour(c: &Corpus, id: &str) -> usize {
+    let run = plumb_core::edit::anchor::anchor(
+        black_box(c),
+        &plumb_core::edit::anchor::AnchorRequest {
+            scope: id,
+            heading: HARBOUR_TITLE,
+            line: None,
+            anchor: None,
+            dry_run: false,
+        },
+    );
+    assert!(run.result.created, "{:?}", run.result.refused);
+    black_box(run.plan.files.len())
+}
+
+// 012 T048: single-file class (FR-009: |A| = 200 of 2,000 documents, the bound).
+#[library_benchmark]
+#[bench::files_2000(anchor_titles_input())]
+fn anchor_2000_titles((c, id): (Corpus, String)) -> usize {
+    anchor_harbour(&c, &id)
+}
+
+// 012 T048: corpus class (FR-009 (a): |A| = 2,000, a numbering's `binds` names the address).
+#[library_benchmark]
+#[bench::files_2000(anchor_whole_input())]
+fn anchor_2000_whole((c, id): (Corpus, String)) -> usize {
+    anchor_harbour(&c, &id)
+}
+
+// 012 T048: corpus class (FR-009 (b): |A| = 2,000 through the inbound scans, a hub).
+#[library_benchmark]
+#[bench::files_2000(anchor_hub_input())]
+fn anchor_2000_hub((c, id): (Corpus, String)) -> usize {
+    anchor_harbour(&c, &id)
+}
+
+/// 012 T048 (FR-020–FR-023): the onboarding corpus with a table of local labels appended to 30%
+/// of its documents that are no register (every file whose index in path order is 0, 1 or 2
+/// mod 10): rows keyed `B1`, `B2` (the `b-*` numberings' pattern) and `ADR-1` (`adr`'s), then a
+/// paragraph citing each, so every occurrence is a local label's, never a citation.
+fn local_keys_corpus() -> Corpus {
+    let o = plumb_fixtures::onboarding(1, 2000);
+    let g = o.generated;
+    let mut c = Corpus::new(parse_schema(&g.schema).expect("onboarding schema"));
+    let registers = [
+        "docs/decisions.md",
+        "docs/policy-checks.md",
+        "docs/procedure-checks.md",
+    ];
+    let mut labelled = 0usize;
+    for (k, (p, t)) in g.files.iter().enumerate() {
+        let t = if k % 10 < 3 && p.ends_with(".md") && !registers.contains(&p.as_str()) {
+            labelled += 1;
+            format!(
+                "{t}\n## Local options\n\n| Option | Meaning |\n|---|---|\n| B1 | Keep the current flow. |\n| B2 | Hand the case to review. |\n| ADR-1 | A local draft label. |\n\nChoose B1 unless B2 applies; ADR-1 stays a draft here.\n"
+            )
+        } else {
+            t.clone()
+        };
+        c.insert_file(RelPath::new(p).expect("generated path"), &t);
+    }
+    assert!(labelled >= 550, "30% of the files carry local labels");
+    c.lock = Some(read_lock(&g.lock).0);
+    c.lock_text = Some(g.lock);
+    c.snapshot = Some(g.snapshot);
+    let run = mentions_run_all(&c);
+    assert!(
+        run.result.local_keys.len() >= 500,
+        "local labels that change a result are listed"
+    );
+    c
+}
+
+fn mentions_run_all(c: &Corpus) -> plumb_core::mentions::MentionsRun {
+    plumb_core::mentions::mentions(
+        c,
+        &plumb_core::mentions::MentionsRequest {
+            targets: &[],
+            touched: false,
+            all: true,
+        },
+    )
+}
+
+// 012 T048 (FR-020–FR-023): corpus class; `plumb mentions --all` as a whole run with local
+// labels in 30% of 2,000 files (the label pass, the shadowed occurrences and `local_keys`).
+#[library_benchmark]
+#[bench::files_2000(local_keys_corpus())]
+fn mentions_full_local_keys(c: Corpus) -> usize {
+    let run = mentions_run_all(black_box(&c));
+    black_box(run.result.entries.len() + run.result.local_keys.len())
+}
+
+/// 012 T048 (FR-030): the `resolution_paths` corpus plus 25 files that share the path of a
+/// written target under another reading: `policies/<t>` for the first 25 distinct targets `<t>`
+/// the path indexes in `policies/` write from the corpus root (outside `policies/`), each a
+/// policy with an ID of its own, so the written path reads as `policies/<t>` (the writing file's
+/// folder) and as `<t>` (the corpus root); its mention names the nearest-ranked one and carries
+/// the other in `other_candidates` (asserted).
+fn paths_other_candidates_corpus() -> Corpus {
+    let mut c = resolution_paths_corpus();
+    let written: Vec<String> = c
+        .files()
+        .iter()
+        .filter(|(p, _)| p.as_str().starts_with("policies/path-index-"))
+        .flat_map(|(_, t)| {
+            t.lines()
+                .filter_map(|l| l.strip_prefix("- `"))
+                .filter_map(|l| l.split_once("` describes"))
+                .map(|(w, _)| w.to_string())
+                .collect::<Vec<_>>()
+        })
+        .filter(|w| !w.starts_with("policies/"))
+        .collect();
+    let mut shared: Vec<String> = Vec::new();
+    for w in written {
+        if shared.len() == 25 {
+            break;
+        }
+        if !shared.contains(&w) {
+            shared.push(w);
+        }
+    }
+    assert_eq!(shared.len(), 25);
+    for (n, w) in shared.iter().enumerate() {
+        c.insert_file(
+            RelPath::new(&format!("policies/{w}")).expect("shared path"),
+            &format!(
+                "---\nid: policies-shared-name-{n:02}\ntype: policy\ntitle: Shared name {n}\n---\n# Shared name {n}\n\nA file whose path ends like another's.\n"
+            ),
+        );
+    }
+    let run = mentions_run_all(&c);
+    let with_others = run
+        .result
+        .entries
+        .iter()
+        .filter(|m| !m.other_candidates.is_empty())
+        .count();
+    assert!(
+        with_others >= 25,
+        "{with_others} mentions with other_candidates"
+    );
+    c
+}
+
+// 012 T048 (FR-030, FR-031): corpus class; `plumb mentions --all` as a whole run on the
+// `resolution_paths` corpus with 25 shared file names (other readings and `other_candidates`).
+#[library_benchmark]
+#[bench::files_2025(paths_other_candidates_corpus())]
+fn paths_other_candidates(c: Corpus) -> usize {
+    let run = mentions_run_all(black_box(&c));
+    black_box(run.result.entries.len())
+}
+
+/// 012 T048 (FR-050–FR-052): the locked generated corpus with `[ref_types.supersedes]` (soft,
+/// `replaces = true`) and 500 `supersedes` references: in path order, the first 500 files that
+/// declare a `requires` marker each get a section superseding the target of the next such
+/// file's first `requires` marker (so hard references point at superseded items and
+/// `ref.superseded` findings, with their suggestion check, are counted).
+fn superseded_corpus() -> Corpus {
+    let g = plumb_fixtures::generate(1, 2000);
+    let schema = format!(
+        "{}\n[ref_types.supersedes]\ndescription = \"The source replaces the target.\"\nclass = \"soft\"\nreplaces = true\n",
+        g.schema
+    );
+    let mut c = Corpus::new(parse_schema(&schema).expect("schema with replaces"));
+    let targets: Vec<(String, String)> = g
+        .files
+        .iter()
+        .filter_map(|(p, t)| {
+            t.lines()
+                .find_map(|l| l.strip_prefix("<!-- plumb:requires "))
+                .and_then(|l| l.strip_suffix(" -->"))
+                .map(|target| (p.clone(), target.to_string()))
+        })
+        .collect();
+    assert!(targets.len() > 500, "enough files with requires markers");
+    let mut files = g.files.clone();
+    for k in 0..500 {
+        let (path, _) = &targets[k];
+        let (_, target) = &targets[k + 1];
+        let text = files.get_mut(path).expect("generated file");
+        text.push_str(&format!(
+            "\n## Replacement\n<!-- plumb:anchor replacement -->\n<!-- plumb:supersedes {target} -->\n\nThis section replaces an earlier one.\n"
+        ));
+    }
+    for (p, t) in &files {
+        c.insert_file(RelPath::new(p).expect("generated path"), t);
+    }
+    c.lock = Some(read_lock(&g.lock).0);
+    c.lock_text = Some(g.lock);
+    let v = plumb_core::validate::validate(&c);
+    assert!(
+        v.result
+            .findings
+            .iter()
+            .any(|f| f.rule.as_str() == "ref.superseded"),
+        "hard references to superseded items"
+    );
+    c
+}
+
+// 012 T048 (FR-050–FR-052): corpus class; `validate` with 500 `replaces` references (the
+// superseded map, `ref.superseded` and the suggestion check).
+#[library_benchmark]
+#[bench::files_2000(superseded_corpus())]
+fn validate_superseded(c: Corpus) -> usize {
+    black_box(
+        plumb_core::validate::validate(black_box(&c))
+            .result
+            .findings
+            .len(),
+    )
 }
 
 library_benchmark_group!(
@@ -996,7 +1333,13 @@ library_benchmark_group!(
         resolution_binds,
         resolution_titles_spans,
         anchor_2000,
-        mentions_run_terms
+        mentions_run_terms,
+        anchor_2000_titles,
+        anchor_2000_whole,
+        anchor_2000_hub,
+        mentions_full_local_keys,
+        paths_other_candidates,
+        validate_superseded
     ]
 );
 
