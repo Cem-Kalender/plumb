@@ -1,13 +1,13 @@
 # CI for the plumb repository, on pull requests and pushes to main; all jobs run in parallel:
 # - lint: fmt and clippy with all features (Linux, Windows);
-# - test: the suite with nextest and all features (Linux; Windows without the OS-independent
-#   heavy property tests), doc tests on Linux;
+# - test: the suite with nextest and all features, doc tests on Linux; Windows on push to main
+#   only (about 9 minutes on the standard runner), so a Windows-only failure is found after merge;
 # - bench: the merge gate (Principle VI): instruction counts of the essential gungraun cases,
 #   compared with the baseline the push to main stored, 3% `ir` (docs/benchmarks.md);
 # - smoke: a non-LTO release build, then the main commands on generated 2,000-file corpora with
 #   their wall clock reported (never gated: Principle VI);
 # - browser: the browser tests of `plumb view`, only when the view or this workflow changed.
-# macOS, the full Windows suite, the full browser suite and the other benchmarks run nightly
+# macOS, the full browser suite and the other benchmarks run nightly
 # (nightly.yml). Caches are saved on main and restored on pull requests. Actions are pinned to
 # release versions; the Rust toolchain to the version the project is developed with.
 name: ci
@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04", "windows-2022"]') }}
     runs-on: ${{ matrix.os }}
     env:
       # Workspace crates at opt-level 1 with line tables only (dependencies stay at 2): the
@@ -72,15 +72,7 @@ jobs:
       - uses: taiki-e/install-action@v2.90.17
         with:
           tool: nextest
-      # Windows: the OS-independent heavy property tests run nightly (nightly.yml).
-      - name: Tests
-        shell: bash
-        run: |
-          filter='all()'
-          if [ "$RUNNER_OS" = Windows ]; then
-            filter='not (binary(mentions_invariance) | binary(coverage_bruteforce) | binary(/^guard_0/) | (binary(determinism) & test(/generated/)))'
-          fi
-          cargo nextest run --workspace --all-features --no-fail-fast -E "$filter"
+      - run: cargo nextest run --workspace --all-features --no-fail-fast
       - if: runner.os == 'Linux'
         run: cargo test --workspace --all-features --doc
 

@@ -1,5 +1,5 @@
-# Nightly checks outside the pull-request gate (ci.yml): the full test suite on macOS and
-# Windows (Windows pull requests leave out the heavy property tests), every browser suite with
+# Nightly checks outside the pull-request gate (ci.yml): the full test suite on macOS (Windows
+# runs on every push to main), every browser suite with
 # `perf` and the generated 2,000-file view, and the instruction-count benchmarks outside the
 # merge gate at full size (benches/nightly.rs), each compared with the previous night's counts
 # (3% `ir`, docs/benchmarks.md).
@@ -17,15 +17,10 @@ env:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, windows-2022]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4.2.2
       - name: Toolchain
-        shell: bash
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"

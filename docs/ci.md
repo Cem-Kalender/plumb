@@ -84,14 +84,14 @@ conflicts. After a union merge, run `plumb ack --normalize`, `plumb escalate --n
 
 The plumb repository's `.github/workflows/ci.yml` runs on every pull request and push to `main`,
 all jobs in parallel: fmt and clippy (all features; Linux and Windows); the tests with nextest
-and all features (Linux; Windows without the OS-independent heavy property tests) plus the doc
-tests; the instruction-count merge gate (the essential gungraun cases on ~200-file corpora,
+and all features plus the doc tests (Linux; Windows on push to `main` only, so a Windows-only
+failure is found after merge); the instruction-count merge gate (the essential gungraun cases on ~200-file corpora,
 compared with the baseline stored by the last push to `main`, failing on a regression above 3%
 of instructions per benchmark; [benchmarks.md](benchmarks.md)); and a smoke job that builds
 `plumb` without LTO and runs the main commands and one MCP round trip on generated 2,000-file
 corpora, reporting their wall clock with a warning above four times the budget, never failing
 on time. The CLI test suite needs neither the plugin nor an MCP client (002 FR-047).
-`.github/workflows/nightly.yml` runs the full suite on macOS and Windows, every browser suite and
+`.github/workflows/nightly.yml` runs the full suite on macOS, every browser suite and
 the remaining benchmarks at full size. `.github/workflows/release.yml` builds the release
 binaries.
 
