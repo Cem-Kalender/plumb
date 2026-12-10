@@ -1061,8 +1061,8 @@ benchmark function.
   pull request with the counts of its base commit (`--baseline=main --callgrind-limits='ir=3%'`);
   without stored counts it benchmarks the base commit in the same job. The benches are built
   without LTO (`CARGO_PROFILE_BENCH_LTO=false`, 16 codegen units); counts are only compared with
-  counts built the same way. A toolchain, Valgrind or runner-image change moves all counts once:
-  re-baseline with it. Changing the threshold is a change to this file and to `THRESHOLD` in
+  counts built the same way. A toolchain, Valgrind or runner-image change can move all counts
+  once: re-run CI on `main` to store a new baseline (the tools cache is keyed by runner image). Changing the threshold is a change to this file and to `THRESHOLD` in
   `.github/workflows/ci.yml`.
 - **Nightly** (`benches/nightly.rs` in both crates; `.github/workflows/nightly.yml`): cycle
   detection, `stale` with passed-on texts, coverage, the reference profile, the 1,500-decision

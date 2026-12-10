@@ -83,9 +83,11 @@ conflicts. After a union merge, run `plumb ack --normalize`, `plumb escalate --n
 ## plumb's own CI
 
 The plumb repository's `.github/workflows/ci.yml` runs on every pull request and push to `main`,
-all jobs in parallel: fmt and clippy (all features; Linux and Windows); the tests with nextest
-and all features plus the doc tests (Linux; Windows on push to `main` only, so a Windows-only
-failure is found after merge); the instruction-count merge gate (the essential gungraun cases on ~200-file corpora,
+all jobs in parallel: fmt (Linux) and clippy (all features; Linux and Windows); the tests with
+nextest and all features plus the doc tests (Linux; on pull requests without the three heavy
+consistency checks `mentions_invariance`, `review_apply_equivalence` and `coverage_bruteforce`,
+which run with the Windows tests on push to `main` only, so a failure only they or Windows catch
+is found after merge); the instruction-count merge gate (the essential gungraun cases on ~200-file corpora,
 compared with the baseline stored by the last push to `main`, failing on a regression above 3%
 of instructions per benchmark; [benchmarks.md](benchmarks.md)); and a smoke job that builds
 `plumb` without LTO and runs the main commands and one MCP round trip on generated 2,000-file

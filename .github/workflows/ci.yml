@@ -1,7 +1,9 @@
 # CI for the plumb repository, on pull requests and pushes to main; all jobs run in parallel:
-# - lint: fmt and clippy with all features (Linux, Windows);
-# - test: the suite with nextest and all features, doc tests on Linux; Windows on push to main
-#   only (about 9 minutes on the standard runner), so a Windows-only failure is found after merge;
+# - lint: fmt (Linux) and clippy with all features (Linux, Windows);
+# - test: the suite with nextest and all features, doc tests on Linux; on pull requests without
+#   the three heavy consistency checks (mentions_invariance, review_apply_equivalence,
+#   coverage_bruteforce), which run with Windows on push to main only, so a failure only they or
+#   Windows catch is found after merge;
 # - bench: the merge gate (Principle VI): instruction counts of the essential gungraun cases,
 #   compared with the baseline the push to main stored, 3% `ir` (docs/benchmarks.md);
 # - smoke: a non-LTO release build, then the main commands on generated 2,000-file corpora with
@@ -72,7 +74,14 @@ jobs:
       - uses: taiki-e/install-action@v2.90.17
         with:
           tool: nextest
-      - run: cargo nextest run --workspace --all-features --no-fail-fast
+      - name: Tests
+        shell: bash
+        run: |
+          filter='all()'
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            filter='not binary(/^(mentions_invariance|review_apply_equivalence|coverage_bruteforce)$/)'
+          fi
+          cargo nextest run --workspace --all-features --no-fail-fast -E "$filter"
       - if: runner.os == 'Linux'
         run: cargo test --workspace --all-features --doc
 
