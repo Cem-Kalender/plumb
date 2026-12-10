@@ -31,7 +31,7 @@ pulldown-cmark = { workspace = true, features = ["html"] }
 serde_json.workspace = true
 insta.workspace = true
 criterion.workspace = true
-# Instruction-count benchmarks (the merge gate; Linux with Valgrind only).
+# Instruction-count benchmarks (the merge gate and nightly; Linux with Valgrind only).
 gungraun.workspace = true
 plumb-fixtures.workspace = true
 
@@ -44,4 +44,9 @@ harness = false
 
 [[bench]]
 name = "instructions"
+harness = false
+
+# Outside the merge gate: run nightly (.github/workflows/nightly.yml).
+[[bench]]
+name = "nightly"
 harness = false

@@ -38,7 +38,8 @@ tempfile.workspace = true
 # Golden outputs of the hook adapters (T085).
 insta.workspace = true
 plumb-fixtures.workspace = true
-# The MCP round-trip benchmark (002 T096; SC-016): wall clock, like plumb-core's wallclock bench.
+# The MCP round-trip benchmark (002 T096; SC-016): wall clock, local only, like plumb-core's
+# wallclock bench.
 criterion.workspace = true
 
 [lints]

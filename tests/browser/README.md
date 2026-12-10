@@ -21,14 +21,17 @@ node run.mjs            # every suite; or name suites: node run.mjs load ui
 | `PLUMB_FIXTURES_BIN` | no | The `plumb-fixtures` binary for the generated 2,000-file corpus; default: next to `PLUMB_BIN`. |
 | `PLUMB_SHOTS` | no | A directory; suites save screenshots there. |
 | `PLUMB_REFERENCE_HW` | no | `1` on reference hardware: strict frame-time bounds in `perf.mjs` (no redraw over 50 ms, median under 16 ms, SC-007); without it `perf.mjs` prints the numbers and fails only when a redraw takes over 100 ms. |
+| `PLUMB_LARGE` | no | `0`: `ui.mjs` leaves out the generated 2,000-file view (CI pull requests; the nightly run and local runs keep it). |
 
 `run.mjs` exits 2 when a required variable is missing, 1 when any check fails, 0 otherwise. It
 prints one `PASS`/`FAIL` line per check.
 
-In CI (`.github/workflows/ci.yml`, job `browser`, after the `build` job that passes the release
-`plumb` and `plumb-fixtures` binaries on as an artifact) the same command runs on Ubuntu with
-the runner's installed Google Chrome as `PLUMB_CHROME`, after `npm ci`; screenshots of a failing
-run are uploaded as the `browser-screenshots` artifact ([docs/ci.md](../../docs/ci.md)).
+On pull requests that change the view, its tests or the workflow (`.github/workflows/ci.yml`,
+job `browser`, after the `smoke` job that passes a release build of `plumb` and `plumb-fixtures`
+on as an artifact) the suites run in three shards with `PLUMB_LARGE=0` and without `perf`; every
+suite runs nightly (`.github/workflows/nightly.yml`). Both use Ubuntu with the runner's installed
+Google Chrome as `PLUMB_CHROME`, after `npm ci`; screenshots of a failing run are uploaded as an
+artifact ([docs/ci.md](../../docs/ci.md)).
 
 ## What `run.mjs` does
 

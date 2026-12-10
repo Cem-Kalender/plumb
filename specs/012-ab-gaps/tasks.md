@@ -587,7 +587,9 @@ after it passes.
 
 ## Phase 9: Polish & cross-cutting
 
-- [X] T048 [P] Benchmarks (research R12): `crates/plumb-core/benches/instructions.rs`, each
+- [X] T048 [P] (Superseded 2026-12-09 by the slim merge gate of PR #14: of the cases below only
+  the gate's `anchor` case remains, at 200 files; the rest were dropped and their paths are
+  measured by wall clock in docs/benchmarks.md.) Benchmarks (research R12): `crates/plumb-core/benches/instructions.rs`, each
   bench's header comment naming its class and, for `anchor`, its |A| (asserted once in setup;
   spec FR-009's boundary: single-file while A holds at most 10% of the documents, 200 at
   2,000):
