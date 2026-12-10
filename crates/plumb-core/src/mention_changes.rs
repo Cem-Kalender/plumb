@@ -429,12 +429,10 @@ fn affected(
     (out, before_scans, after_scans)
 }
 
-/// What the report measured besides the changes: the affected documents (research R12).
+/// The report and, with `{ headings = true }`, the anchored title's name status.
 #[derive(Clone, Debug, Default)]
 pub struct AnchorReport {
     pub changes: MentionChanges,
-    /// |A|: the number of affected documents.
-    pub affected: usize,
     /// 012 FR-013: the anchored title's name status, with `{ headings = true }`.
     pub title_name: Option<crate::edit::anchor::TitleName>,
 }
@@ -511,7 +509,6 @@ pub(crate) fn anchor_changes(
     let after = side(a, &ai, None);
     AnchorReport {
         changes: diff(before, after),
-        affected: docs.len(),
         title_name,
     }
 }

@@ -78,8 +78,9 @@ stated on structure (no word lists, any language).
   suffix match, and covers nothing, is an unused marker with the new reason `not-a-candidate` and
   its `paths`. Such markers are listed in every listing mode (not only `--all`) and by the
   post-edit hook. This replaces 008 rows P17 and U10 (their markers now get this reason; U10's
-  path stays unresolved). `mentions --help` and `plumb guide` say how to write a path: `/` from
-  the corpus root, `./` from the file, or a marker naming the meant file.
+  path stays unresolved). `mentions --help` says how to write a path: `/` from the corpus root,
+  `./` from the file, or a marker naming the meant file. `plumb guide` says the same where it
+  has path sections (with `unresolved_paths = "finding"` or `path_roots`).
 - **Generated files are read, never written** ([docs/mentions.md](docs/mentions.md)). The new
   optional `[corpus] generated = ["<glob>", ...]` declares generated files. They are read as
   every corpus file: IDs, definitions, references and mentions count. plumb never writes into one.

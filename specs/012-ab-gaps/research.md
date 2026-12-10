@@ -130,6 +130,7 @@ at c1d5710 and, where marked "(observed)", by running plumb 0.1.9 on a scratch c
   address (`anchor_2000_whole`), (b) the anchored document is a hub that every document
   mentions (`anchor_2000_hub`). Restricting the report to fit 200 ms there would drop real
   changes (definitions, hints and mentions of every citing document), which FR-004 forbids.
+  (The `anchor_2000*` benches were superseded by the slim merge gate (PR #14, 2026-12-09); see R12.)
   |A| is computed by the report itself (the affected-document set), so each bench states its
   |A| in its header comment and asserts it once in its setup.
 - **Notlinks**: the CLI loads `plumb.notlinks` non-strict (`crate::fs::load_notlinks(&root,
@@ -380,6 +381,11 @@ lines: `other_candidates`.
   in the commit message, matching `guard_012.expected`.
 
 ## R12 Benchmarks and budgets
+
+Superseded in part by the slim merge gate (PR #14, 2026-12-09): none of the new instruction
+benches below was added. The gate keeps one `anchor` case at 200 files, which includes the
+report; docs/benchmarks.md (012 section) records its `ir` increase. The other cases' paths are
+measured by wall clock there. The wall-clock list below stands.
 
 - Instruction benches (`crates/plumb-core/benches/instructions.rs`), each with its class and,
   for `anchor`, its |A| in the header comment (asserted once in setup):

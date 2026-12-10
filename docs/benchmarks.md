@@ -1141,6 +1141,39 @@ Results:
   - `related <id>` and the post-edit hook: base's times. They are near or over 200 ms at load
     9–10 in both releases (011 measured them at 167 ms and 140 ms at load 4).
 - No new cost appears where the 012 features are not used.
+
+**The gate's `anchor` case (instruction counts).** `anchor files_200` (the `--mentions` corpus at
+200 files, |A| = 5: the anchored file and the four documents that mention it) now includes the
+mention report. CI (x86-64) on the PR head 644fe04 measured 239,484,936 → 261,697,179 `ir`
+(+9.28%), over the 3% limit; every other case was within 3%. The report scanned each document
+that the inbound search found a second time. It now reuses those scans and reads the anchored
+document's nodes from a range of the graph index (c2a92a5; results unchanged). Measured on arm64
+(Docker, Valgrind 3.22, gungraun 0.20, bench builds without LTO and with 16 codegen units, as in
+CI):
+
+| `anchor files_200` | `ir` | vs main |
+|--------------------|-----:|--------:|
+| main c4c161f | 243,730,535 | |
+| 012 at 644fe04 | 264,092,516 | +8.35% |
+| 012 with c2a92a5 | 259,416,325 | +6.44% |
+
+The remaining +15.7 M, measured by returning early at each step in a scratch build:
+
+- 2.1 M (0.9%) outside the report: 012's other work in `anchor`, mainly validation (run twice)
+  and reading `plumb.notlinks`. The other gate cases moved +0.1% to +0.8%.
+- 5.4 M: two mention-index builds, before and after the write. The report compares the two
+  states, and each needs its own index.
+- 6.6 M: the inbound search on both sides. It runs the prefilter over the 200 documents and
+  reads the anchored document's nodes (about 1.4 M). It also scans the four documents that
+  pass the prefilter, once per side (about 5.2 M).
+- 1.5 M: the anchored file scanned on both sides, plus classifying A's occurrences.
+- 0.1 M: the diff.
+
+What remains is work that research R2 defines: two index builds and one scan of each document
+of A per side. The scanner costs about 400 instructions per byte of text here. So the case
+stays above 3% unless the index build or the scanner itself gets faster, or the owner accepts
+the increase.
+
 ## The merge gate since 2026-12-09
 
 Replaces the gate of T115–T117 and every later "new gungraun case" note above: the old gate

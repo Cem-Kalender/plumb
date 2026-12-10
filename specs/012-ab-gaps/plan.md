@@ -45,7 +45,9 @@ holds more than 10%, among them the two whole-corpus cases (FR-009: a numbering'
 `mentions` (every mode, `--review` and `--apply` included), `validate`, `check`, `status`,
 `lock`, `graph`, `sections`, `related --all`, the stop hook, `view` (unchanged from 004);
 `bench-gate` 3% `ir` against main, with the intended `anchor_2000` increase measured and
-recorded (R12).
+recorded (R12). The benches named here were superseded by the slim merge gate (PR #14, 2026-12-09): the gate's
+`anchor` case (200 files) carries the report, and docs/benchmarks.md records its increase; the
+rest is measured by wall clock.
 **Constraints**: byte-identical output across runs, thread counts and file enumeration order;
 format 1 additive only (contracts/json.md); no word lists, no inference from words (Principle
 V).

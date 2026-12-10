@@ -313,7 +313,9 @@ state.
   `anchor_2000_titles`, A = 200, the bound). Otherwise it is a corpus command, under 2 s; the two
   whole-corpus cases are named: (a) a numbering's `sections` or `binds` names the new address,
   so every document's definitions or bound regions can change (D22; `anchor_2000_whole`), and
-  (b) the anchored document is mentioned by every document, a hub (`anchor_2000_hub`). The
+  (b) the anchored document is mentioned by every document, a hub (`anchor_2000_hub`). (The four
+  `anchor_2000*` benches were superseded by the slim merge gate (PR #14, 2026-12-09): the gate keeps one `anchor` case at
+  200 files; the four cases are measured by wall clock in docs/benchmarks.md, 012 section.) The
   bound fits the budget: the report adds two mention-index builds (2 × 1.7 ms), two prefiltered
   inbound scans (about 2 × 15 ms) and two scans of A (2 × 200 × about 22 µs ≈ 9 ms at the
   bound, from the 45 ms full scan of 2,000 documents), about 43 ms on top of today's 112–137 ms
@@ -855,7 +857,9 @@ were added at US6, S22 (S5 variant) at review 012-us6-2 (see their rows).
   `other_candidates` (US4), generated files (US5) and superseded items (US6) change no pair.
 - **FR-062** Byte-identical output across runs, thread counts and file enumeration order;
   `bench-gate` 3% `ir`, with any intended increase measured and recorded in docs/benchmarks.md.
-  Budget class of every command 012 changes, each measured at 2,000 files (T048):
+  Budget class of every command 012 changes, each measured at 2,000 files (T048; the benches
+  named below were superseded by the slim merge gate (PR #14, 2026-12-09), which keeps one `anchor` case at 200 files;
+  the commands are measured by wall clock in docs/benchmarks.md):
   - single-file, under 200 ms: `anchor` and `anchor --dry-run` when the affected set A holds at
     most 10% of the documents (FR-009; benches `anchor_2000` and `anchor_2000_titles`, A = 200),
     `notlink <from> <to>` (it scans the document of `from` only), `link` and `new`

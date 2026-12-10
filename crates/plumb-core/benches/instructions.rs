@@ -18,7 +18,7 @@
 //! - `resolution_strict`: the full mentions scan with two path roots, path-index documents
 //!   (unresolved paths and suffix hits) and `binds` on all three numberings.
 //! - `resolution_titles_spans`: the same scan with heading titles as names and code spans.
-//! - `anchor`: `plumb anchor <id> <heading>` planning one marker line.
+//! - `anchor`: `plumb anchor <id> <heading>` planning one marker line, with its mention report.
 //! - `mentions_run_terms`: `plumb mentions` as a whole run, common terms included.
 //!
 //! The advisory `related` commands are in `crates/plumb-related/benches/instructions.rs`.
@@ -404,8 +404,9 @@ fn anchor_input() -> (Corpus, String) {
     (c, id)
 }
 
-// `plumb anchor <id> <heading>` (`edit::anchor::anchor`: parse, heading lookup, name derivation
-// and the check that the new anchor introduces no finding).
+// `plumb anchor <id> <heading>` (`edit::anchor::anchor`: parse, heading lookup, name derivation,
+// the check that the new anchor introduces no finding and, since 012, the mention report: two
+// mention-index builds and the scans of the affected documents on both sides, |A| = 5 here).
 #[library_benchmark]
 #[bench::files_200(serial(anchor_input))]
 fn anchor((c, id): (Corpus, String)) -> usize {

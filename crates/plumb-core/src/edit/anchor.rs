@@ -157,9 +157,6 @@ pub struct AnchorRun {
     pub plan: EditPlan,
     pub complete: bool,
     pub errors: Vec<InputError>,
-    /// 012 FR-009 (research R12): |A|, the number of documents the mention report measured
-    /// (its budget class); `None` when no anchor is planned. Not part of the JSON result.
-    pub affected: Option<usize>,
 }
 
 /// FR-004: the most bytes a derived name has before the schema's own limit.
@@ -184,7 +181,7 @@ pub fn anchor(corpus: &Corpus, req: &AnchorRequest<'_>) -> AnchorRun {
     }
     let parsed = corpus.parse();
     match plan(corpus, &parsed, req) {
-        Ok((mut result, plan, affected)) => {
+        Ok((mut result, plan)) => {
             // 012 FR-007: `plumb.notlinks` is read as an advisory reader.
             let (problems, ok) = crate::notlinks::advisory_state(corpus);
             result.notlinks_problems = problems;
@@ -193,7 +190,6 @@ pub fn anchor(corpus: &Corpus, req: &AnchorRequest<'_>) -> AnchorRun {
                 plan,
                 complete: ok,
                 errors: Vec::new(),
-                affected,
             }
         }
         Err(r) => AnchorRun {
@@ -486,7 +482,7 @@ fn plan(
     corpus: &Corpus,
     parsed: &Parsed,
     req: &AnchorRequest<'_>,
-) -> Result<(AnchorResult, EditPlan, Option<usize>), Box<AnchorRefusal>> {
+) -> Result<(AnchorResult, EditPlan), Box<AnchorRefusal>> {
     let (d, range) = scope(corpus, parsed, req.scope)?;
     let path = &d.path;
     // 012 FR-042: no heading of a generated file is anchored (also not with `--dry-run`).
@@ -583,7 +579,6 @@ fn plan(
                 notlinks_problems: Vec::new(),
             },
             EditPlan::default(),
-            None,
         ));
     }
     if let Some(x) = d.rejected_anchors.iter().find(|x| x.heading_line == h.line) {
@@ -729,7 +724,6 @@ fn plan(
             notlinks_problems: Vec::new(),
         },
         plan,
-        Some(report.affected),
     ))
 }
 
