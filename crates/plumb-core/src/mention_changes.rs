@@ -37,7 +37,7 @@ use serde_json::Value;
 
 use crate::mentions::{
     AmbiguousKey, AmbiguousName, AmbiguousPath, DocPart, LocalKey, Mention, MentionIndex,
-    MentionStatus, UndefinedCitation, UnresolvedPath, UnusedMarker,
+    MentionStatus, Scan, UndefinedCitation, UnresolvedPath, UnusedMarker,
 };
 use crate::model::{Address, RelPath};
 use crate::notlinks::UnusedNotlink;
@@ -241,7 +241,12 @@ struct Parts {
     used_records: BTreeSet<crate::notlinks::OwnedKey>,
 }
 
-fn parts(index: &MentionIndex<'_>, docs: &BTreeSet<usize>) -> Parts {
+/// `scans`: the documents' scans by `index` already made (they are not scanned again).
+fn parts(
+    index: &MentionIndex<'_>,
+    docs: &BTreeSet<usize>,
+    mut scans: BTreeMap<usize, Scan>,
+) -> Parts {
     let mut out = Parts {
         elements: Vec::new(),
         ambiguous_keys: BTreeSet::new(),
@@ -257,7 +262,7 @@ fn parts(index: &MentionIndex<'_>, docs: &BTreeSet<usize>) -> Parts {
             unused_markers,
             used_records,
             local_keys,
-        } = index.doc_part(di);
+        } = index.doc_part(di, scans.remove(&di));
         let el = &mut out.elements;
         el.extend(
             entries
@@ -358,9 +363,17 @@ fn keyed(
     out
 }
 
+/// The affected documents (research R2 step 1) and the scans made to find them, before and
+/// after the write.
+type Affected = (
+    BTreeSet<usize>,
+    BTreeMap<usize, Scan>,
+    BTreeMap<usize, Scan>,
+);
+
 /// Research R2 step 1: the affected documents of anchoring `address` in `file` (indices of
-/// `before`'s documents, which are `after`'s: the write changes no file list), and whether the
-/// whole corpus is affected.
+/// `before`'s documents, which are `after`'s: the write changes no file list), with the
+/// documents' scans made on the way by each side's index.
 fn affected(
     (before, after): (&MentionIndex<'_>, &MentionIndex<'_>),
     (bp, ap): (&Parsed, &Parsed),
@@ -368,7 +381,7 @@ fn affected(
     file: &RelPath,
     address: &Address,
     title: Option<&str>,
-) -> BTreeSet<usize> {
+) -> Affected {
     let all: BTreeSet<usize> = (0..bp.documents.len()).collect();
     let whole = corpus.schema.numberings.values().any(|n| {
         n.sections.contains(address)
@@ -377,19 +390,17 @@ fn affected(
                 .any(|b| matches!(b, BindEntry::Section(a) if a == address))
     });
     if whole {
-        return all;
+        return (all, BTreeMap::new(), BTreeMap::new());
     }
     let mut out = BTreeSet::new();
     out.extend(bp.documents.iter().position(|d| d.path == *file));
-    let nodes = |p: &Parsed| -> BTreeSet<Address> {
-        p.graph
-            .addresses()
-            .filter(|a| a.doc_id() == address.doc_id())
-            .cloned()
-            .collect()
-    };
-    out.extend(before.inbound_documents(&nodes(bp)));
-    out.extend(after.inbound_documents(&nodes(ap)));
+    let doc_file = Address::parse(address.doc_id()).expect("an address's ID is an address");
+    let nodes =
+        |p: &Parsed| -> BTreeSet<Address> { p.graph.doc_addresses(&doc_file).cloned().collect() };
+    let (inbound, before_scans) = before.inbound_documents(&nodes(bp));
+    out.extend(inbound);
+    let (inbound, after_scans) = after.inbound_documents(&nodes(ap));
+    out.extend(inbound);
     if corpus.schema.mentions.headings.is_some()
         && let Some(title) = title
     {
@@ -415,7 +426,7 @@ fn affected(
             out.insert(di);
         }
     }
-    out
+    (out, before_scans, after_scans)
 }
 
 /// What the report measured besides the changes: the affected documents (research R12).
@@ -443,9 +454,10 @@ pub(crate) fn anchor_changes(
     let (ac, ap) = after;
     let bi = MentionIndex::new(bc, bp);
     let ai = MentionIndex::new(ac, ap);
-    let docs = affected((&bi, &ai), (bp, ap), bc, file, address, title);
-    let mut b = parts(&bi, &docs);
-    let mut a = parts(&ai, &docs);
+    let (docs, before_scans, after_scans) =
+        affected((&bi, &ai), (bp, ap), bc, file, address, title);
+    let mut b = parts(&bi, &docs, before_scans);
+    let mut a = parts(&ai, &docs, after_scans);
     let title_name = title_name(&ai, &a, ac, address);
     // Step 2: an ambiguous key found in A on one side only may be cited outside A too.
     let outside: Vec<usize> = (0..bp.documents.len())

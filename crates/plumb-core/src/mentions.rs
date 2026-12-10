@@ -627,7 +627,7 @@ struct UHit {
 
 /// What the scanner finds in documents: occurrences, undefined citations and ambiguous keys.
 #[derive(Clone, Debug, Default)]
-struct Scan {
+pub(crate) struct Scan {
     hits: Vec<Hit>,
     undefined: Vec<UHit>,
     ambiguous: Vec<AmbiguousKey>,
@@ -3913,10 +3913,12 @@ pub(crate) struct DocPart {
 
 impl MentionIndex<'_> {
     /// 012 research R2: document `di`'s part of the state [`mentions`] lists with `all`
-    /// (exactly what [`Self::everything`] and [`mentions`] derive from the document).
-    pub(crate) fn doc_part(&self, di: usize) -> DocPart {
+    /// (exactly what [`Self::everything`] and [`mentions`] derive from the document); `scan` is
+    /// the document's scan by this index when one was already made ([`Self::inbound_documents`]),
+    /// so it is not scanned again.
+    pub(crate) fn doc_part(&self, di: usize, scan: Option<Scan>) -> DocPart {
         let doc = &self.parsed.documents[di];
-        let scan = self.scan_doc(di);
+        let scan = scan.unwrap_or_else(|| self.scan_doc(di));
         let (entries, mut used) = self.classify_doc(di, &scan.hits);
         for &(bi, j) in &scan.self_selected {
             used[self.marker_index(di, bi, j)] = Some(true);
@@ -3955,9 +3957,14 @@ impl MentionIndex<'_> {
 
     /// 012 research R2 step 1: the documents holding an occurrence whose target is one of
     /// `targets`, an ambiguous path with a candidate among them, or an ambiguous key with a
-    /// definition among them.
-    pub(crate) fn inbound_documents(&self, targets: &BTreeSet<Address>) -> BTreeSet<usize> {
+    /// definition among them; with the scans of those documents (each [`Self::scan_doc`]'s
+    /// result), for [`Self::doc_part`].
+    pub(crate) fn inbound_documents(
+        &self,
+        targets: &BTreeSet<Address>,
+    ) -> (BTreeSet<usize>, BTreeMap<usize, Scan>) {
         let mut out = BTreeSet::new();
+        let mut scans = BTreeMap::new();
         self.inbound_scans(targets, |di, found| {
             let hit = found.hits.iter().any(|h| targets.contains(&h.target))
                 || found
@@ -3970,9 +3977,10 @@ impl MentionIndex<'_> {
                     .any(|k| k.definitions.iter().any(|d| targets.contains(d)));
             if hit {
                 out.insert(di);
+                scans.insert(di, found);
             }
         });
-        out
+        (out, scans)
     }
 
     /// 012 research R2 step 2: the ambiguous keys document `di`'s scan finds.
