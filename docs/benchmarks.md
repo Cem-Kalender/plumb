@@ -1171,8 +1171,14 @@ The remaining +15.7 M, measured by returning early at each step in a scratch bui
 
 What remains is work that research R2 defines: two index builds and one scan of each document
 of A per side. The scanner costs about 400 instructions per byte of text here. So the case
-stays above 3% unless the index build or the scanner itself gets faster, or the owner accepts
-the increase.
+stays above 3% unless the index build or the scanner itself gets faster.
+
+**Accepted by the owner (2026-12-10).** On the CI runner (x86-64, run 48504288325) the case
+measured 239,484,936 → 256,252,609 `ir` (+7.00%), over the 3% limit, with every other case
+within +0.8%. The owner accepted the increase as the cost of the specified report (wall clock:
+`anchor` with a small A about +5 ms, within the 200 ms budget). PR #15 was merged with this one
+gate failure; the push to `main` stores the new baseline, against which later pull requests are
+compared.
 
 ## The merge gate since 2026-12-09
 
