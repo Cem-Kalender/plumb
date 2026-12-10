@@ -703,7 +703,15 @@ writes into it and reports plumb markers in it.
   entry), as 007's `path-root.unknown`.
 - **FR-045** Outputs say it: a mention whose mentioning item is in a generated file has
   `generated: true` (omitted when false) in `plumb mentions` and in its `--review` line, and its
-  text line says so; a segment of `plumb related`/`plumb sections` in a generated file has
+  text line says so. Such a mention offers only the notlink resolution (amended after the
+  whole-PR review, F2: `link` refuses a write there and a marker there is `generated.marker`): its
+  entry has no `link_command` and no `marker` member (`None`; `notlink_command` stays), the
+  text output (`mentions`, `impact`, `requirements`) prints no `link:` and no `or mark as a
+  plain mention:` line for it, the post-edit hook's entry no `link:` and no `or mark:` line, and
+  no `another reading names …; if that file is meant: <marker>` line (FR-030) for its
+  `other_candidates` (the JSON member stays); its `--review` line has `suggested_type: null`
+  (G4: an accept is refused). Replaces, for such a mention: 003's two resolutions `link_command`
+  and `marker` on every mention entry, and FR-030's other-candidate line. A segment of `plumb related`/`plumb sections` in a generated file has
   `generated: true` (`Candidate.generated`, the shared segment fields), no `anchor_command`
   member (`None`), `anchor_name_required: false` (omitted) and no `anchor_hint`, and the text
   output of `plumb related` prints no `anchor:` line for it (`plumb sections` text prints none
@@ -764,6 +772,8 @@ heading with its reference marker and G10's anchor marker are added there; the b
 | G18 | `plumb guide` | a `## Generated files` section directly after `## What plumb's results cover` lists `api/**` as generated, never to edit (no such section without `generated`) |
 | G19 | `plumb sections api-orders --format json`; `plumb related note-quay` (text) in the G19 variant | sections JSON: the `## Fields` segment (an ASCII title: 0.1.9 gives it an `anchor_command`) has `generated: true`, no `anchor_command` member (`None`), no `anchor_name_required` member (false) and no `anchor_hint`; related text: the `## Fields` entry has no `anchor:` line (0.1.9 prints one) |
 | G20 | `plumb guide --out api/orders.md`; `plumb view --out api/orders.md` | guide: `generated.file`, exit 1, the file's bytes unchanged (0.1.9: overwritten); view: refused as a corpus file, exit 5 (004 FR-003, unchanged) |
+| G21 | `plumb mentions` (text, `--all`, JSON), `--review`, post-edit hook for `api/orders.md` | the mention `api-orders` → `note-ferry`: no `link_command` or `marker` member, no `link:` or `or mark …:` line, only the notlink line; review line `suggested_type: null`; the mention in `notes/ferry.md` keeps all three |
+| G22 | `ab012-paths` with `generated = ["svc/guide.md"]`: `plumb mentions`, post-edit hook for `svc/guide.md` | PA1's mention keeps `other_candidates` in JSON but prints no `another reading names …; if that file is meant:` line, and no `link`/marker |
 
 ### US6: superseded items
 

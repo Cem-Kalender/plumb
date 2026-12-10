@@ -52,7 +52,7 @@ pub struct ReviewLine {
     /// `address`, `name`, `term`, `path`, `key`, `undefined` or (008) `unresolved`.
     pub kind: &'static str,
     /// The suggested reference type (003 FR-006), or `null`. Never applied implicitly: an
-    /// accept names its `type`.
+    /// accept names its `type`. 012 FR-045: `null` for a mention in a generated file.
     pub suggested_type: Option<String>,
     /// Every occurrence with this key, sorted by (path, line, column).
     pub locations: Vec<ReviewLocation>,
@@ -137,7 +137,13 @@ pub fn review(corpus: &Corpus, targets: &[String], touched: bool) -> ReviewRun {
             to: key.1.clone(),
             text: key.2.clone(),
             kind: e.kind.as_str(),
-            suggested_type: e.ref_type.clone(),
+            // 012 FR-045: no suggested type for a mention in a generated file (an accept is
+            // refused there); a key's locations are all in its mentioning item's file.
+            suggested_type: if e.generated {
+                None
+            } else {
+                e.ref_type.clone()
+            },
             locations: Vec::new(),
             other_candidates: Vec::new(),
             generated: false,

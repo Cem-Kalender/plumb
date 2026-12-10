@@ -1,6 +1,6 @@
 # ab012-generated
 
-012 US5 (spec FR-040–FR-046, rows G1–G20): a file matched by `[corpus] generated` is read like
+012 US5 (spec FR-040–FR-046, rows G1–G22): a file matched by `[corpus] generated` is read like
 every corpus file (its ID, definitions, references and mentions count); plumb never writes into
 it, reports plumb markers in it, and says so in its outputs. Synthetic content only. This file is
 excluded by `plumb.toml`. The base validates with exit 0.
@@ -35,3 +35,5 @@ excluded by `plumb.toml`. The base validates with exit 0.
 | G18 | `plumb guide` | `## Generated files` directly after `## What plumb's results cover`, listing `api/**` |
 | G19 | variant: `notes/quay.md` (`note-quay`) sharing the rare words of `## Fields` (quantity, unit price, berth code), no mention to or from `api-orders`; `plumb sections api-orders`, `plumb related note-quay` | the `## Fields` segment has `generated: true` and no `anchor_command`, `anchor_name_required` or `anchor_hint`; no `anchor:` line |
 | G20 | `plumb guide --out api/orders.md`; `plumb view --out api/orders.md` | guide: `generated.file`, exit 1, bytes unchanged; view: refused as a corpus file, exit 5 |
+| G21 | `plumb mentions` (text, `--all`, JSON), `--review`, post-edit hook for `api/orders.md` | `api/orders.md:9:68` has no `link_command` or `marker`, no `link:` or `or mark …:` line, only the notlink line; review line `suggested_type: null`; `notes/ferry.md:8:21` keeps all three |
+| G22 | `../ab012-paths` with `generated = ["svc/guide.md"]` (crates/plumb/tests/cli_paths_012.rs) | PA1's mention keeps `other_candidates` in JSON, prints no "if that file is meant" line, offers no `link` or marker |

@@ -1,4 +1,4 @@
-//! 012 T038 (US5; spec FR-040–FR-046, rows G1–G8, G11, G13, G14, G16, G19, G20;
+//! 012 T038 (US5; spec FR-040–FR-046, rows G1–G8, G11, G13, G14, G16, G19–G21;
 //! contracts/cli.md "Refusal `generated.file`", "Post-edit hook", "`plumb mentions`";
 //! contracts/json.md): generated files through the CLI, the post-edit hook, `plumb plugin`,
 //! `plumb guide --out`, `plumb view --out`, `plumb sections`/`related` and the MCP `link` tool,
@@ -346,6 +346,88 @@ fn g13_mentions_and_notlink() {
     assert_eq!(o.code, 0, "{}{}", o.stdout, o.stderr);
     let records = std::fs::read_to_string(kb.join("plumb.notlinks")).unwrap();
     assert!(records.contains("api-orders"), "{records}");
+}
+
+/// G21 (FR-045, amended after the whole-PR review): the mention in the generated file offers
+/// neither `plumb link` nor a mention marker (plumb refuses the one and flags the other as
+/// `generated.marker`), only the notlink command: JSON without `link_command` and `marker`, no
+/// `link:` or `or mark as a plain mention:` line in any listing mode, its review line with
+/// `suggested_type: null`, and no `link:` or `or mark:` line in the post-edit hook's entry. The
+/// mention in `notes/ferry.md` keeps all three resolutions.
+#[test]
+fn g21_no_link_or_marker_offered_in_a_generated_file() {
+    let (_t, kb) = project(&[], &[]);
+    let j = json_of(&plumb(&kb, true, &["mentions"]));
+    let entries = j["result"]["entries"].as_array().unwrap();
+    let orders = entries.iter().find(|e| e["path"] == ORDERS).unwrap();
+    assert!(orders.get("link_command").is_none(), "{orders}");
+    assert!(orders.get("marker").is_none(), "{orders}");
+    assert_eq!(
+        orders["notlink_command"],
+        "plumb notlink api-orders note-ferry --text note-ferry --reason '<why it is not a link>'"
+    );
+    let ferry = entries
+        .iter()
+        .find(|e| e["path"] == "notes/ferry.md")
+        .unwrap();
+    assert_eq!(
+        ferry["link_command"],
+        "plumb link note-ferry see-also api-orders"
+    );
+    assert_eq!(ferry["marker"], "<!-- plumb:mention api-orders -->");
+    let first = format!(
+        "api/orders.md:9:68  api-orders names note-ferry (address), no declared reference{MENTION_TAIL}"
+    );
+    for args in [&["mentions"][..], &["mentions", "--all"]] {
+        let o = plumb(&kb, false, args);
+        assert_eq!(o.code, 0, "{}", o.stderr);
+        let block: Vec<&str> = o
+            .stdout
+            .lines()
+            .skip_while(|l| *l != first)
+            .skip(1)
+            .take_while(|l| l.starts_with("  "))
+            .collect();
+        assert_eq!(
+            block,
+            [
+                "  or record as not a link:  plumb notlink api-orders note-ferry --text note-ferry --reason '<why it is not a link>'"
+            ],
+            "{}",
+            o.stdout
+        );
+        assert!(
+            o.stdout
+                .contains("  link:  plumb link note-ferry see-also api-orders"),
+            "{}",
+            o.stdout
+        );
+    }
+    let review = plumb(&kb, false, &["mentions", "--review"]);
+    assert_eq!(review.code, 0, "{}", review.stderr);
+    let line: Value = review
+        .stdout
+        .lines()
+        .skip(1)
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .find(|l| l["from"] == "api-orders")
+        .unwrap_or_else(|| panic!("{}", review.stdout));
+    assert_eq!(line["generated"], true, "{line}");
+    assert_eq!(line["suggested_type"], Value::Null, "{line}");
+    let ctx = post_edit(&kb, ORDERS);
+    let entry: Vec<&str> = ctx
+        .lines()
+        .skip_while(|l| *l != "- api/orders.md:9 api-orders names note-ferry")
+        .take_while(|l| l.starts_with("- api/orders.md") || l.starts_with("  "))
+        .collect();
+    assert_eq!(
+        entry,
+        [
+            "- api/orders.md:9 api-orders names note-ferry",
+            "  or not a link: plumb notlink api-orders note-ferry --text note-ferry --reason '<why it is not a link>'",
+        ],
+        "{ctx}"
+    );
 }
 
 /// Run a hook with `stdin` in `cwd`.

@@ -148,10 +148,15 @@ pub struct Mention {
     /// mentions, `[mentions].terms` for term mentions; `null` when not configured.
     pub ref_type: Option<String>,
     /// Resolution 1: the `plumb link` command that declares the reference (with the suggested
-    /// type, or a placeholder naming the hard and soft reference types), shell-quoted.
-    pub link_command: String,
-    /// Resolution 2: the mention marker stating that the mention is not a reference.
-    pub marker: String,
+    /// type, or a placeholder naming the hard and soft reference types), shell-quoted. 012
+    /// FR-045: omitted for a mention in a generated file (`link` refuses a write there).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link_command: Option<String>,
+    /// Resolution 2: the mention marker stating that the mention is not a reference. 012
+    /// FR-045: omitted for a mention in a generated file (a marker there is the finding
+    /// `generated.marker`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marker: Option<String>,
     /// 006 resolution 3: the `plumb notlink` command that records that the text is not a link
     /// (with a placeholder for the reason), shell-quoted.
     pub notlink_command: String,
@@ -3641,15 +3646,19 @@ impl<'a> MentionIndex<'a> {
             }
             MentionKind::Term => config.terms.clone(),
         };
-        let link_command = command(
-            "plumb link",
-            &[
-                h.source.as_str(),
-                ref_type.as_deref().unwrap_or(&self.placeholder),
-                h.target.as_str(),
-            ],
-            "",
-        );
+        // 012 FR-045: no `link` command or marker for a mention in a generated file.
+        let generated = self.corpus.is_generated(&doc.path);
+        let link_command = (!generated).then(|| {
+            command(
+                "plumb link",
+                &[
+                    h.source.as_str(),
+                    ref_type.as_deref().unwrap_or(&self.placeholder),
+                    h.target.as_str(),
+                ],
+                "",
+            )
+        });
         Mention {
             path: doc.path.clone(),
             line: h.line,
@@ -3662,8 +3671,8 @@ impl<'a> MentionIndex<'a> {
             ref_type,
             link_command,
             other_candidates: h.other_candidates.clone(),
-            generated: self.corpus.is_generated(&doc.path),
-            marker: format!("<!-- plumb:mention {} -->", h.target),
+            generated,
+            marker: (!generated).then(|| format!("<!-- plumb:mention {} -->", h.target)),
             notlink_command: {
                 let mut c = command(
                     "plumb notlink",

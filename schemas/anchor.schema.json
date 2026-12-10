@@ -334,12 +334,18 @@
           ]
         },
         "link_command": {
-          "description": "Resolution 1: the `plumb link` command that declares the reference (with the suggested\ntype, or a placeholder naming the hard and soft reference types), shell-quoted.",
-          "type": "string"
+          "description": "Resolution 1: the `plumb link` command that declares the reference (with the suggested\ntype, or a placeholder naming the hard and soft reference types), shell-quoted. 012\nFR-045: omitted for a mention in a generated file (`link` refuses a write there).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "marker": {
-          "description": "Resolution 2: the mention marker stating that the mention is not a reference.",
-          "type": "string"
+          "description": "Resolution 2: the mention marker stating that the mention is not a reference. 012\nFR-045: omitted for a mention in a generated file (a marker there is the finding\n`generated.marker`).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "notlink_command": {
           "description": "006 resolution 3: the `plumb notlink` command that records that the text is not a link\n(with a placeholder for the reason), shell-quoted.",
@@ -366,8 +372,6 @@
         "kind",
         "text",
         "status",
-        "link_command",
-        "marker",
         "notlink_command"
       ]
     },

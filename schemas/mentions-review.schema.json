@@ -89,7 +89,7 @@
           "type": "string"
         },
         "suggested_type": {
-          "description": "The suggested reference type (003 FR-006), or `null`. Never applied implicitly: an\naccept names its `type`.",
+          "description": "The suggested reference type (003 FR-006), or `null`. Never applied implicitly: an\naccept names its `type`. 012 FR-045: `null` for a mention in a generated file.",
           "type": [
             "string",
             "null"

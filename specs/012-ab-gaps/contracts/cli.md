@@ -82,7 +82,10 @@ tool), so unresolved and ambiguous paths, undefined citations and unused markers
 text; the truncation notice counts the dropped entries as before.
 
 A mention in a generated file ends its line with ` (generated file: record it as not a link or
-declare the reference in its source)`.
+declare the reference in its source)`. Its only resolution line is `  or record as not a link:
+…`: no `link:` line, no `or mark as a plain mention:` line and no other-candidate line (spec
+FR-045, amended after the whole-PR review: plumb refuses the link and a marker there is
+`generated.marker`). The same holds for `impact` and `requirements` mention lines.
 
 A path mention with `other_candidates` (spec FR-030) gets one line per other candidate, after its
 first line and before its resolution lines:
@@ -94,7 +97,9 @@ svc/guide.md:8:6  svc-guide names agent-svc (path), no declared reference
   ...
 ```
 
-The post-edit hook's mention entries carry the same `another reading names …` line.
+The post-edit hook's mention entries carry the same `another reading names …` line, except for a
+mention in a generated file, whose entry has only its `or not a link:` line (no `link:`, no
+`or mark:`, no other-candidate line).
 
 `plumb mentions --help` (the `Mentions` doc comment in `crates/plumb/src/cli.rs`) adds: a path
 mention lists the other files its readings name (`other_candidates`), and a mention marker in the

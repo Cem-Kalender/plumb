@@ -94,7 +94,10 @@ stated on structure (no word lists, any language).
   regeneration drops it, though its reference still counts. A `generated` entry that matches no
   file is `generated.unknown` at the key's line. Schema errors (exit 3): `invalid-value`,
   `duplicate-generated`. Outputs say it: a mention from a generated file has `generated: true`
-  (also in its review line and text). A segment of `related`/`sections` in one has `generated:
+  (also in its review line and text). It offers only the notlink command: no `link_command` and
+  no `marker` (members omitted, no `link:` or `or mark …:` line, also in the post-edit hook),
+  no "if that file is meant" line for its other candidates, and `suggested_type: null` in its
+  review line. A segment of `related`/`sections` in one has `generated:
   true` and no `anchor_command` or `anchor:` line. The post-edit hook starts with a line saying the
   file is generated, and `plumb guide` lists the globs. `plumb init`'s `[corpus]` draft question
   names the setting; plumb never sets it itself.

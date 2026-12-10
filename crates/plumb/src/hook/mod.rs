@@ -655,14 +655,23 @@ fn file_text(
                         .iter()
                         .map(|l| format!("\n{l}"))
                         .collect();
+                    // 012 FR-045: no `link:` or `or mark:` line for a mention in a generated file.
+                    let link: String = m
+                        .link_command
+                        .as_ref()
+                        .map(|l| format!("\n  link: {}", render::esc(l)))
+                        .unwrap_or_default();
+                    let mark: String = m
+                        .marker
+                        .as_ref()
+                        .map(|k| format!("\n  or mark: {k}"))
+                        .unwrap_or_default();
                     format!(
-                        "- {}:{} {} names {}{others}\n  link: {}\n  or mark: {}\n  or not a link: {}",
+                        "- {}:{} {} names {}{others}{link}{mark}\n  or not a link: {}",
                         render::esc(m.path.as_str()),
                         m.line,
                         m.source,
                         m.target,
-                        render::esc(&m.link_command),
-                        m.marker,
                         render::esc(&m.notlink_command)
                     )
                 })

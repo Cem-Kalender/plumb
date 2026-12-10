@@ -317,7 +317,10 @@ Each unlinked mention comes with three resolutions:
 ` (generated file: record it as not a link or declare the reference in its source)`. plumb never
 writes into such a file: `plumb link` refuses with `generated.file`, `--apply` refuses the line
 (`review.link-refused` with rule `generated.file`), and a mention marker there is the finding
-`generated.marker`. Record it as not a link (`plumb.notlinks` is no generated file), or declare
+`generated.marker`. So such a mention offers neither: it has no `link_command` and no `marker`
+(no `link:` or `or mark as a plain mention:` line, none in the post-edit hook, and no "if that
+file is meant" line for its other candidates), and its review line has `suggested_type: null`;
+only `notlink_command` remains. Record it as not a link (`plumb.notlinks` is no generated file), or declare
 the reference in the source the file is generated from. Mentions *of* a generated document
 from other files are resolved as usual.
 

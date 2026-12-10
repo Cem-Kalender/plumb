@@ -309,6 +309,52 @@ fn pa21_hook_mention_entry_carries_the_other_candidate() {
     assert_eq!(ctx.matches("  another reading names ").count(), 2, "{ctx}");
 }
 
+/// G22 (012 FR-045 with FR-030, amended after the whole-PR review): with `svc/guide.md` a
+/// generated file, PA1's mention there keeps `other_candidates` in JSON but prints no
+/// "another reading names …; if that file is meant: <marker>" line (a marker there would be
+/// `generated.marker`), in the listing and in the post-edit hook; it offers neither `link` nor
+/// a marker.
+#[test]
+fn g22_no_other_candidate_marker_in_a_generated_file() {
+    let (_t, kb) = project(&[(
+        "plumb.toml",
+        "exclude = [\"ROWS.md\", \"drafts/**\", \"**/.*/**\"]\n",
+        "exclude = [\"ROWS.md\", \"drafts/**\", \"**/.*/**\"]\ngenerated = [\"svc/guide.md\"]\n",
+    )]);
+    let j = json_of(&plumb(&kb, true, &["mentions"]));
+    let pa1 = j["result"]["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["path"] == "svc/guide.md" && e["line"] == 8 && e["column"] == 14)
+        .unwrap_or_else(|| panic!("{j}"))
+        .clone();
+    assert_eq!(pa1["generated"], true);
+    assert_eq!(
+        pa1["other_candidates"],
+        json!([{ "path": "CLAUDE.md", "address": "agent-root" }])
+    );
+    assert!(pa1.get("link_command").is_none(), "{pa1}");
+    assert!(pa1.get("marker").is_none(), "{pa1}");
+    let first = format!(
+        "{PA1_LINE} (generated file: record it as not a link or declare the reference in its source)"
+    );
+    let o = plumb(&kb, false, &["mentions"]);
+    assert_eq!(o.code, 0, "{}", o.stderr);
+    let next = next_line(&o.stdout, &first).unwrap_or_else(|| panic!("{}", o.stdout));
+    assert!(
+        next.starts_with("  or record as not a link:  "),
+        "{}",
+        o.stdout
+    );
+    assert!(!o.stdout.contains("if that file is meant"), "{}", o.stdout);
+    let ctx = post_edit(&kb, "svc/guide.md");
+    let next = next_line(&ctx, "- svc/guide.md:8 svc-guide names agent-svc")
+        .unwrap_or_else(|| panic!("{ctx}"));
+    assert!(next.starts_with("  or not a link: "), "{ctx}");
+    assert!(!ctx.contains("if that file is meant"), "{ctx}");
+}
+
 /// The MCP `mentions` tool gives the CLI's result and its text the same other-candidate line.
 #[test]
 fn mcp_mentions_equals_the_cli() {

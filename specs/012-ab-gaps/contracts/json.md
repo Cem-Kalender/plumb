@@ -68,14 +68,17 @@ written, dry run or not), `false` for a new anchor and on refusal (spec FR-006, 
 - `unused_markers[].reason`: adds `not-a-candidate`; `unused_markers[].paths`:
   `[{ text, candidates: [path] }]`, omitted when empty. Without `--all`, `unused_markers` holds the
   `not-a-candidate` markers only.
-- `entries[].generated`: `true`, omitted when false.
+- `entries[].generated`: `true`, omitted when false. With it, `entries[].link_command` and
+  `entries[].marker` are omitted (spec FR-045, amended after the whole-PR review);
+  `notlink_command` stays. Both members are optional in the schema now (`mentions`, `impact`,
+  `requirements`, `anchor`'s `mention_changes` elements).
 - `entries[].other_candidates`: `[{ path, address }]`, sorted by `path`, omitted when empty: on a
   path mention resolved by the ranking without a selecting marker, the other candidates its
   readings name (spec FR-030). Advisory only.
 
 ## Review line
 
-`generated: true` (omitted when false); `other_candidates: [{ path, address }]` (the union over
+`generated: true` (omitted when false), then `suggested_type: null`; `other_candidates: [{ path, address }]` (the union over
 the line's locations, sorted by `path`, omitted when empty). `--apply` refusal:
 `review.link-refused` with `rule` `generated.file`.
 

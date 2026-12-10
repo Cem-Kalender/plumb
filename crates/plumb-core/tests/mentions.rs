@@ -61,8 +61,8 @@ fn expect(path: &str, cfg: &Config<'_>, list: &[Exp<'_>]) -> Vec<Mention> {
                 text: text.to_string(),
                 status,
                 ref_type: ref_type.map(str::to_string),
-                link_command: format!("plumb link {source} {ty} {target}"),
-                marker: format!("<!-- plumb:mention {target} -->"),
+                link_command: Some(format!("plumb link {source} {ty} {target}")),
+                marker: Some(format!("<!-- plumb:mention {target} -->")),
                 // 012 FR-030: none in these fixtures (no path with several readings).
                 other_candidates: Vec::new(),
                 // 012 FR-045: no generated files in these fixtures.

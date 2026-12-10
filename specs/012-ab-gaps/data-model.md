@@ -202,7 +202,10 @@ refusal (exit 1, nothing written); `value` the file's path;
 
 ### Flags
 
-`Mention.generated: bool` (omitted when false), the `--review` line member `generated` (same),
+`Mention.generated: bool` (omitted when false); with it, `Mention.link_command` and
+`Mention.marker` are `None` (`Option<String>`, omitted from JSON when absent; amended after the
+whole-PR review, F2) and the review line's `suggested_type` is `null`. The `--review` line
+member `generated` (same as `Mention.generated`),
 `plumb_related::segments::Segment.generated` and `plumb_related::rank::Candidate.generated`
 (same, set by `Candidate::of`; then `anchor_command: None`, no member,
 `anchor_name_required: false` (omitted from JSON) and `anchor_hint: None`, so the text output of

@@ -237,8 +237,13 @@ pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> 
     let mut lines = vec![first];
     lines.extend(other_candidate_lines(m));
     if m.status == MentionStatus::Unlinked {
-        lines.push(format!("  link:  {}", esc(&m.link_command)));
-        lines.push(format!("  or mark as a plain mention:  {}", m.marker));
+        // 012 FR-045: a mention in a generated file has neither (plumb never writes there).
+        if let Some(link) = &m.link_command {
+            lines.push(format!("  link:  {}", esc(link)));
+        }
+        if let Some(marker) = &m.marker {
+            lines.push(format!("  or mark as a plain mention:  {marker}"));
+        }
         lines.push(format!(
             "  or record as not a link:  {}",
             esc(&m.notlink_command)
@@ -249,8 +254,12 @@ pub fn mention_lines(label: Option<&str>, m: &plumb_core::mentions::Mention) -> 
 
 /// 012 FR-030 (contracts/cli.md "`plumb mentions`"): one line per other candidate of a path
 /// mention, built from its `other_candidates` members: `  another reading names <path>
-/// (<address>); if that file is meant: <!-- plumb:mention <address> -->`.
+/// (<address>); if that file is meant: <!-- plumb:mention <address> -->`. None for a mention in
+/// a generated file (012 FR-045: the marker would be the finding `generated.marker`).
 pub fn other_candidate_lines(m: &plumb_core::mentions::Mention) -> Vec<String> {
+    if m.generated {
+        return Vec::new();
+    }
     m.other_candidates
         .iter()
         .map(|c| {
@@ -2272,8 +2281,8 @@ mod tests {
                 text: "note-b".into(),
                 status: MentionStatus::Unlinked,
                 ref_type: None,
-                link_command: link.into(),
-                marker: marker.into(),
+                link_command: Some(link.into()),
+                marker: Some(marker.into()),
                 notlink_command: "plumb notlink x".into(),
                 other_candidates: Vec::new(),
                 generated: false,
