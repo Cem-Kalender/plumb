@@ -1,8 +1,10 @@
 # Benchmarks
 
 Principle VI: the absolute budgets are targets verified on reference hardware and recorded
-here; the merge gate uses instruction counts (gungraun, Linux; added in T115/T116 together with
-the regression threshold, proposed at 3%).
+here; the merge gate uses instruction counts (gungraun, Linux): **3% of total instructions
+(`ir`) per benchmark**, against the baseline stored by the last push to `main`. How the gate runs
+today and its cases: [The merge gate since 2026-12-09](#the-merge-gate-since-2026-12-09) at the
+end of this file (the sections in between are a dated record).
 
 | Budget | Target |
 |--------|--------|
@@ -1037,3 +1039,63 @@ JSON). The same method with the 0.1.8 binary (median of 15, load 3.6–4.9) for 
 | `plumb validate` | 80.2 ms (75.9–88.6) | 81.2 ms | 2 s |
 
 Result: **pass**. Every command is within its budget and within run-to-run noise of 0.1.8.
+
+## The merge gate since 2026-12-09
+
+Replaces the gate of T115–T117 and every later "new gungraun case" note above: the old gate
+benchmarked the merge base and the pull request in one job (36 cases at 2,000 files, about two
+hours) and did not count work on rayon threads (every file's parse, the mention scan, the
+`related` index and ranking), because Callgrind counts only the thread whose stack holds the
+benchmark function.
+
+- **Cases** (`crates/plumb-core/benches/instructions.rs`, `crates/plumb-related/benches/instructions.rs`):
+  the ten essential paths, on corpora of ~200 files (the view 500), seed 1. Instruction counts of
+  linear code scale with the corpus, so a regression shows in the same proportion; a new
+  super-linear term shows about 10x weaker than at 2,000 files. Only the advisory smoke job runs
+  these paths at 2,000 files, and it warns above 4x the budget; this is an accepted risk.
+- **Rayon counted**: each argument first makes the global rayon pool one thread, the current
+  one (`use_current_thread`), so all work runs on the benchmark's thread.
+- **`--cache-sim=no`**: the gate reads `ir` only.
+- **Threshold: 3% of total instructions (`ir`) per benchmark.** The CI job `bench` stores the
+  counts of every push to `main` (`--save-baseline=main`, cached under the commit) and compares a
+  pull request with the counts of its base commit (`--baseline=main --callgrind-limits='ir=3%'`);
+  without stored counts it benchmarks the base commit in the same job. The benches are built
+  without LTO (`CARGO_PROFILE_BENCH_LTO=false`, 16 codegen units); counts are only compared with
+  counts built the same way. A toolchain, Valgrind or runner-image change can move all counts
+  once: re-run CI on `main` to store a new baseline (the tools cache is keyed by runner image). Changing the threshold is a change to this file and to `THRESHOLD` in
+  `.github/workflows/ci.yml`.
+- **Nightly** (`benches/nightly.rs` in both crates; `.github/workflows/nightly.yml`): cycle
+  detection, `stale` with passed-on texts, coverage, the reference profile, the 1,500-decision
+  apply, the emphasis-line register and `sections`, at 2,000 files, each compared with the
+  previous night's counts (3% `ir`). The counts are saved even after a failure, so a regression
+  fails one night and then becomes the reference; steps under 3% per night are not flagged.
+- **Wall clock is never gated** (Principle VI): the CI job `smoke` runs `validate`, `view`,
+  `status`, `impact --changed`, the post-edit hook, `mentions`, `related <id>` and one MCP
+  round trip on generated 2,000-file corpora with a non-LTO release build and prints each time,
+  with a warning above four times the budget; only an unexpected exit code fails it.
+
+Counts and Valgrind wall time per case (wall: the case's process under Valgrind, setup included;
+Docker, Valgrind 3.24.0, gungraun-runner 0.20.0, rustc 1.100.1, bench profile without LTO;
+arm64 Linux on an Apple M5 Pro; amd64: the same image under QEMU emulation, so its wall times
+say nothing about a CI runner):
+
+| Case | Corpus | Ir (arm64) | Wall (arm64) | Ir (amd64) |
+|------|--------|-----------:|-------------:|-----------:|
+| `status` | scenario, 200 | 171,255,414 | 3.3 s | 170,344,741 |
+| `post_edit_with_mentions` (definition) | `--mentions`, 200 | 169,944,520 | 3.4 s | 165,508,879 |
+| `view` | generated, 500 | 1,223,506,523 | 6.4 s | 1,343,243,199 |
+| `entries_register_post_edit` | onboarding, 200 (1,000-line register) | 317,554,514 | 4.4 s | 310,574,253 |
+| `resolution_strict_scan` | onboarding, 200 + 2 path indexes | 179,225,988 | 3.5 s | 180,140,703 |
+| `resolution_titles_spans` | onboarding, 200 + 20 notes | 339,865,147 | 3.3 s | 341,064,071 |
+| `anchor` | `--mentions`, 200 | 243,730,535 | 3.3 s | 232,668,995 |
+| `mentions_run_terms` | `--mentions`, 200 | 210,211,104 | 2.8 s | 210,183,357 |
+| `related_one` | `--mentions`, 200 | 410,626,878 | 3.7 s | 417,571,364 |
+| `related_all` | `--mentions`, 200 | 591,176,528 | 3.8 s | 608,299,191 |
+
+All ten together: 38 s of Valgrind on arm64 (the old gate: about 60 minutes per side in CI).
+Re-running the same build moved no case by more than 0.003%. For comparison, `related_one`
+counted 0.50 G instructions at 2,000 files before (rayon work uncounted) and 0.41 G at 200 files
+now. The nightly cases at 2,000 files, arm64: `cycle_detection` 1.06 G (22.5 s),
+`stale_passed_on_and_texts` 1.14 G (29.2 s), `coverage_l3_covered` 1.16 G (20.6 s),
+`ref_profile` 1.12 G (15.3 s), `onboarding_apply_1500` 4.79 G (46.0 s),
+`register_precision_emphasis` 1.31 G (23.8 s), `sections_all` 4.08 G (38.6 s).

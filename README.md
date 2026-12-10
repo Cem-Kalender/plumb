@@ -212,10 +212,9 @@ escalations that no longer apply are listed with `plumb escalate --prune` as the
 
 ```sh
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo test -p plumb-core --features json-schema   # JSON Schema drift check
-cargo bench --workspace --no-run                  # instruction-count benches need Linux + Valgrind
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features             # includes the JSON Schema drift check
+cargo bench -p plumb-core -p plumb-related --bench instructions  # the merge gate; Linux + Valgrind (docs/benchmarks.md)
 ```
 
 Crates: `plumb-core` (IO-free core), `plumb` (CLI), `plumb-fixtures` (seeded corpus generator

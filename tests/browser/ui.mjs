@@ -525,13 +525,13 @@ const extraViewports = [
 export default async function ui(ctx) {
   for (const v of ctx.viewports) {
     await longFolder(ctx, v, 'view-edge', 'long', 'Handbook', null);
-    await longFolder(ctx, v, 'gen-2000', null, null, null);
+    if (ctx.large) await longFolder(ctx, v, 'gen-2000', null, null, null);
     await controls(ctx, v);
     await rotate(ctx, v, 'view-edge');
     await revealTooBig(ctx, v, 'view-edge', 'long');
     await revealTooBig(ctx, v, 'view-nist', 'QX');
     await searchFly(ctx, v, 'view-nist', 'enh-qx-17-1', 'enh-qx-17-1');
-    await scrollThenOpen(ctx, v, 'gen-2000', null);
+    if (ctx.large) await scrollThenOpen(ctx, v, 'gen-2000', null);
     await scrollThenOpen(ctx, v, 'view-edge', 'long');
     await scrollThenOpen(ctx, v, 'invoicing', 'rules');
   }
